@@ -2,9 +2,15 @@ import type { Config } from 'jest';
 
 // Typed explicitly so the tuple ['ts-jest', options] satisfies [string, unknown]
 // at both the project and top-level config sites (needed for globalSetup transform).
+// `tsconfig.jest.json` turns on `isolatedModules`, so ts-jest transpiles each file on its own
+// instead of keeping a whole TypeScript program in the Jest process (about a third of the heap the
+// integration suite retained). `tsc --noEmit` (`pnpm type-check`) still type-checks every file,
+// specs included, with `tsconfig.json`. A property typed with a type alias or an enum reflects as
+// `Object` here, so a TypeORM column declares its `type` (src/test/entity-column-types.spec.ts).
 const sharedTransform: NonNullable<Config['transform']> = {
-  '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.json' }],
+  '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.jest.json' }],
 };
+
 
 const config: Config = {
   rootDir: 'src',
