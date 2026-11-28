@@ -143,62 +143,83 @@ Fix the documentation drift the investigation proves: the container-reuse statem
 
 **Agent:** `backend-ts`
 **Complexity:** M
-**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` (§ Node's default V8 heap limit, § An integration test seeding fixtures under fixed/hardcoded tenant UUIDs, § Concurrency tests), `docs/TESTING_STRATEGY.md`, Story 0's `## Findings`
-**Dependencies:** Story 0
-**Pattern:** Plain composition: configuration and test-helper changes, one lever at a time. No named design pattern applies; a shared test-app factory is introduced only if Story 0 shows the four per-context helpers duplicate the same expensive setup, and then as one function with the context's modules passed in (reuse over a new abstraction).
+**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` (§ Node's default V8 heap limit, § An integration test seeding fixtures under fixed/hardcoded tenant UUIDs, § Concurrency tests), `docs/TESTING_STRATEGY.md` (§ Real-GCS-emulator integration tests), Story 0's `## Findings`, `scripts/integration-report.cjs`
+**Dependencies:** Story 0 (done)
+**Pattern:** Plain composition: Jest configuration and test-helper changes, one lever per commit. No named design pattern applies; nothing new is abstracted.
 
 **Description:**
-Take the ranked levers from Story 0 and adopt each one only if its measured gain is worth its risk, otherwise drop it and say so in the PR. Each lever is its own commit so a regression is easy to revert. The candidates, with the open points discovery must settle:
+Story 0 ranked the levers with numbers (`## Findings`). This story **measures each remaining lever under one protocol, then adopts it only if it clears the bar**; a lever below the bar is dropped and its numbers go in the Findings. Every adopted lever is its own commit so a regression is easy to revert.
 
-0. **Remove the need for `--experimental-vm-modules` (first, because Story 0 could not measure it).** The flag is a known Jest memory-retention source, and `src/test/integration-run-guard.ts` makes the whole integration project refuse to start without it, because `@google-cloud/storage`'s `teeny-request` does an unconditional `import('node-fetch')` (pure ESM) that Jest's default CommonJS mode rejects; only the specs that reach the real fake-gcs emulator (`useRealStorage`) hit it. **Measure first, then choose:**
-   1. **Count and measure.** List the specs that need the flag (a grep for `useRealStorage` and the storage client), then run one Story 0 shard without the flag and without those specs (a scratch guard bypass, never committed) and compare retained MB per suite and peak heap with Story 0's baseline (about 31 MB per suite, shard peaks 2.0 to 2.3 GB). If the difference is small the lever is dropped and the number goes in the Findings.
-   2. **If it pays, the cheapest fix first, in this order, and the first that works wins:**
-      - **Run the few real-storage specs as their own small Jest invocation that keeps the flag** (a second project or run). Every test stays and still uses real storage; the leak is confined to a handful of suites; the main run loses the flag and the guard's requirement for it.
-      - **Fix the cause with a dependency change:** check whether a newer `@google-cloud/storage` (or the `teeny-request` it pulls in) no longer needs the dynamic ESM import, and upgrade the direct dependency if so (CLAUDE.md §7: root cause by an upgrade, never a transitive pin or an `overrides` entry). Studied here as a bump candidate, adopted only if the suites pass unchanged.
-      - **Adapt the specs only as a last resort,** and only so that they keep exercising the same real storage behaviour; replacing the real call with a fake weakens the test and is forbidden by the no-coverage-loss rule.
-   3. The guard's reason stays true for any run that includes those specs, so it is changed to name the project that needs the flag rather than deleted.
+**Adoption bar.** A lever is adopted when it cuts the single-process **suite time by at least 10%** (the median of three cold A/B runs) **or the peak heap by at least 10%** (a single run is enough: heap repeats within about 4%). The gain is counted **net of any fixed cost the lever adds** (lever 0's split adds about 13 s per run) and **as the marginal gain on top of the levers already adopted** (a warm Jest cache already skips type-checking, so lever 1 is judged after lever 2's data). The bar is above the noise Story 0 measured: two equivalent shard runs took 91 s and 84 s on this host, and the CI job ranged 8m46s to 10m55s.
 
-1. **Per-file type-checking in Jest.** Setting `isolatedModules` (or `diagnostics: false`) in the ts-jest options removes a full type-check from every suite. TypeORM and Nest rely on `emitDecoratorMetadata`, which behaves differently under transpile-only compilation for type-only imports, so this is adopted only if all integration and unit suites pass with an identical test count, and only with the type-check gate proved to still cover every spec and helper (see the constraint above).
-2. **A Jest cache in CI** (`actions/cache` of Jest's `cacheDirectory`, keyed by the lockfile and the TypeScript config), so a PR does not recompile every file cold.
-3. **`workerIdleMemoryLimit`** (recycles the worker when its heap passes a limit) and **recycling the worker between context folders**, if Story 0 shows retention grows per suite and not per module.
-4. **Trimming the module graph of the Nest test helpers:** the helpers import whole contexts (for example `BookingModule` and its dependencies) where a spec needs a few providers; load only what the suite uses, without changing what it asserts. Each trimmed helper is verified by its suites passing unchanged.
-5. **Entity registration per DataSource:** `createTestDataSource()` registers 52 entities for every suite; a smaller list per suite is acceptable only if no suite loses an entity it uses, enforced by the suites themselves passing.
-6. **A pre-migrated template database or reusing the migrated container** (a real `.withReuse()`), only if Story 0 shows the container start and the 80 migrations are a material share of the run and the isolation rule is not weakened.
+**Measurement protocol.** The host is quiet (no other Jest, Codex or push hook; `pgrep -af "jest|git push|codex"`); `/tmp/jest_rs` is cleared before every cold run; A and B alternate (ABAB), three pairs, the median is the figure and every raw number is recorded in the Findings; the four-shard recipe at 4096 MB (`docs/CI_TRAPS.md`) is used locally, with `test:integration:report`'s reporter for per-suite figures. The PR's own CI run confirms the result; it does not decide it.
 
-7. **Hoisting a repeated, read-only arrange from `beforeEach` into `beforeAll`**, for the specs Story 0's analysis lists. Every test stays its own `it`, with the same assertions and the same count; the arrange runs once instead of per test. It applies only where no test mutates what the arrange created (a test that writes shared state keeps its own setup, and the fixed-UUID and concurrency rules in `docs/ENGINEERING_RULES_TESTING.md` still hold), and each hoisted spec is checked to pass in the order Jest runs it and when run alone (`-t` on a single test).
+**Levers (locked at discovery, 2026-11-28).** In this order of work:
 
-Everything is reversible and measured against Story 0's baseline: peak heap, job duration, suite and test counts.
+1. **Lever 2, measurement only: what a warm Jest cache is worth.** Run the whole suite cold and then warm (same commit) and record the difference, so the CI cache story (Story 4) is sized with a number. No workflow cache step is added here: the PR's own first run is always a miss, a `main`-side producer job costs a full integration run per merge, and Story 2's shards each restore the cache, so the cache is designed with the shard layout (Story 4).
+2. **Lever 1: per-file type-checking in Jest.** Measure ts-jest in transpile-only mode (`isolatedModules` or `diagnostics: false`) as the marginal gain over the warm-cache figure from step 1 and on a cold cache (the path a cache producer and every cold run take). If it is under the bar, or decorator metadata changes (below), measure `@swc/jest` (swc already builds production). `tsc --noEmit` keeps type-checking every spec and helper.
+3. **Lever 0: retire `--experimental-vm-modules` from the main run.** The guard in `src/test/integration-run-guard.ts` demands the flag because `teeny-request` 10 (pinned by a security override in `pnpm-workspace.yaml`; `@google-cloud/storage` itself declares `^9`) does an unconditional `import('node-fetch')` that Jest's CommonJS mode rejects, and only **two specs with 9 tests** reach the real storage emulator: `shared/infrastructure/gcs/gcs-signed-url.adapter.integration.spec.ts` (8) and `contexts/platform/infrastructure/controllers/hotsite-admin.controller.gcs-promotion.integration.spec.ts` (1). **A `@google-cloud/storage` bump does not fix it** (checked against the published 9.0.0: it depends on `gaxios` 8.3.1, whose CommonJS build still does `await import('node-fetch')`), and adapting the specs would weaken them. Measure first with a scratch guard bypass that is never committed: one shard without the flag and without those two specs, against the baseline (about 31 MB retained per suite). Only if it clears the bar, **net of the extra run's fixed cost**, split the two specs into their own Jest project (`integration-gcs`), run by its own invocation that keeps the flag, while the main project drops it. Requirements of the split:
+   - the heap reporter writes one file per invocation (today it truncates its file when a run starts, so a second run would overwrite the first) and `scripts/integration-report.cjs` merges them;
+   - the script keeps **both** invocations' exit codes, so a failure in the second run is not hidden;
+   - `createPlatformIntegrationApp({ useRealStorage: true })` throws the guard's actionable message when the flag is missing, so the cryptic ESM error never returns looking like a flake (the reason the guard was written);
+   - a check, in `scripts/` or as a backend unit spec, that the two projects together list exactly the `*.integration.spec.ts` files on disk, so no spec can match neither;
+   - `pr-tests.yml` runs both invocations in the same job, and every place that says `--selectProjects integration` is updated: `.claude/commands/pre-pr.md` and `implement-story.md` (regenerate their `.agents` mirrors with `bash scripts/codex-skill.sh`), `docs/CI_TRAPS.md` rows 132 and 376, `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_TESTING.md`, and the error text in `src/test/test-datasource.ts`.
+4. **Lever 4, measurement only: what the Nest test helpers' module graph costs.** Record, per helper, the load cost of the modules it imports (the booking helper took 1.6 s warm and 6.4 s cold in Story 0). **No helper is changed here**: trimming what a suite boots would change what it tests, which the no-coverage-loss rule forbids unless wiring is not what the suite asserts. A later story decides from this data.
+
+**Dropped, with Story 0's numbers (no work here):** `workerIdleMemoryLimit` (Jest runs in band; there is no worker to recycle), per-suite entity lists (a DataSource initialises in 20 to 85 ms and the hand-composed suites retain a third as much), a template database or container reuse (at most about 2% of a 9 to 11 minute job), hoisting read-only arrange (at most 13.7 s of 335 s, 4%), and another ceiling bump.
+
+**Coverage proofs (the no-coverage-loss constraint, checked mechanically for every adopted lever):**
+- the sorted `path :: fullName` list of the run equals the baseline of 2,349 unique names (hash `f6743f99882c6746`, from the CI run of Story 0's PR; the same list is reproducible on the Story 0 merge commit `d381e521c`), all passed, with 169 suites matching hash `c883533ccd51ebe1`;
+- for a transformer change (lever 1), the emitted decorator metadata (`design:type`, `design:paramtypes`, `design:returntype`) of every entity, injectable and controller is identical to the current compile, checked by a one-off script that diffs both outputs: TypeORM and Nest read it at runtime, and explicit column types can hide a difference from the tests;
+- for the split (lever 0), the two projects together list exactly the files on disk.
 
 **Backend use case steps:** none.
 **Backend HTTP surface:** none.
 **BFF endpoint spec:** none.
 **New migration / i18n keys / env vars / feature flags:** none.
 
-**Files to create/modify:**
-- `apps/backend/jest.config.ts` (modify: transform options, `workerIdleMemoryLimit`, a separate project for the real-storage specs if lever 0 pays, as the data supports)
-- `apps/backend/src/test/integration-run-guard.ts`, `apps/backend/package.json` and the lockfile (modify, only if lever 0 pays: the guard names the project that needs the flag, the scripts select it, and a `@google-cloud/storage` bump if that is the fix)
-- `apps/backend/src/test/test-datasource.ts`, `apps/backend/src/test/integration-global-setup.ts` (modify, only for the levers adopted)
-- `apps/backend/src/test/utils/*-integration-app.ts` and the harness files they name (modify, only for the helpers trimmed)
-- the `*.integration.spec.ts` files Story 0 lists for hoisting (modify: only the move of a read-only arrange from `beforeEach` into `beforeAll`; exact list fixed at discovery)
-- `.github/workflows/pr-tests.yml` (modify: the Jest cache step)
-- `docs/ENGINEERING_RULES_TESTING.md`, `docs/TESTING_STRATEGY.md` (modify: the new configuration, the adopted and dropped levers with their numbers)
-- `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`, the adopt-or-drop table)
+**Files to create/modify (only for the levers adopted; the measurement scratch work is never committed):**
+- `apps/backend/jest.config.ts` (modify: the transform options if lever 1 is adopted; the `integration-gcs` project and the main project's path ignore if lever 0 is)
+- `apps/backend/src/test/integration-run-guard.ts` and `integration-run-guard.spec.ts` (modify, lever 0: the guard names the project that needs the flag; spec cases for both projects)
+- `apps/backend/src/test/utils/platform-integration-app.ts` (modify, lever 0: `useRealStorage` throws the guard's message without the flag)
+- `apps/backend/src/test/test-datasource.ts` (modify, lever 0: the error text)
+- `apps/backend/package.json` (modify: the scripts for the second project and both invocations of `test:integration:report`)
+- `scripts/integration-heap-reporter.cjs`, `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (modify, lever 0: per-invocation heap files, merged report, both exit codes)
+- `scripts/` or `apps/backend/src/test/` (new, lever 0: the projects-equal-disk check and its spec)
+- `.github/workflows/pr-tests.yml` (modify, lever 0: the second invocation in the same job; no cache step)
+- `package.json` (modify: the script that runs the new check, if it lives in `scripts/`)
+- `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and their regenerated `.agents/skills/*/SKILL.md` mirrors, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_TESTING.md` (modify: the new invocation, the adopted and dropped levers with their numbers)
+- `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`, the adopt-or-drop table with every raw measurement)
 
 **Acceptance criteria — product:**
-- [ ] The same integration suite uses measurably less peak memory per worker and less time, with the before and after figures from CI in the PR body.
+- [ ] Each remaining lever has a decision (adopted or dropped) backed by the measured numbers in the Findings, and the levers adopted measurably cut suite time or peak heap by the bar, with before and after figures from CI in the PR body.
 
 **Acceptance criteria — technical:**
-- [ ] **No test coverage lost:** the suite and test totals and the sorted suite list after the change equal Story 0's baseline exactly; no spec is deleted, skipped, merged or weakened. The PR's diff to `*.spec.ts` files is limited to import changes for a trimmed helper and the move of a read-only arrange into `beforeAll`; the count of `it(`/`test(` cases and of `expect(` calls in the touched specs is the same before and after (the two numbers per spec are in the PR body), and a hoisted spec passes both whole and run alone with `-t`.
-- [ ] **Lever 0 is decided with numbers:** the specs that need `--experimental-vm-modules` are listed, the retained MB per suite and peak heap with and without the flag are in the Findings, and when the flag is removed from the main run every one of those specs still runs against the real storage emulator in the same CI job (same suite and test totals as the baseline).
+- [ ] **No test coverage lost:** the sorted `path :: fullName` list of the integration run equals the baseline (hash `f6743f99882c6746`, 2,349 names, all passed) and the suite list equals hash `c883533ccd51ebe1`; no spec is deleted, skipped, merged or weakened. The `*.spec.ts` diff is limited to what lever 0 needs (the guard spec, the helper's `useRealStorage` check), and the number of `it(`/`test(` cases and `expect(` calls in every touched spec is the same before and after (both numbers per spec are in the PR body).
+- [ ] **Transformer equivalence (if lever 1 is adopted):** the emitted decorator metadata of every entity, injectable and controller is identical before and after; the diff script's output is in the PR body.
+- [ ] **Projects equal disk (if lever 0 is adopted):** a named test fails when a `*.integration.spec.ts` file matches neither project, and passes now; the two specs still run against the real storage emulator in the same CI job.
+- [ ] **Lever 0 is decided with numbers:** the specs that need the flag are listed, the retained MB per suite and peak heap with and without the flag are in the Findings, and the extra run's cost is subtracted before the bar is applied.
 - [ ] **Type safety kept:** if any type-check setting changes, a deliberately wrong type in one spec fails the CI type-check job (evidence in the PR; not committed), and `tsc --noEmit` still includes every spec and test helper.
 - Unit:
+  - [ ] `integration-run-guard.spec.ts` (lever 0): the main project runs without the flag; a spec of the `integration-gcs` project without it fails with the actionable message; `useRealStorage: true` without the flag throws the same message
+  - [ ] `integration-report.spec.cjs` (lever 0): two heap files merge into one report, a failed second invocation fails the script, an empty second file is tolerated
   - [ ] the full backend unit suite passes with the same test count as before the change
 - Integration:
-  - [ ] the full integration suite passes in CI with the same suite and test count; for a trimmed helper, every suite that uses it passes unchanged
+  - [ ] the full integration run in CI passes with the same suite and test count and names
 - Tenant isolation: [ ] the fixed-UUID and concurrent-lock specs (`docs/LOCK_CATALOG.md` § 3.1) still pass and still fail without their lock (one mutation check named in the PR)
 - E2E: none
-- [ ] Peak heap and duration are reported before and after, from CI runs of the same commit range
 - [ ] Coverage ≥80% on changed code, `tsc --noEmit` clean, lint clean
+
+**Live-verification check:** the PR's own CI run (the same commit range as the measurement): `Backend Integration Tests` shows the same 169 suites, 2,349 tests and test-name hash, the merged report lists both invocations, and the job duration and peak heap are reported against Story 0's baseline (10m34s, 6,287 MB). A lever adopted on local numbers whose CI run does not confirm the gain within the noise is reverted. Cold-versus-warm cache numbers are not verified in CI here; Story 4 verifies the cache itself.
+**PR sequence:** 1 PR (workflow, Jest configuration and test-helper changes; no Terraform, so `infra/terraform/README.md`'s playbook does not apply). If no lever clears the bar, the PR is the Findings plus the docs only.
+
+**Discovery decisions (TD62-S1, 2026-11-28):**
+- **Levers kept:** 0, 1, and the measurements of 2 and 4; 3, 5, 6 and 7 dropped with Story 0's numbers.
+- **Bar:** 10% suite time (median of three cold A/B runs) or 10% peak heap, net of added fixed cost and marginal over adopted levers; the 5% proposed first was below the measured noise.
+- **Transformer:** ts-jest transpile-only first, `@swc/jest` as the fallback, both gated by the decorator-metadata diff.
+- **Jest cache:** carved out into Story 4 (restore on every run, save only from `main`, designed with the shards); this story only measures cold against warm.
+- **Coverage proofs:** the exact test-name list (hash above), the metadata diff and the projects-equal-disk check, on top of the suite and test counts.
+- **Dependency bump:** ruled out as a fix for lever 0 (`@google-cloud/storage` 9.0.0 still reaches `await import('node-fetch')` through `gaxios` 8.3.1).
 
 ---
 
@@ -304,6 +325,7 @@ Measured locally on the development host (8 GB RAM, warm Docker images) with the
 | Suites | **169** (43, 42, 42, 42 per shard), 0 failed |
 | Tests | **2,349** passed, 0 failed (638, 549, 754, 408 per shard); the TD's "about 1,793" was an undercount |
 | Sorted suite list | 169 paths; `find apps/backend/src -name '*.integration.spec.ts' \| sort \| sha256sum` starts `c883533ccd51ebe1`. The suites the four shards executed hash to the same value, so **the union of the shards equals the files on disk** |
+| Test names | **2,349 unique `path :: fullName`, all passed**; sorted hash `f6743f99882c6746` (taken from the CI artifact of run 46140636192, which expires on 2026-12-12; the list is reproducible on the merge commit `d381e521c`) |
 | Sum of suite durations | 335 s (median suite 1.6 s; 6 suites over 5 s, 50 s in total; slowest `recurring-booking-schedule.controller` 18.2 s) |
 | Peak heap per shard | 2,299 / 2,134 / 2,226 / 2,036 MB (first suite 708 to 948 MB) |
 | CI job before this PR (last eight runs, from the TD) | 8m46s to 10m55s, one worker, no report |
