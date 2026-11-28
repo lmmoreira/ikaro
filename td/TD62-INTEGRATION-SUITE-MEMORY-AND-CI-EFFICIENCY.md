@@ -184,10 +184,10 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 - `apps/backend/src/test/utils/platform-integration-app.ts` (modify, lever 0: `useRealStorage` throws the guard's message without the flag)
 - `apps/backend/src/test/test-datasource.ts` (modify, lever 0: the error text)
 - `apps/backend/package.json` (modify: the scripts for the second project and both invocations of `test:integration:report`)
-- `scripts/integration-heap-reporter.cjs`, `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (modify, lever 0: per-invocation heap files, merged report, both exit codes)
-- `scripts/` or `apps/backend/src/test/` (new, lever 0: the projects-equal-disk check and its spec)
-- `.github/workflows/pr-tests.yml` (modify, lever 0: the second invocation in the same job; no cache step)
-- `package.json` (modify: the script that runs the new check, if it lives in `scripts/`)
+- `scripts/integration-run.cjs` and its spec (new, lever 0: runs both invocations, keeps both exit codes, writes one heap file and one Jest JSON per invocation); `scripts/integration-report.cjs` and its spec (modify, lever 0: merges the invocations of a report folder); `scripts/integration-heap-reporter.cjs` needed no change (it already writes the file named by `INTEGRATION_HEAP_FILE`)
+- `scripts/integration-projects-check.cjs` and its spec (new, lever 0: the projects-equal-disk check), run by `pnpm integration-projects:check` in the Architecture validation job
+- `.github/workflows/pr-tests.yml` needed no change: the job already runs `test:integration:report`, which now runs both invocations in the same job; `.github/workflows/pr-quality.yml` (modify: the tooling specs and the projects check)
+- `package.json` (modify: `integration-tooling:test` and `integration-projects:check`), `apps/backend/tsconfig.jest.json`, `apps/backend/src/test/integration-gcs-setup.ts`, `apps/backend/src/test/entity-column-types.spec.ts`, `apps/backend/src/test/utils/platform-integration-app.spec.ts` (new)
 - `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and their regenerated `.agents/skills/*/SKILL.md` mirrors, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_TESTING.md` (modify: the new invocation, the adopted and dropped levers with their numbers)
 - `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`, the adopt-or-drop table with every raw measurement)
 

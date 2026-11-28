@@ -212,6 +212,17 @@ test('main merges the invocations of a report folder, appends markdown to the jo
   assert.match(none.join('\n'), /No suite results were recorded/);
 });
 
+test('an empty heap file of one invocation does not break the report of the others', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-report-'));
+  fs.writeFileSync(path.join(dir, 'heap-main.ndjson'), ndjson([entry('a', 1000, 100)]));
+  fs.writeFileSync(path.join(dir, 'heap-gcs.ndjson'), '');
+
+  const printed = [];
+  main(['--dir', dir], {}, (text) => printed.push(text));
+  assert.match(printed.join('\n'), /Suites: 1 /);
+  assert.match(printed.join('\n'), /\[gcs\] Heap: no per-suite figures/);
+});
+
 test('combineSummaries adds the totals up and keeps the heap per invocation', () => {
   const jest = (suites, tests) => ({
     numTotalTestSuites: suites,
