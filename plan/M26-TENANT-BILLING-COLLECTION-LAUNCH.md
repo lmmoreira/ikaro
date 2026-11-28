@@ -1642,7 +1642,7 @@ Once a BOOKING removal is saved, the bookable window must stop at its **effectiv
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
-### M26-S19a — Plan timeline rule, paid-charge alignment and the issuer service (UC-136 foundations, no HTTP)
+### M26-S19a — Plan timeline rule, paid-charge alignment and the issuer service (UC-136 foundations, no HTTP) ✅ Done
 
 **Agent:** `backend-ts`
 **Complexity:** L
