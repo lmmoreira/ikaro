@@ -139,7 +139,7 @@ Fix the documentation drift the investigation proves: the container-reuse statem
 
 ---
 
-### Story 1 — Cut the cost of each integration suite where the data says it pays
+### Story 1 — Cut the cost of each integration suite where the data says it pays ✅ Done
 
 **Agent:** `backend-ts`
 **Complexity:** M
