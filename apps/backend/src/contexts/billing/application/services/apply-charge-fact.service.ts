@@ -64,6 +64,11 @@ interface FollowUps {
   newRecovery: Charge | null;
 }
 
+function periodSiblingState(replacement: Charge | null): ChargeFactContext['periodSibling'] {
+  if (replacement?.kind !== 'PERIOD') return 'NONE';
+  return replacement.open ? 'OPEN' : 'SETTLED';
+}
+
 const NOTHING_APPLIED: Omit<ApplyChargeFactReport, 'result'> = {
   recoveryChargeId: null,
   revived: false,
@@ -79,11 +84,6 @@ const NOTHING_APPLIED: Omit<ApplyChargeFactReport, 'result'> = {
  * I/O: the caller re-read the provider **before** calling. The access cache is evicted by the
  * cached subscription repository after commit, so there is no explicit invalidation here.
  */
-function periodSiblingState(replacement: Charge | null): ChargeFactContext['periodSibling'] {
-  if (replacement?.kind !== 'PERIOD') return 'NONE';
-  return replacement.open ? 'OPEN' : 'SETTLED';
-}
-
 @Injectable()
 export class ApplyChargeFactService {
   private readonly logger = new AppLogger(ApplyChargeFactService.name);

@@ -1213,7 +1213,9 @@ flowchart TD
     B -->|no| N[applied as before: no alignment]
     B -->|yes, PERIOD| C{the same period start is held by a settled replacement, or by an open one while the subscription already moved past the period?}
     C -->|yes| X[second payment: the row stays CANCELED, its cancel flag is cleared, warned, refunded in the console]
-    C -->|no| D[mark PAID, markPeriodPaid]
+    C -->|no| M{subscription already moved past this period?}
+    M -->|yes| X3[existing double payment: REFUNDED, no alignment]
+    M -->|no| D[mark PAID, markPeriodPaid]
     B -->|yes, RECOVERY| E{subscription already reactivated?}
     E -->|yes| X2[existing double payment: REFUNDED]
     E -->|no| F[mark PAID, reactivateOnPayment]
