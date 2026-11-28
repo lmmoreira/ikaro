@@ -23,7 +23,7 @@ Tests in Ikaro are **executable specifications**. Each test proves that a specif
 | Frontend unit + component | **Vitest** | Faster than Jest, native ESM, Vite-native |
 | Frontend components | **React Testing Library** | Tests behaviour, not implementation |
 | HTTP integration | **Supertest** | NestJS-native HTTP testing |
-| Real DB / Pub/Sub | **Testcontainers** | One shared ephemeral Postgres container per integration run (started in `globalSetup`); isolation is per-tenant UUID |
+| Real DB / Pub/Sub | **Testcontainers** | One shared ephemeral Postgres container per Jest invocation (started in `globalSetup`); isolation is per-tenant UUID |
 | API contract | **Spectral** *(planned — not implemented)* | OpenAPI linting — validates spec consistency in CI |
 | E2E | **Playwright** | Full browser automation, cross-context flows |
 | In-memory fakes | **Manual** | Hand-written in-memory adapters (see §In-Memory Adapters) |
