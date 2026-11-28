@@ -6,6 +6,7 @@ const test = require('node:test');
 
 const {
   buildSummary,
+  combineSummaries,
   main,
   normalizeSuitePath,
   parseArgs,
@@ -183,32 +184,95 @@ test('parseArgs rejects an unknown flag and a bad --top', () => {
   assert.equal(parseArgs(['--top', '3', '--list']).list, true);
 });
 
-test('main prints the summary, appends markdown to the job summary and tolerates missing files', () => {
+test('main merges the invocations of a report folder, appends markdown to the job summary and tolerates missing files', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-report-'));
-  const heapFile = path.join(dir, 'heap.ndjson');
   const jobSummary = path.join(dir, 'summary.md');
-  fs.writeFileSync(heapFile, ndjson([entry('a', 2000, 111), entry('b', 500, 222)]));
+  fs.writeFileSync(
+    path.join(dir, 'heap-main.ndjson'),
+    ndjson([entry('a', 2000, 111), entry('b', 500, 222)]),
+  );
+  fs.writeFileSync(path.join(dir, 'heap-gcs.ndjson'), ndjson([entry('c-gcs', 900, 333)]));
 
   const printed = [];
-  main(
-    ['--heap', heapFile, '--jest', path.join(dir, 'missing.json'), '--list'],
-    { GITHUB_STEP_SUMMARY: jobSummary },
-    (text) => printed.push(text),
-  );
-  assert.match(printed.join('\n'), /Suites: 2 .*totals from heap/);
-  assert.match(printed.join('\n'), /Suite paths \(2, sorted\)/);
+  main(['--dir', dir, '--list'], { GITHUB_STEP_SUMMARY: jobSummary }, (text) => printed.push(text));
+  const out = printed.join('\n');
+  assert.match(out, /Suites: 3 .*totals from heap/);
+  assert.match(out, /\[gcs\] Heap after the first suite 333 MB/);
+  assert.match(out, /\[main\] Heap after the first suite 111 MB/);
+  assert.match(out, /Suite paths \(3, sorted\)/);
   const markdown = fs.readFileSync(jobSummary, 'utf8');
   assert.match(markdown, /^## Backend integration run/);
   assert.match(
     markdown,
-    /\| 1 \| `apps\/backend\/src\/a\.integration\.spec\.ts` \| 2\.0 s \| 111 MB \|/,
+    /\| main 1 \| `apps\/backend\/src\/a\.integration\.spec\.ts` \| 2\.0 s \| 111 MB \|/,
   );
 
   const none = [];
-  main(['--heap', path.join(dir, 'nope'), '--jest', path.join(dir, 'nope2')], {}, (text) =>
-    none.push(text),
-  );
+  main(['--dir', path.join(dir, 'nope')], {}, (text) => none.push(text));
   assert.match(none.join('\n'), /No suite results were recorded/);
+});
+
+test('an empty heap file of one invocation does not break the report of the others', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-report-'));
+  fs.writeFileSync(path.join(dir, 'heap-main.ndjson'), ndjson([entry('a', 1000, 100)]));
+  fs.writeFileSync(path.join(dir, 'heap-gcs.ndjson'), '');
+
+  const printed = [];
+  main(['--dir', dir], {}, (text) => printed.push(text));
+  assert.match(printed.join('\n'), /Suites: 1 /);
+  assert.match(printed.join('\n'), /\[gcs\] Heap: no per-suite figures/);
+});
+
+test('combineSummaries adds the totals up and keeps the heap per invocation', () => {
+  const jest = (suites, tests) => ({
+    numTotalTestSuites: suites,
+    numFailedTestSuites: 0,
+    numTotalTests: tests,
+    numFailedTests: 0,
+    testResults: [],
+  });
+  const main = buildSummary({ heapEntries: [entry('a', 3000, 100)], jestReport: jest(168, 2340) });
+  const gcs = buildSummary({ heapEntries: [entry('b-gcs', 1000, 500)], jestReport: jest(1, 9) });
+  const merged = combineSummaries([
+    { name: 'main', summary: main },
+    { name: 'gcs', summary: gcs },
+  ]);
+  assert.equal(merged.totals.suites, 169);
+  assert.equal(merged.totals.tests, 2349);
+  assert.deepEqual(
+    merged.heapByRun.map(({ name, heap }) => [name, heap.peak.heapMB]),
+    [
+      ['main', 100],
+      ['gcs', 500],
+    ],
+  );
+  assert.deepEqual(
+    merged.slowest.map((suite) => suite.run),
+    ['main', 'gcs'],
+  );
+});
+
+test('combineSummaries of no invocation is the empty summary', () => {
+  assert.equal(combineSummaries([]).totals.suites, 0);
+});
+
+test('a total missing from one invocation is unknown for the whole run, never a partial sum', () => {
+  const full = buildSummary({
+    heapEntries: [entry('a', 1, 1)],
+    jestReport: {
+      numTotalTestSuites: 1,
+      numFailedTestSuites: 0,
+      numTotalTests: 2,
+      numFailedTests: 0,
+      testResults: [],
+    },
+  });
+  const heapOnly = buildSummary({ heapEntries: [entry('b', 1, 1)] });
+  const merged = combineSummaries([
+    { name: 'a', summary: full },
+    { name: 'b', summary: heapOnly },
+  ]);
+  assert.equal(merged.totals.failedTests, null);
 });
 
 test('the heap reporter writes one line per suite and truncates on a new run', () => {

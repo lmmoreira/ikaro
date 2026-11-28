@@ -65,7 +65,8 @@ export async function createTestDataSource(): Promise<DataSource> {
   const url = process.env['TEST_DATABASE_URL'];
   if (!url) {
     throw new Error(
-      'TEST_DATABASE_URL is not set. Run integration tests via: jest --selectProjects integration',
+      'TEST_DATABASE_URL is not set. Run integration tests via: pnpm --filter @ikaro/backend ' +
+        'test:integration (or jest --selectProjects integration / integration-gcs)',
     );
   }
 

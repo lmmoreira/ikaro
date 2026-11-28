@@ -41,7 +41,7 @@ The backend integration suite runs as one Jest worker (`--maxWorkers=1`, `apps/b
 **Every story below must leave the integration (and unit) suites testing exactly what they test today. This is mandatory, not a goal.** A speed or memory gain that costs a test is a failed story.
 
 - No test is deleted, skipped (`.skip`, `xit`, `todo`), merged away, moved out of the integration project, or weakened (a looser assertion, a removed case, a mock added where a real database ran) to save time or memory.
-- **Separate scenarios stay separate tests; only their shared setup may be shared.** Two related tests are never combined into one `it` to save a setup: that hides which scenario broke and puts the assertions at risk. The saving is taken from the setup instead (Story 1's `beforeAll` hoisting), and it is allowed only for an arrange that the tests merely read.
+- **Separate scenarios stay separate tests; only their shared setup may be shared.** Two related tests are never combined into one `it` to save a setup: that hides which scenario broke and puts the assertions at risk. The saving is taken from the setup instead (hoisting a read-only arrange into `beforeAll`, which Story 1 measured and dropped), and it is allowed only for an arrange that the tests merely read.
 - The **set of suites and tests that run in CI must not shrink.** Story 0 records the baseline (suite count, test count, the sorted list of suite paths) from a green run; every later story proves, with numbers, that the same suites and the same test count run afterwards. A sharded run proves it mechanically: the union of the suites executed by all shards equals the set of `*.integration.spec.ts` files on disk, and CI fails when it does not (Story 2).
 - **Type safety of test code must not drop.** If Jest stops type-checking per file (Story 1), `tsc --noEmit` must still type-check every spec and test helper, and a deliberately introduced type error in a spec must fail the CI type-check job (shown once, in the PR, and not committed).
 - **SonarCloud's differential coverage is unchanged.** Integration specs feed no coverage report today (they are excluded from `collectCoverageFrom`), and the unit coverage that does feed it (`backend-coverage`) must be produced exactly as before; the quality gate result on the PR is the evidence.
@@ -106,9 +106,9 @@ Fix the documentation drift the investigation proves: the container-reuse statem
 - `apps/backend/package.json` (modify: a `test:integration:report` script that adds the same flags locally; `test:integration` itself unchanged)
 - `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (new)
 - `scripts/integration-heap-reporter.cjs` (new: a Jest reporter passed on the CLI only, `--reporters default --reporters <file>`, writing each suite's path, duration and `memoryUsage`; no Jest config change)
-- `package.json` (root, modify: an `integration-report:test` script, `node --test scripts/integration-report.spec.cjs`)
-- `.github/workflows/pr-quality.yml` (modify: a step running `pnpm integration-report:test` beside `dep-cruise:test`, so the spec runs in CI)
-- `docs/ENGINEERING_RULES_TESTING.md`, `.copilot/context.md` (modify: the corrected reuse statements and the pointer to these findings); `docs/TESTING_STRATEGY.md` and `docs/CI_TRAPS.md` needed no change (the first already says one shared ephemeral container per run)
+- `package.json` (root, modify: an `integration-report:test` script, `node --test scripts/integration-report.spec.cjs`; renamed `integration-tooling:test` by TD62-S1, which also runs the orchestrator's and the projects check's specs)
+- `.github/workflows/pr-quality.yml` (modify: a step running `pnpm integration-report:test` (now `integration-tooling:test`) beside `dep-cruise:test`, so the spec runs in CI)
+- `docs/ENGINEERING_RULES_TESTING.md`, `.copilot/context.md` (modify: the corrected reuse statements and the pointer to these findings); `docs/TESTING_STRATEGY.md` and `docs/CI_TRAPS.md` needed no change in Story 0 (TD62-S1 edits both: the first said one shared ephemeral container per run)
 - `.coderabbit.yaml`, `apps/backend/src/test/utils/valid-cpf.ts` and 10 `*.integration.spec.ts` files (modify: comments only, the container-reuse claim)
 - `.gitignore` (modify: the `integration-report/` output folder)
 - `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`)
@@ -150,14 +150,14 @@ Fix the documentation drift the investigation proves: the container-reuse statem
 **Description:**
 Story 0 ranked the levers with numbers (`## Findings`). This story **measures each remaining lever under one protocol, then adopts it only if it clears the bar**; a lever below the bar is dropped and its numbers go in the Findings. Every adopted lever is its own commit so a regression is easy to revert.
 
-**Adoption bar.** A lever is adopted when it cuts the single-process **suite time by at least 10%** (the median of three cold A/B runs) **or the peak heap by at least 10%** (a single run is enough: heap repeats within about 4%). The gain is counted **net of any fixed cost the lever adds** (lever 0's split adds about 13 s per run) and **as the marginal gain on top of the levers already adopted** (a warm Jest cache already skips type-checking, so lever 1 is judged after lever 2's data). The bar is above the noise Story 0 measured: two equivalent shard runs took 91 s and 84 s on this host, and the CI job ranged 8m46s to 10m55s.
+**Adoption bar.** A lever is adopted when it cuts the single-process **suite time by at least 10%** (the median of three cold A/B runs) **or the peak heap by at least 10%** (a single run is enough when the gain dwarfs the spread: heap repeated within 1 to 4.5% across the lever 1 runs and within 7 to 10% across the lever 0 runs (raw values in the Findings), against gains of about 32%). The gain is counted **net of any fixed cost the lever adds** (lever 0's split adds about 13 s per run) and **as the marginal gain on top of the levers already adopted** (a warm Jest cache already skips type-checking, so lever 1 is judged after lever 2's data). Time is noisy here: two equivalent shard runs took 91 s and 84 s, the first run of a series was slower than the next two by 4 to 41% in 8 of the 10 time series listed below (the two with-flag series show none), and the CI job ranged 8m46s to 10m55s. A time gain is therefore only believed when the median of three clears the bar and the raw runs agree; a heap gain repeated within 1 to 10% and is the sturdier signal.
 
 **Measurement protocol.** The host is quiet (no other Jest, Codex or push hook; `pgrep -af "jest|git push|codex"`); `/tmp/jest_rs` is cleared before every cold run; A and B alternate (ABAB), three pairs, the median is the figure and every raw number is recorded in the Findings; the four-shard recipe at 4096 MB (`docs/CI_TRAPS.md`) is used locally, with `test:integration:report`'s reporter for per-suite figures. The PR's own CI run confirms the result; it does not decide it.
 
 **Levers (locked at discovery, 2026-11-28).** In this order of work:
 
-1. **Lever 2, measurement only: what a warm Jest cache is worth.** Run the whole suite cold and then warm (same commit) and record the difference, so the CI cache story (Story 4) is sized with a number. No workflow cache step is added here: the PR's own first run is always a miss, a `main`-side producer job costs a full integration run per merge, and Story 2's shards each restore the cache, so the cache is designed with the shard layout (Story 4).
-2. **Lever 1: per-file type-checking in Jest.** Measure ts-jest in transpile-only mode (`isolatedModules` or `diagnostics: false`) as the marginal gain over the warm-cache figure from step 1 and on a cold cache (the path a cache producer and every cold run take). If it is under the bar, or decorator metadata changes (below), measure `@swc/jest` (swc already builds production). `tsc --noEmit` keeps type-checking every spec and helper.
+1. **Lever 2, measurement only: what a warm Jest cache is worth.** Run shard 4/4 (42 suites, 408 tests, the same unit as every other lever here) cold and then warm (same commit) and record the difference, so the later CI-cache story (not yet drafted) is sized with a number: the cache is restored per shard in Story 2's layout, so one shard is the unit that story needs, and the later story re-measures it on the final shard layout rather than extrapolating a whole-suite figure. No workflow cache step is added here: the PR's own first run is always a miss, a `main`-side producer job costs a full integration run per merge, and Story 2's shards each restore the cache, so the cache is designed with the shard layout in that later story.
+2. **Lever 1: per-file type-checking in Jest.** Measure ts-jest in transpile-only mode (`isolatedModules` or `diagnostics: false`) as the marginal gain over the warm-cache figure from step 1 and on a cold cache (the path a cache producer and every cold run take). If it is under the bar, or decorator metadata changes (below), measure `@swc/jest` (swc already builds production). `tsc --noEmit` keeps type-checking every spec and helper. **Scope (decided in the PR's first review round):** the per-file compile applies to the integration projects and the global setup only; the unit project and every coverage run keep the type-aware compile, because the per-file output makes Istanbul count the emitted metadata type guards as branches (below).
 3. **Lever 0: retire `--experimental-vm-modules` from the main run.** The guard in `src/test/integration-run-guard.ts` demands the flag because `teeny-request` 10 (pinned by a security override in `pnpm-workspace.yaml`; `@google-cloud/storage` itself declares `^9`) does an unconditional `import('node-fetch')` that Jest's CommonJS mode rejects, and only **two specs with 9 tests** reach the real storage emulator: `shared/infrastructure/gcs/gcs-signed-url.adapter.integration.spec.ts` (8) and `contexts/platform/infrastructure/controllers/hotsite-admin.controller.gcs-promotion.integration.spec.ts` (1). **A `@google-cloud/storage` bump does not fix it** (checked against the published 9.0.0: it depends on `gaxios` 8.3.1, whose CommonJS build still does `await import('node-fetch')`), and adapting the specs would weaken them. Measure first with a scratch guard bypass that is never committed: one shard without the flag and without those two specs, against the baseline (about 31 MB retained per suite). Only if it clears the bar, **net of the extra run's fixed cost**, split the two specs into their own Jest project (`integration-gcs`), run by its own invocation that keeps the flag, while the main project drops it. Requirements of the split:
    - the heap reporter writes one file per invocation (today it truncates its file when a run starts, so a second run would overwrite the first) and `scripts/integration-report.cjs` merges them;
    - the script keeps **both** invocations' exit codes, so a failure in the second run is not hidden;
@@ -168,9 +168,9 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 
 **Dropped, with Story 0's numbers (no work here):** `workerIdleMemoryLimit` (Jest runs in band; there is no worker to recycle), per-suite entity lists (a DataSource initialises in 20 to 85 ms and the hand-composed suites retain a third as much), a template database or container reuse (at most about 2% of a 9 to 11 minute job), hoisting read-only arrange (at most 13.7 s of 335 s, 4%), and another ceiling bump.
 
-**Coverage proofs (the no-coverage-loss constraint, checked mechanically for every adopted lever):**
-- the sorted `path :: fullName` list of the run equals the baseline of 2,349 unique names (hash `f6743f99882c6746`, from the CI run of Story 0's PR; the same list is reproducible on the Story 0 merge commit `d381e521c`), all passed, with 169 suites matching hash `c883533ccd51ebe1`;
-- for a transformer change (lever 1), the emitted decorator metadata (`design:type`, `design:paramtypes`, `design:returntype`) of every entity, injectable and controller is identical to the current compile, checked by a one-off script that diffs both outputs: TypeORM and Nest read it at runtime, and explicit column types can hide a difference from the tests;
+**Coverage proofs (the no-coverage-loss constraint, checked mechanically for every adopted lever; the unit suite's branch totals must also stay at 8,695 or close to it, since a jump means the metadata guards are being counted):**
+- the sorted `path :: fullName` list of the run equals the baseline of 2,349 unique names (hash `01cc901634c2df4d` once the one title that embeds a per-run random slug, `ikaro-owner-<8 hex>` in `internal-signup.controller.integration.spec.ts`, is normalized; `f6743f99882c6746` unnormalized, from the CI run of Story 0's PR, reproducible on the Story 0 merge commit `d381e521c`), all passed, with the 169 baseline suites matching hash `c883533ccd51ebe1` and the column guard as the one added file (170 files, hash `3391535b1349134b`; 171 files, `800d0b214229b70c` and 2,362 tests once `main`'s M26-S19a integration spec is merged);
+- for a transformer change (lever 1), the emitted decorator metadata (`design:type`, `design:paramtypes`, `design:returntype`) of every entity, injectable and controller does not differ in any way that reaches runtime from the current compile (every difference is inert: a TypeORM column that declares its `type`, a Nest parameter with an explicit `@Inject` token), checked by a one-off dump of the `design:*` metadata under both compiles, and pinned by a permanent integration spec (it must run under the per-file compile) that fails when a column would reflect as `Object`: TypeORM and Nest read the metadata at runtime, and explicit column types can hide a difference from the tests;
 - for the split (lever 0), the two projects together list exactly the files on disk.
 
 **Backend use case steps:** none.
@@ -184,10 +184,10 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 - `apps/backend/src/test/utils/platform-integration-app.ts` (modify, lever 0: `useRealStorage` throws the guard's message without the flag)
 - `apps/backend/src/test/test-datasource.ts` (modify, lever 0: the error text)
 - `apps/backend/package.json` (modify: the scripts for the second project and both invocations of `test:integration:report`)
-- `scripts/integration-heap-reporter.cjs`, `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (modify, lever 0: per-invocation heap files, merged report, both exit codes)
-- `scripts/` or `apps/backend/src/test/` (new, lever 0: the projects-equal-disk check and its spec)
-- `.github/workflows/pr-tests.yml` (modify, lever 0: the second invocation in the same job; no cache step)
-- `package.json` (modify: the script that runs the new check, if it lives in `scripts/`)
+- `scripts/integration-run.cjs` and its spec (new, lever 0: runs both invocations, keeps both exit codes, writes one heap file and one Jest JSON per invocation); `scripts/integration-report.cjs` and its spec (modify, lever 0: merges the invocations of a report folder); `scripts/integration-heap-reporter.cjs` needed no change (it already writes the file named by `INTEGRATION_HEAP_FILE`)
+- `scripts/integration-projects-check.cjs` and its spec (new, lever 0: the projects-equal-disk check), run by `pnpm integration-projects:check` in the Architecture validation job
+- `.github/workflows/pr-tests.yml` needed no change: the job already runs `test:integration:report`, which now runs both invocations in the same job; `.github/workflows/pr-quality.yml` (modify: the tooling specs and the projects check)
+- `package.json` (modify: `integration-tooling:test` and `integration-projects:check`), `apps/backend/tsconfig.jest.json`, `apps/backend/src/test/integration-gcs-setup.ts`, `apps/backend/src/test/entity-column-types.integration.spec.ts` (an integration spec, because it must run under the per-file compile), `apps/backend/src/test/utils/platform-integration-app.spec.ts` (new)
 - `.claude/commands/pre-pr.md`, `.claude/commands/implement-story.md` and their regenerated `.agents/skills/*/SKILL.md` mirrors, `docs/CI_TRAPS.md`, `docs/TESTING_STRATEGY.md`, `docs/ENGINEERING_RULES_TESTING.md` (modify: the new invocation, the adopted and dropped levers with their numbers)
 - `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (modify: `## Findings`, the adopt-or-drop table with every raw measurement)
 
@@ -195,29 +195,29 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 - [ ] Each remaining lever has a decision (adopted or dropped) backed by the measured numbers in the Findings, and the levers adopted measurably cut suite time or peak heap by the bar, with before and after figures from CI in the PR body.
 
 **Acceptance criteria — technical:**
-- [ ] **No test coverage lost:** the sorted `path :: fullName` list of the integration run equals the baseline (hash `f6743f99882c6746`, 2,349 names, all passed) and the suite list equals hash `c883533ccd51ebe1`; no spec is deleted, skipped, merged or weakened. The `*.spec.ts` diff is limited to what lever 0 needs (the guard spec, the helper's `useRealStorage` check), and the number of `it(`/`test(` cases and `expect(` calls in every touched spec is the same before and after (both numbers per spec are in the PR body).
-- [ ] **Transformer equivalence (if lever 1 is adopted):** the emitted decorator metadata of every entity, injectable and controller is identical before and after; the diff script's output is in the PR body.
+- [ ] **No test coverage lost:** the sorted `path :: fullName` list of the integration run is the baseline's 2,349 names (hash `01cc901634c2df4d` with the per-run random slug in one title normalized, all passed) plus the 2 tests of `entity-column-types.integration.spec.ts` (2,351 tests), and the suite list is the baseline's 169 files plus that one (170 files, hash `3391535b1349134b`; the baseline's was `c883533ccd51ebe1`; on a branch that also carries `main`'s M26-S19a (`apply-charge-fact.service.alignment.integration.spec.ts`, 11 tests) the totals are 171 files, hash `800d0b214229b70c`, and 2,362 tests; the check is that every baseline name is still present and that the only additions are named); no spec is deleted, skipped, merged or weakened. No existing integration spec is modified; the spec changes are the guard spec's update and one new unit spec (`platform-integration-app.spec.ts`) and one new integration spec (`entity-column-types.integration.spec.ts`, which must run under the per-file compile it protects).
+- [ ] **Transformer equivalence (if lever 1 is adopted):** the decorator metadata of every entity, injectable and controller shows no difference that reaches runtime before and after (the listed differences are in the PR body), and `src/test/entity-column-types.integration.spec.ts` fails when a column reflects as `Object`.
 - [ ] **Projects equal disk (if lever 0 is adopted):** a named test fails when a `*.integration.spec.ts` file matches neither project, and passes now; the two specs still run against the real storage emulator in the same CI job.
 - [ ] **Lever 0 is decided with numbers:** the specs that need the flag are listed, the retained MB per suite and peak heap with and without the flag are in the Findings, and the extra run's cost is subtracted before the bar is applied.
 - [ ] **Type safety kept:** if any type-check setting changes, a deliberately wrong type in one spec fails the CI type-check job (evidence in the PR; not committed), and `tsc --noEmit` still includes every spec and test helper.
 - Unit:
   - [ ] `integration-run-guard.spec.ts` (lever 0): the main project runs without the flag; a spec of the `integration-gcs` project without it fails with the actionable message; `useRealStorage: true` without the flag throws the same message
   - [ ] `integration-report.spec.cjs` (lever 0): two heap files merge into one report, a failed second invocation fails the script, an empty second file is tolerated
-  - [ ] the full backend unit suite passes with the same test count as before the change
+  - [ ] the full backend unit suite passes with the same tests as before the change plus the two this PR adds (this PR adds 1 suite and 2 tests to the unit suite: 725 suites and 8,648 tests on Story 0's head, 726 and 8,650 on this branch before `main` is merged, whose own unit specs add to both)
 - Integration:
   - [ ] the full integration run in CI passes with the same suite and test count and names
 - Tenant isolation: [ ] the fixed-UUID and concurrent-lock specs (`docs/LOCK_CATALOG.md` § 3.1) still pass and still fail without their lock (one mutation check named in the PR)
 - E2E: none
 - [ ] Coverage ≥80% on changed code, `tsc --noEmit` clean, lint clean
 
-**Live-verification check:** the PR's own CI run (the same commit range as the measurement): `Backend Integration Tests` shows the same 169 suites, 2,349 tests and test-name hash, the merged report lists both invocations, and the job duration and peak heap are reported against Story 0's baseline (10m34s, 6,287 MB). A lever adopted on local numbers whose CI run does not confirm the gain within the noise is reverted. Cold-versus-warm cache numbers are not verified in CI here; Story 4 verifies the cache itself.
+**Live-verification check:** the PR's own CI run (the same commit range as the measurement): `Backend Integration Tests` shows 170 suites and 2,351 tests before `main`'s M26-S19a spec is merged, 171 and 2,362 after (the baseline's 169 suites and 2,349 names plus the column guard's 1 suite and 2 tests, plus that spec's 1 suite and 11 tests; the names hash is the baseline's once those 2 are set aside), the merged report lists both invocations, and the job duration and peak heap are reported against Story 0's baseline (10m34s, 6,287 MB). A lever adopted on local numbers whose CI run does not confirm the gain within the noise is reverted. Cold-versus-warm cache numbers are not verified in CI here; the later CI-cache story (not yet drafted) verifies the cache itself.
 **PR sequence:** 1 PR (workflow, Jest configuration and test-helper changes; no Terraform, so `infra/terraform/README.md`'s playbook does not apply). If no lever clears the bar, the PR is the Findings plus the docs only.
 
 **Discovery decisions (TD62-S1, 2026-11-28):**
 - **Levers kept:** 0, 1, and the measurements of 2 and 4; 3, 5, 6 and 7 dropped with Story 0's numbers.
 - **Bar:** 10% suite time (median of three cold A/B runs) or 10% peak heap, net of added fixed cost and marginal over adopted levers; the 5% proposed first was below the measured noise.
 - **Transformer:** ts-jest transpile-only first, `@swc/jest` as the fallback, both gated by the decorator-metadata diff.
-- **Jest cache:** carved out into Story 4 (restore on every run, save only from `main`, designed with the shards); this story only measures cold against warm.
+- **Jest cache:** carved out into a later story, not yet drafted (restore on every run, save only from `main`, designed with the shards); this story only measures cold against warm.
 - **Coverage proofs:** the exact test-name list (hash above), the metadata diff and the projects-equal-disk check, on top of the suite and test counts.
 - **Dependency bump:** ruled out as a fix for lever 0 (`@google-cloud/storage` 9.0.0 still reaches `await import('node-fetch')` through `gaxios` 8.3.1).
 
@@ -236,6 +236,7 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 
 - **The required check name stays `Backend Integration Tests`.** The branch ruleset requires that check by name, and a matrix renames its jobs to `Backend Integration Tests (1/4)`. A final aggregator job named exactly `Backend Integration Tests` (`needs: <the matrix>`, `if: always()`, passing only when every shard succeeded) keeps the required context unchanged, so the ruleset needs no manual edit and no PR is ever blocked by a missing check. `test-suite-passed` keeps depending on it.
 - **The union of the shards must equal the whole suite.** Each shard writes its JSON report (Story 0) as an artifact; the aggregator downloads them and a script, `scripts/integration-shard-union-check.cjs` (with a `.spec.cjs`), fails the job unless the set of suite paths executed across all shards equals the set of `*.integration.spec.ts` files on disk and the summed test count is at least the baseline's. A lost or double-run suite, or a shard that silently ran nothing, turns the check red.
+- **Both Jest projects are covered, not only the sharded one.** Since TD62-S1 the suite is two projects: `integration` (sharded here) and `integration-gcs` (the real-storage specs, which need `--experimental-vm-modules`). The matrix shards `test:integration:main`, and the real-storage specs run once, through `test:integration:gcs`, in their own job or one extra matrix leg; the union check reads the report of every shard and of that run, so the two specs cannot drop out when only the main project is sharded. `scripts/integration-run.cjs` runs both invocations today; the shard jobs call the two scripts directly.
 - **`fail-fast: false`** on the matrix, so one failing shard does not hide the others' results, and `timeout-minutes` is set (the job has none today).
 - Each shard keeps `--maxWorkers=1`, and `TESTCONTAINERS_REUSE_ENABLE` is dropped from the job unless Story 1 made it real.
 - Local `pnpm ci:integration` and `scripts/ci-local.sh` keep working unsharded (they stay the single-process path, with the documented four-shard option from `docs/CI_TRAPS.md` kept for low-memory hosts).
@@ -259,7 +260,7 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 - [ ] Nothing a contributor or the ruleset relies on changes: the check is still called `Backend Integration Tests`, and `All Checks Passed` still gates on it.
 
 **Acceptance criteria — technical:**
-- [ ] **No test coverage lost:** the union check passes on the PR's own CI run (suite set equals the files on disk, test count at least the baseline), and its spec proves it fails on a missing suite, a duplicated suite, an empty shard and a lower test count.
+- [ ] **No test coverage lost:** the union check passes on the PR's own CI run (the suite set across the shards plus the `integration-gcs` run equals the files on disk, test count at least the baseline), and its spec proves it fails on a missing suite, a duplicated suite, an empty shard and a lower test count.
 - Unit:
   - [ ] `integration-shard-union-check.spec.cjs`: the four failure cases above and the passing case
 - Integration: the job itself is the test (see the live check below)
@@ -324,8 +325,8 @@ Measured locally on the development host (8 GB RAM, warm Docker images) with the
 |---|---|
 | Suites | **169** (43, 42, 42, 42 per shard), 0 failed |
 | Tests | **2,349** passed, 0 failed (638, 549, 754, 408 per shard); the TD's "about 1,793" was an undercount |
-| Sorted suite list | 169 paths; `find apps/backend/src -name '*.integration.spec.ts' \| sort \| sha256sum` starts `c883533ccd51ebe1`. The suites the four shards executed hash to the same value, so **the union of the shards equals the files on disk** |
-| Test names | **2,349 unique `path :: fullName`, all passed**; sorted hash `f6743f99882c6746` (taken from the CI artifact of run 46140636192, which expires on 2026-12-12; the list is reproducible on the merge commit `d381e521c`) |
+| Sorted suite list | 169 paths (170 after TD62-S1 adds the column guard spec); `cd apps/backend && find src -name '*.integration.spec.ts' \| sort \| sha256sum` starts `c883533ccd51ebe1` (the `src/` path prefix is part of the hashed text, so run it from `apps/backend`). The suites the four shards executed hash to the same value, so **the union of the shards equals the files on disk** |
+| Test names | **2,349 unique `path :: fullName`, all passed**; sorted hash `f6743f99882c6746` (taken from the CI artifact of run 46140636192, which expires on 2026-12-12; the list is reproducible on the merge commit `d381e521c`). **One title embeds a per-run random slug** (`ikaro-owner-<8 hex>` in `internal-signup.controller.integration.spec.ts`), so a comparison normalizes it: normalized hash **`01cc901634c2df4d`** |
 | Sum of suite durations | 335 s (median suite 1.6 s; 6 suites over 5 s, 50 s in total; slowest `recurring-booking-schedule.controller` 18.2 s) |
 | Peak heap per shard | 2,299 / 2,134 / 2,226 / 2,036 MB (first suite 708 to 948 MB) |
 | CI job before this PR (last eight runs, from the TD) | 8m46s to 10m55s, one worker, no report |
@@ -390,3 +391,68 @@ The numbers that matter:
 - `docs/ENGINEERING_RULES_TESTING.md` and `.copilot/context.md`: the container-reuse statements, the heap-ceiling paragraph now points here.
 - `docs/TESTING_STRATEGY.md` already says "one shared ephemeral Postgres container per integration run" (lines 26 and 861), which is correct; it needed no change.
 
+### Story 1 — the levers, measured (2026-11-28)
+
+**Protocol.** Shard 4/4 of the integration project (42 suites, 408 tests) as the unit, one worker, 4096 MB, its own Jest cache directory per variant (cleared for a cold run), ABAB over three rounds, the median of three reported, every run waiting for a host with no other Jest or push hook. A run only counts when it exits 0 with 0 failed tests; runs a memory kill spoiled were discarded and repeated (one baseline run lost its Postgres container, one unit run lost workers to `earlyoom`). The names hash of the 408 tests was identical in every run.
+
+#### Lever 2, measurement only: what a warm Jest cache is worth
+
+| Variant (medians of 3) | Cold: suite time / wall / peak heap | Warm: suite time / wall / peak heap | Warm against cold |
+|---|---|---|---|
+| Current ts-jest | 93.8 s / 109.4 s / 2,225 MB | 75.2 s / 88.6 s / 2,100 MB | suite -19.8%, wall -19.0% |
+| Transpile-only (lever 1) | 85.1 s / 96.1 s / 1,503 MB | 71.3 s / 78.9 s / 1,481 MB | suite -16.2%, wall -17.9% |
+
+A warm cache is worth about **16 to 20% of the time** on this shard and nothing for memory; the cold-cache cost is what every CI run pays today. **The later CI-cache story (not yet drafted) sizes the cache with this number**, and must count the restore time (and, with Story 2's shards, one restore per shard) against it. Raw cold runs, base: wall 123.7, 109.4, 107.8 s; suite 106.5, 93.5, 93.8 s; iso: wall 101.8, 96.1, 88.5 s; suite 85.1, 85.2, 78.4 s. Raw warm, base: wall 120.5, 88.6, 87.4 s (the first round is slower than the other two); iso: wall 91.2, 78.9, 75.4 s.
+
+#### Lever 1: per-file compilation (`tsconfig.jest.json`, `isolatedModules`): adopted for the integration projects
+
+| | Suite time | Wall | Peak heap |
+|---|---|---|---|
+| Cold, against the current compile | **-9.3%** (93.8 to 85.1 s) | **-12.2%** | **-32.4%** (2,225 to 1,503 MB) |
+| Warm, the marginal gain on top of a warm cache | -5.2% | -10.9% | -29.5% |
+
+It clears the bar on **memory** (10%), and the adoption rests on that: heap repeated within 1 to 4.5% across these runs. **The time gain is not distinguishable from noise at n=3**: runs of the same variant differ by more than the gain (base cold wall 123.7, 109.4, 107.8 s; base warm wall 120.5, 88.6, 87.4 s), so the time figures above are medians, not a finding. Raw peak heap (MB): cold base 2,225 / 2,258 / 2,224 and iso 1,487 / 1,503 / 1,515; warm base 2,089 / 2,105 / 2,100 and iso 1,474 / 1,481 / 1,541. The cause is that ts-jest's full compile keeps a TypeScript program, with its type checker, alive in the Jest process for the whole run. The **unit suite** (727 suites, 8,651 tests, cold, one pair, two workers) also went from 139 s to 105 s (-24%) with the same sorted test-name list (hash `b2417612de2060be`) and 0 failures, **but it is not adopted for the unit project: CI's first run failed `Backend Unit Tests` on the branch-coverage gate with every test passing.** A per-file compile emits a type-guard expression for each decorator-metadata reference (`typeof (_a = typeof X !== "undefined" && X) === "function" ? _a : Object`) and Istanbul counts each as branches that never take their `Object` side: the unit run went from **8,695 branches at 88.97% to 15,161 at 76.84%** (global threshold 80%), with statements, functions and lines unchanged. It would also lower SonarCloud's new-code coverage for every PR that touches a decorated class. Decided with the user: **the unit project and every coverage run keep the typed compile; only the integration projects (and the global setup) compile per file**, and the column guard is an integration spec, so it runs under the compile it protects. Integration specs feed no coverage report.
+
+**Equivalence gate (decorator metadata).** A scratch spec dumped, under both compiles, the `design:*` metadata of every exported class (461 classes) and every TypeORM column (553): **no load errors and no difference except `String` becoming `Object` in 26 places, all inert**: 25 columns that declare an explicit `type: 'varchar'` (TypeORM uses the declared type) and 1 constructor parameter (`BillingProviderRegistry.appEnv`) that has an explicit `@Inject(BILLING_APP_ENV)` token (Nest uses the token). A type alias cannot be resolved without the type checker, which swc, the production build, does not have either. Decided with the user: the gate is "no difference that reaches runtime", and a permanent integration spec (`src/test/entity-column-types.integration.spec.ts`, which runs under the compile it protects) fails when a column would reflect as `Object` (mutation-checked: removing the explicit `type` of `AvailabilityAlertEntity.criteriaType` fails it, naming the column). `tsc --noEmit` still type-checks every spec and helper with `tsconfig.json`; `tsconfig.jest.json` only extends it with `isolatedModules`.
+
+#### Lever 0: retiring `--experimental-vm-modules` from the main run: adopted
+
+Measured on lever 1's configuration, warm cache, shard 4 without its real-storage spec (41 suites, 404 tests), flag against no flag:
+
+| | Suite time | Wall | Peak heap |
+|---|---|---|---|
+| With the flag (medians of 3) | 65.5 s | 73.5 s | 1,493 MB |
+| Without it | **42.9 s (-34.5%)** | **51.1 s (-30.5%)** | **1,009 MB (-32.4%)** |
+
+Raw, with the flag: wall 73.5, 75.5, 73.0 s; suite 65.5, 67.6, 64.2 s; heap 1,493, 1,536, 1,435 MB. Without: wall 66.8, 51.1, 45.8 s (the first run after the flag runs is the slowest; it was effectively a cold transform, because Jest's transform cache key includes `supportsDynamicImport` (`callerSupport` in `@jest/transform`), which `jest-runtime` sets from whether the vm-modules flag is on, so the flag and no-flag variants never share transform-cache entries (ts-jest's own `supportsStaticESM` is false in both): the median leaves it out, which makes the -34.5% conservative, and a CI Jest cache needs a separate entry per flag state); suite 56.5, 42.9, 37.4 s; heap 1,081, 984, 1,009 MB. The flag costs a third of the time and a third of the heap for every suite it covers. Only **2 specs with 9 tests** need it (`gcs-signed-url.adapter.integration.spec.ts`, 8 tests, and `hotsite-admin.controller.gcs-promotion.integration.spec.ts`, 1 test). **The dependency bump is ruled out:** `@google-cloud/storage` 9.0.0 depends on `gaxios` 8.3.1, whose CommonJS build still does `await import('node-fetch')` (`build/cjs/src/gaxios.js:691`, checked in the published tarball). The cost of the split is the second invocation, about 13 s of containers and migrations plus the two specs' 4.4 s, against about 22 s saved on a 41-suite shard (about 90 s on all 167): clearly net positive. The two specs now form the `integration-gcs` Jest project (a spec whose file name contains `gcs`), run by `test:integration:gcs` with the flag; everything else runs by `test:integration:main` without it, and `pnpm test:integration` runs both and fails when either fails. **Removal trigger:** when `@google-cloud/storage`'s request path no longer does `import('node-fetch')` in its CommonJS build. Dropping the `teeny-request` override alone does that only while storage stays on `teeny-request` ^9 (which uses `node-fetch` 2) and re-opens the `uuid` advisory the override closes; a bump to storage 9 does not, because `gaxios` 8 still imports it; then drop the `integration-gcs` project, `integration-gcs-setup.ts`, the guard and the `gcs` naming rule, and run everything without the flag.
+
+#### Lever 4, measurement only: what the helpers' module graphs cost
+
+Time to load each helper's module graph in an isolated module registry, under the adopted configuration (first call, which includes the transform when the cache is cold, and a second call, which is the evaluation alone):
+
+| Helper | Cold first / again | Warm first / again |
+|---|---|---|
+| `createTestDataSource` | 1,384 / 81 ms | 325 / 66 ms |
+| billing app | 2,895 / 212 ms | 1,067 / 226 ms |
+| booking app | 2,976 / 247 ms | 441 / 197 ms |
+| customer app | 1,050 / 208 ms | 292 / 217 ms |
+| loyalty app | 558 / 248 ms | 262 / 229 ms |
+| notification app | 939 / 217 ms | 338 / 225 ms |
+| platform app | 192 / 179 ms | 180 / 195 ms |
+| suspended-experience app | 211 / 211 ms | 207 / 199 ms |
+
+Once transformed, a helper's graph evaluates in about **0.1 to 0.25 s**; the 97 Nest-booting suites therefore pay about 20 s of the 316 s (6%), below the bar. Story 0 saw 1.6 s for the booking helper under the full compile, measured differently (an `import()` inside a suite), so the two are not directly comparable. **No helper is trimmed; the lever is dropped.**
+
+#### Verification of the adopted configuration
+
+One `pnpm --filter @ikaro/backend test:integration:report` (both projects, then the merged report), local host, quiet, a partly warm cache (a functional check, not a timing comparison; the PR's CI run is the comparison): exit 0, **169 suites and 2,349 tests, 0 failed**; suite list hash `c883533ccd51ebe1` (equal to the baseline); the sorted test-name list equals the baseline's, apart from **one title that embeds a per-run random slug** (`ikaro-owner-<8 hex>` in `internal-signup.controller.integration.spec.ts`): with that suffix normalized both lists hash to **`01cc901634c2df4d`**. Wall 343 s, suite time 315.9 s; `main` peak 3,281 MB at +17.7 MB per suite (Story 0: 6,287 MB at +30 MB per suite on CI), `gcs` 295 MB. This run predates the scope fix that moved the column guard into the integration project, which adds 1 suite and 2 tests: **170 suites, 2,351 tests, suite-list hash `3391535b1349134b`** (171, 2,362 and `800d0b214229b70c` once `main`'s M26-S19a spec is merged).
+
+#### Adopt-or-drop
+
+| Lever | Measured | Decision |
+|---|---|---|
+| 0. No `--experimental-vm-modules` in the main run (split of 2 specs) | suite -34.5%, wall -30.5%, heap -32.4% | **Adopted** |
+| 1. Per-file compilation | heap -32.4% cold, -29.5% marginal; unit suite -24% but it inflates the branch totals | **Adopted for the integration projects only**, gate: no runtime-visible metadata difference |
+| 2. Jest cache in CI | warm is 16 to 20% faster than cold | **Measured only**; a later story (not yet drafted) designs the cache |
+| 4. Trimming the helpers' module graphs | about 6% of suite time, 0.1 to 0.25 s per helper | **Dropped**: below the bar, and it would change what suites boot |
+| 3, 5, 6, 7 | Story 0's numbers | **Dropped** |

@@ -2,15 +2,41 @@ import type { Config } from 'jest';
 
 // Typed explicitly so the tuple ['ts-jest', options] satisfies [string, unknown]
 // at both the project and top-level config sites (needed for globalSetup transform).
-const sharedTransform: NonNullable<Config['transform']> = {
+//
+// The integration projects and the global setup compile file by file (`tsconfig.jest.json` turns
+// on `isolatedModules`), so ts-jest does not keep a whole TypeScript program in the Jest process:
+// about a third of the heap the integration suite retained. `tsc --noEmit` (`pnpm type-check`)
+// still type-checks every file, specs included, with `tsconfig.json`. A property typed with a
+// type alias or an enum reflects as `Object` there, so a TypeORM column declares its `type`
+// (src/test/entity-column-types.integration.spec.ts runs under this compile).
+const perFileTransform: NonNullable<Config['transform']> = {
+  '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.jest.json' }],
+};
+
+// The unit project keeps the full, type-aware compile. A per-file compile emits a type-guard
+// expression for every decorator-metadata reference, and Istanbul counts each as a branch that
+// never takes its `Object` side: the same unit suite went from 8,695 branches (88.97%) to 15,161
+// (76.84%) and failed the 80% global threshold. Integration specs feed no coverage report.
+const typedTransform: NonNullable<Config['transform']> = {
   '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.json' }],
 };
+
+// The specs that hit the real storage emulator. `@google-cloud/storage` reaches
+// `import('node-fetch')`, which Jest only allows under `--experimental-vm-modules`; that flag makes
+// Jest retain about a third more heap and run about a third slower for every suite it covers, so
+// these few specs form their own project and everything else runs without it. A spec is in this
+// project when its file name contains `gcs` (scripts/integration-projects-check.cjs checks that
+// every spec belongs to exactly one project, and that no spec outside it uses real storage).
+// Removal trigger: when storage's request path stops importing `node-fetch` in its CommonJS build
+// (see the `teeny-request` override in pnpm-workspace.yaml: dropping it alone does that only while
+// storage stays on `teeny-request` ^9), drop this project and run everything without the flag.
+const REAL_STORAGE_SPEC = '[^/]*gcs[^/]*\\.integration\\.spec\\.ts$';
 
 const config: Config = {
   rootDir: 'src',
   testTimeout: 60000,
   // Top-level transform enables ts-jest for globalSetup/globalTeardown TypeScript files
-  transform: sharedTransform,
+  transform: perFileTransform,
   collectCoverageFrom: [
     '**/*.(t|j)s',
     '!**/*.spec.ts',
@@ -43,7 +69,7 @@ const config: Config = {
       rootDir: 'src',
       testRegex: '.*\\.spec\\.ts$',
       testPathIgnorePatterns: ['\\.integration\\.spec\\.ts$', '/migrations/'],
-      transform: sharedTransform,
+      transform: typedTransform,
       testEnvironment: 'node',
     },
     {
@@ -51,8 +77,8 @@ const config: Config = {
       moduleFileExtensions: ['js', 'json', 'ts'],
       rootDir: 'src',
       testRegex: '.*\\.integration\\.spec\\.ts$',
-      testPathIgnorePatterns: ['/migrations/'],
-      transform: sharedTransform,
+      testPathIgnorePatterns: ['/migrations/', REAL_STORAGE_SPEC],
+      transform: perFileTransform,
       testEnvironment: 'node',
       // Single container set shared across all integration test files — must run sequentially
       // to avoid concurrent Pub/Sub subscription conflicts, and to avoid races between spec files
@@ -60,8 +86,23 @@ const config: Config = {
       // re-invoked mid-suite touching a fixture tenant another file just created). `maxWorkers` is
       // NOT a supported per-project option (Jest logs a validation warning and silently ignores
       // it here) — the actual serialization is enforced via the `--maxWorkers=1` CLI flag on this
-      // project's own npm script (`test:integration` in package.json), the only invocation that
-      // ever selects this project.
+      // project's own npm scripts (`test:integration:main` in package.json), the only
+      // invocations that ever select this project.
+      globalSetup: '<rootDir>/test/integration-global-setup.ts',
+      globalTeardown: '<rootDir>/test/integration-global-teardown.ts',
+    },
+    {
+      // The real-storage specs, run with `--experimental-vm-modules` by `test:integration:gcs`. It
+      // shares the global setup of `integration` (the same module path, so Jest runs it once when
+      // both projects are selected, as `pnpm test` does).
+      displayName: 'integration-gcs',
+      moduleFileExtensions: ['js', 'json', 'ts'],
+      rootDir: 'src',
+      testRegex: REAL_STORAGE_SPEC,
+      testPathIgnorePatterns: ['/migrations/'],
+      transform: perFileTransform,
+      testEnvironment: 'node',
+      setupFiles: ['<rootDir>/test/integration-gcs-setup.ts'],
       globalSetup: '<rootDir>/test/integration-global-setup.ts',
       globalTeardown: '<rootDir>/test/integration-global-teardown.ts',
     },

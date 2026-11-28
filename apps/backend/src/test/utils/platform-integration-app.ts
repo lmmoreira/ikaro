@@ -31,6 +31,7 @@ import { InMemoryTenantSettingsPort } from '../infrastructure/in-memory-tenant-s
 import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
 import { testCacheModule } from './test-cache-module';
 import { testConfigModule } from './test-config-module';
+import { assertRealStorageRunEnvironment } from '../integration-run-guard';
 import { testTenantAccessModule } from './test-tenant-access-module';
 
 export interface PlatformIntegrationAppOptions {
@@ -49,6 +50,7 @@ export async function createPlatformIntegrationApp(
   options: PlatformIntegrationAppOptions = {},
 ): Promise<{ app: INestApplication; ds: DataSource }> {
   const { extraProviders = [], overrideProviders = [], useRealStorage = false } = options;
+  if (useRealStorage) assertRealStorageRunEnvironment(process.env['NODE_OPTIONS']);
 
   const eventBus = new InMemoryEventBus();
 
