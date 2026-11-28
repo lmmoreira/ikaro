@@ -81,7 +81,7 @@ This makes our own ratio the actual authority on our own sampling regardless of 
 
 ---
 
-## Billing configuration (planned) — live adapters, fake/sandbox keys and the scheduler jobs
+## Billing configuration (partly built) — live adapters, fake/sandbox keys and the scheduler jobs
 
 > **PARTLY BUILT** (Billing milestone). Built: the registry's merchant-profile-key guard (`provider-config.guard.ts`, M25-S14), the six billing Cloud Scheduler jobs (`infra/terraform/modules/scheduler/main.tf`, created paused in production through `paused_job_keys` in `infra/terraform/envs/prod/main.tf`) and the `ASAAS_API_KEY` / `ASAAS_WEBHOOK_TOKEN` env validation. Planned: the live provider adapters (`AsaasBillingProvider`, `StripeBillingProvider`), the sandbox key in staging (M26-S37) and the tenant-purge scheduler job (M27). Writing-time traps for the infra a Billing story adds; the strategy is in `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock; the verified Asaas facts and launch gates are in `docs/ASAAS_PROVIDER.md`.
 

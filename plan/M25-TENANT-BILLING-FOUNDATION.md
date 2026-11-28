@@ -225,7 +225,7 @@ Wave notes (a wave is a sequencing guarantee, not a concurrency one — see `## 
 
 **Agent:** `backend-ts`
 **Complexity:** S
-**Docs to load:** `docs/ASAAS_PROVIDER.md` (the verified Asaas facts this story writes) and `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` § 5 (the original open verification items this story closes), `docs/TECH_STACK_DECISIONS.md` § 10. PAYMENT PROVIDERS, `docs/USE_CASES.md` UC-113, UC-114, UC-116, UC-135, UC-143, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (planned)
+**Docs to load:** `docs/ASAAS_PROVIDER.md` (the verified Asaas facts this story writes) and `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` § 5 (the original open verification items this story closes), `docs/TECH_STACK_DECISIONS.md` § 10. PAYMENT PROVIDERS, `docs/USE_CASES.md` UC-113, UC-114, UC-116, UC-135, UC-143, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (partly built)
 **Dependencies:** none (needs the owner's **Asaas sandbox account and API key** — free and auto-approved; the owner creates it, this story never commits the key)
 **Pattern:** plain composition — no named pattern applies (a time-boxed verification with a written result; no production code)
 
@@ -531,7 +531,7 @@ Add the shared `TaxId` value object in `src/shared/value-objects/`: Brazilian **
 
 **Agent:** `devops + backend-ts`
 **Complexity:** S
-**Docs to load:** `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (planned), `infra/terraform/README.md` § New-resource PR-sequencing playbook (row: "A new plain env var (no secret)"), `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock, `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement
+**Docs to load:** `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (partly built), `infra/terraform/README.md` § New-resource PR-sequencing playbook (row: "A new plain env var (no secret)"), `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock, `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement
 **Dependencies:** none
 **Pattern:** plain composition — no named pattern applies (config schema + Terraform `env_vars`)
 
@@ -886,7 +886,7 @@ No new principal and no binding targets a resource this story's own Terraform ca
 
 **Agent:** `backend-ts`
 **Complexity:** S
-**Docs to load:** `docs/USE_CASES.md` UC-138 (clock part), `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (planned) (the `APP_ENV` rule), `docs/ANTI_PATTERNS.md` (the `useExisting` row — register adapters with `useClass`) and `docs/TESTING_STRATEGY.md` § Mandatory Patterns
+**Docs to load:** `docs/USE_CASES.md` UC-138 (clock part), `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock, `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (partly built) (the `APP_ENV` rule), `docs/ANTI_PATTERNS.md` (the `useExisting` row — register adapters with `useClass`) and `docs/TESTING_STRATEGY.md` § Mandatory Patterns
 **Dependencies:** M25-S03 (the `contexts/billing/` tree and `BillingModule` the controller registers in), M25-S07 (`APP_ENV` rules)
 **Pattern:** Port + Adapter — `IClock` (`src/shared/ports/clock.port.ts`, `now()` only) with a `SystemClock` adapter and an `AdvanceableClock` used only in `local`/`staging`; a second narrow port, `IDevClockControl` (`advance`, `reset`, `offsetMs`), implemented only by `AdvanceableClock`, is what the dev use cases depend on, so the production port never exposes a mutator. A `DevClockModule.register(appEnv)` dynamic module decides what exists per environment (locked at discovery: the repo has no precedent for a controller registered only in some environments, and a dynamic module is the form that stays testable).
 
@@ -1027,7 +1027,7 @@ Create the one synchronous contract the rest of the system uses to ask "is this 
 
 **Agent:** `backend-ts`
 **Complexity:** M
-**Docs to load:** `docs/ASAAS_PROVIDER.md` (the verified Asaas facts, written by M25-S01), `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock, `docs/ENGINEERING_RULES_TESTING.md` § Billing provider tests (planned), `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (planned), `docs/TECH_STACK_DECISIONS.md` § 10. PAYMENT PROVIDERS, `docs/USE_CASES.md` UC-114, UC-138, `docs/ENGINEERING_RULES_BACKEND.md` § Billing (partly built) (provider webhooks)
+**Docs to load:** `docs/ASAAS_PROVIDER.md` (the verified Asaas facts, written by M25-S01), `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock, `docs/ENGINEERING_RULES_TESTING.md` § Billing provider tests (planned), `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (partly built), `docs/TECH_STACK_DECISIONS.md` § 10. PAYMENT PROVIDERS, `docs/USE_CASES.md` UC-114, UC-138, `docs/ENGINEERING_RULES_BACKEND.md` § Billing (partly built) (provider webhooks)
 **Dependencies:** M25-S01 (verified provider facts), M25-S07 (`resolveMerchantProfileKey`, `APP_ENV` rules — the live-adapter / live-key guard), M25-S08 (aggregates), M25-S12 (`IClock`)
 **Pattern:** Port + Adapter (Hexagonal) with a **Strategy-per-provider** shape: `BillingProviderPort` implemented by `FakeBillingProvider` now and `AsaasBillingProvider` (M26) / `StripeBillingProvider` (M28) later, selected through a `BillingProviderRegistry` keyed by `merchantProfileKey` (one DI token cannot be strategy-per-provider); one **contract suite** runs against every implementation.
 
@@ -1631,7 +1631,7 @@ Annotate the surface that is **not** a sellable feature: the BFF `auth.controlle
 
 **Agent:** `backend-ts`
 **Complexity:** L
-**Docs to load:** `docs/ENGINEERING_RULES_BACKEND.md` § Billing (partly built) — provider webhooks, the access port, gated subscriptions and trigger jobs and § Event Handlers, `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement (items 3 and 4), `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (planned) (the catalog scanner), `docs/DOMAIN_EVENTS.md` § Event Publishing & Consumption, `docs/ANTI_PATTERNS.md` § A domain event is drained, `docs/BOUNDED_CONTEXTS.md` § Communication Patterns (pattern 4 and the per-context handler lists), `docs/ENGINEERING_RULES_TESTING.md` (read whole: the in-memory doubles and the integration harness registrations)
+**Docs to load:** `docs/ENGINEERING_RULES_BACKEND.md` § Billing (partly built) — provider webhooks, the access port, gated subscriptions and trigger jobs and § Event Handlers, `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement (items 3 and 4), `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (partly built) (the catalog scanner), `docs/DOMAIN_EVENTS.md` § Event Publishing & Consumption, `docs/ANTI_PATTERNS.md` § A domain event is drained, `docs/BOUNDED_CONTEXTS.md` § Communication Patterns (pattern 4 and the per-context handler lists), `docs/ENGINEERING_RULES_TESTING.md` (read whole: the in-memory doubles and the integration harness registrations)
 **Dependencies:** M25-S11 and M25-S15b (it declares their Billing handlers and audit-log lines), M25-S13 (the access port), M25-S16 (the architecture-policy shape the detector entry follows)
 **Pattern:** **Decorator over the transport** — `GatedEventBus implements IEventBus` wraps the Pub/Sub adapter, which moves to a new `EVENT_BUS_TRANSPORT` token; the gate runs when a handler is registered, so no handler contains access logic and the transport knows nothing about tenants or Billing. The force it resolves is a dependency cycle plus a layering inversion: `EVENT_BUS → TENANT_ACCESS_PORT → … → OUTBOX_PUBLISHER → OutboxRelayService → EVENT_BUS` would make Nest refuse to start, and a transport that depends on the policy built on top of it cannot be layered. Plus a detector for the explicit declaration, and plain composition at every existing `subscribe()` call site. This touches the **shared event bus**; review it with that in mind.
 
