@@ -11,6 +11,7 @@ const {
   describeProblems,
   findRealStorageOutside,
   listOnDisk,
+  stripComments,
 } = require('./integration-projects-check.cjs');
 
 const onDisk = [
@@ -78,6 +79,7 @@ test('checkProjects lists each project and compares the union with the disk', ()
       return lists[project];
     },
     onDisk,
+    read: () => '',
   });
   assert.deepEqual(asked, ['integration', 'integration-gcs']);
   assert.equal(result.ok, true);
@@ -143,4 +145,39 @@ test('checkProjects fails on a real-storage spec outside the gcs project and say
   });
   assert.equal(result.ok, false);
   assert.match(describeProblems(result), /not in integration-gcs.*put `gcs` in its file name/s);
+});
+
+const outside = (source) =>
+  findRealStorageOutside({
+    byProject: { integration: ['src/x.integration.spec.ts'] },
+    read: () => source,
+  });
+
+test('a comment or a type-only import that mentions the adapter is not real storage', () => {
+  assert.deepEqual(outside('// the real GcsSignedUrlAdapter is not used here\ncreateApp();'), []);
+  assert.deepEqual(outside('/* useRealStorage: true is off */ createApp();'), []);
+  assert.deepEqual(outside("import type { GcsSignedUrlAdapter } from './a';\ncreateApp();"), []);
+  assert.deepEqual(outside("import type { Storage } from '@google-cloud/storage';"), []);
+});
+
+test('spacing variants of the real-storage routes are still caught', () => {
+  assert.equal(outside('createApp({ useRealStorage : true });').length, 1);
+  assert.equal(outside('const a = new GcsSignedUrlAdapter ({});').length, 1);
+  assert.equal(outside('const s = new Storage ({});').length, 1);
+  assert.equal(outside('import { Storage } from "@google-cloud/storage";').length, 1);
+  assert.equal(outside('providers: [{ provide: T, useClass : GcsSignedUrlAdapter }]').length, 1);
+});
+
+test('stripComments keeps a URL in a string and drops a trailing line comment', () => {
+  assert.equal(
+    stripComments("const u = 'http://localhost'; // gone"),
+    "const u = 'http://localhost'; ",
+  );
+});
+
+test('checkProjects refuses to run without read, so the real-storage check cannot be off by omission', () => {
+  assert.throws(
+    () => checkProjects({ projects: PROJECTS, list: () => [], onDisk: [] }),
+    /needs read\(file\)/,
+  );
 });

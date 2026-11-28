@@ -97,7 +97,7 @@ function main(argv) {
   return exitCode;
 }
 
-module.exports = { INVOCATIONS, parseArgs, reportArgs, reportEnv, runInvocations };
+module.exports = { INVOCATIONS, main, parseArgs, reportArgs, reportEnv, runInvocations };
 
 if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));

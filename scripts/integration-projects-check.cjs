@@ -80,19 +80,31 @@ function listProject(project, backendDir) {
 // spec named otherwise would run without the flag and fail with a dynamic-import error that looks
 // like a flake, so every spec of the other projects is read and refused when it uses real storage.
 const REAL_STORAGE_PROJECT = 'integration-gcs';
+// The markers are a text heuristic over the source with its comments removed. They catch the routes
+// this repo has (the `useRealStorage` option, the adapter or the client built directly, a value
+// import from the storage package) in their spacing variants. They do not follow indirection (a
+// variable, a new helper) or a spec that builds its own module importing `StorageModule` without
+// overriding `STORAGE_SERVICE`; those are backed by `assertRealStorageRunEnvironment` and by the
+// dynamic-import failure CI shows on the first push.
 const REAL_STORAGE_MARKERS = [
-  /useRealStorage:\s*true/,
-  /GcsSignedUrlAdapter/,
-  /@google-cloud\/storage/,
-  /new Storage\(/,
+  /useRealStorage\s*:\s*true/,
+  /new\s+GcsSignedUrlAdapter\s*\(/,
+  /useClass\s*:\s*GcsSignedUrlAdapter/,
+  /^import\s+(?!type\b)[^;]*from\s+['"]@google-cloud\/storage['"]/m,
+  /new\s+Storage\s*\(/,
 ];
+
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+}
 
 function findRealStorageOutside({ byProject, read }) {
   const offenders = [];
   for (const [project, files] of Object.entries(byProject)) {
     if (project === REAL_STORAGE_PROJECT) continue;
     for (const file of files) {
-      const marker = REAL_STORAGE_MARKERS.find((pattern) => pattern.test(read(file)));
+      const source = stripComments(read(file));
+      const marker = REAL_STORAGE_MARKERS.find((pattern) => pattern.test(source));
       if (marker) offenders.push(`${file} (${project}; uses ${marker.source})`);
     }
   }
@@ -100,10 +112,13 @@ function findRealStorageOutside({ byProject, read }) {
 }
 
 function checkProjects({ projects, list, onDisk, read }) {
+  if (typeof read !== 'function') {
+    throw new TypeError('checkProjects needs read(file): without it the real-storage check is off');
+  }
   const byProject = {};
   for (const project of projects) byProject[project] = list(project);
   const comparison = compareProjects({ onDisk, byProject });
-  const realStorageOutside = read ? findRealStorageOutside({ byProject, read }) : [];
+  const realStorageOutside = findRealStorageOutside({ byProject, read });
   return {
     ...comparison,
     realStorageOutside,
@@ -140,6 +155,7 @@ function describeProblems(result) {
 
 module.exports = {
   PROJECTS,
+  stripComments,
   checkProjects,
   compareProjects,
   describeProblems,

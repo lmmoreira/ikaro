@@ -5,6 +5,7 @@ const test = require('node:test');
 
 const {
   INVOCATIONS,
+  main,
   parseArgs,
   reportArgs,
   reportEnv,
@@ -73,4 +74,16 @@ test('refuses a path or a shard instead of silently running the whole suite', ()
     () => parseArgs(['src/a.integration.spec.ts']),
     /npx jest <path> --selectProjects integration.*test:integration:main/s,
   );
+});
+
+test('main exits 2 before starting anything when given an unsupported argument', () => {
+  const printed = [];
+  const original = console.error;
+  console.error = (line) => printed.push(line);
+  try {
+    assert.equal(main(['src/a.integration.spec.ts']), 2);
+  } finally {
+    console.error = original;
+  }
+  assert.match(printed.join('\n'), /unsupported argument/);
 });
