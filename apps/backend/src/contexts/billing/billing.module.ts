@@ -68,6 +68,7 @@ import { IssueChargeForSubscriptionUseCase } from './application/use-cases/issue
 import { IssueNextChargesJob } from './application/jobs/issue-next-charges.job';
 import { RetryPendingChargeCreationUseCase } from './application/use-cases/retry-pending-charge-creation.use-case';
 import { ProviderChargeCreationService } from './application/services/provider-charge-creation.service';
+import { PeriodChargeIssuer } from './application/services/period-charge-issuer.service';
 import { CronBillingController } from './infrastructure/controllers/cron-billing.controller';
 import { IssueNextChargesTriggerHandler } from './infrastructure/events/issue-next-charges-trigger.handler';
 import { PROVIDER_HEALTH_REPOSITORY } from './application/ports/provider-health-repository.port';
@@ -207,6 +208,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     // The charge issue job (M26-S05): the shared creation step, the per-subscription issue, the
     // creation retry, the job and its daily trigger handler.
     ProviderChargeCreationService,
+    PeriodChargeIssuer,
     IssueChargeForSubscriptionUseCase,
     RetryPendingChargeCreationUseCase,
     IssueNextChargesJob,

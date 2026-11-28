@@ -37,8 +37,8 @@ export interface GetBookingFeatureRemovalImpactUseCaseResult {
 }
 
 // M26-S18a (UC-136 A11): what removing BOOKING on `effectiveDate` would strand. Read-only, two
-// tenant-scoped queries; it neither throws for a blocker nor changes anything (the plan save,
-// M26-S19, turns a non-empty answer into BILLING_FEATURE_IN_USE). Availability alerts are not
+// tenant-scoped queries; it neither throws for a blocker nor changes anything (the plan save
+// turns a non-empty answer into BILLING_FEATURE_IN_USE). Availability alerts are not
 // counted on purpose: they hold no capacity and only the customer can cancel one, so counting
 // them could block a removal with nothing the manager can do (decided at discovery).
 @Injectable()

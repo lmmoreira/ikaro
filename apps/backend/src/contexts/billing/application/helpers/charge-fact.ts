@@ -2,6 +2,7 @@ import type { Charge } from '../../domain/charge.aggregate';
 import { IllegalChargeTransitionError } from '../../domain/errors/illegal-charge-transition.error';
 import type { PaymentMethod } from '../../domain/provider-events';
 import type { Subscription } from '../../domain/subscription.aggregate';
+import { paidServiceWindow } from '../../domain/subscription-payment-window';
 
 /** A provider-verified fact about one charge: the only input `ApplyChargeFactService` takes. */
 export type ChargeFact =
@@ -18,6 +19,12 @@ export interface ChargeFactContext {
   readonly now: Date;
   readonly correlationId: string;
   readonly recipientEmail: string | null;
+  /**
+   * The other non-cancelled `PERIOD` charge of the same period start, when a cancelled charge is
+   * being paid: `OPEN` (a replacement still waiting for its payment), `SETTLED` (paid, refunded or
+   * charged back: the period is taken) or `NONE`. Read by the service before the fact is applied.
+   */
+  readonly periodSibling?: 'NONE' | 'OPEN' | 'SETTLED';
 }
 
 export type ChargeFactResult = 'APPLIED' | 'NO_CHANGE' | 'ILLEGAL';
@@ -33,6 +40,13 @@ export interface ChargeFactOutcome {
   readonly suspendedByReversal: boolean;
   /** A `RECOVERY` charge was paid for a tenant the stale charge had already reactivated. */
   readonly doublePaid: boolean;
+  /**
+   * A `CANCELED` charge was paid and is the payment (UC-114 step 4): not a second payment of a
+   * period or a month already bought. Its open replacement, if there is one, is cancelled.
+   */
+  readonly revived: boolean;
+  /** The subscription's plan rows were moved to match the revived charge's lines. */
+  readonly realigned: boolean;
 }
 
 const NO_CHANGE: ChargeFactOutcome = {
@@ -42,6 +56,8 @@ const NO_CHANGE: ChargeFactOutcome = {
   staleRecoveryPaid: false,
   suspendedByReversal: false,
   doublePaid: false,
+  revived: false,
+  realigned: false,
 };
 
 const ILLEGAL: ChargeFactOutcome = { ...NO_CHANGE, result: 'ILLEGAL' };
@@ -115,10 +131,56 @@ function applyPaid(
   ctx: ChargeFactContext,
 ): ChargeFactOutcome {
   if (charge.status === 'PAID') return NO_CHANGE;
+  const wasCancelled = charge.status === 'CANCELED';
+  if (wasCancelled && periodHeldBySibling(charge, subscription, ctx)) {
+    // The row cannot be recorded `PAID` or `REFUNDED` (`UQ_billing_charges_period` allows one
+    // non-cancelled charge per period), so it stays `CANCELED` and the second payment is refunded in
+    // the provider console. A flag left by its failed provider cancel is cleared, or the retry job
+    // would keep selecting it.
+    const flagged = charge.providerCancelPending;
+    charge.clearProviderCancelPending();
+    return { ...NO_CHANGE, chargeChanged: flagged, doublePaid: true };
+  }
   charge.markPaid(fact.method, fact.paidAt, fact.receiptUrl, ctx.correlationId, ctx.recipientEmail);
-  return charge.kind === 'RECOVERY'
-    ? applyRecoveryPaid(charge, subscription, fact, ctx)
-    : applyPeriodPaid(charge, subscription, ctx);
+  const outcome =
+    charge.kind === 'RECOVERY'
+      ? applyRecoveryPaid(charge, subscription, fact, ctx)
+      : applyPeriodPaid(charge, subscription, ctx);
+  return wasCancelled && !outcome.doublePaid
+    ? alignToRevivedCharge(charge, subscription, fact.paidAt, outcome)
+    : outcome;
+}
+
+// The period of a cancelled `PERIOD` charge is already held by the charge that replaced it: the
+// replacement is settled, or it is still open and this payment would be recorded `REFUNDED` because
+// the subscription moved past the period.
+function periodHeldBySibling(
+  charge: Charge,
+  subscription: Subscription,
+  ctx: ChargeFactContext,
+): boolean {
+  if (charge.kind !== 'PERIOD') return false;
+  if (ctx.periodSibling === 'SETTLED') return true;
+  return ctx.periodSibling === 'OPEN' && subscription.hasMovedPast(charge.periodStart!);
+}
+
+// A cancelled charge was paid and is the payment: the window it bought keeps the plan it was issued
+// for, and the plan the manager saved in the meantime applies from the window's end.
+function alignToRevivedCharge(
+  charge: Charge,
+  subscription: Subscription,
+  paidAt: Date,
+  outcome: ChargeFactOutcome,
+): ChargeFactOutcome {
+  const { from, until } = paidServiceWindow(charge, paidAt, subscription.timezone);
+  const lines = charge.lines.map(({ featureKey, tier }) => ({ featureKey, tier }));
+  const realigned = subscription.alignToPaidCharge(from, until, lines);
+  return {
+    ...outcome,
+    revived: true,
+    realigned,
+    subscriptionChanged: outcome.subscriptionChanged || realigned,
+  };
 }
 
 function applyReversal(

@@ -12,7 +12,7 @@ export interface BookingRemovalBlocker {
 
 /**
  * What removing the BOOKING feature on `effectiveFrom` would strand. The shape of the
- * `BILLING_FEATURE_IN_USE` `params` the plan save (M26-S19) returns. Availability alerts are never
+ * `BILLING_FEATURE_IN_USE` `params` the plan save returns. Availability alerts are never
  * counted: they hold no capacity and only the customer can cancel one.
  */
 export interface BookingFeatureRemovalImpact {

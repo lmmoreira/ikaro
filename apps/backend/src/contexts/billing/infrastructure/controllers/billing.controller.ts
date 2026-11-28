@@ -121,7 +121,7 @@ export class BillingController {
   }
 
   // The Plano tab (UC-136, M26-S17): read-only. The read-only states are reported in the answer,
-  // never enforced here; the save (M26-S19) is where a read-only plan is refused.
+  // never enforced here; the save is where a read-only plan is refused.
   @Get('plan')
   @HttpCode(HttpStatus.OK)
   plan(): Promise<GetPlanCatalogUseCaseResult> {

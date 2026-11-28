@@ -6,7 +6,7 @@ import type { IChargeRepository } from '../ports/charge-repository.port';
 /**
  * UC-136 A7: whether the next period's invoice is already paid, so a change cannot touch it. The
  * aggregate does not know about charges, so the caller reads this one fact and hands it to
- * `Subscription.nextPeriodStart` / `previewSelection`; the save (M26-S19) reads it the same way, so
+ * `Subscription.nextPeriodStart` / `previewSelection`; the save reads it the same way, so
  * preview and save never disagree.
  * - `TRIALING`: the first invoice (starting on the trial's end day) is paid.
  * - `ACTIVE` / `PAST_DUE`: the earliest invoice for a period that starts after today is paid.
