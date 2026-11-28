@@ -133,4 +133,20 @@ describe('SubscriptionItem', () => {
       );
     });
   });
+
+  describe('reopened', () => {
+    it('returns the same row with no end date, so a withdrawn removal keeps its id and its history', () => {
+      const ending = new SubscriptionItemBuilder()
+        .withStartsAt(at('2026-01-01T00:00:00Z'))
+        .withEndsAt(at('2026-03-01T00:00:00Z'))
+        .build();
+
+      const reopened = ending.reopened();
+
+      expect(reopened.id).toBe(ending.id);
+      expect(reopened.startsAt).toEqual(ending.startsAt);
+      expect(reopened.endsAt).toBeNull();
+      expect(ending.endsAt).toEqual(at('2026-03-01T00:00:00Z'));
+    });
+  });
 });

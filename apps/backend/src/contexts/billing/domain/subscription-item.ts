@@ -82,4 +82,9 @@ export class SubscriptionItem {
     }
     return new SubscriptionItem({ ...this, endsAt });
   }
+
+  /** The same item with no end date: a pending removal that is withdrawn keeps its row and its history. */
+  reopened(): SubscriptionItem {
+    return new SubscriptionItem({ ...this, endsAt: null });
+  }
 }

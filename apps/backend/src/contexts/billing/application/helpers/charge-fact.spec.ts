@@ -1,4 +1,9 @@
-import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import {
+  ChargeBuilder,
+  ChargeLineBuilder,
+  SubscriptionBuilder,
+  SubscriptionItemBuilder,
+} from '../../../../test/builders/billing';
 import type { ChargeStatus } from '../../domain/charge.aggregate';
 import { applyChargeFact, type ChargeFact, type ChargeFactContext } from './charge-fact';
 
@@ -187,6 +192,144 @@ describe('applyChargeFact', () => {
 
       expect(outcome.result).toBe('ILLEGAL');
       expect(subscription.status).toBe('ACTIVE');
+    });
+  });
+
+  describe('a cancelled charge that is paid (UC-114 step 4, M26-S19a)', () => {
+    const cancelledPeriod = () => period('CANCELED', '2026-04-10', '2026-05-09');
+
+    it('is revived: the charge is the payment, and the outcome says so', () => {
+      const outcome = applyChargeFact(cancelledPeriod(), current(), PAID, CTX);
+
+      expect(outcome).toMatchObject({
+        result: 'APPLIED',
+        chargeChanged: true,
+        revived: true,
+        doublePaid: false,
+      });
+    });
+
+    it('a second payment of the same period (its replacement was paid first) changes nothing and is flagged double paid', () => {
+      const charge = cancelledPeriod();
+      const subscription = current();
+
+      const outcome = applyChargeFact(charge, subscription, PAID, {
+        ...CTX,
+        periodSettledBySibling: true,
+      });
+
+      expect(outcome).toMatchObject({
+        result: 'NO_CHANGE',
+        chargeChanged: false,
+        subscriptionChanged: false,
+        doublePaid: true,
+        revived: false,
+      });
+      expect(charge.status).toBe('CANCELED');
+    });
+
+    it('a cancelled charge of a period the subscription already moved past is a double payment, not a revival', () => {
+      const outcome = applyChargeFact(
+        period('CANCELED', '2026-02-10', '2026-03-09'),
+        current(),
+        PAID,
+        CTX,
+      );
+
+      expect(outcome).toMatchObject({ doublePaid: true, revived: false, realigned: false });
+    });
+
+    const withBooking = () => [
+      new ChargeLineBuilder().withFeatureKey('HOTSITE').build(),
+      new ChargeLineBuilder().withFeatureKey('BOOKING').build(),
+    ];
+    const since = new Date('2026-01-01T05:00:00Z');
+
+    it('the paid window ends at the start of the day after the period, in the subscription zone (a DST change inside the month)', () => {
+      // New York: the clocks change on 2026-03-08, so the period's last local day ends at 04:00Z on 04-01.
+      const subscription = new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withTimezone('America/New_York')
+        .withHasEverPaid(true)
+        .withCurrentPeriod(new Date('2026-02-01T05:00:00Z'), new Date('2026-03-01T04:59:59Z'))
+        .withItems([
+          new SubscriptionItemBuilder().withFeatureKey('HOTSITE').withStartsAt(since).build(),
+          new SubscriptionItemBuilder()
+            .withFeatureKey('BOOKING')
+            .withStartsAt(since)
+            .withEndsAt(new Date('2026-03-01T05:00:00Z'))
+            .build(),
+        ])
+        .build();
+      const charge = new ChargeBuilder()
+        .withPeriod('2026-03-01', '2026-03-31')
+        .withLines(withBooking())
+        .withStatus('CANCELED')
+        .build();
+
+      const outcome = applyChargeFact(charge, subscription, PAID, CTX);
+
+      expect(outcome.realigned).toBe(true);
+      const booking = (at: string) =>
+        subscription.entitledAt(new Date(at)).some((e) => e.featureKey === 'BOOKING');
+      expect(booking('2026-03-01T05:00:00Z')).toBe(true);
+      expect(booking('2026-04-01T03:59:59.999Z')).toBe(true); // the period's last local millisecond
+      expect(booking('2026-04-01T04:00:00Z')).toBe(false);
+    });
+
+    it('a recovery payment’s paid month ends at the start of the next anchor day', () => {
+      const subscription = new SubscriptionBuilder()
+        .withSuspension('NON_PAYMENT', new Date('2026-03-01T15:00:00Z'))
+        .withItems([
+          new SubscriptionItemBuilder().withFeatureKey('HOTSITE').withStartsAt(since).build(),
+          new SubscriptionItemBuilder()
+            .withFeatureKey('BOOKING')
+            .withStartsAt(since)
+            .withEndsAt(new Date('2026-03-05T15:00:00Z'))
+            .build(),
+        ])
+        .build();
+      const charge = new ChargeBuilder()
+        .asRecovery()
+        .withLines(withBooking())
+        .withStatus('CANCELED')
+        .build();
+
+      const outcome = applyChargeFact(charge, subscription, PAID, CTX);
+
+      // Paid 2026-03-10 (São Paulo): the month runs to the end of 04-09, the next anchor is 04-10.
+      expect(outcome.realigned).toBe(true);
+      const booking = (at: string) =>
+        subscription.entitledAt(new Date(at)).some((e) => e.featureKey === 'BOOKING');
+      expect(booking('2026-04-10T02:59:59.999Z')).toBe(true);
+      expect(booking('2026-04-10T03:00:00Z')).toBe(false);
+    });
+
+    it('a revived first invoice of a re-trial that only moves plan rows still reports the subscription changed', () => {
+      const trialEnd = new Date('2026-03-20T03:00:00Z');
+      const subscription = new SubscriptionBuilder()
+        .withStatus('TRIALING')
+        .withTrialEndsAt(trialEnd)
+        .withHasEverPaid(true)
+        .withItems([
+          new SubscriptionItemBuilder().withFeatureKey('HOTSITE').withStartsAt(trialEnd).build(),
+        ])
+        .build();
+      const charge = new ChargeBuilder()
+        .withPeriod('2026-03-20', '2026-04-19')
+        .withLines(withBooking())
+        .withStatus('CANCELED')
+        .build();
+
+      const outcome = applyChargeFact(charge, subscription, PAID, CTX);
+
+      expect(outcome).toMatchObject({ revived: true, realigned: true, subscriptionChanged: true });
+    });
+
+    it('negative guarantee: a charge that was never cancelled is never reported revived or realigned', () => {
+      const outcome = applyChargeFact(period(), current(), PAID, CTX);
+
+      expect(outcome).toMatchObject({ revived: false, realigned: false });
     });
   });
 });

@@ -27,6 +27,7 @@ import { TypeOrmBillingAccountRepository } from '../../infrastructure/repositori
 import { TypeOrmChargeRepository } from '../../infrastructure/repositories/typeorm-charge.repository';
 import { TypeOrmFeaturePriceRepository } from '../../infrastructure/repositories/typeorm-feature-price.repository';
 import { TypeOrmSubscriptionRepository } from '../../infrastructure/repositories/typeorm-subscription.repository';
+import { PeriodChargeIssuer } from '../services/period-charge-issuer.service';
 import { ProviderChargeCreationService } from '../services/provider-charge-creation.service';
 import { IssueChargeForSubscriptionUseCase } from '../use-cases/issue-charge-for-subscription.use-case';
 import { RetryPendingChargeCreationUseCase } from '../use-cases/retry-pending-charge-creation.use-case';
@@ -117,13 +118,7 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
       clock,
     );
     issueOne = new IssueChargeForSubscriptionUseCase(
-      subscriptions,
-      accounts,
-      charges,
-      prices,
-      txManager,
-      clock,
-      creation,
+      new PeriodChargeIssuer(subscriptions, accounts, charges, prices, txManager, clock, creation),
     );
     retry = new RetryPendingChargeCreationUseCase(charges, clock, creation);
     issueNext = new IssueNextChargesJob(subscriptions, clock, issueOne, retry);

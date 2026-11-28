@@ -1,6 +1,7 @@
 import { IssueChargeForSubscriptionUseCase } from '../../contexts/billing/application/use-cases/issue-charge-for-subscription.use-case';
 import { IssueNextChargesJob } from '../../contexts/billing/application/jobs/issue-next-charges.job';
 import { RetryPendingChargeCreationUseCase } from '../../contexts/billing/application/use-cases/retry-pending-charge-creation.use-case';
+import { PeriodChargeIssuer } from '../../contexts/billing/application/services/period-charge-issuer.service';
 import { ProviderChargeCreationService } from '../../contexts/billing/application/services/provider-charge-creation.service';
 import type { Subscription } from '../../contexts/billing/domain/subscription.aggregate';
 import { BillingProviderRegistry } from '../../contexts/billing/infrastructure/providers/billing-provider.registry';
@@ -53,7 +54,7 @@ export function createIssueHarness() {
     txManager,
     clock,
   );
-  const issueOne = new IssueChargeForSubscriptionUseCase(
+  const issuer = new PeriodChargeIssuer(
     subscriptions,
     accounts,
     charges,
@@ -62,6 +63,7 @@ export function createIssueHarness() {
     clock,
     creation,
   );
+  const issueOne = new IssueChargeForSubscriptionUseCase(issuer);
   const retry = new RetryPendingChargeCreationUseCase(charges, clock, creation);
   const issueNext = new IssueNextChargesJob(subscriptions, clock, issueOne, retry);
 
@@ -109,6 +111,7 @@ export function createIssueHarness() {
     charges,
     prices,
     platform,
+    issuer,
     issueOne,
     retry,
     issueNext,

@@ -73,6 +73,26 @@ export class PlanEmptyError extends BillingDomainError implements DomainErrorSha
   }
 }
 
+/**
+ * The plan cannot be changed in this state (UC-136 A2, A4, A13: exempt, operator suspension,
+ * `PAST_DUE`, a scheduled cancel, or a confirm outside a trial). Domain-only until M26-S19b gives it
+ * its wire code and mapper entry (a wire code is additive-only once shipped).
+ */
+export class PlanChangeNotAllowedError extends BillingDomainError {
+  constructor(readonly reason: string) {
+    super(`The plan cannot be changed now: ${reason}`);
+    this.name = 'PlanChangeNotAllowedError';
+  }
+}
+
+/** The trial's plan was already confirmed (UC-136 A13). Domain-only until M26-S19b maps it. */
+export class PlanAlreadyConfirmedError extends BillingDomainError {
+  constructor() {
+    super('The trial plan is already confirmed');
+    this.name = 'PlanAlreadyConfirmedError';
+  }
+}
+
 /** A selected tier has no selectable list price in force for the tenant's country on the date it is priced. */
 export class NoPriceForCountryError extends BillingDomainError implements DomainErrorShape {
   readonly code = BillingErrorCode.NO_PRICE_FOR_COUNTRY;
