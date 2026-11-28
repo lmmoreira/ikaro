@@ -150,6 +150,14 @@ Fix the documentation drift the investigation proves: the container-reuse statem
 **Description:**
 Take the ranked levers from Story 0 and adopt each one only if its measured gain is worth its risk, otherwise drop it and say so in the PR. Each lever is its own commit so a regression is easy to revert. The candidates, with the open points discovery must settle:
 
+0. **Remove the need for `--experimental-vm-modules` (first, because Story 0 could not measure it).** The flag is a known Jest memory-retention source, and `src/test/integration-run-guard.ts` makes the whole integration project refuse to start without it, because `@google-cloud/storage`'s `teeny-request` does an unconditional `import('node-fetch')` (pure ESM) that Jest's default CommonJS mode rejects; only the specs that reach the real fake-gcs emulator (`useRealStorage`) hit it. **Measure first, then choose:**
+   1. **Count and measure.** List the specs that need the flag (a grep for `useRealStorage` and the storage client), then run one Story 0 shard without the flag and without those specs (a scratch guard bypass, never committed) and compare retained MB per suite and peak heap with Story 0's baseline (about 31 MB per suite, shard peaks 2.0 to 2.3 GB). If the difference is small the lever is dropped and the number goes in the Findings.
+   2. **If it pays, the cheapest fix first, in this order, and the first that works wins:**
+      - **Run the few real-storage specs as their own small Jest invocation that keeps the flag** (a second project or run). Every test stays and still uses real storage; the leak is confined to a handful of suites; the main run loses the flag and the guard's requirement for it.
+      - **Fix the cause with a dependency change:** check whether a newer `@google-cloud/storage` (or the `teeny-request` it pulls in) no longer needs the dynamic ESM import, and upgrade the direct dependency if so (CLAUDE.md §7: root cause by an upgrade, never a transitive pin or an `overrides` entry). Studied here as a bump candidate, adopted only if the suites pass unchanged.
+      - **Adapt the specs only as a last resort,** and only so that they keep exercising the same real storage behaviour; replacing the real call with a fake weakens the test and is forbidden by the no-coverage-loss rule.
+   3. The guard's reason stays true for any run that includes those specs, so it is changed to name the project that needs the flag rather than deleted.
+
 1. **Per-file type-checking in Jest.** Setting `isolatedModules` (or `diagnostics: false`) in the ts-jest options removes a full type-check from every suite. TypeORM and Nest rely on `emitDecoratorMetadata`, which behaves differently under transpile-only compilation for type-only imports, so this is adopted only if all integration and unit suites pass with an identical test count, and only with the type-check gate proved to still cover every spec and helper (see the constraint above).
 2. **A Jest cache in CI** (`actions/cache` of Jest's `cacheDirectory`, keyed by the lockfile and the TypeScript config), so a PR does not recompile every file cold.
 3. **`workerIdleMemoryLimit`** (recycles the worker when its heap passes a limit) and **recycling the worker between context folders**, if Story 0 shows retention grows per suite and not per module.
@@ -167,7 +175,8 @@ Everything is reversible and measured against Story 0's baseline: peak heap, job
 **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- `apps/backend/jest.config.ts` (modify: transform options, `workerIdleMemoryLimit`, as the data supports)
+- `apps/backend/jest.config.ts` (modify: transform options, `workerIdleMemoryLimit`, a separate project for the real-storage specs if lever 0 pays, as the data supports)
+- `apps/backend/src/test/integration-run-guard.ts`, `apps/backend/package.json` and the lockfile (modify, only if lever 0 pays: the guard names the project that needs the flag, the scripts select it, and a `@google-cloud/storage` bump if that is the fix)
 - `apps/backend/src/test/test-datasource.ts`, `apps/backend/src/test/integration-global-setup.ts` (modify, only for the levers adopted)
 - `apps/backend/src/test/utils/*-integration-app.ts` and the harness files they name (modify, only for the helpers trimmed)
 - the `*.integration.spec.ts` files Story 0 lists for hoisting (modify: only the move of a read-only arrange from `beforeEach` into `beforeAll`; exact list fixed at discovery)
@@ -180,6 +189,7 @@ Everything is reversible and measured against Story 0's baseline: peak heap, job
 
 **Acceptance criteria — technical:**
 - [ ] **No test coverage lost:** the suite and test totals and the sorted suite list after the change equal Story 0's baseline exactly; no spec is deleted, skipped, merged or weakened. The PR's diff to `*.spec.ts` files is limited to import changes for a trimmed helper and the move of a read-only arrange into `beforeAll`; the count of `it(`/`test(` cases and of `expect(` calls in the touched specs is the same before and after (the two numbers per spec are in the PR body), and a hoisted spec passes both whole and run alone with `-t`.
+- [ ] **Lever 0 is decided with numbers:** the specs that need `--experimental-vm-modules` are listed, the retained MB per suite and peak heap with and without the flag are in the Findings, and when the flag is removed from the main run every one of those specs still runs against the real storage emulator in the same CI job (same suite and test totals as the baseline).
 - [ ] **Type safety kept:** if any type-check setting changes, a deliberately wrong type in one spec fails the CI type-check job (evidence in the PR; not committed), and `tsc --noEmit` still includes every spec and test helper.
 - Unit:
   - [ ] the full backend unit suite passes with the same test count as before the change
