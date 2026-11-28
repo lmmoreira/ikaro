@@ -63,8 +63,8 @@ export interface PeriodChargeIssuerResult {
 }
 
 /**
- * UC-113 for one subscription, as a service: the issue job's use case and the manager's plan
- * confirmation both issue through it, and a use case may not call another use case.
+ * UC-113 for one subscription, as a service: the issue job's use case calls it today and the
+ * manager's plan confirmation will be its second caller; a use case may not call another use case.
  *
  * Transaction 1 (B-R1 first): re-check it is due in its own zone, resolve every price at the
  * period's start date, insert the `PERIOD` charge `PENDING` with its lines and advance

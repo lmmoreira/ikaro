@@ -79,8 +79,6 @@ If the story cites a UC that CLAUDE.md §6 lists as a trap (superseded / future 
 
 ---
 
----
-
 ## Step 0b — Execution mode (cost is part of the design: this runs at the end of every `/pr-land` round)
 
 Pick the mode before Step 1. The lens checklists, Step 2, Step 3 and the output contract are the same in every mode; what changes is **how many readers read the material**.
@@ -88,7 +86,7 @@ Pick the mode before Step 1. The lens checklists, Step 2, Step 3 and the output 
 | Mode | When | Readers | Budget (an expectation, not a cap) |
 |---|---|---|---|
 | **Full** | The runner is Codex, or the argument has `--full` | Step 1 as written: one agent per lens (shards for a large diff) | Codex: about 60–150k tokens a run, as it runs today |
-| **Single-pass** | Any runner other than Codex, and no earlier `/pr-review` comment on the PR | **One** reader applies every lens to **one** read of the diff and the changed files | about 300k |
+| **Single-pass** | Any runner other than Codex, and no earlier `/pr-review` comment on the PR that carries a `Head reviewed:` line (none at all, or only reviews from before that line existed) | **One** reader applies every lens to **one** read of the diff and the changed files | about 300k |
 | **Delta** | Any runner other than Codex, and an earlier `/pr-review` comment on the PR carries a `Head reviewed:` line | **One** reader on the commits since that head, plus a re-check of everything the earlier review raised | about 200k |
 
 Why: seven agents that each re-read the same diff and the same large docs cost about ten times what one reader that keeps them in context costs (PR #855: about 1.17M tokens for seven agents, against 60–150k for a Codex run of the same skill). A review that is too expensive to run at the end of every round stops being run.
@@ -97,15 +95,15 @@ Why: seven agents that each re-read the same diff and the same large docs cost a
 1. Read the diff once and each changed non-lockfile file once, in full (from the pinned head in PR-number mode). Keep them in context; never re-read a file for a second lens.
 2. Load only the docs the scope flags need, and only the sections they name (`grep -n '^## ' <doc>` first). Always: `docs/ANTI_PATTERNS.md`, the story/TD section with its cited UC, and CLAUDE.md §2 and §7. Per flag, the docs of that lens in Step 1. A doc with a `§` is never read whole.
 3. Walk the checklists of Step 1 as **passes over the material already read**: A, B, C, D, T and DOC always, G / F / E by flag. "Spawn an agent per lens" becomes "run the lens as a pass"; the checklists, the per-finding discipline and the severity rubric are unchanged. A lens that does not apply (a docs-only diff has nothing for C) is skipped as in the tier rules above and the report says so.
-4. A second reader is added only when the production diff passes about 1,500 changed lines or touches three or more bounded contexts, and the split is by layer or context, never by lens.
+4. A second reader is added only when the production diff passes about 1,500 changed lines or touches three or more bounded contexts, and the split is by layer or context, never by lens. This rule replaces the tier rules' per-lens sharding above (those describe Full mode).
 
 **Delta rules**
-1. Find the latest comment on the PR that starts with `> 🤖 Automated review via /pr-review` and has a `Head reviewed: <sha>` line. Review `git diff <that sha>..<head>` (fetch both commits), reading each file the delta touches in full at the head.
-2. Re-check, by reading the current code and quoting it, every Critical and Important finding of the earlier review: fixed, still open, or answered by a `Re:` comment whose evidence still holds (Step 3's history check). Sweep the sibling sites of each fixed defect.
+1. Find the latest comment on the PR that starts with `> 🤖 Automated review via /pr-review` and has a `Head reviewed: <sha>` line (the Step 4 template writes it bold; match it with or without the bold). Review `git diff <that sha>..<head>` (fetch both commits; if the old sha cannot be fetched, treat it as no line and go single-pass on the whole PR), reading each file the delta touches in full at the head.
+2. Re-check, by reading the current code and quoting it, every Critical and Important finding of the earlier review: fixed, still open, or answered by a `Re:` comment whose evidence still holds (Step 3's history check). Sweep the sibling sites of each fixed defect. Re-evaluate the acceptance-criteria and UC checklist at the head too (the report prints it every time), because a delta can break a criterion that was Met.
 3. Review the delta itself with the same lenses (single-pass), but only the lenses its files touch.
 4. No `Head reviewed:` line found (a review from before this rule) means single-pass on the whole PR.
 
-**Quality floor in every mode.** Step 3 (re-verify each Critical and Important against the code, check the PR history) is not skippable; every finding keeps its `file:line`; the Verified-clean and Not-verified sections stay, and "Not verified" names what the cheaper mode did not do (for example "no per-lens parallel read; a lens applied as a pass"). The budget is a target: never drop a lens, skip a re-verification or stop reading a changed file to stay under it. If the diff needs more, spend it and say so in the report.
+**Quality floor in every mode.** Step 3 (re-verify each Critical and Important against the code, check the PR history) is not skippable; with one reader it is a self-check, so re-read the cited `file:line` fresh and quote the code rather than trusting the first reading; every finding keeps its `file:line`; the Verified-clean and Not-verified sections stay, and "Not verified" names what the cheaper mode did not do (for example "no per-lens parallel read; a lens applied as a pass"). The budget is a target: never drop a lens, skip a re-verification or stop reading a changed file to stay under it. If the diff needs more, spend it and say so in the report.
 
 ## Step 1 — Specialist lenses (parallel agents in Full mode, passes of one reader otherwise)
 

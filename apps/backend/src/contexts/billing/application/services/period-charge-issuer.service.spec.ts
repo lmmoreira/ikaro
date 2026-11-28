@@ -4,7 +4,7 @@ import { createIssueHarness } from '../../../../test/infrastructure/billing-issu
 // The harness clock is 12:00 São Paulo on 2026-03-10, so a 10-day lead reaches a due date of 03-20.
 const DUE_IN_LEAD = '2026-03-20';
 
-describe('PeriodChargeIssuer (UC-113, shared by the issue job and the plan confirmation)', () => {
+describe('PeriodChargeIssuer (UC-113, the service behind the issue job)', () => {
   let h: ReturnType<typeof createIssueHarness>;
 
   beforeEach(() => {
