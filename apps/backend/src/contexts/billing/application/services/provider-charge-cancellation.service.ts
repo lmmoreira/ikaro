@@ -52,7 +52,7 @@ type CancelOutcome = 'CANCELLED' | 'PAID' | 'LEFT_FLAGGED' | 'SKIPPED';
 
 /**
  * The provider side of cancelling charges, shared by the status sweep (a suspension cancels the
- * stale open charge, UC-115) and the later cancel, plan-change and exempt paths (M26-S19, S20,
+ * stale open charge, UC-115) and the later cancel, plan-change and exempt paths (the plan save, the cancel,
  * M25-S15b's exempt hook). The **local** cancel and its `provider_cancel_pending` flag are the
  * caller's, written in the transaction that made the decision; this runs after that commit, outside
  * any transaction except the last short one (B-C1 alone, `docs/LOCK_CATALOG.md`): cancel at the

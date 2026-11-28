@@ -15,6 +15,8 @@ import { CHARGE_ISSUE_LEAD_DAYS, PLAN_CONFIRM_FALLBACK_DAYS } from './billing-co
 import {
   ExemptProtectedError,
   GraceNotAllowedError,
+  PlanAlreadyConfirmedError,
+  PlanChangeNotAllowedError,
   SubscriptionInvariantError,
   UnsuspendNotAllowedError,
 } from './errors/billing-domain.error';
@@ -24,6 +26,15 @@ import { SubscriptionSuspended } from './events/subscription-suspended.event';
 import { defaultSelection, type SelectionEntry, validateSelection } from './plan-selection';
 import { SubscriptionItem } from './subscription-item';
 import { type IssuedPeriodWindow, issuedPeriodWindow } from './subscription-issue-window';
+import {
+  applySelectionTimeline,
+  assertNoOverlap,
+  diffSelections,
+  openSelection,
+  sameSelection,
+  type SelectionDelta,
+  selectionActiveAt,
+} from './subscription-timeline';
 import { recoveryPaymentWindow } from './subscription-payment-window';
 import { graceEndsAt, trialSettlementDeadline } from './subscription-sweep-window';
 import { assertCurrencyMatchesCountry, trialWindow } from './subscription-trial-window';
@@ -324,9 +335,7 @@ export class Subscription extends AggregateRoot {
   entitledAt(now: Date): SelectionEntry[] {
     if (this._status === 'SUSPENDED') return [];
     if (this._status === 'TRIALING') return defaultSelection();
-    return this._items
-      .filter((item) => item.isActiveAt(now))
-      .map((item) => ({ featureKey: item.featureKey, tier: item.tier }));
+    return selectionActiveAt(this._items, now);
   }
 
   /**
@@ -402,9 +411,7 @@ export class Subscription extends AggregateRoot {
 
   /** The plan going forward: the items with no end date (a feature scheduled to leave is not in it). */
   get selection(): SelectionEntry[] {
-    return this._items
-      .filter((item) => item.endsAt === null)
-      .map((item) => ({ featureKey: item.featureKey, tier: item.tier }));
+    return openSelection(this._items);
   }
 
   /** Validates a proposed FINAL selection against this plan (pure). See `validateSelection`. */
@@ -460,6 +467,82 @@ export class Subscription extends AggregateRoot {
       });
     }
     return { changes, effectiveFrom };
+  }
+
+  /**
+   * UC-136: from `from` on, the plan is exactly `selection`; nothing before `from` moves. Rows that
+   * leave end at `from`, rows scheduled by an earlier save at or after it are rebuilt, and a feature
+   * nobody covers gets an open-ended row from `from` (`subscription-timeline.ts`). Idempotent: the
+   * same selection at the same instant changes nothing. `from` is the start of the next unpaid
+   * period (`nextPeriodStart`), or the save moment while suspended for payment, where nothing is
+   * entitled. Rejected while `planReadOnlyReason` is set. Returns what was added and removed
+   * relative to the plan going forward before the call, for `PlanChanged` (raised by the caller:
+   * the alignment below must never publish it).
+   */
+  applySelectionFrom(
+    from: Date,
+    selection: readonly SelectionEntry[],
+    actor: string,
+  ): SelectionDelta {
+    const reason = this.planReadOnlyReason;
+    if (reason !== null) throw new PlanChangeNotAllowedError(reason);
+    this.validateSelection(selection);
+    return this.reshapeTimeline(from, selection, actor);
+  }
+
+  /**
+   * A charge that had been cancelled was paid anyway (UC-114 step 4): the paid service window
+   * `[windowStart, windowEnd)` keeps the plan the charge was issued for, and the plan going forward
+   * applies from `windowEnd`. Does nothing when the plan already holds the charge's lines at
+   * `windowStart` (an ordinary cancel), and for an exempt or suspended subscription, whose plan
+   * rows no payment moves (an operator suspension is not lifted by a payment, and an exempt
+   * subscription always holds every feature). Returns whether any row moved.
+   */
+  alignToPaidCharge(windowStart: Date, windowEnd: Date, lines: readonly SelectionEntry[]): boolean {
+    if (this._exempt || this._status === 'SUSPENDED' || lines.length === 0) return false;
+    if (this.planHolds(lines, windowStart, windowEnd)) return false;
+    const forward = openSelection(this._items);
+    this.reshapeTimeline(windowStart, lines, SYSTEM_ACTOR);
+    this.reshapeTimeline(windowEnd, forward, SYSTEM_ACTOR);
+    return true;
+  }
+
+  /** The manager confirms the trial's first paid selection unchanged (UC-136 A13). */
+  confirmPlan(now: Date): void {
+    if (this._exempt || this._status !== 'TRIALING') {
+      throw new PlanChangeNotAllowedError(this._exempt ? 'EXEMPT' : 'NOT_TRIALING');
+    }
+    if (this._planConfirmedAt !== null) throw new PlanAlreadyConfirmedError();
+    this._planConfirmedAt = now;
+  }
+
+  // The plan equals `lines` at the window's start and at every row boundary inside it: a plan saved
+  // between the payment and the delayed webhook changes the plan in the middle of the paid window.
+  private planHolds(lines: readonly SelectionEntry[], windowStart: Date, windowEnd: Date): boolean {
+    const boundaries = this._items
+      .flatMap((item) => [item.startsAt, item.endsAt])
+      .filter(
+        (at): at is Date =>
+          at !== null && at.getTime() > windowStart.getTime() && at.getTime() < windowEnd.getTime(),
+      );
+    return [windowStart, ...boundaries].every((at) =>
+      sameSelection(selectionActiveAt(this._items, at), lines),
+    );
+  }
+
+  private reshapeTimeline(
+    from: Date,
+    selection: readonly SelectionEntry[],
+    actor: string,
+  ): SelectionDelta {
+    const before = openSelection(this._items);
+    const result = applySelectionTimeline(this._items, from, selection, actor);
+    if (result.changed) {
+      assertNoOverlap(result.items);
+      this._items = result.items;
+      this._itemsDirty = true;
+    }
+    return diffSelections(before, openSelection(this._items));
   }
 
   /**

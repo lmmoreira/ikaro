@@ -25,6 +25,7 @@ These are flagged as bugs/code smells and cause the Quality Gate to fail.
 | **Unused variable** | `const _x = ...` | remove it entirely |
 | **S2699** No assertion in test | Integration test that uses only supertest's `.expect(403)` — SonarCloud does not recognise chained supertest `.expect()` as a Jest assertion | Capture the response (`const res = await request(...).set(...)`) then add `expect(res.status).toBe(403)` |
 | **void operator** | `void tenantId;` to suppress an unused-parameter warning | Use an underscore prefix: `_tenantId` in the method signature |
+| **S7763** Re-export written as import-then-export | `import type { IssueChargeOutcome } from '../services/x'; export type { IssueChargeOutcome };` (typical when a type moves into a service and the old file keeps re-exporting it) | `export type { IssueChargeOutcome } from '../services/x';` (keep a separate `import` only if the file also uses the type itself) |
 | **S7776** Array membership check on a fixed set | `const MODULE_TYPES: readonly T[] = [...]; MODULE_TYPES.includes(x)` | `const MODULE_TYPES: ReadonlySet<T> = new Set([...]); MODULE_TYPES.has(x)` |
 | **S7765** `.some()` used to test membership | `LIVE_KEYS.some((key) => key === value)` | `LIVE_KEYS.includes(value)`, or a `Set` with `.has(value)`. A `readonly Literal[]` rejects a plain `string` argument to `.includes`, so build the set as `new Set<string>(LIVE_KEYS)` instead of casting |
 | **S2187** "Add some tests to this file" on a `.spec.ts` | The spec's only content is a call to a shared-suite helper (`runBillingProviderContract(...)`), so Sonar sees no `it` | Put one real `it` in the file (for example one that pins a property of the harness the suite runs on); the helper's own cases still run |
@@ -621,6 +622,10 @@ The gates (`pr-tests.yml`, `pr-quality.yml`) run on `pull_request` only. `main` 
 - **SonarCloud `typescript:S7503` flags an `async` method with no `await`.** Make the use case synchronous. The controller then wraps the call in `try/catch` and `return mapXxxError(err)`: there is no promise to `.catch`.
 
 ---
+
+## A `/pr-review` run by Claude as seven parallel agents costs about ten times what Codex's run of the same skill does
+
+Seven `general-purpose` agents each re-read the same diff and the same large docs: about 1.17M tokens for one review of a 2,100-line PR (M26-S19a), against 60–150k tokens for a Codex run. A run that dies on a usage limit and is relaunched pays it twice. When the runner is not Codex, `/pr-review` runs **single-pass** (one reader, all lenses, one read) in round 1 and **delta** (only the commits since the last `Head reviewed:` line) afterwards, with reading rules that keep production and spec files in full and read docs, the plan file and skill mirrors as hunks or by `cmp` (`.claude/commands/pr-review.md` Step 0b). Do not fan the lenses out into agents to "make it more thorough": the full mode is Codex's, and a delta that only touches comments, diagrams or docs needs no review round.
 
 ## Quick pre-commit checklist
 

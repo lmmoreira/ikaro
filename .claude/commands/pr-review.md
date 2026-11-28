@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Deep multi-lens PR review run by parallel specialist agents - requirements & business correctness, security/tenant-isolation/privacy, performance, architecture & code quality, test quality, documentation/contract/i18n drift, plus conditional lenses for data/migrations/concurrency/events, frontend/UX/a11y, and infrastructure/DevOps-SRE - cross-checked against docs/ANTI_PATTERNS.md and this codebase's documented rules. Findings ordered Critical/Important/Minor, with an explicit machine-readable VERDICT (APPROVE / CHANGES_REQUESTED / BLOCKED_NEEDS_DECISION), a separate list of findings that need a human business/design decision, and an explicit list of what could not be verified. Every Critical/Important finding is independently re-verified and checked against the PR's own comment/review history before posting. Always posts the report as a PR comment when a PR exists (mandatory, not gated on asking - required for headless runs dispatched by /pre-pr to complete). Standalone: does not invoke /pre-pr or /bad-smell-audit, and has no opinion about who wrote the code it's reviewing.
+description: Deep multi-lens PR review (parallel specialist agents in Full mode, one reader in Single-pass and Delta mode) - requirements & business correctness, security/tenant-isolation/privacy, performance, architecture & code quality, test quality, documentation/contract/i18n drift, plus conditional lenses for data/migrations/concurrency/events, frontend/UX/a11y, and infrastructure/DevOps-SRE - cross-checked against docs/ANTI_PATTERNS.md and this codebase's documented rules. Findings ordered Critical/Important/Minor, with an explicit machine-readable VERDICT (APPROVE / CHANGES_REQUESTED / BLOCKED_NEEDS_DECISION), a separate list of findings that need a human business/design decision, and an explicit list of what could not be verified. Every Critical/Important finding is independently re-verified and checked against the PR's own comment/review history before posting. Always posts the report as a PR comment when a PR exists (mandatory, not gated on asking - required for headless runs dispatched by /pre-pr to complete). Standalone: does not invoke /pre-pr or /bad-smell-audit, and has no opinion about who wrote the code it's reviewing.
 metadata:
   short-description: Deep multi-lens PR review with verdict
 ---
@@ -79,7 +79,38 @@ If the story cites a UC that CLAUDE.md §6 lists as a trap (superseded / future 
 
 ---
 
-## Step 1 — Parallel specialist agents
+## Step 0b — Execution mode (cost is part of the design: this runs at the end of every `/pr-land` round)
+
+Pick the mode before Step 1. The lens checklists, Step 2, Step 3 and the output contract are the same in every mode; what changes is **how many readers read the material**.
+
+| Mode | When | Readers | Budget (an expectation, not a cap) |
+|---|---|---|---|
+| **Full** | The runner is Codex, or the argument has `--full` | Step 1 as written: one agent per lens (shards for a large diff) | Codex: about 60–150k tokens a run, as it runs today |
+| **Single-pass** | Any runner other than Codex, and no earlier `/pr-review` comment on the PR that carries a `Head reviewed:` line (none at all, or only reviews from before that line existed) | **One** reader applies every lens to **one** read of the diff and the changed files | about 150k under 1,000 changed lines, about 200k near 2,000 (PR #855 measured 233k at 2,100 lines before the reading rules below) |
+| **Delta** | Any runner other than Codex, and an earlier `/pr-review` comment on the PR carries a `Head reviewed:` line | **One** reader on the commits since that head, plus a re-check of everything the earlier review raised | about 100–150k, more only for a large fix commit |
+
+Why: seven agents that each re-read the same diff and the same large docs cost about ten times what one reader that keeps them in context costs (PR #855: about 1.17M tokens for seven agents, against 60–150k for a Codex run of the same skill). A review that is too expensive to run at the end of every round stops being run.
+
+**Single-pass rules**
+1. Read the diff once. Then read each changed **production and spec file** once, in full (from the pinned head in PR-number mode): that is where the logic, the lock-order, the tenant-scoping and the mutation checks come from, so it is never shortened. Keep them in context; never re-read a file for a second lens.
+2. **Read everything else at the size it needs, never more:** a changed doc, the plan file and a prompt/skill file are read as their diff hunks plus the one section the story or the hunk names (a rename sweep across a plan file is read in the diff, not the file); a `.agents/skills/*/SKILL.md` mirror is checked with `cmp` against its `.claude/commands/` source and never read; lockfiles, generated files and snapshots are skipped; an unchanged builder or fixture is opened only when a spec depends on it.
+3. **Batch the reads.** Request the changed files and the doc sections in parallel batches of eight to ten in one turn, never one tool call at a time: every call re-bills the context already held (PR #855: 48 sequential calls for 38 files).
+4. **Load shared docs once.** `docs/ANTI_PATTERNS.md`, CLAUDE.md §2 and §7 and the story/TD section with its cited UC are read once at the start and consulted from memory per lens, never reloaded. Per flag, the docs of that lens in Step 1, only the sections they name (`grep -n '^## ' <doc>` first). A doc with a `§` is never read whole.
+5. **Read the PR's history by headline.** From earlier reviews take each Critical and Important finding's title, its `Re:` reply and the `VERDICT:` line; open a full earlier review only to check a specific finding. From CodeRabbit and Sonar take the unresolved items and the Pre-merge checks table.
+6. Walk the checklists of Step 1 as **passes over the material already read**: A, B, C, D, T and DOC always, G / F / E by flag. "Spawn an agent per lens" becomes "run the lens as a pass"; the checklists, the per-finding discipline and the severity rubric are unchanged. A lens that does not apply (a docs-only diff has nothing for C) is skipped as in the tier rules above and the report says so.
+7. A second reader is added only when the production diff passes about 1,500 changed lines or touches three or more bounded contexts, and the split is by layer or context, never by lens. This rule replaces the tier rules' per-lens sharding above (those describe Full mode).
+
+**Delta rules**
+1. Find the latest comment on the PR that starts with `> 🤖 Automated review via /pr-review` and has a `Head reviewed: <sha>` line (the Step 4 template writes it bold; match it with or without the bold). Review `git diff <that sha>..<head>` (fetch both commits; if the old sha cannot be fetched, treat it as no line and go single-pass on the whole PR), reading each file the delta touches in full at the head.
+2. Re-check, by reading the current code and quoting it, every Critical and Important finding of the earlier review: fixed, still open, or answered by a `Re:` comment whose evidence still holds (Step 3's history check). Sweep the sibling sites of each fixed defect. Re-evaluate the acceptance-criteria and UC checklist at the head too (the report prints it every time), because a delta can break a criterion that was Met.
+3. Review the delta itself with the same lenses (single-pass), but only the lenses its files touch.
+4. No `Head reviewed:` line found (a review from before this rule) means single-pass on the whole PR.
+
+**Quality floor in every mode.** Step 3 (re-verify each Critical and Important against the code, check the PR history) is not skippable; with one reader it is a self-check, so re-read the cited `file:line` fresh and quote the code rather than trusting the first reading; every finding keeps its `file:line`; the Verified-clean and Not-verified sections stay, the report's last line before `Total:` is `Cost: <files read> files in <tool calls> calls, ~<tokens>k tokens` (so the next run can tune the budgets above from a measurement), and "Not verified" names what the cheaper mode did not do (for example "no per-lens parallel read; a lens applied as a pass"). The budget is a target: never drop a lens, skip a re-verification or stop reading a changed file to stay under it. If the diff needs more, spend it and say so in the report.
+
+## Step 1 — Specialist lenses (parallel agents in Full mode, passes of one reader otherwise)
+
+In **Single-pass** and **Delta** mode (Step 0b) the lenses below are passes run by one reader over one read of the material; everything said about "agents" then means "lenses". In **Full** mode:
 
 Spawn all applicable agents in parallel — one message, one `Agent` call each, `subagent_type: general-purpose`. Always: **A, B, C, D, T, DOC**. Conditionally: **G** (`data`), **F** (`web`), **E** (`infra`). Give each one: the full diff, the changed-file list, the pinned head commit (PR-number mode) or working-directory state (local-branch mode), the story/TD text including Non-Goals and locked discovery decisions, the AC checklist, the cited UC flows, the scope flags, and the docs listed under its section. Instruct each to **read every changed file's current full content** (not just the hunk — a hunk alone hides whether a flagged pattern already existed before this PR) from the source pinned in Step 0.
 
@@ -270,7 +301,8 @@ Run this pass over Step 2's list before anything reaches Step 4. Each `/pr-revie
 ```
 ## PR Review — <branch or PR#> — <story/TD ID>
 
-**Reviewed by:** <Claude | Codex>, <N>-agent review (<tier>; agents: <list>; N counts shards)
+**Reviewed by:** <Claude | Codex>, <mode: full | single-pass | delta> (<tier>; <N> agents or "one reader"; lenses: <list>; N counts shards)
+**Head reviewed:** <full head sha>
 
 ### Acceptance Criteria
 - [x] <AC bullet text> — Met (evidence: file:line)
@@ -339,7 +371,7 @@ Reuse the PR number resolved in Step 0. If none resolved, skip silently.
 
    </details>
    ```
-2. Prefix the comment with a one-line header identifying it as automated and its source, e.g. `> 🤖 Automated review via /pr-review — Codex, 7-agent review.`
+2. Prefix the comment with a one-line header identifying it as automated and its source, e.g. `> 🤖 Automated review via /pr-review — Codex, 7-agent review.` or `> 🤖 Automated review via /pr-review — Claude, single-pass.` The report's `Head reviewed:` line (Step 4) is what the next round's Delta mode reads.
 3. Post with:
    ```bash
    gh pr comment <N> --repo lmmoreira/ikaro --body-file <path-to-report>

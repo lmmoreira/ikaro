@@ -1,5 +1,6 @@
 import { Timezone } from '../../../shared/value-objects/timezone.vo';
-import { recoveryPaymentWindow } from './subscription-payment-window';
+import { CalendarDate } from '../../../shared/value-objects/calendar-date.vo';
+import { paidServiceWindow, recoveryPaymentWindow } from './subscription-payment-window';
 
 const SAO_PAULO = Timezone.create('America/Sao_Paulo'); // UTC-3, no DST
 const at = (iso: string): Date => new Date(iso);
@@ -56,5 +57,47 @@ describe('recoveryPaymentWindow', () => {
 
     expect(recoveryPaymentWindow(paidAt, SAO_PAULO).anchorDay).toBe(18);
     expect(recoveryPaymentWindow(paidAt, tokyo).anchorDay).toBe(19);
+  });
+});
+
+describe('paidServiceWindow', () => {
+  const periodCharge = (start: string, end: string) => ({
+    kind: 'PERIOD' as const,
+    periodStart: CalendarDate.create(start),
+    periodEnd: CalendarDate.create(end),
+  });
+
+  it('a PERIOD charge bought its own days: the start of the first to the start of the day after the last', () => {
+    const window = paidServiceWindow(
+      periodCharge('2026-04-10', '2026-05-09'),
+      at('2026-04-01T12:00:00Z'),
+      SAO_PAULO,
+    );
+
+    expect(window.from).toEqual(at('2026-04-10T03:00:00Z'));
+    expect(window.until).toEqual(at('2026-05-10T03:00:00Z'));
+  });
+
+  it('is calendar maths on the local date, so a DST change inside the period moves no boundary (America/New_York)', () => {
+    const window = paidServiceWindow(
+      periodCharge('2026-03-01', '2026-03-31'),
+      at('2026-02-20T12:00:00Z'),
+      Timezone.create('America/New_York'),
+    );
+
+    expect(window.from).toEqual(at('2026-03-01T05:00:00Z')); // EST
+    expect(window.until).toEqual(at('2026-04-01T04:00:00Z')); // EDT
+  });
+
+  it('a RECOVERY charge bought the month that starts at the payment and renews on its local day', () => {
+    const paidAt = at('2026-11-19T15:00:00Z');
+    const window = paidServiceWindow(
+      { kind: 'RECOVERY', periodStart: null, periodEnd: null },
+      paidAt,
+      SAO_PAULO,
+    );
+
+    expect(window.from).toEqual(paidAt);
+    expect(window.until).toEqual(at('2026-12-19T03:00:00Z'));
   });
 });

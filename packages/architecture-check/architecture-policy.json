@@ -1121,6 +1121,22 @@
       "reviewBy": "2027-05-23"
     },
     {
+      "rule": "error-mapper-coverage",
+      "class": "PlanChangeNotAllowedError",
+      "path": "apps/backend/src/contexts/billing/domain/errors/billing-domain.error.ts",
+      "rationale": "M26-S19a: thrown by Subscription.applySelectionFrom and confirmPlan, which no route calls until M26-S19b adds the plan save and confirm use cases; S19b maps it (409 BILLING_PLAN_CHANGE_NOT_ALLOWED) and removes this exception. A wire code is additive-only once shipped, so the code is not minted before an endpoint can throw it (the M25-S08 precedent).",
+      "owner": "billing",
+      "reviewBy": "2027-02-28"
+    },
+    {
+      "rule": "error-mapper-coverage",
+      "class": "PlanAlreadyConfirmedError",
+      "path": "apps/backend/src/contexts/billing/domain/errors/billing-domain.error.ts",
+      "rationale": "M26-S19a: thrown by Subscription.confirmPlan, which no route calls until M26-S19b adds the confirm use case; S19b maps it (409 BILLING_PLAN_ALREADY_CONFIRMED) and removes this exception.",
+      "owner": "billing",
+      "reviewBy": "2027-02-28"
+    },
+    {
       "rule": "shared-vo-error-mapper-coverage",
       "context": "notification",
       "path": "apps/backend/src/contexts/notification/domain/notification-log.aggregate.ts",
@@ -1342,7 +1358,7 @@
     {
       "rule": "max-lines-aggregate",
       "path": "apps/backend/src/contexts/billing/domain/subscription.aggregate.ts",
-      "rationale": "M25-S08: same shape as booking.aggregate.ts's own exception — Subscription's props, inputs and preview types moved out to subscription.types.ts and the trial-window maths to subscription-trial-window.ts, and the dependency graph and selection rules to plan-selection.ts; the remaining overage is the aggregate's cohesive state-machine method set plus one getter per persisted field, and M26 adds its payment-driven transitions (markPeriodPaid, reactivateOnPayment, suspend, markPastDue, activateAfterTrial, scheduleItems, confirmPlan, scheduleCancel, clearCancel) to this same class. Splitting them across files would fragment one cohesive domain concept (max-lines-per-function still applies and is enforced on this file).",
+      "rationale": "M25-S08: same shape as booking.aggregate.ts's own exception — Subscription's props, inputs and preview types moved out to subscription.types.ts and the trial-window maths to subscription-trial-window.ts, and the dependency graph and selection rules to plan-selection.ts; the remaining overage is the aggregate's cohesive state-machine method set plus one getter per persisted field, and M26 adds its payment-driven transitions (markPeriodPaid, reactivateOnPayment, suspend, markPastDue, activateAfterTrial, applySelectionFrom, alignToPaidCharge, confirmPlan, scheduleCancel, clearCancel) to this same class. Splitting them across files would fragment one cohesive domain concept (max-lines-per-function still applies and is enforced on this file).",
       "owner": "billing",
       "reviewBy": "2026-12-31"
     },

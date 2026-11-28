@@ -14,6 +14,6 @@ export interface BookableUntilLockPort {
   /** Booking side: held together with other shared holders, blocked only by the exclusive one. */
   lockCommitmentsShared(tenantId: string): Promise<void>;
 
-  /** Plan-save side (M26-S19): waits for every shared holder, blocks every new one until commit. */
+  /** Plan-save side: waits for every shared holder, blocks every new one until commit. */
   lockCommitmentsExclusive(tenantId: string): Promise<void>;
 }
