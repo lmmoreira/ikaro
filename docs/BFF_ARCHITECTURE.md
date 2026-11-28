@@ -394,6 +394,11 @@ Full pattern (code catalog, naming convention, frontend resolver, "adding a new 
 | `POST /auth/dev-login` | No (dev only) | No | — |
 | `POST /auth/dev-signup-session` (sets the signup-session cookie without Google; same gates as `dev-login`, M26-S24) | No (dev only) | No | — |
 | `GET /billing/access` (the tenant's access state, role-reduced per `packages/types/src/billing.dto.ts`; no `@Roles`, so every authenticated role may read it, including while the tenant is suspended; the tenant comes from the JWT; no BFF cache, the backend port keeps its own) | JWT | No | any |
+| `GET /billing/summary` (UC-117, M26-S14), `GET /billing/charges` (UC-117, M26-S14), `GET /billing/plan` and `POST /billing/plan/preview` (UC-136, M26-S17) | JWT | No | MANAGER |
+| `GET /billing/identity`, `PUT /billing/identity` (UC-118, M26-S16) | JWT | No | MANAGER |
+| `POST /billing/charges/:chargeId/payment-link`, `POST /billing/charges/:chargeId/payment-return` (UC-119, M26-S15) | JWT | No | MANAGER |
+| `GET /public/billing/prices` (UC-128, M26-S23) | No (`@Public()`) | No | — |
+| `POST /public/billing/webhooks/asaas` (UC-114, M26-S04; `@Public()` and `@SkipThrottle()`, authenticated by the provider's `asaas-access-token` header checked in the BFF, not by a JWT) | No | No | — |
 | `GET /public/platform/manifest/:slug` | No | No (slug is the path param) | — |
 | `GET /public/platform/published-hotsites` | No | No | — |
 | `GET /public/signup/slug-availability`, `GET /public/signup/session`, `POST /public/signup/tenant` (UC-127, UC-128; the last two need the signup-session cookie) | No (`@Public()`; the session routes answer `401` without the cookie) | No | — |

@@ -2,6 +2,8 @@
 
 > **When to load:** building or changing `AsaasBillingProvider`, the Asaas webhook route or normalizer, the provider-health job, the hosted recurring-card checkout (slice F2) or Pix Automático; deciding whether an Asaas behaviour is verified; the decision and the port contract are in `docs/TECH_STACK_DECISIONS.md` § 10 and `docs/API_CONTRACTS.md` § Billing; the Stripe equivalent has no canonical doc yet.
 > **Tags:** backend, testing
+>
+> **Built vs planned (as of M26-S19a):** built are the event normalizer (`asaas-event-normalizer.ts`), the provider registry, the config guard and the fake provider; planned are the real adapter `AsaasBillingProvider` and the sandbox contract tests with the nightly job (M26-S37). The adapter behaviour described below (explicit zero interest and fine, the `Idempotency-Key`, the `ensureCustomer` lookup) is the design that story implements, not code that exists yet.
 
 **Audience:** any engineer or AI agent writing code against Asaas. **Scope:** Asaas only (BRL). Stripe gets its own doc from its own discovery.
 
