@@ -42,6 +42,8 @@ jobs:
       # the check fails when an integration spec belongs to no Jest project (it would never run).
       - run: pnpm integration-tooling:test
       - run: pnpm integration-projects:check
+      # The PR-round status script's own spec had a root script and no workflow that ran it.
+      - run: pnpm pr-round-status:test
 
   dependency-cruise:
     name: Dependency graph validation
