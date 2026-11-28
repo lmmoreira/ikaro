@@ -193,6 +193,10 @@ curl -s -u "$SONAR_TOKEN:" "https://sonarcloud.io/api/duplications/show?key=<pro
 
 ---
 
+## A suite count, test total or file hash in a doc is a fact about one commit
+
+A TD or PR body that cites "170 suites, 2,351 tests, hash `3391535b1349134b`" is true of the commit it was measured on. Merging `main` into the branch can add a spec (TD62-S1: M26-S19a added one integration spec of 11 tests, so the totals became 171, 2,362 and a new hash) and the cited figures silently stop matching what CI prints. After every merge of `main`, recompute the numbers that a later reader or reviewer will compare with CI output, and state both sets (before and after the merge) rather than overwriting one. A hash is also only reproducible from the directory and command it was taken with: `find src ... | sort | sha256sum` run from `apps/backend` differs from `find apps/backend/src ...` run from the repo root because the path prefix is part of the hashed text, so write the command and the directory next to every hash.
+
 ## A green Codex/CI/SonarCloud-issues read is not sufficient proof a PR can merge
 
 Before asking the user to merge, confirm mergeability directly with `gh pr view <PR-number> --repo lmmoreira/ikaro --json mergeStateStatus,mergeable` and only proceed once `mergeStateStatus` is `CLEAN`. SonarCloud's aggregate Quality Gate conditions (e.g. `new_coverage`) can fail even with 0 open issues from the issues-search API (see the Sonar triage playbook above — the gate and the issues list are different checks), and GitHub's own branch-protection evaluation can diverge from what the individual check list shows.
