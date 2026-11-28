@@ -75,10 +75,40 @@ function listProject(project, backendDir) {
     .sort();
 }
 
-function checkProjects({ projects, list, onDisk }) {
+// A spec that talks to the real storage emulator needs `--experimental-vm-modules`, so it must be
+// in the `integration-gcs` project, which selects specs by `gcs` in the file name. A real-storage
+// spec named otherwise would run without the flag and fail with a dynamic-import error that looks
+// like a flake, so every spec of the other projects is read and refused when it uses real storage.
+const REAL_STORAGE_PROJECT = 'integration-gcs';
+const REAL_STORAGE_MARKERS = [
+  /useRealStorage:\s*true/,
+  /GcsSignedUrlAdapter/,
+  /@google-cloud\/storage/,
+  /new Storage\(/,
+];
+
+function findRealStorageOutside({ byProject, read }) {
+  const offenders = [];
+  for (const [project, files] of Object.entries(byProject)) {
+    if (project === REAL_STORAGE_PROJECT) continue;
+    for (const file of files) {
+      const marker = REAL_STORAGE_MARKERS.find((pattern) => pattern.test(read(file)));
+      if (marker) offenders.push(`${file} (${project}; uses ${marker.source})`);
+    }
+  }
+  return offenders.sort();
+}
+
+function checkProjects({ projects, list, onDisk, read }) {
   const byProject = {};
   for (const project of projects) byProject[project] = list(project);
-  return compareProjects({ onDisk, byProject });
+  const comparison = compareProjects({ onDisk, byProject });
+  const realStorageOutside = read ? findRealStorageOutside({ byProject, read }) : [];
+  return {
+    ...comparison,
+    realStorageOutside,
+    ok: comparison.ok && realStorageOutside.length === 0,
+  };
 }
 
 function describeProblems(result) {
@@ -98,10 +128,24 @@ function describeProblems(result) {
   if (result.unknown.length) {
     lines.push('Listed by a project but not on disk:', ...result.unknown.map((f) => `  ${f}`));
   }
+  if (result.realStorageOutside?.length) {
+    lines.push(
+      `Uses the real storage emulator but is not in ${REAL_STORAGE_PROJECT} (it would fail without ` +
+        '--experimental-vm-modules; put `gcs` in its file name):',
+      ...result.realStorageOutside.map((f) => `  ${f}`),
+    );
+  }
   return lines.join('\n');
 }
 
-module.exports = { PROJECTS, checkProjects, compareProjects, describeProblems, listOnDisk };
+module.exports = {
+  PROJECTS,
+  checkProjects,
+  compareProjects,
+  describeProblems,
+  findRealStorageOutside,
+  listOnDisk,
+};
 
 if (require.main === module) {
   const backendDir = path.resolve(process.cwd(), 'apps', 'backend');
@@ -109,10 +153,11 @@ if (require.main === module) {
     projects: PROJECTS,
     list: (project) => listProject(project, backendDir),
     onDisk: listOnDisk(path.join(backendDir, 'src'), backendDir),
+    read: (file) => fs.readFileSync(path.join(backendDir, file), 'utf8'),
   });
   if (result.ok) {
     console.log(
-      `integration-projects: every integration spec belongs to exactly one project (${PROJECTS.join(', ')}).`,
+      `integration-projects: every integration spec belongs to exactly one project (${PROJECTS.join(', ')}), and no real-storage spec sits outside ${REAL_STORAGE_PROJECT}.`,
     );
   } else {
     console.error(describeProblems(result));

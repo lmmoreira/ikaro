@@ -3,7 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
-const { INVOCATIONS, reportArgs, reportEnv, runInvocations } = require('./integration-run.cjs');
+const {
+  INVOCATIONS,
+  parseArgs,
+  reportArgs,
+  reportEnv,
+  runInvocations,
+} = require('./integration-run.cjs');
 
 test('runs every invocation in order and exits 0 when all of them pass', () => {
   const ran = [];
@@ -52,4 +58,19 @@ test('every invocation names an npm script that exists in apps/backend/package.j
   for (const invocation of INVOCATIONS) {
     assert.ok(scripts[invocation.script], `${invocation.script} is not a script`);
   }
+});
+
+test('takes no argument or --report only', () => {
+  assert.deepEqual(parseArgs([]), { report: false });
+  assert.deepEqual(parseArgs(['--report']), { report: true });
+});
+
+test('refuses a path or a shard instead of silently running the whole suite', () => {
+  for (const argv of [['src/a.integration.spec.ts'], ['--shard=1/4'], ['--report', '--', 'x']]) {
+    assert.throws(() => parseArgs(argv), /unsupported argument/);
+  }
+  assert.throws(
+    () => parseArgs(['src/a.integration.spec.ts']),
+    /npx jest <path> --selectProjects integration.*test:integration:main/s,
+  );
 });

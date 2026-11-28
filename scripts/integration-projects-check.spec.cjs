@@ -9,6 +9,7 @@ const {
   checkProjects,
   compareProjects,
   describeProblems,
+  findRealStorageOutside,
   listOnDisk,
 } = require('./integration-projects-check.cjs');
 
@@ -90,4 +91,56 @@ test('listOnDisk finds the integration specs and skips other files and the migra
   fs.writeFileSync(path.join(src, 'ctx', 'x.spec.ts'), '');
   fs.writeFileSync(path.join(src, 'ctx', 'migrations', 'm.integration.spec.ts'), '');
   assert.deepEqual(listOnDisk(src, dir), [path.join('src', 'ctx', 'x.integration.spec.ts')]);
+});
+
+const sources = {
+  'src/a.integration.spec.ts': 'createPlatformIntegrationApp({ useRealStorage: true });',
+  'src/b.integration.spec.ts': 'new GcsSignedUrlAdapter(config);',
+  'src/c.integration.spec.ts': "import { Storage } from '@google-cloud/storage';",
+  'src/d.integration.spec.ts': 'createPlatformIntegrationApp();',
+  'src/e-gcs.integration.spec.ts': 'createPlatformIntegrationApp({ useRealStorage: true });',
+};
+const read = (file) => sources[file];
+
+test('refuses a real-storage spec that is not in the gcs project, whichever way it reaches storage', () => {
+  const offenders = findRealStorageOutside({
+    byProject: {
+      integration: [
+        'src/a.integration.spec.ts',
+        'src/b.integration.spec.ts',
+        'src/c.integration.spec.ts',
+        'src/d.integration.spec.ts',
+      ],
+      'integration-gcs': ['src/e-gcs.integration.spec.ts'],
+    },
+    read,
+  });
+  assert.equal(offenders.length, 3);
+  assert.ok(offenders.every((line) => !line.includes('src/d.') && !line.includes('e-gcs')));
+});
+
+test('a spec using real storage is fine inside the gcs project', () => {
+  assert.deepEqual(
+    findRealStorageOutside({
+      byProject: { 'integration-gcs': ['src/e-gcs.integration.spec.ts'] },
+      read,
+    }),
+    [],
+  );
+});
+
+test('checkProjects fails on a real-storage spec outside the gcs project and says what to do', () => {
+  const lists = {
+    integration: ['src/a.integration.spec.ts', 'src/d.integration.spec.ts'],
+    'integration-gcs': ['src/e-gcs.integration.spec.ts'],
+  };
+  const onDisk = [...lists.integration, ...lists['integration-gcs']];
+  const result = checkProjects({
+    projects: PROJECTS,
+    list: (project) => lists[project],
+    onDisk,
+    read,
+  });
+  assert.equal(result.ok, false);
+  assert.match(describeProblems(result), /not in integration-gcs.*put `gcs` in its file name/s);
 });

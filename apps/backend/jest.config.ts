@@ -26,7 +26,9 @@ const typedTransform: NonNullable<Config['transform']> = {
 // Jest retain about a third more heap and run about a third slower for every suite it covers, so
 // these few specs form their own project and everything else runs without it. A spec is in this
 // project when its file name contains `gcs` (scripts/integration-projects-check.cjs checks that
-// every spec belongs to exactly one project).
+// every spec belongs to exactly one project, and that no spec outside it uses real storage).
+// Removal trigger: when the `teeny-request` override in pnpm-workspace.yaml goes away, or the
+// storage family stops importing `node-fetch`, drop this project and run everything without the flag.
 const REAL_STORAGE_SPEC = '[^/]*gcs[^/]*\\.integration\\.spec\\.ts$';
 
 const config: Config = {
