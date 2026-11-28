@@ -56,19 +56,19 @@ Every story's acceptance criteria repeats this as its own checkable line.
 Decided while drafting (the options and the discovery open points are in each story):
 
 1. **Measure before changing anything** (Story 0). The heap has been raised blind three times; the first story produces per-suite heap and time data in CI and the root cause of retention, so no later story is a guess.
-2. **Shard the CI job** (Story 2) because it is the structural memory fix: each shard's worker loads only its share of the suites, so the ceiling stops being a function of the whole suite's size, and wall time falls with it. It is the answer already proven locally in `docs/CI_TRAPS.md`.
+2. **Shard the CI job** (Story 2) because it is the structural memory fix: each shard's worker loads only its share of the suites, so the ceiling stops being a function of the whole suite's size, and wall time falls with it. It is the answer already proven locally in `docs/CI_TRAPS.md`. **Deferred 2026-11-28** after Story 1's numbers (see Story 2).
 3. **Lower the cost of each suite** (Story 1) only where Story 0's numbers show a lever pays, with an adopt-or-drop rule per lever.
-4. **Make regression visible** (Story 3) with a budget in the job output instead of another silent bump.
+4. **Make regression visible** (Story 3) with a budget in the job output instead of another silent bump. It is now the next story, and its warning is what reopens Story 2.
 
 ```mermaid
 graph TD
   S0["Story 0: measure and root-cause"] --> S1["Story 1: cut the per-suite cost"]
-  S0 --> S2["Story 2: shard the CI job"]
+  S0 --> S2["Story 2: shard the CI job (deferred)"]
   S1 --> S3["Story 3: keep it from regressing"]
-  S2 --> S3
+  S3 -.->|"budget warning fires"| S2
 ```
 
-Story 1 and Story 2 are independent once Story 0 has landed and can merge in either order.
+Story 1 and Story 2 were independent once Story 0 landed. Story 1 removed most of the memory pressure, so Story 3 (visibility) goes first and Story 2 waits for its trigger.
 
 ---
 
@@ -223,7 +223,21 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 
 ---
 
-### Story 2 — Shard the backend integration job in CI
+### Story 2 — Shard the backend integration job in CI ⏸ Deferred (2026-11-28)
+
+> **Deferred, not cancelled.** `/story-discovery` ran on 2026-11-28 against Story 1's merged numbers (CI run 46191689483, the post-Story-1 job): **5m17s, 169 main suites in one process, peak heap 3,736 MB (45% of the 8,192 MB ceiling), +20 MB per suite, 226 s of suite time.** A simulated Jest 30 split (sha1 of the path, as `@jest/test-sequencer` does) gives four shards of 43/42/42/42 suites, 53 to 59 s of suite time each and a peak of about 1.6 GB. Sharding would save about 2.5 minutes of a job that is not on the PR's critical path (Playwright legs take 9 to 15 minutes), and the crash that started this TD (6.1 GB at a 6,144 MB ceiling) no longer has a path: the single process would need about 120 more suites to reach 6 GB. The user decided to do Story 3 first.
+>
+> **Reopen when** Story 3's budget warning fires, or the main project's peak heap passes about 60% of its ceiling. Re-run the simulation on the then-current report first; do not reuse the numbers above.
+>
+> **Corrections to apply when reopened (found by that discovery):**
+> - The required check lives in **legacy branch protection**, not the rulesets: both rulesets have no status-check rule. The live check is `gh api repos/lmmoreira/ikaro/branches/main/protection/required_status_checks`, which lists `Backend Integration Tests` literally.
+> - Matrix legs carry their own literal `--shard=i/N` arguments. `strategy.job-total` (used by the e2e job) would count the gcs leg too.
+> - Shard legs run through the orchestrator, not the two scripts directly: extend `scripts/integration-run.cjs` with `--shard=i/N` and `--only=gcs` (so the report flags stay in one tested place) and rewrite `scripts/integration-run.spec.cjs:70`, which asserts `--shard=1/4` is rejected (keep rejecting paths). A new `test:integration:shard` script at 4096 MB is chosen by `--shard`, while the whole-suite scripts keep their ceiling (the local single process peaks at 3.3 to 3.7 GB).
+> - The test-count floor is a constant at the top of the union script (suites and tests recomputed from `main` then), lowered only in a reviewed diff.
+> - The throwaway "drop a suite" check uses `--testPathIgnorePatterns=<suite>` in one leg's arguments; deleting the spec would also remove it from the disk set.
+> - Files the story missed: `scripts/integration-run.cjs` and its spec, `scripts/integration-report.cjs` (export `readInvocations`), root `package.json` (`integration-tooling:test` must list the new spec), `docs/CI_TRAPS.md:381` and `.claude/commands/pre-pr.md:203` (the local four-shard recipe, then `bash scripts/codex-skill.sh`), and the `detect-changes` filter in `pr-tests.yml` (add `scripts/integration-*.cjs`).
+> - Stale-reference sweep: the artifact is renamed per leg (`backend-integration-report-<leg>`), so grep `docs/ENGINEERING_RULES_TESTING.md`, `docs/CI_TRAPS.md`, `.claude/commands/`, `.agents/skills/` for the old name and for the single-job wording. Jest shards by path hash, so a suite's shard changes when files are added; a per-shard budget must not compare shard 2 across PRs.
+> - `actionlint` and `zizmor` are not installed locally; the PR's CI is their proof.
 
 **Agent:** `devops`
 **Complexity:** M
@@ -276,12 +290,12 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 
 **Agent:** `devops + backend-ts`
 **Complexity:** S
-**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` (§ Node's default V8 heap limit), `docs/CI_TRAPS.md`, `docs/DEFINITION_OF_DONE.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, Stories 1 and 2's `## Findings`
-**Dependencies:** Story 1, Story 2
+**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` (§ Node's default V8 heap limit), `docs/CI_TRAPS.md`, `docs/DEFINITION_OF_DONE.md`, `docs/GITHUB_WORKFLOWS_GUIDELINES.md`, Stories 0 and 1's `## Findings`
+**Dependencies:** Story 1 (Story 2 is deferred; if it lands first, the budget is written per shard)
 **Pattern:** Plain composition: a budget check over the report Story 0 produces; no named design pattern applies.
 
 **Description:**
-Replace "bump the ceiling" with a visible budget. Each shard's job summary shows its peak heap against the ceiling and its duration, warns when the heap passes a stated share of the ceiling (the share and the slow-suite threshold come from Stories 1 and 2's numbers, written in the doc), and lists suites over the slow threshold (`slowTestThreshold` plus the report). The warning is not a failing check (a red PR for a slow file would block unrelated work) but it is posted in the job summary where a reviewer sees it, and the heap-limit section of `docs/ENGINEERING_RULES_TESTING.md` is rewritten so the next agent's first step is the report and a new shard (raise `N`) or a trimmed helper, with a ceiling bump as the last resort and the evidence it needs. `docs/DEFINITION_OF_DONE.md` and `/story-discovery`'s "a story that adds integration suites" line point to the same budget, and the `/pre-pr` and `/story-discovery` guidance about "the last green run's heap" is replaced by "read the job summary".
+Replace "bump the ceiling" with a visible budget. Each shard's job summary shows its peak heap against the ceiling and its duration, warns when the heap passes a stated share of the ceiling (the share and the slow-suite threshold come from Story 1's post-merge numbers: a 3,736 MB peak and +20 MB per suite on the single job, written in the doc; the warning share is also the trigger that reopens Story 2, so the doc says so), and lists suites over the slow threshold (`slowTestThreshold` plus the report). The warning is not a failing check (a red PR for a slow file would block unrelated work) but it is posted in the job summary where a reviewer sees it, and the heap-limit section of `docs/ENGINEERING_RULES_TESTING.md` is rewritten so the next agent's first step is the report and sharding (reopen Story 2; raise `N` once it exists) or a trimmed helper, with a ceiling bump as the last resort and the evidence it needs. `docs/DEFINITION_OF_DONE.md` and `/story-discovery`'s "a story that adds integration suites" line point to the same budget, and the `/pre-pr` and `/story-discovery` guidance about "the last green run's heap" is replaced by "read the job summary".
 
 **Backend use case steps:** none.
 **Backend HTTP surface:** none.
@@ -296,16 +310,16 @@ Replace "bump the ceiling" with a visible budget. Each shard's job summary shows
 - `.claude/commands/story-discovery.md`, `.claude/commands/pre-pr.md` (modify: the line that sends an agent to the last green run) and the regenerated Codex mirrors from `bash scripts/codex-skill.sh`
 
 **Acceptance criteria — product:**
-- [ ] A contributor who adds integration suites sees, in the PR's job summary, how close each shard is to its heap budget and which suites are slow, before it becomes a failing job.
+- [ ] A contributor who adds integration suites sees, in the PR's job summary, how close the job (or each shard, once Story 2 exists) is to its heap budget and which suites are slow, before it becomes a failing job.
 
 **Acceptance criteria — technical:**
-- [ ] **No test coverage lost:** no spec changes; totals and the union check from Story 2 are unchanged on the story's own CI run.
+- [ ] **No test coverage lost:** no spec changes; the suite and test totals (171 suites, 2,362 tests at Story 1's merge, plus any since) are unchanged on the story's own CI run.
 - Unit:
   - [ ] `integration-report.spec.cjs`: a heap over the budget share warns, one under it does not, a suite over the slow threshold is listed, and a report with no heap data degrades to a message instead of failing
 - Integration: none
 - E2E: none
 - [ ] `architecture-check`, `actionlint` and `zizmor` clean; the Codex mirrors regenerated in the same commit
-- [ ] **Live-verification check:** the PR's own CI run shows the budget lines in each shard's summary; pass = a warning is visible when run against a report fixture over the budget (shown in the PR) and absent on the real green run.
+- [ ] **Live-verification check:** the PR's own CI run shows the budget lines in the job's summary; pass = a warning is visible when run against a report fixture over the budget (shown in the PR) and absent on the real green run.
 
 **PR sequence:** 1 PR.
 
