@@ -43,7 +43,8 @@
     "attw-check:runtime": "node scripts/attw-runtime-smoke.cjs",
     "attw-check:test": "node --test scripts/attw-check-config.spec.cjs",
     "pr-round-status:test": "node --test scripts/pr-round-status.spec.cjs",
-    "integration-report:test": "node --test scripts/integration-report.spec.cjs"
+    "integration-tooling:test": "node --test scripts/integration-report.spec.cjs scripts/integration-run.spec.cjs scripts/integration-projects-check.spec.cjs",
+    "integration-projects:check": "node scripts/integration-projects-check.cjs"
   },
   "workspaces": [
     "apps/*",

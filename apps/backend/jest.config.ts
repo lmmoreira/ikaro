@@ -11,6 +11,13 @@ const sharedTransform: NonNullable<Config['transform']> = {
   '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.jest.json' }],
 };
 
+// The specs that hit the real storage emulator. `@google-cloud/storage` reaches
+// `import('node-fetch')`, which Jest only allows under `--experimental-vm-modules`; that flag makes
+// Jest retain about a third more heap and run about a third slower for every suite it covers, so
+// these few specs form their own project and everything else runs without it. A spec is in this
+// project when its file name contains `gcs` (scripts/integration-projects-check.cjs checks that
+// every spec belongs to exactly one project).
+const REAL_STORAGE_SPEC = '[^/]*gcs[^/]*\\.integration\\.spec\\.ts$';
 
 const config: Config = {
   rootDir: 'src',
@@ -57,7 +64,7 @@ const config: Config = {
       moduleFileExtensions: ['js', 'json', 'ts'],
       rootDir: 'src',
       testRegex: '.*\\.integration\\.spec\\.ts$',
-      testPathIgnorePatterns: ['/migrations/'],
+      testPathIgnorePatterns: ['/migrations/', REAL_STORAGE_SPEC],
       transform: sharedTransform,
       testEnvironment: 'node',
       // Single container set shared across all integration test files — must run sequentially
@@ -66,8 +73,23 @@ const config: Config = {
       // re-invoked mid-suite touching a fixture tenant another file just created). `maxWorkers` is
       // NOT a supported per-project option (Jest logs a validation warning and silently ignores
       // it here) — the actual serialization is enforced via the `--maxWorkers=1` CLI flag on this
-      // project's own npm script (`test:integration` in package.json), the only invocation that
-      // ever selects this project.
+      // project's own npm scripts (`test:integration:main` in package.json), the only
+      // invocations that ever select this project.
+      globalSetup: '<rootDir>/test/integration-global-setup.ts',
+      globalTeardown: '<rootDir>/test/integration-global-teardown.ts',
+    },
+    {
+      // The real-storage specs, run with `--experimental-vm-modules` by `test:integration:gcs`. It
+      // shares the global setup of `integration` (the same module path, so Jest runs it once when
+      // both projects are selected, as `pnpm test` does).
+      displayName: 'integration-gcs',
+      moduleFileExtensions: ['js', 'json', 'ts'],
+      rootDir: 'src',
+      testRegex: REAL_STORAGE_SPEC,
+      testPathIgnorePatterns: ['/migrations/'],
+      transform: sharedTransform,
+      testEnvironment: 'node',
+      setupFiles: ['<rootDir>/test/integration-gcs-setup.ts'],
       globalSetup: '<rootDir>/test/integration-global-setup.ts',
       globalTeardown: '<rootDir>/test/integration-global-teardown.ts',
     },

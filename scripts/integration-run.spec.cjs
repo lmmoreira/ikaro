@@ -1,0 +1,55 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const { INVOCATIONS, reportArgs, reportEnv, runInvocations } = require('./integration-run.cjs');
+
+test('runs every invocation in order and exits 0 when all of them pass', () => {
+  const ran = [];
+  const outcome = runInvocations(INVOCATIONS, (invocation) => {
+    ran.push(invocation.name);
+    return 0;
+  });
+  assert.deepEqual(ran, ['main', 'gcs']);
+  assert.equal(outcome.exitCode, 0);
+});
+
+test('a failing first invocation does not stop the second, and the run still fails', () => {
+  const ran = [];
+  const outcome = runInvocations(INVOCATIONS, (invocation) => {
+    ran.push(invocation.name);
+    return invocation.name === 'main' ? 1 : 0;
+  });
+  assert.deepEqual(ran, ['main', 'gcs']);
+  assert.equal(outcome.exitCode, 1);
+});
+
+test('a failure of the second invocation is never hidden by a passing first one', () => {
+  const outcome = runInvocations(INVOCATIONS, (invocation) => (invocation.name === 'gcs' ? 3 : 0));
+  assert.equal(outcome.exitCode, 3);
+  assert.deepEqual(
+    outcome.results.map((result) => [result.name, result.status]),
+    [
+      ['main', 0],
+      ['gcs', 3],
+    ],
+  );
+});
+
+test('each invocation writes its own report files, so one never overwrites the other', () => {
+  const [main, gcs] = INVOCATIONS;
+  assert.notEqual(reportEnv(main).INTEGRATION_HEAP_FILE, reportEnv(gcs).INTEGRATION_HEAP_FILE);
+  assert.ok(reportArgs(main).includes('--outputFile=integration-report/jest-main.json'));
+  assert.ok(reportArgs(gcs).includes('--outputFile=integration-report/jest-gcs.json'));
+  assert.ok(reportArgs(main).includes('--logHeapUsage'));
+});
+
+test('every invocation names an npm script that exists in apps/backend/package.json', () => {
+  const scripts = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '../apps/backend/package.json'), 'utf8'),
+  ).scripts;
+  for (const invocation of INVOCATIONS) {
+    assert.ok(scripts[invocation.script], `${invocation.script} is not a script`);
+  }
+});

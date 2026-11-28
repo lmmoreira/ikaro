@@ -38,8 +38,10 @@ jobs:
       # it never rides along with the coverage-generation step the other shared packages use).
       - run: pnpm --filter @ikaro/architecture-check test
       - run: pnpm architecture-check
-      # The backend integration run's report tooling (TD62): nothing else in CI executes its spec.
-      - run: pnpm integration-report:test
+      # The backend integration run's tooling (TD62): nothing else in CI executes these specs, and
+      # the check fails when an integration spec belongs to no Jest project (it would never run).
+      - run: pnpm integration-tooling:test
+      - run: pnpm integration-projects:check
 
   dependency-cruise:
     name: Dependency graph validation

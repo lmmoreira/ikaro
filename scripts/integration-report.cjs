@@ -1,12 +1,14 @@
 'use strict';
 
-// Turns the backend integration run's two outputs into one readable summary (TD62):
-//   - `heap.ndjson`, one line per suite from scripts/integration-heap-reporter.cjs (duration and
-//     the heap the worker held after the suite; survives a worker that dies out of memory);
-//   - `jest.json`, Jest's own `--json --outputFile` (the run's totals and the test names).
-// Either file may be missing or partial: a crashed run still produces what it recorded.
+// Turns the backend integration run's outputs into one readable summary (TD62). The suite runs as
+// one Jest invocation per project (scripts/integration-run.cjs), and each writes, into one folder:
+//   - `heap-<name>.ndjson`, one line per suite from scripts/integration-heap-reporter.cjs (duration
+//     and the heap the worker held after the suite; survives a worker that dies out of memory);
+//   - `jest-<name>.json`, Jest's own `--json --outputFile` (the run's totals and the test names).
+// Any file may be missing or partial: a crashed run still produces what it recorded. A run that
+// wrote the reporter's default `heap.ndjson` / `jest.json` is read as one invocation named `run`.
 //
-//   node scripts/integration-report.cjs [--heap <file>] [--jest <file>] [--top <n>] [--list]
+//   node scripts/integration-report.cjs [--dir <folder>] [--top <n>] [--list]
 //
 // In CI (`GITHUB_STEP_SUMMARY` set) the markdown view is also appended to the job summary.
 // It never fails the job: a missing input prints a note and exits 0.
@@ -15,8 +17,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DEFAULT_TOP = 15;
-const DEFAULT_HEAP_FILE = path.join('integration-report', 'heap.ndjson');
-const DEFAULT_JEST_FILE = path.join('integration-report', 'jest.json');
+const DEFAULT_DIR = 'integration-report';
+const HEAP_FILE = /^heap(?:-(.+))?\.ndjson$/;
+const JEST_FILE = /^jest(?:-(.+))?\.json$/;
 
 function normalizeSuitePath(suitePath) {
   const match = /(?:^|\/)(apps\/.*)$/.exec(suitePath.replaceAll('\\', '/'));
@@ -98,6 +101,17 @@ function heapFigures(suites) {
   };
 }
 
+function rank(suites, top) {
+  return {
+    slowest: [...suites].sort((a, b) => b.durationMs - a.durationMs).slice(0, top),
+    heaviest: suites
+      .filter((suite) => suite.heapMB !== null)
+      .sort((a, b) => b.heapMB - a.heapMB)
+      .slice(0, top),
+  };
+}
+
+// The summary of one Jest invocation.
 function buildSummary({
   heapEntries = [],
   skippedLines = 0,
@@ -110,14 +124,44 @@ function buildSummary({
     totals: totalsFrom(ordered, jestReport),
     skippedLines,
     totalDurationMs: ordered.reduce((sum, suite) => sum + suite.durationMs, 0),
-    slowest: [...ordered].sort((a, b) => b.durationMs - a.durationMs).slice(0, top),
-    heaviest: ordered
-      .filter((suite) => suite.heapMB !== null)
-      .sort((a, b) => b.heapMB - a.heapMB)
-      .slice(0, top),
+    ...rank(ordered, top),
     heap: heapFigures(ordered),
     failed: ordered.filter((suite) => suite.status === 'failed').map((suite) => suite.path),
     suitePaths: ordered.map((suite) => suite.path).sort(),
+    suites: ordered,
+  };
+}
+
+function sumOrNull(values) {
+  return values.some((value) => value === null || value === undefined)
+    ? null
+    : values.reduce((sum, value) => sum + value, 0);
+}
+
+// One summary over several invocations: totals add up, the rankings span every suite, and the
+// heap figures stay per invocation, because each one is its own Jest process with its own heap.
+function combineSummaries(named, top = DEFAULT_TOP) {
+  if (named.length === 0) return buildSummary({ top });
+  const suites = named.flatMap(({ name, summary }) =>
+    summary.suites.map((suite) => ({ ...suite, run: name })),
+  );
+  const sources = new Set(named.map(({ summary }) => summary.totals.source));
+  return {
+    totals: {
+      source: sources.size === 1 ? [...sources][0] : 'jest and heap',
+      suites: sumOrNull(named.map(({ summary }) => summary.totals.suites)),
+      failedSuites: sumOrNull(named.map(({ summary }) => summary.totals.failedSuites)),
+      tests: sumOrNull(named.map(({ summary }) => summary.totals.tests)),
+      failedTests: sumOrNull(named.map(({ summary }) => summary.totals.failedTests)),
+      skippedTests: sumOrNull(named.map(({ summary }) => summary.totals.skippedTests)),
+    },
+    skippedLines: named.reduce((sum, { summary }) => sum + summary.skippedLines, 0),
+    totalDurationMs: named.reduce((sum, { summary }) => sum + summary.totalDurationMs, 0),
+    ...rank(suites, top),
+    heapByRun: named.map(({ name, summary }) => ({ name, heap: summary.heap })),
+    failed: named.flatMap(({ summary }) => summary.failed),
+    suitePaths: named.flatMap(({ summary }) => summary.suitePaths).sort(),
+    suites,
   };
 }
 
@@ -129,6 +173,10 @@ function heapText(suite) {
   return suite.heapMB === null ? 'n/a' : `${suite.heapMB} MB`;
 }
 
+function rowLabel(suite) {
+  return suite.run ? `${suite.run} ${suite.order}` : String(suite.order);
+}
+
 function renderTable(rows, markdown) {
   if (markdown) {
     return [
@@ -136,30 +184,37 @@ function renderTable(rows, markdown) {
       '|---|---|---|---|',
       ...rows.map(
         (suite) =>
-          `| ${suite.order} | \`${suite.path}\` | ${seconds(suite.durationMs)} | ${heapText(suite)} |`,
+          `| ${rowLabel(suite)} | \`${suite.path}\` | ${seconds(suite.durationMs)} | ${heapText(suite)} |`,
       ),
     ];
   }
   return rows.map(
     (suite) =>
-      `  ${String(suite.order).padStart(3)}  ${seconds(suite.durationMs).padStart(8)}  ${heapText(suite).padStart(8)}  ${suite.path}`,
+      `  ${rowLabel(suite).padStart(8)}  ${seconds(suite.durationMs).padStart(8)}  ${heapText(suite).padStart(8)}  ${suite.path}`,
   );
 }
 
-function renderHeapLine(heap) {
+function renderHeapLine(heap, label = '') {
   if (heap.count === 0) {
-    return 'Heap: no per-suite figures (the run did not use --logHeapUsage).';
+    return `${label}Heap: no per-suite figures (the run did not use --logHeapUsage).`;
   }
   const growth =
     heap.growthPerSuite === null ? '' : `, +${heap.growthPerSuite} MB per suite on average`;
   return (
-    `Heap after the first suite ${heap.first.heapMB} MB, after the last ${heap.last.heapMB} MB ` +
+    `${label}Heap after the first suite ${heap.first.heapMB} MB, after the last ${heap.last.heapMB} MB ` +
     `(suite ${heap.last.order}), peak ${heap.peak.heapMB} MB (suite ${heap.peak.order})${growth}.`
   );
 }
 
+function renderHeapLines(summary) {
+  if (summary.heapByRun) {
+    return summary.heapByRun.map(({ name, heap }) => renderHeapLine(heap, `[${name}] `));
+  }
+  return [renderHeapLine(summary.heap)];
+}
+
 function renderSummary(summary, { markdown = false, top = DEFAULT_TOP } = {}) {
-  const { totals, heap } = summary;
+  const { totals } = summary;
   const heading = markdown ? '## ' : '';
   const sub = markdown ? '### ' : '';
   const lines = [
@@ -169,7 +224,7 @@ function renderSummary(summary, { markdown = false, top = DEFAULT_TOP } = {}) {
       `tests: ${totals.tests ?? 'n/a'}` +
       (totals.failedTests === null ? '' : ` (${totals.failedTests} failed)`) +
       ` · suite time: ${seconds(summary.totalDurationMs)} · totals from ${totals.source}`,
-    renderHeapLine(heap),
+    ...renderHeapLines(summary),
   ];
   if (summary.skippedLines > 0) {
     lines.push(`Note: ${summary.skippedLines} unreadable line(s) skipped in the heap file.`);
@@ -194,16 +249,10 @@ function renderSummary(summary, { markdown = false, top = DEFAULT_TOP } = {}) {
 }
 
 function parseArgs(argv) {
-  const options = {
-    heapFile: DEFAULT_HEAP_FILE,
-    jestFile: DEFAULT_JEST_FILE,
-    top: DEFAULT_TOP,
-    list: false,
-  };
+  const options = { dir: DEFAULT_DIR, top: DEFAULT_TOP, list: false };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag === '--heap') options.heapFile = argv[++index];
-    else if (flag === '--jest') options.jestFile = argv[++index];
+    if (flag === '--dir') options.dir = argv[++index];
     else if (flag === '--top') options.top = Number(argv[++index]);
     else if (flag === '--list') options.list = true;
     else throw new Error(`Unknown argument: ${flag}`);
@@ -214,31 +263,43 @@ function parseArgs(argv) {
   return options;
 }
 
-function readIfPresent(file) {
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
-}
-
 function readJestReport(file) {
-  const text = readIfPresent(file);
-  if (text === null) return null;
   try {
-    return JSON.parse(text);
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
     return null;
   }
 }
 
+// The invocations a report folder holds, by the name in the file names, sorted by name.
+function readInvocations(dir, top) {
+  const names = new Set();
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+  for (const file of files) {
+    const match = HEAP_FILE.exec(file) || JEST_FILE.exec(file);
+    if (match) names.add(match[1] || 'run');
+  }
+  return [...names].sort().map((name) => {
+    const suffix = name === 'run' ? '' : `-${name}`;
+    const heapFile = path.join(dir, `heap${suffix}.ndjson`);
+    const heap = fs.existsSync(heapFile)
+      ? parseHeapEntries(fs.readFileSync(heapFile, 'utf8'))
+      : { entries: [], skipped: 0 };
+    return {
+      name,
+      summary: buildSummary({
+        heapEntries: heap.entries,
+        skippedLines: heap.skipped,
+        jestReport: readJestReport(path.join(dir, `jest${suffix}.json`)),
+        top,
+      }),
+    };
+  });
+}
+
 function main(argv, env, write) {
   const options = parseArgs(argv);
-  const heapText = readIfPresent(options.heapFile);
-  const { entries, skipped } =
-    heapText === null ? { entries: [], skipped: 0 } : parseHeapEntries(heapText);
-  const summary = buildSummary({
-    heapEntries: entries,
-    skippedLines: skipped,
-    jestReport: readJestReport(options.jestFile),
-    top: options.top,
-  });
+  const summary = combineSummaries(readInvocations(options.dir, options.top), options.top);
   write(renderSummary(summary, { top: options.top }));
   if (options.list) {
     write(
@@ -256,6 +317,7 @@ function main(argv, env, write) {
 
 module.exports = {
   buildSummary,
+  combineSummaries,
   main,
   normalizeSuitePath,
   parseArgs,
