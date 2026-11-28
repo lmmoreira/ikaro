@@ -2,13 +2,23 @@ import type { Config } from 'jest';
 
 // Typed explicitly so the tuple ['ts-jest', options] satisfies [string, unknown]
 // at both the project and top-level config sites (needed for globalSetup transform).
-// `tsconfig.jest.json` turns on `isolatedModules`, so ts-jest transpiles each file on its own
-// instead of keeping a whole TypeScript program in the Jest process (about a third of the heap the
-// integration suite retained). `tsc --noEmit` (`pnpm type-check`) still type-checks every file,
-// specs included, with `tsconfig.json`. A property typed with a type alias or an enum reflects as
-// `Object` here, so a TypeORM column declares its `type` (src/test/entity-column-types.spec.ts).
-const sharedTransform: NonNullable<Config['transform']> = {
+//
+// The integration projects and the global setup compile file by file (`tsconfig.jest.json` turns
+// on `isolatedModules`), so ts-jest does not keep a whole TypeScript program in the Jest process:
+// about a third of the heap the integration suite retained. `tsc --noEmit` (`pnpm type-check`)
+// still type-checks every file, specs included, with `tsconfig.json`. A property typed with a
+// type alias or an enum reflects as `Object` there, so a TypeORM column declares its `type`
+// (src/test/entity-column-types.integration.spec.ts runs under this compile).
+const perFileTransform: NonNullable<Config['transform']> = {
   '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.jest.json' }],
+};
+
+// The unit project keeps the full, type-aware compile. A per-file compile emits a type-guard
+// expression for every decorator-metadata reference, and Istanbul counts each as a branch that
+// never takes its `Object` side: the same unit suite went from 8,695 branches (88.97%) to 15,161
+// (76.84%) and failed the 80% global threshold. Integration specs feed no coverage report.
+const typedTransform: NonNullable<Config['transform']> = {
+  '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.json' }],
 };
 
 // The specs that hit the real storage emulator. `@google-cloud/storage` reaches
@@ -23,7 +33,7 @@ const config: Config = {
   rootDir: 'src',
   testTimeout: 60000,
   // Top-level transform enables ts-jest for globalSetup/globalTeardown TypeScript files
-  transform: sharedTransform,
+  transform: perFileTransform,
   collectCoverageFrom: [
     '**/*.(t|j)s',
     '!**/*.spec.ts',
@@ -56,7 +66,7 @@ const config: Config = {
       rootDir: 'src',
       testRegex: '.*\\.spec\\.ts$',
       testPathIgnorePatterns: ['\\.integration\\.spec\\.ts$', '/migrations/'],
-      transform: sharedTransform,
+      transform: typedTransform,
       testEnvironment: 'node',
     },
     {
@@ -65,7 +75,7 @@ const config: Config = {
       rootDir: 'src',
       testRegex: '.*\\.integration\\.spec\\.ts$',
       testPathIgnorePatterns: ['/migrations/', REAL_STORAGE_SPEC],
-      transform: sharedTransform,
+      transform: perFileTransform,
       testEnvironment: 'node',
       // Single container set shared across all integration test files — must run sequentially
       // to avoid concurrent Pub/Sub subscription conflicts, and to avoid races between spec files
@@ -87,7 +97,7 @@ const config: Config = {
       rootDir: 'src',
       testRegex: REAL_STORAGE_SPEC,
       testPathIgnorePatterns: ['/migrations/'],
-      transform: sharedTransform,
+      transform: perFileTransform,
       testEnvironment: 'node',
       setupFiles: ['<rootDir>/test/integration-gcs-setup.ts'],
       globalSetup: '<rootDir>/test/integration-global-setup.ts',
