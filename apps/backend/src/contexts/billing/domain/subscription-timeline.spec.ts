@@ -172,4 +172,38 @@ describe('subscription-timeline (the pure rule behind every plan change)', () =>
       );
     });
   });
+
+  describe('rows that start at or after the date', () => {
+    it('a bounded row at the date is replaced by an open-ended one (the plan from the date on has no end)', () => {
+      const bounded = row('HOTSITE', FROM, LATER);
+
+      const result = applySelectionTimeline([bounded], FROM, [entry('HOTSITE')], 'm');
+
+      expect(result.changed).toBe(true);
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].id).not.toBe(bounded.id);
+      expect(result.items[0]).toMatchObject({ startsAt: FROM, endsAt: null });
+    });
+
+    it('a row of another tier at the date is replaced by the selected tier', () => {
+      const plus = row('CHATBOT', FROM, null, 'PLUS');
+
+      const result = applySelectionTimeline([plus], FROM, [entry('CHATBOT', 'BASIC')], 'm');
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({ tier: 'BASIC', startsAt: FROM, endsAt: null });
+    });
+
+    it('two later rows of one feature collapse into one open-ended row', () => {
+      const first = row('HOTSITE', FROM, LATER);
+      const second = row('HOTSITE', LATER);
+
+      const result = applySelectionTimeline([first, second], FROM, [entry('HOTSITE')], 'm');
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({ startsAt: FROM, endsAt: null });
+      expect(result.items[0].id).not.toBe(first.id);
+      expect(result.items[0].id).not.toBe(second.id);
+    });
+  });
 });

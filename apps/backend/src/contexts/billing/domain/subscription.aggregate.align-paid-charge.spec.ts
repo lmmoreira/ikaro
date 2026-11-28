@@ -25,7 +25,7 @@ function active(items: SubscriptionItem[]): Subscription {
   return new SubscriptionBuilder().withStatus('ACTIVE').withItems(items).build();
 }
 
-describe('Subscription.alignToPaidCharge (UC-114 step 4, M26-S19a)', () => {
+describe('Subscription.alignToPaidCharge (UC-114 step 4)', () => {
   it('a cancelled period charge is paid: the paid window keeps the plan it was paid for, the saved plan starts after it', () => {
     // BOOKING's removal was saved for D; the charge issued before that save (HOTSITE + BOOKING) was paid.
     const subscription = active([row('HOTSITE', LONG_AGO), row('BOOKING', LONG_AGO, D)]);
@@ -98,7 +98,7 @@ describe('Subscription.alignToPaidCharge (UC-114 step 4, M26-S19a)', () => {
     expect(keys(subscription.entitledAt(monthEnd))).toEqual(['HOTSITE']);
   });
 
-  it('a scheduled change further out than the paid window survives the alignment', () => {
+  it('a scheduled removal at the paid window’s end survives the alignment', () => {
     // LOYALTY leaves at D (saved before the paid charge), and BOOKING leaves at D2.
     const subscription = active([
       row('HOTSITE', LONG_AGO),
@@ -114,6 +114,22 @@ describe('Subscription.alignToPaidCharge (UC-114 step 4, M26-S19a)', () => {
       'LOYALTY',
     ]);
     expect(keys(subscription.entitledAt(D2))).toEqual(['HOTSITE']);
+  });
+
+  it('a removal scheduled exactly at the window end is not a change inside the window: nothing moves when the lines already match', () => {
+    const subscription = active([row('HOTSITE', LONG_AGO), row('BOOKING', LONG_AGO, D2)]);
+
+    const moved = subscription.alignToPaidCharge(D, D2, lines('HOTSITE', 'BOOKING'));
+
+    expect(moved).toBe(false);
+    expect(subscription.itemsDirty).toBe(false);
+  });
+
+  it('does nothing for a charge with no lines (it would end every row)', () => {
+    const subscription = active([row('HOTSITE', LONG_AGO), row('BOOKING', LONG_AGO)]);
+
+    expect(subscription.alignToPaidCharge(D, D2, [])).toBe(false);
+    expect(subscription.itemsDirty).toBe(false);
   });
 
   it.each([

@@ -195,7 +195,7 @@ describe('applyChargeFact', () => {
     });
   });
 
-  describe('a cancelled charge that is paid (UC-114 step 4, M26-S19a)', () => {
+  describe('a cancelled charge that is paid (UC-114 step 4)', () => {
     const cancelledPeriod = () => period('CANCELED', '2026-04-10', '2026-05-09');
 
     it('is revived: the charge is the payment, and the outcome says so', () => {
@@ -215,7 +215,7 @@ describe('applyChargeFact', () => {
 
       const outcome = applyChargeFact(charge, subscription, PAID, {
         ...CTX,
-        periodSettledBySibling: true,
+        periodSibling: 'SETTLED',
       });
 
       expect(outcome).toMatchObject({
@@ -330,6 +330,63 @@ describe('applyChargeFact', () => {
       const outcome = applyChargeFact(period(), current(), PAID, CTX);
 
       expect(outcome).toMatchObject({ revived: false, realigned: false });
+    });
+  });
+
+  describe('a cancelled charge whose period the replacement already holds', () => {
+    const flaggedCancelled = () =>
+      new ChargeBuilder()
+        .withPeriod('2026-04-10', '2026-05-09')
+        .withProviderReady('ASAAS', 'pay_cancelled')
+        .withStatus('CANCELED')
+        .withProviderCancelPending()
+        .build();
+
+    it('clears the provider-cancel flag and reports the charge changed, so the retry job stops selecting it', () => {
+      const charge = flaggedCancelled();
+
+      const outcome = applyChargeFact(charge, current(), PAID, {
+        ...CTX,
+        periodSibling: 'SETTLED',
+      });
+
+      expect(outcome).toMatchObject({ result: 'NO_CHANGE', chargeChanged: true, doublePaid: true });
+      expect(charge.status).toBe('CANCELED');
+      expect(charge.providerCancelPending).toBe(false);
+    });
+
+    it('an unflagged charge is left exactly as it is (nothing to save)', () => {
+      const outcome = applyChargeFact(
+        period('CANCELED', '2026-04-10', '2026-05-09'),
+        current(),
+        PAID,
+        {
+          ...CTX,
+          periodSibling: 'SETTLED',
+        },
+      );
+
+      expect(outcome).toMatchObject({ chargeChanged: false, doublePaid: true });
+    });
+
+    it('an open replacement and a period the subscription already moved past: the charge stays CANCELED instead of becoming a second non-cancelled charge', () => {
+      const charge = period('CANCELED', '2026-02-10', '2026-03-09');
+
+      const outcome = applyChargeFact(charge, current(), PAID, { ...CTX, periodSibling: 'OPEN' });
+
+      expect(outcome).toMatchObject({ result: 'NO_CHANGE', doublePaid: true, revived: false });
+      expect(charge.status).toBe('CANCELED');
+    });
+
+    it('an open replacement of a period still to come is the ordinary revival', () => {
+      const outcome = applyChargeFact(
+        period('CANCELED', '2026-04-10', '2026-05-09'),
+        current(),
+        PAID,
+        { ...CTX, periodSibling: 'OPEN' },
+      );
+
+      expect(outcome).toMatchObject({ result: 'APPLIED', revived: true, doublePaid: false });
     });
   });
 });

@@ -1,10 +1,12 @@
 import {
   addDaysUTC,
   localDateEndUTC,
+  localDateStartUTC,
   utcDateToLocalDate,
 } from '../../../shared/utils/calendar-date';
 import { CalendarDate } from '../../../shared/value-objects/calendar-date.vo';
 import type { Timezone } from '../../../shared/value-objects/timezone.vo';
+import type { ChargeKind } from './charge.types';
 import { nextAnchorDate } from './subscription-issue-window';
 import { ANCHOR_DAY_MAX } from './subscription.types';
 
@@ -32,4 +34,35 @@ export function recoveryPaymentWindow(paidAt: Date, timezone: Timezone): Recover
     periodEnd: localDateEndUTC(addDaysUTC(nextDue, -1), timezone.value),
     nextDueDate: CalendarDate.reconstitute(nextDue),
   };
+}
+
+/** The half-open service window `[from, until)` a paid charge bought. */
+export interface PaidServiceWindow {
+  from: Date;
+  until: Date;
+}
+
+/**
+ * What a paid charge bought, in the subscription's snapshot zone: a `PERIOD` charge its own period
+ * (the start of its first day to the start of the day after its last), a `RECOVERY` charge the month
+ * `recoveryPaymentWindow` begins at the payment moment. The one place the two are told apart, next
+ * to the transitions that start those windows (`markPeriodPaid`, `reactivateOnPayment`).
+ */
+export function paidServiceWindow(
+  charge: {
+    kind: ChargeKind;
+    periodStart: CalendarDate | null;
+    periodEnd: CalendarDate | null;
+  },
+  paidAt: Date,
+  timezone: Timezone,
+): PaidServiceWindow {
+  if (charge.kind === 'PERIOD') {
+    return {
+      from: localDateStartUTC(charge.periodStart!.value, timezone.value),
+      until: localDateStartUTC(addDaysUTC(charge.periodEnd!.value, 1), timezone.value),
+    };
+  }
+  const window = recoveryPaymentWindow(paidAt, timezone);
+  return { from: paidAt, until: localDateStartUTC(window.nextDueDate.value, timezone.value) };
 }

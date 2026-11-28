@@ -47,7 +47,7 @@ export interface ApplyChargeFactReport {
   result: ApplyChargeFactResult;
   /** The `RECOVERY` charge a reversal inserted `PENDING` in the same transaction, to create at the provider after commit. */
   recoveryChargeId: string | null;
-  /** A `CANCELED` charge was paid and is the payment (UC-114 step 4, M26-S19a). */
+  /** A `CANCELED` charge was paid and is the payment (UC-114 step 4). */
   revived: boolean;
   /** The subscription's plan rows were moved to match the revived charge's lines. */
   realigned: boolean;
@@ -64,7 +64,7 @@ interface FollowUps {
   newRecovery: Charge | null;
 }
 
-const NOTHING_APPLIED = {
+const NOTHING_APPLIED: Omit<ApplyChargeFactReport, 'result'> = {
   recoveryChargeId: null,
   revived: false,
   realigned: false,
@@ -79,6 +79,11 @@ const NOTHING_APPLIED = {
  * I/O: the caller re-read the provider **before** calling. The access cache is evicted by the
  * cached subscription repository after commit, so there is no explicit invalidation here.
  */
+function periodSiblingState(replacement: Charge | null): ChargeFactContext['periodSibling'] {
+  if (replacement?.kind !== 'PERIOD') return 'NONE';
+  return replacement.open ? 'OPEN' : 'SETTLED';
+}
+
 @Injectable()
 export class ApplyChargeFactService {
   private readonly logger = new AppLogger(ApplyChargeFactService.name);
@@ -98,8 +103,9 @@ export class ApplyChargeFactService {
 
   /**
    * `execute`, plus what the caller needs after commit: the id of the `RECOVERY` charge a reversal
-   * inserted `PENDING` in this transaction (`null` when none was). Creating it at the provider is
-   * the caller's step, outside any transaction.
+   * inserted `PENDING` in this transaction (`null` when none was), which the caller makes payable at
+   * the provider outside any transaction, and what a revival did: a cancelled charge that was paid
+   * (`revived`), whether it moved the plan rows (`realigned`) and which open replacement it cancelled.
    */
   async executeWithReport(input: ApplyChargeFactInput): Promise<ApplyChargeFactReport> {
     return this.txManager.run(async () => {
@@ -114,7 +120,7 @@ export class ApplyChargeFactService {
         now: this.clock.now(),
         correlationId: input.correlationId,
         recipientEmail: input.recipientEmail,
-        periodSettledBySibling: replacement?.kind === 'PERIOD' && !replacement.open,
+        periodSibling: periodSiblingState(replacement),
       };
       const outcome = applyChargeFact(charge, subscription, input.fact, ctx);
       const followUps = await this.followUps(outcome, subscription, replacement, ctx.now);
@@ -125,7 +131,7 @@ export class ApplyChargeFactService {
       if (outcome.subscriptionChanged) await this.subscriptions.save(subscription);
       if (followUps.cancelledRecovery) await this.charges.save(followUps.cancelledRecovery);
       if (followUps.newRecovery) await this.charges.save(followUps.newRecovery);
-      this.logOutcome(input, outcome);
+      this.logOutcome(input, outcome, followUps.cancelledReplacement);
       return {
         result: outcome.result,
         recoveryChargeId: followUps.newRecovery?.id ?? null,
@@ -173,18 +179,13 @@ export class ApplyChargeFactService {
   }
 
   // The revived charge is the payment, so its replacement buys nothing: cancelled here, and at the
-  // provider by the retry job when it got there (the `cancelOpenRecovery` shape: one charge lock
-  // after the first, always under B-R1).
+  // provider by the retry job when it got there.
   private async cancelReplacement(
     subscription: Subscription,
     replacement: Charge | null,
   ): Promise<Charge | null> {
     if (replacement === null) return null;
-    const locked = await this.charges.findByIdForUpdate(subscription.tenantId, replacement.id);
-    if (!locked?.open) return null;
-    locked.cancel();
-    if (locked.providerChargeId !== null) locked.markProviderCancelPending();
-    return locked;
+    return this.lockAndCancelOpen(subscription.tenantId, replacement.id);
   }
 
   // The stale charge was the payment (UC-114 step 4): the recovery charge issued next to it is
@@ -195,20 +196,42 @@ export class ApplyChargeFactService {
       subscription.id,
     );
     if (open === null) return null;
-    const locked = await this.charges.findByIdForUpdate(subscription.tenantId, open.id);
+    return this.lockAndCancelOpen(subscription.tenantId, open.id);
+  }
+
+  // One more charge lock after the first, always under B-R1 (`docs/LOCK_CATALOG.md` B-C1): the charge
+  // is re-read under the lock, cancelled locally and flagged for the provider-cancel retry when it
+  // already reached the provider.
+  private async lockAndCancelOpen(tenantId: string, chargeId: string): Promise<Charge | null> {
+    const locked = await this.charges.findByIdForUpdate(tenantId, chargeId);
     if (!locked?.open) return null;
     locked.cancel();
     if (locked.providerChargeId !== null) locked.markProviderCancelPending();
     return locked;
   }
 
-  private logOutcome(input: ApplyChargeFactInput, outcome: ChargeFactOutcome): void {
+  private logOutcome(
+    input: ApplyChargeFactInput,
+    outcome: ChargeFactOutcome,
+    cancelledReplacement: Charge | null,
+  ): void {
     const context = {
       tenantId: input.tenantId,
       chargeId: input.chargeId,
       fact: input.fact.type,
       result: outcome.result,
+      correlationId: input.correlationId,
     };
+    if (outcome.revived) {
+      this.logger.log(
+        'billing_charge_revived: the paid window keeps the plan the charge was issued for',
+        {
+          ...context,
+          realigned: outcome.realigned,
+          cancelledReplacementId: cancelledReplacement?.id ?? null,
+        },
+      );
+    }
     if (outcome.result === 'ILLEGAL') {
       this.logger.warn('billing_charge_fact_illegal: left to reconcile', context);
     }

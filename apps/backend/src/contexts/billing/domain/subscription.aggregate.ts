@@ -335,9 +335,7 @@ export class Subscription extends AggregateRoot {
   entitledAt(now: Date): SelectionEntry[] {
     if (this._status === 'SUSPENDED') return [];
     if (this._status === 'TRIALING') return defaultSelection();
-    return this._items
-      .filter((item) => item.isActiveAt(now))
-      .map((item) => ({ featureKey: item.featureKey, tier: item.tier }));
+    return selectionActiveAt(this._items, now);
   }
 
   /**
@@ -413,9 +411,7 @@ export class Subscription extends AggregateRoot {
 
   /** The plan going forward: the items with no end date (a feature scheduled to leave is not in it). */
   get selection(): SelectionEntry[] {
-    return this._items
-      .filter((item) => item.endsAt === null)
-      .map((item) => ({ featureKey: item.featureKey, tier: item.tier }));
+    return openSelection(this._items);
   }
 
   /** Validates a proposed FINAL selection against this plan (pure). See `validateSelection`. */
@@ -498,11 +494,12 @@ export class Subscription extends AggregateRoot {
    * A charge that had been cancelled was paid anyway (UC-114 step 4): the paid service window
    * `[windowStart, windowEnd)` keeps the plan the charge was issued for, and the plan going forward
    * applies from `windowEnd`. Does nothing when the plan already holds the charge's lines at
-   * `windowStart` (an ordinary cancel), and for an exempt or suspended subscription, which no
-   * payment changes. Returns whether any row moved.
+   * `windowStart` (an ordinary cancel), and for an exempt or suspended subscription, whose plan
+   * rows no payment moves (an operator suspension is not lifted by a payment, and an exempt
+   * subscription always holds every feature). Returns whether any row moved.
    */
   alignToPaidCharge(windowStart: Date, windowEnd: Date, lines: readonly SelectionEntry[]): boolean {
-    if (this._exempt || this._status === 'SUSPENDED') return false;
+    if (this._exempt || this._status === 'SUSPENDED' || lines.length === 0) return false;
     if (this.planHolds(lines, windowStart, windowEnd)) return false;
     const forward = openSelection(this._items);
     this.reshapeTimeline(windowStart, lines, SYSTEM_ACTOR);
@@ -524,7 +521,10 @@ export class Subscription extends AggregateRoot {
   private planHolds(lines: readonly SelectionEntry[], windowStart: Date, windowEnd: Date): boolean {
     const boundaries = this._items
       .flatMap((item) => [item.startsAt, item.endsAt])
-      .filter((at): at is Date => at !== null && at > windowStart && at < windowEnd);
+      .filter(
+        (at): at is Date =>
+          at !== null && at.getTime() > windowStart.getTime() && at.getTime() < windowEnd.getTime(),
+      );
     return [windowStart, ...boundaries].every((at) =>
       sameSelection(selectionActiveAt(this._items, at), lines),
     );

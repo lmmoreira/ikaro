@@ -877,7 +877,7 @@ flowchart TD
 | `RECOVERY` | payment-`SUSPENDED` | `ACTIVE`; a month starting at the payment moment, `anchor_day` = the payment's tenant-local day clamped to 28, `next_due_date` the day after the month ends |
 | any | `OPERATOR` suspension, exempt | charge `PAID`; the subscription is never changed by a payment |
 
-**The second payment.** If both the stale charge and the recovery charge are ever paid, the second is recorded `REFUNDED` (the actual refund is made in the provider console): a `RECOVERY` paid for a tenant that is no longer suspended, or a `PERIOD` charge that starts on an earlier tenant-local day than the current period (`Subscription.hasMovedPast`), whose payment also never moves the period back.
+**The second payment.** If both the stale charge and the recovery charge are ever paid, the second is recorded `REFUNDED` (the actual refund is made in the provider console): a `RECOVERY` paid for a tenant that is no longer suspended, or a `PERIOD` charge that starts on an earlier tenant-local day than the current period (`Subscription.hasMovedPast`), whose payment also never moves the period back. A cancelled `PERIOD` charge paid when another non-cancelled charge already holds its period is the exception: it stays `CANCELED` (see § Billing — Plan save: the timeline rule and the paid-while-cancelled alignment).
 
 **Refund and chargeback.** A partial refund and an opened dispute change nothing (the dispute is logged as `billing_dispute_opened`). A full refund or a lost chargeback records `REFUNDED` / `CHARGEBACK`, and suspends with `PAYMENT_REVERSED` only when the charge **funded the current period** (`Subscription.reversePayment`): a `PERIOD` charge whose days cover today and that does not start before the current period; a `RECOVERY` charge whose payment moment is the current period's start. An older period, an invoice issued early, a stale charge, a `TRIALING`, already-suspended or exempt tenant never suspends. The suspension inserts the `RECOVERY` charge `PENDING` in the same transaction; creating it at the provider is the creation retry's job.
 
@@ -1211,15 +1211,15 @@ It is idempotent (the same selection at the same instant again changes nothing),
 flowchart TD
     A[a provider-confirmed paid fact] --> B{charge was CANCELED?}
     B -->|no| N[applied as before: no alignment]
-    B -->|yes, PERIOD| C{its replacement, same period start, already settled: paid, refunded or charged back?}
-    C -->|yes| X[second payment: the row stays CANCELED, warned, refunded in the console]
+    B -->|yes, PERIOD| C{the same period start is held by a settled replacement, or by an open one while the subscription already moved past the period?}
+    C -->|yes| X[second payment: the row stays CANCELED, its cancel flag is cleared, warned, refunded in the console]
     C -->|no| D[mark PAID, markPeriodPaid]
     B -->|yes, RECOVERY| E{subscription already reactivated?}
     E -->|yes| X2[existing double payment: REFUNDED]
     E -->|no| F[mark PAID, reactivateOnPayment]
     D --> G[alignToPaidCharge: window = the period]
     F --> H[alignToPaidCharge: window = the month the payment began]
-    G --> I{plan at window start == charge lines?}
+    G --> I{plan equals the charge lines throughout the window?}
     H --> I
     I -->|yes| J[no row moves, replacement still cancelled]
     I -->|no| K[call the rule at window start with the charge lines, then at window end with the plan going forward]
@@ -1228,10 +1228,11 @@ flowchart TD
 ```
 
 - **Where it lives.** `ApplyChargeFactService` is the one writer of paid facts, so a payment on a cancelled charge is handled the same way whether the webhook, the S07 cancel retry, a reconcile or the cancellation service's `ChargeAlreadyPaidError` brings it. The plan-save use case (S19b) does not re-date anything.
-- **Save order is part of the rule.** `UQ_billing_charges_period` allows one non-cancelled charge per period, so the replacement is cancelled and saved **before** the revived charge becomes `PAID`. For the same reason a cancelled charge paid after its replacement was paid cannot be recorded `PAID` or `REFUNDED`: it stays `CANCELED` and `billing_double_payment` is logged for the provider-console refund (a recovery charge has no such index and keeps the `REFUNDED` record).
-- **The plan must match the charge through the whole window, not only at its start.** A plan saved between a payment and its delayed webhook changes the plan in the middle of the paid window, so `alignToPaidCharge` compares at the window start and at every row boundary inside it. It rebuilds the plan going forward from the open-ended rows, which holds because a save schedules only the next unpaid period (one pending step at a time); a second pending step further out would be collapsed to the window's end.
+- **Save order is part of the rule.** `UQ_billing_charges_period` allows one non-cancelled charge per period, so the replacement is cancelled and saved **before** the revived charge becomes `PAID`. For the same reason a cancelled `PERIOD` charge paid when its period is already held by another non-cancelled charge (the replacement was paid, refunded or charged back, or it is still open while the subscription moved past the period) cannot be recorded `PAID` or `REFUNDED`: it stays `CANCELED` (a reversed replacement counts as holding the period: only one payment can be recorded against it) and `billing_double_payment` is logged for the provider-console refund (a recovery charge has no such index and keeps the `REFUNDED` record).
+- **The plan must match the charge through the whole window, not only at its start.** A plan saved between a payment and its delayed webhook changes the plan in the middle of the paid window, so `alignToPaidCharge` compares at the window start and at every row boundary inside it. It rebuilds the plan going forward from the open-ended rows, which holds because a save schedules only the next unpaid period, so at most one scheduled step lies at or after the first unpaid period's start (earlier steps, before that start, are never touched); a second step further out would be collapsed to the window's end.
 - **The window.** A `PERIOD` charge: its period start to the day after its period end, in the subscription's zone. A `RECOVERY` charge: the payment moment to the start of the next anchor day (`recoveryPaymentWindow`).
-- **Read-only states are the save's, not the payment's.** `applySelectionFrom` refuses while `planReadOnlyReason` is set; the alignment skips an exempt or suspended subscription instead, because no payment changes it.
+- **Read-only states are the save's, not the payment's.** `applySelectionFrom` refuses while `planReadOnlyReason` is set; the alignment skips an exempt or operator-suspended subscription instead: no payment changes its status, so its plan rows are left as they are. The charge is still recorded `PAID` and its replacement still cancelled (the period index allows one), so after `unsuspendOperator` the tenant holds the plan that was saved, not the one it paid for in that window; the `billing_charge_revived` log line (`realigned: false`) is the trail.
+- **The payment path does not run the BOOKING removal guard.** The guard of UC-136 A11 governs a manager's save. A payment on a cancelled charge restores the plan the charge was issued for, so if that plan lacks `BOOKING` the window loses it: bookings already accepted stay, new ones past the window's end are capped, and the tenant never gets more than it paid for. Keeping `BOOKING` for a window that holds commitments would grant a feature that was not paid for.
 
 ---
 

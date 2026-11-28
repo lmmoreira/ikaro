@@ -10,7 +10,7 @@ export interface SelectionDelta {
   readonly removed: SelectionEntry[];
 }
 
-export interface TimelineResult {
+interface TimelineResult {
   readonly items: SubscriptionItem[];
   readonly changed: boolean;
 }
@@ -69,8 +69,6 @@ interface FeatureOutcome {
   readonly dropped: SubscriptionItem[];
   readonly inserted: SubscriptionItem[];
 }
-
-const UNCHANGED: FeatureOutcome = { replaced: [], dropped: [], inserted: [] };
 
 /**
  * One feature's rows after "from `from` on, the plan holds this feature at `tier` (or not at all)".
@@ -140,10 +138,7 @@ export function applySelectionTimeline(
   const inserted: SubscriptionItem[] = [];
   for (const featureKey of FEATURE_KEYS) {
     const rows = items.filter((item) => item.featureKey === featureKey);
-    const outcome =
-      rows.length === 0 && !wanted.has(featureKey)
-        ? UNCHANGED
-        : reshapeFeature(rows, from, wanted.get(featureKey), actor, featureKey);
+    const outcome = reshapeFeature(rows, from, wanted.get(featureKey), actor, featureKey);
     outcome.replaced.forEach((row) => replaced.set(row.id, row));
     outcome.dropped.forEach((row) => dropped.add(row.id));
     inserted.push(...outcome.inserted);

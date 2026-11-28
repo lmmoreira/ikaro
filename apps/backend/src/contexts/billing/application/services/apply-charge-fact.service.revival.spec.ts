@@ -30,14 +30,15 @@ const line = (featureKey: 'HOTSITE' | 'BOOKING' | 'LOYALTY') =>
   new ChargeLineBuilder().withFeatureKey(featureKey).build();
 const keys = (list: readonly SelectionEntry[]): string[] => list.map((e) => e.featureKey).sort();
 
-describe('ApplyChargeFactService: a cancelled charge is paid (UC-114 step 4, M26-S19a)', () => {
+describe('ApplyChargeFactService: a cancelled charge is paid (UC-114 step 4)', () => {
+  let outbox: InMemoryOutboxPublisher;
   let subscriptions: InMemorySubscriptionRepository;
   let charges: InMemoryChargeRepository;
   let service: ApplyChargeFactService;
 
   beforeEach(() => {
     const txManager = new InMemoryTransactionManager();
-    const outbox = new InMemoryOutboxPublisher(txManager);
+    outbox = new InMemoryOutboxPublisher(txManager);
     subscriptions = new InMemorySubscriptionRepository(outbox);
     charges = new InMemoryChargeRepository(outbox);
     service = new ApplyChargeFactService(
@@ -339,16 +340,113 @@ describe('ApplyChargeFactService: a cancelled charge is paid (UC-114 step 4, M26
 
   it('negative guarantee: a charge that was never cancelled is applied exactly as before (no revival, no row moves)', async () => {
     const subscription = await saveSubscription(savedRemovalOfBooking());
+    // Its lines differ from the plan (BOOKING is scheduled to leave), so an alignment that ran for
+    // any paid charge would move rows; for a charge that was never cancelled it must not.
     const charge = await saveCharge(
-      new ChargeBuilder().withPeriod('2026-04-10', '2026-05-09').withLines([line('HOTSITE')]),
+      new ChargeBuilder()
+        .withPeriod('2026-04-10', '2026-05-09')
+        .withLines([line('HOTSITE'), line('BOOKING')]),
       subscription,
     );
-    subscription.clearDomainEvents();
-    const dirtyBefore = subscription.itemsDirty;
 
     const report = await pay(subscription, charge);
 
     expect(report).toMatchObject({ result: 'APPLIED', revived: false, realigned: false });
-    expect(subscription.itemsDirty).toBe(dirtyBefore);
+    expect(subscription.itemsDirty).toBe(false);
+  });
+
+  it('a revived charge is saved as paid: its payment is announced exactly once', async () => {
+    const subscription = await saveSubscription(savedRemovalOfBooking());
+    const old = await saveCharge(
+      new ChargeBuilder()
+        .withPeriod('2026-04-10', '2026-05-09')
+        .withLines([line('HOTSITE'), line('BOOKING')])
+        .withStatus('CANCELED'),
+      subscription,
+    );
+    await saveCharge(
+      new ChargeBuilder().withPeriod('2026-04-10', '2026-05-09').withLines([line('HOTSITE')]),
+      subscription,
+    );
+
+    await pay(subscription, old);
+
+    expect(outbox.published.filter((event) => event.eventName === 'ChargePaid')).toHaveLength(1);
+  });
+
+  it('a cancelled charge left flagged for the provider-cancel retry is cleared when it is a second payment, so the retry stops selecting it', async () => {
+    const subscription = await saveSubscription(savedRemovalOfBooking());
+    const old = await saveCharge(
+      new ChargeBuilder()
+        .withPeriod('2026-04-10', '2026-05-09')
+        .withLines([line('HOTSITE'), line('BOOKING')])
+        .withProviderReady('ASAAS', 'pay_cancelled')
+        .withStatus('CANCELED')
+        .withProviderCancelPending(),
+      subscription,
+    );
+    await saveCharge(
+      new ChargeBuilder()
+        .withPeriod('2026-04-10', '2026-05-09')
+        .withLines([line('HOTSITE')])
+        .withStatus('PAID'),
+      subscription,
+    );
+
+    await pay(subscription, old);
+
+    expect(old.status).toBe('CANCELED');
+    expect(old.providerCancelPending).toBe(false);
+  });
+
+  it('an open replacement of a period the subscription already moved past is left open and the cancelled charge stays CANCELED (a second non-cancelled charge would break the period index)', async () => {
+    const subscription = await saveSubscription(
+      new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withCurrentPeriod(new Date('2026-03-10T03:00:00Z'), new Date('2026-04-10T02:59:59Z'))
+        .withItems([
+          new SubscriptionItemBuilder().withFeatureKey('HOTSITE').withStartsAt(SINCE).build(),
+        ]),
+    );
+    const old = await saveCharge(
+      new ChargeBuilder()
+        .withPeriod('2026-02-10', '2026-03-09')
+        .withLines([line('HOTSITE')])
+        .withStatus('CANCELED'),
+      subscription,
+    );
+    const replacement = await saveCharge(
+      new ChargeBuilder().withPeriod('2026-02-10', '2026-03-09').withLines([line('HOTSITE')]),
+      subscription,
+    );
+
+    const report = await pay(subscription, old);
+
+    expect(report).toMatchObject({ result: 'NO_CHANGE', revived: false });
+    expect(old.status).toBe('CANCELED');
+    expect(replacement.status).toBe('PENDING');
+  });
+
+  it('a cancelled RECOVERY charge paid after the tenant was already reactivated is a second payment: recorded REFUNDED, never a revival', async () => {
+    const subscription = await saveSubscription(
+      new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withCurrentPeriod(new Date('2026-03-10T03:00:00Z'), new Date('2026-04-10T02:59:59Z'))
+        .withItems([
+          new SubscriptionItemBuilder().withFeatureKey('HOTSITE').withStartsAt(SINCE).build(),
+        ]),
+    );
+    const old = await saveCharge(
+      new ChargeBuilder()
+        .asRecovery()
+        .withLines([line('HOTSITE')])
+        .withStatus('CANCELED'),
+      subscription,
+    );
+
+    const report = await pay(subscription, old);
+
+    expect(report).toMatchObject({ revived: false, realigned: false });
+    expect(old.status).toBe('REFUNDED');
   });
 });

@@ -56,7 +56,7 @@ type PeriodPlan =
   | { outcome: 'PLANNED'; charge: Charge; subscription: Subscription }
   | { outcome: 'NOT_DUE' | 'HELD' | 'PRICE_MISSING' };
 
-export interface PeriodChargeIssueResult {
+export interface PeriodChargeIssuerResult {
   outcome: IssueChargeOutcome;
   /** What the creation attempt after the insert became; set only when a charge was issued. */
   creation?: ProviderChargeCreationResult;
@@ -64,11 +64,12 @@ export interface PeriodChargeIssueResult {
 
 /**
  * UC-113 for one subscription, as a service: the issue job's use case and the manager's plan
- * confirmation (M26-S19b) both issue through it, and a use case may not call another use case.
- * Transaction 1 (B-R1 first): re-check it is due in its own zone,
- * resolve every price at the period's start date, insert the `PERIOD` charge `PENDING` with its
- * lines and advance `next_due_date`, all or nothing. Then, outside any transaction, the shared
- * creation step makes the charge payable at the provider. A held identity (A8 / A9), a missing
+ * confirmation both issue through it, and a use case may not call another use case.
+ *
+ * Transaction 1 (B-R1 first): re-check it is due in its own zone, resolve every price at the
+ * period's start date, insert the `PERIOD` charge `PENDING` with its lines and advance
+ * `next_due_date`, all or nothing. Then, outside any transaction, the shared creation step makes
+ * the charge payable at the provider. A held identity (A8 / A9), a missing
  * price (A6), a deactivated tenant (A11) and a profile with no adapter yet insert nothing and leave
  * the subscription due, so the next run picks it up when the cause is gone.
  */
@@ -86,7 +87,7 @@ export class PeriodChargeIssuer {
     private readonly creation: ProviderChargeCreationService,
   ) {}
 
-  async execute(input: PeriodChargeIssuerInput): Promise<PeriodChargeIssueResult> {
+  async execute(input: PeriodChargeIssuerInput): Promise<PeriodChargeIssuerResult> {
     const { tenantId } = input;
     const subscription = await this.subscriptions.findByTenantId(tenantId);
     if (subscription === null) return { outcome: 'NOT_FOUND' };

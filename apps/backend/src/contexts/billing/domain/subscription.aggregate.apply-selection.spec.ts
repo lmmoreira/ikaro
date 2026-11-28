@@ -3,6 +3,7 @@ import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../test/buil
 import {
   PlanAlreadyConfirmedError,
   PlanChangeNotAllowedError,
+  type PlanChangeNotAllowedReason,
   PlanEmptyError,
   FeatureDependencyUnmetError,
 } from './errors/billing-domain.error';
@@ -41,7 +42,7 @@ function active(items: SubscriptionItem[]): Subscription {
   return new SubscriptionBuilder().withStatus('ACTIVE').withItems(items).build();
 }
 
-describe('Subscription.applySelectionFrom (UC-136, M26-S19a)', () => {
+describe('Subscription.applySelectionFrom (UC-136)', () => {
   describe('a trial: the default rows all start at the trial end', () => {
     const trialRows = (): SubscriptionItem[] => [
       row('HOTSITE', D),
@@ -170,7 +171,7 @@ describe('Subscription.applySelectionFrom (UC-136, M26-S19a)', () => {
   });
 
   describe('refusals', () => {
-    it.each<[string, () => Subscription, string]>([
+    it.each<[string, () => Subscription, PlanChangeNotAllowedReason]>([
       [
         'exempt',
         () => new SubscriptionBuilder().withStatus('ACTIVE').withExempt(true).build(),

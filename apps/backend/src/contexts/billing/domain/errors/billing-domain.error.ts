@@ -73,19 +73,23 @@ export class PlanEmptyError extends BillingDomainError implements DomainErrorSha
   }
 }
 
+/** Why a plan change or a confirm is refused: the read-only reasons of `Subscription.planReadOnlyReason`, or a confirm outside a trial. */
+export type PlanChangeNotAllowedReason =
+  'PAST_DUE' | 'OPERATOR_SUSPENDED' | 'CANCEL_SCHEDULED' | 'EXEMPT' | 'NOT_TRIALING';
+
 /**
  * The plan cannot be changed in this state (UC-136 A2, A4, A13: exempt, operator suspension,
- * `PAST_DUE`, a scheduled cancel, or a confirm outside a trial). Domain-only until M26-S19b gives it
- * its wire code and mapper entry (a wire code is additive-only once shipped).
+ * `PAST_DUE`, a scheduled cancel, or a confirm outside a trial). Domain-only until a route throws
+ * it: a wire code is additive-only once shipped, so it is minted together with its endpoint.
  */
 export class PlanChangeNotAllowedError extends BillingDomainError {
-  constructor(readonly reason: string) {
+  constructor(readonly reason: PlanChangeNotAllowedReason) {
     super(`The plan cannot be changed now: ${reason}`);
     this.name = 'PlanChangeNotAllowedError';
   }
 }
 
-/** The trial's plan was already confirmed (UC-136 A13). Domain-only until M26-S19b maps it. */
+/** The trial's plan was already confirmed (UC-136 A13). Domain-only until a route throws it. */
 export class PlanAlreadyConfirmedError extends BillingDomainError {
   constructor() {
     super('The trial plan is already confirmed');

@@ -7,13 +7,14 @@ import {
   type SweepTenant,
   type SweepWorld,
 } from '../../../../test/utils/billing-sweep-world';
+import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import type { Charge } from '../../domain/charge.aggregate';
 import { providerOfMerchantProfileKey } from '../../domain/merchant-profile-key';
 import type { SelectionEntry } from '../../domain/plan-selection';
 import { SubscriptionItemEntity } from '../../infrastructure/entities/subscription-item.entity';
 import type { FeatureKey } from '@ikaro/validation';
 
-// A cancelled charge that is paid anyway (UC-114 step 4, M26-S19a), against Postgres: the one shared
+// A cancelled charge that is paid anyway (UC-114 step 4), against Postgres: the one shared
 // writer of paid facts keeps the paid window on the plan the charge was issued for, applies the
 // plan the manager saved from the window's end, and cancels the replacement, all in the one B-R1 →
 // B-C1 transaction, through the real repositories and the GIST exclusion on the item rows.
@@ -303,10 +304,69 @@ describe('ApplyChargeFactService: a cancelled charge is paid (integration)', () 
     const othersOld = await seedCharge(other, (b) =>
       b.withLines([line('HOTSITE'), line('BOOKING')]).withStatus('CANCELED'),
     );
+    // The charges a leaked lookup would find and cancel: an open charge of the same period start and
+    // an open recovery charge, both of the other tenant.
+    const othersReplacement = await seedCharge(other, (b) => b.withLines([line('HOTSITE')]));
+    const othersRecovery = await seedRecovery(other, (b) => b.withLines([line('HOTSITE')]));
 
     await pay(tenant, old);
 
     expect(await statusOf(other, othersOld)).toBe('CANCELED');
+    expect(await statusOf(other, othersReplacement)).toBe('PENDING');
+    expect(await statusOf(other, othersRecovery)).toBe('PENDING');
     expect(await entitledKeys(other, midWindow)).toEqual(['HOTSITE']);
+  });
+
+  it('a cancelled charge left flagged for the provider-cancel retry stops being selected once it turns out to be a second payment', async () => {
+    const old = await seedCharge(tenant, (b) =>
+      b
+        .withLines([line('HOTSITE'), line('BOOKING')])
+        .withProviderReady(providerOfMerchantProfileKey('BRL_FAKE'), 'pay_cancelled_old')
+        .withStatus('CANCELED')
+        .withProviderCancelPending(),
+    );
+    await seedCharge(tenant, (b) => b.withLines([line('HOTSITE')]).withStatus('PAID'));
+
+    const report = await pay(tenant, old);
+
+    expect(report).toMatchObject({ result: 'NO_CHANGE', revived: false });
+    expect((await world.chargeRows(tenant.tenantId)).find((r) => r.id === old.id)).toMatchObject({
+      status: 'CANCELED',
+      providerCancelPending: false,
+    });
+  });
+
+  it('B-C1: the replacement is locked before it is cancelled: a writer that commits meanwhile makes the payment wait and then act on the committed row, not fail the version check', async () => {
+    const old = await seedCharge(tenant, (b) =>
+      b.withLines([line('HOTSITE'), line('BOOKING')]).withStatus('CANCELED'),
+    );
+    const replacement = await seedCharge(tenant, (b) => b.withLines([line('HOTSITE')]));
+    let release!: () => void;
+    let signalLocked!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const locked = new Promise<void>((resolve) => (signalLocked = resolve));
+    // The payment-return route's write: it changes the replacement row and commits after the payment
+    // has read it.
+    const holder = world.txManager.run(async () => {
+      const row = await world.charges.findByIdForUpdate(tenant.tenantId, replacement.id);
+      row!.recordPaymentReturn(new Date());
+      await world.charges.save(row!);
+      signalLocked();
+      await gate;
+    });
+    await locked;
+
+    const since = await databaseNow(world.ds);
+    const paying = pay(tenant, old);
+    try {
+      await waitForBlockedLock(world.ds, 'row', since);
+    } finally {
+      release();
+    }
+    await holder;
+    const report = await paying;
+
+    expect(report).toMatchObject({ revived: true, cancelledReplacementId: replacement.id });
+    expect(await statusOf(tenant, replacement)).toBe('CANCELED');
   });
 });
