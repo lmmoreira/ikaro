@@ -29,6 +29,7 @@ graph TD
         BC4[Notification Context]
         BC5[Staff Context]
         BC6[Platform Context]
+        BC7[Billing Context]
         EB[(IEventBus Port<br/>GCP Pub/Sub)]
     end
 
@@ -47,13 +48,15 @@ graph TD
     BFF -->|Validates JWT · injects tenantId| BC3
     BFF -->|Validates JWT · injects tenantId| BC5
     BFF -->|Validates JWT · injects tenantId| BC6
+    BFF -->|Validates JWT · injects tenantId| BC7
     BC1 -->|publishes events| EB
     BC6 -->|publishes events| EB
+    BC7 -->|publishes events| EB
     EB -->|BookingCompleted| BC3
     EB -->|all events| BC4
     BC3 -->|ServicePointsEarned, PointsExpiringSoon| EB
     BC4 -->|sends| Email
-    BC1 & BC2 & BC3 & BC4 & BC5 & BC6 -->|queries| DB
+    BC1 & BC2 & BC3 & BC4 & BC5 & BC6 & BC7 -->|queries| DB
     BFF -->|Google OAuth callback| OAuth
     BC1 -->|photo upload/download| Storage
 ```

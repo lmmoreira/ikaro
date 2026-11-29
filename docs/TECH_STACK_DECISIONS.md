@@ -828,7 +828,7 @@ const analyticsRepository = readReplica.getRepository(Booking);
 Cloud SQL with TypeORM enables efficient tenant-scoped queries:
 
 ```typescript
-// Automatically filtered by tenant
+// tenant_id is always passed explicitly — nothing filters by tenant automatically (see docs/TENANT_ISOLATION_STRATEGY.md)
 @Injectable()
 export class BookingRepository extends Repository<Booking> {
   async findByTenant(tenantId: string): Promise<Booking[]> {
@@ -1102,7 +1102,7 @@ resource "google_cloud_run_v2_service" "backend" {
 # Cloud Storage — media uploads only (tenant photos), NOT for the frontend
 resource "google_storage_bucket" "media" {
   name     = "ikaro-media-prod"
-  location = "US"
+  location = "southamerica-east1" # var.region
   # ... (real definition: infra/terraform/modules/storage/)
 }
 
@@ -1202,7 +1202,7 @@ export DATABASE_URL=postgres://localhost/ikaro
 export PUBSUB_PROJECT_ID=ikaro-local
 
 # Same code works everywhere
-pnpm start
+pnpm dev
 ```
 
 ### Cost Impact
@@ -1260,8 +1260,8 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 | Cloud SQL db-f1-micro | $15 | 0.6 GB RAM, 100 GB storage |
 | Pub/Sub | $5 | 10K events/day |
 | Cloud Storage (media only) | $1 | Tenant photo uploads |
-| Cloud Scheduler | $1 | 9 cron jobs ($0.10/job/month) |
-| Secret Manager | $1 | ~15 secrets |
+| Cloud Scheduler | $1 | 14 cron jobs ($0.10/job/month) |
+| Secret Manager | $1 | ~18 secrets |
 | **TOTAL** | **~$43/month** | Lean, production-ready |
 
 ### Growth Phase (Month 12)
@@ -1272,8 +1272,8 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 | Cloud SQL db-n1-standard-1 | $100 | 3.75 GB RAM, 500 GB storage |
 | Pub/Sub | $40 | 100K events/day |
 | Cloud Storage (media) | $10 | Growing photo library |
-| Cloud Scheduler | $1 | 9 cron jobs |
-| Secret Manager | $1 | ~15 secrets |
+| Cloud Scheduler | $1 | 14 cron jobs |
+| Secret Manager | $1 | ~18 secrets |
 | **TOTAL** | **~$272/month** | Proven traffic |
 
 ### Scale Phase (Month 24)
@@ -1284,8 +1284,8 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 | Cloud SQL db-n1-standard-4 | $300 | 15 GB RAM, read replicas |
 | Pub/Sub | $100 | 500K events/day |
 | Cloud Storage (media) | $30 | Large photo library |
-| Cloud Scheduler | $1 | 9 cron jobs |
-| Secret Manager | $1 | ~15 secrets |
+| Cloud Scheduler | $1 | 14 cron jobs |
+| Secret Manager | $1 | ~18 secrets |
 | **TOTAL** | **~$732/month** | Approaching scale |
 
 ### vs. Wrong Approach
@@ -1362,7 +1362,7 @@ Per `docs/TENANT_ISOLATION_STRATEGY.md`:
 
 - ✅ **Database level:** Composite FKs enforce tenant isolation
 - ✅ **API level:** JWT includes tenantId, validated on every request
-- ✅ **Application level:** TypeORM queries automatically filtered by tenant
+- ✅ **Application level:** every repository query carries an explicit `tenant_id` predicate (there is no automatic tenant filter); see `docs/TENANT_ISOLATION_STRATEGY.md`
 - ✅ **Infrastructure level:** Cloud Run runtime service accounts are per service (`ikaro-<service>`), not per tenant; tenant scoping is enforced in the application and the database
 
 ### Secrets Rotation

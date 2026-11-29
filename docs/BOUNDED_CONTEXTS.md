@@ -171,14 +171,14 @@ Notification Context subscribes:
 - Queries: Always filtered by `WHERE tenant_id = ?`
 
 **Published Events** (every event carries `tenantId`, `eventId`, `occurredAt`, `correlationId`):
-- `BookingRequested` → consumed by **Notification only**
-- `BookingApproved` → consumed by **Notification only**
-- `BookingRejected` → consumed by Notification and by Booking's own `availability-alert-matching`
-- `BookingInfoRequested` (PENDING → INFO_REQUESTED) → consumed by Notification
-- `BookingInfoSubmitted` (INFO_REQUESTED → PENDING) → consumed by Notification
-- `BookingCompleted` → consumed by **Loyalty** (inserts LoyaltyEntry per line); **no Notification consumer** (a customer with an account gets the `ServicePointsEarned` email instead)
-- `BookingCancelled` → consumed by Notification and by Booking's own `availability-alert-matching`
-- `BookingRescheduled` → consumed by Notification and by Booking's own `availability-alert-matching`
+- `BookingRequested` → consumed by Notification and the shared `audit-log` consumer
+- `BookingApproved` → consumed by Notification and the shared `audit-log` consumer
+- `BookingRejected` → consumed by Notification, by Booking's own `availability-alert-matching` and by the shared `audit-log` consumer
+- `BookingInfoRequested` (PENDING → INFO_REQUESTED) → consumed by Notification and the shared `audit-log` consumer
+- `BookingInfoSubmitted` (INFO_REQUESTED → PENDING) → consumed by Notification and the shared `audit-log` consumer
+- `BookingCompleted` → consumed by **Loyalty** (inserts LoyaltyEntry per line) and the shared `audit-log` consumer; **no Notification consumer** (a customer with an account gets the `ServicePointsEarned` email instead)
+- `BookingCancelled` → consumed by Notification, by Booking's own `availability-alert-matching` and by the shared `audit-log` consumer
+- `BookingRescheduled` → consumed by Notification, by Booking's own `availability-alert-matching` and by the shared `audit-log` consumer
 - Cron-emitted reminder **commands** (not domain events — `booking/domain/commands/`): `BookingReminderDue`, `BookingReminderDueToday`, `AdminDailyScheduleReminder`, `RecurringScheduleRenewalDue` (M23-S21, the renewal reminder for an ending recurring schedule) → all consumed by Notification; and `TenantUnavailableNoticeDue` (M25-S28, raised by Booking from Billing's `SubscriptionSuspended`, one per affected customer; carries the customer id only) → consumed by Notification
 - `RecurringBookingScheduleCreated`/`ApprovalRequested`/`Rejected`/`Ended` (M23 Cluster 3) → consumed by Notification
 - `AvailabilityAlertCreated`/`Updated`/`Cancelled`/`Expired`/`Matched` (M23 Cluster 3) → `Matched` consumed by Notification; the rest only by the shared `audit-log` consumer
@@ -867,7 +867,7 @@ For MVP: All deployed as single service, but code organized as separate modules 
 
 **Database:** schema `billing` (`docs/DATABASE_SCHEMA.md` § Schema: billing).
 
-**Published Events:** `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionSuspended`, `SubscriptionReactivated`, `SubscriptionCancelled`, `PlanChanged`, `BillingReminderDue`, `SubscriptionPriceChangeAnnounced`, `TenantPurgeWarning`, `TenantPurgeRequested` — consumed by **Notification** (billing emails), hotsite revalidation (suspend/reactivate) and every context as a purge participant, plus the shared `audit-log` consumer (`BillingAuditLogHandler`).
+**Published Events:** `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionSuspended`, `SubscriptionReactivated`, `SubscriptionCancelled`, `PlanChanged`, `BillingReminderDue`, `SubscriptionPriceChangeAnnounced`, `TenantPurgeWarning`, `TenantPurgeRequested` *(these two are slice G — not implemented, no event class exists yet)* — consumed by **Notification** (billing emails), hotsite revalidation (suspend/reactivate) and every context as a purge participant, plus the shared `audit-log` consumer (`BillingAuditLogHandler`).
 
 **Consumed Events:** `TenantProvisioned` (Platform), `TenantPurgeContextCompleted` (every participant; UC-132, UC-141), `TenantDeactivated` (Platform, slice G; UC-142).
 

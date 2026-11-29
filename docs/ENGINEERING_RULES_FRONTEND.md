@@ -190,7 +190,7 @@ A secondary trap in the same incident: a component with a *fixed*, non-branded a
 | a `shared/components/ui/**` file importing from `features/`, `shells/`, `providers/`, `app/` or `i18n/` (alias or relative; a spec may) | ESLint `no-restricted-imports` in `apps/web/eslint.config.js`; pinned by `shared/lib/eslint/ui-layer-imports.eslint.spec.ts`. A dynamic `import()` is not covered. `shared/components/hotsite/**` and `shared/lib/**` are outside it |
 | **not enforced, review only:** the 3-copies promotion threshold; one folder per flow; keeping a page thin; a state-heavy component being split into a hook | — |
 
-**Known reach-ups, not a licence to add more.** The dashboard shell hands services to features: `topbar-status-context` (14 importers), `mobile-action-bar` and `WeekNav`, and `shells/` imports `features/platform/hotsite`. Two `shared/lib` files import from a feature (`i18n/resolve-locale.ts` → `platform/api.server`, `api/bff-server.ts` → `auth/session-cookie`). Each is a deliberate seam; a new one needs the same reason written next to it.
+**Known reach-ups, not a licence to add more.** The dashboard shell hands services to features: `topbar-status-context` (imported by about 30 files outside `shells/`, mostly `features/customer/components/my-account` and `features/booking`), `mobile-action-bar` and `WeekNav`, and `shells/` imports `features/platform/hotsite`. Two `shared/lib` files import from a feature (`i18n/resolve-locale.ts` → `platform/api.server`, `api/bff-server.ts` → `auth/session-cookie`). Each is a deliberate seam; a new one needs the same reason written next to it.
 
 ## Reuse the repo's UI primitives — never hand-roll a control that already exists
 

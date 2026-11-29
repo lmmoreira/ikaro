@@ -9,7 +9,7 @@ Ikaro deploys immutable containers to Google Cloud Run in `southamerica-east1`. 
 
 | Component | Runtime | Exposure |
 |---|---|---|
-| Web | Cloud Run | Public |
+| Web | Cloud Run | Public through the edge load balancer in production (`INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER`); open in staging (`INGRESS_TRAFFIC_ALL`) |
 | BFF | Cloud Run | Internal: staging ingress is internal-only (reached through the web service); production sits behind the internal load balancer via the edge |
 | Backend | Cloud Run | Internal service ingress |
 | Database | Cloud SQL for PostgreSQL 17 | Private; application access through the Cloud SQL connector |

@@ -80,7 +80,7 @@ Snyk (dependency SCA) is **not** part of this per-PR gate — see §5 below.
 Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they run on `pull_request`, not on every push to a branch):
 1. **Linting:** Prettier & ESLint check.
 2. **Static Analysis:** `tsc` (TypeScript) verification.
-3. **Tests:** Execution of the full Test Pyramid (Unit → Integration), with coverage above 80% on changed code (SonarCloud differential).
+3. **Tests:** Execution of the full Test Pyramid (Unit → Integration, plus the BFF component tests and the sharded Playwright E2E legs), with coverage above 80% on changed code (SonarCloud differential).
 4. **Security:** Gitleaks scan for secrets, Trivy image scan, and Checkov IaC scan.
 5. **Quality Gate:** SonarCloud analysis must be "GREEN".
 
@@ -92,7 +92,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 - `no-infra-app-mix` — a PR touching Terraform and application code fails unless it carries the `infra-app-mix-ok` label. The label must already be on the PR **when CI first starts**: the check does not re-run on the `labeled` event. Details: `infra/terraform/README.md`.
 - `no-foundation-plus-other-infra-mix` — a PR may not change `foundation` together with any other Terraform root (hard fail, no label escape; the TD39 apply-order deadlock guard).
 
-**`architecture-check`** runs the detector suite's own tests (`pnpm --filter @ikaro/architecture-check test`) before the detectors themselves; the detectors are listed below (run `pnpm architecture-check` locally; rule ids are what the failure message prints; their policy lives in `packages/architecture-check/architecture-policy.json`).
+**`architecture-check`** runs the detector suite's own tests (`pnpm --filter @ikaro/architecture-check test`) before the detectors themselves, and the same job also runs the integration-tooling checks (`pnpm integration-tooling:test`, `pnpm integration-projects:check`) and `pnpm pr-round-status:test`; the detectors are listed below (run `pnpm architecture-check` locally; rule ids are what the failure message prints; their policy lives in `packages/architecture-check/architecture-policy.json`).
 
 | Rule id | What it enforces |
 |---|---|
@@ -108,6 +108,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 | `bff-controller-inline-type`, `ikaro-types-drift`, `closed-enum-registry` | BFF response types live in `.types.ts`; web and BFF interfaces agree with `@ikaro/types`; mirrored closed enums have identical members |
 | `test-builder-coverage`, `entity-builder-pk-uuidv7-default`, `test-harness-registration`, `no-jest-fn-for-repository-or-port` | every entity has a builder defaulting to `uuidv7()`; integration helpers are registered; ports are faked with `InMemory*`, never `jest.fn()` |
 | `domain-event-audit-coverage` | every domain event has an `audit-log` subscription |
+| `tenant-access-route-metadata`, `event-handler-suspension-declaration` | every backend route declares its tenant-access policy (UC-125); every `subscribe()` call carries a literal `{ skipWhenSuspended }` |
 | `lock-catalog-coverage`, `occupancy-release-choke-point` | every lock in the code is in `docs/LOCK_CATALOG.md`; occupancy is released only through the shared choke-point helper |
 
 **Nightly billing provider contract job *(planned, Billing milestone)*** — a scheduled workflow, not a PR gate; description and policy: `docs/CI_CD_PIPELINE.md` § Nightly billing provider contract job (planned, Billing milestone); strategy: `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.

@@ -31,7 +31,8 @@ apps/bff/src/
 │   ├── booking/              ← domain slice: bookings, schedule, services, resources, recurring schedules, availability alerts, scheduling exceptions, attachments
 │   ├── customer/             ← domain slice
 │   ├── loyalty/              ← domain slice
-│   ├── platform/             ← domain slice: hotsite, tenant settings, manifest
+│   ├── billing/              ← domain slice: the manager's subscription, charges, plan and payment routes, the access read, and the provider webhook
+│   ├── platform/             ← domain slice: hotsite, tenant settings, manifest, lead form, self-signup
 │   ├── staff/                ← domain slice
 │   └── (no uploads/ slice today — it would exist only if the signed-url flow became genuinely shared)
 ├── shared/                   ← cross-cutting transport and infra helpers only
@@ -395,7 +396,7 @@ Full pattern (code catalog, naming convention, frontend resolver, "adding a new 
 | `POST /auth/dev-login` | No (dev only) | No | — |
 | `POST /auth/dev-signup-session` (sets the signup-session cookie without Google; same gates as `dev-login`, M26-S24) | No (dev only) | No | — |
 | `GET /billing/access` (the tenant's access state, role-reduced per `packages/types/src/billing.dto.ts`; no `@Roles`, so every authenticated role may read it, including while the tenant is suspended; the tenant comes from the JWT; no BFF cache, the backend port keeps its own) | JWT | No | any |
-| `GET /billing/summary` (UC-117, M26-S14), `GET /billing/charges` (UC-117, M26-S14), `GET /billing/plan` and `POST /billing/plan/preview` (UC-136, M26-S17) | JWT | No | MANAGER |
+| `GET /billing/summary` (UC-117, M26-S14), `GET /billing/charges` (UC-117, M26-S14), `GET /billing/plan` and `POST /billing/plan/preview` (UC-136, M26-S17), `PUT /billing/plan` and `POST /billing/plan/confirm` (UC-136, M26-S19b) | JWT | No | MANAGER |
 | `GET /billing/identity`, `PUT /billing/identity` (UC-118, M26-S16) | JWT | No | MANAGER |
 | `POST /billing/charges/:chargeId/payment-link`, `POST /billing/charges/:chargeId/payment-return` (UC-119, M26-S15) | JWT | No | MANAGER |
 | `GET /public/billing/prices` (UC-128, M26-S23) | No (`@Public()`) | No | — |
@@ -576,9 +577,9 @@ gcloud run deploy ikaro-bff \
 
 > **How to get `BACKEND_INTERNAL_URL`:** after deploying the backend, run:
 > ```bash
-> terraform -chdir=infrastructure/terraform output backend_url
+> terraform -chdir=infra/terraform/envs/prod output backend_service_uri
 > ```
-> Or: `gcloud run services describe ikaro-backend --region us-central1 --project ikaro-prod --format 'value(status.url)'`
+> Or: `gcloud run services describe ikaro-backend --region southamerica-east1 --project ikaro-prod --format 'value(status.url)'`
 
 ---
 

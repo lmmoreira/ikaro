@@ -49,7 +49,7 @@ Tests in Ikaro are **executable specifications**. Each test proves that a specif
     /─────────────────────\
 ```
 
-**Coverage target:** ≥ 80% on **changed code** (differential — measured by SonarCloud on PRs, not a global threshold). Fast layers (domain, application) carry most of the coverage; slow layers (integration, E2E) prove the wiring.
+**Coverage target:** ≥ 80% on **changed code** (differential — measured by SonarCloud on PRs). Each app also enforces a global floor in its own Jest/Vitest config (`apps/backend/jest.config.ts`, `apps/bff/jest.config.ts`, `apps/web/vitest.config.ts`). Fast layers (domain, application) carry most of the coverage; slow layers (integration, E2E) prove the wiring.
 
 ---
 
@@ -830,7 +830,7 @@ describe('RescheduleBookingUseCase', () => {
 | OpenAPI spec valid | Spectral *(planned — not implemented)* | — |
 | Security scan clean | Gitleaks | Block merge |
 
-> Coverage is **differential** (changed files only), not a global project threshold. SonarCloud computes this on the PR diff. The Jest/Vitest coverage report feeds into SonarCloud.
+> The merge gate on coverage is **differential** (changed files only): SonarCloud computes it on the PR diff, fed by the Jest/Vitest coverage report. Separately, each app's own config enforces a global floor that fails its test run (backend 85/80/85/85, BFF 90/85/90/95, web 90/80/90/90 for statements/branches/functions/lines; read the config for the current numbers), see `docs/CI_TRAPS.md` § Backend unit coverage: the global `functions` gate.
 >
 > Snyk SCA is not part of this per-PR gate — it runs weekly instead (`weekly-jobs.yml`), see `docs/CI_TRAPS.md` § Snyk SCA failures.
 >
@@ -998,6 +998,9 @@ In `afterEach`, use `resetAllMocks()` not `clearAllMocks()` — `clearAllMocks` 
 - `pastDate(daysAgo = 1)` — `YYYY-MM-DD` string, UTC
 - `addDays(date: string, n: number)` — `YYYY-MM-DD` string shifted by `n` days
 - `nextWeekday(utcDayOfWeek: 0–6, weeksAhead?)` — next future date for that UTC day. 0 = Sunday … 6 = Saturday.
+- `openDate(nthOpenDay = 1)` — the nth day after today (n ≥ 1) on which the default test tenant is open; two different `n` are always two different dates
+- `openSlot(nthOpenDay = 1)` / `openSlotAt(nthOpenDay, localHour)` — a UTC ISO start on that open day at 10:00 (or the given hour, 9–15 for a 30-minute service) tenant-local; the one to use for "a valid booking time"
+- `nextOpenInstant(skipSlots = 0)` — the nth half-hour start, at least 30 minutes from now, the default tenant can take a 90-minute window at; for a booking soon enough to fall inside the cancellation window
 
 Always import these; never define `futureDate`, `pastDate`, `nextSunday`, `nextMonday`, etc. inline in any spec file. `nextWeekday()` depends only on today and the requested weekday, so calls for two different weekdays are not guaranteed to come out in weekday order; when a spec needs related dates ("the day after", "a week later"), derive them from one anchor with `addDays()`.
 
@@ -1060,7 +1063,7 @@ Nest instantiates every provider in the module graph when the application bootst
 
 ### Dual-token override: `EVENT_BUS` + `OUTBOX_PUBLISHER` (TD24-S02)
 
-Since every event-emitting aggregate's repository (7 today — see `docs/DOMAIN_EVENTS.md` § Event Publishing & Consumption, the Transactional outbox bullet) drains domain events through `OUTBOX_PUBLISHER` (not `EVENT_BUS`) inside `save()`, every integration app helper that imports `OutboxModule` (all 5 do, since `OutboxModule` is `@Global()` but must still be imported once into the test's module graph to be reachable) must override **both** tokens with the **same** bus instance:
+Since every event-emitting aggregate's repository (9 today — see `docs/DOMAIN_EVENTS.md` § Event Publishing & Consumption, the Transactional outbox bullet) drains domain events through `OUTBOX_PUBLISHER` (not `EVENT_BUS`) inside `save()`, every integration app helper that imports `OutboxModule` (all 7 do, since `OutboxModule` is `@Global()` but must still be imported once into the test's module graph to be reachable) must override **both** tokens with the **same** bus instance:
 
 ```ts
 const routingBus = new RoutingInMemoryEventBus();
@@ -1093,6 +1096,8 @@ Currently affected helpers and their default overrides:
 | `createLoyaltyIntegrationApp()` | `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus` (real `GatedEventBus` on top); `STORAGE_SERVICE` → `InMemoryStorageService`; `TENANT_SETTINGS_PORT` → `InMemoryTenantSettingsPort`; `LOYALTY_BOOKING_PORT` → the in-memory service catalog |
 | `createPlatformIntegrationApp()` | `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `InMemoryEventBus` (no gate) |
 | `createCustomerIntegrationApp()` | `STORAGE_SERVICE` → `InMemoryStorageService`; `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `InMemoryEventBus` (no gate) |
+| `createBillingIntegrationApp()` | `EVENT_BUS`/`EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus` (no gate); further overrides come in through its `overrideProviders` option |
+| `createSuspendedExperienceApp()` | `EVENT_BUS_TRANSPORT`/`OUTBOX_PUBLISHER` → same `RoutingInMemoryEventBus`; `EVENT_BUS` deliberately **not** overridden, so the real `GatedEventBus` decides delivery from the real Billing access answer; `FRONTEND_REVALIDATION_PORT` and `STORAGE_SERVICE` → in-memory doubles |
 
 ### Testing a route's tenant-access annotation (M25, UC-125)
 

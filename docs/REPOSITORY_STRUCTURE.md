@@ -60,7 +60,7 @@ apps/backend/src/
 │   ├── notification/
 │   ├── platform/
 │   └── staff/
-├── eslint/            # local ESLint rule specs (persistence-boundary, restricted-imports-syntax)
+├── eslint/            # local ESLint rule specs (persistence-boundary, restricted-imports-syntax, like-pattern-syntax)
 ├── health/
 ├── shared/
 ├── test/
@@ -87,12 +87,13 @@ apps/backend/src/shared/
 ├── ports/            # IEventBus, IOutboxRepository, ITransactionManager, ITriggerBus … (cross-cutting ports only; each context's repository ports live in its own application/ports/) — no barrel index.ts (ESLint enforced); Billing's `clock.port.ts` (M25-S12) and `tenant-access.port.ts` (M25-S13, the one access contract every context injects)
 ├── application/      # use-cases/log-domain-event.use-case.ts (the shared audit-log consumer, M23-S36) and jobs/ (TenantJobRunner + localTimeWindow, the shared tenant-looping cron runner, M25-S22)
 ├── domain/           # AggregateRoot, DomainEvent, ValueObject base classes — no barrel index.ts
-├── value-objects/    # Email, PhoneNumber, Address, Money, HexColor, Timezone, TimeOfDay, CalendarDate, Slug, CountryCode, SeoTitle, SeoDescription
+├── value-objects/    # Email, PhoneNumber, Address, Money, HexColor, Timezone, TimeOfDay, CalendarDate, Slug, CountryCode, SeoTitle, SeoDescription, TaxId
 │                     # (plus the plain-type files business-hours.vo.ts and tenant-settings-data.ts — interfaces, not VO classes)
 ├── utils/            # deepMerge, startOfDayUTC, endOfDayUTC, todayUTC, todayInTimezone, localDateTimeToUTCIso,
 │                     # utcDateToLocalDate, utcDateToLocalHHMM, getUtcWeekDayName, plus calendar-date.ts (addDaysUTC, addMonthsUTC,
 │                     # localDayBounds*), escapeLikePattern, escapeHtml, redact-email/storage-path-for-logging, text-normalization —
 │                     # `ls apps/backend/src/shared/utils/` is the authoritative list
+├── schemas/          # shared Zod schemas (country-code.schema.ts)
 ├── request/          # RequestContext (request-scoped), RequestInterceptor
 ├── observability/    # app-logger only (BaseAppLogger subclass); OTel/tracing code lives in packages/observability and apps/backend/src/tracing.ts
 ├── http/             # Shared validation-error mappers (address, VO); the RFC 9457 ProblemDetail type lives in packages/types
@@ -166,7 +167,7 @@ apps/web/
 ├── proxy.ts                 # route protection (Next.js 16 proxy, formerly middleware)
 ├── features/
 │   ├── auth/
-│   ├── billing/              # partly built (M25-S29): components/ FeatureGate, LockedFeaturePage, LockedFeatureCard, ManagerSuspendedNotice; the manager billing page and banner are planned (M26)
+│   ├── billing/              # partly built (M25-S29): components/ FeatureGate, LockedFeaturePage, LockedFeatureCard, ManagerSuspendedNotice, StaffSuspendedNotice; the manager billing page and banner are planned (M26)
 │   ├── booking/
 │   ├── customer/
 │   ├── loyalty/
@@ -231,14 +232,14 @@ apps/web/
 apps/backend/src/test/
 ├── infrastructure/   # InMemory doubles: InMemoryEventBus, InMemoryTransactionManager,
 │                     # InMemoryXxxRepository, InMemoryXxxPort, InMemoryStorageService
-├── utils/            # create{Booking,Customer,Loyalty,Notification,Platform}IntegrationApp(),
+├── utils/            # create{Booking,Customer,Loyalty,Notification,Platform,Billing}IntegrationApp(), createSuspendedExperienceApp(),
 │                     # waitFor() (wait-for.ts), date-helpers.ts, address-helpers.ts,
 │                     # actor-headers.ts, fake-config.ts, test-config-module.ts,
 │                     # test-cache-module.ts, business-hours-fixtures.ts,
 │                     # seed-resource-occupancy.ts / occupancy-seed.ts, future-commitment-*
 │                     # fixtures, booking-lock-race-world.ts, chatbot-test-helpers.ts
 ├── builders/         # per-context builder classes (mandatory for entity/aggregate tests):
-│                     # booking, customer, loyalty, notification, platform, staff, and
+│                     # billing, booking, customer, loyalty, notification, platform, staff, and
 │                     # shared/ (inbox-record and outbox-event entity builders)
 ├── factories/        # real-outbox-publisher.factory.ts, request-context.factory.ts
 └── repositories/     # test-only repository helpers
@@ -246,6 +247,6 @@ apps/backend/src/test/
 
 Also at the root of `apps/backend/src/test/`: `test-datasource.ts`, `integration-global-setup.ts`, `integration-global-teardown.ts` and `integration-run-guard.ts`.
 
-`apps/bff/src/test/` holds the BFF equivalents: `backend-http.mock.ts`, `component-test.helpers.ts`, `execution-context.factory.ts` and `builders/` (`current-user-payload`, `hotsite-service`).
+`apps/bff/src/test/` holds the BFF equivalents: `backend-http.mock.ts`, `component-test.helpers.ts`, `execution-context.factory.ts` and `builders/` (`current-user-payload`, `hotsite-service`, `billing-identity`, `billing-plan`, `billing-summary`).
 
 `integration-global-setup.ts` — explicit import lists for all migrations and TypeORM entities. Every new migration + entity must be registered here in the same commit.
