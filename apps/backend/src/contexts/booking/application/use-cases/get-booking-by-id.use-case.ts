@@ -27,7 +27,7 @@ import {
 } from '../ports/service-intake-schema-repository.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
 import {
-  loadCancellationWindowServices,
+  loadCancellationWindowOverrides,
   resolveEffectiveCancellationWindowHours,
 } from './booking-cancellation-window.helpers';
 import {
@@ -192,12 +192,12 @@ export class GetBookingByIdUseCase {
     booking: Booking,
     input: GetBookingByIdUseCaseInput,
   ): Promise<number> {
-    const services = await loadCancellationWindowServices(this.serviceRepo, input.tenantId, [
+    const overrides = await loadCancellationWindowOverrides(this.serviceRepo, input.tenantId, [
       booking,
     ]);
     return resolveEffectiveCancellationWindowHours(
       booking,
-      services,
+      overrides,
       input.tenantCancellationWindowHours,
     );
   }

@@ -85,6 +85,38 @@ describe('TypeOrmServiceRepository (integration)', () => {
     );
   });
 
+  it('findCancellationWindowOverrides returns each override (null when inheriting) and nothing for another tenant or an unknown id (isolation)', async () => {
+    const tenantId = '00000000-0000-0000-0000-000000000056';
+    const overridden = new ServiceBuilder()
+      .withTenantId(tenantId)
+      .withBookingPolicy({ cancellationWindowHoursOverride: 2 })
+      .build();
+    const zero = new ServiceBuilder()
+      .withTenantId(tenantId)
+      .withBookingPolicy({ cancellationWindowHoursOverride: 0 })
+      .build();
+    const inheriting = new ServiceBuilder().withTenantId(tenantId).build();
+    await repo.save(overridden);
+    await repo.save(zero);
+    await repo.save(inheriting);
+    const ids = [overridden.id, zero.id, inheriting.id, '00000000-0000-4000-8000-0000000000fe'];
+
+    const own = await repo.findCancellationWindowOverrides(ids, tenantId);
+    const other = await repo.findCancellationWindowOverrides(
+      ids,
+      '00000000-0000-0000-0000-000000000099',
+    );
+
+    expect(own).toEqual(
+      new Map([
+        [overridden.id, 2],
+        [zero.id, 0],
+        [inheriting.id, null],
+      ]),
+    );
+    expect(other.size).toBe(0);
+  });
+
   it('search treats a typed _ as literal text, scoped to the tenant (TD54-S4)', async () => {
     const tenantId = '00000000-0000-0000-0000-0000000054b1';
     const otherTenantId = '00000000-0000-0000-0000-0000000054b2';

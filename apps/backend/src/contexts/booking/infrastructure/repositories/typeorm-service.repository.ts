@@ -59,6 +59,18 @@ export class TypeOrmServiceRepository implements IServiceRepository {
     return this.repo.exists({ where: { id, tenantId } });
   }
 
+  async findCancellationWindowOverrides(
+    ids: string[],
+    tenantId: string,
+  ): Promise<Map<string, number | null>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.repo.find({
+      where: { id: In(ids), tenantId },
+      select: { id: true, cancellationWindowHoursOverride: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.cancellationWindowHoursOverride]));
+  }
+
   async findByIdForUpdate(id: string, tenantId: string): Promise<Service | null> {
     const manager = getActiveEntityManager();
     if (!manager) {

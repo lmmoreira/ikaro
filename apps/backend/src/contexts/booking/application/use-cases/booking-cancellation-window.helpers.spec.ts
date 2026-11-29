@@ -4,7 +4,7 @@ import { InMemoryServiceRepository } from '../../../../test/repositories/booking
 import { BookingStatus } from '../../domain/booking.aggregate';
 import { Service } from '../../domain/service.aggregate';
 import {
-  loadCancellationWindowServices,
+  loadCancellationWindowOverrides,
   resolveEffectiveCancellationWindowHours,
 } from './booking-cancellation-window.helpers';
 
@@ -27,59 +27,43 @@ function bookingOf(services: Service[], status = BookingStatus.APPROVED) {
     .build();
 }
 
-function mapOf(...services: Service[]): Map<string, Service> {
-  return new Map(services.map((s) => [s.id, s]));
+function overridesOf(...services: Service[]): Map<string, number | null> {
+  return new Map(services.map((s) => [s.id, s.bookingPolicy.cancellationWindowHoursOverride]));
 }
 
 describe('resolveEffectiveCancellationWindowHours', () => {
-  it('uses the service override when set', () => {
-    const s = service(2);
-
-    expect(resolveEffectiveCancellationWindowHours(bookingOf([s]), mapOf(s), TENANT_DEFAULT)).toBe(
-      2,
-    );
-  });
-
-  it('inherits the tenant default when the override is null', () => {
-    const s = service(null);
-
-    expect(resolveEffectiveCancellationWindowHours(bookingOf([s]), mapOf(s), TENANT_DEFAULT)).toBe(
+  it.each<[string, Array<number | null>, number]>([
+    ['uses the service override when set', [2], 2],
+    ['inherits the tenant default when the override is null', [null], TENANT_DEFAULT],
+    ['keeps an override of 0 (not treated as unset)', [0], 0],
+    ['takes the larger override across a multi-service booking', [12, 72], 72],
+    [
+      'counts an inheriting line at the tenant default (unlike the reschedule rule)',
+      [2, null],
       TENANT_DEFAULT,
-    );
-  });
-
-  it('keeps an override of 0 (not treated as unset)', () => {
-    const s = service(0);
-
-    expect(resolveEffectiveCancellationWindowHours(bookingOf([s]), mapOf(s), TENANT_DEFAULT)).toBe(
-      0,
-    );
-  });
-
-  it('takes the larger override across a multi-service booking', () => {
-    const a = service(12);
-    const b = service(72);
+    ],
+  ])('%s', (_name, overrides, expected) => {
+    const services = overrides.map((o) => service(o));
 
     expect(
-      resolveEffectiveCancellationWindowHours(bookingOf([a, b]), mapOf(a, b), TENANT_DEFAULT),
-    ).toBe(72);
-  });
-
-  it('counts an inheriting line at the tenant default (unlike the reschedule rule)', () => {
-    const a = service(2);
-    const b = service(null);
-
-    expect(
-      resolveEffectiveCancellationWindowHours(bookingOf([a, b]), mapOf(a, b), TENANT_DEFAULT),
-    ).toBe(TENANT_DEFAULT);
+      resolveEffectiveCancellationWindowHours(
+        bookingOf(services),
+        overridesOf(...services),
+        TENANT_DEFAULT,
+      ),
+    ).toBe(expected);
   });
 
   it('counts a line whose service is not in the map at the tenant default', () => {
-    const a = service(2);
+    const known = service(2);
     const missing = service(720);
 
     expect(
-      resolveEffectiveCancellationWindowHours(bookingOf([a, missing]), mapOf(a), TENANT_DEFAULT),
+      resolveEffectiveCancellationWindowHours(
+        bookingOf([known, missing]),
+        overridesOf(known),
+        TENANT_DEFAULT,
+      ),
     ).toBe(TENANT_DEFAULT);
   });
 
@@ -92,43 +76,43 @@ describe('resolveEffectiveCancellationWindowHours', () => {
   });
 });
 
-describe('loadCancellationWindowServices', () => {
-  it('reads the services of APPROVED bookings only, with one findByIds call', async () => {
+describe('loadCancellationWindowOverrides', () => {
+  it('reads the overrides of APPROVED bookings only, with one narrow call', async () => {
     const repo = new InMemoryServiceRepository();
     const approvedService = service(2);
     const pendingService = service(5);
     await repo.save(approvedService);
     await repo.save(pendingService);
-    const findByIds = jest.spyOn(repo, 'findByIds');
+    const findOverrides = jest.spyOn(repo, 'findCancellationWindowOverrides');
 
-    const result = await loadCancellationWindowServices(repo, TENANT_A, [
+    const result = await loadCancellationWindowOverrides(repo, TENANT_A, [
       bookingOf([approvedService]),
       bookingOf([pendingService], BookingStatus.PENDING),
     ]);
 
-    expect(findByIds).toHaveBeenCalledTimes(1);
-    expect(findByIds).toHaveBeenCalledWith([approvedService.id], TENANT_A);
-    expect([...result.keys()]).toEqual([approvedService.id]);
+    expect(findOverrides).toHaveBeenCalledTimes(1);
+    expect(findOverrides).toHaveBeenCalledWith([approvedService.id], TENANT_A);
+    expect(result).toEqual(new Map([[approvedService.id, 2]]));
   });
 
   it('does not query at all when no booking is APPROVED', async () => {
     const repo = new InMemoryServiceRepository();
-    const findByIds = jest.spyOn(repo, 'findByIds');
+    const findOverrides = jest.spyOn(repo, 'findCancellationWindowOverrides');
 
-    const result = await loadCancellationWindowServices(repo, TENANT_A, [
+    const result = await loadCancellationWindowOverrides(repo, TENANT_A, [
       bookingOf([service(2)], BookingStatus.PENDING),
     ]);
 
-    expect(findByIds).not.toHaveBeenCalled();
+    expect(findOverrides).not.toHaveBeenCalled();
     expect(result.size).toBe(0);
   });
 
-  it("does not return another tenant's service", async () => {
+  it("does not return another tenant's override", async () => {
     const repo = new InMemoryServiceRepository();
     const foreign = service(720, TENANT_B);
     await repo.save(foreign);
 
-    const result = await loadCancellationWindowServices(repo, TENANT_A, [bookingOf([foreign])]);
+    const result = await loadCancellationWindowOverrides(repo, TENANT_A, [bookingOf([foreign])]);
 
     expect(result.size).toBe(0);
   });

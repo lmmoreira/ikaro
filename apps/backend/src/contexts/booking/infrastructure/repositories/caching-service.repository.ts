@@ -91,6 +91,15 @@ export class CachingServiceRepository implements IServiceRepository {
     return this.repo.existsById(id, tenantId);
   }
 
+  // Pass-through — one narrow indexed read of a value a manager can change at any time, so it
+  // always reflects the current service policy (the cancel check must never use a stale window).
+  async findCancellationWindowOverrides(
+    ids: string[],
+    tenantId: string,
+  ): Promise<Map<string, number | null>> {
+    return this.repo.findCancellationWindowOverrides(ids, tenantId);
+  }
+
   // Pass-through, same as findById()/findByIds() above — a real row lock must always bypass
   // this decorator's cache entirely (docs/ENGINEERING_RULES_BACKEND.md's race-condition primitive 2).
   async findByIdForUpdate(id: string, tenantId: string): Promise<Service | null> {

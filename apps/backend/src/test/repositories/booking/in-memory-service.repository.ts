@@ -54,6 +54,14 @@ export class InMemoryServiceRepository implements IServiceRepository {
       .filter((s): s is Service => s?.tenantId === tenantId);
   }
 
+  async findCancellationWindowOverrides(
+    ids: string[],
+    tenantId: string,
+  ): Promise<Map<string, number | null>> {
+    const services = await this.findByIds(ids, tenantId);
+    return new Map(services.map((s) => [s.id, s.bookingPolicy.cancellationWindowHoursOverride]));
+  }
+
   async findAllByTenant(tenantId: string, filters: ServiceFilters = {}): Promise<Service[]> {
     if (filters.ids && filters.ids.length === 0) return [];
     let all = Array.from(this.store.values()).filter((s) => s.tenantId === tenantId);

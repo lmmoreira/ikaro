@@ -10,7 +10,7 @@ import {
 } from '../ports/future-commitment-exception-repository.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
 import {
-  loadCancellationWindowServices,
+  loadCancellationWindowOverrides,
   resolveEffectiveCancellationWindowHours,
 } from './booking-cancellation-window.helpers';
 import { ListBookingsDto } from '../dtos/list-bookings.dto';
@@ -83,16 +83,7 @@ export class ListBookingsUseCase {
   async execute(input: ListBookingsUseCaseInput): Promise<ListBookingsUseCaseResult> {
     const { tenantId, customerId, tenantCancellationWindowHours } = input;
 
-    const { items, total, resourceAssignmentsByBookingId } =
-      await this.bookingRepo.findAllByTenantPaginated(tenantId, {
-        status: input.status,
-        customerId,
-        recurringScheduleId: input.recurringScheduleId,
-        scheduledAfter: toInstantBound(input.from, input.timezone, localDateStartUTC),
-        scheduledBefore: toInstantBound(input.to, input.timezone, localDateEndUTC),
-        limit: input.limit,
-        offset: input.offset,
-      });
+    const { items, total, resourceAssignmentsByBookingId } = await this.findPage(input);
 
     // One lookup for the whole page (an empty page makes none). A customer's own list never carries
     // the marker, so it is not queried at all.
@@ -104,14 +95,22 @@ export class ListBookingsUseCase {
           )
         : new Set();
 
-    // One lookup for the whole page, for the APPROVED rows only (the only ones with a window).
-    const windowServices = await loadCancellationWindowServices(this.serviceRepo, tenantId, items);
+    // One narrow lookup for the whole page, for the APPROVED rows only (the only ones with a window).
+    const windowOverrides = await loadCancellationWindowOverrides(
+      this.serviceRepo,
+      tenantId,
+      items,
+    );
 
     return {
       items: items.map((b) =>
         this.toListItem(
           b,
-          resolveEffectiveCancellationWindowHours(b, windowServices, tenantCancellationWindowHours),
+          resolveEffectiveCancellationWindowHours(
+            b,
+            windowOverrides,
+            tenantCancellationWindowHours,
+          ),
           resourceAssignmentsByBookingId.get(b.id) ?? [],
           openExceptionIds.has(b.id),
         ),
@@ -123,6 +122,18 @@ export class ListBookingsUseCase {
         hasMore: input.offset + input.limit < total,
       },
     };
+  }
+
+  private findPage(input: ListBookingsUseCaseInput) {
+    return this.bookingRepo.findAllByTenantPaginated(input.tenantId, {
+      status: input.status,
+      customerId: input.customerId,
+      recurringScheduleId: input.recurringScheduleId,
+      scheduledAfter: toInstantBound(input.from, input.timezone, localDateStartUTC),
+      scheduledBefore: toInstantBound(input.to, input.timezone, localDateEndUTC),
+      limit: input.limit,
+      offset: input.offset,
+    });
   }
 
   private toListItem(

@@ -401,7 +401,7 @@ describe('GetBookingByIdUseCase', () => {
           .withStatus(BookingStatus.PENDING)
           .build();
         await repo.save(booking);
-        const findByIds = jest.spyOn(serviceRepo, 'findByIds');
+        const findOverrides = jest.spyOn(serviceRepo, 'findCancellationWindowOverrides');
 
         await useCase.execute({
           bookingId: booking.id,
@@ -409,7 +409,7 @@ describe('GetBookingByIdUseCase', () => {
           tenantCancellationWindowHours: 48,
         });
 
-        expect(findByIds).not.toHaveBeenCalled();
+        expect(findOverrides).not.toHaveBeenCalled();
       });
     });
 

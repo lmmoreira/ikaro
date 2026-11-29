@@ -21,7 +21,7 @@ import {
 import { ITenantLockPort, TENANT_LOCK_PORT } from '../ports/tenant-lock.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
 import {
-  loadCancellationWindowServices,
+  loadCancellationWindowOverrides,
   resolveEffectiveCancellationWindowHours,
 } from './booking-cancellation-window.helpers';
 import {
@@ -74,10 +74,12 @@ export class CancelBookingAsCustomerUseCase {
     if (booking.customerId !== customerId) throw new BookingForbiddenError();
 
     if (booking.status === BookingStatus.APPROVED) {
-      const services = await loadCancellationWindowServices(this.serviceRepo, tenantId, [booking]);
+      const overrides = await loadCancellationWindowOverrides(this.serviceRepo, tenantId, [
+        booking,
+      ]);
       const windowHours = resolveEffectiveCancellationWindowHours(
         booking,
-        services,
+        overrides,
         input.tenantCancellationWindowHours,
       );
       if (!booking.isEligibleForCancellation(windowHours)) {

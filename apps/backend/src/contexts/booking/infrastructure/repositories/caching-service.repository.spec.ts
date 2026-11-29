@@ -166,6 +166,21 @@ describe('CachingServiceRepository', () => {
     expect(cache.has(`booking:service:v5:tenant-8:ACTIVE`)).toBe(false);
   });
 
+  it('findCancellationWindowOverrides always delegates straight through, so a policy edit is seen at once', async () => {
+    const service = new ServiceBuilder()
+      .withTenantId('tenant-8b')
+      .withBookingPolicy({ cancellationWindowHoursOverride: 2 })
+      .build();
+    await inner.save(service);
+
+    await expect(repo.findCancellationWindowOverrides([service.id], 'tenant-8b')).resolves.toEqual(
+      new Map([[service.id, 2]]),
+    );
+    await expect(
+      repo.findCancellationWindowOverrides([service.id], 'another-tenant'),
+    ).resolves.toEqual(new Map());
+  });
+
   it('never returns another tenant’s cached services (cross-tenant isolation)', async () => {
     const tenant1Service = new ServiceBuilder()
       .withTenantId('tenant-9a')

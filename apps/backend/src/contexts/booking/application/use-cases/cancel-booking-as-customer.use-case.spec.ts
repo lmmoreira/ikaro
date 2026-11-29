@@ -238,73 +238,57 @@ describe('CancelBookingAsCustomerUseCase', () => {
   }
 
   describe('per-service cancellation window override (TD66-S0)', () => {
-    it('refuses inside a service override that is longer than the tenant window', async () => {
-      const booking = await seedBooking([72], 60); // tenant 48h allows it, override 72h does not
+    // tenant window is 48h (ctx); `hoursAhead` is how far away the appointment is
+    it.each<[string, Array<number | null>, number]>([
+      ['inside a service override longer than the tenant window', [72], 60],
+      ['inside a shorter service override', [2], 1],
+      ['inside the tenant window when the service has no override', [null], 10],
+      [
+        'inside the largest effective window of a multi-service booking ([2h, inheriting 48h])',
+        [2, null],
+        10,
+      ],
+    ])('refuses %s', async (_name, overrides, hoursAhead) => {
+      const booking = await seedBooking(overrides, hoursAhead);
 
       await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
         CancellationWindowExpiredError,
       );
     });
 
-    it('allows outside a service override that is longer than the tenant window', async () => {
-      const booking = await seedBooking([72], 80);
-
-      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
-
-      expect(result.status).toBe(BookingStatus.CANCELLED);
-    });
-
-    it('allows inside the tenant window when the service override is shorter', async () => {
-      const booking = await seedBooking([2], 10); // tenant 48h would refuse, override 2h allows
-
-      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
-
-      expect(result.status).toBe(BookingStatus.CANCELLED);
-    });
-
-    it('refuses inside a shorter service override', async () => {
-      const booking = await seedBooking([2], 1);
-
-      await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
-        CancellationWindowExpiredError,
-      );
-    });
-
-    it('keeps using the tenant window when the service has no override', async () => {
-      const booking = await seedBooking([null], 10);
-
-      await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
-        CancellationWindowExpiredError,
-      );
-    });
-
-    it('treats an override of 0 as cancellable until the start, not as disabled', async () => {
-      const booking = await seedBooking([0], 1);
-
-      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
-
-      expect(result.status).toBe(BookingStatus.CANCELLED);
-    });
-
-    it('holds a multi-service booking to its largest effective window', async () => {
-      // [2h override, inheriting 48h]: 10h ahead is inside the inheriting line's 48h window
-      const booking = await seedBooking([2, null], 10);
-
-      await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
-        CancellationWindowExpiredError,
-      );
-    });
-
-    it('never time-restricts a PENDING booking, whatever the override', async () => {
-      const booking = await seedBooking([720], 1, BookingStatus.PENDING);
-
-      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
-
-      expect(result.status).toBe(BookingStatus.CANCELLED);
-    });
-
-    it('never time-restricts an INFO_REQUESTED booking, whatever the override', async () => {
-      const booking = await seedBooking([720], 1, BookingStatus.INFO_REQUESTED);
+    it.each<[string, Array<number | null>, number, BookingStatus]>([
+      [
+        'outside a service override longer than the tenant window',
+        [72],
+        80,
+        BookingStatus.APPROVED,
+      ],
+      [
+        'inside the tenant window when the service override is shorter',
+        [2],
+        10,
+        BookingStatus.APPROVED,
+      ],
+      [
+        'an override of 0 as cancellable until the start, not as disabled',
+        [0],
+        1,
+        BookingStatus.APPROVED,
+      ],
+      [
+        'a PENDING booking whatever the override (never time-restricted)',
+        [720],
+        1,
+        BookingStatus.PENDING,
+      ],
+      [
+        'an INFO_REQUESTED booking whatever the override (never time-restricted)',
+        [720],
+        1,
+        BookingStatus.INFO_REQUESTED,
+      ],
+    ])('allows %s', async (_name, overrides, hoursAhead, status) => {
+      const booking = await seedBooking(overrides, hoursAhead, status);
 
       const result = await useCase.execute({ bookingId: booking.id, ...ctx });
 

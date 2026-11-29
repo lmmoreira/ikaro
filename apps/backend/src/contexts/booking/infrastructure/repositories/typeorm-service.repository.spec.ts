@@ -74,6 +74,33 @@ describe('TypeOrmServiceRepository', () => {
     expect(ormRepo.manager.find).not.toHaveBeenCalled();
   });
 
+  it('findCancellationWindowOverrides selects only the id and the override column, scoped to the tenant', async () => {
+    ormRepo.find.mockResolvedValue([
+      { id: 'svc-1', cancellationWindowHoursOverride: 2 },
+      { id: 'svc-2', cancellationWindowHoursOverride: null },
+    ] as ServiceEntity[]);
+
+    const result = await repo.findCancellationWindowOverrides(['svc-1', 'svc-2'], 'tenant-1');
+
+    expect(result).toEqual(
+      new Map([
+        ['svc-1', 2],
+        ['svc-2', null],
+      ]),
+    );
+    expect(ormRepo.find).toHaveBeenCalledWith({
+      where: { id: In(['svc-1', 'svc-2']), tenantId: 'tenant-1' },
+      select: { id: true, cancellationWindowHoursOverride: true },
+    });
+    expect(ormRepo.manager.find).not.toHaveBeenCalled();
+  });
+
+  it('findCancellationWindowOverrides makes no query for an empty id list', async () => {
+    await expect(repo.findCancellationWindowOverrides([], 'tenant-1')).resolves.toEqual(new Map());
+
+    expect(ormRepo.find).not.toHaveBeenCalled();
+  });
+
   it('existsById is false when the row is missing or belongs to another tenant', async () => {
     ormRepo.exists.mockResolvedValue(false);
 

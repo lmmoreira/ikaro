@@ -55,11 +55,11 @@ describe('ListBookingsUseCase', () => {
     it("returns each APPROVED row's own effective window, from one service lookup", async () => {
       const overridden = await seedApproved(2);
       const inheriting = await seedApproved(null);
-      const findByIds = jest.spyOn(serviceRepo, 'findByIds');
+      const findOverrides = jest.spyOn(serviceRepo, 'findCancellationWindowOverrides');
 
       const result = await useCase.execute({ ...defaultDto, tenantId: TENANT_A });
 
-      expect(findByIds).toHaveBeenCalledTimes(1);
+      expect(findOverrides).toHaveBeenCalledTimes(1);
       expect(result.items.find((i) => i.id === overridden.id)?.cancellableUntil).toBe(
         '2026-08-10T12:00:00.000Z',
       );
@@ -108,11 +108,11 @@ describe('ListBookingsUseCase', () => {
       await repo.save(
         new BookingBuilder().withTenantId(TENANT_A).withStatus(BookingStatus.PENDING).build(),
       );
-      const findByIds = jest.spyOn(serviceRepo, 'findByIds');
+      const findOverrides = jest.spyOn(serviceRepo, 'findCancellationWindowOverrides');
 
       const result = await useCase.execute({ ...defaultDto, tenantId: TENANT_A });
 
-      expect(findByIds).not.toHaveBeenCalled();
+      expect(findOverrides).not.toHaveBeenCalled();
       expect(result.items[0].cancellableUntil).toBeNull();
     });
   });

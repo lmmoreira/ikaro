@@ -1,5 +1,4 @@
 import { Booking, BookingStatus } from '../../domain/booking.aggregate';
-import { Service } from '../../domain/service.aggregate';
 import { IServiceRepository } from '../ports/service-repository.port';
 
 // UC-007 / UC-055 — the notice a customer's own cancellation of an APPROVED booking needs.
@@ -12,31 +11,26 @@ import { IServiceRepository } from '../ports/service-repository.port';
 // inheriting service be cancelled far later than the tenant's own rule allows.
 export function resolveEffectiveCancellationWindowHours(
   booking: Booking,
-  serviceMap: ReadonlyMap<string, Service>,
+  overrides: ReadonlyMap<string, number | null>,
   tenantDefaultHours: number,
 ): number {
-  const windows = booking.lines.map(
-    (line) =>
-      serviceMap.get(line.serviceId)?.bookingPolicy.cancellationWindowHoursOverride ??
-      tenantDefaultHours,
-  );
+  const windows = booking.lines.map((line) => overrides.get(line.serviceId) ?? tenantDefaultHours);
   return windows.length > 0 ? Math.max(...windows) : tenantDefaultHours;
 }
 
 // Only an APPROVED booking has a cancellation window (cancellableUntil is null for every other
 // status and PENDING / INFO_REQUESTED are never time-restricted), so only those bookings' services
-// are read: one findByIds for the whole page, none when no booking needs it.
-export async function loadCancellationWindowServices(
+// are read: one narrow query for the whole page, none when no booking needs it.
+export async function loadCancellationWindowOverrides(
   serviceRepo: IServiceRepository,
   tenantId: string,
   bookings: readonly Booking[],
-): Promise<Map<string, Service>> {
+): Promise<Map<string, number | null>> {
   const serviceIds = new Set<string>();
   for (const booking of bookings) {
     if (booking.status !== BookingStatus.APPROVED) continue;
     for (const line of booking.lines) serviceIds.add(line.serviceId);
   }
   if (serviceIds.size === 0) return new Map();
-  const services = await serviceRepo.findByIds([...serviceIds], tenantId);
-  return new Map(services.map((service) => [service.id, service]));
+  return serviceRepo.findCancellationWindowOverrides([...serviceIds], tenantId);
 }
