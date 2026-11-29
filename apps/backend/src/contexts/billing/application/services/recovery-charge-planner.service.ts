@@ -52,6 +52,24 @@ export class RecoveryChargePlanner {
       subscription.id,
     );
     if (existing !== null) return null;
+    return this.build(subscription, now, cache);
+  }
+
+  /**
+   * The replacement of the open `RECOVERY` charge the caller is cancelling in the same transaction
+   * (a plan saved while suspended, UC-136 A14): the same pricing and factory as `plan`, without the
+   * "one is already open" answer, because the caller saves the old charge `CANCELED` before it
+   * inserts this one (`UQ_billing_charges_open_recovery` is the backstop).
+   */
+  planReplacing(subscription: Subscription, now: Date): Promise<Charge> {
+    return this.build(subscription, now);
+  }
+
+  private async build(
+    subscription: Subscription,
+    now: Date,
+    cache?: RecoveryPriceCache,
+  ): Promise<Charge> {
     const today = CalendarDate.create(utcDateToLocalDate(now, subscription.timezone.value));
     const items = subscription.selection;
     // One transaction connection when the caller is inside one: the reads queue anyway, so they run

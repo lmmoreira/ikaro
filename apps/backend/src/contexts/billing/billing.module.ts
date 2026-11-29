@@ -109,6 +109,11 @@ import { GetBillingSummaryUseCase } from './application/use-cases/get-billing-su
 import { GetPlanCatalogUseCase } from './application/use-cases/get-plan-catalog.use-case';
 import { ListBillingChargesUseCase } from './application/use-cases/list-billing-charges.use-case';
 import { PreviewPlanSelectionUseCase } from './application/use-cases/preview-plan-selection.use-case';
+import { SavePlanUseCase } from './application/use-cases/save-plan.use-case';
+import { ConfirmPlanUseCase } from './application/use-cases/confirm-plan.use-case';
+import { PlanChangeChargePlanner } from './application/services/plan-change-charge-planner.service';
+import { ProviderChargeReissueService } from './application/services/provider-charge-reissue.service';
+import { BookableUntilLockModule } from '../../shared/infrastructure/bookable-until-lock.module';
 import { BILLING_PROVIDER_REGISTRY } from './application/ports/billing-provider.port';
 import {
   BILLING_APP_ENV,
@@ -130,6 +135,8 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ApplicationConfigModule,
     PlatformSettingsModule,
     BookingFeatureRemovalModule,
+    // The exclusive side of B-U1, taken by the plan save when BOOKING leaves the plan (M26-S19b).
+    BookableUntilLockModule,
     SharedCacheModule,
     AuditLogModule,
     // `RequestContext` for the manager's billing controller (M26-S14): the tenant of the caller.
@@ -243,6 +250,12 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ListBillingChargesUseCase,
     GetPlanCatalogUseCase,
     PreviewPlanSelectionUseCase,
+    // The plan save and the trial confirm (M26-S19b): the use cases, the charge re-issue planning
+    // and the provider half it shares with the later cancel and reactivate stories.
+    PlanChangeChargePlanner,
+    ProviderChargeReissueService,
+    SavePlanUseCase,
+    ConfirmPlanUseCase,
     // Paying a charge (M26-S15).
     GetOrRegenerateChargePaymentLinkUseCase,
     RecordPaymentReturnUseCase,
@@ -270,6 +283,8 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ListBillingChargesUseCase,
     GetPlanCatalogUseCase,
     PreviewPlanSelectionUseCase,
+    SavePlanUseCase,
+    ConfirmPlanUseCase,
     GetOrRegenerateChargePaymentLinkUseCase,
     RecordPaymentReturnUseCase,
     GetBillingIdentityUseCase,

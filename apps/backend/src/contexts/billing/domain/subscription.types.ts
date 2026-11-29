@@ -84,6 +84,20 @@ export interface SelectionPreview {
   readonly effectiveFrom: CalendarDate | null;
 }
 
+/** What `Subscription.recordPlanChanged` needs to raise `PlanChanged` (M26-S19b). */
+export interface PlanChangedRecord {
+  /** What `applySelectionFrom` returned: the plan going forward, before and after. */
+  readonly delta: {
+    readonly added: readonly SelectionEntry[];
+    readonly removed: readonly SelectionEntry[];
+  };
+  /** `null` for a selection saved while suspended for payment: it takes effect at the reactivation payment. */
+  readonly effectiveFrom: Date | null;
+  readonly newTotalMinor: number;
+  readonly recipientEmail: string | null;
+  readonly correlationId: string;
+}
+
 /** What a refunded or charged-back charge says about the period it paid for (`Subscription.reversePayment`). */
 export interface ReversedChargeFacts {
   readonly kind: 'PERIOD' | 'RECOVERY';

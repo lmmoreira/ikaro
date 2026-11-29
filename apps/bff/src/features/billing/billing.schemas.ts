@@ -208,6 +208,27 @@ export const BackendBillingPlanPreviewSchema = z.object({
   deferredBecauseNextInvoicePaid: z.boolean(),
 });
 
+// The plan save and the trial confirm (M26-S19b, UC-136). The request body of the save is the same
+// `PlanPreviewSchema` of `@ikaro/validation` the preview uses, imported by the controller.
+export const BackendBillingPlanSaveSchema = z.object({
+  planConfirmedAt: z.string().nullable(),
+  effectiveFrom: DATE.nullable(),
+  deferredBecauseNextInvoicePaid: z.boolean(),
+  newTotalMinor: MINOR,
+  openCharge: z
+    .object({
+      id: z.uuid(),
+      amountMinor: MINOR,
+      status: CHARGE_STATUS,
+      hasPaymentLink: z.boolean(),
+    })
+    .nullable(),
+});
+
+export const BackendBillingPlanConfirmSchema = z.object({
+  planConfirmedAt: z.string(),
+});
+
 // ── Billing identity (M26-S16, UC-118) ────────────────────────────────────────────────────────
 // The backend's identity read and save answer, parsed at the boundary. The request body is the
 // shared `BillingIdentityUpdateSchema` of `@ikaro/validation`, imported by the controller, so the

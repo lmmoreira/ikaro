@@ -1,5 +1,5 @@
 import { CalendarDate } from '../../../shared/value-objects/calendar-date.vo';
-import { SubscriptionBuilder } from '../../../test/builders/billing';
+import { ChargeBuilder, SubscriptionBuilder } from '../../../test/builders/billing';
 import { chargePriceKey } from './charge-price-key';
 import { ChargeInvariantError } from './errors/billing-domain.error';
 import { PeriodChargeFactory } from './period-charge.factory';
@@ -73,5 +73,42 @@ describe('PeriodChargeFactory', () => {
     expect(() => build([{ featureKey: 'CHATBOT', tier: 'STANDARD' }])).toThrow(
       ChargeInvariantError,
     );
+  });
+
+  describe('rebuild (the replacement of an unpaid invoice a plan save cancelled)', () => {
+    const replacing = () => build([{ featureKey: 'HOTSITE', tier: 'STANDARD' }]);
+
+    it('keeps the old charge’s service period and due date and takes the new lines', () => {
+      const old = replacing();
+      const charge = PeriodChargeFactory.rebuild({
+        subscription: new SubscriptionBuilder().withCountryCode('BR').withCurrency('BRL').build(),
+        items: [
+          { featureKey: 'HOTSITE', tier: 'STANDARD' },
+          { featureKey: 'CHATBOT', tier: 'PLUS' },
+        ],
+        prices,
+        replacing: old,
+      });
+
+      expect(charge.id).not.toBe(old.id);
+      expect(charge.status).toBe('PENDING');
+      expect(charge.periodStart?.value).toBe('2026-04-15');
+      expect(charge.periodEnd?.value).toBe('2026-05-14');
+      expect(charge.dueDate.value).toBe(old.dueDate.value);
+      expect(charge.amount.amountMinor).toBe(12800);
+    });
+
+    it('refuses a charge that is not a PERIOD charge', () => {
+      const recovery = new ChargeBuilder().asRecovery().build();
+
+      expect(() =>
+        PeriodChargeFactory.rebuild({
+          subscription: new SubscriptionBuilder().build(),
+          items: [{ featureKey: 'HOTSITE', tier: 'STANDARD' }],
+          prices,
+          replacing: recovery,
+        }),
+      ).toThrow(ChargeInvariantError);
+    });
   });
 });

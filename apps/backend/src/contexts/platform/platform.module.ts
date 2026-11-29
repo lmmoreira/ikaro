@@ -114,6 +114,7 @@ import { TypeOrmLeadFormSubmissionRepository } from './infrastructure/repositori
 import { TypeOrmTenantRepository } from './infrastructure/repositories/typeorm-tenant.repository';
 import { PlatformAuditLogHandler } from './infrastructure/events/platform-audit-log.handler';
 import { SubscriptionReactivatedHotsiteRevalidationHandler } from './infrastructure/events/subscription-reactivated-hotsite-revalidation.handler';
+import { PlanChangedHotsiteRevalidationHandler } from './infrastructure/events/plan-changed-hotsite-revalidation.handler';
 import { SubscriptionSuspendedHotsiteRevalidationHandler } from './infrastructure/events/subscription-suspended-hotsite-revalidation.handler';
 import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.module';
 
@@ -204,6 +205,7 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
     RevalidateTenantHotsiteUseCase,
     SubscriptionSuspendedHotsiteRevalidationHandler,
     SubscriptionReactivatedHotsiteRevalidationHandler,
+    PlanChangedHotsiteRevalidationHandler,
     CreateLeadFormSubmissionUseCase,
     GetChatbotCapStatusUseCase,
     GetChatbotStatusUseCase,
