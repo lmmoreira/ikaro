@@ -1706,7 +1706,7 @@ Once a BOOKING removal is saved, the bookable window must stop at its **effectiv
 
 ---
 
-### M26-S19b — Plan save and trial confirm: use cases, routes, BFF and hotsite revalidation (UC-136, UC-130)
+### M26-S19b — Plan save and trial confirm: use cases, routes, BFF and hotsite revalidation (UC-136, UC-130) ✅ Done
 
 **Agent:** `backend-ts + bff-ts + devops`
 **Complexity:** L
