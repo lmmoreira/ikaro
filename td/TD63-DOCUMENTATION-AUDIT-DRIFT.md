@@ -7,7 +7,7 @@
 - **Context**: Booking, Billing, authentication, notifications, API, operations and journeys
 - **Created**: 2026-11-28
 - **Discovered**: General documentation audit, initially against `ce729ffc8`; the checkout advanced to `26db0aef7` during the audit.
-- **State**: Open — one story, discovery decisions locked 2026-11-29 (see "Locked discovery decisions"); awaiting READY/implementation. Findings re-verified read-only at `397b7e458` on 2026-11-29 (see "Verification at 397b7e458"); the three product decisions are now locked (see above).
+- **State**: ✅ Done — implemented and merged via PR #859 (2026-11-29); follow-ups TD65 and TD66 track the two code gaps. Discovery decisions were locked 2026-11-29 (see "Locked discovery decisions"). Findings re-verified read-only at `397b7e458` on 2026-11-29 (see "Verification at 397b7e458"); the three product decisions are now locked (see above).
 - **Related**: `docs/STORY_SCHEMA.md`, `docs/USE_CASES.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/API_CONTRACTS.md`; `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` tracks related cancellation-boundary test coverage, but does not resolve the cutoff decision.
 
 ## Problem
@@ -18,7 +18,7 @@ Documentation disagrees with current implementation and, in some cases, with oth
 
 The user requested one documentation-remediation story. Recheck each item against the then-current code, tests, documented decisions and milestone status before editing. Update all affected canonical descriptions together. Preserve useful rationale and historical context. Where a product rule conflicts with implementation, establish the intended rule in story discovery and record the decision before changing the description. If the decision requires an implementation change, identify and track that work separately rather than silently describing the existing implementation as the intended behavior. Do not assume that all present code is authoritative for product behavior.
 
-### TD63-S0 — Resolve the general documentation audit findings
+### TD63-S0 — Resolve the general documentation audit findings ✅ Done
 
 **Agent:** fullstack-ts
 **Complexity:** L
