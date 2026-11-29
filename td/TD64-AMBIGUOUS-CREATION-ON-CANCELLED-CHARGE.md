@@ -4,11 +4,11 @@
 
 - **Type**: Technical Debt / Billing correctness
 - **Priority**: Low (needs process death inside one provider call during a cancel race; the consequence is a stray payable invoice, never lost money)
-- **Context**: Billing (`ProviderChargeCreationService`, the creation retry selector, `IChargeRepository`)
+- **Context**: Billing (`ProviderChargeCreationService`, `BillingProviderPort`, the cancel-retry family of jobs, `IChargeRepository`)
 - **Created**: 2026-11-29
 - **Discovered**: M26-S19b PR #857 review, round 3 (the `hasUnresolvedProviderCancel` in-flight clause)
-- **State**: Open — one story, awaiting story discovery
-- **Related**: M26-S05 (the creation claim and lease), M26-S06 (`ProviderChargeCancellationService`), M26-S07 (reconcile and the cancel retry); M26-S19b added `hasUnresolvedProviderCancel`, which makes a replacement wait only inside the 10-minute creation lease
+- **State**: Discovered 2026-11-29 (design decided, see Chosen approach); one story, ready for `/implement-story`
+- **Related**: M26-S05 (the creation claim and lease), M26-S06 (`ProviderChargeCancellationService`), M26-S07 (reconcile and the cancel retry); M26-S19b added `hasUnresolvedProviderCancel`, which makes a replacement wait only inside the 10-minute creation lease; M26-S37 (the real Asaas adapter implements the lookup this TD adds to the port)
 
 ## Problem
 
@@ -20,47 +20,61 @@ When a charge is cancelled (a plan save, a manager cancel or the operator's exem
 
 The window is narrow (process death inside one provider call, at the same moment as a cancel) and the consequence is a stray invoice rather than lost money, which is why the priority is Low. It exists for every cancel path, not only the plan save.
 
-## Chosen approach (decided in this session, 2026-11-29)
+## Chosen approach (decided at story discovery, 2026-11-29)
 
-The creation step is **contractually** idempotent on our charge id: `createCharge` called again with the same `externalReference` must return the charge it already created (`billing-provider.port.ts:41–46`). The fake provider honours it today. **The real Asaas adapter is still planned (M26-S37, `docs/ASAAS_PROVIDER.md:6`)**: the sandbox showed that a repeated `POST /v3/payments` with the same `Idempotency-Key` answers `409` with an empty body (`docs/ASAAS_PROVIDER.md:83`), so the adapter has to send the key and look the charge up on the 409, but **how long production remembers a key is unmeasured** (`docs/ASAAS_PROVIDER.md` G15, `:161`), and `externalReference` alone is a label, not a key (two charges can share it). `storeReady` already cancels what it stored for a cancelled charge, and only the entry gates exclude the ambiguous case. So the intended fix lets the retry resolve an **ambiguous** cancelled charge (`CANCELED`, no provider id, a creation attempt recorded, lease expired): it re-runs the creation, which returns the existing provider charge or creates one, and `storeReady` then flags and cancels it. **This only holds while the provider still remembers the key.** A retry after the retention window could create a second invoice (which `storeReady` would then cancel, so nothing stays payable, but the original orphan would remain), so discovery must settle, as a prerequisite and not an assumption: (a) the measured retention window (G15) and an upper time bound for the retry inside it, and (b) what resolves an ambiguous charge older than that bound (a lookup of the provider's charges by reference, which would be a new port method, or an operator step). Rejected: blocking the replacement forever (the manager would have no invoice for a case nothing resolves).
+**Resolve the ambiguity by looking the charge up at the provider; never re-run the creation.** `BillingProviderPort` gains `findChargeByReference(externalReference)`, which lists the provider's charges whose `externalReference` equals our charge id (Asaas: `GET /v3/payments?externalReference=…`, observed in the sandbox, `docs/ASAAS_PROVIDER.md` A23). A new resolver service handles each **ambiguous** charge: `CANCELED`, `provider_charge_id` null, `provider_creation_status = 'PENDING'`, a recorded creation attempt older than the lease.
+
+- **Found:** the first non-paid match is stored through the existing `markCreationReady` (legal on a cancelled charge), `provider_cancel_pending` is set, and the existing cancel path cancels it. **More than one match** (`externalReference` is a label, not a key, A23): every non-paid match is cancelled and a `warn` is logged, because nothing may stay payable. A match the provider reports as paid is a real payment: it is never cancelled and the webhook settles it.
+- **Not found:** the lookup is not trusted at once (whether Asaas's list is read-after-write consistent is not found in the docs). Only when the attempt is older than the lease plus 5 minutes is the charge marked resolved with the new aggregate method `markCreationAbandoned()`, legal only on a `CANCELED` charge, which sets `provider_creation_status = 'FAILED'`. `FAILED` is already in the table's CHECK and was unreachable until now; every selector filters on `'PENDING'`, so a resolved charge leaves the selection. A younger attempt stays selected and is looked up again.
+- **The replacement waits for the resolution.** `hasUnresolvedProviderCancel`'s in-flight clause stops using the lease window alone: an ambiguous cancelled charge keeps the replacement waiting until it is resolved. A wait is capped at 24 hours from the attempt; after that the replacement proceeds and `billing_ambiguous_creation_unresolved` is logged at `error` for an operator (a provider that stays down must not leave the manager with no invoice forever).
+
+Rejected: **re-running `createCharge` inside the provider's `Idempotency-Key` retention window** (the first design of this TD). It depends on a window nobody has measured (`docs/ASAAS_PROVIDER.md` G15), it needs a second mechanism for a charge older than the window (the same lookup this design uses), it widens three entry gates (the retry selector, `execute` and the claim SQL), and it can issue a second invoice that then has to be cancelled. Rejected: blocking the replacement forever (the manager would have no invoice for a case nothing resolves).
 
 ### Story 0 — Resolve an ambiguous creation on a cancelled charge
 
 **Agent:** `backend-ts`
 **Complexity:** M
-**Docs to load:** `docs/LOCK_CATALOG.md` § B-C1 and the charge-issue row, `docs/ENGINEERING_RULES_BACKEND.md` § Billing (partly built) — provider webhooks, the access port, gated subscriptions and trigger jobs and § Transactions, `docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little, `docs/BUSINESS_LOGIC_REFERENCE.md` (the Billing sections on issue and cancel)
-**Dependencies:** M26-S37 (the real Asaas adapter and the measured `Idempotency-Key` retention, `docs/ASAAS_PROVIDER.md` G15); M26-S05, S06, S07 and S19b are merged
-**Pattern:** plain composition. The existing idempotent creation step is reused and its entry gates widened; no named pattern applies.
+**Docs to load:** `docs/LOCK_CATALOG.md` § B-C1 and the charge-issue row, `docs/ENGINEERING_RULES_BACKEND.md` § Billing (partly built) — provider webhooks, the access port, gated subscriptions and trigger jobs and § Transactions, `docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little, `docs/BUSINESS_LOGIC_REFERENCE.md` (the Billing sections on issue and cancel), `docs/ASAAS_PROVIDER.md` A23
+**Dependencies:** M26-S05, S06, S07 and S19b are merged. M26-S37 is not a dependency: this story ships the port method and the fake adapter, S37 implements it for Asaas.
+**Pattern:** ports and adapters. The force it resolves: the resolver must find a provider invoice by our reference whichever provider holds it, so the lookup is a `BillingProviderPort` method with the fake now and the Asaas adapter (S37) as the second implementation, provided through the existing `BILLING_PROVIDER_REGISTRY`. The resolver itself is plain composition.
 **Discovered:** 2026-11-29, M26-S19b PR #857 review round 3.
-**Root cause:** `provider-charge-creation.service.ts:94` (`!charge.open` answers `NOT_PENDING`), the claim SQL's open-charge predicate and `typeorm-charge.job-queries.ts:44` (the open-only selector) exclude a cancelled charge whose creation was in flight.
+**Root cause:** `provider-charge-creation.service.ts:94` (`!charge.open` answers `NOT_PENDING`), the claim SQL's open-charge predicate and `typeorm-charge.job-queries.ts:44` (the open-only selector) leave a cancelled charge whose creation was in flight with no owner.
 
 **Description:**
-A charge cancelled while its provider creation call is in flight, whose process then died, may have a created provider invoice that nothing resolves. The fix widens the three entry points (the retry selector, `ProviderChargeCreationService.execute` and the claim) to include an ambiguous cancelled charge: `CANCELED`, `provider_charge_id` null, `provider_creation_status = 'PENDING'` and a recorded attempt older than the lease and younger than the retention bound that discovery measures (`docs/ASAAS_PROVIDER.md` G15). For such a charge the service re-runs `createCharge` with the same `externalReference`: inside that bound the provider returns the invoice it already holds, or creates one if the first call never reached it, and `storeReady`, which already handles a cancelled charge, stores the id, sets `provider_cancel_pending` and cancels it at the provider. One create-and-cancel pair is wasted when the provider never saw the first call; that is the accepted cost. A charge whose attempt is older than the bound is not retried by this path, because the provider may no longer recognise the key and the retry could leave the original orphan payable; discovery specifies how it is resolved (a lookup of the provider's charges by reference, which would be a new port method, or an operator step) and the story's tests cover it. Once the ambiguity is resolved, `hasUnresolvedProviderCancel`'s in-flight clause (M26-S19b) only has to cover the lease window as it does today. Discovery decides the selector's shape and index (it must be written in the column order of the index that serves it), whether the claim needs its own SQL branch, and whether the in-flight clause should wait until resolved instead of until the lease ends.
+A charge cancelled while its provider creation call is in flight, whose process then died, may have a created provider invoice that nothing resolves. The fix adds a resolver for the ambiguous charge (see Chosen approach): a cross-tenant job selector that pages by keyset, `ProviderChargeCreationService` untouched except for sharing the store-and-flag step, the new port method and the in-flight clause change. The resolver runs in the existing creation-retry job's family (discovery of the implementation names the trigger; no new Pub/Sub topic or subscription if it reuses a registered consumer, otherwise the playbook's Foundation apply applies). The selector is written in the column order of its own standalone partial index (`WHERE status = 'CANCELED' AND provider_charge_id IS NULL AND provider_creation_status = 'PENDING'`, ordered by `provider_creation_last_attempt_at`, `id`), because an index on `(tenant_id, …)` cannot serve a cross-tenant job. A charge the resolver cannot resolve yet (the provider is down, a younger attempt) stays selected, so the page keysets over `(last attempt, id)` and never starves the rows behind it.
 
-**Backend use case steps:** none (a job selector and a service gate).
+**Backend use case steps:** none (a job selector, a resolver service and a port method).
 **Backend HTTP surface:** none.
 **BFF endpoint spec:** none.
-**New migration / i18n keys / env vars / feature flags:** possibly one expand-only index migration for the new selector (then `integration-global-setup.ts` and `docs/DATABASE_SCHEMA.md` in the same change); discovery decides. No i18n keys, env vars or flags.
+**New migration / i18n keys / env vars / feature flags:** one expand-only index migration (the timestamp is the next free one across every context's `migrations/` folder, checked at implementation); `integration-global-setup.ts` and `docs/DATABASE_SCHEMA.md` (the index row, and `provider_creation_status = 'FAILED'` now reachable) in the same change. No i18n keys, env vars or flags. Grace margin (5 minutes) and wait cap (24 hours) are constants in `billing-constants.ts`.
 
 **Files to create/modify:**
-- `apps/backend/src/contexts/billing/application/services/provider-charge-creation.service.ts` (+ spec) (modify)
-- `apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-charge.job-queries.ts`, `typeorm-charge.sql.ts`, `typeorm-charge.repository.ts` (+ specs) (modify)
-- `apps/backend/src/contexts/billing/application/ports/charge-repository.port.ts` and `apps/backend/src/test/repositories/billing/in-memory-charge.repository.ts` (modify, if the selector gains a parameter)
-- `docs/LOCK_CATALOG.md`, `docs/BUSINESS_LOGIC_REFERENCE.md` (modify)
+- `apps/backend/src/contexts/billing/application/ports/billing-provider.port.ts` (modify — `findChargeByReference`), `apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts` (+ spec) (modify), `apps/backend/src/test/contracts/billing-provider.contract.ts` (modify — one case, tagged *sandbox-live* for S37)
+- `apps/backend/src/contexts/billing/domain/charge.aggregate.ts` (+ spec) (modify — `markCreationAbandoned()`), `apps/backend/src/contexts/billing/domain/billing-constants.ts` (modify — the grace margin and the wait cap)
+- `apps/backend/src/contexts/billing/application/services/ambiguous-creation-resolver.service.ts` (+ spec) (new), `provider-charge-creation.service.ts` (+ spec) (modify — the shared store-and-flag step, the wait cap)
+- `apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-charge.job-queries.ts`, `typeorm-charge.sql.ts`, `typeorm-charge.repository.ts` (+ specs) (modify — the selector and the new in-flight clause), `apps/backend/src/contexts/billing/application/ports/charge-repository.port.ts` and `apps/backend/src/test/repositories/billing/in-memory-charge.repository.ts` (modify)
+- one new migration under `apps/backend/src/contexts/billing/infrastructure/migrations/`, `apps/backend/src/test/infrastructure/integration-global-setup.ts` (modify)
+- `docs/LOCK_CATALOG.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md` § Provider port (modify — the method list)
 
 **Acceptance criteria — product:**
 - [ ] A charge cancelled while its provider creation was in flight, whose process died before the provider id was stored, never leaves a payable provider invoice behind.
-- [ ] A replacement invoice never stays payable beside such an orphan.
+- [ ] A replacement invoice never stays payable beside such an orphan, and a replacement is never withheld for more than 24 hours.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] An ambiguous cancelled charge is claimed, created idempotently and cancelled at the provider; the provider charge ends cancelled and the flag cleared.
-  - [ ] **Negative guarantee:** a cancelled charge that has a provider id, a cancelled charge with no recorded attempt, one whose attempt is still inside the lease and one whose attempt is older than the retention bound are left alone by the retry (each its own named test).
-  - [ ] An ambiguous charge older than the retention bound is handled by the resolution discovery specifies (a provider lookup by reference or an operator step), and its test shows no payable invoice stays behind.
+  - [ ] The resolver finds the provider invoice, stores it, flags it and cancels it; the charge ends with the provider id stored and the flag cleared.
+  - [ ] Two matches for one reference: every non-paid match is cancelled and a warning is logged; a match reported as paid is never cancelled.
+  - [ ] Nothing found, attempt older than the lease plus 5 minutes: the charge is marked `FAILED`. Nothing found, younger attempt: left selected.
+  - [ ] A provider failure on the lookup leaves the charge selected for the next run.
+  - [ ] **Negative guarantee:** a cancelled charge that has a provider id, a cancelled charge with no recorded attempt, one whose attempt is still inside the lease, an open charge and a charge already `FAILED` are each left alone by the resolver (each its own named test).
+  - [ ] **Negative guarantee:** `markCreationAbandoned()` throws on a charge that is not `CANCELED`.
+  - [ ] The in-flight clause keeps the replacement waiting while an ambiguous charge is unresolved, and releases it after 24 hours with `billing_ambiguous_creation_unresolved` logged at `error`.
 - Integration:
-  - [ ] Against Postgres, the selector returns the ambiguous charge after the lease and before the retention bound, and neither before nor after, ordered like its index; the fake provider holds a created charge for it and it ends cancelled with the flag cleared; the selector's `EXPLAIN` uses its index.
-  - [ ] A provider that never saw the first call: the retry creates and cancels one charge, and nothing stays payable.
+  - [ ] Against Postgres, the selector returns the ambiguous charge after the lease and neither before it nor once it is `FAILED` or has an id, keyset-paged and ordered like its index; the selector's `EXPLAIN` uses the new index.
+  - [ ] End to end on the fake provider: a created-but-unstored invoice ends cancelled with the flag cleared; a provider that never saw the call ends with the charge `FAILED` and nothing payable.
+  - [ ] A concurrent resolver run and a cancel-retry run on one charge end consistent (its own tenant, mutation-checked, per `docs/LOCK_CATALOG.md`).
 - Tenant isolation: [ ] another tenant's ambiguous charge is never selected or touched by this tenant's run.
+- Contract: [ ] `findChargeByReference` passes the shared contract suite on the fake; the sandbox-live leg is S37's.
 - E2E: none — covered by integration
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
