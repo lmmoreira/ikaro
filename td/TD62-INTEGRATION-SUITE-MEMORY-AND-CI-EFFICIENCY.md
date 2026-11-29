@@ -7,7 +7,7 @@
 - **Context**: `apps/backend` (Jest `integration` project, `src/test/**` helpers and global setup), `.github/workflows/pr-tests.yml`; docs `docs/ENGINEERING_RULES_TESTING.md`, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md`
 - **Created**: 2026-11-28
 - **Discovered**: M26-S16, PR #852, round 1: the `Backend Integration Tests` job died with `FATAL ERROR: Ineffective mark-compacts near heap limit` (exit 134) at the 6144 MB ceiling, about 7 minutes into one Jest worker (169 suites). The fix at the time was a third bump, 6144 to 8192.
-- **Decision status**: Ready for discovery and implementation in the dependency order below; each story still begins with `/story-discovery`.
+- **Decision status**: Stories 0, 1 and 3 are done; Story 2 (sharding) is deferred and reopens only when Story 3's budget warning fires (see Story 2). Any story still begins with `/story-discovery`.
 - **Related**: `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (AUD-044, the first heap-ceiling fix), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit, `docs/CI_TRAPS.md` (the local four-shard workaround), `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` (the Playwright shard and time budget)
 
 ---
@@ -58,7 +58,7 @@ Decided while drafting (the options and the discovery open points are in each st
 1. **Measure before changing anything** (Story 0). The heap has been raised blind three times; the first story produces per-suite heap and time data in CI and the root cause of retention, so no later story is a guess.
 2. **Shard the CI job** (Story 2) because it is the structural memory fix: each shard's worker loads only its share of the suites, so the ceiling stops being a function of the whole suite's size, and wall time falls with it. It is the answer already proven locally in `docs/CI_TRAPS.md`. **Deferred 2026-11-28** after Story 1's numbers (see Story 2).
 3. **Lower the cost of each suite** (Story 1) only where Story 0's numbers show a lever pays, with an adopt-or-drop rule per lever.
-4. **Make regression visible** (Story 3) with a budget in the job output instead of another silent bump. It is now the next story, and its warning is what reopens Story 2.
+4. **Make regression visible** (Story 3) with a budget in the job output instead of another silent bump. It shipped (PR #858): its warning is what reopens Story 2.
 
 ```mermaid
 graph TD
@@ -286,7 +286,7 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 
 ---
 
-### Story 3 — Keep the integration suite from regressing
+### Story 3 — Keep the integration suite from regressing ✅ Done
 
 **Agent:** `devops + backend-ts`
 **Complexity:** S
