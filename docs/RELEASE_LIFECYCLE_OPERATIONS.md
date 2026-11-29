@@ -65,7 +65,7 @@ When a critical bug is found in Production:
 
 - **Secrets and credentials** (DB passwords, API keys) are stored in **GCP Secret Manager** (`infra/terraform/modules/secrets`) and mounted into Cloud Run as `secret_key_ref` env vars through each service's `secret_env_vars` map (`modules/cloudrun-service`, `modules/migrate-job`).
 - **Non-secret runtime config** (URLs, feature flags, ports) is plain Terraform `env_vars` on the same modules, not Secret Manager.
-- **Injection:** Cloud Run resolves the secret references when it creates a revision. **NEVER** store secrets in `.env` files committed to the repo.
+- **Injection:** Cloud Run resolves a `secret_key_ref` when a revision is created, not lazily inside the container (comment in `modules/cloudrun-service/main.tf`); the module references each secret at `version = "latest"` and omits `secret_env_vars` entirely while `bootstrap_mode` is true (the secret containers have no versions yet). Runtime pickup of a newly added secret version is not asserted here; check Cloud Run's documented behavior for `latest` before relying on it. **NEVER** store secrets in `.env` files committed to the repo.
 - **Local:** Use `.env.local` (ignored by git) for local development secrets.
 
 ---

@@ -25,8 +25,8 @@ All endpoints are served by the **BFF** (`apps/bff/`) — the frontend never cal
 
 ### 2. **Tenant Scoping (Mandatory)**
 - **Public/Guest Endpoints:** Must include `X-Tenant-Slug` header (e.g., `autowash-pro`).
-- **Authenticated Endpoints:** Must carry the session JWT — the httpOnly `access_token` cookie (browser path); the BFF's `JwtStrategy` falls back to `Authorization: Bearer <JWT>` only when there is no cookie (direct/internal calls, `apps/bff/src/features/auth/strategies/jwt.strategy.ts`). `X-Tenant-Slug` is optional on these calls; when sent it must match the JWT.
-- **Validation:** The BFF will reject (`403 TENANT_MISMATCH`) any authenticated request whose `X-Tenant-Slug`, when present, does not match the JWT's tenant slug (`TenantGuard`).
+- **Authenticated Endpoints:** Must carry the session JWT — the httpOnly session cookie (browser path; `__Host-access_token` in production, `access_token` outside it, `SESSION_COOKIE_NAME` in `apps/bff/src/features/auth/session-cookie.ts`; `httpOnly`, `Secure` in production, `SameSite=Lax`, `Path=/`, 7-day max age per `JWT_COOKIE_OPTIONS` in `cookie-options.ts`); the BFF's `JwtStrategy` falls back to `Authorization: Bearer <JWT>` only when there is no cookie (direct/internal calls, `apps/bff/src/features/auth/strategies/jwt.strategy.ts`). `X-Tenant-Slug` is optional on these calls; when sent it must match the JWT.
+- **Validation:** The BFF will reject (`403 AUTH_TENANT_MISMATCH`) any authenticated request whose `X-Tenant-Slug`, when present, does not match the JWT's tenant slug (`TenantGuard`).
 
 ### 3. **Transient `503` — retry on `Retry-After`**
 Any endpoint can answer `503` with `Retry-After: 1` (seconds) and a problem body whose `code` is `AUTH_TRANSACTION_CONTENTION`: the backend aborted the request because a lock wait exceeded 2s or Postgres chose it as a deadlock victim (M23-S49). Nothing was written, so the request is safe to repeat; the body carries no SQL, lock key or identifier. The same status and header also leave the BFF when the backend is unreachable (`BFF_UPSTREAM_UNAVAILABLE`). Full contract: `docs/ERROR_CATALOG.md` § HTTP Status Usage and § For Frontend Developers.

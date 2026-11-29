@@ -13,12 +13,13 @@
 #
 # REST Client environment: select "local" in VS Code status bar.
 # Direct {{bffUrl}} calls (port 3002) are the internal path: the BFF answers only requests that carry
-# the web key (WebOnlyGuard, every route except health), read from apps/bff/.env.
+# the web key (WebOnlyGuard, every route except health), read from apps/backend/.env by $dotenv.
 # The OAuth callback (step 2 of the flow) must be completed in a browser —
 # REST Client cannot follow Google's redirect chain.
 
 # The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
-# WEB_INTERNAL_KEY is read from apps/bff/.env.
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
 
 @webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
 
@@ -33,7 +34,7 @@
 # http://localhost:3000/v1/auth/google?tenantSlug=lavacar-beloauto
 #
 # Flow:
-#   → BFF redirects to Google with state=lavacar-beloauto
+#   → BFF redirects to Google with a signed, nonce-bound OAuth state carrying the tenantSlug
 #   → Google authenticates → redirects back to /v1/auth/google/callback
 #   → BFF resolves tenant, finds or creates Customer, issues JWT
 #   → Cookie access_token is set; browser redirects to FRONTEND_URL/{tenantSlug}
@@ -41,35 +42,24 @@
 # First login creates the Customer record automatically (FindOrCreateCustomerUseCase).
 # Subsequent logins return the same Customer (idempotent).
 
-# ── UC-022: Staff login (already activated) ──
-# Browser URL (copy and paste):
-# http://localhost:3000/v1/auth/google?type=staff
-#
-# Flow:
-#   → BFF redirects to Google with state=__staff__
-#   → Google authenticates → redirects back to /v1/auth/google/callback
-#   → BFF calls GET /internal/staff/by-oauth?googleOAuthId=<sub>
-#   → Active staff found → issues JWT with role=STAFF|MANAGER, sets cookie, redirects to /dashboard
-#   → Nothing found (never linked) → falls back to GET /internal/staff/by-email-all?email=<google_email>,
-#     links every active match's Google account (POST /internal/staff/:staffId/link-google), then
-#     re-runs the by-oauth lookup — covers first login via the generic button, not just the
-#     tenant-scoped invite link below. Same outcome as UC-025 below, without needing a tenantSlug.
-#   → Still nothing found → redirects to /auth/error?reason=not-a-staff-member
-
-# ── UC-025: Staff first login / accept invite ──
-# Browser URL (copy and paste — from invite email link):
+# ── UC-022 / UC-025: Staff login (already activated) and first login / accept invite ──
+# Both are the same tenant-scoped flow: a staff callback without a tenantSlug is never resolved
+# across tenants, it redirects to /auth/error?reason=no-tenant.
+# Browser URL (copy and paste — also the link in the invite email):
 # http://localhost:3000/v1/auth/google?type=staff&tenantSlug=lavacar-beloauto
 #
 # Flow:
-#   → BFF redirects to Google with state=__staff__:lavacar-beloauto
+#   → BFF redirects to Google with a signed, nonce-bound OAuth state carrying type=staff + the tenantSlug
 #   → Google authenticates → redirects back to /v1/auth/google/callback
-#   → BFF: GET /internal/tenants/by-slug/lavacar-beloauto → tenantInfo
+#   → BFF: GET /internal/tenants/by-slug/lavacar-beloauto → tenantInfo (unknown slug → reason=tenant-not-found)
 #   → BFF: GET /internal/staff/by-email?email=<google_email>&tenantId=<id>
-#   → Staff found + isActive=true (no googleOAuthId yet) → POST /internal/staff/:staffId/link-google
-#   → JWT issued → cookie set → redirects to /dashboard
-#   → Staff deactivated → /auth/error?reason=staff-deactivated
-#   → Email mismatch → /auth/error?reason=email-mismatch
-#   → Not invited → /auth/error?reason=invite-not-found
+#   → Not found → /auth/error?reason=invite-not-found
+#   → Found but isActive=false → /auth/error?reason=staff-deactivated
+#   → Google account not linked yet (first login) → POST /internal/staff/:staffId/link-google
+#       422 → reason=email-mismatch · 403 → reason=staff-deactivated · 409 → reason=account-linked-elsewhere
+#   → Already linked to this Google account → no link call
+#   → JWT issued (role=STAFF|MANAGER) → access_token cookie set → redirects to /dashboard
+#   (every staff error redirect also carries &tenantSlug=<slug>)
 
 # ── Logout (hotsite auth bar "Sair" — M13-S42) ──
 # Browser URL (copy and paste):

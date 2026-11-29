@@ -18,7 +18,8 @@
 # REST Client environment: select "local" in VS Code status bar
 
 # The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
-# WEB_INTERNAL_KEY is read from apps/bff/.env.
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
 
 @webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
 
@@ -30,6 +31,7 @@
 
 ###
 # @name managerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
 X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
@@ -38,6 +40,7 @@ Content-Type: application/json
 
 ###
 # @name customerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
 X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
@@ -178,7 +181,7 @@ X-Tenant-Slug: {{tenantSlug}}
 {
   "contactEmail": "joao@example.com",
   "contactName": "João Silva",
-  "contactPhone": "31999999999",
+  "contactPhone": "+5531999999999",
   "contactAddress": {
     "street": "Rua das Acácias",
     "number": "45",
@@ -203,7 +206,7 @@ X-Tenant-Slug: {{tenantSlug}}
 {
   "contactEmail": "joao@example.com",
   "contactName": "João Silva",
-  "contactPhone": "31999999999",
+  "contactPhone": "+5531999999999",
   "scheduledAt": "2026-06-15T14:00:00.000Z",
   "serviceIds": ["{{service3Id}}"],
   "pickupAddress": {

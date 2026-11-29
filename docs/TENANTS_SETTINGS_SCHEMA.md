@@ -569,6 +569,10 @@ async canCancelBooking(booking: Booking, now: DateTime, tenantId: string): Promi
   const tenant = await this.tenantsRepository.findById(tenantId);
   const cancellationWindowHours = tenant.settings.booking.cancellationWindowHours;
   
+  // The window gates only an APPROVED booking cancelled by its customer
+  // (cancel-booking-as-customer.use-case.ts); a PENDING / INFO_REQUESTED one is always cancellable.
+  if (booking.status !== BookingStatus.APPROVED) return true;
+
   const cutoffTime = booking.scheduledAt.minus({ hours: cancellationWindowHours });
   return now < cutoffTime; // true = can still cancel (strict: the cutoff instant itself is not cancellable)
 }
