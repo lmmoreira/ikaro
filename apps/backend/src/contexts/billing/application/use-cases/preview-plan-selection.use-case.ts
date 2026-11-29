@@ -1,17 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { FeatureKey } from '@ikaro/validation';
 import type { BillingPlanPreviewResponse } from '@ikaro/types';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
 import { todayInTimezone } from '../../../../shared/utils/calendar-date';
-import {
-  BillingTenantNotFoundError,
-  NoPriceForCountryError,
-} from '../../domain/errors/billing-domain.error';
+import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import type { SelectionEntry } from '../../domain/plan-selection';
-import type { Subscription } from '../../domain/subscription.aggregate';
 import { readNextPeriodPaid } from '../helpers/plan-timing.helper';
-import { priceSelection } from '../helpers/priced-selection.helper';
+import { quoteSelection } from '../helpers/selection-quote.helper';
 import { CHARGE_REPOSITORY, type IChargeRepository } from '../ports/charge-repository.port';
 import {
   FEATURE_PRICE_REPOSITORY,
@@ -60,7 +55,8 @@ export class PreviewPlanSelectionUseCase {
     const preview = subscription.previewSelection(input.items, nextPeriodPaid);
     const newTotalMinor = subscription.exempt
       ? 0
-      : await this.priceAt(
+      : await quoteSelection(
+          this.prices,
           subscription,
           input.items,
           new Set(preview.changes.filter((c) => c.kind !== 'REMOVE').map((c) => c.featureKey)),
@@ -79,30 +75,5 @@ export class PreviewPlanSelectionUseCase {
       effectiveFrom: preview.effectiveFrom?.value ?? null,
       deferredBecauseNextInvoicePaid: nextPeriodPaid && preview.effectiveFrom !== null,
     };
-  }
-
-  /** The total of `items` on `pricedOn`; a missing price, or a hidden one on a newly picked tier, is refused. */
-  private async priceAt(
-    subscription: Subscription,
-    items: readonly SelectionEntry[],
-    newlyPicked: ReadonlySet<FeatureKey>,
-    pricedOn: CalendarDate,
-  ): Promise<number> {
-    const priced = await priceSelection(
-      this.prices,
-      items,
-      subscription.countryCode,
-      subscription.cycle,
-      pricedOn,
-    );
-    let total = 0;
-    for (const { entry, price, amountMinor } of priced) {
-      const hidden = newlyPicked.has(entry.featureKey) && price?.selectable !== true;
-      if (amountMinor === null || hidden) {
-        throw new NoPriceForCountryError(entry.featureKey, entry.tier);
-      }
-      total += amountMinor;
-    }
-    return total;
   }
 }

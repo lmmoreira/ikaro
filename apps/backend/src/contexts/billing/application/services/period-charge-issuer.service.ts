@@ -6,18 +6,16 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import { todayInTimezone } from '../../../../shared/utils/calendar-date';
-import { mapSequentially } from '../../../../shared/utils/sequential';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import type { Charge } from '../../domain/charge.aggregate';
-import { chargePriceKey } from '../../domain/charge-price-key';
 import { FeaturePriceNotFoundError } from '../../domain/errors/billing-domain.error';
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
 import { PeriodChargeFactory } from '../../domain/period-charge.factory';
 import type { SelectionEntry } from '../../domain/plan-selection';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import type { MinorAmount } from '../../domain/value-objects/minor-amount.vo';
-import { findFeaturePriceInForce } from '../helpers/feature-price-lookup.helper';
 import { loadSubscriptionForUpdate } from '../helpers/operator-billing.helpers';
+import { resolvePeriodStartPrices } from '../helpers/period-start-prices.helper';
 import {
   BILLING_ACCOUNT_REPOSITORY,
   IBillingAccountRepository,
@@ -160,19 +158,12 @@ export class PeriodChargeIssuer {
     periodStart: CalendarDate,
   ): Promise<ReadonlyMap<string, MinorAmount> | null> {
     try {
-      // One transaction connection: the reads queue anyway, so they run one after another.
-      const amounts = await mapSequentially(items, async (item) => {
-        const { version } = await findFeaturePriceInForce(
-          this.prices,
-          item.featureKey,
-          subscription.countryCode,
-          item.tier,
-          'MONTHLY',
-          periodStart,
-        );
-        return [chargePriceKey(item.featureKey, item.tier), version.amount] as const;
-      });
-      return new Map(amounts);
+      return await resolvePeriodStartPrices(
+        this.prices,
+        subscription.countryCode,
+        items,
+        periodStart,
+      );
     } catch (err) {
       if (!(err instanceof FeaturePriceNotFoundError)) throw err;
       this.logger.error('billing_price_missing', undefined, {

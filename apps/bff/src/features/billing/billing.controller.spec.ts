@@ -217,6 +217,64 @@ describe('BillingController', () => {
     });
   });
 
+  describe('the plan save and the trial confirm (M26-S19b, UC-136)', () => {
+    const reflector = new Reflector();
+    const SAVED = {
+      planConfirmedAt: null,
+      effectiveFrom: '2026-12-01',
+      deferredBecauseNextInvoicePaid: false,
+      newTotalMinor: 8800,
+      openCharge: {
+        id: '50000000-0000-4000-8000-000000000009',
+        amountMinor: 8800,
+        status: 'PENDING',
+        hasPaymentLink: true,
+      },
+    };
+
+    it('both routes are manager-only and carry no tenant-access annotation', () => {
+      for (const handler of [
+        BillingController.prototype.savePlan,
+        BillingController.prototype.confirmPlan,
+      ]) {
+        expect(reflector.get(ROLES_KEY, handler)).toEqual(['MANAGER']);
+        expect(reflector.get(SUSPENSION_ACCESS_KEY, handler)).toBeUndefined();
+        expect(reflector.get(REQUIRES_FEATURE_KEY, handler)).toBeUndefined();
+      }
+    });
+
+    it('forwards the validated items to PUT /billing/plan and maps the save answer', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.put.mockResolvedValueOnce({ ...SAVED, internalOnly: 'dropped' });
+      const items = [{ featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const }];
+
+      const saved = await new BillingController(backendHttp).savePlan({ items });
+
+      expect(backendHttp.put).toHaveBeenCalledWith('/billing/plan', { items });
+      expect(saved).toEqual(SAVED);
+    });
+
+    it('confirms through POST /billing/plan/confirm and maps the answer', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.post.mockResolvedValueOnce({ planConfirmedAt: '2026-11-29T12:00:00.000Z' });
+
+      await expect(new BillingController(backendHttp).confirmPlan()).resolves.toEqual({
+        planConfirmedAt: '2026-11-29T12:00:00.000Z',
+      });
+      expect(backendHttp.post).toHaveBeenCalledWith('/billing/plan/confirm', {});
+    });
+
+    it('rejects a backend answer that is not the documented shape instead of passing it on', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.put.mockResolvedValueOnce({ planConfirmedAt: 7 });
+      backendHttp.post.mockResolvedValueOnce({});
+      const controller = new BillingController(backendHttp);
+
+      await expect(controller.savePlan({ items: [] })).rejects.toThrow();
+      await expect(controller.confirmPlan()).rejects.toThrow();
+    });
+  });
+
   describe('paying a charge (M26-S15, UC-119)', () => {
     const reflector = new Reflector();
     const CHARGE_ID = '50000000-0000-4000-8000-000000000001';

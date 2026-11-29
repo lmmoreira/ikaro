@@ -1,4 +1,4 @@
-# TD64 — ONE-OFF-BOOKING-AUTO-CONFIRM
+# TD65 — ONE-OFF-BOOKING-AUTO-CONFIRM
 
 ## Status
 
@@ -63,7 +63,7 @@ Output: a decision record appended to this file, then the implementation stories
 **New migration / i18n keys / env vars / feature flags:** none in this story; the investigation decides whether the implementation needs a feature flag
 
 **Files to create/modify:**
-- `td/TD64-ONE-OFF-BOOKING-AUTO-CONFIRM.md` (decision record and the appended implementation stories)
+- `td/TD65-ONE-OFF-BOOKING-AUTO-CONFIRM.md` (decision record and the appended implementation stories)
 
 **Acceptance criteria — product:**
 - [ ] Every question 1–8 above has a recorded, source-backed answer.

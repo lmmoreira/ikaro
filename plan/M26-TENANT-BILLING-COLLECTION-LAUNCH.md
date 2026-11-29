@@ -1706,7 +1706,7 @@ Once a BOOKING removal is saved, the bookable window must stop at its **effectiv
 
 ---
 
-### M26-S19b — Plan save and trial confirm: use cases, routes, BFF and hotsite revalidation (UC-136, UC-130)
+### M26-S19b — Plan save and trial confirm: use cases, routes, BFF and hotsite revalidation (UC-136, UC-130) ✅ Done
 
 **Agent:** `backend-ts + bff-ts + devops`
 **Complexity:** L
@@ -1822,6 +1822,7 @@ Persist the manager's plan choice. **`PUT /v1/billing/plan`** `{ items: [{ featu
   - [ ] Error cases: cancel on `SUSPENDED` / `exempt` → `BILLING_CANCEL_NOT_ALLOWED`; reactivate on an `OPERATOR` suspension or with nothing to reactivate → `BILLING_REACTIVATE_NOT_ALLOWED` (the purged-tenant case arrives with M27); reactivate with no billing address → `BILLING_ADDRESS_REQUIRED` and no charge created or cancelled
 - Integration:
   - [ ] **Concurrency (`UQ_billing_charges_open_recovery`):** two simultaneous reactivates produce one open recovery charge and both responses carry it
+  - [ ] **Concurrency (B-R1) with the plan save (carried from M26-S19b):** a manager `reactivate` racing a plan save on a payment-suspended subscription leaves exactly one open recovery charge, priced from the plan that won (S19b's save re-issues the open recovery charge, and S19b could not test this race because reactivate does not exist yet); mutation-check it like S19b's `save-plan.use-case.integration.spec.ts`
   - [ ] **Concurrency (B-R1):** a cancel racing a webhook payment serialises; a payment arriving first leaves the subscription `ACTIVE` with a scheduled cancel only if requested after
   - [ ] Provider cancel failure → local state saved, reconcile later; provider create failure on reactivate → `BILLING_PROVIDER_UNAVAILABLE`, charge `PENDING`, retry covered by S05's retry query
   - [ ] "Old charge already paid" path reactivates without a recovery charge
@@ -2726,6 +2727,7 @@ Any divergence is fixed in the **fake** (and the corrected sequences in `docs/TE
   - [ ] The identity address (street, number, complement, neighborhood, CEP, city, state) flows from S16's identity through the port, the fake and the contract `IDENTITY` fixture into `ensureCustomer`; a changed identity updates the existing customer; `PAYMENT_DELETED` normalises to `PaymentCancelled`, an opened dispute to the dispute-opened event (never `PaymentChargeback`)
   - [ ] Nightly workflow: least-privilege `permissions`, `persist-credentials: false`, SHA-pinned actions, de-duplicated failure issue, no PII / URL / key in the log (workflow lint clean)
   - [ ] The sandbox contract run creates a customer with an alphanumeric CNPJ (`12ABC34501DE35`) and a charge for it, and records the result as launch gate G17 in `docs/ASAAS_PROVIDER.md`; a refusal is a stuck condition for the BR charge path, not a silent skip
+  - [ ] **Idempotency-Key retention measured (carried from M26-S19b, TD64):** the sandbox run (or the provider's documentation, if the sandbox cannot show it) measures how long a repeated `POST /v3/payments` with the same `Idempotency-Key` still answers `409`, and records the window and an upper retry bound inside it as gate G15 in `docs/ASAAS_PROVIDER.md`; `td/TD64-AMBIGUOUS-CREATION-ON-CANCELLED-CHARGE.md` cannot be discovered without that number
 - Tenant isolation: none — the adapter carries no tenant data beyond the provider customer reference
 - E2E: none — live check above
 - [ ] Checkov clean (workflow lint)

@@ -51,9 +51,17 @@ import {
   PreviewPlanSelectionUseCaseResult,
 } from '../../application/use-cases/preview-plan-selection.use-case';
 import {
+  ConfirmPlanUseCase,
+  ConfirmPlanUseCaseResult,
+} from '../../application/use-cases/confirm-plan.use-case';
+import {
   RecordPaymentReturnUseCase,
   RecordPaymentReturnUseCaseResult,
 } from '../../application/use-cases/record-payment-return.use-case';
+import {
+  SavePlanUseCase,
+  SavePlanUseCaseResult,
+} from '../../application/use-cases/save-plan.use-case';
 import {
   UpdateBillingIdentityUseCase,
   UpdateBillingIdentityUseCaseResult,
@@ -75,6 +83,8 @@ export class BillingController {
     private readonly listCharges: ListBillingChargesUseCase,
     private readonly getPlanCatalog: GetPlanCatalogUseCase,
     private readonly previewPlanSelection: PreviewPlanSelectionUseCase,
+    private readonly savePlanUseCase: SavePlanUseCase,
+    private readonly confirmPlanUseCase: ConfirmPlanUseCase,
     private readonly paymentLink: GetOrRegenerateChargePaymentLinkUseCase,
     private readonly paymentReturn: RecordPaymentReturnUseCase,
     private readonly getIdentity: GetBillingIdentityUseCase,
@@ -138,6 +148,35 @@ export class BillingController {
   ): Promise<PreviewPlanSelectionUseCaseResult> {
     return this.previewPlanSelection
       .execute({ tenantId: this.requestContext.tenantId, items: body.items })
+      .catch(mapBillingError);
+  }
+
+  // UC-136 main flow 3 (M26-S19b): schedules the next-period selection under the subscription row
+  // lock; during a trial it also confirms the plan. A manager of tenant A can only ever save A's plan.
+  @Put('plan')
+  @HttpCode(HttpStatus.OK)
+  savePlan(
+    @Body(new ZodValidationPipe(PlanPreviewSchema)) body: PlanPreviewDto,
+  ): Promise<SavePlanUseCaseResult> {
+    return this.savePlanUseCase
+      .execute({
+        tenantId: this.requestContext.tenantId,
+        items: body.items,
+        actorId: this.requestContext.actorId!,
+        correlationId: this.requestContext.correlationId,
+      })
+      .catch(mapBillingError);
+  }
+
+  // UC-136 A13: the trial's default selection confirmed unchanged; no body.
+  @Post('plan/confirm')
+  @HttpCode(HttpStatus.OK)
+  confirmPlan(): Promise<ConfirmPlanUseCaseResult> {
+    return this.confirmPlanUseCase
+      .execute({
+        tenantId: this.requestContext.tenantId,
+        correlationId: this.requestContext.correlationId,
+      })
       .catch(mapBillingError);
   }
 

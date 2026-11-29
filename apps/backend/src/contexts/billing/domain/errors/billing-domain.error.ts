@@ -79,21 +79,53 @@ export type PlanChangeNotAllowedReason =
 
 /**
  * The plan cannot be changed in this state (UC-136 A2, A4, A13: exempt, operator suspension,
- * `PAST_DUE`, a scheduled cancel, or a confirm outside a trial). Domain-only until a route throws
- * it: a wire code is additive-only once shipped, so it is minted together with its endpoint.
+ * `PAST_DUE`, a scheduled cancel, or a confirm outside a trial). Its wire code was minted with the
+ * save and confirm routes (M26-S19b).
  */
-export class PlanChangeNotAllowedError extends BillingDomainError {
+export class PlanChangeNotAllowedError extends BillingDomainError implements DomainErrorShape {
+  readonly code = BillingErrorCode.PLAN_CHANGE_NOT_ALLOWED;
   constructor(readonly reason: PlanChangeNotAllowedReason) {
     super(`The plan cannot be changed now: ${reason}`);
     this.name = 'PlanChangeNotAllowedError';
   }
 }
 
-/** The trial's plan was already confirmed (UC-136 A13). Domain-only until a route throws it. */
-export class PlanAlreadyConfirmedError extends BillingDomainError {
+/** The trial's plan was already confirmed (UC-136 A13). */
+export class PlanAlreadyConfirmedError extends BillingDomainError implements DomainErrorShape {
+  readonly code = BillingErrorCode.PLAN_ALREADY_CONFIRMED;
   constructor() {
     super('The trial plan is already confirmed');
     this.name = 'PlanAlreadyConfirmedError';
+  }
+}
+
+/** One commitment that blocks removing BOOKING: an id and a tenant-local date (M26-S18a). */
+export interface FeatureInUseBlocker {
+  category: 'BOOKING' | 'RECURRING_SCHEDULE';
+  id: string;
+  date: string;
+}
+
+/** What removing BOOKING on `effectiveFrom` would strand (UC-136 A11), as the error carries it. */
+export interface FeatureInUseImpact {
+  effectiveFrom: string;
+  bookings: number;
+  recurringSchedules: number;
+  /** At most 10, bookings first. */
+  blockers: readonly FeatureInUseBlocker[];
+}
+
+/**
+ * Removing BOOKING while a booking or recurring schedule extends on or after the effective date
+ * (UC-136 A11). Carries the impact so the page can name what blocks (`BILLING_FEATURE_IN_USE`, 409).
+ */
+export class FeatureInUseError extends BillingDomainError implements DomainErrorShape {
+  readonly code = BillingErrorCode.FEATURE_IN_USE;
+  constructor(readonly impact: FeatureInUseImpact) {
+    super(
+      `BOOKING is in use: ${impact.bookings} booking(s) and ${impact.recurringSchedules} recurring schedule(s) reach ${impact.effectiveFrom}`,
+    );
+    this.name = 'FeatureInUseError';
   }
 }
 

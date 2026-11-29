@@ -24,6 +24,7 @@ export interface RevalidateTenantHotsiteUseCaseResult {
 export class RevalidateTenantHotsiteUseCase {
   static readonly CONSUMER_NAME_ON_SUSPENSION = 'revalidate-hotsite-on-suspension';
   static readonly CONSUMER_NAME_ON_REACTIVATION = 'revalidate-hotsite-on-reactivation';
+  static readonly CONSUMER_NAME_ON_PLAN_CHANGE = 'revalidate-hotsite-on-plan-change';
 
   private readonly logger = new AppLogger(RevalidateTenantHotsiteUseCase.name);
 

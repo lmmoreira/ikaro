@@ -6,7 +6,9 @@ import type {
   BackendBillingIdentitySchema,
   BackendBillingPaymentLinkSchema,
   BackendBillingPaymentReturnSchema,
+  BackendBillingPlanConfirmSchema,
   BackendBillingPlanPreviewSchema,
+  BackendBillingPlanSaveSchema,
   BackendBillingPlanSchema,
   BackendBillingSummarySchema,
   BackendTenantAccessSchema,
@@ -26,6 +28,12 @@ export type BackendBillingPlan = z.infer<typeof BackendBillingPlanSchema>;
 
 /** The backend's plan preview after the boundary parse. */
 export type BackendBillingPlanPreview = z.infer<typeof BackendBillingPlanPreviewSchema>;
+
+/** The backend's plan save answer after the boundary parse. */
+export type BackendBillingPlanSave = z.infer<typeof BackendBillingPlanSaveSchema>;
+
+/** The backend's trial plan confirm answer after the boundary parse. */
+export type BackendBillingPlanConfirm = z.infer<typeof BackendBillingPlanConfirmSchema>;
 
 /** The backend's payment link after the boundary parse: the only place a provider URL survives. */
 export type BackendBillingPaymentLink = z.infer<typeof BackendBillingPaymentLinkSchema>;

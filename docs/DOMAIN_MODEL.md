@@ -312,7 +312,7 @@ Service {
   -- windows are evaluated against the *current* tenant/service values each time they are checked.
   defaultApprovalMode:            'AUTO_CONFIRM' | 'MANUAL_APPROVAL' | null   -- null inherits tenant `autoApproveEnabled`
   manualHoldMinutes:               int | null                                -- null inherits platform default (30 min); one-off hold = longest value among the booking's services, floored at 30 (values < 30 accepted but have no effect); a recurring schedule's approval hold uses its own service's value, unfloored
-  cancellationWindowHoursOverride: int | null                                -- null inherits tenant `cancellationWindowHours`; editable and persisted, but NOT yet read by the customer self-cancel path (it uses the tenant window only; follow-up TD65)
+  cancellationWindowHoursOverride: int | null                                -- null inherits tenant `cancellationWindowHours`; editable and persisted, but NOT yet read by the customer self-cancel path (it uses the tenant window only; follow-up TD66)
   rescheduleWindowHoursOverride:   int | null                                -- null inherits the same effective value as
                                                                               -- cancellationWindowHoursOverride (no separate
                                                                               -- tenant-level reschedule default exists today)
@@ -1776,6 +1776,7 @@ Subscription {
   applySelectionFrom(from, selection, actor): { added, removed } -- (M26-S19a) the one rule behind every plan change (UC-136): from the instant `from` on the plan is exactly `selection`, nothing before `from` moves; idempotent; rejected while planReadOnlyReason is set; the caller raises PlanChanged from the returned delta
   alignToPaidCharge(windowStart, windowEnd, lines): Boolean -- (M26-S19a) a cancelled charge was paid anyway (UC-114 step 4): the paid window keeps the charge's plan, the plan going forward applies from windowEnd; does nothing when the plan already holds the lines at windowStart, or for an exempt or suspended subscription
   confirmPlan(now): void -- (M26-S19a) sets planConfirmedAt on a TRIALING subscription, once (UC-136 A13)
+  recordPlanChanged(record): void -- (M26-S19b) the only way to raise PlanChanged (`addDomainEvent` is protected, so the use case cannot): takes the delta `applySelectionFrom` returned, `effectiveFrom` (null for a selection saved while suspended for payment), the priced total, the billing-email recipient and the correlation id; the event drains with the subscription's own `save()` in the same transaction (UC-136)
   purgeWarning30SentAt / purgeWarning7SentAt: DateTime | null   -- dedupe of the clean-up warning emails (columns purge_warning_30_sent_at / purge_warning_7_sent_at); cleared on reactivation
   hasEverPaid:       Boolean           -- set on the first confirmed payment
   exempt:            Boolean           -- free access, never charged

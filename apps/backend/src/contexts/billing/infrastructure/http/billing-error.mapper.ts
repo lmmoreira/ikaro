@@ -1,6 +1,6 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { throwProblemDetail } from '@ikaro/nestjs-http';
-import { BillingErrorCode } from '@ikaro/types';
+import { BillingErrorCode, buildProblemDetail, type FeatureInUseProblemDetail } from '@ikaro/types';
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
 import { ChargeConcurrentModificationError } from '../../domain/errors/charge-concurrent-modification.error';
 import { IllegalChargeTransitionError } from '../../domain/errors/illegal-charge-transition.error';
@@ -21,8 +21,11 @@ import {
   ExemptProtectedError,
   FeatureDependencyUnmetError,
   FeatureHasDependentsError,
+  FeatureInUseError,
   GraceNotAllowedError,
   NoPriceForCountryError,
+  PlanAlreadyConfirmedError,
+  PlanChangeNotAllowedError,
   PlanEmptyError,
   SignupCountryNotSupportedError,
   SignupTermsNotAcceptedError,
@@ -74,6 +77,29 @@ function mapIdentityRefusal(err: unknown): void {
   }
 }
 
+// Removing BOOKING while a commitment reaches the effective date (UC-136 A11): 409 with the counts
+// in `params` (the message interpolates them) and the bounded blocker list beside it, since
+// `params` holds scalars only.
+function throwFeatureInUse(err: FeatureInUseError): never {
+  const { effectiveFrom, bookings, recurringSchedules, blockers } = err.impact;
+  const body: FeatureInUseProblemDetail = {
+    ...buildProblemDetail(HttpStatus.CONFLICT, err.code, err.message),
+    params: { effectiveFrom, bookings, recurringSchedules },
+    blockers: [...blockers],
+  };
+  throw new HttpException(body, HttpStatus.CONFLICT);
+}
+
+// The refusals of the plan save and the trial confirm (M26-S19b, UC-136): a plan the state does not
+// allow to change (A2, A4, A13), a trial plan already confirmed (A13) and BOOKING still in use (A11),
+// all 409. Returns when `err` is none of these.
+function mapPlanSaveRefusal(err: unknown): void {
+  if (err instanceof FeatureInUseError) throwFeatureInUse(err);
+  if (err instanceof PlanChangeNotAllowedError || err instanceof PlanAlreadyConfirmedError) {
+    throw throwProblemDetail(HttpStatus.CONFLICT, err.code, err.message);
+  }
+}
+
 // Billing's domain-error-to-HTTP mapper (M25-S06). Today it only handles the shared VO errors the
 // Billing aggregates construct (CountryCode, CalendarDate, TaxId, ...). Billing's own domain errors
 // are added by the story that first gives them an HTTP surface (S15b mapped the operator refusals,
@@ -103,6 +129,7 @@ export function mapBillingError(err: unknown): never {
     throw throwProblemDetail(HttpStatus.NOT_FOUND, err.code, err.message);
   }
   mapPaymentRefusal(err);
+  mapPlanSaveRefusal(err);
   // Operator refusals (M25-S15b, UC-111 / UC-137): the exempt protection is a 403, the two state
   // conflicts are 409s.
   if (err instanceof ExemptProtectedError) {

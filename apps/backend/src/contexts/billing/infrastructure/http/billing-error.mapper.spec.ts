@@ -19,9 +19,12 @@ import {
   ExemptProtectedError,
   FeatureDependencyUnmetError,
   FeatureHasDependentsError,
+  FeatureInUseError,
   FeaturePriceNotFoundError,
   GraceNotAllowedError,
   NoPriceForCountryError,
+  PlanAlreadyConfirmedError,
+  PlanChangeNotAllowedError,
   PlanEmptyError,
   SignupTermsNotAcceptedError,
   SubscriptionConcurrentModificationError,
@@ -190,6 +193,43 @@ describe('mapBillingError', () => {
       new CountryCodeValidationError('bad', CountryCodeErrorCode.UNSUPPORTED),
     ) as HttpException;
     expect(thrown.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+  });
+
+  it.each([
+    [
+      'PlanChangeNotAllowedError',
+      new PlanChangeNotAllowedError('PAST_DUE'),
+      'BILLING_PLAN_CHANGE_NOT_ALLOWED',
+    ],
+    [
+      'PlanAlreadyConfirmedError',
+      new PlanAlreadyConfirmedError(),
+      'BILLING_PLAN_ALREADY_CONFIRMED',
+    ],
+  ])('maps %s to 409 with its own code (UC-136 A2, A13)', (_name, err, code) => {
+    const thrown = call(err) as HttpException;
+    expect(thrown.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(thrown.getResponse()).toMatchObject({ code });
+  });
+
+  it('maps FeatureInUseError to 409 with the counts in params and the blockers beside them', () => {
+    const blockers = [{ category: 'BOOKING' as const, id: 'b-1', date: '2026-04-20' }];
+    const thrown = call(
+      new FeatureInUseError({
+        effectiveFrom: '2026-04-01',
+        bookings: 3,
+        recurringSchedules: 1,
+        blockers,
+      }),
+    ) as HttpException;
+
+    expect(thrown.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(thrown.getResponse()).toMatchObject({
+      status: 409,
+      code: BillingErrorCode.FEATURE_IN_USE,
+      params: { effectiveFrom: '2026-04-01', bookings: 3, recurringSchedules: 1 },
+      blockers,
+    });
   });
 
   it('rethrows an unmapped error unchanged', () => {

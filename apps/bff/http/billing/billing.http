@@ -93,6 +93,29 @@ Authorization: Bearer {{managerToken}}
 
 { "items": [{ "featureKey": "HOTSITE", "tier": "STANDARD" }, { "featureKey": "LOYALTY", "tier": "STANDARD" }] }
 
+### Save the plan (M26-S19b): 200 { planConfirmedAt, effectiveFrom, deferredBecauseNextInvoicePaid, newTotalMinor, openCharge }
+### 409 BILLING_FEATURE_IN_USE (removing booking while commitments reach the date; params + blockers),
+### 409 BILLING_PLAN_CHANGE_NOT_ALLOWED, 422 BILLING_ADDRESS_REQUIRED, 422 as the preview
+PUT {{bffUrl}}/v1/billing/plan
+X-Web-Internal-Key: {{webInternalKey}}
+Content-Type: application/json
+Authorization: Bearer {{managerToken}}
+
+{ "items": [{ "featureKey": "HOTSITE", "tier": "STANDARD" }, { "featureKey": "CHATBOT", "tier": "PLUS" }] }
+
+### Confirm the trial plan: 200 { planConfirmedAt }; 409 BILLING_PLAN_ALREADY_CONFIRMED, 409 BILLING_PLAN_CHANGE_NOT_ALLOWED, 422 BILLING_ADDRESS_REQUIRED
+POST {{bffUrl}}/v1/billing/plan/confirm
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
+### Staff cannot save or confirm: 403
+PUT {{bffUrl}}/v1/billing/plan
+X-Web-Internal-Key: {{webInternalKey}}
+Content-Type: application/json
+Authorization: Bearer {{staffToken}}
+
+{ "items": [{ "featureKey": "HOTSITE", "tier": "STANDARD" }] }
+
 ### A feature selected twice: 400
 POST {{bffUrl}}/v1/billing/plan/preview
 X-Web-Internal-Key: {{webInternalKey}}

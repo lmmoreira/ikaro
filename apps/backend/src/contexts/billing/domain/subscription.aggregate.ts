@@ -20,6 +20,7 @@ import {
   SubscriptionInvariantError,
   UnsuspendNotAllowedError,
 } from './errors/billing-domain.error';
+import { PlanChanged } from './events/plan-changed.event';
 import { SubscriptionPastDue } from './events/subscription-past-due.event';
 import { SubscriptionReactivated } from './events/subscription-reactivated.event';
 import { SubscriptionSuspended } from './events/subscription-suspended.event';
@@ -43,6 +44,7 @@ import {
   GRACE_DAYS,
   PURGE_DAYS_NEVER_PAID,
   PURGE_DAYS_PAID,
+  type PlanChangedRecord,
   type PlanReadOnlyReason,
   type SelectionChange,
   type SelectionChangeKind,
@@ -505,6 +507,29 @@ export class Subscription extends AggregateRoot {
     this.reshapeTimeline(windowStart, lines, SYSTEM_ACTOR);
     this.reshapeTimeline(windowEnd, forward, SYSTEM_ACTOR);
     return true;
+  }
+
+  /**
+   * Records that the manager saved a plan (docs/DOMAIN_EVENTS.md § PlanChanged), in the same
+   * transaction as `applySelectionFrom`: the event drains with this subscription's `save()`. The
+   * alignment never calls it. Nothing is raised for a save that changed nothing (an empty delta).
+   * `effectiveFrom` is `null` for a selection saved while suspended for payment.
+   */
+  recordPlanChanged(input: PlanChangedRecord): void {
+    const { delta } = input;
+    if (delta.added.length === 0 && delta.removed.length === 0) return;
+    this.addDomainEvent(
+      new PlanChanged(this.tenantId, input.correlationId, {
+        subscriptionId: this.id,
+        recipientEmail: input.recipientEmail,
+        effectiveFrom: input.effectiveFrom?.toISOString() ?? null,
+        cycle: this.cycle,
+        newTotalMinor: input.newTotalMinor,
+        currency: this.currency,
+        added: delta.added.map(({ featureKey, tier }) => ({ featureKey, tier })),
+        removed: delta.removed.map(({ featureKey, tier }) => ({ featureKey, tier })),
+      }),
+    );
   }
 
   /** The manager confirms the trial's first paid selection unchanged (UC-136 A13). */
