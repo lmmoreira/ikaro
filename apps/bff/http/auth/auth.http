@@ -59,7 +59,8 @@
 #       422 → reason=email-mismatch · 403 → reason=staff-deactivated · 409 → reason=account-linked-elsewhere
 #   → Already linked to this Google account → no link call
 #   → JWT issued (role=STAFF|MANAGER) → access_token cookie set → redirects to /dashboard
-#   (every staff error redirect also carries &tenantSlug=<slug>)
+#   (every error redirect that follows a successful tenant lookup also carries &tenantSlug=<slug>;
+#    tenant-not-found and no-tenant do not, there is no resolved slug to carry)
 
 # ── Logout (hotsite auth bar "Sair" — M13-S42) ──
 # Browser URL (copy and paste):

@@ -24,7 +24,7 @@ All endpoints are served by the **BFF** (`apps/bff/`) — the frontend never cal
 > The backend (`apps/backend/`) is an internal Cloud Run service. It is not publicly reachable. Only the BFF calls it, via `BACKEND_INTERNAL_URL`.
 
 ### 2. **Tenant Scoping (Mandatory)**
-- **Public/Guest Endpoints:** Must include `X-Tenant-Slug` header (e.g., `autowash-pro`).
+- **Public/Guest Endpoints:** The tenant-scoped ones (the public service, booking, availability and platform reads that resolve their tenant from the header) must include the `X-Tenant-Slug` header (e.g., `autowash-pro`); without it the BFF answers `400 BFF_TENANT_SLUG_HEADER_REQUIRED`. Public routes that do not resolve a tenant from it (signup, the public billing prices and the provider webhook, the path-slug hotsite manifest) do not take it; each route's own entry below states which applies (`docs/BFF_ARCHITECTURE.md` route table).
 - **Authenticated Endpoints:** Must carry the session JWT — the httpOnly session cookie (browser path; `__Host-access_token` in production, `access_token` outside it, `SESSION_COOKIE_NAME` in `apps/bff/src/features/auth/session-cookie.ts`; `httpOnly`, `Secure` in production, `SameSite=Lax`, `Path=/`, 7-day max age per `JWT_COOKIE_OPTIONS` in `cookie-options.ts`); the BFF's `JwtStrategy` falls back to `Authorization: Bearer <JWT>` only when there is no cookie (direct/internal calls, `apps/bff/src/features/auth/strategies/jwt.strategy.ts`). `X-Tenant-Slug` is optional on these calls; when sent it must match the JWT.
 - **Validation:** The BFF will reject (`403 AUTH_TENANT_MISMATCH`) any authenticated request whose `X-Tenant-Slug`, when present, does not match the JWT's tenant slug (`TenantGuard`).
 
