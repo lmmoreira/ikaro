@@ -88,6 +88,8 @@ import { CheckProviderHealthUseCase } from './application/use-cases/check-provid
 import { EvaluateSuspensionFreezeUseCase } from './application/use-cases/evaluate-suspension-freeze.use-case';
 import { ReleaseStaleSignupRegistrationsUseCase } from './application/use-cases/release-stale-signup-registrations.use-case';
 import { RepairMissingSubscriptionsStep } from './application/jobs/repair-missing-subscriptions.helpers';
+import { ResolveAmbiguousCreationsStep } from './application/jobs/resolve-ambiguous-creations.helpers';
+import { AmbiguousCreationResolverService } from './application/services/ambiguous-creation-resolver.service';
 import { ProviderEventsPurgeTriggerHandler } from './infrastructure/events/provider-events-purge-trigger.handler';
 import { RemindersTriggerHandler } from './infrastructure/events/reminders-trigger.handler';
 import { SelfHealTriggerHandler } from './infrastructure/events/self-heal-trigger.handler';
@@ -235,6 +237,8 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ReconcileChargesJob,
     ReconcileTriggerHandler,
     RepairMissingSubscriptionsStep,
+    ResolveAmbiguousCreationsStep,
+    AmbiguousCreationResolverService,
     ReleaseStaleSignupRegistrationsUseCase,
     CheckProviderHealthUseCase,
     EvaluateSuspensionFreezeUseCase,

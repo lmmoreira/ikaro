@@ -88,6 +88,14 @@ export interface BillingProviderPort {
   ): Promise<{ authorizationUrl: string }>;
   revokeAutoBilling(providerCustomerId: string): Promise<void>;
   fetchChargeStatus(providerChargeId: string): Promise<NormalizedChargeStatus>;
+  /**
+   * Every provider charge whose `externalReference` is exactly `externalReference` (our charge id),
+   * each with its current status; empty when the provider holds none. It finds the invoice of a
+   * charge whose creation call may have reached the provider but whose answer was never stored (TD64).
+   * The reference is a label, not a key, so more than one match is possible and the caller decides
+   * what to do with each. A provider failure throws `ProviderRequestError`.
+   */
+  findChargeByReference(externalReference: string): Promise<readonly NormalizedChargeStatus[]>;
   readAccountHealth(merchantProfileKey: string): Promise<ProviderAccountHealth>;
   reenableWebhookQueue(merchantProfileKey: string): Promise<void>;
   /**

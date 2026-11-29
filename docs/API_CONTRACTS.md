@@ -1764,6 +1764,7 @@ interface BillingProviderPort {
   startAutoBilling(providerCustomerId, mode): Promise<{ authorizationUrl }>;   // slice F: Pix Automático / hosted recurring card checkout
   revokeAutoBilling(providerCustomerId): Promise<void>;
   fetchChargeStatus(providerChargeId): Promise<NormalizedChargeStatus>;
+  findChargeByReference(externalReference): Promise<NormalizedChargeStatus[]>;   // every provider charge whose `externalReference` is exactly our charge id, each with its status; empty when none (TD64: the invoice of a charge cancelled while its creation call was in flight). The reference is a label, not a key, so more than one match is possible. Asaas: `GET /v3/payments?externalReference=…` (`docs/ASAAS_PROVIDER.md` A23)
   // Provider health (UC-140): the account-health read and the webhook-queue re-enable.
   readAccountHealth(merchantProfileKey): Promise<{ webhookStatus: 'OK' | 'PAUSED' | 'UNKNOWN', queuePaused: boolean }>;
   reenableWebhookQueue(merchantProfileKey): Promise<void>;   // Asaas: PUT /v3/webhooks/{id} {interrupted: false} is the documented reactivation (docs/ASAAS_PROVIDER.md § 4, launch gate G3). The health job raises the alert when the queue is PAUSED and closes it only after a webhook delivery succeeds after the call, never because the flag was cleared

@@ -91,3 +91,20 @@ export const PROVIDER_EVENTS_PURGE_MAX_BATCHES = 20;
  * the signup use case (M26-S24) cites it too; M28 extends it.
  */
 export const SIGNUP_SUPPORTED_COUNTRIES: readonly string[] = ['BR'];
+
+/**
+ * TD64: a charge cancelled while its provider creation call was in flight, whose creation answer was
+ * never stored, is "not found at the provider" only once its last attempt is older than the lease
+ * plus this many minutes (the provider's list may lag a write we cannot see the answer to).
+ */
+export const AMBIGUOUS_CREATION_GRACE_MINUTES = 5;
+
+/**
+ * TD64: a replacement charge waits for such an ambiguous creation to be resolved, but never longer
+ * than this many hours after the attempt: past it the replacement proceeds and the resolver logs
+ * `billing_ambiguous_creation_unresolved` at `error` for an operator.
+ */
+export const AMBIGUOUS_CREATION_WAIT_CAP_HOURS = 24;
+
+/** TD64: how long the self-heal step keeps starting provider lookups (a run must end inside the 60 s ack deadline). */
+export const AMBIGUOUS_CREATION_RUN_BUDGET_MS = 15_000;

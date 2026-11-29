@@ -1,5 +1,6 @@
 import { createPlanHarness } from '../../../../test/infrastructure/billing-plan-harness';
 import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../../test/builders/billing';
+import { AMBIGUOUS_CREATION_WAIT_CAP_HOURS } from '../../domain/billing-constants';
 import type { Subscription } from '../../domain/subscription.aggregate';
 
 function active(): Subscription {
@@ -115,17 +116,16 @@ describe('ProviderChargeReissueService (UC-136 main flow 3)', () => {
     });
   });
 
-  it('waits while the old charge’s own provider creation may still be running, and creates once its lease is over', async () => {
-    const subscription = active();
-    await h.seedTenant(subscription);
+  // The old charge's creation holds its lease (the provider call is in flight, no provider id yet)
+  // when the save cancels it locally: nothing is flagged, because nothing is known yet (TD64).
+  const seedCancelledDuringCreation = async (subscription: Subscription) => {
     const old = await h.seedCharge(subscription, {
       period: ['2026-04-01', '2026-04-30'],
       dueDate: '2026-04-01',
       ready: false,
     });
-    // The old charge's creation holds its lease (the provider call is in flight, no provider id
-    // yet) when the save cancels it locally: nothing is flagged, because nothing is known yet.
-    await h.charges.claimForProviderCreation(subscription.tenantId, old.id, h.clock.now());
+    const claimedAt = h.clock.now();
+    await h.charges.claimForProviderCreation(subscription.tenantId, old.id, claimedAt);
     const locked = (await h.charges.findById(subscription.tenantId, old.id))!;
     locked.cancel();
     await h.charges.save(locked);
@@ -134,13 +134,49 @@ describe('ProviderChargeReissueService (UC-136 main flow 3)', () => {
       dueDate: '2026-04-01',
       ready: false,
     });
+    return { old, replacement, claimedAt };
+  };
+
+  it('keeps waiting after the old charge’s lease is over, until the resolver has looked for its invoice at the provider', async () => {
+    const subscription = active();
+    await h.seedTenant(subscription);
+    const { old, replacement, claimedAt } = await seedCancelledDuringCreation(subscription);
 
     await expect(run(subscription.tenantId, [], replacement.id)).resolves.toEqual({
       paid: false,
       creation: 'WAITING_FOR_CANCEL',
     });
 
+    // The lease is over, but the provider may hold an invoice nothing knows: still waiting.
     h.clock.advanceMs(11 * 60_000);
+    await expect(run(subscription.tenantId, [], replacement.id)).resolves.toEqual({
+      paid: false,
+      creation: 'WAITING_FOR_CANCEL',
+    });
+
+    // The provider holds nothing, and the lookup is trusted after the lease plus the grace margin.
+    h.clock.advanceMs(5 * 60_000);
+    await expect(
+      h.ambiguousResolver.resolve({
+        tenantId: subscription.tenantId,
+        chargeId: old.id,
+        lastAttemptAt: claimedAt,
+        correlationId: 'corr-1',
+      }),
+    ).resolves.toBe('ABANDONED');
+    await expect(run(subscription.tenantId, [], replacement.id)).resolves.toEqual({
+      paid: false,
+      creation: 'READY',
+    });
+  });
+
+  it('stops waiting once the wait cap has passed, so a provider that stays down never leaves the manager without an invoice', async () => {
+    const subscription = active();
+    await h.seedTenant(subscription);
+    const { replacement } = await seedCancelledDuringCreation(subscription);
+
+    h.clock.advanceMs(AMBIGUOUS_CREATION_WAIT_CAP_HOURS * 3_600_000 + 60_000);
+
     await expect(run(subscription.tenantId, [], replacement.id)).resolves.toEqual({
       paid: false,
       creation: 'READY',

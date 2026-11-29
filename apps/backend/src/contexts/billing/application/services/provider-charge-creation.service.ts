@@ -10,7 +10,7 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import type { BillingAccount, BillingProvider } from '../../domain/billing-account.aggregate';
-import { PROVIDER_CREATION_LEASE_MINUTES } from '../../domain/billing-constants';
+import { AMBIGUOUS_CREATION_WAIT_CAP_HOURS } from '../../domain/billing-constants';
 import type { Charge } from '../../domain/charge.aggregate';
 import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
@@ -129,7 +129,9 @@ export class ProviderChargeCreationService {
       charge.kind,
       charge.periodStart?.value ?? null,
       charge.id,
-      new Date(this.clock.now().getTime() - PROVIDER_CREATION_LEASE_MINUTES * 60_000),
+      // A predecessor cancelled while its creation was in flight keeps this charge waiting until the
+      // self-heal resolver has looked for its invoice at the provider (TD64), but never past the cap.
+      new Date(this.clock.now().getTime() - AMBIGUOUS_CREATION_WAIT_CAP_HOURS * 3_600_000),
     );
   }
 

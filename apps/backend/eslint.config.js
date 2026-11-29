@@ -185,6 +185,7 @@ const PERSISTENCE_BYPASS_IGNORES = [
   'src/contexts/platform/infrastructure/migrations/1748500000047-AddTenantsCreatedAtIndex.ts',
   'src/contexts/billing/infrastructure/migrations/1748500000048-AddHealthReadFailuresToProviderHealth.ts',
   'src/contexts/billing/infrastructure/migrations/1748500000049-AddWebhookReenabledAtToProviderHealth.ts',
+  'src/contexts/billing/infrastructure/migrations/1748500000051-AddAmbiguousCreationIndex.ts',
   'src/contexts/notification/infrastructure/migrations/1748500000050-SeedBillingTemplates.ts',
   'src/contexts/notification/infrastructure/migrations/1748500000044-AddTenantUnavailableCustomerTemplate.ts',
   'src/contexts/billing/infrastructure/repositories/typeorm-feature-price.repository.ts',

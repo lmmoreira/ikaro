@@ -1,5 +1,6 @@
 import { Repository } from 'typeorm';
 import type {
+  AmbiguousCreationRef,
   DueChargeRef,
   OverdueChargeRef,
   PaidChargeRef,
@@ -8,6 +9,7 @@ import type {
 } from '../../application/ports/charge-repository.port';
 import { ChargeEntity } from '../entities/charge.entity';
 import {
+  buildAmbiguousCreationQuery,
   buildOverdueCandidatesQuery,
   buildPendingCreationQuery,
 } from './typeorm-charge.job-queries';
@@ -36,6 +38,19 @@ export abstract class ChargeJobSelectors {
     after?: PendingCreationRef,
   ): Promise<PendingCreationRef[]> {
     return buildPendingCreationQuery(this.repo, now, limit, after).getRawMany<PendingCreationRef>();
+  }
+
+  listAmbiguousCreationForJob(
+    attemptedBefore: Date,
+    limit: number,
+    after?: AmbiguousCreationRef,
+  ): Promise<AmbiguousCreationRef[]> {
+    return buildAmbiguousCreationQuery(
+      this.repo,
+      attemptedBefore,
+      limit,
+      after,
+    ).getRawMany<AmbiguousCreationRef>();
   }
 
   listOverdueCandidatesForJob(

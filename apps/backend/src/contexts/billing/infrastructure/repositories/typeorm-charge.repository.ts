@@ -129,6 +129,7 @@ export class TypeOrmChargeRepository extends ChargeJobSelectors implements IChar
         {
           ...predecessor,
           providerChargeId: IsNull(),
+          providerCreationStatus: 'PENDING',
           providerCreationLastAttemptAt: MoreThanOrEqual(inFlightSince),
         },
       ],

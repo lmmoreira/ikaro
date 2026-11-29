@@ -764,6 +764,14 @@
     {
       "portFile": "apps/backend/src/contexts/billing/application/ports/billing-provider.port.ts",
       "interfaceName": "BillingProviderPort",
+      "methodName": "findChargeByReference",
+      "adapterPaths": [
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+      ]
+    },
+    {
+      "portFile": "apps/backend/src/contexts/billing/application/ports/billing-provider.port.ts",
+      "interfaceName": "BillingProviderPort",
       "methodName": "readAccountHealth",
       "adapterPaths": [
         "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"

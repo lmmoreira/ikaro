@@ -1885,7 +1885,7 @@ Charge {
   paidAt, provider, providerChargeId, paymentUrl, paymentUrlExpiresAt, receiptUrl   -- provider is NULL until provider creation succeeds: `markCreationReady` takes the provider along with the id and link
   paymentReturnSeenAt: DateTime | null
   refunded:        MinorAmount                         -- column `refunded_amount_minor`
-  providerCreationStatus: 'PENDING' | 'READY' | 'FAILED'   -- `FAILED` exists in the column's CHECK but is unreachable in M26: `markCreationFailed` records nothing, a failed attempt stays `PENDING`
+  providerCreationStatus: 'PENDING' | 'READY' | 'FAILED'   -- `FAILED` is reached only by `markCreationAbandoned` (TD64: a charge cancelled while its creation call was in flight that the provider never saw; the resolver marks it once the lookup can be trusted): a failed attempt stays `PENDING` (`markCreationFailed` records nothing). `markCreationResolved` stores the provider and id of an invoice the resolver found for such a charge, with no link and no event
   providerCancelPending: Boolean   -- set before the post-commit provider cancel of a locally cancelled charge, cleared on confirmation; reconcile retries it
   providerCreationAttempts / providerCreationLastAttemptAt   -- the creation lease: written only by the repository's claim, never by `save()`
   version:         Int             -- optimistic concurrency (second line of defence next to the charge row lock B-C1, docs/LOCK_CATALOG.md)

@@ -138,6 +138,72 @@ describe('Charge — provider creation, cancel flag and payment return', () => {
     });
   });
 
+  describe('markCreationResolved and markCreationAbandoned (TD64)', () => {
+    const ambiguous = () => new ChargeBuilder().withStatus('CANCELED').build();
+
+    it('markCreationResolved stores the provider and its id, with no link, no event and the status untouched', () => {
+      const charge = ambiguous();
+
+      charge.markCreationResolved('ASAAS', 'pay_found');
+
+      expect(charge.provider).toBe('ASAAS');
+      expect(charge.providerChargeId).toBe('pay_found');
+      expect(charge.providerCreationStatus).toBe('READY');
+      expect(charge.paymentUrl).toBeNull();
+      expect(charge.status).toBe('CANCELED');
+      expect(charge.domainEvents).toEqual([]);
+    });
+
+    it('markCreationResolved repeated with the same id is a no-op, another id is illegal', () => {
+      const charge = ambiguous();
+      charge.markCreationResolved('ASAAS', 'pay_found');
+
+      expect(() => charge.markCreationResolved('ASAAS', 'pay_found')).not.toThrow();
+      expect(() => charge.markCreationResolved('ASAAS', 'pay_other')).toThrow(
+        IllegalChargeTransitionError,
+      );
+    });
+
+    it('markCreationResolved rejects an empty provider id', () => {
+      expect(() => ambiguous().markCreationResolved('ASAAS', ' ')).toThrow(ChargeInvariantError);
+    });
+
+    it('markCreationAbandoned makes the creation FAILED and a repeat is a no-op', () => {
+      const charge = ambiguous();
+
+      charge.markCreationAbandoned();
+      charge.markCreationAbandoned();
+
+      expect(charge.providerCreationStatus).toBe('FAILED');
+      expect(charge.providerChargeId).toBeNull();
+      expect(charge.status).toBe('CANCELED');
+    });
+
+    it.each(['PENDING', 'OVERDUE', 'PAID'] as ChargeStatus[])(
+      'both are illegal on a %s charge (only a cancelled charge can be ambiguous)',
+      (status) => {
+        const charge = new ChargeBuilder().withStatus(status).build();
+
+        expect(() => charge.markCreationAbandoned()).toThrow(IllegalChargeTransitionError);
+        expect(() => charge.markCreationResolved('ASAAS', 'pay_1')).toThrow(
+          IllegalChargeTransitionError,
+        );
+      },
+    );
+
+    it('both are illegal on a cancelled charge whose creation already completed', () => {
+      const charge = new ChargeBuilder()
+        .withStatus('CANCELED')
+        .withProviderReady('ASAAS', 'pay_known')
+        .build();
+
+      expect(() => charge.markCreationAbandoned()).toThrow(IllegalChargeTransitionError);
+      expect(() => charge.markCreationResolved('ASAAS', 'pay_other')).toThrow(
+        IllegalChargeTransitionError,
+      );
+    });
+  });
+
   describe('recordPaymentReturn', () => {
     it('keeps the first return: a later one does not push the settlement margin out', () => {
       const charge = new ChargeBuilder().build();

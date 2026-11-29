@@ -7,6 +7,7 @@ import {
   OverdueChargeRef,
   PaidChargeRef,
   PendingCreationRef,
+  AmbiguousCreationRef,
   RecoveryChargeRef,
   IChargeRepository,
   ListChargesQuery,
@@ -97,6 +98,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
       const lastAttempt = this.claims.get(c.id)?.lastAttemptAt ?? null;
       const creationInFlight =
         c.providerChargeId === null &&
+        c.providerCreationStatus === 'PENDING' &&
         lastAttempt !== null &&
         lastAttempt.getTime() >= inFlightSince.getTime();
       return c.providerCancelPending || creationInFlight;
@@ -322,6 +324,28 @@ export class InMemoryChargeRepository implements IChargeRepository {
     return this.saved
       .filter((c) => c.status === 'PAID' && c.paidAt !== null && c.paidAt >= paidSince)
       .map((c) => ({ tenantId: c.tenantId, id: c.id, paidAt: c.paidAt as Date }))
+      .filter((ref) => after === undefined || key(ref) > key(after))
+      .sort((a, b) => key(a).localeCompare(key(b)))
+      .slice(0, limit);
+  }
+
+  // Cancelled charges whose creation never completed, attempted before the cutoff, in the index's
+  // order (last attempt, then id), one page after the given row.
+  async listAmbiguousCreationForJob(
+    attemptedBefore: Date,
+    limit: number,
+    after?: AmbiguousCreationRef,
+  ): Promise<AmbiguousCreationRef[]> {
+    const key = (ref: AmbiguousCreationRef): string =>
+      `${ref.lastAttemptAt.toISOString()}|${ref.id}`;
+    return this.saved
+      .filter((c) => c.status === 'CANCELED' && this.awaitingCreation(c))
+      .flatMap((c) => {
+        const lastAttemptAt = this.leaseOf(c)?.lastAttemptAt ?? null;
+        return lastAttemptAt !== null && lastAttemptAt.getTime() < attemptedBefore.getTime()
+          ? [{ tenantId: c.tenantId, id: c.id, lastAttemptAt }]
+          : [];
+      })
       .filter((ref) => after === undefined || key(ref) > key(after))
       .sort((a, b) => key(a).localeCompare(key(b)))
       .slice(0, limit);

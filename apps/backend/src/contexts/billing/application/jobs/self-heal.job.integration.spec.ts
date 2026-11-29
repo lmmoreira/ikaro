@@ -57,6 +57,7 @@ describe('SelfHealJob (integration, UC-140)', () => {
         world.clock,
       ),
       new ReleaseStaleSignupRegistrationsUseCase(registrationRepo),
+      world.resolveAmbiguous,
       new CheckProviderHealthUseCase(
         world.registry,
         world.health,
