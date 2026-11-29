@@ -89,6 +89,8 @@ export class AmbiguousCreationResolverService {
       return 'SKIPPED';
     }
 
+    // The empty answer describes the provider as of this instant, not of the moment it came back.
+    const lookedUpAt = this.clock.now();
     let matches: NormalizedChargeStatus[];
     try {
       // The reference is a label, not a key: keep only the charges that carry exactly our id.
@@ -98,7 +100,7 @@ export class AmbiguousCreationResolverService {
     } catch (err) {
       return this.left(command, 'the provider lookup failed', err);
     }
-    if (matches.length === 0) return this.nothingFound(command);
+    if (matches.length === 0) return this.nothingFound(command, lookedUpAt);
     return this.found(
       command,
       adapter,
@@ -111,10 +113,11 @@ export class AmbiguousCreationResolverService {
   // once the attempt is older than the lease plus the grace margin.
   private async nothingFound(
     command: ResolveAmbiguousCreationCommand,
+    lookedUpAt: Date,
   ): Promise<AmbiguousCreationResolution> {
     const trustAfter =
       (PROVIDER_CREATION_LEASE_MINUTES + AMBIGUOUS_CREATION_GRACE_MINUTES) * 60_000;
-    if (this.clock.now().getTime() - command.lastAttemptAt.getTime() < trustAfter) return 'WAITING';
+    if (lookedUpAt.getTime() - command.lastAttemptAt.getTime() < trustAfter) return 'WAITING';
     const abandoned = await this.txManager.run(async () => {
       const locked = await this.charges.findByIdForUpdate(command.tenantId, command.chargeId);
       if (locked === null || !isAmbiguous(locked)) return false;
@@ -131,32 +134,19 @@ export class AmbiguousCreationResolverService {
     provider: ReturnType<typeof providerOfMerchantProfileKey>,
     matches: readonly NormalizedChargeStatus[],
   ): Promise<AmbiguousCreationResolution> {
-    const payable = matches.filter((match) => PAYABLE_STATES.has(match.state));
-    const primary = payable[0] ?? matches[0];
-    if (matches.length > 1) {
-      this.logger.warn('billing_ambiguous_creation_duplicates: every payable match is cancelled', {
-        tenantId: command.tenantId,
-        chargeId: command.chargeId,
-        matches: matches.length,
-      });
-    }
-    // The duplicates go first, and the charge keeps its ambiguity until they are gone: once the
-    // primary is stored nothing would ever look for them again.
-    for (const duplicate of payable.slice(1)) {
-      const cancelled = await this.cancelDuplicate(command, adapter, duplicate.providerChargeId);
-      if (!cancelled) return this.left(command, 'a duplicate could not be cancelled');
-    }
+    const keep = await this.cancelAllButKept(command, adapter, matches);
+    if (keep === null) return this.left(command, 'a duplicate could not be cancelled');
     const stored = await this.txManager.run(async () => {
       const locked = await this.charges.findByIdForUpdate(command.tenantId, command.chargeId);
       if (locked === null || !isAmbiguous(locked)) return false;
-      locked.markCreationResolved(provider, primary.providerChargeId);
+      locked.markCreationResolved(provider, keep.providerChargeId);
       // A paid or already cancelled invoice has nothing to cancel: the webhook settles a payment.
-      if (PAYABLE_STATES.has(primary.state)) locked.markProviderCancelPending();
+      if (PAYABLE_STATES.has(keep.state)) locked.markProviderCancelPending();
       await this.charges.save(locked);
       return true;
     });
     if (!stored) return 'SKIPPED';
-    if (PAYABLE_STATES.has(primary.state)) {
+    if (PAYABLE_STATES.has(keep.state)) {
       await this.cancellation.execute({
         tenantId: command.tenantId,
         chargeIds: [command.chargeId],
@@ -166,25 +156,60 @@ export class AmbiguousCreationResolverService {
     return 'RESOLVED';
   }
 
-  // A duplicate the provider reports as paid is a payment, never cancelled here; any other failure
-  // leaves the whole charge for the next run (a cancel of an already cancelled charge is a no-op).
+  // The invoice the charge keeps is a paid one when the provider reports it: the payment webhook
+  // finds the charge by the stored provider id, so keeping a payable invoice beside a paid one would
+  // drop the payment. Otherwise it is the first payable match, else the first match. Every other
+  // payable match is cancelled first, and the charge keeps its ambiguity until they are gone: once
+  // the kept one is stored nothing would ever look for them again. `null`: a cancel failed.
+  private async cancelAllButKept(
+    command: ResolveAmbiguousCreationCommand,
+    adapter: BillingProviderPort,
+    matches: readonly NormalizedChargeStatus[],
+  ): Promise<NormalizedChargeStatus | null> {
+    const payable = matches.filter((match) => PAYABLE_STATES.has(match.state));
+    let keep = matches.find((match) => match.state === 'PAID') ?? payable[0] ?? matches[0];
+    if (matches.length > 1) {
+      this.logger.warn('billing_ambiguous_creation_duplicates: every payable match is cancelled', {
+        tenantId: command.tenantId,
+        chargeId: command.chargeId,
+        matches: matches.length,
+      });
+    }
+    const toCancel = payable.filter((match) => match !== keep);
+    while (toCancel.length > 0) {
+      const duplicate = toCancel.shift()!;
+      const outcome = await this.cancelDuplicate(command, adapter, duplicate.providerChargeId);
+      if (outcome === 'FAILED') return null;
+      if (outcome === 'PAID' && PAYABLE_STATES.has(keep.state)) {
+        // Paid since the lookup: it is the payment, so the charge keeps it, and the invoice kept so
+        // far becomes the one to cancel.
+        toCancel.push(keep);
+        keep = { ...duplicate, state: 'PAID' };
+      }
+    }
+    return keep;
+  }
+
+  // A duplicate the provider reports as paid is a payment, never cancelled here (`PAID`: the caller
+  // keeps it); any other failure leaves the whole charge for the next run (a cancel of an already
+  // cancelled charge is a no-op).
   private async cancelDuplicate(
     command: ResolveAmbiguousCreationCommand,
     adapter: BillingProviderPort,
     providerChargeId: string,
-  ): Promise<boolean> {
+  ): Promise<'CANCELLED' | 'PAID' | 'FAILED'> {
     try {
       await adapter.cancelCharge(providerChargeId);
     } catch (err) {
-      if (err instanceof ChargeAlreadyPaidError) return true;
+      if (err instanceof ChargeAlreadyPaidError) return 'PAID';
       this.logger.warn('billing_ambiguous_creation_duplicate_cancel_failed: left for the retry', {
         tenantId: command.tenantId,
         chargeId: command.chargeId,
         error: err instanceof Error ? err.message : String(err),
       });
-      return false;
+      return 'FAILED';
     }
-    return true;
+    return 'CANCELLED';
   }
 
   // A charge that cannot be settled stays selected. Past the cap the replacement it holds back has

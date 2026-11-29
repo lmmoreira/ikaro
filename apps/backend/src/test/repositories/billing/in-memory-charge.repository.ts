@@ -95,7 +95,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
         c.status === 'CANCELED' &&
         (kind === 'RECOVERY' || (c.periodStart?.value ?? null) === periodStart);
       if (!predecessor) return false;
-      const lastAttempt = this.claims.get(c.id)?.lastAttemptAt ?? null;
+      const lastAttempt = this.leaseOf(c)?.lastAttemptAt ?? null;
       const creationInFlight =
         c.providerChargeId === null &&
         c.providerCreationStatus === 'PENDING' &&

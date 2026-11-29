@@ -157,6 +157,50 @@ describe('AmbiguousCreationResolverService (integration)', () => {
     });
   });
 
+  it('the resolver and a cancel retry on one charge end consistent: stored once, cancelled, flag cleared', async () => {
+    const { charge, at } = await seedAmbiguous(PROVIDER_CREATION_LEASE_MINUTES + 1);
+    const providerChargeId = await createOrphanAtProvider(charge);
+    // The resolver has stored and flagged the charge when its provider cancel starts, so a cancel
+    // retry sees the flag. Both are held at the provider until each has arrived, so both act on the
+    // flagged row and both then clear the flag under B-C1.
+    const cancel = world.provider.cancelCharge.bind(world.provider);
+    let arrived = 0;
+    let resolverAtCancel: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const resolverReached = new Promise<void>((reached) => {
+      resolverAtCancel = reached;
+    });
+    const bothCancelling = new Promise<void>((both) => {
+      release = both;
+    });
+    jest.spyOn(world.provider, 'cancelCharge').mockImplementation(async (id) => {
+      arrived += 1;
+      if (arrived === 1) resolverAtCancel();
+      else release();
+      await bothCancelling;
+      return cancel(id);
+    });
+
+    const resolving = resolve(charge, at);
+    await resolverReached;
+    const retrying = world.cancellation.execute({
+      tenantId: tenant.tenantId,
+      chargeIds: [charge.id],
+      correlationId: 'corr-cancel-retry',
+    });
+    const [resolution, retried] = await Promise.all([resolving, retrying]);
+
+    expect(resolution).toBe('RESOLVED');
+    expect(retried.leftFlagged).toBe(0);
+    expect(world.provider.charges.get(providerChargeId)?.state).toBe('CANCELED');
+    expect(await row(charge.id)).toMatchObject({
+      status: 'CANCELED',
+      providerChargeId,
+      providerCreationStatus: 'READY',
+      providerCancelPending: false,
+    });
+  });
+
   it('another tenant’s ambiguous charge is never touched by this tenant’s run (tenant isolation)', async () => {
     const other = await world.seedSubscription({ configure: (b) => b.withTrialEndsAt(null) });
     const at = new Date(Date.now() - TRUSTED * MINUTE);

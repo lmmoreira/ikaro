@@ -158,7 +158,7 @@ describe('AmbiguousCreationResolverService', () => {
       );
     });
 
-    it('never cancels a match the provider reports as paid, and stores the payable one', async () => {
+    it('stores the paid match and cancels the payable one: the payment webhook finds the charge by that id', async () => {
       const charge = await seedAmbiguous(AFTER_LEASE);
       const payable = await createAtProvider(charge);
       const paid = addDuplicate(charge, 'PAID');
@@ -168,7 +168,10 @@ describe('AmbiguousCreationResolverService', () => {
 
       expect(cancel).not.toHaveBeenCalledWith(paid);
       expect((await h.provider.fetchChargeStatus(paid)).state).toBe('PAID');
-      expect((await stored(charge)).providerChargeId).toBe(payable);
+      expect((await h.provider.fetchChargeStatus(payable)).state).toBe('CANCELED');
+      const after = await stored(charge);
+      expect(after.providerChargeId).toBe(paid);
+      expect(after.providerCancelPending).toBe(false);
     });
 
     it('leaves the charge ambiguous when a duplicate cannot be cancelled, so the next run starts again', async () => {
@@ -184,15 +187,20 @@ describe('AmbiguousCreationResolverService', () => {
       expect(after.providerCreationStatus).toBe('PENDING');
     });
 
-    it('treats a duplicate that turned out to be paid as a payment, not a failure', async () => {
+    it('a duplicate that turns out to be paid while it is cancelled becomes the stored invoice, and the other one is cancelled', async () => {
       const charge = await seedAmbiguous(AFTER_LEASE);
-      await createAtProvider(charge);
-      addDuplicate(charge);
+      const first = await createAtProvider(charge);
+      const duplicate = addDuplicate(charge);
       jest
         .spyOn(h.provider, 'cancelCharge')
-        .mockRejectedValueOnce(new ChargeAlreadyPaidError('pay_fake_duplicate_PENDING'));
+        .mockRejectedValueOnce(new ChargeAlreadyPaidError(duplicate));
 
       await expect(resolve(charge, AFTER_LEASE)).resolves.toBe('RESOLVED');
+
+      expect((await h.provider.fetchChargeStatus(first)).state).toBe('CANCELED');
+      const after = await stored(charge);
+      expect(after.providerChargeId).toBe(duplicate);
+      expect(after.providerCancelPending).toBe(false);
     });
   });
 
@@ -249,6 +257,20 @@ describe('AmbiguousCreationResolverService', () => {
 
     it('waits while the attempt is younger than that, so a lagging provider list is not trusted', async () => {
       const charge = await seedAmbiguous(TRUSTED - 1);
+
+      await expect(resolve(charge, TRUSTED - 1)).resolves.toBe('WAITING');
+
+      expect((await stored(charge)).providerCreationStatus).toBe('PENDING');
+    });
+
+    it('judges the age at the moment the lookup started, not when its answer came back', async () => {
+      const charge = await seedAmbiguous(TRUSTED - 1);
+      const lookup = h.provider.findChargeByReference.bind(h.provider);
+      jest.spyOn(h.provider, 'findChargeByReference').mockImplementation(async (reference) => {
+        const found = await lookup(reference);
+        h.clock.advanceMs(2 * MINUTE);
+        return found;
+      });
 
       await expect(resolve(charge, TRUSTED - 1)).resolves.toBe('WAITING');
 
