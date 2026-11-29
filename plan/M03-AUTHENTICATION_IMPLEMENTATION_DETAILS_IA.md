@@ -2,6 +2,8 @@
 
 > ⚠️ **Stale paths:** this doc predates TD-21's BFF domain-slice migration — any `apps/bff/src/<flat-name>/` path here is now `apps/bff/src/features/<domain>/`. See `docs/REPOSITORY_STRUCTURE.md` for the current layout.
 
+> ⚠️ **M03-era history (auth flow and token details):** the flows in §3, the JWT payload in §4 and the `JwtStrategy` / `POST /auth/token` rows in §1 describe auth as M03 delivered it. They were not rewritten. The current behavior is in `apps/bff/src/features/auth/auth-staff-login.flow.ts`, `auth-tenant-login.flow.ts`, `token-assembly.ts` and `auth.controller.ts`, and in `docs/TENANT_ISOLATION_STRATEGY.md` and `docs/USE_CASES.md` (UC-021/UC-022). Specifics are flagged inline below.
+
 **Audience:** AI coding agents working on M04+  
 **Purpose:** Avoid re-learning what M03 solved. Load when touching auth, OAuth, JWT, BFF guards, customer/staff login, or tenant switching.  
 **Companion:** Always read `CLAUDE.md` first. Load this file for any M04+ work that touches the auth layer or BFF.
@@ -27,13 +29,13 @@
 | `InternalTenantReadController` | `src/contexts/platform/infrastructure/controllers/` | `GET /internal/tenants/by-slug/:slug` (static first) · `GET /internal/tenants/:tenantId` |
 | `GoogleStrategy` | `apps/bff/src/features/auth/strategies/google.strategy.ts` | `passReqToCallback: true` — validate signature is `(req, access, refresh, profile, done)` |
 | `GoogleAuthGuard` | `apps/bff/src/features/auth/guards/google-auth.guard.ts` | Overrides `getAuthenticateOptions()` — `type=staff` → `state='__staff__'`, `tenantSlug` → `state=<slug>` |
-| `JwtStrategy` | `apps/bff/src/features/auth/strategies/jwt.strategy.ts` | Reads Bearer header AND `access_token` cookie (inline regex — no cookie-parser) |
+| `JwtStrategy` | `apps/bff/src/features/auth/strategies/jwt.strategy.ts` | Reads Bearer header AND `access_token` cookie (inline regex — no cookie-parser). *(M03-era; today the session cookie extractor runs first and the Bearer header is only a fallback, because ikaro-web sends a Cloud Run IAM ID token as `Authorization: Bearer` — see the comment in `jwt.strategy.ts`.)* |
 | `JwtIssuerService` | `apps/bff/src/features/auth/jwt-issuer.service.ts` | `issueToken({ sub, tenantId, tenantSlug, role }): string`; `sub` = backend entity UUID always |
 | `SelectionTokenService` | `apps/bff/src/auth/selection-token.service.ts` *(historical: no longer in the codebase)* | 5-min JWTs with `type:'selection'` — prevents misuse as access token |
 | `JWT_COOKIE_OPTIONS` | `apps/bff/src/features/auth/cookie-options.ts` | `httpOnly, secure, sameSite:'lax', maxAge:7d, path:'/'` — import from here, never `main.ts` |
-| `IssueTokenDto` | `apps/bff/src/auth/dtos/issue-token.dto.ts` *(historical: no longer in the codebase)* | Zod schema for `POST /auth/token` body |
+| `IssueTokenDto` | `apps/bff/src/auth/dtos/issue-token.dto.ts` *(historical: no longer in the codebase)* | Zod schema for `POST /auth/token` body *(the route is gone too: `auth.controller.ts` has no `POST /auth/token`)* |
 | `SwitchTenantDto` | `apps/bff/src/features/auth/dtos/switch-tenant.dto.ts` | Zod schema for `POST /auth/switch-tenant` body |
-| `AuthController` | `apps/bff/src/features/auth/auth.controller.ts` | `GET /auth/google` · `GET /auth/google/callback` · `POST /auth/token` · `POST /auth/switch-tenant` |
+| `AuthController` | `apps/bff/src/features/auth/auth.controller.ts` | `GET /auth/google` · `GET /auth/google/callback` · `POST /auth/token` · `POST /auth/switch-tenant` *(M03-era list; `POST /auth/token` was removed with `SelectionTokenService`. Today's controller also has `GET /auth/logout`, `GET /auth/session`, `GET /auth/staff-tenants`, `POST /auth/switch-staff-tenant`, plus the dev-login and dev-signup-session routes)* |
 | `ZodValidationPipe` (BFF) | `packages/nestjs-http/src/zod-validation.pipe.ts` (moved from `apps/bff/src/shared/http/zod-validation.pipe.ts`) | Originally: separate copy from backend — BFF has no shared package dependency. Now the shared `@ikaro/nestjs-http` package holds the `ZodValidationPipe` |
 | `JwtAuthGuard` | `apps/bff/src/shared/guards/jwt-auth.guard.ts` | Global; `@Public()` bypasses it |
 | `TenantGuard` | `apps/bff/src/shared/guards/tenant.guard.ts` | Compares `X-Tenant-Slug` header with JWT `tenantSlug` |
@@ -108,6 +110,8 @@ Input DTOs are named `{Action}Dto`; Zod schema is `{Action}Schema`. Never use a 
 ## 3. Auth Flows
 
 ### UC-021 — Customer login (hotsite or general)
+> *M03-era flow. The selection-token branch (`SelectionToken`, `/select-tenant`, `POST /auth/token`) no longer exists — `SelectionTokenService` was removed. Current customer login: `auth-tenant-login.flow.ts`; the customer switches tenant with `POST /auth/switch-tenant`.*
+
 ```
 GET /auth/google?tenantSlug=lavacar-bh   (hotsite)
   → state=lavacar-bh → Google → callback
@@ -125,6 +129,8 @@ GET /auth/google   (no tenantSlug)
 ```
 
 ### UC-022 — Staff login
+> *M03-era flow (global staff lookup by Google id, `/auth/first-login`). Current staff login is tenant-specific: the tenant slug travels in the OAuth state and the flow finds that tenant's staff row by email, links the Google account if needed, and issues the token (`apps/bff/src/features/auth/auth-staff-login.flow.ts`); a person with active rows at several tenants moves between them after login with `GET /auth/staff-tenants` and `POST /auth/switch-staff-tenant` (`docs/TENANT_ISOLATION_STRATEGY.md`, `docs/USE_CASES.md` UC-022).*
+
 ```
 GET /auth/google?type=staff
   → state=__staff__ → Google → callback
@@ -146,6 +152,8 @@ POST /auth/switch-tenant { targetTenantId }   [JWT required, role: CUSTOMER]
 ---
 
 ## 4. JWT Payload
+> *M03-era payload. Today's tokens also carry `tenantName`, `userName` and `locale` (assembled in `apps/bff/src/features/auth/token-assembly.ts`); see `.copilot/context.md` §1 for the current claim list.*
+
 ```json
 {
   "sub":        "<backend-entity-uuid>",

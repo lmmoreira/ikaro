@@ -10,7 +10,7 @@
 
 | Artifact | Location | Notes |
 |---|---|---|
-| Quality gates workflow | `.github/workflows/pr-quality.yml` | lint, format, type-check, SonarCloud |
+| Quality gates workflow | `.github/workflows/pr-quality.yml` | lint, format, type-check (M01-era list: it also had SonarCloud; the `sonar` job now lives in `pr-tests.yml`, and `pr-quality.yml` has since gained the architecture, dependency, knip and env-contract jobs) |
 | Test workflow | `.github/workflows/pr-tests.yml` | unit tests + integration tests (Testcontainers) |
 | Security workflow | `.github/workflows/pr-tests.yml` (jobs `gitleaks`, `trivy-scan`, `checkov`) and `.github/workflows/weekly-jobs.yml` (job `snyk-sca`, weekly) | Gitleaks, Trivy, Checkov per PR; Snyk SCA weekly. Originally one file, `.github/workflows/pr-security.yml`, which no longer exists |
 | Backend Dockerfile | `apps/backend/Dockerfile` | multi-stage builder/runner, port 3001 |
@@ -31,7 +31,7 @@ pr-quality.yml
   ├── lint          (pnpm lint — ESLint zero warnings)
   ├── format        (pnpm prettier --check . )
   ├── type-check    (pnpm type-check — tsc --noEmit all workspaces)
-  └── sonarcloud    (fetch-depth: 0 required — SonarSource/sonarcloud-github-action@master)
+  └── sonarcloud    (M01-era; now job `sonar` in pr-tests.yml, using SonarSource/sonarqube-scan-action, `fetch-depth: 0` still required)
 
 pr-tests.yml
   ├── backend-unit          (pnpm --filter @ikaro/backend test:cov → uploads lcov.info artifact)
@@ -130,10 +130,10 @@ The SARIF upload uses `&& always()` so it runs even when Checkov fails — GitHu
 **`sonar-project.properties` values:**
 - `sonar.projectKey=lmmoreira_ikaro`
 - `sonar.organization=lmmoreira`
-- `sonar.javascript.lcov.reportPaths=apps/backend/coverage/lcov.info`
+- `sonar.javascript.lcov.reportPaths=apps/backend/coverage/lcov.info` *(M01-era value; `sonar-project.properties` now lists 7 reports: backend, bff, web, and the observability, env-validation, validation and hotsite-templates packages)*
 - `sonar.newCode.referenceBranch=main` ← differential coverage on changed code only
 
-**Coverage flow:** `test:cov` (pr-quality.yml) → `apps/backend/coverage/lcov.info` → SonarCloud reads via `sonar-project.properties`. The same lcov file is also uploaded as artifact in `pr-tests.yml`.
+**Coverage flow (M01-era; the unit jobs and the `sonar` job are now in `pr-tests.yml`):** `test:cov` (pr-quality.yml) → `apps/backend/coverage/lcov.info` → SonarCloud reads via `sonar-project.properties`. The same lcov file is also uploaded as artifact in `pr-tests.yml`.
 
 **`fetch-depth: 0` is required** for SonarCloud PR analysis. Without it, SonarCloud cannot compute the diff against `main`.
 
@@ -195,7 +195,7 @@ When adding new test fixtures with fake credentials, add a regex to the `[allowl
 | Secret | Used by | Notes |
 |---|---|---|
 | `SNYK_TOKEN` | `weekly-jobs.yml` (snyk-sca job; originally `pr-security.yml`) | From snyk.io account |
-| `SONAR_TOKEN` | `pr-quality.yml` (sonarcloud job) | From sonarcloud.io account |
+| `SONAR_TOKEN` | `pr-tests.yml` (`sonar` job; originally `pr-quality.yml`) | From sonarcloud.io account |
 | `GITHUB_TOKEN` | All workflows | Auto-provided by Actions — no setup needed |
 
 `SONAR_ORGANIZATION` is in `sonar-project.properties` (not a secret).
@@ -235,7 +235,7 @@ This pattern is also better design: the params object is named, self-documenting
 Check the SonarCloud PR decoration (appears as a check in the PR, not just a comment) for the full list on each PR.
 
 **⚠️ Custom "Fail on any new issue" CI step — MINOR issues also block merge:**
-`pr-quality.yml` has a step after the SonarCloud scan that calls the SonarCloud API and exits 1 if _any_ open issue exists on the PR — regardless of severity. The Quality Gate (coverage ≥ 80%, 0 security hotspots) is a separate check. Both must be green. Zero new issues of any severity is required.
+`pr-tests.yml`'s `sonar` job (originally `pr-quality.yml`) has a step after the SonarCloud scan that calls the SonarCloud API and exits 1 if _any_ open issue exists on the PR — regardless of severity. The Quality Gate (coverage ≥ 80%, 0 security hotspots) is a separate check. Both must be green. Zero new issues of any severity is required.
 
 **S2699 — Every `it()` must have at least one Jest `expect()`:**
 Supertest's `.expect(401)` or `.expect(200)` does NOT count as a Jest assertion. Every test block must contain at least one `expect(...)` from Jest. If the HTTP status code is all you care about, add `expect(response.status).toBe(...)` on the returned `body`.

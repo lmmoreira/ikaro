@@ -18,16 +18,15 @@ Ikaro follows a **RESTful API** standard using **JSON** for all payloads. All co
 ### 1. **Base URL**
 All endpoints are served by the **BFF** (`apps/bff/`) — the frontend never calls the backend directly.
 
-- **Production:** `https://bff.<ikaro-domain>/v1`
-- **Staging:** `https://ikaro-bff-staging-<hash>-uc.a.run.app/v1` (get URL from `terraform output bff_url`)
-- **Local:** `http://localhost:3002/v1`
+- **Public path (browser):** the web app's same-origin `/v1` gateway (`apps/web/app/v1/[...path]/route.ts`), e.g. `https://<web-host>/v1/...` (local: `http://localhost:3000/v1`). The gateway attaches the shared-secret `X-Web-Internal-Key` (and the Cloud Run IAM ID token when required) itself; the browser authenticates with the httpOnly session cookie, never a client-held token.
+- **Direct BFF hosts (internal only):** the BFF Cloud Run services are internal-ingress (`infra/terraform/envs/prod/main.tf`), so a direct host is reachable only from inside the VPC / the relay VM and from local development (`http://localhost:3002/v1`; staging URL from `terraform output bff_url`). A direct call must send `X-Web-Internal-Key` (`WebOnlyGuard`, global) — the `apps/bff/http/` request collection does.
 
 > The backend (`apps/backend/`) is an internal Cloud Run service. It is not publicly reachable. Only the BFF calls it, via `BACKEND_INTERNAL_URL`.
 
 ### 2. **Tenant Scoping (Mandatory)**
-- **Public/Guest Endpoints:** Must include `X-Tenant-Slug` header (e.g., `autowash-pro`).
-- **Authenticated Endpoints:** Must include `Authorization: Bearer <JWT>`.
-- **Validation:** The BFF will reject any request where the `X-Tenant-Slug` does not match the `tenantId/slug` context in the JWT (for authenticated requests).
+- **Public/Guest Endpoints:** The tenant-scoped ones (the public service, booking, availability and platform reads that resolve their tenant from the header) must include the `X-Tenant-Slug` header (e.g., `autowash-pro`); without it the BFF answers `400 BFF_TENANT_SLUG_HEADER_REQUIRED`. Public routes that do not resolve a tenant from it (signup, the public billing prices and the provider webhook, the path-slug hotsite manifest) do not take it; each route's own entry below states which applies (`docs/BFF_ARCHITECTURE.md` route table).
+- **Authenticated Endpoints:** Must carry the session JWT — the httpOnly session cookie (browser path; `__Host-access_token` in production, `access_token` outside it, `SESSION_COOKIE_NAME` in `apps/bff/src/features/auth/session-cookie.ts`; `httpOnly`, `Secure` in production, `SameSite=Lax`, `Path=/`, 7-day max age per `JWT_COOKIE_OPTIONS` in `cookie-options.ts`); the BFF's `JwtStrategy` falls back to `Authorization: Bearer <JWT>` only when there is no cookie (direct/internal calls, `apps/bff/src/features/auth/strategies/jwt.strategy.ts`). `X-Tenant-Slug` is optional on these calls; when sent it must match the JWT.
+- **Validation:** The BFF will reject (`403 AUTH_TENANT_MISMATCH`) any authenticated request whose `X-Tenant-Slug`, when present, does not match the JWT's tenant slug (`TenantGuard`).
 
 ### 3. **Transient `503` — retry on `Retry-After`**
 Any endpoint can answer `503` with `Retry-After: 1` (seconds) and a problem body whose `code` is `AUTH_TRANSACTION_CONTENTION`: the backend aborted the request because a lock wait exceeded 2s or Postgres chose it as a deadlock victim (M23-S49). Nothing was written, so the request is safe to repeat; the body carries no SQL, lock key or identifier. The same status and header also leave the BFF when the backend is unreachable (`BFF_UPSTREAM_UNAVAILABLE`). Full contract: `docs/ERROR_CATALOG.md` § HTTP Status Usage and § For Frontend Developers.
@@ -134,7 +133,7 @@ A response field that refers to a stored public object is a **full public URL, r
 - `GET /auth/logout` -> Clears the `access_token` cookie, redirects to the hotsite (or bare frontend URL if `tenantSlug` is absent/invalid).
 - `POST /auth/switch-tenant` -> (UC-023, customer) `{ targetTenantId: uuid }` — sets `access_token` httpOnly cookie with new tenant scope; returns `{ tenantSlug: string; expiresIn: string }`. No JWT in response body.
 - `GET /auth/staff-tenants` -> (UC-022, staff, authenticated) Lists every active tenant the current Google account is staff at: `StaffTenantOption[]` of `{ staffId, tenantId, tenantSlug, tenantName, role, operational }`. `operational` is `false` for a suspended tenant, which stays listed and can still be switched into; no reason is returned (*built, M25-S26*; read per tenant from the backend access answer, `## Billing — Access Resolution and Suspended-State Effects`).
-- `POST /auth/switch-staff-tenant` -> (UC-022, staff) Same shape as the customer switch, staff-scoped.
+- `POST /auth/switch-staff-tenant` -> (UC-022, staff) `{ staffId: uuid }` (the `staffId` of one entry of `GET /auth/staff-tenants`; `apps/bff/src/features/auth/dtos/switch-staff-tenant.dto.ts`) — same response and cookie behavior as the customer switch, staff-scoped.
 - `GET /auth/session` -> (any authenticated role) One call for the hotsite's auth bar: `{ staff: { id, name } | null, customer: { customerId, name } | null }`. The BFF makes exactly one backend lookup (`/staff/me` for STAFF|MANAGER, `/customers/me` otherwise).
 - `POST /auth/dev-login` -> (public, **local/staging dev tooling and E2E harnesses only**, never reachable by real users; not rate-limited) signs a test actor in without Google OAuth; see `docs/BFF_ARCHITECTURE.md` § Public vs Protected Routes.
 - `GET /staff/me` -> (STAFF|MANAGER) The caller's own staff record, derived from the request context, never a URL param. The backend also has `GET /staff/me/tenants` and `GET /staff/me/status` (`{ isActive }`, the BFF's `ActiveStaffGuard` self-check); these two are backend-internal and not exposed by the BFF.

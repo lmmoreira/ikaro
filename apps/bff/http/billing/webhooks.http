@@ -11,7 +11,8 @@
 #   2. pnpm --filter @ikaro/backend run migration:run
 #   3. pnpm --filter @ikaro/backend run dev  (port 3001)
 #   4. pnpm --filter @ikaro/bff run dev      (port 3002)
-#   5. ASAAS_WEBHOOK_TOKEN set in apps/bff/.env.local (any value, 1+ characters)
+#   5. ASAAS_WEBHOOK_TOKEN set in apps/bff/.env.local (any value, 1+ characters), and the same value
+#      in apps/backend/.env: REST Client's $dotenv reads that file (rest-client.dotenv.path)
 #
 # REST Client environment: select "local" in VS Code status bar
 

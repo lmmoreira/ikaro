@@ -131,7 +131,7 @@ UC-XXX: [Use Case Name]
 - **Alternative Flows:**
   - **A1: Slot no longer available** → System shows error and suggests adjacent free slots that also fit `totalDurationMins`.
   - **A1c: The booking's time is not one the business is open for (TD50)** → `409 BOOKING_SLOT_CLOSED` (a weekday the business does not work, a full-day, partial or resource closure over the booking) or `409 BOOKING_OUTSIDE_BUSINESS_HOURS` (open day, starting before opening or ending after closing), by the same rule as UC-001 A10. The approval is judged at the time it commits: the new `scheduledAt` when the request overrides it, otherwise the booking's own time, so a request made before a closure cannot be approved into it (a direct staff booking, UC-108, could not be made there either). Staff and managers are not exempt. Nothing is committed and the booking stays `PENDING`/`INFO_REQUESTED`; staff approve with an open `scheduledAt` or reject it. An already-`APPROVED` booking is never re-checked when a closure is added later.
-  - **A1b: The request's approval deadline has passed (TD51)** → On a resource-scoped `MANUAL_APPROVAL` booking the hold (`Service.bookingPolicy.manualHoldMinutes`, default 30 minutes from the request) has run out → `409 BOOKING_APPROVAL_HOLD_EXPIRED`, nothing is committed. Applies to `PENDING` and `INFO_REQUESTED` alike, even when the expiry job has not run yet; the booking is then cancelled by the system on the job's next run (`ExpireBookingHoldsJob`: slot released, the customer sent the "expired unanswered" email, managers none, as UC-070 A5 does for a recurring schedule; `docs/BUSINESS_LOGIC_REFERENCE.md` § `resource_occupancy.lock_state` lifecycle). Reject and cancel are still available until then.
+  - **A1b: The request's approval deadline has passed (TD51)** → On a resource-scoped `MANUAL_APPROVAL` booking the hold (the longest `Service.bookingPolicy.manualHoldMinutes` among the booking's services, never below 30 minutes — a floor — counted from the request; UC-055) has run out → `409 BOOKING_APPROVAL_HOLD_EXPIRED`, nothing is committed. The approval refusal applies to `PENDING` and `INFO_REQUESTED` alike, even when the expiry job has not run yet. The job itself expires only a `PENDING` booking (`ExpireBookingHoldsJob.isStillExpired`, `apps/backend/src/contexts/booking/application/jobs/expire-booking-holds.job.ts`): an `INFO_REQUESTED` booking is waiting on the customer and keeps its hold (UC-005 A4), so it stays until staff decide or someone cancels it. An expired `PENDING` booking is cancelled by the system on the job's next run (`ExpireBookingHoldsJob`: slot released, the customer sent the "expired unanswered" email, managers none, as UC-070 A5 does for a recurring schedule; `docs/BUSINESS_LOGIC_REFERENCE.md` § `resource_occupancy.lock_state` lifecycle). Reject and cancel are still available until then.
   - **A2: Admin adds internal notes** → System stores notes on the booking (optional).
   - **A3: Admin spots an issue with the line list** → For MVP, admin asks the customer to cancel and re-book (no "edit lines on approval" UC yet).
 
@@ -211,7 +211,7 @@ UC-XXX: [Use Case Name]
   1. System displays customer's bookings in sections (`apps/web/features/customer/booking-sections.ts`'s `splitBookingSections()` is the single source of truth for this grouping — reused by the home dashboard, the list, and each row):
      - **Upcoming:** APPROVED bookings with date ≥ today
      - **Pending:** PENDING or INFO_REQUESTED bookings awaiting admin action
-     - **Past:** COMPLETED, CANCELLED, or REJECTED bookings
+     - **Past:** COMPLETED, CANCELLED, REJECTED, or NO_SHOW bookings (`HISTORY_STATUSES` in `booking-sections.ts`)
   2. Each booking shows: the list of services in the booking, date, time, status, total price, total duration.
   3. For APPROVED upcoming bookings: customer can see "Cancel" button.
   4. For PENDING / INFO_REQUESTED bookings: customer can see "Cancel Request" button.
@@ -222,7 +222,7 @@ UC-XXX: [Use Case Name]
 
 - **Alternative Flows:**
   - **A1: No bookings** → System shows "You haven't booked yet"
-  - **A2: Cancellation not eligible** → Cancel button hidden with note: "Cancellation available up to `tenants.settings.booking.cancellationWindowHours` hours before your appointment"
+  - **A2: Cancellation not eligible** → Cancel button hidden with note: "Cancellation available up to `tenants.settings.booking.cancellationWindowHours` hours before your appointment" (shown once `now >= cancellableUntil`, i.e. when the booking is no longer cancellable; the exact cutoff instant already counts as past the window — UC-007)
 
 - **Postconditions:** Customer sees booking history and loyalty status
 - **Events Triggered:** None (read operation)
@@ -233,12 +233,12 @@ UC-XXX: [Use Case Name]
 
 - **Actor:** Authenticated Customer
 - **Preconditions:** Booking belongs to the customer and is in APPROVED, PENDING, or INFO_REQUESTED state.
-  - For APPROVED bookings: time to booking ≥ `tenants.settings.booking.cancellationWindowHours`.
+  - For APPROVED bookings: `now() < scheduledAt − tenants.settings.booking.cancellationWindowHours` (strict — exactly at the cutoff instant the booking is no longer cancellable; `Booking.isEligibleForCancellation`, `canCancelBooking` in `booking-sections.ts`). The window is read live from the tenant's current settings, so a change also affects existing bookings; `cancellationWindowHours = 0` does not disable cancellation (it stays allowed until the start). A service's `cancellationWindowHoursOverride` is stored but not yet read by this path (follow-up TD66).
   - For PENDING / INFO_REQUESTED bookings: no time restriction — customer may cancel a pending request at any time.
 - **Trigger:** Customer clicks "Cancel Booking" (APPROVED) or "Cancel Request" (PENDING / INFO_REQUESTED)
 - **Endpoint:** `PATCH /v1/bookings/:id/cancel` (CUSTOMER | STAFF | MANAGER — BFF dispatches to `/cancel-customer` for CUSTOMER, `/cancel-admin` for staff)
 - **Main Flow:**
-  1. If booking is APPROVED: System validates that `scheduledAt − now() ≥ tenants.settings.booking.cancellationWindowHours`. If not, returns error (A1).
+  1. If booking is APPROVED: System validates that `now() < scheduledAt − tenants.settings.booking.cancellationWindowHours` (strict: at the exact cutoff instant the cancellation is refused). If not, returns error (A1).
   2. If booking is PENDING or INFO_REQUESTED: no time validation needed — proceed directly.
   3. Customer sees confirmation: "Cancelar este agendamento?"
   4. Customer clicks "Confirmar"
@@ -268,7 +268,7 @@ UC-XXX: [Use Case Name]
   2. Admin clicks "Cancel Booking"
   3. Admin enters reason (e.g., "Emergency closure", "Staff unavailable")
   4. Admin clicks "Confirm"
-  5. System transitions: APPROVED/PENDING → CANCELLED
+  5. System transitions: APPROVED/PENDING/INFO_REQUESTED → CANCELLED (`Booking.cancel`)
   6. System records cancelledBy (staff UUID) and reason
   7. System publishes `BookingCancelled` event (with isBusiness = true)
   8. Admin sees success confirmation
@@ -309,8 +309,8 @@ UC-XXX: [Use Case Name]
   6. Staff/Admin clicks "Confirm".
   7. System transitions booking: `APPROVED → COMPLETED` (all lines complete together — no partial completion in MVP).
   8. System records `completedBy`, `completedAt`, `afterServicePhotoUrls`, `adminNotes`.
-  9. For each line: system sets `actualPriceCharged` (staff-entered value, or `priceAtBooking` if unchanged). System caches `totalActualPrice = SUM(lines.actualPriceCharged)`.
-  10. System publishes `BookingCompleted` event with the full line list (including `actualPriceCharged` per line and `totalActualPrice`).
+  9. For each line: system sets `actualPriceCharged` (staff-entered value, or `priceAtBooking` if unchanged). System caches `totalActualPrice = SUM(lines.actualPriceCharged) − discountByPoints.amountDeducted` (the points discount of A6; without a discount it is exactly the gross line sum). `totalActualPrice` is `null` until the booking is `COMPLETED`, and each line's `actualPriceCharged` stays gross — the discount is never spread across lines (`Booking.applyActualPrices`).
+  10. System publishes `BookingCompleted` event with the full line list (including `actualPriceCharged` per line and `totalActualPrice`, net of any points discount).
   11. If `customerId != null`: Loyalty Context inserts one `LoyaltyEntry` per line using `pointsValueAtBooking` — **loyalty points are not affected by the actual price charged**. Points are earned only while the tenant is operational and entitled to `LOYALTY`: a suspended or unentitled tenant earns nothing for this booking, while a discount already spent (A6) is still settled; the access read fails open (`docs/BUSINESS_LOGIC_REFERENCE.md` § Loyalty — Completing a booking: earn and settle, UC-121).
   12. System shows success, displaying a summary (the `PATCH` response itself is only the flat `{ bookingId, status, completedAt, totalActualPrice }`; it does not return the per-line figures):
       ```
@@ -324,8 +324,8 @@ UC-XXX: [Use Case Name]
   - **A1: No-show** → Staff or manager records the customer as a no-show instead of completing the booking — see UC-074 (`APPROVED → NO_SHOW`, only after the appointment's end time).
   - **A2: Multiple photos** → Staff can add/remove photos before confirming.
   - **A3: Photo upload fails** → System allows completion without photos (optional).
-  - **A4: Guest booking** → Booking is marked COMPLETED but no `LoyaltyEntry` is created (no `customerId`). Notification still sends a "thanks" email to the guest with the actual amounts.
-  - **A5: All lines charged at full price** → Staff leaves all fields unchanged. `actualPriceCharged = priceAtBooking` for every line. `totalActualPrice = totalPrice`.
+  - **A4: Guest booking** → Booking is marked COMPLETED but no `LoyaltyEntry` is created (no `customerId`). The guest receives no email at completion: the Notification Context has no consumer of `BookingCompleted` (`docs/DOMAIN_EVENTS.md`), and the only completion-time email, `ServicePointsEarned`, needs a `customerId`. A "thanks"/summary email with the actual amounts is **not implemented** for guests or customers.
+  - **A5: All lines charged at full price** → Staff leaves all fields unchanged. `actualPriceCharged = priceAtBooking` for every line. `totalActualPrice` = the gross line sum (= `totalPrice`, since no discount was applied).
   - **A6: Customer has loyalty points and `tenants.settings.loyalty.pointsPerCurrencyUnit > 0`** → Staff applies a points-based discount during completion:
     1. System shows a loyalty strip: customer's active balance + currency equivalent (e.g. "João tem 350 pontos = R$ 35,00", based on `pointsPerCurrencyUnit = 10`).
     2. Staff enters how many points to use, or clicks "Usar todos". Points capped at `min(currentPoints, totalActualPrice × pointsPerCurrencyUnit)` so the discount never exceeds the booking total.
@@ -336,7 +336,7 @@ UC-XXX: [Use Case Name]
     - Only shown when `customerId != null` AND `pointsPerCurrencyUnit > 0`. Not available for guest bookings (A4).
     - `amountDeducted` exceeding the booking's actual total → `422 Unprocessable` — discount cannot exceed the amount charged.
 
-- **Postconditions:** Booking is COMPLETED. `actualPriceCharged` set on every line; `totalActualPrice` cached on the booking. For authenticated customers: N new `LoyaltyEntry` rows (N = number of lines, points based on `pointsValueAtBooking` regardless of price). When A6 applies: customer's loyalty balance decremented and a `LoyaltyRedemption` recorded, linked to the booking. Notification email shows both quoted and actual amounts.
+- **Postconditions:** Booking is COMPLETED. `actualPriceCharged` set on every line; `totalActualPrice` cached on the booking. For authenticated customers: N new `LoyaltyEntry` rows (N = number of lines, points based on `pointsValueAtBooking` regardless of price). When A6 applies: customer's loyalty balance decremented and a `LoyaltyRedemption` recorded, linked to the booking. For a signed-in customer, the Notification Context sends only the points-earned email (`ServicePointsEarned`, `service-points-earned.handler.ts`); a quoted-versus-actual summary email on completion is not implemented, and a guest receives nothing.
 - **Events Triggered:** `BookingCompleted` (once), `ServicePointsEarned` (once per booking, carrying every line's points; only when `customerId != null` and the tenant may earn points, see step 11).
 
 ---
@@ -537,19 +537,22 @@ else:
 partialClosures = ScheduleClosures for (tenantId, date) where startTime IS NOT NULL
 for each candidate slot in effectiveHours at slotGranularityMinutes:
     blockedByPartialClosure = partialClosures.any(c => slot overlaps [c.startTime, c.endTime])
-    blockedByBooking = APPROVED bookings.any(b => slot overlaps b window)
+    blockedByBooking = HOLD or COMMITTED resource_occupancy rows.any(o => slot overlaps o window)
+                       // a PENDING booking holds its slot (HOLD) and blocks it just like an APPROVED one (COMMITTED)
     if not blockedByPartialClosure and not blockedByBooking:
         → slot is available
 ```
 
-**Resource-scoped variant (M21 Cluster 1):** the resolution above is the tenant-wide case — UC-011's own Guest flow doesn't select a resource today, so this stays exactly what a Guest query resolves. `GET /schedule/availability(/summary)` also accepts an optional `resourceId` (staff/manager-facing use, e.g. checking one professional's calendar) that scopes the same three-layer resolution to that resource's own closures/openings/workingHours — see `docs/DOMAIN_MODEL.md` § Three-Layer Schedule Resolution for the full resource-aware precedence, not duplicated here to avoid the two copies drifting apart.
+**What "occupied" means:** availability reads `resource_occupancy` rows in lock state `HOLD` (a `PENDING`/`INFO_REQUESTED` request still inside its hold) or `COMMITTED` (an `APPROVED` booking) — not `bookings` rows, and not only approved bookings (`TypeOrmBookingAvailabilityAdapter.findOccupancyByTenantAndResource`, `typeorm-booking-availability.adapter.ts`). The rows read are those of the **chosen resource** when the query is resource-scoped (below), and otherwise those of the resources the basket's services need: the tenant's single `LOCATION` resource for a service with no resource requirements (the tenant-wide case, which is what the pseudocode above describes), or each required resource for a service that has requirements (`AvailabilityQueryService.computeSlots`).
+
+**Resource-scoped variant (M21 Cluster 1, M23):** the resolution above is the tenant-wide case. A guest or customer **can** choose a resource when the service has a `CUSTOMER_CHOICE` requirement (UC-061): the booking form sends the pinned picks as `resourceSelections` on `GET /schedule/availability(/summary)` (`apps/web/features/booking/hooks/useAvailabilityCalendarState.ts`; the BFF forwards them verbatim and rejects combining them with `resourceId`), and the calendar then shows only the slots where those resources are free. `GET /schedule/availability(/summary)` also accepts an optional `resourceId` (staff/manager-facing use, e.g. checking one professional's calendar) that scopes the same three-layer resolution to that resource's own closures/openings/workingHours — see `docs/DOMAIN_MODEL.md` § Three-Layer Schedule Resolution for the full resource-aware precedence, not duplicated here to avoid the two copies drifting apart.
 
 1. Load `slotGranularityMinutes`, `serviceBufferMinutes`, business hours, and timezone from `tenants.settings`
 2. Compute `bookingDurationMins` from basket + buffer
 3. Compute `requiredSlots = CEIL(bookingDurationMins / slotGranularityMinutes)`
 4. For each date: resolve effective hours using 3-layer logic above
 5. For each potential start-time in effectiveHours:
-   - Check all `requiredSlots` consecutive slots are free (no partial closure overlap, no APPROVED booking overlap)
+   - Check all `requiredSlots` consecutive slots are free (no partial closure overlap, no `HOLD`/`COMMITTED` occupancy overlap)
    - Check all slots fall within effectiveHours
    - If yes → available; if no → unavailable
 
@@ -557,7 +560,7 @@ for each candidate slot in effectiveHours at slotGranularityMinutes:
 ```
 14:00–14:30: Free ✓
 14:30–15:00: Free ✓
-15:00–15:30: APPROVED booking ✗
+15:00–15:30: Occupied (HOLD or COMMITTED) ✗
 15:30–16:00: Free ✓
 
 Start 14:00: ✓ (14:00 free + 14:30 free = available)
@@ -578,7 +581,7 @@ Called once per calendar view (e.g. user opens the booking page or presses `>` t
 GET /v1/schedule/availability/summary?from=YYYY-MM-DD&to=YYYY-MM-DD&serviceIds=uuid,uuid
 ```
 
-Backend loads ScheduleClosures, ScheduleOpenings, and APPROVED bookings for the **full date range in 3 DB queries**, then runs `AvailabilityService.calculate()` per day (pure in-memory). Returns:
+Backend loads ScheduleClosures, ScheduleOpenings, and the `HOLD`/`COMMITTED` resource occupancy (a `PENDING` hold blocks too) for the **full date range in 3 DB queries**, then runs `AvailabilityService.calculate()` per day (pure in-memory). Returns:
 ```json
 [
   { "date": "2026-06-01", "available": true,  "slotCount": 12 },
@@ -605,7 +608,7 @@ Returns:
 
 #### **Main Flow:**
 1. Frontend loads calendar view → calls Phase 1 summary for the current week/month range.
-2. System loads in one pass: `ScheduleClosures`, `ScheduleOpenings`, APPROVED bookings for the range + tenant settings.
+2. System loads in one pass: `ScheduleClosures`, `ScheduleOpenings`, `HOLD`/`COMMITTED` resource occupancy for the range + tenant settings.
 3. For each date in the range, system runs the 3-layer resolution algorithm and returns `{ date, available, slotCount }`.
 4. Frontend renders the calendar: green days (`available: true`), grey days (`available: false`).
 5. User navigates to next/previous week → repeat from step 1 for the new range.
@@ -896,13 +899,13 @@ Returns:
 - **Preconditions:** Service exists, `bookingModel = APPOINTMENT`.
 - **Trigger:** Staff or manager edits the service's booking policy.
 - **Main Flow:**
-  1. Staff/manager sets approval mode (`AUTO_CONFIRM`/`MANUAL_APPROVAL`, inheriting the tenant default when left blank) and, if `MANUAL_APPROVAL`, the hold duration.
+  1. Staff/manager sets approval mode (`AUTO_CONFIRM`/`MANUAL_APPROVAL`, inheriting the tenant default when left blank) and, if `MANUAL_APPROVAL`, the hold duration (`manualHoldMinutes`, positive whole minutes; blank uses the 30-minute platform default). **Intended rule:** an `AUTO_CONFIRM` service creates an `APPROVED` one-off booking directly, and a `MANUAL_APPROVAL` service a capacity-holding `PENDING` one. **Known gap — current behavior:** the one-off request path never reads the approval mode: `Booking.requestBooking` (`apps/backend/src/contexts/booking/domain/booking.aggregate.ts`, `buildRequestedProps`) always creates `PENDING` with a `HOLD` occupancy (`resolveHoldExpiresAt`), so a staff approval is always required for a customer/guest one-off booking; only a recurring schedule (UC-070) honors the mode today. Closing the gap is tracked in TD65 (one-off `AUTO_CONFIRM`: investigate, then stories). The hold of a one-off booking is the **longest** `manualHoldMinutes` among the booking's services (a service without one counts as 30), and **never below 30 minutes** — 30 is a floor (`resolveHoldExpiresAt`, `booking-request.helpers.ts`), so a service configured with fewer minutes still yields a 30-minute hold; the validation itself accepts any positive integer. A recurring schedule's `approvalHoldExpiresAt` is different: it uses the one service's own `manualHoldMinutes ?? 30` with no floor (`resolveApprovalStatus`, `recurring-booking-schedule-request.helpers.ts`).
   2. Staff/manager sets the cancellation window, minimum notice, and maximum advance (all inheriting tenant defaults when left blank). The tenant's booking window is the **ceiling**: the minimum notice can only be raised and the maximum advance only lowered, and the effective minimum notice (in whole days) must be shorter than the effective maximum advance (M23-S33, A5).
   3. Staff/manager toggles whether the service allows recurring private reservations and availability alerts (Cluster 3). When recurrence is on, they may also set the maximum term of a recurring schedule for this service (`recurringHorizonDays`, 1–180 days; blank inherits the 90-day platform default) — it caps every recurring schedule for the service, whether a customer or staff creates it (UC-070). The toggle is not validated against the service's resource requirements: turning it on does not make a service recurrable, because UC-070 also requires every requirement to be of quantity one and resolvable per occurrence, and no `legs` (see its Preconditions). The customer form offers all three eligible shapes (none, one, or several requirements — a pick group per `CUSTOMER_CHOICE` requirement, TD49 Story 2) and adds one web-only exclusion, a customer-chosen duration. The editor says so with an advisory hint under the toggle (TD49-S03), computed from the last-saved service, that names why the service cannot recur (not an appointment service, legs, a pickup address, a quantity above 1, a customer-chosen duration, or a `NONE` requirement that is not the default location — "several requirements" is no longer a reason); it never blocks saving.
   4. If the service has `durationPolicy = CUSTOMER_SELECTED`, staff/manager also sets minimum/maximum/increment duration, the per-increment price, and optional minimum charge.
-  5. System saves the policy on `Service`; every subsequent booking snapshots the effective values at submission time.
+  5. System saves the policy on `Service`. Only the hold deadline is fixed at submission (written to the booking's `HOLD` occupancy row); the cancellation and reschedule windows are evaluated against the current tenant/service values each time they are checked, so a change also affects existing bookings (the `cancellationWindowHoursOverride` itself is not yet read by the customer self-cancel path: TD66).
 - **Alternative Flows:**
-  - **A1: Staff/manager reduces the cancellation window or approval hold below a value already relied on by an in-flight booking** → No retroactive effect; only bookings created after the change use the new values.
+  - **A1: Staff/manager reduces the cancellation window or approval hold below a value already relied on by an in-flight booking** → The approval hold already written to an in-flight booking's `HOLD` row is not changed; the cancellation window is read live, so a reduced window applies to existing bookings too.
   - **A2: Staff/manager sets `durationPolicy = CUSTOMER_SELECTED` without a `pricingPolicy`** → `422 Unprocessable` — a variable-duration service must declare how it prices.
   - **A3: Staff/manager sets `recurringHorizonDays` outside 1–180** → rejected: the dashboard shows an inline range error and blocks the save; a direct API call gets `400` (request validation). The ceiling bounds how many occurrences one schedule can materialize at creation.
   - **A4: Staff/manager sets `durationPolicy = CUSTOMER_SELECTED` on a service that has `legs`** → `409 Conflict` (`BOOKING_SERVICE_LEGS_CUSTOM_DURATION_CONFLICT`) — see UC-052 A2; the dashboard disables the "Cliente escolhe" option (with an explanatory hint) for a legged service so a manager never reaches this error from the UI.
@@ -1007,12 +1010,12 @@ Returns:
 
 ## Customer/Guest Appointment Booking & Extensions Use Cases (M23 Cluster 3)
 
-> Introduced by M23 — Multi-Vertical Scheduling, Cluster 3 (Customer/guest appointment booking + extensions). Depends on Cluster 1 (`Resource`) and Cluster 2 (`Service` extensions, availability engine). See `docs/DOMAIN_MODEL.md` § `RecurringBookingSchedule`/`AvailabilityAlert`/`FutureCommitmentException` and `docs/DATABASE_SCHEMA.md`. Approval throughout: every CAND below uses the service's effective approval policy (UC-055) — `AUTO_CONFIRM` creates `APPROVED`, `MANUAL_APPROVAL` creates capacity-holding `PENDING` with the snapshotted hold duration.
+> Introduced by M23 — Multi-Vertical Scheduling, Cluster 3 (Customer/guest appointment booking + extensions). Depends on Cluster 1 (`Resource`) and Cluster 2 (`Service` extensions, availability engine). See `docs/DOMAIN_MODEL.md` § `RecurringBookingSchedule`/`AvailabilityAlert`/`FutureCommitmentException` and `docs/DATABASE_SCHEMA.md`. Approval throughout: every CAND below is meant to use the service's effective approval policy (UC-055) — `AUTO_CONFIRM` creates `APPROVED`, `MANUAL_APPROVAL` creates capacity-holding `PENDING` with the hold duration (the longest `manualHoldMinutes` among the booking's services, never below 30). **Known gap:** that is the intended rule for a one-off booking, not today's behavior — `Booking.requestBooking` always creates `PENDING` (a customer/guest one-off booking always waits for staff, even on an `AUTO_CONFIRM` service); only recurring schedules (UC-070) honor `AUTO_CONFIRM` today. Tracked in TD65 (see UC-055).
 
 ### **UC-061: Customer Books With a Specific Chosen Staff Member**
 
 - **Actor:** Customer or Guest
-- **Endpoint:** `POST /bookings` (existing UC-001/002 endpoint; resource-scoped internally per UC-058)
+- **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`) (the existing UC-001/UC-002 endpoints; resource-scoped internally per UC-058). Staff booking on a customer's behalf uses `POST /bookings/staff` (UC-108).
 - **Preconditions:** Service has a requirement with `selectionMode: CUSTOMER_CHOICE` — typically `STAFF`, but a `ROOM` or `EQUIPMENT` requirement is chosen the same way, and a service can have one such requirement per resource type.
 - **Trigger:** Customer selects the service and is prompted to choose the resource(s) (a staff member, a room, equipment). The prompt is **one booking step per unit** — a flat service is one step with a section per chosen requirement; a legged service (UC-065) gets one step per leg that has a choice; a service whose requirements are all automatic has **no step**.
 - **Main Flow:**
@@ -1031,7 +1034,7 @@ Returns:
 ### **UC-062: Customer Books Auto-Assigned From a Fungible Resource Pool**
 
 - **Actor:** Customer or Guest
-- **Endpoint:** `POST /bookings`
+- **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`)
 - **Preconditions:** Service has `resourceRequirements = [{ type: ROOM|EQUIPMENT, selectionMode: AUTO_FUNGIBLE_POOL }]`.
 - **Trigger:** Customer selects the service (e.g. "book a court").
 - **Main Flow:**
@@ -1048,7 +1051,7 @@ Returns:
 ### **UC-063: Customer Books a Service Configured for System-Auto-Assigned Named Staff**
 
 - **Actor:** Customer or Guest
-- **Endpoint:** `POST /bookings`
+- **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`)
 - **Preconditions:** Service has `resourceRequirements = [{ type: STAFF, selectionMode: AUTO_ANY }]`.
 - **Trigger:** Customer selects the service.
 - **Main Flow:**
@@ -1066,7 +1069,7 @@ Returns:
 ### **UC-064: Customer Books a Bundled-Resource Appointment**
 
 - **Actor:** Customer or Guest
-- **Endpoint:** `POST /bookings`
+- **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`)
 - **Preconditions:** Service has `resourceRequirements.length >= 2` (e.g. dentist + chair).
 - **Trigger:** Customer selects the service.
 - **Main Flow:**
@@ -1084,7 +1087,7 @@ Returns:
 ### **UC-065: Customer Books a Multi-Leg Appointment**
 
 - **Actor:** Customer or Guest
-- **Endpoint:** `POST /bookings`
+- **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`)
 - **Preconditions:** Service has `legs.length >= 2` (e.g. spa journey).
 - **Trigger:** Customer selects the service.
 - **Main Flow:**
@@ -1119,14 +1122,14 @@ Returns:
 ### **UC-067: Customer Books a Variable-Duration Resource Reservation**
 
 - **Actor:** Customer or Guest
-- **Endpoint:** `POST /bookings` — body includes `scheduledAt`, `durationMinutes`; `participantCount` is an independent, always-accepted booking field (UC-068)
+- **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`) — body includes `scheduledAt`, `durationMinutes`; `participantCount` is an independent, always-accepted booking field (UC-068)
 - **Preconditions:** APPOINTMENT service has `durationPolicy = CUSTOMER_SELECTED` and a flat resource/bundle requirement (a service with `legs` can never be `CUSTOMER_SELECTED` — UC-052 A2, UC-055 A4).
 - **Trigger:** Customer selects an eligible room, court, bay, desk, or equipment service.
 - **Main Flow:**
   1. Customer chooses a duration within the service's minimum, maximum, and increment rules (a duration-only step, with the server-quoted total), then a start from the normal availability step, which lists only slots that fit that duration.
   2. System validates the whole interval and the required quantity. (No participant-limit rule exists: `participantCount` is a recorded input only and is never checked against a capacity.)
   3. System quotes the service-level per-increment price (`docs/DATABASE_SCHEMA.md`'s round-up rule), resolves every required resource atomically.
-  4. System creates the normal booking under its snapshotted approval policy.
+  4. System creates the normal booking under the service's approval policy (intended: `AUTO_CONFIRM` → `APPROVED`; current: always `PENDING` — the known gap described in UC-055 and the cluster intro, TD65).
 - **Alternative Flows:**
   - **A1: Another booking takes any required resource before submission** → `409 Conflict`; customer keeps their chosen criteria and selects another compatible interval.
   - **A2: Interval crosses midnight** → Allowed only when the full span is within the configured maximum and every required resource is open for its own occupied window. Hotel/accommodation stays out of scope.
@@ -1141,7 +1144,7 @@ Returns:
 ### **UC-068: Customer Submits Versioned Booking Intake and Attendees**
 
 - **Actor:** Customer or Guest
-- **Endpoint:** `POST /bookings` — body includes `intakeSchemaVersion`, `intakeAnswers`, optional named attendees
+- **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`) — body includes `intakeSchemaVersion`, `intakeAnswers`, optional named attendees
 - **Preconditions:** Service declares intake fields, participant/count rules, or both.
 - **Trigger:** Customer reaches booking review for a service with intake or attendee requirements.
 - **Main Flow:**
@@ -1164,7 +1167,7 @@ Returns:
 
 - **Actor:** Customer, or STAFF | MANAGER acting for the customer (audited)
 - **Endpoint:** `PATCH /bookings/:id/reschedule` (existing UC-008 endpoint, extended — see `docs/API_CONTRACTS.md`). Same customer/staff role-dispatch pattern as UC-007/UC-008's `PATCH /bookings/:id/cancel`: the BFF forwards to the backend's `reschedule-customer` route for a `CUSTOMER`-role JWT, `reschedule-admin` for `STAFF`/`MANAGER` — two backend use cases, one public path.
-- **Preconditions:** Booking is eligible under its snapshotted-effective per-service reschedule policy (`rescheduleWindowHoursOverride ?? tenant cancellationWindowHours` — there is no separate tenant-level reschedule default; UC-055) — customer path only; a staff override (A3) bypasses this check by design, the same way staff already bypasses the cancellation window.
+- **Preconditions:** Booking is eligible under its effective per-service reschedule policy, read live at the time of the request (`rescheduleWindowHoursOverride ?? tenant cancellationWindowHours` — there is no separate tenant-level reschedule default; UC-055) — customer path only; a staff override (A3) bypasses this check by design, the same way staff already bypasses the cancellation window.
 - **Trigger:** Customer chooses "Reagendar" on an eligible future appointment/reservation.
 - **Main Flow:**
   1. System releases the original resource/span and locks the replacement inside one transaction — a losing race (a concurrent booking wins the replacement resource) throws and rolls back the entire attempt, so the release is never actually committed and the booking keeps its original slot (transaction atomicity + the resource_occupancy exclusion constraint's insert-time blocking are what make this safe, not a specific statement order).
@@ -1194,7 +1197,7 @@ Returns:
   1a. System enumerates the term's occurrences and checks where it starts (M23-S35). A term in which none of the chosen weekdays occurs is refused (A9). For a **customer**, the **first** occurrence — the first start the recurrence actually yields, not the `startsOn` date — must be inside the booking window of a one-off booking (`minBookingAdvanceHours` / `maxBookingAdvanceDays`, a service override can only tighten them; UC-001 A9's rule) — otherwise A10; later occurrences are not window-checked, and the term stays bounded by its own maximum term (step 1). **Staff** acting on a customer's behalf are exempt from the window but never from the past rule. A **renewal** (the request names the customer's previous schedule, keeps its service, weekdays, start time and duration, and starts no later than the day after that schedule ends) skips the window, and drops any occurrence already past, so a renewal made a day late books only the future ones. Anything that does not qualify is simply treated as a new schedule.
   2. System checks every occurrence of the whole term, atomically: working hours and closures first (the same rule availability uses — business hours, the resource's own hours, full and partial closures, openings), then resource conflicts, over every requirement of the service: an occurrence is refused when **any** requirement cannot be satisfied (a picked resource busy or closed; no free resource of an automatic requirement), and the whole request is then rejected. The resources of all requirements are resolved and locked once, and their windows checked in one overlap query. A resource picked for a `CUSTOMER_CHOICE` requirement is stored on the schedule; an automatic requirement is resolved per occurrence, never giving one resource to two requirements in the same occurrence.
   3. Branches on the service's effective approval mode: `AUTO_CONFIRM` → `RecurringBookingSchedule` created `ACTIVE` directly and every occurrence of the term materialized as a normal linked booking in the same transaction. `MANUAL_APPROVAL` → created `PENDING_APPROVAL` with a snapshotted `approvalHoldExpiresAt`; **no occurrences materialized yet** — staff resolves it once via UC-071; only on approval does it become `ACTIVE` and its occurrences materialize. **A STAFF|MANAGER actor creating on a customer's behalf is the approver (M23-S19, as in UC-108):** for a `MANUAL_APPROVAL` service the schedule is created `ACTIVE` directly, with `approvedByStaffId` = the actor and `approvedAt` set, no hold, and every occurrence materialized in the same transaction; it never waits for UC-071.
-  4. **Once `ACTIVE`:** every occurrence is created directly as `APPROVED` regardless of the service's own `defaultApprovalMode` — the standing schedule was already vetted once, at the point it became `ACTIVE`. Materializing a term sends no per-occurrence booking emails (the occurrences raise no `BookingRequested`/`BookingApproved`). `MANUAL_APPROVAL` still governs a genuinely one-off booking of the same service (UC-061–065) — only occurrences generated by an already-`ACTIVE` schedule bypass per-occurrence review.
+  4. **Once `ACTIVE`:** every occurrence is created directly as `APPROVED` regardless of the service's own `defaultApprovalMode` — the standing schedule was already vetted once, at the point it became `ACTIVE`. Materializing a term sends no per-occurrence booking emails (the occurrences raise no `BookingRequested`/`BookingApproved`). Today every genuinely one-off booking of the same service (UC-061–065) is created `PENDING` whatever the mode (the known gap in UC-055, TD65; intended: `MANUAL_APPROVAL` governs it and `AUTO_CONFIRM` approves it directly) — only occurrences generated by an already-`ACTIVE` schedule bypass per-occurrence review.
 - **Alternative Flows:**
   - **A1: An occurrence of the term cannot be honored at creation** → `409 Conflict` (`BOOKING_RECURRING_SCHEDULE_CONFLICT`) whose body lists every affected occurrence as `{ occurrenceStart, reason }`, with `reason` one of `OCCUPIED` (an existing booking or hold), `CLOSED` (a closure or a normally-closed day) or `OUTSIDE_HOURS` (outside the business's or the resource's working hours); occupancy and hours violations are returned together in one list so the customer can fix the pattern in one round. No partial schedule exists (checked before either branch above).
   - **A2: Customer skips/reschedules one occurrence, or ends** → An occurrence is its linked booking (M23-S08): skipping is that booking's ordinary cancel and rescheduling is its ordinary reschedule, so the tenant's cancellation and reschedule windows apply exactly as for a one-off booking, and there is no separate schedule-side exception record. Ending the schedule (by the customer, or by staff on their behalf) cancels every future occurrence. Only applies once `ACTIVE`: ending a `PENDING_APPROVAL` (or already `CANCELLED`/`ENDED`) schedule is refused with `409 BOOKING_RECURRING_SCHEDULE_NOT_ACTIVE`. There is no customer-side withdrawal of a pending request; it resolves only by a staff decision (UC-071) or by expiry (A5). The customer receives one email saying the schedule was ended and its future occurrences cancelled, worded for who ended it; the cancelled occurrences send no cancellation email of their own (neither to the customer nor to the managers), so ending a schedule never produces one email per occurrence. A single occurrence cancelled on its own still sends the ordinary booking-cancelled emails.
@@ -1931,7 +1934,7 @@ Returns:
 > Drafted 2026-10-23 (`TD56-S03`). Journey: `journeys/guest/service-detail.md`; manager side: UC-013 A5.
 
 - **Actor:** GUEST | CUSTOMER
-- **Endpoint:** `GET /public/services/by-slug/:publicSlug` (BFF, tenant from `x-tenant-slug`) → backend `GET /v1/services/by-slug/:publicSlug`
+- **Endpoint:** `GET /v1/public/services/by-slug/:publicSlug` (BFF, `@Public`, tenant from `X-Tenant-Slug`) → backend `GET /services/by-slug/:publicSlug` (no global prefix; tenant from `X-Tenant-ID`)
 - **Preconditions:** The tenant's hotsite is published; the service is active and its public page is published (UC-013 A5).
 - **Trigger:** The visitor taps a service card whose Service List `itemAction` is `details`, follows a search/sitemap link, or opens `/{slug}/servicos/{serviceSlug}` directly.
 - **Main Flow:**
@@ -2001,7 +2004,7 @@ Returns:
 - **Alternative Flows:**
   - **A1: No expiring entries found** → `NotifyExpiringPointsJob.run()` returns `{ customersNotified: 0 }` internally; no events published. The HTTP response (when triggered via `POST /cron/loyalty-expiry-warning`) is unaffected — still `{ ok: true }`, since it responds once the trigger is published, not once the job finishes.
   - **A2: Customer not found in Notification context** → Consumer skips silently (logs a warning). Idempotency log is not written.
-  - **A3: Duplicate delivery (handler called twice)** → Consumer checks `notification_logs` by `eventId`; second call is a no-op.
+  - **A3: Duplicate delivery (handler called twice)** → The send is claimed in the shared inbox (`BaseNotificationUseCase.dispatchTemplates` → `inboxRepo.tryClaim(eventId, consumerName)`), keyed on `(eventId, consumerName)` where `consumerName = buildConsumerName(template.triggerEvent, channel)` (`<notificationType>:<channel>`, `notification-dispatch.helpers.ts`; the bus subscription itself is registered under `PointsExpiringSoonHandler.CONSUMER_NAME = 'notification'`); a second delivery fails the claim and is a no-op. `notification_logs` is the audit trail, not the dedupe check.
   - **A4: Tenant is suspended** → the Notification consumer declares `skipWhenSuspended: true`, so the event is dropped and no email is sent (UC-123). Expiry itself is not paused: points keep expiring while a tenant is suspended (O-L1, UC-121, decided in M25-S27), so a customer can lose points with no warning. Dropped events are not replayed.
   - **A5: A tenant's settings read or publish fails** → that tenant is skipped for this run (its customers get no warning this week), the other tenants are still processed, and the run fails once at the end so the trigger is redelivered. The job is weekly and recomputes its window from the entries, so no state is lost. The settings read never falls back to default thresholds (`docs/BOUNDED_CONTEXTS.md`, the Loyalty adapter fails closed).
 
@@ -2280,7 +2283,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 - **Alternative Flows:**
   - **A1: No bookings today** → System sends: "You have no bookings scheduled for today"
-  - **A2: Multiple staff members** → Each active staff member receives email (future: per-staff scheduling)
+  - **A2: Multiple recipients** → The email goes to the tenant's managers, one claim per `(template, recipient)` (`staffPort.getManagerEmails`, `send-admin-daily-schedule-reminder-notification.use-case.ts`); `STAFF`-role members do not receive it (future: per-staff scheduling). A tenant with no manager email sends nothing
 
 - **Postconditions:** Admin informed about today's bookings
 - **Events Triggered:** `AdminDailyScheduleReminder`
@@ -2355,7 +2358,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Alternative Flows:**
   - **A1: No existing bookings in this tenant** → Customer can choose any service to start booking
   - **A2: First time customer** → System creates the Customer record in this tenant (main flow step 4)
-  - **A3: Customer's profile has no phone number** → After landing on the tenant's hotsite (main flow step 5), an inline, non-dismissible "Complete seu perfil" prompt collects `phone`. Submits via `PATCH /customers/me`. Once set, this step is skipped on all future logins. (Unblocks UC-002's phone precondition — see UC-002 A11.) Implemented in `M13-S14`.
+  - **A3: Customer's profile has no phone number or no default address** → After landing on the tenant's hotsite (main flow step 5), an inline, non-dismissible "Complete seu perfil" prompt (`InformationCompletionPrompt`, `apps/web/features/customer/components/InformationCompletionPrompt.tsx`) is shown while **either** `phone` or `defaultAddress` is missing, and collects **both** (a valid phone and a filled address, per the tenant's address spec). Submits `{ phone, defaultAddress }` via `PATCH /customers/me`. Once both are set, the prompt is hidden on all future logins. (Unblocks UC-002's phone precondition — see UC-002 A11.) Implemented in `M13-S14`.
 
 - **Postconditions:** Customer logged in to one tenant. Session scoped to that tenant.
 - **Events Triggered:** None (read operation)
@@ -2379,10 +2382,10 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
   5. **Case A: An active `Staff` record is found in that tenant**
      - If the record is not yet linked to this Google account, the BFF links it (invite acceptance, UC-028); session created scoped to that tenant; staff redirected to `/dashboard`
   6. **Case B: No usable record, or the login cannot complete**
-     - System redirects to `/auth/error?reason=<code>` (with `tenantSlug` appended). The BFF emits: `tenant-not-found` (unknown slug), `invite-not-found` (no `Staff` record with this email in the tenant), `staff-deactivated` (record is `is_active=false`, or the link call was refused as deactivated), `email-mismatch` (link rejected: the Google email does not match the invited one), `account-linked-elsewhere` (the record is already linked to a different Google account), and `no-tenant` (the login started without a `tenantSlug`). `not-a-staff-member` is also rendered by the error page but is not emitted by this flow today
+     - System redirects to `/auth/error?reason=<code>`. `tenantSlug` is appended to every redirect that follows a successful tenant lookup (`redirectStaffLoginError`, `auth-staff-login.flow.ts`) but is **omitted** for `tenant-not-found` (the slug did not resolve, `auth-staff-login.flow.ts`) and `no-tenant` (there is no slug, `auth-controller-flow.service.ts`). The BFF emits: `tenant-not-found` (unknown slug), `invite-not-found` (no `Staff` record with this email in the tenant), `staff-deactivated` (record is `is_active=false`, or the link call was refused as deactivated), `email-mismatch` (link rejected: the Google email does not match the invited one), `account-linked-elsewhere` (the record is already linked to a different Google account), and `no-tenant` (the login started without a `tenantSlug`). `not-a-staff-member` is also rendered by the error page but is not emitted by this flow today
 
 - **Alternative Flows:**
-  - **A1: Staff switches tenant from `/select-staff-tenant`** → a staff member whose Google account is linked to 2+ active `Staff` records can switch tenant **after** login from the `/select-staff-tenant` screen (`GET /auth/staff-tenants` lists them, `POST /auth/switch-staff-tenant` issues the new tenant-scoped session). It is a post-login switch screen, not a step of the sign-in itself. (`GET /staff/me/tenants` is a separate, internal-only backend route — not the BFF-exposed one the client actually calls.)
+  - **A1: Staff switches tenant from `/select-staff-tenant`** → a staff member whose Google account is linked to 2+ active `Staff` records can switch tenant **after** login from the `/select-staff-tenant` screen (`GET /auth/staff-tenants` lists them, `POST /auth/switch-staff-tenant` with body `{ staffId }` — the `Staff` row to switch to, `SwitchStaffTenantSchema` — issues the new tenant-scoped session). It is a post-login switch screen, not a step of the sign-in itself. (`GET /staff/me/tenants` is a separate, internal-only backend route — not the BFF-exposed one the client actually calls.)
 
 - **Postconditions:** Staff logged in, session scoped to the selected tenant.
 - **Events Triggered:** None (read operation)
@@ -3052,7 +3055,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    2. The visitor signs in with Google (verified email and name; no Turnstile at this step). The BFF keeps only `{ email, name, googleSub }` in a short-lived signed session cookie (`GET /v1/public/signup/session`); no tenant JWT is issued.
    3. The visitor fills the business name, slug, country (Brasil only until M28), the **CPF or CNPJ for BR**, and accepts the Terms and Privacy policy (the text shown is the version the session reports, `termsVersion` = `CURRENT_TERMS_VERSION`, a code constant next to the hosted text). The form step carries the Turnstile widget. The language derives from the country; there is no language field. BR only until M28.
    4. The system re-validates everything server side, in this order: each rule is checked once, by the context that owns it: (1) Platform's `POST /internal/signup/validate` checks the slug (policy and a non-binding availability read) and Turnstile (verified **only** here, on the final `POST`, once, single-use token; the later calls do not verify it again; the slug checks run first, so a typo does not spend the token); (2) the BFF asks Billing to reserve the registration (`POST /internal/billing/registrations`), which checks the country (`SIGNUP_SUPPORTED_COUNTRIES`), the Terms version (`CURRENT_TERMS_VERSION`) and the tax id before it takes advisory lock B-A1 on the Google `sub`, applies the trial rule A3 and stores the Google `sub`, the BR tax id and the accepted terms version and timestamp in `signup_registrations`. (3) The BFF then calls Platform's signup use case (`POST /internal/signup/tenant`, which re-checks nothing), which provisions through the same `TenantProvisioningService` as UC-024 with the Google email as first manager and the `registrationId`. None of the personal data travels in the event. After a **definitive** refusal of that provisioning call (an HTTP 4xx) the BFF calls the idempotent `POST /internal/billing/registrations/{id}/release`, so an immediate retry succeeds. After an ambiguous outcome (a timeout, a network error, a 5xx) it does not release, because the tenant may have committed and the Billing handler completes its `RESERVED` registration; the one-hour sweep clears the row if no tenant appeared.
-   5. The endpoint returns the account-created page. `TenantProvisioned` asynchronously triggers Staff (first manager) and Billing (UC-110); once the first-manager work completes, the existing invitation / login email is sent to the verified Google email. The visitor is not issued a tenant JWT and is not sent to the dashboard by signup.
+   5. `POST /v1/public/signup/tenant` returns **HTTP 201 with JSON** `{ tenantSlug, nextPath }` (`nextPath` = `/ikaro-trial/conta-criada`; `signup.public.controller.ts`, `signup.service.ts`), not a page: it clears the signup session cookie and sets the resend credential cookie, and the web then navigates to `nextPath`. That account-created page is **planned** (M26-S33 — until it ships `nextPath` has no page behind it); the resend it offers is M26-S25 (A10, planned). `TenantProvisioned` asynchronously triggers Staff (first manager) and Billing (UC-110); once the first-manager work completes, the existing invitation / login email is sent to the verified Google email. The visitor is not issued a tenant JWT and is not sent to the dashboard by signup.
 - **Alternative Flows:**
    - **A1: Slug taken / reserved / invalid** → field error with client-generated suggestions (the API returns none; the form derives them and re-checks each through UC-128) (`SIGNUP_SLUG_TAKEN`, `SIGNUP_SLUG_RESERVED`, `SIGNUP_SLUG_INVALID`). A slug taken between the availability check (UC-128) and the submit lands here too.
    - **A2: Turnstile fails** → retry screen (`SIGNUP_TURNSTILE_FAILED`).
@@ -3065,7 +3068,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    - **A8: Google account already manages other tenants** → allowed (multi-tenant staff and owners); trial rule A3 still applies. An owner who pays can create as many tenants as they want.
    - **A9: BR tax id missing or with invalid check digits** → `SIGNUP_TAX_ID_REQUIRED` / `SIGNUP_TAX_ID_INVALID`, field error; nothing is created.
    - **A10: Confirmation email not received** *(planned, M26-S25: the resend route is not built; the resend credential cookie is already issued at the `201`, M26-S24)* → the account-created page offers a rate-limited resend (`POST /v1/public/signup/resend`, authenticated by the resend credential cookie issued at the `201`, answering `{ sent, ready }`) and, once the first manager exists, a one-click Google sign-in to the existing staff login.
-- **Postconditions:** Tenant creation committed; the first manager and the trial subscription are created asynchronously from `TenantProvisioned`. The visitor sees the account-created / check-email page and signs in through the first-manager invitation / login email after setup completes.
+- **Postconditions:** Tenant creation committed; the first manager and the trial subscription are created asynchronously from `TenantProvisioned`. The web navigates to the account-created / check-email page (`nextPath`; planned, M26-S33) and the visitor signs in through the first-manager invitation / login email after setup completes.
 - **Events Triggered:** `TenantProvisioned` (existing; it carries `countryCode`, `timezone` and the `registrationId` — `docs/DOMAIN_EVENTS.md`)
 - **Contracts:** routes, statuses and the session cookie in `docs/API_CONTRACTS.md` § Billing — Public Signup API (BFF, no JWT); `signup_registrations` in `docs/DATABASE_SCHEMA.md` § Schema: `billing`; the lock in `docs/LOCK_CATALOG.md` § Billing locks. Journey: `journeys/guest/ikaro-trial.md`.
 
@@ -3513,7 +3516,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-114 | System handles a provider webhook *(built, M26-S04)* | Provider → System | Idempotent `provider_events` insert + charge/subscription transition in one transaction; exact `200` |
 | UC-115 | System sweeps statuses *(built, M26-S06)* | System | `OVERDUE` / `PAST_DUE` / `SUSPENDED` / `ACTIVE` per the ladder; stale charge cancelled + recovery charge issued |
 | UC-116 | System reconciles charges with the provider *(built, M26-S07)* | System | Drift corrected; `provider_health` updated; at-risk tenants hourly |
-| UC-117 | Manager views the billing page *(planned, not built)* | Manager | Read-only: status, features, total, open charge, history; the only reachable page while suspended (identity is edited in the Dados tab, UC-118) |
+| UC-117 | Manager views the billing page *(read API built, M26-S14: `GET /v1/billing/summary` and `/charges`; the page UI is planned, M26-S27)* | Manager | Read-only: status, features, total, open charge, history; the only reachable page while suspended (identity is edited in the Dados tab, UC-118) |
 | UC-118 | Manager updates the billing identity *(routes built, M26-S16; the tab is M26-S29)* | Manager | Country-driven identity and address saved; synced to the provider customer at the next charge |
 | UC-119 | Manager pays an open charge *(routes built, M26-S15; the "Pagar agora" action and page are M26-S28)* | Manager | Provider-hosted payment URL; on return an on-demand refresh; webhook confirms |
 | UC-120 | System resolves a tenant's access, `TenantAccessPort` *(built, M25-S13)* | System | Explicit `tenantId`; cached, fails open on a lookup error; batch method for crons |
@@ -3532,7 +3535,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-133 | Manager cancels the subscription *(planned, not built)* | Manager | `cancelAt` set (`ACTIVE`, paid trial) or immediate `SUSPENDED` (`PAST_DUE`, unpaid trial); `SubscriptionCancelled` |
 | UC-134 | Manager reactivates a cancelled or suspended subscription *(planned, not built)* | Manager | `cancelAt` cleared, or stale charge cancelled and a one-month `RECOVERY` charge issued |
 | UC-135 | Manager enables or disables automatic charging, Pix Automático *(planned, deferred release gate)* | Manager | Provider-hosted authorization; Ikaro keeps issuing each charge |
-| UC-136 | Manager changes the plan *(save and trial confirm built, M26-S19b; the Plano tab UI is planned)* | Manager | Next-period selection validated and scheduled; trial "Confirmar plano"; unpaid invoice re-issued; a payment-suspended tenant chooses its plan before paying (the recovery charge is re-issued); `PlanChanged` |
+| UC-136 | Manager changes the plan *(plan reads and preview built, M26-S17: `GET /v1/billing/plan`, `POST /v1/billing/plan/preview`; save and trial confirm built, M26-S19b; the Plano tab UI is planned, M26-S30)* | Manager | Next-period selection validated and scheduled; trial "Confirmar plano"; unpaid invoice re-issued; a payment-suspended tenant chooses its plan before paying (the recovery charge is re-issued); `PlanChanged` |
 | UC-143 | Manager enables automatic card collection *(planned, slice F2, gated)* | Manager | Provider-hosted recurring card checkout; provider generates each period charge |
 | UC-144 | Manager chooses or switches the billing cycle *(planned, slice H)* | Manager | `next_cycle` scheduled; annual invoice issued 30 days before the period |
 | UC-145 | Annual subscriber adds a feature mid-year *(planned, slice H)* | Manager | Co-terminus `ADDON` charge for the remaining whole months; item joins the annual plan at renewal |

@@ -19,7 +19,7 @@ We use a single long-lived branch: `main`. (The repo's default branch is `main`;
 - **Scope:** One branch = One small, verifiable change (e.g., a single Use Case step).
 
 ### **Trunk-Based Development Rules**
-1. **Pull Frequently:** Always rebase your branch against `main` before pushing.
+1. **Pull Frequently:** Rebase a local, not-yet-pushed branch onto `main` before its first push. Once a branch is pushed or under review, bring `main` in with `git merge origin/main` — never rebase it (`.copilot/context.md` §9, `docs/CI_TRAPS.md`).
 2. **Small Batches:** If a feature is large, use **Feature Flags** to merge partial code into `main` without breaking production.
 3. **Delete Branches:** After merging, delete the feature branch immediately.
 
@@ -118,7 +118,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 
 ## 6. Release Management
 
-- **Continuous Deployment:** Merges to `main` are automatically deployed to **Staging**.
+- **Continuous Deployment:** Merges to `main` that touch the `deploy-staging.yml` path filter (`apps/**`, `packages/**`, `pnpm-lock.yaml`, the workflow itself) are automatically deployed to **Staging**; other merges (docs, `plan/`, `infra/`-only) do not deploy. `deploy-staging.yml` also has a manual `workflow_dispatch` that redeploys `main`'s current tip with no code change.
 - **Production Promotion:** Merges to `main` that change `apps/**`, `packages/**`, `pnpm-lock.yaml` or `deploy-staging.yml` itself deploy to Staging automatically. **Production** is promoted manually through `deploy-production.yml` (`workflow_dispatch`); its `migrate-and-deploy` job needs the `production` environment's required-reviewer approval, and the smoke test runs after the deploy.
 
 ---

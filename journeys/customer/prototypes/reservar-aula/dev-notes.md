@@ -17,26 +17,34 @@
 | `04-serie-confirmar.html` | `/{slug}/aulas/[classTypeId]/reservar/serie/confirmar` | `SeriesConfirmPage` |
 | `05-success-ativo.html` / `05b-success-waitlist.html` | `/{slug}/aulas/[classTypeId]/reservar/sucesso` | `EnrollmentSuccessPage` |
 
-## BFF calls (endpoints not yet implemented — contract per `docs/API_CONTRACTS.md` § Classes & Sessions)
+## BFF calls (endpoints not yet implemented — authoritative contract: `docs/API_CONTRACTS.md` § Classes & Sessions; the discovery-era `/v1/class-types*` names are superseded or unconfirmed where marked)
 
 ```
-GET /v1/class-types
-  Response: { items: [{ classTypeId, name, color, description, allowsDropIn, allowsSeries, nextSessionAt }] }
+GET /class-sessions?serviceId=&from=
+  -- Authoritative customer/guest browse read (UC-085): `docs/API_CONTRACTS.md` Sessions + plan/M24 S04
+  -- (ListClassSessionsUseCase, the one read model shared with S06 staff and S17/S19 browse). Replaces the
+  -- discovery-era GET /v1/class-types/:classTypeId/sessions?from=&limit=. The web route segment [classTypeId]
+  -- is the SESSION service's serviceId.
+  -- Discovery-era item shape { sessionId, startTime, endTime, capacity, reservedCount, remainingSpots } and the
+  -- `limit` param are not in the contract: contract to confirm in M24-S17.
+
+GET /v1/class-types   -- contract to confirm in M24-S17
+  Response (discovery-era shape): { items: [{ classTypeId, name, color, description, allowsDropIn, allowsSeries, nextSessionAt }] }
   -- Composed by the BFF from Service + ClassScheduleTemplate + next-session projection. Never a persistence endpoint.
+  -- No M24 story or API_CONTRACTS entry defines this route yet.
 
-GET /v1/class-types/:classTypeId/sessions?from=&limit=
-  Response: { items: [{ sessionId, startTime, endTime, capacity, reservedCount, remainingSpots }] }
+GET /v1/class-types/:classTypeId/recurring-slots   -- contract to confirm in M24-S17
+  Response (discovery-era shape): { items: [{ templateId, recurrence, startDate, remainingSpots }] }
+  -- Not in API_CONTRACTS or in M24 S04/S11; how the series builder reads schedule templates is undecided.
 
-GET /v1/class-types/:classTypeId/recurring-slots
-  Response: { items: [{ templateId, recurrence, startDate, remainingSpots }] }
-
-POST /v1/class-session-bookings
+POST /v1/class-session-bookings   -- contract: API_CONTRACTS Class Session Bookings, M24-S07
   Body: { sessionId, quantity: 1 }   -- contract (UC-086) or pay-per-class (UC-087), resolved server-side by contract lookup
   Response 201: { classSessionBookingId, status: 'CONFIRMED'|'PENDING_APPROVAL'|'WAITLISTED' }
+  -- Body and response are the discovery-era shape; API_CONTRACTS says the body varies by path (see each UC's Main Flow).
 
-POST /v1/recurring-enrollments
-  Body: { templateId, startDate }
-  Response 201: { enrollmentId, status: 'ACTIVE', firstOccurrenceStatus: 'CONFIRMED'|'WAITLISTED' }
+POST /v1/recurring-enrollments   -- contract: API_CONTRACTS Recurring Enrollments, M24-S11
+  Body: { templateId, startDate }   -- matches API_CONTRACTS
+  Response 201: { enrollmentId, status: 'ACTIVE', firstOccurrenceStatus: 'CONFIRMED'|'WAITLISTED' }   -- discovery-era shape
 ```
 
 ## Screen notes

@@ -54,7 +54,7 @@ Any code that breaks these is a defect regardless of test coverage.
 3. Every domain event includes `tenantId`, `eventId` (idempotency key), `occurredAt` (ISO-8601 UTC), `correlationId`.
 4. Composite FKs use `(tenant_id, id)` to block cross-tenant references at DB level.
 5. **Customers are multi-tenant** — same Google `sub` → multiple `Customer` rows (one per tenant). No unique on `google_oauth_id` alone.
-6. **Staff can be multi-tenant** — `UNIQUE(tenant_id, google_oauth_id)`, same shape as customers. Multiple active records → issue selection token → `/select-staff-tenant`. Full invite/activate/deactivate lifecycle: `docs/TENANT_ISOLATION_STRATEGY.md`.
+6. **Staff can be multi-tenant** — `UNIQUE(tenant_id, google_oauth_id)`, same shape as customers. Login is per-tenant (slug in OAuth state); 2+ records → post-login `/select-staff-tenant` switch. Lifecycle: `docs/TENANT_ISOLATION_STRATEGY.md`.
 7. File paths prefixed by tenant (see Storage in §1).
 8. Logs, metrics, traces include `tenant_id`. OTel span attrs: `tenant.id`, `user.id`, `correlation.id`.
 9. Event consumers are idempotent (at-least-once). Dedup via `eventId`.
@@ -338,7 +338,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Writing any code | `docs/CODE_STANDARDS.md` (19 KB) + `docs/AGENT_PATTERNS.md` (57 KB) + `docs/ENGINEERING_RULES_SHARED.md` (57 KB) — read whole |
 | Finishing a story / before PR | `docs/DEFINITION_OF_DONE.md` (16 KB) |
 | CI failure / pre-PR | `docs/CI_TRAPS.md` (119 KB) — the failing tool's own section only: `grep -n '^## ' docs/CI_TRAPS.md` |
-| Implement a UC | `docs/USE_CASES.md` (366 KB) — the UC's own section only: `grep -n 'UC-0NN'` + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects (the aggregate's subsection) + `docs/DOMAIN_EVENTS.md` § Event Categories (the event's entry) |
+| Implement a UC | `docs/USE_CASES.md` (402 KB) — the UC's own section only: `grep -n 'UC-0NN'` + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects (the aggregate's subsection) + `docs/DOMAIN_EVENTS.md` § Event Categories (the event's entry) |
 | Complex/cross-cutting business logic (algorithm/state machine/formula spanning multiple UCs or aggregates); booking scheduling: resources, window, recurrence, worklist, alerts, no-show (M21–M23) | `docs/BUSINESS_LOGIC_REFERENCE.md` (196 KB) — its bounded-context section only (booking: the matching `Booking — …` section, + DB/migration, UC rows) before re-deriving from scattered prose (see also `/story-discovery` 4r, `/mark-done` Step 4) |
 | Database / migration; a lock, a deadlock or a hung request | `docs/DATABASE_SCHEMA.md` § Global Standards + the context's `Schema:` section (`grep -n '^## Schema'`) + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects + `docs/ENGINEERING_RULES_BACKEND.md` § Transactions (a migration: also § Migration backfills); locks: `docs/LOCK_CATALOG.md` § The order locks are taken in (every lock, its order, its business case) |
 | API endpoint | `docs/API_CONTRACTS.md` § Base Standards + the resource's own numbered section (`grep -n '^## ' docs/API_CONTRACTS.md`; 252 KB) + the cited UC |
@@ -362,7 +362,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Writing Terraform / infra code | vendored HashiCorp Terraform skills (`.claude/skills/`) + `plan/M17-CLOUD-DEPLOY.md` §0–§2 (299 KB doc: those sections only) + `infra/terraform/README.md` § Layout (60 KB; a new resource: § New-resource PR-sequencing playbook; IAM: § IAM binding review discipline) + `docs/ENGINEERING_RULES_INFRA.md` (37 KB) |
 | Foundation / IAM ownership | `infra/terraform/foundation/README.md` + `infra/terraform/README.md` § IAM binding review discipline, before editing Terraform or workflows |
 | Observability | `docs/OBSERVABILITY_STRATEGY.md` § Where a change belongs (then the section it names) + `docs/ENGINEERING_RULES_INFRA.md` § Cloud Run CPU throttling |
-| Production incident, rollback or release path | `docs/RUNBOOKS.md` (44 KB) — the procedure's own section only (Rollback, Staging, Pub/Sub and scheduled jobs) + `docs/RELEASE_LIFECYCLE_OPERATIONS.md` (7 KB) |
+| Production incident, rollback or release path | `docs/RUNBOOKS.md` (44 KB) — the procedure's own section only (Rollback, Staging, Pub/Sub and scheduled jobs) + `docs/RELEASE_LIFECYCLE_OPERATIONS.md` (9 KB) |
 | Reading, adding or validating a `tenants.settings` key | `docs/TENANTS_SETTINGS_SCHEMA.md` § Settings by Category (the key's own entry; 50 KB) |
 | Implementing a milestone story | If the story extends a done milestone's code, load its `plan/<M0X>-<NAME>_IMPLEMENTATION_DETAILS_IA.md` (`ls plan/*_IMPLEMENTATION_DETAILS_IA.md`); else skip. Special case: `plan/M115-PRODUCTION-READINESS_IMPLEMENTATION_DETAILS_IA.md` |
 | Multivertical scheduling: `Resource` aggregate (M21); `Service.resourceRequirements`/`legs`/`bookingModel`/booking-policy/intake-schema, `resource_occupancy` exclusivity engine, day grid (M22); recurring reservations, availability alerts, future-commitment worklist, no-show, booking window, full booking detail (M23) | `plan/M21-MULTIVERTICAL-FOUNDATION_IMPLEMENTATION_DETAILS_IA.md` · `plan/M22-MULTIVERTICAL-SERVICE-AVAILABILITY_IMPLEMENTATION_DETAILS_IA.md` · `plan/M23-MULTIVERTICAL-APPOINTMENT-BOOKING_IMPLEMENTATION_DETAILS_IA.md` |

@@ -12,18 +12,26 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # HAPPY PATH
 # ─────────────────────────────────────────────────────────────────────────────
 
 ### Get the live question catalog for the hotsite page
 GET {{bffUrl}}/v1/public/platform/lead-form/{{tenantSlug}}
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Submit as a guest (no Authorization header)
 POST {{bffUrl}}/v1/public/platform/lead-form/{{tenantSlug}}/submissions
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -44,6 +52,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### Submit as an authenticated customer (Authorization header carries the session JWT)
 POST {{bffUrl}}/v1/public/platform/lead-form/{{tenantSlug}}/submissions
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 Authorization: Bearer {{customerToken}}
@@ -67,12 +76,14 @@ Authorization: Bearer {{customerToken}}
 
 ### 404 — Unknown tenant slug on lead-form config
 GET {{bffUrl}}/v1/public/platform/lead-form/no-such-tenant-slug
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: no-such-tenant-slug
 
 ###
 
 ### 400 — Missing X-Tenant-Slug on lead-form config
 GET {{bffUrl}}/v1/public/platform/lead-form/{{tenantSlug}}
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
@@ -80,6 +91,7 @@ GET {{bffUrl}}/v1/public/platform/lead-form/{{tenantSlug}}
 ### just forwards turnstileToken unverified; relies on an always-fail test secret configured on
 ### the backend)
 POST {{bffUrl}}/v1/public/platform/lead-form/{{tenantSlug}}/submissions
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 

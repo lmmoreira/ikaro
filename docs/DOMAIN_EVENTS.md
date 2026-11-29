@@ -196,7 +196,7 @@ Every event — Booking, Loyalty, Notification, or any future event — is publi
       neighborhood: string | null, city: string, state: string, zipCode: string
     } | null
     totalPrice:              { amount: string, currency: string }   // quoted total (sum of priceAtBooking)
-    totalActualPrice:        { amount: string, currency: string }   // charged total (sum of actualPriceCharged)
+    totalActualPrice:        { amount: string, currency: string }   // net charged total: sum of actualPriceCharged minus discountByPoints.amountDeducted (equals the gross line sum when no discount)
     lines: [                                // ≥ 1 — the full set of completed lines
       {
         lineId:               string
@@ -675,7 +675,7 @@ PENDING ◄── BookingInfoSubmitted ◄────────┘
 Customer clicks "Cancel"
         │
         ▼
-  (now + tenants.settings.booking.cancellationWindowHours ≤ appointment ?)
+  (now < appointment − tenants.settings.booking.cancellationWindowHours ?  -- strict; APPROVED only, PENDING/INFO_REQUESTED skip this check)
         │           │
        NO         YES
         │           │

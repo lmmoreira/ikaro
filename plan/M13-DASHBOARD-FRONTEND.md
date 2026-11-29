@@ -1676,7 +1676,7 @@ What's actually left to build: the phone-completion prompt, the staff proxy-rout
 
 ---
 
-#### 1. Information completion — `apps/web/components/customer/InformationCompletionPrompt.tsx` — `'use client'`
+#### 1. Information completion — `apps/web/features/customer/components/InformationCompletionPrompt.tsx` *(as built; originally planned at `apps/web/components/customer/`, moved by the domain-slice migration)* — `'use client'`
 
 *(Renamed from the original `PhoneCompletionPrompt` during implementation — scope grew from phone-only to phone + address, both mandatory.)*
 

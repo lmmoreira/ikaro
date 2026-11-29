@@ -233,7 +233,7 @@ Staff have the analogous `POST /auth/switch-staff-tenant`, driven by `GET /auth/
 
 Every request to a protected BFF endpoint passes through this chain:
 
-> **Updated (`TD35`, same-origin gateway):** the browser no longer sends `Authorization`/`X-Tenant-Slug` headers. It calls `/v1/*` on the web origin; the gateway forwards the host-only session cookie to BFF. This keeps the JWT out of client JavaScript and works when web and BFF use unrelated hosts. `TenantProvider` is populated server-side from the session JWT.
+> **Updated (`TD35`, same-origin gateway):** authenticated browser calls no longer send `Authorization`/`X-Tenant-Slug` headers (the tenant-scoped public/guest calls — `/public/services*`, the public chatbot and lead-form routes, `POST /bookings`, the schedule availability reads — still send `X-Tenant-Slug`, `apps/web/features/booking/api/public.ts`, because they have no session to carry the tenant; other `/public/*` routes — signup, public billing prices/webhook, the path-slug manifest — do not read it). It calls `/v1/*` on the web origin; the gateway forwards the host-only session cookie to BFF. This keeps the JWT out of client JavaScript and works when web and BFF use unrelated hosts. `TenantProvider` is populated server-side from the session JWT.
 
 ```
 Browser
@@ -263,9 +263,10 @@ JwtAuthGuard (passport-jwt)
   │  → 401 if invalid/missing/expired
   ▼
 TenantGuard
-  │  Reads X-Tenant-Slug header IF PRESENT — the browser no longer sends it post-S17, so this
-  │  guard is now effectively a no-op in practice (`if (!tenantSlug) return true`). Tenant
-  │  scoping is carried entirely by the JWT/cookie, not this header, for real traffic.
+  │  Reads X-Tenant-Slug header IF PRESENT — authenticated browser calls no longer send it
+  │  post-S17, so for them this guard is effectively a no-op (`if (!tenantSlug) return true`);
+  │  authenticated tenant scoping is carried by the JWT/cookie. Tenant-scoped public/guest calls still
+  │  send the header, and those public controllers resolve the tenant from it (the guard skips them).
   │  → 403 AUTH_TENANT_MISMATCH only if a caller supplies a mismatched header explicitly
   ▼
 RolesGuard (only on routes decorated with @Roles())
@@ -380,7 +381,7 @@ Full pattern (code catalog, naming convention, frontend resolver, "adding a new 
 
 ## Public vs Protected Routes
 
-> **`Tenant header` column is legacy** — see the Request Lifecycle note above; the browser hasn't sent `X-Tenant-Slug` since `M13-S17`. Rows below say "No" for any route added post-S17; older rows still say "X-Tenant-Slug" as a historical artifact of when they were written, not because the header is actually required today.
+> **`Tenant header` column** — see the Request Lifecycle note above; authenticated browser calls haven't sent `X-Tenant-Slug` since `M13-S17`, so the authenticated rows below say "No" (older ones may still say "X-Tenant-Slug" as a historical artifact). The tenant-scoped public/guest rows (`/public/services*`, the chatbot and lead-form routes, `POST /bookings`, the schedule availability reads) still require it: the web sends it and the public controllers read it to resolve the tenant (`withPublicTenant`, `400 TENANT_SLUG_HEADER_REQUIRED` when missing). The other `/public/*` rows (signup, billing prices/webhook, the path-slug manifest, published hotsites) are marked "No" and do not read it.
 
 | Route | Auth required | Tenant header | Roles |
 |---|---|---|---|

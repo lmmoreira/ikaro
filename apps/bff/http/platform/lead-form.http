@@ -17,19 +17,29 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 @managerToken = {{managerLogin.response.body.accessToken}}
 @staffToken   = {{staffLogin.response.body.accessToken}}
 
 ###
 # @name managerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
 
 ###
 # @name staffLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "funcionario@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -40,48 +50,56 @@ Content-Type: application/json
 
 ### Manager gets current lead form config (default shape for a tenant with no row yet)
 GET {{bffUrl}}/v1/tenants/lead-form/config
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Staff reads the nav-gating status
 GET {{bffUrl}}/v1/tenants/lead-form/status
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Staff lists submissions — paginated, ordered submittedAt DESC
 GET {{bffUrl}}/v1/tenants/lead-form/submissions?page=1&pageSize=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Staff lists submissions — basic search (M20-S12, min 1 char as of M20-S13)
 GET {{bffUrl}}/v1/tenants/lead-form/submissions?page=1&pageSize=20&search=casado
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Staff lists submissions — advanced filters, ANDed (M20-S12, JSON-encoded array, max 5 entries)
 GET {{bffUrl}}/v1/tenants/lead-form/submissions?page=1&pageSize=20&filters=%5B%7B%22questionLabel%22%3A%22Estado%20civil%22%2C%22value%22%3A%22casado%22%7D%5D
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Staff lists submissions — date range, orthogonal to search/filters (M20-S12)
 GET {{bffUrl}}/v1/tenants/lead-form/submissions?page=1&pageSize=20&submittedFrom=2026-01-01&submittedTo=2026-01-31
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Staff reads filter-options — distinct question labels for the advanced-filter dropdown (M20-S12)
 GET {{bffUrl}}/v1/tenants/lead-form/submissions/filter-options
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Staff reads submission detail — full answers snapshot
 GET {{bffUrl}}/v1/tenants/lead-form/submissions/01234567-0000-7000-8000-000000000201
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
@@ -92,22 +110,26 @@ Authorization: Bearer {{staffToken}}
 
 ### empty search → 400 GENERIC_VALUE_TOO_SHORT (M20-S13 — no minimum length beyond non-empty)
 GET {{bffUrl}}/v1/tenants/lead-form/submissions?search=
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### search and filters both present → 400 GENERIC_VALUE_INVALID (M20-S12)
 GET {{bffUrl}}/v1/tenants/lead-form/submissions?search=casado&filters=%5B%7B%22questionLabel%22%3A%22Estado%20civil%22%2C%22value%22%3A%22casado%22%7D%5D
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### submittedFrom after submittedTo → 400 GENERIC_VALUE_OUT_OF_RANGE (M20-S12)
 GET {{bffUrl}}/v1/tenants/lead-form/submissions?submittedFrom=2026-02-01&submittedTo=2026-01-01
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Submission detail for an unknown id → 404 PLATFORM_LEAD_FORM_SUBMISSION_NOT_FOUND
 GET {{bffUrl}}/v1/tenants/lead-form/submissions/01234567-0000-7000-8000-000000000999
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

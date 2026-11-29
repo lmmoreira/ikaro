@@ -20,6 +20,12 @@
 # REST Client environment: select "local" in VS Code status bar.
 # Seed data: src/shared/database/seed.ts
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when request runs) ──
 @managerToken  = {{managerLogin.response.body.accessToken}}
 @staffToken    = {{staffLogin.response.body.accessToken}}
@@ -31,7 +37,9 @@
 
 ###
 # @name managerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -46,7 +54,9 @@ Content-Type: application/json
 
 ###
 # @name staffLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -61,7 +71,9 @@ Content-Type: application/json
 
 ###
 # @name customerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -77,18 +89,21 @@ Content-Type: application/json
 ###
 # Manager can list services
 GET {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 # Staff can list bookings
 GET {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 # Customer can view own loyalty balance
 GET {{bffUrl}}/v1/loyalty/balance
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -97,7 +112,9 @@ Authorization: Bearer {{customerToken}}
 
 ###
 # 403 — ENABLE_DEV_AUTH not set or false
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -108,7 +125,9 @@ Content-Type: application/json
 
 ###
 # 400 — invalid email
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -119,7 +138,9 @@ Content-Type: application/json
 
 ###
 # 400 — invalid type
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {

@@ -2,16 +2,26 @@
 #
 # Prerequisites:
 #   1. Google OAuth credentials configured in GCP Console
-#      (Authorized redirect URI: http://localhost:3002/v1/auth/google/callback)
+#      (Authorized redirect URI: http://localhost:3000/v1/auth/google/callback)
 #   2. pnpm infra:up  (PostgreSQL running)
 #   3. pnpm --filter @ikaro/backend run migration:run
 #   4. pnpm --filter @ikaro/backend run dev  (port 3001)
 #   5. pnpm --filter @ikaro/bff run dev      (port 3002)
 #   6. At least one tenant provisioned via apps/backend/http/platform/internal-tenants.http
+#   7. pnpm --filter @ikaro/web run dev      (port 3000) — the browser OAuth URLs below go through
+#      the web same-origin /v1 gateway (GOOGLE_CALLBACK_URL in apps/bff/.env.example), never the BFF host
 #
 # REST Client environment: select "local" in VS Code status bar.
+# Direct {{bffUrl}} calls (port 3002) are the internal path: the BFF answers only requests that carry
+# the web key (WebOnlyGuard, every route except health), read from apps/backend/.env by $dotenv.
 # The OAuth callback (step 2 of the flow) must be completed in a browser —
 # REST Client cannot follow Google's redirect chain.
+
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
 
 # (all variables resolved directly from the "local" env — no file aliases needed)
 
@@ -21,10 +31,10 @@
 
 # ── UC-021: Customer login via a specific tenant's hotsite ──
 # Browser URL (copy and paste):
-# http://localhost:3002/v1/auth/google?tenantSlug=lavacar-beloauto
+# http://localhost:3000/v1/auth/google?tenantSlug=lavacar-beloauto
 #
 # Flow:
-#   → BFF redirects to Google with state=lavacar-beloauto
+#   → BFF redirects to Google with a signed, nonce-bound OAuth state carrying the tenantSlug
 #   → Google authenticates → redirects back to /v1/auth/google/callback
 #   → BFF resolves tenant, finds or creates Customer, issues JWT
 #   → Cookie access_token is set; browser redirects to FRONTEND_URL/{tenantSlug}
@@ -32,39 +42,29 @@
 # First login creates the Customer record automatically (FindOrCreateCustomerUseCase).
 # Subsequent logins return the same Customer (idempotent).
 
-# ── UC-022: Staff login (already activated) ──
-# Browser URL (copy and paste):
-# http://localhost:3002/v1/auth/google?type=staff
+# ── UC-022 / UC-025: Staff login (already activated) and first login / accept invite ──
+# Both are the same tenant-scoped flow: a staff callback without a tenantSlug is never resolved
+# across tenants, it redirects to /auth/error?reason=no-tenant.
+# Browser URL (copy and paste — also the link in the invite email):
+# http://localhost:3000/v1/auth/google?type=staff&tenantSlug=lavacar-beloauto
 #
 # Flow:
-#   → BFF redirects to Google with state=__staff__
+#   → BFF redirects to Google with a signed, nonce-bound OAuth state carrying type=staff + the tenantSlug
 #   → Google authenticates → redirects back to /v1/auth/google/callback
-#   → BFF calls GET /internal/staff/by-oauth?googleOAuthId=<sub>
-#   → Active staff found → issues JWT with role=STAFF|MANAGER, sets cookie, redirects to /dashboard
-#   → Nothing found (never linked) → falls back to GET /internal/staff/by-email-all?email=<google_email>,
-#     links every active match's Google account (POST /internal/staff/:staffId/link-google), then
-#     re-runs the by-oauth lookup — covers first login via the generic button, not just the
-#     tenant-scoped invite link below. Same outcome as UC-025 below, without needing a tenantSlug.
-#   → Still nothing found → redirects to /auth/error?reason=not-a-staff-member
-
-# ── UC-025: Staff first login / accept invite ──
-# Browser URL (copy and paste — from invite email link):
-# http://localhost:3002/v1/auth/google?type=staff&tenantSlug=lavacar-beloauto
-#
-# Flow:
-#   → BFF redirects to Google with state=__staff__:lavacar-beloauto
-#   → Google authenticates → redirects back to /v1/auth/google/callback
-#   → BFF: GET /internal/tenants/by-slug/lavacar-beloauto → tenantInfo
+#   → BFF: GET /internal/tenants/by-slug/lavacar-beloauto → tenantInfo (unknown slug → reason=tenant-not-found)
 #   → BFF: GET /internal/staff/by-email?email=<google_email>&tenantId=<id>
-#   → Staff found + isActive=true (no googleOAuthId yet) → POST /internal/staff/:staffId/link-google
-#   → JWT issued → cookie set → redirects to /dashboard
-#   → Staff deactivated → /auth/error?reason=staff-deactivated
-#   → Email mismatch → /auth/error?reason=email-mismatch
-#   → Not invited → /auth/error?reason=invite-not-found
+#   → Not found → /auth/error?reason=invite-not-found
+#   → Found but isActive=false → /auth/error?reason=staff-deactivated
+#   → Google account not linked yet (first login) → POST /internal/staff/:staffId/link-google
+#       422 → reason=email-mismatch · 403 → reason=staff-deactivated · 409 → reason=account-linked-elsewhere
+#   → Already linked to this Google account → no link call
+#   → JWT issued (role=STAFF|MANAGER) → access_token cookie set → redirects to /dashboard
+#   (every error redirect that follows a successful tenant lookup also carries &tenantSlug=<slug>;
+#    tenant-not-found and no-tenant do not, there is no resolved slug to carry)
 
 # ── Logout (hotsite auth bar "Sair" — M13-S42) ──
 # Browser URL (copy and paste):
-# http://localhost:3002/v1/auth/logout?tenantSlug=lavacar-beloauto
+# http://localhost:3000/v1/auth/logout?tenantSlug=lavacar-beloauto
 #
 # Flow:
 #   → BFF clears the access_token cookie
@@ -81,6 +81,7 @@
 
 ### Switch to a different tenant the customer belongs to
 POST {{bffUrl}}/v1/auth/switch-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer paste-customer-jwt-here
 
@@ -92,6 +93,7 @@ Authorization: Bearer paste-customer-jwt-here
 
 ### 401 — No JWT provided (unauthenticated)
 POST {{bffUrl}}/v1/auth/switch-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -102,6 +104,7 @@ Content-Type: application/json
 
 ### 400 — targetTenantId missing or not a UUID
 POST {{bffUrl}}/v1/auth/switch-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer paste-customer-jwt-here
 
@@ -113,6 +116,7 @@ Authorization: Bearer paste-customer-jwt-here
 
 ### 403 — targetTenantId not in the authenticated customer's tenant list
 POST {{bffUrl}}/v1/auth/switch-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer paste-customer-jwt-here
 
@@ -139,17 +143,20 @@ Authorization: Bearer paste-customer-jwt-here
 # Returns StaffTenantOption[]: { staffId, tenantId, tenantSlug, tenantName, role, operational }
 # `operational` is false for a suspended tenant: it stays listed and can still be switched into.
 GET {{bffUrl}}/v1/auth/staff-tenants
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer paste-staff-jwt-here
 
 ###
 
 ### 401 — No JWT provided
 GET {{bffUrl}}/v1/auth/staff-tenants
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 403 — Customer JWT (wrong role)
 GET {{bffUrl}}/v1/auth/staff-tenants
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer paste-customer-jwt-here
 
 ###
@@ -158,6 +165,7 @@ Authorization: Bearer paste-customer-jwt-here
 # staffId comes from the staff-tenants list above. Returns { tenantSlug, expiresIn } and sets
 # the access_token cookie for the target tenant.
 POST {{bffUrl}}/v1/auth/switch-staff-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer paste-staff-jwt-here
 
@@ -169,6 +177,7 @@ Authorization: Bearer paste-staff-jwt-here
 
 ### 401 — No JWT provided
 POST {{bffUrl}}/v1/auth/switch-staff-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -179,6 +188,7 @@ Content-Type: application/json
 
 ### 400 — staffId missing or not a UUID
 POST {{bffUrl}}/v1/auth/switch-staff-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer paste-staff-jwt-here
 
@@ -190,9 +200,36 @@ Authorization: Bearer paste-staff-jwt-here
 
 ### 403 — staffId not in the authenticated staff member's active records
 POST {{bffUrl}}/v1/auth/switch-staff-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer paste-staff-jwt-here
 
 {
   "staffId": "00000000-0000-4000-8000-000000009999"
 }
+
+###
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GET /v1/auth/session — hotsite auth bar (any authenticated role)
+# Returns { staff: { id, name } | null, customer: { customerId, name } | null }; one backend lookup
+# (/staff/me for STAFF|MANAGER, /customers/me otherwise). 401 without a valid session.
+# ─────────────────────────────────────────────────────────────────────────────
+
+### Session of a staff member — { staff: { id, name }, customer: null }
+GET {{bffUrl}}/v1/auth/session
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer paste-staff-jwt-here
+
+###
+
+### Session of a customer — { staff: null, customer: { customerId, name } }
+GET {{bffUrl}}/v1/auth/session
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer paste-customer-jwt-here
+
+###
+
+### 401 — No JWT provided
+GET {{bffUrl}}/v1/auth/session
+X-Web-Internal-Key: {{webInternalKey}}

@@ -10,6 +10,12 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken = {{managerLogin.response.body.accessToken}}
 @staffToken   = {{staffLogin.response.body.accessToken}}
@@ -18,14 +24,18 @@
 
 ###
 # @name managerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
 
 ###
 # @name staffLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "staff@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -40,6 +50,7 @@ Content-Type: application/json
 # Pass-through of the backend response; each block carries `gap` (M18-S10) — see
 # apps/backend/http/booking/schedule-day-grid.http for its shape.
 GET {{bffUrl}}/v1/schedule/day-grid?date=2026-06-01
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -50,4 +61,5 @@ Authorization: Bearer {{managerToken}}
 
 ### STAFF token → 403
 GET {{bffUrl}}/v1/schedule/day-grid?date=2026-06-01
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}

@@ -12,19 +12,29 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 @managerToken = {{managerLogin.response.body.accessToken}}
 @staffToken   = {{staffLogin.response.body.accessToken}}
 
 ###
 # @name managerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
 
 ###
 # @name staffLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "funcionario@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -35,18 +45,21 @@ Content-Type: application/json
 
 ### Manager gets current tenant settings (camelCase)
 GET {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Staff gets current tenant settings (canonical read path for dashboard config)
 GET {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Partial loyalty update
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -60,6 +73,7 @@ Content-Type: application/json
 
 ### Partial booking update
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -73,6 +87,7 @@ Content-Type: application/json
 
 ### Booking update — welcome staff screen days (M13-S17: booking queue window)
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -86,6 +101,7 @@ Content-Type: application/json
 
 ### Update business hours (close Sunday; the timezone is set at signup and cannot be changed)
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -101,6 +117,7 @@ Content-Type: application/json
 
 ### Set business info (phone, email, address)
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -125,6 +142,7 @@ Content-Type: application/json
 
 ### Set social links
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -144,11 +162,13 @@ Content-Type: application/json
 
 ### 401 — Missing token
 GET {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 400 — Empty settings object (no-op update rejected)
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -160,6 +180,7 @@ Content-Type: application/json
 
 ### 400 — Unknown key inside settings
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -172,6 +193,7 @@ Content-Type: application/json
 ### 422 — Timezone change refused (PLATFORM_TENANT_TIMEZONE_IMMUTABLE, forwarded from the backend; TD61)
 # Assumes the tenant's stored timezone is not America/Manaus (the seeded tenant is America/Sao_Paulo).
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -183,6 +205,7 @@ Content-Type: application/json
 
 ### 400 — Invalid IANA timezone (forwarded from backend domain validation)
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -194,6 +217,7 @@ Content-Type: application/json
 
 ### 400 — Removed settings.notification key is rejected (M18-S09: no tenant sender override; emails always send From the platform with Reply-To = businessInfo.email)
 PATCH {{bffUrl}}/v1/tenants/settings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -207,15 +231,18 @@ Content-Type: application/json
 
 ### 200 — Cap status for the CHATBOT module's own config-screen banner
 GET {{bffUrl}}/v1/tenants/chatbot/cap-status
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### 403 — STAFF role not allowed
 GET {{bffUrl}}/v1/tenants/chatbot/cap-status
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### 401 — Missing token
 GET {{bffUrl}}/v1/tenants/chatbot/cap-status
+X-Web-Internal-Key: {{webInternalKey}}

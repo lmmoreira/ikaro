@@ -19,8 +19,8 @@ This document provides a step-by-step operational guide for the entire lifecycle
 5. **Verify:** Run `pnpm ci:fast` locally (lint, type-check, architecture-check and unit tests; the pre-push hook runs it too).
 
 ### **Step 2: The Pull Request (PR)**
-1. **Push:** Push to GitHub.
-2. **Open PR:** Targeted at `main`.
+1. **Push:** Push to GitHub. The pre-push hook runs `ci:fast` (never bypassed with `--no-verify`).
+2. **Pre-PR gate and open PR:** Run `/pre-pr` (script checks, agent checks, bad-smell audit, integration tests). It opens the PR, targeted at `main`, only after it clears; `gh pr create` before that is forbidden. `/pr-land` then drives the CI, SonarCloud and bot-review loop, and the merge ask comes last (`.copilot/context.md` §9).
 3. **CI Trigger:** GitHub Actions runs:
    - Linting & Type-checking.
    - All Unit & Integration tests (via Testcontainers).
@@ -31,7 +31,7 @@ This document provides a step-by-step operational guide for the entire lifecycle
 
 ### **Step 3: Merge to Main & Staging**
 1. **Merge:** Once approved and CI is green, merge (Squash & Merge) into `main`.
-2. **CD Trigger (Staging):**
+2. **CD Trigger (Staging):** `deploy-staging.yml` runs on a merge to `main` that touches `apps/**`, `packages/**`, `pnpm-lock.yaml` or the workflow file itself; a docs-, `plan/`- or `infra/`-only merge does not deploy. It can also be started manually (`workflow_dispatch`) to redeploy `main`'s current tip. It then:
    - Build Docker images for the backend, BFF and web.
    - Push to Artifact Registry.
    - Run Database Migrations in the Staging environment.
@@ -40,11 +40,12 @@ This document provides a step-by-step operational guide for the entire lifecycle
 
 ### **Step 4: Promotion to Production**
 1. **UAT:** (Optional) User Acceptance Testing in Staging.
-2. **Promotion:** Triggered manually via the GitHub Action **"App — Production Promote Pipeline"** (`deploy-production.yml`, `workflow_dispatch`). Input `image_sha` is optional — blank promotes whatever SHA Staging currently runs; `smoke_tenant_slug` optionally adds a real-tenant public read to the smoke test. The only gated job (`environment: production`, required reviewer) is `migrate-and-deploy`; `validate-and-summarize` runs before it and `smoke` after.
+2. **Promotion:** Triggered manually via the GitHub Action **"App — Production Promote Pipeline"** (`deploy-production.yml`, `workflow_dispatch`). Its only inputs are `image_sha` (optional — blank promotes whatever SHA Staging currently runs) and `smoke_tenant_slug` (optional — adds a real-tenant public read to the smoke test). The only gated job (`environment: production`, required reviewer) is `migrate-and-deploy`; `validate-and-summarize` runs before it and `smoke` after.
    - **No New Build:** The *exact same* Docker image from Staging is used.
    - **Production Migrations:** Run migrations against the Prod DB.
    - **Cloud Run revisions:** the deploy creates a new revision and points `latestRevision` traffic at it; the previous revisions stay available for rollback (the 5 most recent per service are retained).
-3. **Verification:** No Grafana/Loki stack is deployed (see `docs/OBSERVABILITY_STRATEGY.md`'s file-level banner) — check Cloud Trace for latency/error spans and Cloud Logging for `ERROR`-level entries instead. Dashboards/alerts-as-code (M17-S35) is implemented (`infra/terraform/modules/monitoring`) — see `docs/OBSERVABILITY_STRATEGY.md`'s Dashboards/Alerting Rules sections. The dashboard, uptime checks and alert policies, including the three `error_rate_5xx` policies (their MQL type bug is fixed and was live-verified in staging on 2026-08-09), are live in staging.
+3. **Production smoke test** (`smoke` job, through the edge domains, not `*.run.app`): BFF `/v1/health/ready`; web `/api/health/ready`; when `smoke_tenant_slug` is set, a public read of `/v1/public/platform/manifest/<slug>` (skipped with a notice otherwise); and a check that the root page's served HTML carries `window.__PUBLIC_ENV__` with `NEXT_PUBLIC_BFF_URL` = `/v1` and no `run.app` origin. There is no login-flow check.
+4. **Verification:** No Grafana/Loki stack is deployed (see `docs/OBSERVABILITY_STRATEGY.md`'s file-level banner) — check Cloud Trace for latency/error spans and Cloud Logging for `ERROR`-level entries instead. Dashboards/alerts-as-code (M17-S35) is implemented (`infra/terraform/modules/monitoring`) — see `docs/OBSERVABILITY_STRATEGY.md`'s Dashboards/Alerting Rules sections. The dashboard, uptime checks and alert policies, including the three `error_rate_5xx` policies (their MQL type bug is fixed and was live-verified in staging on 2026-08-09), are live in staging.
 
 ---
 
@@ -56,14 +57,15 @@ When a critical bug is found in Production:
 2. **Fix:** Implement the fix + a regression test.
 3. **Fast-Track PR:** ask for prioritized review in the PR description. (No workflow, PR template or label gate enforces an "Emergency" label — it is a convention only.)
 4. **CI Bypass:** (NEVER allowed) All tests must still pass.
-5. **Deploy:** Once merged to `main` (when `apps/**`, `packages/**`, `pnpm-lock.yaml` or `deploy-staging.yml` changed), it deploys to Staging automatically. Production is a separate manual promotion (`deploy-production.yml`, required-reviewer approval); its smoke job runs after the deploy.
+5. **Deploy:** Once merged to `main` (when `apps/**`, `packages/**`, `pnpm-lock.yaml` or `deploy-staging.yml` changed; otherwise there is no staging deploy), it deploys to Staging automatically. Production is a separate manual promotion (`deploy-production.yml`, required-reviewer approval); its smoke job runs after the deploy.
 
 ---
 
 ## 3. Configuration & Secrets Management
 
-- **Environment Variables:** All runtime config (DB URLs, API Keys) is stored in **GCP Secret Manager** (`infra/terraform/modules/secrets`).
-- **Injection:** Containers fetch secrets at startup. **NEVER** store secrets in `.env` files committed to the repo.
+- **Secrets and credentials** (DB passwords, API keys) are stored in **GCP Secret Manager** (`infra/terraform/modules/secrets`) and mounted into Cloud Run as `secret_key_ref` env vars through each service's `secret_env_vars` map (`modules/cloudrun-service`, `modules/migrate-job`).
+- **Non-secret runtime config** (URLs, feature flags, ports) is plain Terraform `env_vars` on the same modules, not Secret Manager.
+- **Injection:** Cloud Run resolves a `secret_key_ref` when a revision is created, not lazily inside the container (comment in `modules/cloudrun-service/main.tf`); the module references each secret at `version = "latest"` and omits `secret_env_vars` entirely while `bootstrap_mode` is true (the secret containers have no versions yet). Runtime pickup of a newly added secret version is not asserted here; check Cloud Run's documented behavior for `latest` before relying on it. **NEVER** store secrets in `.env` files committed to the repo.
 - **Local:** Use `.env.local` (ignored by git) for local development secrets.
 
 ---

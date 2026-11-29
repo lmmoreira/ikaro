@@ -11,6 +11,12 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login/create requests run) ──
 @managerToken = {{managerLogin.response.body.accessToken}}
 @staffToken   = {{staffLogin.response.body.accessToken}}
@@ -20,14 +26,18 @@
 
 ###
 # @name managerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
 
 ###
 # @name staffLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "staff@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -40,12 +50,14 @@ Content-Type: application/json
 
 ### List all resources
 GET {{bffUrl}}/v1/resources
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### List active ROOM resources only
 GET {{bffUrl}}/v1/resources?type=ROOM&isActive=true
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -56,6 +68,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Get a single resource by id
 GET {{bffUrl}}/v1/resources/{{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -68,12 +81,14 @@ Authorization: Bearer {{managerToken}}
 
 ### Staff options for creating a new resource
 GET {{bffUrl}}/v1/resources/staff-options
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Staff options when editing an existing resource — its own wrapped staff isn't marked as taken
 GET {{bffUrl}}/v1/resources/staff-options?excludeResourceId={{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -85,6 +100,7 @@ Authorization: Bearer {{managerToken}}
 ### Create a ROOM resource
 # @name createResource
 POST {{bffUrl}}/v1/resources
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -102,6 +118,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Update working hours
 PATCH {{bffUrl}}/v1/resources/{{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -121,6 +138,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Update name, type, and maxCapacity
 PATCH {{bffUrl}}/v1/resources/{{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -138,12 +156,14 @@ Authorization: Bearer {{managerToken}}
 
 ### Deactivate a resource
 DELETE {{bffUrl}}/v1/resources/{{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Reactivate a resource
 POST {{bffUrl}}/v1/resources/{{resourceId}}/reactivate
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -154,12 +174,14 @@ Authorization: Bearer {{managerToken}}
 
 ### 403 — STAFF role not allowed on Resource Management
 GET {{bffUrl}}/v1/resources
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### 422 — LOCATION type rejected (domain-level: never manually created, backfill-only, S02)
 POST {{bffUrl}}/v1/resources
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -172,4 +194,5 @@ Authorization: Bearer {{managerToken}}
 
 ### 404 — Resource not found
 DELETE {{bffUrl}}/v1/resources/00000000-0000-4000-8000-000000000099
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

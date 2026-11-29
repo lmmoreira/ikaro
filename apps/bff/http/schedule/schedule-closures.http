@@ -11,6 +11,12 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read by REST Client's $dotenv from apps/backend/.env (rest-client.dotenv.path),
+# so it must be set there too, identical to apps/bff/.env (see apps/backend/.env.example).
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken  = {{managerLogin.response.body.accessToken}}
 @staffToken    = {{staffLogin.response.body.accessToken}}
@@ -22,21 +28,27 @@
 
 ###
 # @name managerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
 
 ###
 # @name staffLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "staff@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
 
 ###
 # @name customerLogin
+# @no-cookie-jar
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "cliente@email.com.br", "tenantSlug": "{{tenantSlug}}", "type": "customer" }
@@ -49,12 +61,14 @@ Content-Type: application/json
 
 ### List closures in December 2026
 GET {{bffUrl}}/v1/schedule/closures?from=2026-12-01&to=2026-12-31
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### List closures scoped to one resource (omit resourceId for tenant-wide only)
 GET {{bffUrl}}/v1/schedule/closures?from=2026-12-01&to=2026-12-31&resourceId={{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -66,6 +80,7 @@ Authorization: Bearer {{managerToken}}
 ### Create a full-day holiday closure
 # @name createClosure
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -79,6 +94,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Create a partial closure (maintenance 10:00–12:00)
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -98,6 +114,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Create a resource-scoped full-day closure (set @resourceId to a real Resource id first)
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -111,6 +128,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 403 — STAFF cannot set resourceId (UC-010e)
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{staffToken}}
 
@@ -124,6 +142,7 @@ Authorization: Bearer {{staffToken}}
 
 ### 404 — resourceId does not exist or belongs to another tenant (UC-010e A3)
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -142,6 +161,7 @@ Authorization: Bearer {{managerToken}}
 ### Remove a closure
 # Run createClosure above first; @closureId is captured from its response.
 DELETE {{bffUrl}}/v1/schedule/closures/{{closureId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -152,6 +172,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 422 — Past date
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -164,6 +185,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 409 — Overlapping closure
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -176,6 +198,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 403 — Customer token
 POST {{bffUrl}}/v1/schedule/closures
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -188,4 +211,5 @@ Authorization: Bearer {{customerToken}}
 
 ### 404 — Closure not found
 DELETE {{bffUrl}}/v1/schedule/closures/00000000-0000-4000-8000-000000000099
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

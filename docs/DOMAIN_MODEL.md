@@ -150,7 +150,7 @@ Booking {
   scheduledAt:        DateTime         -- start of the appointment slot
   totalDurationMins:  Duration         -- = SUM(lines.durationMinsAtBooking); derived & cached
   totalPrice:         Money            -- = SUM(lines.priceAtBooking);        derived & cached (quoted total)
-  totalActualPrice:   Money | null     -- = SUM(lines.actualPriceCharged);    null until COMPLETED, then cached
+  totalActualPrice:   Money | null     -- = SUM(lines.actualPriceCharged) − discountByPoints.amountDeducted (net); null until COMPLETED, then cached
   discountPointsUsed: number | null    -- loyalty points redeemed against this booking, if any
   discountAmount:     Money | null     -- monetary value of the redeemed points
   notes:              String | null    -- free-text notes distinct from adminNotes below
@@ -189,7 +189,7 @@ Booking {
 **Booking invariants (enforced by the aggregate, not the DB):**
 - `lines.length >= 1`. A booking with zero lines cannot be persisted.
 - `totalPrice` and `totalDurationMins` are **derived** — never set directly. The aggregate recalculates them when lines change. The DB stores them denormalised for fast list queries; an integrity check enforces equality with the sum.
-- `totalActualPrice` is `null` until `status = COMPLETED`. At completion, the aggregate sets `actualPriceCharged` on each line (defaulting to `priceAtBooking` if not overridden) and caches `totalActualPrice = SUM(lines.actualPriceCharged)`. Immutable after that.
+- `totalActualPrice` is `null` until `status = COMPLETED`. At completion, the aggregate sets `actualPriceCharged` on each line (defaulting to `priceAtBooking` if not overridden) and caches `totalActualPrice = SUM(lines.actualPriceCharged) − discountByPoints.amountDeducted` — the **net** charged total (equal to the gross line sum when no points discount is applied). The lines keep their gross `actualPriceCharged`; the discount is not spread across them. A discount larger than the gross line sum is refused (`BookingDiscountExceedsTotalError`). Immutable after that.
 - **Pickup address invariant:** if `lines.any(l => l.requiresPickupAddressAtBooking)` then `pickupAddress` MUST be non-null. Enforced at `requestBooking()` — a booking with a pickup-type service and no address is rejected.
 - The line collection is mutable **only before** the booking is approved. Once `status = APPROVED`, lines are immutable — admins may not silently add or remove services from a confirmed booking. (Future UC for "amend approved booking" can lift this.)
 - The same `serviceId` may appear in multiple lines (e.g. two cars, both Basic Wash → two `BookingLine` rows with the same `serviceId`).
@@ -244,7 +244,7 @@ BookingLine {
 - `complete(actor, lineActualPrices: Map<lineId, Money>, afterPhotos, correlationId, adminNotes?, discountByPoints?)`
   → `APPROVED → COMPLETED`.
   For each line: sets `actualPriceCharged = lineActualPrices[lineId] ?? priceAtBooking`.
-  Computes and caches `totalActualPrice = SUM(lines.actualPriceCharged)`.
+  Computes and caches `totalActualPrice = SUM(lines.actualPriceCharged) − discountByPoints.amountDeducted` (net of the loyalty discount; the gross line sum when none; throws `BookingDiscountExceedsTotalError` if the discount exceeds the gross sum).
   Stores photos. Publishes `BookingCompleted` **with the full line list including `actualPriceCharged`**.
 - `cancel(actor, correlationId, reason?, cancelledByScheduleEnd = false)` → transitions `PENDING | INFO_REQUESTED | APPROVED → CANCELLED`, publishes `BookingCancelled`. The aggregate does not check the cancellation window: the customer use case calls `isEligibleForCancellation()` first; staff cancels have no window.
 - `expireApproval(correlationId)` (TD51) → `PENDING → CANCELLED` by the `SYSTEM` actor (`{ type: 'SYSTEM', id: null }`): `cancelledBy` stays null, `cancellationReason = 'APPROVAL_EXPIRED'`, publishes `BookingCancelled` with `cancelledBy: null` and `cancelledByHoldExpiry: true`. Any other status is an `InvalidBookingTransitionError`. `cancelledByHoldExpiry` (getter) is true only for a `CANCELLED` booking with a null `cancelledBy` and that reason: the reason column is free text, so the reason alone never identifies an expiry.
@@ -307,11 +307,12 @@ Service {
   legs:                   ServiceLeg[] | null           -- ordered sequential stages, each with its own resource requirement(s)
 
   -- APPOINTMENT only — booking policy (UC-055). Every field null inherits the matching tenant
-  -- `settings.booking` default; every booking snapshots the *effective* value at submission time,
-  -- so a later policy edit never retroactively changes a submitted booking.
+  -- `settings.booking` default. Not every field is snapshotted on the booking: the hold deadline is
+  -- written to the booking's `HOLD` occupancy row at submission, but the cancellation and reschedule
+  -- windows are evaluated against the *current* tenant/service values each time they are checked.
   defaultApprovalMode:            'AUTO_CONFIRM' | 'MANUAL_APPROVAL' | null   -- null inherits tenant `autoApproveEnabled`
-  manualHoldMinutes:               int | null                                -- null inherits platform default (30 min)
-  cancellationWindowHoursOverride: int | null                                -- null inherits tenant `cancellationWindowHours`
+  manualHoldMinutes:               int | null                                -- null inherits platform default (30 min); one-off hold = longest value among the booking's services, floored at 30 (values < 30 accepted but have no effect); a recurring schedule's approval hold uses its own service's value, unfloored
+  cancellationWindowHoursOverride: int | null                                -- null inherits tenant `cancellationWindowHours`; editable and persisted, but NOT yet read by the customer self-cancel path (it uses the tenant window only; follow-up TD66)
   rescheduleWindowHoursOverride:   int | null                                -- null inherits the same effective value as
                                                                               -- cancellationWindowHoursOverride (no separate
                                                                               -- tenant-level reschedule default exists today)
