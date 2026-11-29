@@ -32,7 +32,8 @@
 
 **BFF call:**
 ```
-PATCH /v1/customers/me { phone: string, defaultAddress: Address }
+PATCH /v1/customers/me { name?: string, phone?: string | null, defaultAddress?: Address | null }
+  (the prompt sends phone + defaultAddress; every field is optional in the BFF schema, `customers.schemas.ts`)
 Headers: Authorization: Bearer <jwt>
 
 → 200: phone saved → dismiss prompt
@@ -66,7 +67,7 @@ GET /v1/auth/google?tenantSlug={slug}
 
 UC-021 A3 — phone or default address missing:
   GET /v1/customers/me → { phone: null } or { defaultAddress: null } → InformationCompletionPrompt
-  PATCH /v1/customers/me { phone, defaultAddress } → dismiss
+  PATCH /v1/customers/me { phone, defaultAddress } → dismiss (the profile read goes through the same-origin `/api/customers/me?slug=` proxy, `features/platform/hotsite/api/customers.ts`)
 
 UC-023 — switch tenant (multi-tenant customer):
   POST /v1/auth/switch-tenant { targetTenantId } → { tenantSlug, expiresIn } → redirect
@@ -82,7 +83,7 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 | `01c` | Establishments fail to load (descoped Caso B picker) | Restyled to the branded error only for consistency; not built. |
 | `02`–`02d` | Phone completion | Already branded. |
 
-`01b` (auth error) is a page, unchanged.
+`01b` (auth error) is a page, unchanged. It draws the customer reasons only (no-tenant, email-mismatch, tenant-deactivated); the real `AuthErrorPage` (`apps/web/app/auth/error/page.tsx`) maps 8 reasons plus a fallback — the staff ones (`not-a-staff-member`, `staff-deactivated`, `invite-not-found`, `account-linked-elsewhere`, `tenant-not-found`) are drawn in `staff/prototypes/login/`.
 
 
 ## Branded field edge (TD51-S06)

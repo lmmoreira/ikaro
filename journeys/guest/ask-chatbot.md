@@ -35,8 +35,10 @@ for the implementation handoff details.
 
 Two platform-wide backstops (global daily spend circuit breaker, provider balance floor —
 `docs/USE_CASES.md` UC-033–UC-036/§8.10) can also flip the pre-flight check to
-`available: false` for every tenant simultaneously; not drawn as a separate node since, from this
-one GUEST's perspective, it's indistinguishable from any other "not available" cause.
+`available: false` for every tenant simultaneously, and a single tenant's own entitlement does the
+same for that tenant alone (suspended, or no `CHATBOT` feature — the backend answers
+`available: false`). None is drawn as a separate node since, from this one GUEST's perspective,
+each is indistinguishable from any other "not available" cause.
 
 ## Pages referenced
 

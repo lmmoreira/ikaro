@@ -55,7 +55,7 @@
                2. Seção de aulas no hotsite (futuro)
     DATA:      GET /v1/class-types  → ClassType[]: { id, name, description, durationMinutes,
                  instructorName, color, allowsDropIn, allowsSeries, totalSpots, availableSpots }
-    EXIT:      Clica numa aula → /{slug}/aulas/[classTypeId]/reservar
+    EXIT:      Clica numa aula → /{slug}/aulas/[serviceId]/reservar
                Se allowsDropIn && allowsSeries → 00-tipo-reserva.html
                Se apenas um tipo → vai direto para 01-dropin.html ou 02b-serie-dias.html
     AUTH:      JWT cookie (CUSTOMER). Visitante sem login: redireciona para /{slug}/login.

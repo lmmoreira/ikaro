@@ -20,8 +20,8 @@ flowchart TD
     %% UC-012 — Create
     CreateBtn --> CreateForm["✅ ServiceCreatePage<br/>/dashboard/services/new"]
     CreateForm --> CreateSubmit(("Click 'Criar serviço'"))
-    CreateSubmit --> NameCheck{"Nome único?"}
-    NameCheck -- "não → 409" --> NameError["✅ Inline duplicate-name error<br/>Campo nome em vermelho"]
+    CreateSubmit --> NameCheck{"Nome único?<br/>(regra NÃO construída hoje)"}
+    NameCheck -- "não → 409" --> NameError["❓ GAP — Inline duplicate-name error<br/>Campo nome em vermelho (UC-012 A1, não construído)"]
     NameError --> CreateForm
     NameCheck -- "sim" --> PriceCheck{"Preço e duração válidos?"}
     PriceCheck -- "não" --> ValError["✅ Inline validation<br/>campos inválidos em vermelho"]
@@ -62,6 +62,7 @@ flowchart TD
 
     class List,EditForm,DeactivateConfirm,EditSuccess,DeactivateSuccess,InactiveEdit,ActivateSuccess existing
     class PublicTab,PublicLive,Unpublished,StaffLocked existing
+    class NameError gap
 ```
 
 ## Pages referenced
@@ -75,6 +76,7 @@ flowchart TD
 
 ## Open questions / gaps
 
+- [ ] **Duplicate service name (UC-012 A1) is specified and drawn (`02b`) but NOT built.** `booking_services` has no unique constraint on `name` (`1748000000011-CreateBookingServices.ts:9`, plain `VARCHAR(255) NOT NULL`), the domain only knows `SERVICE_NAME_REQUIRED` (`booking-service.error.ts:48`), `@ikaro/types` has no duplicate-name error code and no i18n file carries this message. Creating a second service with an existing name succeeds today. Decide: build the rule (backend constraint or check + error code + both-locale copy + the `02b` wiring) or drop UC-012 A1 and `02b`. Until then `02b` shows a target state, not shipped behaviour.
 - [x] **Route location** — are service pages under `/dashboard/services/` or `/[slug]/dashboard/services/`? — **Resolved.** `/dashboard/services` (no slug) — `M13-S22`/`M13-S23`/`M13-S24` all use this, consistent with every other M13 dashboard route.
 - [x] **Create as inactive** — UC-012 field list includes `isActive` (default: true). The create form now exposes the toggle and defaults it to ON.
 - [x] **Deactivate UX** — **Resolved/shipped:** a dedicated confirmation page (`/dashboard/services/[id]/deactivate`, `ServiceDeactivatePage.tsx`), as in the prototype.
@@ -95,7 +97,7 @@ Folder: `staff/prototypes/servicos/`
 | `01-servicos-list.html` | Service list (active + inactive tabs); the filter chips sit inside the list card (TD57-S13) | — | ✅ Criado |
 | `01b-servicos-list-load-error.html` | List load failure — page-level message with "Tentar novamente" inside the list card (the page used to show "no services") | — | ✅ Criado (TD57-S13) |
 | `02-service-create.html` | Create service form | UC-012 | ✅ Criado |
-| `02b-service-create-error.html` | Duplicate name error state — the name field is marked and the message sits under the buttons in the action pane (TD57-S13) | UC-012 A1 | ✅ Criado |
+| `02b-service-create-error.html` | Duplicate name error state — the name field is marked and the message sits under the buttons in the action pane (TD57-S13) | UC-012 A1 | ❓ GAP — prototype drawn, **rule not built** (no unique constraint on the service name, no error code, no copy; the form-feedback pattern itself is built) |
 | `02c-service-create-success.html` | Service created — redirects straight to the edit page (Detalhes tab, success message in the action pane — TD57-S13, was an inline banner), all 4 tabs unlocked showing their empty/default state | UC-012 | ✅ Criado — redesigned 2026-09-17, was previously a banner on the list page |
 | `03-service-edit.html` | Edit service form — 4 tabs (the 5th, Página pública, is `03g`–`03i`): Detalhes (UC-013, shipped) · Recursos (UC-050–053) · Políticas de reserva (UC-055) · Formulário de reserva (UC-054) | UC-013, 050–055 | ✅ Criado — all 4 tabs shipped (M22-S04) |
 | `03b-deactivate-confirm.html` | Deactivation confirmation | UC-013 A1 | ✅ Criado (still branded for the pre-M22 protagonist — see `dev-notes.md`'s known follow-up) |

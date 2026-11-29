@@ -25,7 +25,7 @@ context each row's Action column records.
 | `apps/web/features/platform/hotsite/module-schemas.ts` | ✅ Done (M19-S11) | Added `ChatbotModuleDataSchema`, registered in `MODULE_DATA_SCHEMAS.CHATBOT` (`docs/HOTSITE_DYNAMIC_ARCHITECTURE` §7 step 3 — mandatory before any module type ships) |
 | `apps/bff/src/features/platform/platform.public.controller.ts` | ✅ Done (M19-S09) | `GET chatbot/status` / `POST chatbot/messages` added directly to the existing `PlatformPublicController` — **not** a new nested `chatbot/public/chatbot.public.controller.ts` as originally predicted below; no domain nests controllers below the domain folder |
 | `apps/bff/src/features/platform/chatbot.mapper.ts` | ✅ Done (M19-S09) | `buildSystemPrompt()` (behavior in `docs/USE_CASES.md` UC-033) — flat file directly in `features/platform/`, not under a `chatbot/` subfolder as originally predicted |
-| `apps/bff/src/features/platform/chatbot-context.ts` | ✅ Done (M19-S09) | Merged `getBusinessContext()` (services + business info + hours in one call) — flat file, not under a `chatbot/` subfolder; the original two-function split (`getBusinessInfoContext`/`getKnowledgeTextContext`) was consolidated during S09 to avoid a redundant duplicate fetch (PR #373 review) |
+| `apps/bff/src/features/platform/chatbot-context.ts` | ✅ Done (M19-S09) | Two helpers the messages route calls in parallel: `getServicesContext()` (public service catalogue; a tenant without the `BOOKING` feature yields no services) and `getBusinessContext()` (business info + hours + locale + knowledge text from one `/internal/tenants/:id` read) — flat file, not under a `chatbot/` subfolder; the original two-function split (`getBusinessInfoContext`/`getKnowledgeTextContext`) was consolidated during S09 to avoid a redundant duplicate fetch (PR #373 review) |
 | `apps/backend/src/contexts/platform/application/ports/llm-provider.port.ts` | ✅ Done (M19-S02) | `ILlmProvider`, `ChatCompletionRequest`/`Result` (`docs/API_CONTRACTS.md` § Chatbot Widget) |
 | `apps/backend/src/contexts/platform/infrastructure/llm/openrouter-llm.adapter.ts` | ✅ Done (M19-S02) | Primary, DeepSeek V4 Flash 0731, always `reasoning: { effort: "none" }` |
 | `apps/backend/src/contexts/platform/infrastructure/llm/anthropic-llm.adapter.ts` | ✅ Done (M19-S03) | — |
@@ -145,7 +145,11 @@ interrupted                                              // terminal for this se
 
 - **not-available** (01c): pre-flight `GET /chatbot/status` returned `available: false`, or the
   module is `enabled: false` on the manifest (never even calls the status endpoint). Widget renders
-  nothing.
+  nothing. The backend also answers `available: false` when the tenant is not entitled — suspended,
+  or without the `CHATBOT` feature (`get-chatbot-status.use-case.ts`; the controller carries
+  `@RequiresFeature('CHATBOT')` and `@SuspensionAccess('PUBLIC_NONE')`). The subscription tier
+  (`BASIC`/`PLUS`, M26-S21, `chatbot.constants.ts`) only picks the model, never the caps, so it is
+  invisible to the visitor.
 - **active** (01-active-chat, 01d-inline-variant): normal send/receive loop. Same state for both
   `variant` values — only layout differs.
 - **interrupted** (01b): terminal for the current session. A fresh page load re-runs the pre-flight
@@ -180,4 +184,4 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 
 | Screen | State | Rule |
 |---|---|---|
-| `01e` (new) | Message too long | `chatbot-validation-error` is a branded error (`role="alert"`) under the input row; copy `chatbot.messageTooLong`. Was a bare 12px red line with no role. |
+| `01e` (new) | Message too long | `chatbot-validation-error` is a branded error (`role="alert"`) under the input row; copy `chatbot.messageTooLong` ("Mensagem muito longa. Tente algo mais curto."). Was a bare 12px red line with no role. |

@@ -28,7 +28,7 @@ flowchart TD
 
     PhoneCheck -->|"Sim"| CustomerArea["/{tenantSlug}<br/>Hotsite, logado (HotsiteAuthBar)"]
     PhoneCheck -->|"Não — UC-021 A3"| PhoneCompletion["✅ prompt de telefone e endereço<br/>(InformationCompletionPrompt) — não dispensável"]
-    PhoneCompletion --> PhoneSubmit(("PATCH /v1/customers/me<br/>{ phone (E.164), defaultAddress }"))
+    PhoneCompletion --> PhoneSubmit(("PATCH /v1/customers/me<br/>{ name?, phone? (E.164), defaultAddress? }"))
     PhoneSubmit --> CustomerArea
 
     CustomerArea -->|"UC-023: Trocar empresa (avatar dropdown)"| SwitchPage["✅ /switch-tenant"]
@@ -50,7 +50,8 @@ flowchart TD
 | ~~`/select-tenant`~~ | ~~`SelectTenantPage`~~ | — | ❌ Descoped — see scope-change note above |
 | profile completion prompt | `InformationCompletionPrompt` (`apps/web/features/customer/components/`) | M13-S14 | ✅ Existente |
 | `/switch-tenant` | `apps/web/app/switch-tenant/page.tsx` | M13-S14 (folded from original M13-S30) | ✅ Existente |
-| `HotsiteAuthBar` "Trocar empresa" trigger | avatar dropdown item (`CustomerTopbar.tsx`) | M13-S14 | ✅ Existente |
+| `HotsiteAuthBar` "Trocar empresa" trigger | avatar dropdown item (`HotsiteAuthBarDropdown.tsx`, `apps/web/shells/hotsite/components/`) | M13-S14 | ✅ Existente |
+| Customer-area "Trocar empresa" trigger | avatar dropdown item (`CustomerTopbar.tsx`, inside `CustomerShell`) | M13-S14 | ✅ Existente |
 
 ## BFF calls in this flow
 
@@ -58,7 +59,7 @@ flowchart TD
 |---|---|
 | `GET /v1/auth/google?tenantSlug={slug}` | Customer clicks "Entrar" from hotsite |
 | `POST /internal/customers` | BFF callback (`handleTenantLogin`) — find or create customer for tenant |
-| `PATCH /v1/customers/me { phone, defaultAddress }` | UC-021 A3 — phone + default-address collection (`InformationCompletionPrompt` shows while either is missing; both fields are optional in the BFF schema, `customers.schemas.ts`) |
+| `PATCH /v1/customers/me { name?, phone?: string \| null, defaultAddress?: Address \| null }` | UC-021 A3 — phone + default-address collection (`InformationCompletionPrompt` shows while either is missing; every field is optional in the BFF schema and `phone`/`defaultAddress` are nullable, `customers.schemas.ts`; the prompt sends `phone` + `defaultAddress`, and reads the profile through the same-origin `/api/customers/me?slug=` proxy, not `bffClient`) |
 | `GET /v1/customers/tenants` | UC-023 — list other tenants customer belongs to (includes the current tenant — the switch screen renders it as the non-clickable "Atual" card) |
 | `POST /v1/auth/switch-tenant { targetTenantId }` | UC-023 — switch active tenant |
 
@@ -69,7 +70,7 @@ flowchart TD
 - [x] **Customer area after login:** where does the customer land after successful login? — **Resolved.** Customer lands on `/{slug}` (hotsite, logged-in state); no separate customer dashboard follow-up story is needed, per `M13-DASHBOARD-FRONTEND.md`'s open-questions section.
 - [x] **Phone completion placement (UC-021 A3):** is this a separate page or an inline modal/banner on the first screen after login? — **Resolved.** Implemented as a mandatory, non-dismissible inline bottom-sheet component (`M13-S14`) — no "skip" option, unlike the original draft.
 - [x] **`/auth/error` shared route:** staff and customer auth failures both redirect to `/auth/error?reason=...`. — **Resolved.** One shared page (`apps/web/app/auth/error/page.tsx`), content driven by `?reason`. Already built (`M13-S02`/`M13-S42`).
-- [x] **UC-023 trigger:** the "Trocar empresa" action lives somewhere in the customer area after login. Which component holds it? — **Resolved.** `HotsiteAuthBar`'s avatar dropdown (already shipped, `M13-S42`) — not `CustomerShell` (`M13-S16`, since built as `apps/web/features/customer/components/CustomerShell.tsx`). `M13-S14` adds the item there directly.
+- [x] **UC-023 trigger:** the "Trocar empresa" action lives somewhere in the customer area after login. Which component holds it? — **Resolved.** `HotsiteAuthBar`'s avatar dropdown (already shipped, `M13-S42`) — and, since `M13-S16` built `CustomerShell` (`apps/web/features/customer/components/CustomerShell.tsx`), also `CustomerTopbar`'s avatar dropdown inside the my-account shell (both exist today).
 - [x] **Generic login entry (no tenantSlug):** is there a branded entry point for a slug-less login? — **Resolved: not needed for MVP.** No current product flow requires logging in without first knowing which tenant's hotsite you're on. The BFF's slug-less branch (`handleMultiTenantLogin`) and `/select-tenant` were descoped rather than built — see `docs/USE_CASES.md` UC-021. Revisit only if a tenant-agnostic entry point (e.g. a unified cross-tenant customer portal) is ever scoped as its own feature.
 
 ## Prototype
@@ -84,7 +85,7 @@ Folder: `customer/prototypes/login/`
 | `00b-login-error.html` | Falha ao entrar (`/{slug}/login?error=`) — erro branded abaixo do botão Google, `role="alert"` | UC-021 | TD57-S16 | ✅ Criado — TD57-S16 |
 | `01-select-tenant.html` | Selecionar estabelecimento (Caso B) | UC-021 Caso B | — | ❌ Descoped — not being built, see scope-change note above |
 | `02-phone-completion.html` | Completar perfil — telefone e endereço (modal sobre o hotsite). **Redesenhado 2026-11-03 (TD57-S11)**: o protótipo antigo só pedia telefone; o componente entregue pede também o endereço padrão | UC-021 A3 | M13-S14 · TD57-S11 | ✅ Criado — copy from the real `auth.informationCompletion*` keys |
-| `01b-error.html` | Auth error (no-tenant, email-mismatch, tenant-deactivated) | UC-021 A1 err | M13-S02/S42 | ✅ Criado — implemented |
+| `01b-error.html` | Auth error (no-tenant, email-mismatch, tenant-deactivated) — only these three are drawn (this journey is the customer flow); the shared `AuthErrorPage` (`app/auth/error/page.tsx`) maps 8 reasons (`not-a-staff-member`, `staff-deactivated`, `email-mismatch`, `invite-not-found`, `account-linked-elsewhere`, `tenant-not-found`, `tenant-deactivated`, `no-tenant`) plus a fallback, the staff ones drawn in `staff/prototypes/login/` | UC-021 A1 err | M13-S02/S42 | ✅ Criado — implemented |
 | `01b-loading.html` | Carregando estabelecimentos (skeleton) — part of the descoped Caso B picker | UC-021 Caso B | — | ❌ Descoped — not being built (tagged DESCOPED in `index.html`; note the `01b` prefix is shared with the live `01b-error.html`) |
 | `01c-fetch-error.html` | Erro ao carregar estabelecimentos — part of the descoped Caso B picker | UC-021 Caso B | — | ❌ Descoped — not being built (tagged DESCOPED in `index.html`) |
 | `02b-validation-error.html` | Erro de validação no telefone — mensagem sob o campo (aria-invalid) | UC-021 A3 | M13-S14 · TD57-S11 | ✅ Criado — live, listed in `index.html` and `dev-notes.md` |

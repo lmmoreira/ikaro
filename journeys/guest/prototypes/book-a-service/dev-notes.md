@@ -1,6 +1,6 @@
 # Dev Notes — GUEST: Book a Service
 
-> **Status:** ✅ Done (M12-S07). Updated 2026-07-31 — this file cited pre-domain-slice paths (`apps/web/components/booking/**`, `apps/web/lib/api/**`) which no longer exist, and didn't document 3 real capabilities added since the original build: authenticated-customer auto-detection, a calendar/carousel date-picker toggle, and i18n phone/address props.
+> **Status:** ✅ Base flow done (M12-S07); the M23 Cluster 3 extension (`M23-S11a`, `M23-S11b`) is also built — see the M23 section below. Updated 2026-07-31 — this file cited pre-domain-slice paths (`apps/web/components/booking/**`, `apps/web/lib/api/**`) which no longer exist, and didn't document 3 real capabilities added since the original build: authenticated-customer auto-detection, a calendar/carousel date-picker toggle, and i18n phone/address props.
 
 ---
 
@@ -122,7 +122,7 @@ Slot button label = `startsAt–appointmentEndsAt` (start + the service duration
 |---|---|---|---|
 | `contactName` | `string` | min 1 | `"Informe seu nome."` |
 | `contactEmail` | `string` | `z.email()` | `"Informe um e-mail válido."` |
-| `contactPhone` | `string` | E.164 (BFF `isValidPhoneNumber`, `PhoneErrorCode.FORMAT_INVALID`) | `"Informe seu telefone."` |
+| `contactPhone` | `string` | E.164 — the format rule itself is enforced BFF-side (`isValidPhoneNumber`, `PhoneErrorCode.FORMAT_INVALID`); the client only shows the message below for an empty/invalid value | `"Informe seu telefone."` |
 | `contactAddress` | `Address` | optional (toggle) | — |
 | `photoFilePaths` | `string[]` | optional | — |
 
@@ -132,10 +132,10 @@ Slot button label = `startsAt–appointmentEndsAt` (start + the service duration
 
 **Photo upload flow (`PhotoUpload`):**
 1. User selects file
-2. `POST /bookings/attachments/signed-url` with `{ fileName, contentType, tenantSlug: slug }`
-3. Receive `{ signedUrl: string; key: string }`
+2. `POST /api/bookings/attachments/signed-url` (same-origin Next route; `createAttachmentSignedUrl` in `features/booking/api/public.ts`) with `{ fileName, contentType, tenantSlug: slug }` (+ optional `bookingId`)
+3. Receive `{ signedUrl: string; filePath: string; expiresAt: string }` (`AttachmentSignedUrlResponse`, `packages/types/src/booking.dto.ts`)
 4. `PUT` file bytes directly to `signedUrl` (GCS signed URL — CORS pre-configured)
-5. Push `key` (e.g. `tenants/{id}/uploads/{bookingId}/photo.jpg`) to `photoFilePaths[]`
+5. Push `filePath` to `photoFilePaths[]` — uploads always target `tmp/<a>/<b>/…` staging (the BFF accepts only that shape, `TMP_PHOTO_PATH_REGEX` in `bookings.schemas.ts`); the backend promotes them to `tenants/<tenantId>/bookings/<bookingId>/…` once the booking is saved
 6. `photoFilePaths` sent as `beforeServicePhotoUrls` in step 4 payload
 
 ---
@@ -158,8 +158,17 @@ Body (CreateBookingRequest from @ikaro/types):
   contactAddress?:         Address         // optional
   notes?:                  string          // optional, trim, min 1, max 1000
   pickupAddress?:          Address         // optional, only when requiresPickupAddress
-  beforeServicePhotoUrls?: string[]        // GCS keys, optional
+  beforeServicePhotoUrls?: string[]        // tmp/ staging paths, optional
+  // M23 additions (all optional; BFF schema `RequestBookingBodySchema` in bookings.schemas.ts):
+  resourceSelections?:     ResourceSelection[]   // max 100 — CUSTOMER_CHOICE picks
+  durationMinutes?:        number          // positive int — variable-duration services
+  participantCount?:       number          // positive int
+  intakeSchemaVersion?:    number          // positive int
+  intakeAnswers?:          BookingIntakeAnswers
+  consentAccepted?:        boolean
+  attendees?:              BookingAttendeeInput[]  // max 50
 }
+// serviceIds is min 1, max 20.
 ```
 
 **Status transitions (managed in `BookingForm`):**
@@ -174,6 +183,7 @@ Body (CreateBookingRequest from @ikaro/types):
 **Error messages:**
 - `errorMessage` is the catalogue message for the response's error code (see Error handling above); the generic message (`resolveErrorMessage(undefined, locale)`) is the fallback when the code has no mapped step
 - 409 → navigate back to step 2, not shown in step 4
+- 401 on submit (an authenticated customer whose session lapsed) → redirect to `/{slug}/login?returnTo=…` (`useBookingFormCore.ts`, `useBookingFormController.ts`). **Not drawn** — no prototype screen shows this redirect.
 
 ---
 
@@ -213,7 +223,7 @@ The "Inline validation errors are plain `<p>` elements with no `role=\"alert\"`"
 
 ## No new files needed
 
-Every component for the guest path already exists (M12-S07), plus the 3 capabilities added since (auth-detection, calendar variant, i18n props — see Overview). This prototype is for UX review only.
+Every component for the guest path already exists (M12-S07, extended by M23-S11a/S11b below), plus the 3 capabilities added since (auth-detection, calendar variant, i18n props — see Overview). This prototype is for UX review only.
 
 ---
 
@@ -395,14 +405,14 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 |---|---|---|
 | `01b` | Pickup address missing | Form-level `BrandedFeedbackMessage` (`step1-error`) under the buttons; each empty address field `.fb-field-invalid`. |
 | `01d`, `01f` | Variable-duration conflict; form load failure | Title + body in one branded box (`step1-error`). |
-| `01g` | Service unavailable | Branded error (`step1-service-unavailable`), not a state card: the service cannot be booked, so it is a failure the visitor must act on. |
+| `01g` | Service unavailable | Branded error (`service-unavailable`), not a state card: the service cannot be booked, so it is a failure the visitor must act on. |
 | `02c`, `02f` | Availability / slot fetch fails | Load failure: the branded error **replaces the content that failed to load**, with a "Tentar novamente" retry (`onRetry`). Not under the buttons. |
 | `02d` | Fully booked | Branded error (`fully-booked-message`): no new variant; same id and `role`. |
 | `02e` | Slot conflict at submit | Branded error `step2-error`, under the nav buttons. |
 | `03b` | Invalid e-mail | Field `.fb-field-invalid` + message; form-level `personal-info-error` under the buttons. |
 | `04c` | Submission failed | Branded error `confirmation-error` under the buttons. |
-| `05d`, `05e` | Resource picker load / invalid selection | Branded error (`resource-picker-error`, `resource-picker-submit-error`); the load error retries. |
-| `09b`, `10b` | Bundle / leg no longer available | Branded error `availability-error`. |
+| `05d`, `05e` | Resource picker load / invalid selection | Branded error (`picker-load-error`, `picker-reselect-error`); the load error retries. |
+| `09b`, `10b` | Bundle / leg no longer available | Branded error `step2-error` (the same id as `02e`, rendered by `AvailabilityStep`). |
 | `12b`, `12c` | Duration invalid / total not computed | Branded error (`duration-error`, `duration-quote-error`). |
 | `13b`, `13c` | Intake answers | Field messages `.fb-field-msg` (`intake-field-error-*`, `intake-consent-error`); summary `intake-error-summary` under the buttons. |
 

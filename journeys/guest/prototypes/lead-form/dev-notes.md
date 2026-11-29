@@ -23,6 +23,7 @@ A single-page public form at `/[slug]/lead-form`, reached from the `LEAD_FORM` h
 | `packages/types/src/enums.ts` | ✅ Shipped M20-S01/S07 | Defines the `LEAD_FORM` member of the hotsite module-type union |
 | `packages/types/src/hotsite.ts` | ✅ Shipped M20-S01/S07 | Defines `LeadFormModuleData` |
 | `apps/web/app/api/platform/lead-form/submissions/route.ts` | ✅ Shipped | Next Route Handler the client POSTs to (`submitLeadFormClient`, a deliberate raw `fetch` that carries the customer bearer token); forwards to the BFF submissions endpoint |
+| `apps/web/features/platform/hooks/useLeadFormData.ts` | ✅ Shipped | Loads the question catalog and the customer profile (prefill; `CUSTOMER_ONLY` resolution), exposes `moduleUnavailable` and `retryConfig`; `LeadFormWidget` consumes it |
 | `apps/web/features/platform/hooks/useLeadFormState.ts` | ✅ Shipped | Owns the submit state machine (`SubmitPhase`), validation and the Turnstile token; `LeadFormWidget` consumes it |
 | `apps/web/features/platform/components/public/LeadFormFields.tsx`, `LeadFormQuestionField.tsx`, `LeadFormPhoneField.tsx`, `LeadFormSkeleton.tsx`, `LeadFormSuccess.tsx`, `LeadFormLoginRequiredGate.tsx` | ✅ Shipped | Form fields, per-question field, phone field, loading skeleton, success card and the `CUSTOMER_ONLY` login gate used by `LeadFormWidget` |
 
@@ -51,6 +52,8 @@ GET /public/platform/lead-form/:slug
   Header: X-Tenant-Slug: {slug}
   Response: { audienceMode: 'GUEST_AND_CUSTOMER' | 'CUSTOMER_ONLY',
               questions: [{ id, label, type, required, options? }] }
+  400 VALUE_INVALID — the path slug differs from the X-Tenant-Slug header (BFF check,
+    `assertSlugMatchesTenantHeader` in `platform.public.controller.ts`; applies to both calls)
   404 — tenant slug not found, or LEAD_FORM module isn't enabled
 
 POST /public/platform/lead-form/:slug/submissions   (the web client reaches this through the Next Route Handler
@@ -86,6 +89,8 @@ Full contract: `docs/API_CONTRACTS.md` § Lead Form Widget (Public).
 ## States
 
 `idle → submitting → validation-error / captcha-error / rate-limited / submission-error / success` (the real `SubmitPhase` union, exported from `apps/web/features/platform/hooks/useLeadFormState.ts`). The question-catalog fetch (prototype `01b-loading.html`) and the filled form are not `SubmitPhase` members — the loading skeleton shows while the config is unset (`undefined`/`null`), the form once it resolves.
+
+**Implemented, not drawn — config-load failure:** when the `GET …/lead-form/:slug` call fails (`config === null`), `LeadFormWidget` renders a terminal card (`LeadFormTerminalCard`, `leadForm.submissionErrorTitle`/`submissionErrorBody`, retry button `leadForm.retryButton` that refetches the config). It reuses the `01i` copy but is a distinct state — `01i` is the *submission* error. No prototype screen draws it. The customer-profile prefill and the `CUSTOMER_ONLY` resolution come from the `useLeadFormData` hook (`features/platform/hooks/useLeadFormData.ts`).
 
 ## Mobile notes
 

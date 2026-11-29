@@ -34,7 +34,7 @@ POST                    /v1/class-session-bookings | /v1/recurring-enrollments  
 
 ## Known limitations
 
-- `01-turmas-list.html`'s per-row "Editar"/"Staff"/"Ver sessões" actions have no dedicated destination screens yet.
+- `01-turmas-list.html`'s per-row "Editar"/"Staff"/"Ver sessões" actions have no dedicated destination screens yet. The "Ver sessões" and "Editar" links on every row are `href="#"` placeholders (the manager has no sessions screen in this folder; the staff session list is `staff/prototypes/turmas/`). `07-nova-matricula.html` ("Cadastrar novo cliente") and `07b-nova-matricula-erro.html` ("Habilitar avulso") also use `href="#"` for flows with no screen yet; the journey is a draft, so this is expected.
 
 ## Open questions / gaps
 

@@ -199,7 +199,7 @@ Currently shared:
 | `shared/dashboard-shell.html` | Generic staff/manager dashboard master template (sidebar + bottom-nav + bottom-sheet). NOT a finished page — copy the shell when building a new staff page; `staff/prototypes/agenda/00-agenda.html` is the validated reference implementation, not this file |
 | `shared/customer-shell.css` | The look of `CustomerShell` / `CustomerTopbar` / `CustomerBottomNav` and the cards, buttons and badges of the logged-in customer account (SaaS skin — never reads `--ba-*`); link it instead of `tokens.css` from a customer-account prototype |
 | `shared/reschedule-picker.css` *(reads `--ik-radius` / `--ik-text` with fallbacks — the `--ik-*` tokens come from `shared/customer-shell.css`, not `tokens.css`; never `--ba-*`)* | The date strip + slot grid + loading/empty/error alerts exactly as `AvailabilityCarousel`/`SlotPicker`/`PickerLoadError` render with `variant="dashboard"` — link it from any dashboard/account-shell prototype that picks a date and time (staff reschedule, customer reschedule) |
-| `shared/feedback-pane.css` | The TD57 inline-feedback pattern as the real components render it: `.fb*` (`FeedbackMessage`, SaaS skin), `.fb-pane*` / `.fb-mobile-bar` (`ActionPane`), `.fb-ba*` (branded hotsite counterpart) — link it after `tokens.css` from any prototype that shows a form error or success |
+| `shared/feedback-pane.css` | The TD57 inline-feedback pattern as a prototype look-alike of the real components (the real `FeedbackMessage`/`ActionPane` use Tailwind utilities, so the `fb-*` class names exist only in prototypes): `.fb*` (`FeedbackMessage`, SaaS skin), `.fb-pane*` / `.fb-mobile-bar` (`ActionPane`), `.fb-ba*` (branded hotsite counterpart) — link it after `tokens.css` from any prototype that shows a form error or success |
 | `shared/entry.html` | Prototype-only actor picker (Sou cliente / Sou funcionário) — lets a reviewer start from one URL; has no production equivalent |
 
 **Path convention from a step file to shared/:** Step files live at `<actor>/prototypes/<journey>/`, so shared/ is three levels up then back into shared/:
@@ -734,7 +734,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 | GUEST — Responder à Solicitação de Informação | `guest/submit-info.md` | `guest/prototypes/submit-info/` | Built (M13-S38/S39/S40) |
 | GUEST — Ask Chatbot | `guest/ask-chatbot.md` | `guest/prototypes/ask-chatbot/` | Built (M19-S11) |
 | GUEST — Página Indisponível (Unavailable Hotsite Page) | `guest/unpublished-hotsite.md` | `guest/prototypes/unpublished-hotsite/` | ✅ Shipped (M25-S30) |
-| GUEST — Teste Grátis da Ikaro (Self-Service Trial Signup) | `guest/ikaro-trial.md` | `guest/prototypes/ikaro-trial/` | Draft (BFF and backend built in M26-S22 to S24; the pages are planned in M26-S33) |
+| GUEST — Teste Grátis da Ikaro (Self-Service Trial Signup) | `guest/ikaro-trial.md` | `guest/prototypes/ikaro-trial/` | Draft (BFF and backend built in M26-S22 to S24; still planned: S25 resend, S26 `TRIAL_SIGNUP_CTA`, S33 pages, S34 hotsite section) |
 | CUSTOMER — Book a Service | `customer/book-a-service.md` | `customer/prototypes/book-a-service/` | Reviewed (M23 extension: ✅ built — `M23-S11a`/`S11b`; ✅ built — `M23-S31` alert button on the calendar step) |
 | CUSTOMER — Login & Tenant Selection | `customer/login.md` | `customer/prototypes/login/` | Reviewed |
 | STAFF — Login & First Access | `staff/login.md` | `staff/prototypes/login/` | Shipped (M13-S13); billing extension (suspended notice, UC-121): Built (M25-S29, M25-S31a) |
@@ -754,7 +754,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 | MANAGER — Scheduling Exceptions (Future Commitment Worklist) | `manager/scheduling-exceptions.md` | `manager/prototypes/scheduling-exceptions/` | Built (M23 Cluster 3); TD57-S12 built: `01d`, `01j`, `01k` redrawn for the feedback pattern |
 | MANAGER — Feedback e painel de ações (inline feedback pattern, cross-actor) | `manager/feedback-pane.md` | `manager/prototypes/feedback-pane/` | Complete (TD57 stories 0–17 shipped; S15's loyalty states are in `staff/prototypes/fidelidade/` `00c`, `01d`, `01e`; S16's public-hotsite states are drawn in `guest/prototypes/{book-a-service,submit-info,lead-form,ask-chatbot}` and `customer/prototypes/{book-a-service,login}`, § TD57-S16 in each `dev-notes.md`) |
 | MANAGER — Onboarding Preset Wizard | `manager/onboarding.md` | `manager/prototypes/onboarding/` | Draft (M24 Cluster 4) |
-| MANAGER — Assinatura (Billing, Plan & Payment) | `manager/billing.md` | `manager/prototypes/billing/` | Draft (planned Billing milestone) |
+| MANAGER — Assinatura (Billing, Plan & Payment) | `manager/billing.md` | `manager/prototypes/billing/` | Draft (M26: BFF and backend built in S14 to S19b; manager web screens S27 to S32 and cancel/reactivate S20/S31 not yet built) |
 | CUSTOMER — Reservar Aula (Turmas) | `customer/reservar-aula.md` | `customer/prototypes/reservar-aula/` | Draft (M24 Cluster 4) |
 | MANAGER — Turmas (Class Configuration & Enrollment Management) | `manager/turmas.md` | `manager/prototypes/turmas/` | Draft (M24 Cluster 4) |
 | STAFF — Turmas (Daily Class Operations) | `staff/turmas.md` | `staff/prototypes/turmas/` | Draft (M24 Cluster 4) |

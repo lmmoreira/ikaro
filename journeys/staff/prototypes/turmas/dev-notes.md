@@ -8,11 +8,13 @@ New STAFF|MANAGER-shared journey for M24 — Multi-Vertical Classes & Sessions, 
 
 | File | Status |
 |---|---|
-| `apps/web/features/booking/components/dashboard/turmas/ClassSessionListPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/ClassSessionRosterPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/ClassSessionCloseOutPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/SessionCapacityOverrideForm.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/dashboard/turmas/GuestReservationApproval.tsx` | ❓ Gap |
+| `apps/web/app/dashboard/turmas/staff/page.tsx` (M24-S16; or a role-adaptive branch of S15's list page) | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/turmas/SessionRoster.tsx` (M24-S16) | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/turmas/GuestApprovalQueue.tsx` (M24-S16) | ❓ Gap |
+| `apps/web/features/booking/components/dashboard/turmas/CloseSessionSheet.tsx` (M24-S16 — close-out is a sheet, not a page) | ❓ Gap |
+| Session list component and capacity-override form (`04`, `04b`) — the story lists neither; names are open until `/story-discovery` (earlier draft: `ClassSessionListPage`, `SessionCapacityOverrideForm`) | ❓ Gap |
+
+File list reconciled with `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md` § M24-S16 (docs audit); the earlier draft named `ClassSessionRosterPage`, `ClassSessionCloseOutPage` and `GuestReservationApproval`.
 
 ## BFF calls (endpoints not yet implemented — contract per `docs/API_CONTRACTS.md` § Classes & Sessions)
 

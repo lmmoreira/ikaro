@@ -111,7 +111,7 @@ const ServiceFormSchema = z.object({
 
 | HTTP status | Scenario | UI response |
 |---|---|---|
-| `409` | Duplicate service name (UC-012 A1) | `name` field: red border + error message "Já existe um serviço com este nome" |
+| `409` | Duplicate service name (UC-012 A1) — **❓ GAP, not built:** `booking_services` has no unique constraint on `name` (`1748000000011-CreateBookingServices.ts:9`, plain `VARCHAR(255) NOT NULL`), the domain only knows `SERVICE_NAME_REQUIRED` (`booking-service.error.ts:48`), `@ikaro/types` has no duplicate-name error code and no i18n file carries this message. Target design only: | `name` field: red border + error message "Já existe um serviço com este nome" |
 | `422` | Invalid price / duration (UC-012 A2, UC-013) | Field-level validation messages; form stays open |
 | `404` | Service not found (edit page, stale URL) | `notFound()` — Next.js 404 page |
 | `403` | Non-staff user | Middleware redirects before page renders |
@@ -294,6 +294,8 @@ A full pass against Nielsen-style heuristics found 2 critical issues and several
 
 **2. No unsaved-changes warning (critical) — fixed with a `beforeunload` guard.** A manager who configures a bundle + policy + intake questions across several tabs and then navigates away (sidebar, "Voltar à lista", browser back) lost everything silently. All 3 tabbed files now register `window.addEventListener('beforeunload', ...)`, gated on the same dirty-state tracking from #1 — fires the browser's native "leave site?" prompt for ANY navigation path (not just a specific Cancelar button), which is also why this needed no per-link wiring. The real implementation should use the equivalent router-level guard (e.g. Next.js navigation blocking) plus `beforeunload` for hard reloads/tab-close.
 
+   **As built (code wins):** the guard is narrower than "any navigation path". `useServiceEditLeaveGuard` (`apps/web/features/booking/components/dashboard/services/useServiceEditLeaveGuard.ts:12-21`) intercepts only the Topbar back button (`onBackOverride`) and the page's own "Cancelar" link, both opening the shared `DiscardChangesDialog` (not a native `confirm()`); `beforeunload` still covers reload/tab-close. **Sidebar and BottomNav navigation is NOT guarded** — decided out of scope at `/story-discovery`, 2026-09-18 — so a dirty edit can still be lost by clicking a nav item.
+
 **3. `02b-service-create-error.html` never got the booking-model picker.** Same-class bug as the `02c` gaps already caught twice — fixed: added the identical "Modelo de agendamento" section + pickup-toggle-hide logic from `02-service-create.html`, with a hint specific to this screen's context ("preservado ao corrigir o nome").
 
 **4. `03c-service-edit-inactive.html` fully rebuilt with the 4-tab structure.** Previously a single-panel, pre-M22 screen with no Recursos/Políticas/Formulário at all. Reasoning: deactivating a service clears none of its resource requirements/booking policy/intake schema, so a manager should be able to review or finish configuring those while the service is inactive (e.g. preparing a new service fully before ever activating it). Kept BeloAuto/"Polimento + Higienização" branding (matches what `01-servicos-list.html`'s inactive row already represented) rather than switching to Vitta Studio — closes the previously-deferred rebrand item, just not the way originally planned. Recursos/Políticas/Formulário reuse the same empty/default-state design as `02c` (same data shape: a plain, never-customized car-wash service), which is now proven twice over as "the empty state is data-driven, not route-driven."
@@ -345,7 +347,7 @@ A full pass against Nielsen-style heuristics found 2 critical issues and several
 
 **Props:** `ServiceBookingPolicyPanel` receives the saved `resourceRequirements`, `legs` and `requiresPickupAddress` from `ServiceEditConfigTabPanels` (today it gets only `hasLegs`). The hint reflects the last-saved service; unsaved edits in the Recursos tab are not reflected, which the copy says ("salve primeiro"). Not shown for a `SESSION` service (the panel does not exist there).
 
-**Copy (pt-BR, final wording confirmed in review):** see `03f`; keys under `dashboard.servicesPage.politicasRecurrenceHint*` in both locales.
+**Copy (pt-BR, final wording confirmed in review):** see `03f`; the key is the single `dashboard.servicesPage.politicasRecurrenceHint` (with a `{reasons}` interpolation) in both locales — there is no `politicasRecurrenceHint*` family.
 
 ---
 
@@ -408,3 +410,11 @@ The failure and success states of these screens use the shared feedback pattern 
 ## TD51-S3 — every numeric field shows its unit
 
 Every number field on these screens draws its unit inside the input, on its right edge (`.input-suffix-group` + `.input-suffix`, a currency symbol on the left for money): `min` for the duration, buffer, leg duration and transition, hold time and the three duration-policy fields; `h` and `dias` for the notice and advance windows; `h antes` for "Cancelar até" and "Reagendar até" (drawn as number fields now, not as text reading "24 horas antes"); `pts` for the loyalty points; `unid.` for "Quantidade necessária". The built component is `ui/number-input` (`NumberInput`), whose `unit` prop is required, and a bare `<Input type="number">` fails lint. The labels no longer carry the unit in parentheses.
+
+## Locked-feature gate (billing, UC-125 — built, `M25-S29`) — not drawn in this journey
+
+When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/services/**` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts:96`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.
+
+`app/dashboard/services/layout.tsx` also owns the topbar of this journey: a **"+ Criar serviço" action** (`createAction`, only on `/dashboard/services`) and, on the edit route, the service's **status chip** (`initialServiceStatus`, `ACTIVE` on `/dashboard/services/new`). Both are skipped while the route is locked.
+
+**Prototype note (`01-servicos-list.html`):** the "Todos / Ativos / Inativos" filter chips are `href="#"` with no handler on purpose — a static prototype cannot filter. The shipped `ServiceListPage` filters client-side over the already-loaded list (`ServiceListPage.tsx:38-41`); no extra request, no separate route.

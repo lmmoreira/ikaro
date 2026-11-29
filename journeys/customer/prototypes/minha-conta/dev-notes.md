@@ -20,8 +20,11 @@ Stories: `M13-S27` (list) · `M13-S28` (detail/cancel/info-submit) · `M13-S29` 
 
 ## Auth guard
 
-Every my-account page requires a valid httpOnly `access_token` cookie with `role: CUSTOMER`.  
-On 401 → redirect to `/{slug}/login`.
+Every my-account page requires a valid httpOnly `access_token` cookie with `role: CUSTOMER`. Three layers redirect to `/{slug}/login`:
+
+1. `proxy.ts` (`MY_ACCOUNT_PATTERN`): no token, or `verifyCustomerToken(token, slug)` fails (wrong role or tenant) → redirect before the page renders.
+2. `app/[slug]/my-account/layout.tsx`: `resolveMyAccountContext(slug)` without a `tenantId` → redirect.
+3. `withAuthRedirect` (`features/customer/api.server.ts`): a page's BFF read answering `401`, or a `403` that is **not** a billing denial (`isSessionRejected`, `shared/lib/api/errors.ts`) → redirect. A billing denial is deliberately not redirected (it would loop through login); see the Billing sections below. Any other failure (network, 500) rethrows to `MyAccountRouteError`.
 
 ## BFF calls
 
@@ -83,13 +86,13 @@ When `canCancel === false`: hide button, show note "Prazo encerrado" (i18n key `
 |---|---|---|
 | `response` (textarea) | must not be empty | "Informe sua resposta antes de enviar." |
 
-> The textarea in `02b-agendamento-info-requested.html` has no `required` attribute and no validation-error prototype screen today — this is an implicit rule, not yet shown as a clickable state. The error copy above follows the repo's established "Informe..." tone (see guest `03b-validation-error.html`: "Informe um e-mail válido."). Confirm exact copy with product before implementation; no variant screen exists for this specific state.
+> The copy is shipped as `customer.infoSubmit.validationError` ("Informe sua resposta antes de enviar.", `InfoSubmitForm.tsx`). The textarea in `02b-agendamento-info-requested.html` has no `required` attribute and there is still no validation-error prototype screen for this state.
 
 **States:** `idle → submitting → success / error` (submitting state has no dedicated prototype screen — button text/disabled treatment should follow the same pattern as `customer/prototypes/book-a-service/04b-submitting.html`).
 
 ## Types (resolved — shipped as part of M13-S27)
 
-The type shape below was the pre-implementation proposal; verify the exact current name/shape in `packages/types/src/` directly rather than trusting this table, since the feature has since shipped and the type may have been named or structured differently during implementation.
+The shape below matches `packages/types/src/booking.dto.ts` exactly.
 
 ```ts
 // packages/types/src/booking.dto.ts
@@ -112,6 +115,8 @@ export interface CustomerBookingListResponse {
 ## Shell pattern
 
 Customer area uses `dashboard-topbar` + `dashboard-layout` + `main-content` (same tokens as staff dashboard) — but NO sidebar. The 3-tab bottom nav (Início / Agendamentos / Fidelidade) mirrors mobile navigation.
+
+**Built as:** `CustomerShell` composes `CustomerTopbar`, `CustomerTabNav` (desktop) and `CustomerBottomNav` (mobile) (`apps/web/features/customer/components/`). The tab list comes from `getCustomerNavItems(tenantSlug, entitledFeatures)` (`customer-nav-items.ts`): Agendamentos needs the `BOOKING` feature and Fidelidade `LOYALTY`; the filter **fails open** — when `entitledFeatures` is `null` (a failed read of the tenant's features) every tab stays.
 
 Detail pages (drill-down) use `dashboard-topbar` with a back link replacing the brand slot. No bottom-nav on detail pages. The same applies to the M23 sub-pages reached from a card on Agendamentos (`07*`, `14*`, `06*`, `13*`) — forms and outcome screens too, whose submit/continue buttons sit in the action pane on desktop (`13f`'s "reserva não encontrada" state keeps its buttons inline, being a second state of the same page): the back link lives in the topbar (label "Agendamentos" on the two lists, "Reservas recorrentes"/"Meus avisos" on their details), never as a `back-link` inside the content, and a destructive action (end a schedule, cancel an alert) is a dedicated confirmation page, never an inline panel.
 
@@ -291,7 +296,7 @@ The customer area had **no reschedule screen** (only the staff `RescheduleBookin
 
 **Decisions (2026-10-03):**
 1. **Only date and time change.** A `CUSTOMER_CHOICE` pick (staff, room, equipment) is **kept and shown read-only** (`15b`); there is no picker. Changing a pick = cancel and rebook. Automatic resources are not listed (they are re-resolved for the new window and an automatic room may change).
-2. **The duration is kept.** No duration control, therefore **no price change and no quote preview** (the old S11 "recomputed quote before confirming" item no longer exists). `PATCH` carries `{ scheduledAt }` only — never `resourceSelections`/`durationMinutes`.
+2. **The duration is kept.** No duration control, therefore **no price change and no quote preview** (the old S11 "recomputed quote before confirming" item no longer exists). `PATCH` carries `{ scheduledAt }` only — never `resourceSelections`/`durationMinutes`. (Contract note: the web sends only `scheduledAt` (`rescheduleBookingAsCustomer`), but the BFF `reschedule` route is permissive — for a CUSTOMER it forwards `resourceSelections` and `durationMinutes` to `/reschedule-customer` if present, `bookings.controller.ts`.)
 3. **Only `APPROVED` bookings** (the aggregate rejects any other status); a `PENDING` booking offers only "Cancelar". The button is hidden once the reschedule window has closed.
 4. The booking **stays `APPROVED`** after a reschedule (no re-approval); the customer gets the `BookingRescheduled` email.
 

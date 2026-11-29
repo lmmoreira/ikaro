@@ -1,6 +1,6 @@
 # Dev Notes — STAFF: Agenda (Booking Queue Management + Lifecycle)
 
-> **Status:** ✅ Done. `M125-S01`–`S05` (triage: UC-003/004/005) and `M13-S19`/`M13-S20` (lifecycle: UC-008/UC-009) have all shipped. Updated 2026-07-31 — this file previously described the whole journey as unbuilt and cited pre-domain-slice paths (`apps/web/components/**`, `apps/web/lib/api/**`); real files live under the domain-slice tree below.
+> **Status:** ✅ Done. `M13-S15`, `S03`, `S17`, `S04`, `S18` (triage: UC-003/004/005; formerly `M125-S01`–`S05`) and `M13-S19`/`M13-S20` (lifecycle: UC-008/UC-009) have all shipped. Updated 2026-07-31 — this file previously described the whole journey as unbuilt and cited pre-domain-slice paths (`apps/web/components/**`, `apps/web/lib/api/**`); real files live under the domain-slice tree below.
 >
 > **Prototype:** `journeys/staff/prototypes/agenda/`
 > **Production:** `apps/web/features/booking/components/dashboard/bookings/**` — Next.js 16 + React 19 + shadcn/ui + Tailwind
@@ -121,7 +121,7 @@ type ActionState =
 
 The real fetchers live in `apps/web/features/booking/api/booking.ts` (`apps/web/lib/api/bookings-staff.ts` never existed). All calls require `Authorization: Bearer <jwt>` (handled by the BFF session layer).
 
-### Queue list (M125-S02)
+### Queue list (M13-S03)
 
 Three calls, one per urgency section (resolved 2026-06-16 — see `agenda.md` "Queue scope"). All use the same `StaffBookingListResponse` shape; only the query params differ. Every `YYYY-MM-DD` value below is a **tenant-local** calendar day (TD48) — the backend converts it with the tenant's `businessHours.timezone`, so "today" is the tenant's today, never the UTC date.
 
@@ -151,13 +151,13 @@ Response: StaffBookingListResponse  (@ikaro/types, `packages/types/src/booking.d
 
 Sort order: "Precisa de ação" by `scheduledAt ASC` (earliest appointment first). "Hoje" and "Próximos dias" likewise by `scheduledAt ASC`.
 
-### Booking detail (M125-S04)
+### Booking detail (M13-S04)
 ```
 GET /v1/bookings/:id
 Auth: Bearer JWT (the tenant comes from the JWT)
 
 Response: StaffBookingDetailResponse  (@ikaro/types — packages/types/src/booking.dto.ts)
-The shape is flat (no nested `customer` object) and has grown well past the original M125-S04 draft.
+The shape is flat (no nested `customer` object) and has grown well past the original M13-S04 draft.
 Core fields:
 {
   bookingId, status, scheduledAt, type: 'GUEST' | 'CUSTOMER',
@@ -174,7 +174,7 @@ Core fields:
 }
 ```
 
-### Approve (M125-S05)
+### Approve (M13-S18)
 ```
 PATCH /v1/bookings/:id/approve
 Auth: Bearer JWT (the tenant comes from the JWT)
@@ -184,7 +184,7 @@ Body (optional): { scheduledAt?: string /* ISO datetime — approve at an altern
 → 409 (no suggestions in the body: the web loads adjacent slots from GET /schedule/availability and passes { startsAt, appointmentEndsAt, endsAt }[] to SlotConflictAlert, which shows appointmentEndsAt)
 ```
 
-### Reject (M125-S05)
+### Reject (M13-S18)
 ```
 PATCH /v1/bookings/:id/reject
 Auth: Bearer JWT (the tenant comes from the JWT)
@@ -193,7 +193,7 @@ Body: { reason: string }   // BFF: .trim().min(10) (RejectBookingBodySchema); th
 → 200: { bookingId, status: 'REJECTED', rejectedAt }
 ```
 
-### Request more info (M125-S05)
+### Request more info (M13-S18)
 ```
 PATCH /v1/bookings/:id/request-info
 Auth: Bearer JWT (the tenant comes from the JWT)
@@ -327,10 +327,10 @@ These `tokens.css` classes do not exist in production — map them as follows:
 
 | Prototype class | Tailwind equivalent |
 |---|---|
-| `.dashboard-topbar` | `flex h-14 items-center border-b bg-white px-4` |
-| `.sidebar` | `hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:bg-white` |
-| `.main-content` | `flex-1 overflow-auto` |
-| `.dashboard-body` | `mx-auto max-w-5xl p-6` |
+| `.dashboard-topbar` | the shell `Topbar` (`shells/dashboard/components/Topbar.tsx:77`): `sticky top-0 z-10 flex h-[3.375rem] items-center gap-3 border-b border-gray-100 bg-white px-4 lg:px-6` |
+| `.sidebar` | the shell `Sidebar` (`shells/dashboard/components/Sidebar.tsx:55`): `sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto bg-sidebar lg:flex` |
+| `.main-content` | `DashboardShell`'s `<main className="flex-1 bg-surface-app p-4 pb-24 lg:p-6 lg:pb-6">` (`shells/dashboard/components/DashboardShell.tsx:51`) |
+| `.dashboard-body` | no wrapper of its own — the shell `<main>` padding above; pages do not apply `max-w-5xl` |
 | `.card` | shadcn `<Card><CardContent className="p-4">` |
 | `.btn-primary` | shadcn `<Button>` |
 | `.btn-secondary` | shadcn `<Button variant="outline">` |
@@ -357,7 +357,7 @@ Not copied here, so they cannot drift: read the real definitions.
 
 ## Resolved decisions (all shipped)
 
-- Triage endpoints (`GET /v1/bookings`, `GET /v1/bookings/:id`, `PATCH .../approve|reject|request-info`) — all implemented, `M125-S02`/`S04`/`S05`.
+- Triage endpoints (`GET /v1/bookings`, `GET /v1/bookings/:id`, `PATCH .../approve|reject|request-info`) — all implemented, `M13-S03`/`S04`/`S18` (formerly M125-S02/S04/S05).
 - Lifecycle endpoints (`cancel`, `reschedule`, `complete`) — all implemented, `M13-S19`/`S20`, with `.http` coverage.
 - `MarkCompleteBookingPage` and `RescheduleBookingPage` are dedicated nested routes (`/dashboard/bookings/[id]/complete`, `/dashboard/bookings/[id]/reschedule`), not modals/sheets over `[id]`.
 - The reschedule flow reuses the UC-011 `AvailabilityCarousel` + `SlotPicker` (`variant="dashboard"`) with duration frozen at the existing booking's `totalDurationMins` (no basket/duration recompute).
@@ -608,3 +608,7 @@ Source of truth: `archive/td/TD57-INLINE-FEEDBACK-AND-ACTION-PANE-PATTERN.md` St
 **Audited, unchanged:** `09` (customer chooser) and `09c` (outcomes, migrated by TD57-S12) show no form feedback of this form.
 
 Differences from the code: the prototype draws native date and time inputs and checkbox chips; the code uses the shared `Popover` + `Calendar`, `TimePicker` and `PillMultiSelect`.
+
+## Locked-feature gate (billing, UC-125 — built, `M25-S29`) — not drawn in this journey
+
+When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/bookings/**` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts:96`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.

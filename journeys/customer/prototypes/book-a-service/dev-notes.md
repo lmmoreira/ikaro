@@ -62,6 +62,9 @@ No separate review component was built — `PersonalInfoStep` handles both paths
 **Error messages:**
 - `errorMessage` is the catalogue message for the response's error code, routed by `resolveErrorStep()` (`apps/web/features/booking/model/booking-steps.ts`); the generic message is the fallback when the code has no mapped step
 - 409 → navigate back to step 2, not shown in step 4
+- 401 (session expired) → no screen shown: `useErrorRouting` (`useBookingFormCore.ts`) sends the customer to `/{slug}/login?returnTo=/{slug}/booking` (`useLoginRedirect` in `useBookingFormController.ts`). **Not drawn** — it is a redirect, not a state of this page.
+
+**Success view — what is built:** `ConfirmationStep` renders the heading, `booking-success`, the submitted-details block and a single link, "Voltar para o site" (`confirmation.backToSite`) to `/{slug}` (`apps/web/features/booking/components/public/ConfirmationStep.tsx`). The "Ver meus agendamentos" CTA drawn in `04d` is a **GAP — not built**.
 
 ---
 
@@ -85,12 +88,12 @@ POST /bookings/authenticated
   Body (AuthenticatedBookingBodySchema):
     {
       scheduledAt:             string,     // ISO-8601 UTC
-      serviceIds:              string[],   // uuid[]
+      serviceIds:              string[],   // uuid[], min 1, max 20
       pickupAddress?:          Address,
       notes?:                  string,     // trim, min 1, max 1000
-      beforeServicePhotoUrls?: string[],
-      // M23: resourceSelections?, durationMinutes?, participantCount?, intakeSchemaVersion?,
-      //      intakeAnswers?, consentAccepted?, attendees?  (identical to the guest endpoint)
+      beforeServicePhotoUrls?: string[],   // each must match TMP_PHOTO_PATH_REGEX (`tmp/...` staging path)
+      // M23: resourceSelections? (max 100), durationMinutes?, participantCount?, intakeSchemaVersion?,
+      //      intakeAnswers?, consentAccepted?, attendees? (max 50)  (identical to the guest endpoint)
     }
   201 Created → BookingResponse
   409 Conflict → slot taken, or closed / outside business hours (BOOKING_SLOT_CLOSED, BOOKING_OUTSIDE_BUSINESS_HOURS) — all go back to step 2
@@ -105,24 +108,20 @@ POST /bookings/authenticated
 - **Guest** (no auth): send `{ fileName, contentType, tenantSlug: slug }` in body
 - **Customer** (auth): send `{ fileName, contentType }` — the BFF resolves the tenant from the auth header, `guestToken` or `tenantSlug` (`resolveTenantIdForAttachmentUpload` in `apps/bff/src/features/booking/bookings-attachments.controller.ts`)
 
-`PhotoUpload` already calls `createAttachmentSignedUrl(slug, ...)` which passes `tenantSlug`. For the customer path, pass the JWT via `credentials: 'include'` instead (decided: no `mode` prop on `PhotoUpload`; `tenantSlug` is passed for the customer too).
+`PhotoUpload` calls `createAttachmentSignedUrl(slug, ...)` (`apps/web/features/booking/api/public.ts`), a same-origin `POST /api/bookings/attachments/signed-url` that always sends `tenantSlug`; the route handler (`apps/web/app/api/bookings/attachments/signed-url/route.ts`) forwards the httpOnly session cookie server-side, so the customer path needs no `credentials` option and no `mode` prop on `PhotoUpload` (decided: `tenantSlug` is passed for the customer too).
 
 ---
 
 ## Auth header bar
 
-A small bar showing `"{name} · {email}"` at the top of steps 1–4 for the customer path. Options:
-- **Option A:** Rendered by `page.tsx` (reads JWT from cookie), passed as prop to `BookingForm`
-- **Option B:** Rendered by a layout wrapper at `app/[slug]/booking/layout.tsx`
-- **Shipped:** as `HotsiteAuthBar` (`apps/web/shells/hotsite/components/HotsiteAuthBar.tsx`), rendered by `apps/web/app/[slug]/booking/page.tsx` — neither option as written
+A small bar showing `"{name} · {email}"` at the top of steps 1–4 for the customer path. **Shipped** as `HotsiteAuthBar` (`apps/web/shells/hotsite/components/HotsiteAuthBar.tsx`), rendered by `apps/web/app/[slug]/booking/page.tsx`.
 
 ---
 
 ## Testing notes
 
-New files require Vitest unit tests (`*.spec.tsx` alongside each new component); `apps/web` has no integration-test tier (the BFF `POST /bookings/authenticated` is covered in the BFF/backend suites and by Playwright). Reused components (`ServiceSelectionStep`, etc.) do not need new tests.
+`PersonalInfoStep` (authenticated branch) key test cases (`apps/web` has no integration-test tier — the BFF `POST /bookings/authenticated` is covered in the BFF/backend suites and by Playwright):
 
-`PersonalInfoStep` (authenticated branch) key test cases:
 - `hideContactFields={true}` → no name/email/phone fields rendered
 - `requiresPickupAddress: true` → `AddressFields` rendered, pre-filled from `pickupAddress`
 - `requiresPickupAddress: false` → no address fields
@@ -174,7 +173,7 @@ The authenticated-customer flow uses the **same components and the same screens*
 | Availability step (the existing `02`; slot buttons read `start–appointment end`, e.g. `09:00–09:50`, never the service's trailing buffer — TD51-S01) · slot / bundle / leg errors | `02` · `02e`, `09b`, `10b` | none |
 | Intake step · errors | `03b`/`03c`/`03e` here (same as `13`/`13b`/`13c`) | none |
 | Combined baskets — summary card · confirmation · journey review · success | `03e` · `04g`/`04i` · `10c` · `04h` (guest folder) | none; only the submit endpoint differs |
-| Success box | `04d` here (plain, CTA → Agendamentos; the resource-line variants are in the guest `04d`) · `04f` (guest folder) | the primary CTA links to the Agendamentos list |
+| Success box | `04d` here (plain, CTA → Agendamentos; the resource-line variants are in the guest `04d`) · `04f` (guest folder) | the primary CTA links to the Agendamentos list — **GAP, not built**: the code renders only "Voltar para o site" (`ConfirmationStep.tsx`, key `confirmation.backToSite`); no "Ver meus agendamentos" key exists |
 
 Error routing, step paths and the design decisions: `journeys/guest/prototypes/book-a-service/dev-notes.md` § M23 Cluster 3 extension.
 
@@ -197,7 +196,7 @@ Error routing, step paths and the design decisions: `journeys/guest/prototypes/b
 | `16f-novo-aviso-servico-indisponivel.html` | Service not alert-eligible (422 `BOOKING_ALERT_INELIGIBLE_SERVICE`, e.g. a stale or hand-typed link) | M23-S31 |
 | `../../../guest/prototypes/book-a-service/17-login-aviso.html` | The login-required state of this page for a guest (no session) — "Entrar ou criar conta" returns to `16` | M23-S31 |
 
-**Route and page:** `/[slug]/booking/availability-alert` (`apps/web/app/[slug]/booking/availability-alert/page.tsx`), a thin `page.tsx`. It checks the customer session client-side (`getHotsiteCustomerProfile`, as the lead form does): no session → `AvailabilityAlertLoginGate` (a login-required card, `LeadFormLoginRequiredGate` is the precedent) whose link is `/{slug}/login?returnTo=<encoded alert URL with its query string>`; a session → `NewAvailabilityAlertForm`, both under `apps/web/features/booking/components/public/`.
+**Route and page:** `/[slug]/booking/availability-alert` (`apps/web/app/[slug]/booking/availability-alert/page.tsx`), a thin `page.tsx` that does server work first: it renders `UnavailablePage` when `isHotsitePageAvailable(manifest, 'booking/availability-alert')` is false (the tab title is then "Página indisponível — Ikaro"; **not drawn here**, see `guest/prototypes/unpublished-hotsite/`), resolves the service named in the link from the public service list (eligible = active, `APPOINTMENT`, `availabilityAlertEligible`) and rebuilds `returnTo` from the parsed values. The client component then checks the customer session (`getHotsiteCustomerProfile`, as the lead form does) and shows a loading card meanwhile (`availability-alert-loading`, `AvailabilityAlertPage.tsx` — **not drawn**): no session → `AvailabilityAlertLoginGate` (a login-required card, `LeadFormLoginRequiredGate` is the precedent) whose link is `/{slug}/login?returnTo=<encoded alert URL with its query string>`; a session → `NewAvailabilityAlertForm`, both under `apps/web/features/booking/components/public/`.
 
 **Prefill (query parameters on the button's link):** `serviceId` (required — without a valid one, or for an ineligible service, the page shows `16f`), `preferredResourceId` (only when a flat service has exactly one resource pick; the alert holds **one** preferred resource, so a legged, bundled or multi-pick service passes none — `16h`), `durationMinutes` (always for a customer-selected-duration service). **No participant count:** it is only collected at the intake step, and matching ignores it.
 
@@ -234,3 +233,8 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 ## Branded field edge (TD51-S06)
 
 Every branded input, textarea and select draws its border from `--ba-field-border` (`shared/tokens.css`), not from the faint `--ba-secondary`. The token is derived in `applyBranding()`: the first of 21 steps from the page colour towards the text colour that reaches 3:1 against both the page and the secondary colour (WCAG 1.4.11), so the edge is visible on any tenant palette. Screens opt in with `<body class="branded-fields">`; the phone-prefix spans use the token directly. Fill, radius and text colours are unchanged, the invalid state keeps the fixed red outline, and the focus ring still wins. The lead-form fields and the availability-alert page (`16*`) keep their own look (out of scope).
+
+## Known limitations
+
+- **"Ver meus agendamentos" CTA on the success screen (`04d`) is a GAP — not built.** `ConfirmationStep` renders only "Voltar para o site" (`confirmation.backToSite`) linking to `/{slug}` (`apps/web/features/booking/components/public/ConfirmationStep.tsx`); no `Ver meus agendamentos` key exists in the locale files. The prototype keeps the design as the intended target.
+- The 401 → login redirect on submit, the alert-page loading card and the `UnavailablePage` branch of the alert route have no prototype screen (they are redirects/transient or drawn in `guest/prototypes/unpublished-hotsite/`).

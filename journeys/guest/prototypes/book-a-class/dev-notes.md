@@ -4,14 +4,14 @@
 
 New guest-facing journey for M24 — Multi-Vertical Classes/Sessions, Cluster 4. Nothing here is built yet; relocated from `docs/discovery/multivertical-booking/prototype/public-{02b,06,06b,06c,10,10b,16}*.html`. See `docs/DOMAIN_MODEL.md` § `ClassSessionBooking`.
 
-## File map (❓ none exist yet)
+## File map (❓ none exist yet — names and folder follow `M24-S19` in `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md`; routes `app/[slug]/aulas/agenda/page.tsx`, `[sessionId]/acesso/page.tsx`, `[sessionId]/fila/page.tsx`)
 
 | File | Status |
 |---|---|
-| `apps/web/features/booking/components/guest/ClassAgendaPage.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/guest/ClassAccessFlow.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/guest/ClassWaitlistStatus.tsx` | ❓ Gap |
-| `apps/web/features/booking/components/guest/GuestClassEmailVerification.tsx` | ❓ Gap |
+| `apps/web/features/booking/components/public/GuestClassAgendaPage.tsx` | ❓ Gap — M24-S19 |
+| `apps/web/features/booking/components/public/GuestClassAccessFlow.tsx` | ❓ Gap — M24-S19 |
+| `apps/web/features/booking/components/public/GuestClassWaitlistStatus.tsx` | ❓ Gap — M24-S19 |
+| `apps/web/features/booking/components/public/GuestClassVerificationPending.tsx` | ❓ Gap — M24-S19 (the e-mail verification landing state) |
 
 ## BFF calls (endpoints not yet implemented — contract per `docs/API_CONTRACTS.md` § Classes & Sessions)
 
@@ -34,6 +34,7 @@ POST /v1/class-sessions/:id/waitlist   -- requires authentication; guest hits UC
 
 - No `index.html`/`dev-notes.md` existed in the discovery folder for this consolidated set — added as part of this promotion.
 - `04-business-profile.html` has no corresponding CAND — relocated as a supplementary screen, not a promoted use case.
+- **Placeholder links (draft):** `href="#"` in `02-class-access.html` (line ~159) and `04-business-profile.html` (the team-member cards, the social link and the "Contato" button, lines ~118–170) point nowhere — no target screen exists yet. They are wired when `M24-S19`/`S20` are built (the class card on the booking page, `M24-S20`, is the entry point).
 
 ## Open questions / gaps
 

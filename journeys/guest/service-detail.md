@@ -34,6 +34,7 @@ flowchart TD
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
 | `/{slug}/servicos/{serviceSlug}` | `ServiceDetailPage` (`app/[slug]/servicos/[serviceSlug]/page.tsx`) | TD56-S03 | ✅ Built |
+| `/{slug}/servicos/{serviceSlug}` — service missing, inactive or unpublished (`01d`) | `ServiceDetailUnavailable` (`shells/hotsite/components/`; an unpublished hotsite or a missing feature renders the shared `UnavailablePage` instead) | TD56-S03 | ✅ Built |
 | Service List card action `details` | `ServiceListModule` | TD56-S03 (renders `details`; `booking`/`none` shipped in TD56-S02) | ✅ Built |
 | `/{slug}/booking?serviceId=…` | existing booking page + deep-link seed | M23 | ✅ Existing |
 

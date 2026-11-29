@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER
 **Goal:** See what the tenant pays Ikaro and why, pay an open charge in one click, keep the billing identity valid, choose the plan for the next paid period, cancel or reactivate — all self-service, without contacting Ikaro
 **UCs covered:** UC-117 (billing page), UC-118 (billing identity), UC-119 (pay an open charge), UC-130 (trial banner and first charge), UC-133 (cancel), UC-134 (reactivate), UC-136 (change plan), UC-125 (locked features: upsell to the Plano tab); deferred: UC-141 (discard a never-paid tenant, slice G), UC-135 (Pix Automático), UC-143 (automatic card collection, slice F2), UC-144 (billing cycle, slice H), UC-145 (annual add-on, slice H)
-**Status:** Planned in M26 (stories S22-S34; manager screens S27-S32) — the billing screens are not yet shipped. Every billing screen is a ❓ GAP until its story ships; the locked-feature screens (`03`, `03b`) and the interim manager suspended notice shipped earlier, in M25-S29, without the buy actions M26 adds.
+**Status:** Manager web screens planned in M26 (S27–S32) and not yet shipped; the BFF/backend half is shipped (M26-S14–S19b: `GET /v1/billing/access`, summary, charges, identity GET/PUT, plan GET, `plan/preview`, `PUT plan`, `plan/confirm`, `charges/:id/payment-link`, `payment-return`). Cancel and reactivate (S20, backend + BFF; S31, pages) are not shipped. (S22–S26 are the self-signup stories, not manager screens.) Every billing screen is a ❓ GAP until its web story ships; the locked-feature screens (`03`, `03b`) and the interim manager suspended notice shipped earlier, in M25-S29, without the buy actions M26 adds.
 
 > Promoted from `docs/discovery/tenant-billing/` via `/discovery-to-milestone`. The permanent *why* (research, decisions, operating model) stays in `docs/discovery/tenant-billing/tenant-billing.md`. The prototype is **illustrative**: prices, dates, tier names and the Ikaro URL are invented (fictional tenants Lavacar BeloAuto — BR — and Sunrise Auto Spa — US). Where a screen and the docs differ, the docs win. The other billing screens — locked features and the suspended experience of staff, customers and the public hotsite (UC-120–UC-125), the self-signup flow (UC-127–UC-131) and the discard / purge screens (UC-132, UC-141, UC-142) — are promoted with their own journeys: locked features (`03`, `03b`) and the discard page (`10`) are in this folder; the staff, customer, public-hotsite and signup screens are in `staff/prototypes/login`, `customer/prototypes/minha-conta`, `guest/prototypes/unpublished-hotsite` and `guest/prototypes/ikaro-trial`.
 >
@@ -17,7 +17,7 @@ flowchart TD
     classDef deferred stroke:#888,stroke-dasharray: 2 4,fill:#eee
 
     Banner["❓ GAP: SubscriptionBanner on every dashboard page<br/>trial / past due / address missing (UC-130)"]:::gap -->|"Confirmar plano / Pagar agora"| Billing
-    Nav(["Sidebar: Assinatura (manager only)"]) --> Billing
+    Nav(["❓ GAP: Sidebar: Assinatura (manager only) — no nav item yet (M26-S27)"]):::gap --> Billing
     Locked["locked feature — Configurações Chatbot / direct URL (03, 03b), built M25-S29 without the CTA<br/>settings preserved (UC-125)"] -.->|"Contratar este recurso (M26)"| Plan
     Billing["❓ GAP: /dashboard/billing<br/>Assinatura — tabs: Resumo · Plano · Cobranças · Dados · Automática (UC-117)"]:::gap
 
@@ -63,7 +63,7 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard/billing` (tabs, `?tab=`) | `BillingPage`, `BillingTabs`, `ResumoTab`, `PlanoTab`, `CobrancasTab`, `DadosCobrancaTab` (`BillingIdentityForm`), `CobrancaAutomaticaTab` | M26-S27 (shell, Resumo, Cobranças), S28 (Pagar agora), S29 (Dados), S30 (Plano); Cobrança automática is a deferred preview | ❓ GAP |
+| `/dashboard/billing` (tabs, `?tab=`) | `BillingPage`, `BillingTabs`, `BillingSummaryTab` (Resumo), `BillingPlanTab` (Plano; `PlanFeatureRow`, `PlanTierSelect`), `BillingChargesTab` (Cobranças), `BillingIdentityTab` (Dados de cobrança; `BillingIdentityForm`), `BillingActionPane`; `CobrancaAutomaticaTab` (deferred preview). Names follow the `dev-notes.md` File map and `plan/M26` § M26-S27, which win over the prototype-era `ResumoTab`/`PlanoTab`/`CobrancasTab`/`DadosCobrancaTab` | M26-S27 (shell, Resumo, Cobranças), S28 (Pagar agora), S29 (Dados), S30 (Plano); Cobrança automática is a deferred preview | ❓ GAP |
 | `/dashboard/billing/cancel` — cancel confirmation (a separate page: `app/dashboard/billing/cancel/page.tsx`; S27 hides `BottomNav` there and the suspended-redirect helper skips it) | `CancelSubscriptionPage`, `CancelOutcome`, `ReactivateAction` (prototype name `CancelSubscriptionConfirm`) | M26-S31 | ❓ GAP |
 | A feature the tenant has not bought (its settings section, or its route opened by URL) | `FeatureGate` locked state (settings section) and `LockedFeaturePage` (route opened by URL) (HTTP 200 with the explanation; the API answers `BILLING_FEATURE_NOT_ENTITLED`, 403, M25-S16; the "Contratar este recurso" action is added by M26) | M25-S29 | ✅ Done |
 | Every `/dashboard/**` page | `SubscriptionBanner` (manager-only; trial, past due, address missing) | M26-S32 | ❓ GAP |
@@ -73,14 +73,14 @@ flowchart TD
 
 | Call | When | Roles |
 |---|---|---|
-| `GET /v1/billing/summary`, `GET /v1/billing/charges` | Open the page / Cobranças tab | MANAGER |
-| `GET` / `PUT /v1/billing/identity` | Dados tab | MANAGER |
-| `POST /v1/billing/charges/{chargeId}/payment-link`, `…/payment-return` | Pagar agora / return from the hosted page | MANAGER |
-| `GET /v1/billing/plan`, `POST /plan/preview`, `PUT /plan`, `POST /plan/confirm` | Plano tab | MANAGER |
-| `POST /v1/billing/cancel`, `POST /v1/billing/reactivate` | Cancel page / Reativar assinatura | MANAGER |
+| `GET /v1/billing/summary`, `GET /v1/billing/charges` | Open the page / Cobranças tab (BFF shipped, M26-S14) | MANAGER |
+| `GET` / `PUT /v1/billing/identity` | Dados tab (BFF shipped, M26-S16) | MANAGER |
+| `POST /v1/billing/charges/{chargeId}/payment-link`, `…/payment-return` | Pagar agora / return from the hosted page (BFF shipped, M26-S15) | MANAGER |
+| `GET /v1/billing/plan`, `POST /plan/preview`, `PUT /plan`, `POST /plan/confirm` | Plano tab (BFF shipped, M26-S17, S19b) | MANAGER |
+| `POST /v1/billing/cancel`, `POST /v1/billing/reactivate` *(not yet built — M26-S20)* | Cancel page / Reativar assinatura | MANAGER |
 | `GET /v1/billing/access` | Every `/dashboard/**` request (feature entitlement and suspension routing, fetched first in `loadDashboardShellContext`, not `app/dashboard/layout.tsx`; UC-125, UC-121). M25 interim: a suspended manager lands on `/dashboard/suspended` (M25-S29); M26 repoints it to the billing page | any authenticated role |
-| `POST /v1/billing/discard` *(deferred, UC-141, slice G, M27)* | Descartar este teste (`10`); until M27 the button is not rendered and the web shows the interim "contact Ikaro" message (`canDiscard` false) | MANAGER |
-| `POST` / `DELETE /v1/billing/auto-billing` *(deferred)* | Cobrança automática tab | MANAGER |
+| `POST /v1/billing/discard` *(deferred, not yet built, UC-141, slice G, M27)* | Descartar este teste (`10`); until M27 the button is not rendered and the web shows the interim "contact Ikaro" message (`canDiscard` false) | MANAGER |
+| `POST` / `DELETE /v1/billing/auto-billing` *(deferred, not yet built)* | Cobrança automática tab | MANAGER |
 
 UC-124 (Billing Emails to the Manager) has no screen of its own: the emails are Notification templates, not screens, and their links lead back to this page (`/dashboard/billing`).
 

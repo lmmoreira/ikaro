@@ -22,6 +22,14 @@
 | `apps/web/proxy.ts` | ✅ EXISTS | Modify — runtime rewrite `/ikaro-trial/*` to the owner slug (M26-S33) |
 | Prototype screens: `01-ikaro-hotsite-cta`, `02-ikaro-trial-details-br`, `02b-ikaro-trial-details-us`, `02c-ikaro-trial-prices-loading`, `02d-ikaro-trial-prices-error`, `03-signup-google-step`, `03b-signup-turnstile-failed`, `03c-signup-trial-already-used`, `04-signup-form`, `04b-signup-slug-taken`, `04c-signup-validation-error`, `04d-signup-submitting`, `04e-signup-rate-limited`, `04f-signup-provision-failed`, `04g-signup-us-selected`, `05-welcome-trial-started` (all `.html`) | ❓ Draft | Reference only |
 
+## BFF as built (M26-S22–S24; `apps/bff/src/features/platform/signup.public.controller.ts`, `features/billing/billing.public.controller.ts`)
+
+- **Throttles** (in-memory `@Throttle`, best-effort per instance): the slug check is 30 requests per minute per IP; the tenant `POST` is 10 per minute per IP (the hard controls are Turnstile, the trial rule and the per-tax-id rule).
+- **Caching:** the slug check, the session read and the tenant `POST` answer `Cache-Control: no-store` (a cached `available` would be wrong the moment someone takes the slug); the public prices answer `public, max-age=300`.
+- **Cookies** (`features/auth/signup-session.service.ts`): the signup session cookie is `__Host-signup_session` in production (`signup_session` elsewhere) and the resend credential cookie is `__Host-signup_resend` (`signup_resend` elsewhere). The tenant `POST` replaces the signup cookie with the resend credential only on success; the visitor's email and name come from the session, never from the body.
+- **Dev/E2E only:** `POST /auth/dev-signup-session` (`auth.controller.ts`) sets the signup session cookie without Google, behind the same gates as dev-login (`ENABLE_DEV_AUTH`, never in production). Playwright uses it to start a signup.
+- **Redirects:** the tenant `POST` answers `201` with `nextPath: '/ikaro-trial/conta-criada'`; the signup OAuth callback redirects to `/ikaro-trial/entrar`, or to `/ikaro-trial/conta-nao-verificada` for an unverified Google email.
+
 ## Known limitations of the prototype
 
 - **`03` and `03b` draw a Turnstile widget on the Google step.** Prototype debt, kept as is: Turnstile is verified only on the final `POST /v1/public/signup/tenant` (M26-S33 rule R9), so the widget belongs to the form step (`04`), and the `03b` "verification failed" state is the failure state of that widget (`400 SIGNUP_TURNSTILE_FAILED`).
@@ -39,7 +47,7 @@
 **Props:** `{ variant?: 'centered'|'left-aligned'; title: string; subtitle?: string; ctaLabel: string }` plus the section-level `presentation.surface` (same as every other hotsite module; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA) . Button links to `/ikaro-trial`.
 **BFF call:** `GET /v1/public/platform/manifest/ikaro` (existing; new module type `TRIAL_SIGNUP_CTA`).
 **States:** static. **Mobile:** sections stack, buttons centered, not full width on desktop.
-**Restriction:** settled in `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA — layout rules reject the module on any tenant whose slug is not `PLATFORM_OWNER_TENANT_SLUG` (server-side); `ikaro` is only this prototype's illustrative slug.
+**Restriction (planned, M26-S26 — not built; no `TRIAL_SIGNUP_CTA` exists in the module-type union yet):** settled in `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA — layout rules reject the module on any tenant whose slug is not `PLATFORM_OWNER_TENANT_SLUG` (server-side); `ikaro` is only this prototype's illustrative slug.
 
 ## Screen 2 (`02` / `02b` / `02c` / `02d`) — /ikaro-trial details (`IkaroTrialDetails`, `TrialPriceTable`)
 
@@ -48,8 +56,10 @@
 **BFF call:**
 ```
 GET /v1/public/billing/prices?country=BR|US   (@Public)
-  Response: { countryCode, currency, taxBehavior, items: [{ featureKey, tier: 'STANDARD'|'BASIC'|'PLUS', amountMinor }] }   (canonical shape in `docs/API_CONTRACTS.md` § Billing — Public Signup API)
+  Response: { countryCode, currency, taxBehavior, items: [{ featureKey, tier: 'STANDARD'|'BASIC'|'PLUS', amountMinor, upcoming?: { amountMinor, effectiveFrom } }] }   (canonical shape in `docs/API_CONTRACTS.md` § Billing — Public Signup API)
+  A country that is not offered answers exactly `{ items: [] }` (no `countryCode`, not an error); the page narrows on `countryCode`. `Cache-Control: public, max-age=300`.
 ```
+`upcoming` is an announced future price of that item (the amount in force stays in `amountMinor`; a date appears only inside `upcoming`). No prototype draws it — GAP for M26-S33.
 **States:** loading (02c, skeleton rows) -> ok (02/02b) / error (02d).
 **Decision (02d):** prices are informational, so a load failure does NOT block signup. The warning explains this and offers retry; "Começar teste grátis" stays enabled.
 **Error copy:** "Não foi possível carregar os preços agora." / "Tentar novamente".

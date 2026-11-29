@@ -13,7 +13,7 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
     Hotsite["/{slug}<br/>Hotsite (logged in)"] -->|"Clica 'Minha Conta' no nav"| MinhaConta
-    BookingConfirm["/{slug}/booking<br/>Confirmação (UC-002 step 10)"] -->|"'Ver meus agendamentos'"| MinhaConta
+    BookingConfirm["/{slug}/booking<br/>Confirmação (UC-002 step 10)"] -.->|"GAP: 'Ver meus agendamentos'<br/>(não construído — o código só tem 'Voltar para o site')"| MinhaConta
     InfoEmail["E-mail de info solicitada<br/>(UC-005 main flow)"] -->|"Link direto → detalhe"| Detail
 
     MinhaConta["/{slug}/my-account/bookings<br/>Minha Conta — Agendamentos"] -->|"Aba Fidelidade"| LoyaltyFull["/{slug}/my-account/loyalty<br/>Minha Fidelidade (UC-016)<br/>GET /v1/loyalty/balance"]
@@ -90,6 +90,8 @@ flowchart TD
 | **Histórico** | COMPLETED, CANCELLED, REJECTED, NO_SHOW (UC-074, M23) | any | Read-only; no action |
 
 Cancel button visibility for **Próximos** (APPROVED): hidden with note when `scheduledAt − now() < tenants.settings.booking.cancellation_window_hours` (UC-006 A2).
+
+**Known limitation (built behavior, not a decision):** `splitBookingSections` (`apps/web/features/customer/booking-sections.ts`) puts an APPROVED booking whose `scheduledAt` is before today in **no** section — it is not in Próximos (date filter) and APPROVED is not a Histórico status — although the "Agendamentos" stat (`countActiveBookings`) still counts it. Until a booking is COMPLETED or NO_SHOW (staff action), a past APPROVED booking is invisible in the list.
 
 ## Open questions / gaps
 

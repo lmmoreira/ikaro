@@ -33,3 +33,9 @@ A edição do hotsite é guiada pela prévia: o gerente vê o rascunho enquanto 
 - **Desfazer template** volta um passo (o rascunho de antes da última aplicação). Pergunta antes se houve edições depois da aplicação e some ao publicar. Uma nova aplicação substitui o passo guardado.
 - Navegação e Bloco de conteúdo aparecem na lista de módulos; a Navegação fica sempre no topo, com cadeado em vez da alça de arrastar.
 - A caixa "Protótipo: simular que já enviei imagens minhas" só existe para demonstrar a confirmação; o produto decide sozinho, a partir do rascunho.
+
+## Known limitations (prototype links)
+
+- Several `href="#"` anchors are placeholders with no destination screen: "Ver site" / "Ver site publicado" (`06-seo`, `08-inline-editor`), "Publicar" on `10-grouped-module-fields` and `11-sharing-preview` (the other tabs link to `04-task-validation.html`), and "Aplicar manifesto" on `07-manifest`. In the shipped editor these are real actions (publish, open the public page, apply the manifest), not navigation.
+- The active tab of each page links to itself (`href="#"` on `02`, `05`, `06`, `07`): intentional, it is the current tab.
+

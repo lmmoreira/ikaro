@@ -105,6 +105,7 @@ searchCustomers(term?: string, limit?: number): Promise<CustomerSearchListRespon
 ## Known limitations
 
 - **Entry into this page from booking detail:** UC-003 already shows the customer's balance in the booking detail card, but there's no "Ver histórico completo →" link from there into `/dashboard/loyalty/[customerId]` yet — still an open discoverability gap, not addressed by this story.
+- **Manual redemption has no screen, but its client code exists:** `redeemPoints` (`apps/web/features/loyalty/api.ts:18`, `POST /loyalty/redeem`) and `useRedeemPoints` (`hooks/useLoyalty.ts:5`) are built and used by nothing outside specs — dead code until a UC for manual redemption is documented (see `fidelidade.md` open question "Resgate manual sem booking" and `docs/USE_CASES.md` UC-016's note).
 
 ## TD57-S15 — feedback pattern on the loyalty screens (drawn 2026-11-04, built 2026-11-04)
 
@@ -125,3 +126,7 @@ The failure states use the shared feedback pattern (`manager/prototypes/feedback
 | Gap | Status |
 |---|---|
 | Hand-rolled boxes replaced by `FeedbackMessage` on `00c`, `01d`, `01e`; header and search input in cards | ✅ DONE — TD57-S15 |
+
+## Locked-feature gate (billing, UC-125 — built, `M25-S29`) — not drawn in this journey
+
+When the tenant's plan does not hold `LOYALTY`, the routes `/dashboard/loyalty/**` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts:96`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.

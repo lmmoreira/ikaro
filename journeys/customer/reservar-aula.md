@@ -51,21 +51,23 @@ flowchart TD
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
 | `/{slug}/login?returnTo=/{slug}/aulas` | existing login page (reads the optional `returnTo` param, added by M20-S09 — `app/[slug]/login/page.tsx`) | M03 | ✅ Existente |
-| `/{slug}/aulas` | `ClassCatalogPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar` | `ReservaTypePicker` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/avulsa` | `DropInSessionPicker` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/avulsa/confirmar` | `DropInConfirmPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/serie` | `SeriesBuilderPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/serie/confirmar` | `SeriesConfirmPage` | — | ❓ GAP |
-| `/{slug}/aulas/[classTypeId]/reservar/sucesso` | `EnrollmentSuccessPage` | — | ❓ GAP |
+| `/{slug}/aulas` | `ClassCatalogPage` | M24-S17 | ❓ GAP |
+| `/{slug}/aulas/[serviceId]/reservar` | `ReservaTypePicker` | M24-S17 | ❓ GAP |
+| `/{slug}/aulas/[serviceId]/reservar/avulsa` | `DropInSessionPicker` | M24-S17 | ❓ GAP |
+| `/{slug}/aulas/[serviceId]/reservar/avulsa/confirmar` | `DropInConfirmPage` | M24-S17 | ❓ GAP |
+| `/{slug}/aulas/[serviceId]/reservar/serie` | `SeriesBuilderPage` | M24-S17 | ❓ GAP |
+| `/{slug}/aulas/[serviceId]/reservar/serie/confirmar` | `SeriesConfirmPage` | M24-S17 | ❓ GAP |
+| `/{slug}/aulas/[serviceId]/reservar/sucesso` | `EnrollmentSuccessPage` | M24-S17 | ❓ GAP |
+
+**Story alignment (`M24-S17`, `plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md`):** the story plans `apps/web/app/[slug]/aulas/page.tsx` and `aulas/[serviceId]/page.tsx` (the route segment is the SESSION service's `serviceId`, not a `classTypeId`), `features/booking/components/public/ClassAgendaPage.tsx` and `ClassBookingConfirm.tsx`, and `features/booking/api/class-session-bookings.ts` — in the `booking` slice, not `customer`. The page-level component names in the table above are the prototype's working labels; the story itself says to verify the exact segment naming against `guest/book-a-class.md` (`/{slug}/aulas/agenda`) and the implementing story's `/story-discovery` settles the final tree (including whether `ReservaTypePicker` is a page or a client-side branch).
 
 ## BFF calls in this flow
 
 | Call | When | Roles |
 |---|---|---|
-| `GET /v1/class-types` (contract to confirm in M24-S17) | Catálogo de aulas — page load. `ClassType` is a BFF read model composed from `Service` + `ClassScheduleTemplate` + next-session projection — **never** a persistence aggregate (canonical vocabulary: `docs/USE_CASES.md` UC-081/UC-079). | CUSTOMER |
+| `GET /v1/class-types` — **superseded/unconfirmed** discovery-era route (no story or `API_CONTRACTS` entry defines it; contract to confirm in M24-S17) | Catálogo de aulas — page load. `ClassType` is a BFF read model composed from `Service` + `ClassScheduleTemplate` + next-session projection — **never** a persistence aggregate (canonical vocabulary: `docs/USE_CASES.md` UC-081/UC-079). | CUSTOMER |
 | `GET /class-sessions?serviceId=&from=` | Seleção de sessão drop-in (UC-085) — authoritative browse read (`docs/API_CONTRACTS.md`, plan/M24 S04); replaces the discovery-era `GET /v1/class-types/:classTypeId/sessions?from=&limit=` | CUSTOMER |
-| `GET /v1/class-types/:classTypeId/recurring-slots` | Montagem da série — discovery-era route, contract to confirm in M24-S17 | CUSTOMER |
+| `GET /v1/class-types/:classTypeId/recurring-slots` — **superseded/unconfirmed** discovery-era route (not in `API_CONTRACTS` or M24 S04/S11; contract to confirm in M24-S17) | Montagem da série | CUSTOMER |
 | `POST /v1/class-session-bookings` | Confirmação drop-in (UC-086/087) | CUSTOMER |
 | `POST /v1/recurring-enrollments` | Confirmação série (UC-093) | CUSTOMER |
 

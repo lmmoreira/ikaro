@@ -79,6 +79,7 @@ flowchart TD
 - [x] **Resend invite affordance** — resolved on the `M13-S43` branch (2026-07-06): `MemberRow.tsx`'s "Reenviar convite" is a direct one-click button, not a link back to the invite form. It calls `POST /staff/invite` with the row's existing name (split into firstName/lastName) and role — no retyping, no navigation.
 - [x] **Role badge** — **Resolved/shipped.** `.role-badge` is a prototype-only class; in code `MemberRow.tsx` renders an inline Tailwind pill and the topbar uses `<Badge data-testid="team-role-badge">`.
 - [x] **Deactivate confirmation surface** — **Resolved/shipped.** Dedicated confirmation page (`DeactivateConfirmPage`), matching `staff/servicos.md`'s pattern.
+- [x] **Feature gating (Billing, UC-125)** — `/dashboard/team` is route-gated on the `HOTSITE` feature (`ROUTE_FEATURES`, `apps/web/shared/lib/billing/feature-registry.ts`), so a tenant without it sees `LockedFeaturePage` (`manager/prototypes/billing/03b`) instead of the team page; not drawn in this journey. Also shipped: `GET /staff/me` (STAFF | MANAGER, not used by these screens).
 
 ## Prototype
 

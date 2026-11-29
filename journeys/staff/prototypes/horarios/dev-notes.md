@@ -49,9 +49,12 @@ POST /v1/schedule/openings
 
 DELETE /v1/schedule/openings/:id → 204
 
-GET /v1/bookings?status=APPROVED&from=YYYY-MM-DD&to=YYYY-MM-DD
+GET /v1/bookings?status=<csv>&from=YYYY-MM-DD&to=YYYY-MM-DD
   Header: Authorization: Bearer {jwt}
   Response: paginated BookingListItem[]
+  status: the page sends every status (SCHEDULE_BOOKING_STATUS_ALL, features/booking/model/booking-status.ts) —
+          PENDING, INFO_REQUESTED, APPROVED, REJECTED, CANCELLED, COMPLETED, NO_SHOW. ScheduleStatusFilterMenu hides
+          PENDING by default (SCHEDULE_BOOKING_STATUS_DEFAULT); it is not an APPROVED-only calendar.
 ```
 
 ## Screen: SchedulePage (`/dashboard/schedule`)
@@ -77,19 +80,19 @@ GET /v1/bookings?status=APPROVED&from=YYYY-MM-DD&to=YYYY-MM-DD
 - For normally-closed days (`business_hours[dayOfWeek] = null`): show empty state + "Abrir dia especial" CTA
 - For days with a `ScheduleOpening`: show green opening window rows; rows outside the opening = grey
 - Slot height: 72px per 30-min slot (`getSlotHeight` in `schedule-timeline-formatting.ts`; raised from 48 by TD44 Story 5 — see below), scaling with `slot_granularity_minutes`
-- Booking blocks: blue left border + `--ba-secondary` background; link to `/dashboard/bookings/[id]`
+- Booking blocks: blue left border + `--ba-secondary` background in the prototype; the shipped blocks tint per booking status (`SCHEDULE_BOOKING_TIMELINE_CLASSES` in `booking-status.ts`, e.g. APPROVED `bg-green-50`, NO_SHOW `bg-violet-50`); link to `/dashboard/bookings/[id]`
 - Closure blocks: grey hatch (`repeating-linear-gradient 135deg`) + grey left border; onclick opens `RemoveClosureDialog`
 - If a booking falls inside a closure window: orange tint + warning icon (UC-010a A4)
 
-**Week strip dots:** green (`#16a34a`) dot per day that has ≥1 approved booking OR a ScheduleOpening; no dot if empty; closed days rendered with 40% opacity
+**Week strip dots:** the shipped strip is the shared `WeekNav` (`shells/dashboard/components/WeekNav.tsx`), not a Horários-specific one: a dot (`bg-blue-600`, `bg-white/80` on the highlighted day) per day that has ≥1 visible booking (after the status filter), a ScheduleOpening or a ScheduleClosure (`buildActiveDates`, `schedule-page-derived.ts`); no dot if empty; closed days rendered with `opacity-40` (`buildDimmedDates`). The prototype's green `#16a34a` dot differs from the shipped blue one.
 
-**FAB:** only shown on open days (not on closed days — use "Abrir dia especial" CTA instead)
+**No FAB for closures/openings:** the shipped page has no floating action button for these. `ScheduleDayHeader` (`ScheduleDayHeader.tsx:24-25,85-90`) renders header buttons: "Bloquear período" (`onBlockPeriod`) on open days and "Abrir dia especial" (`onOpenSpecialDay`) on closed days. The only floating control on the page is `ResourceFilterMenu`'s own always-on-top filter button.
 
 ## Component: ClosureFormSheet (UC-010a)
 
 **File:** `apps/web/features/booking/components/dashboard/schedule/ClosureFormSheet.tsx` (✅ Exists)
 
-**shadcn/ui:** `<Sheet side="bottom">` on mobile; `<Sheet side="right">` at ≥1024px
+**shadcn/ui:** shipped as `ScheduleDateTimeRangeSheet` on `BookingActionSheetShell` (`bookings/sheets/BookingActionSheetShell.tsx`), a molecule on the shared `ui/dialog`: a bottom sheet on mobile, a centred card from `sm`. No `<Sheet>` component and no right-side variant.
 
 **Form fields:**
 
@@ -113,13 +116,13 @@ GET /v1/bookings?status=APPROVED&from=YYYY-MM-DD&to=YYYY-MM-DD
 - 422 past date: "Não é possível bloquear datas passadas."
 - Warning (201 + bookings exist, UC-010a A4): non-blocking inline banner — "X agendamento(s) aprovado(s) existe(m) nesse período. Reagende ou cancele manualmente."
 
-**On success:** close sheet; optimistically update `ScheduleView` state; show warning banner if returned (do NOT block on warning — closure was created)
+**On success:** close sheet; optimistically update `SchedulePage` state; show warning banner if returned (do NOT block on warning — closure was created)
 
 ## Component: RemoveClosureDialog (UC-010b)
 
 **File:** `apps/web/features/booking/components/dashboard/schedule/RemoveClosureDialog.tsx` (✅ Exists, built on the shared `ScheduleRemovalDialog`/`ScheduleRemovalSummary`)
 
-**shadcn/ui:** `<Sheet side="bottom">` — confirmation only, compact
+**shadcn/ui:** shipped as `ScheduleRemovalDialog` on `BookingActionSheetShell` (shared `ui/dialog`; bottom sheet on mobile, centred card from `sm`) — confirmation only, compact
 
 Shows: reason label + formatted date + time range. "Remover bloqueio" button = destructive red. On success: 204, close sheet, remove from local state.
 
@@ -157,9 +160,9 @@ Shipped: `apps/web/app/dashboard/schedule/page.tsx` is in the dashboard sidebar 
 
 | Prototype pattern | shadcn/ui |
 |---|---|
-| FAB button | `<Button size="lg">` with `className="fixed bottom-6 right-6 rounded-full"` |
-| Bottom sheet (form) | `<Sheet side="bottom">` wrapping `<SheetContent>` |
-| Confirmation sheet | `<Sheet side="bottom">` with small `<SheetContent>` |
+| FAB button | not built — header buttons in `ScheduleDayHeader` (`onBlockPeriod`, `onOpenSpecialDay`) |
+| Bottom sheet (form) | `BookingActionSheetShell` (shared `ui/dialog`) via `ScheduleDateTimeRangeSheet` |
+| Confirmation sheet | `BookingActionSheetShell` via `ScheduleRemovalDialog` |
 | Booking time block | `<Card>` with coloured left border via `className` |
 | Closure block (hatch) | plain `<div>` — CSS `repeating-linear-gradient` not in shadcn |
 | Warning inline banner | `<Alert variant="warning">` |
@@ -211,7 +214,7 @@ POST /v1/schedule/openings   { ..., resourceId?: string }   // 404 if resourceId
 GET /v1/resources?type=&isActive=                            // UC-044 — feeds both ResourceFilterMenu and ResourceSelectField
 ```
 
-**Navigation links (resolved):** `07-horarios-recurso.html`'s sidebar/bottom-nav no longer points at the discovery-set screens: "Horários" links `08-visao-geral-manager.html` — kept deliberately (owner decision, TD53-S9, 2026-10-21): `07` and `08` are both manager screens and `08` is the manager entry file, whereas the staff pages link `00-schedule.html` (`journeys/README.md` Part 4: nav items link the canonical entry file). "Serviços" links `../servicos/01-servicos-list.html` and "Turmas" links `../turmas/01-turmas-proximas.html`. The shipped implementation never navigates to this illustrative screen (both controls live in-page on the existing route).
+**Navigation links (resolved):** `07-horarios-recurso.html`'s sidebar/bottom-nav no longer points at the discovery-set screens: "Horários" links `08-visao-geral-manager.html` — kept deliberately (owner decision, TD53-S9, 2026-10-21): `07` and `08` are both manager screens and `08` is the manager entry file, whereas the staff pages link `00-schedule.html` (`journeys/README.md` Part 4: nav items link the canonical entry file). "Serviços" links `../servicos/01-servicos-list.html` and "Turmas" links `../turmas/01-turmas-proximas.html`. The shipped implementation never navigates to this illustrative screen (both controls live in-page on the existing route). The same rule applies to the manager-only `09-colunas-buffer.html` and `09b-so-walace.html`: their active "Horários" item links the manager entry file `08-visao-geral-manager.html`, not themselves (fixed in the journeys docs-audit); `08`'s own closure block links `02-remove-closure.html` (the removal dialog), no longer `href="#"`.
 
 **Resolved decisions (`M21-S05`):**
 - [x] `ResourceFilterMenu` defaults to nothing checked — "Todo o negócio" (tenant-wide) — on first load. `LOCATION` is excluded from both controls' options entirely (functionally redundant with the tenant-wide default).
@@ -324,3 +327,7 @@ Drawn 2026-10-16. The status filter and, for a MANAGER, the resource filter are 
 
 `11-erros-carregar.html` (hash states): `#agenda` — `schedule-fetch-error`, a page-level `FeedbackMessage` with retry (`SchedulePage`); `#colunas` — `day-grid-fetch-error`, replaces the resource columns board, with retry (`ScheduleResourceColumnsBoard`); `#filtro` — `resource-filter-error`, inside the floating resource-filter popover with retry (`ResourceFilterMenu`); `#recurso` — `resource-select-field-error`, field level (outline + `aria-describedby` message) under the Recurso select of the closure/opening sheet (`ResourceSelectField`). Before TD57-S12 these were bare red text boxes with no retry (the prototype `11` draws the new state); the retry button on `#agenda`, `#colunas` and `#filtro` is new: it refetches the failed query and its label is `dashboard.schedule.retry` (both locales).
 
+
+## Locked-feature gate (billing, UC-125 — built, `M25-S29`) — not drawn in this journey
+
+When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/schedule` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts:96`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.

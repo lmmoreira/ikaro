@@ -24,8 +24,10 @@
 
 | Action | Method + Path | Role guard | Status |
 |---|---|---|---|
-| Get settings | `GET /tenants/settings` | STAFF, MANAGER | ✅ Exists |
-| Update settings | `PATCH /tenants/settings` | MANAGER | ✅ Exists |
+| Get settings | `GET /v1/tenants/settings` | STAFF, MANAGER | ✅ Exists |
+| Update settings | `PATCH /v1/tenants/settings` | MANAGER | ✅ Exists |
+| Rename the establishment | `PATCH /v1/tenants` (`{ name }`; `tenant.controller.ts`) | MANAGER | ✅ Exists |
+| Chatbot cap status | `GET /v1/tenants/chatbot/cap-status` | MANAGER | ✅ Exists |
 
 `apps/bff/src/features/platform/tenant-settings.controller.ts` (EXISTS) proxies to the backend:
 
@@ -42,6 +44,8 @@ PATCH /tenants/settings    // -> validates + updates tenants.settings + tenants.
 `Nome do estabelecimento` and `Slug` are `tenants` table columns, not part of the `settings` JSONB — everything else (cancellation window, buffer, loyalty expiry, business hours, business_info) lives in `settings`. UC-026 step 5 confirms the save updates both `tenants.settings` *and* `tenants.name` in one request. The form should hide this split from the admin; the BFF/backend already accept a combined payload.
 
 > **As built:** `PATCH /v1/tenants/settings` accepts only `{ settings }` (strict schema). The establishment name is saved by a separate `PATCH /v1/tenants` (`{ name }`, MANAGER only) through `renameTenant`; `SettingsForm` issues both calls. The `name?` field in the shape below was the original design.
+
+> **Locked sections (Billing, UC-125, M25-S29):** `SETTINGS_SECTION_FEATURE` (`apps/web/features/platform/settings-locked-sections.ts:7-12`) maps the `booking`, `loyalty`, `leadForm` and `chatbot` sections to the `BOOKING`, `LOYALTY`, `LEAD_FORM` and `CHATBOT` features. `app/dashboard/settings/page.tsx` reads the access answer and passes a `LockedFeatureCard` (`variant="section"`) per locked section; `SettingsForm` renders it in place of the section, and the save payload leaves the locked keys out so stored values stay untouched. The page itself is gated on `HOTSITE` (`feature-registry.ts`). Screens: `manager/prototypes/billing/03`.
 
 ```typescript
 interface UpdateTenantSettingsDto {

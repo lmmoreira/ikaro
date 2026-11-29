@@ -9,7 +9,7 @@
 | Prototype file | Production |
 |---|---|
 | `01`, `01b`, `01c` | `app/[slug]/servicos/[serviceSlug]/page.tsx` → `shells/hotsite/components/ServiceDetailPage.tsx` (new) |
-| `01d` | the same route, unavailable branch (same not-found treatment as other missing public pages; `noindex`) |
+| `01d` | the same route, unavailable branch: when the page itself is available (`isHotsitePageAvailable`, `features/platform/hotsite/feature-availability.ts`) but the service is missing, inactive or unpublished, the page renders `shells/hotsite/components/ServiceDetailUnavailable.tsx` (a way back to the services; `noindex`, tab title `hotsite.serviceDetail.notFoundTitle`). An unpublished hotsite or a missing feature renders the shared `UnavailablePage` instead (see `unpublished-hotsite`) |
 | `02` | `shells/hotsite/components/ServiceListModule.tsx` — `itemAction: 'details'` renders a link to the detail page using `publicSlug`; a service without `publicSlug` renders the booking action instead |
 | nav bar | existing `HotsiteAuthBar` (NAVIGATION links desktop / menu mobile); the page renders no second header and no chatbot widget; `Footer` only when a FOOTER module is enabled |
 

@@ -12,12 +12,12 @@ flowchart TD
     classDef existing fill:#e6ffe6,stroke:#3a3
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
-    Start(["Sidebar → Horários"]) --> Schedule["/dashboard/schedule<br/>Week calendar — APPROVED bookings<br/>+ closures + openings overlay"]
+    Start(["Sidebar → Horários"]) --> Schedule["/dashboard/schedule<br/>Week calendar — bookings (all statuses, filterable)<br/>+ closures + openings overlay"]
 
     Schedule --> WeekNav(("Navegar semana"))
     WeekNav --> Schedule  %% o rótulo do mês cobre toda a semana visível: "Outubro – Novembro 2026" (M18-S11)
 
-    Schedule --> ClickSlot(("Click em slot livre<br/>(dia aberto)"))
+    Schedule --> ClickSlot(("Botão Bloquear período<br/>(cabeçalho do dia)"))
     ClickSlot --> ClosureSheet["ClosureFormSheet<br/>Bloquear período<br/>(UC-010a)"]
     ClosureSheet --> ClosureForm{"Formulário válido?"}
     ClosureForm -- não --> ClosureSheet
@@ -112,9 +112,11 @@ Folder: `staff/prototypes/horarios/`
 | List openings | `GET` | `/v1/schedule/openings` | STAFF \| MANAGER |
 | Create opening | `POST` | `/v1/schedule/openings` | STAFF \| MANAGER |
 | Remove opening | `DELETE` | `/v1/schedule/openings/:id` | STAFF \| MANAGER |
-| List approved bookings (for calendar display) | `GET` | `/v1/bookings?status=APPROVED` | STAFF \| MANAGER |
+| List bookings (for calendar display) — all statuses; see note below | `GET` | `/v1/bookings?status=<csv>&from=&to=` | STAFF \| MANAGER |
 | **M21 Cluster 1:** list/create with `resourceId` | `GET`/`POST` | `/v1/schedule/closures`, `/v1/schedule/openings` — `resourceId` optional field/query param | STAFF\|MANAGER unscoped; **MANAGER only** when `resourceId` is set |
 | **M21 Cluster 1:** list resources for the filter menu / resource field | `GET` | `/v1/resources?type=&isActive=` | MANAGER |
+
+> **Booking statuses on the calendar (code wins):** `apps/web/app/dashboard/schedule/page.tsx` requests every status (`SCHEDULE_BOOKING_STATUS_ALL` in `features/booking/model/booking-status.ts`: PENDING, INFO_REQUESTED, APPROVED, REJECTED, CANCELLED, COMPLETED, NO_SHOW), not only APPROVED. `ScheduleStatusFilterMenu` lets staff narrow the set; its default (`SCHEDULE_BOOKING_STATUS_DEFAULT`) is everything except PENDING.
 
 ## ScheduleClosure form fields (UC-010a)
 

@@ -63,6 +63,8 @@ PATCH /v1/bookings/:id/submit-info/guest?token=<JWT>
   Body: { response: string, photoUrls?: string[] }
   Response: { bookingId: string, status: "PENDING", infoSubmittedAt: string }
   No X-Tenant-Slug header required — TenantGuard bypassed by @Public()
+  The BFF forwards `contactEmail` from the verified token's payload to the backend alongside the body
+  (`bookings-guest.controller.ts`); the client never sends it.
 ```
 
 **Validation:**
@@ -87,7 +89,7 @@ PATCH /v1/bookings/:id/submit-info/guest?token=<JWT>
 No dedicated `POST /v1/bookings/:id/presigned-url/guest` endpoint was created. Instead the existing
 `POST /bookings/attachments/signed-url` route gained a `guestToken`+`bookingId` branch
 (`createGuestAttachmentSignedUrl()` in `apps/web/features/booking/api/public.ts`), reusing the same
-upload endpoint the authenticated flow uses.
+upload endpoint the authenticated flow uses. That route is `@Public()` and throttled to 10 requests per minute (`@Throttle`, `bookings-attachments.controller.ts`).
 
 ## Screen 01b — Link inválido (`SubmitInfoPage` error state)
 

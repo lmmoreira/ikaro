@@ -16,7 +16,7 @@ flowchart TD
     LoginReturn(["Retorno de guest/prototypes/lead-form/01g-login-required.html<br/>após login"]) --> Fetch
 
     Form --> Turnstile(("Completa Turnstile + Enviar"))
-    Turnstile --> Submit{"POST /public/platform/lead-form/:slug/submissions<br/>(customerId do JWT sub)"}
+    Turnstile --> Submit{"POST /public/platform/lead-form/:slug/submissions<br/>(customerId = JWT sub, só se role CUSTOMER e tenant igual ao da URL; senão anônimo)"}
     Submit -- "400/401/429" --> SharedError["mesmos estados do fluxo GUEST<br/>ver guest/prototypes/lead-form/"]
     Submit -- "200 OK" --> Success["recebido, auth bar autenticada<br/>(01b-success)"]
 

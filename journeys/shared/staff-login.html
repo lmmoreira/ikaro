@@ -95,10 +95,12 @@
 
       <!--
         ERROR STATES — canonical copy lives in the 01b–01h variant screens in
-        staff/prototypes/login/ (7 reason codes today: not-a-staff-member,
-        staff-deactivated, email-mismatch, invite-not-found,
-        account-linked-elsewhere, tenant-not-found, tenant-deactivated).
-        Do not duplicate the error copy here — link out instead.
+        staff/prototypes/login/ (7 variant screens). apps/web/app/auth/error/page.tsx
+        maps 8 reason codes today: not-a-staff-member, staff-deactivated,
+        email-mismatch, invite-not-found, account-linked-elsewhere,
+        tenant-not-found, tenant-deactivated, no-tenant. The staff login flow
+        (auth-staff-login.flow.ts) never emits not-a-staff-member; it is only a
+        page-map entry. Do not duplicate the error copy here — link out instead.
       -->
       <p style="margin-top: 1.25rem; font-size: 0.8125rem; text-align: center;">
         <a href="../staff/prototypes/login/01b-error.html" style="color: #dc2626;">

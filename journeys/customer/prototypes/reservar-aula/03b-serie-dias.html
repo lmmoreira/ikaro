@@ -69,7 +69,7 @@
 
   <!--
     COMPONENT: SerieDiasStep
-    PAGE:      /{slug}/aulas/[classTypeId]/reservar?type=series  (GAP)
+    PAGE:      /{slug}/aulas/[serviceId]/reservar?type=series  (GAP)
     DATA:      GET /v1/class-types/:id/recurring-slots
                → RecurringSlot[]: { id, dayOfWeek, startsAt, endsAt, availableSpots }
     ACTION (next step): POST /v1/enrollments

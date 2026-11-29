@@ -82,9 +82,10 @@
 
     <!-- Sidebar — desktop only -->
     <!--
-      COMPONENT (GAP): DashboardSidebar
-      FILE: apps/web/components/dashboard/DashboardSidebar.tsx
-      PROPS: tenantName, tenantSlug, userName, role, activePath
+      COMPONENT (BUILT): Sidebar
+      FILE: apps/web/shells/dashboard/components/Sidebar.tsx
+      NAV ENTRIES: apps/web/shells/dashboard/model/dashboard-nav.ts (the real list also has Leads,
+        Recursos and Exceções de agenda, which this copy-me template does not draw)
     -->
     <aside class="sidebar">
 
@@ -182,8 +183,8 @@
         </div>
 
         <!--
-          COMPONENT (GAP): BookingQueueList
-          FILE: apps/web/components/dashboard/BookingQueueList.tsx
+          COMPONENT (BUILT): BookingQueuePage
+          FILE: apps/web/features/booking/components/dashboard/bookings/queue/BookingQueuePage.tsx
           BFF:  GET /bookings?date=today&status=PENDING
           Returns: Booking[] sorted by scheduledAt asc
         -->

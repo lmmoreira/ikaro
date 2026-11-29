@@ -7,15 +7,17 @@
 
 ## File map (❓ none exist yet)
 
+Story: `M24-S17` plans `app/[slug]/aulas/page.tsx` + `aulas/[serviceId]/page.tsx`, `ClassAgendaPage`, `ClassBookingConfirm` and `features/booking/api/class-session-bookings.ts` (booking slice). The page-component names below are the prototype's working labels; `/story-discovery` for M24-S17 settles the final tree (see `reservar-aula.md` § Pages referenced).
+
 | Prototype file | Production route | Page component |
 |---|---|---|
 | `01-lista-aulas.html` | `/{slug}/aulas` | `ClassCatalogPage` |
-| `00-tipo-reserva.html` | `/{slug}/aulas/[classTypeId]/reservar` | `ReservaTypePicker` |
-| `02-dropin.html` | `/{slug}/aulas/[classTypeId]/reservar/avulsa` | `DropInSessionPicker` |
-| `03-dropin-confirmar.html` | `/{slug}/aulas/[classTypeId]/reservar/avulsa/confirmar` | `DropInConfirmPage` |
-| `03b-serie-dias.html` | `/{slug}/aulas/[classTypeId]/reservar/serie` | `SeriesBuilderPage` |
-| `04-serie-confirmar.html` | `/{slug}/aulas/[classTypeId]/reservar/serie/confirmar` | `SeriesConfirmPage` |
-| `05-success-ativo.html` / `05b-success-waitlist.html` | `/{slug}/aulas/[classTypeId]/reservar/sucesso` | `EnrollmentSuccessPage` |
+| `00-tipo-reserva.html` | `/{slug}/aulas/[serviceId]/reservar` | `ReservaTypePicker` |
+| `02-dropin.html` | `/{slug}/aulas/[serviceId]/reservar/avulsa` | `DropInSessionPicker` |
+| `03-dropin-confirmar.html` | `/{slug}/aulas/[serviceId]/reservar/avulsa/confirmar` | `DropInConfirmPage` |
+| `03b-serie-dias.html` | `/{slug}/aulas/[serviceId]/reservar/serie` | `SeriesBuilderPage` |
+| `04-serie-confirmar.html` | `/{slug}/aulas/[serviceId]/reservar/serie/confirmar` | `SeriesConfirmPage` |
+| `05-success-ativo.html` / `05b-success-waitlist.html` | `/{slug}/aulas/[serviceId]/reservar/sucesso` | `EnrollmentSuccessPage` |
 
 ## BFF calls (endpoints not yet implemented — authoritative contract: `docs/API_CONTRACTS.md` § Classes & Sessions; the discovery-era `/v1/class-types*` names are superseded or unconfirmed where marked)
 
@@ -23,7 +25,7 @@
 GET /class-sessions?serviceId=&from=
   -- Authoritative customer/guest browse read (UC-085): `docs/API_CONTRACTS.md` Sessions + plan/M24 S04
   -- (ListClassSessionsUseCase, the one read model shared with S06 staff and S17/S19 browse). Replaces the
-  -- discovery-era GET /v1/class-types/:classTypeId/sessions?from=&limit=. The web route segment [classTypeId]
+  -- discovery-era GET /v1/class-types/:classTypeId/sessions?from=&limit=. The web route segment [serviceId]
   -- is the SESSION service's serviceId.
   -- Discovery-era item shape { sessionId, startTime, endTime, capacity, reservedCount, remainingSpots } and the
   -- `limit` param are not in the contract: contract to confirm in M24-S17.

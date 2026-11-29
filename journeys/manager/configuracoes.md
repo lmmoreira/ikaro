@@ -44,6 +44,7 @@ flowchart TD
 - [x] **Business hours editor UX** — **Resolved/shipped.** Per-day `TimePicker` + a closed-toggle, in the shipped `SettingsForm.tsx`.
 - [ ] **Audit log surface** — UC-026 step 6 says the system logs "who changed what and when," but CLAUDE.md §6 lists "audit log view" as an explicitly missing/undocumented UC. Treat as out of scope for this journey's prototype (no "Histórico de alterações" panel) unless the user says otherwise — don't invent a screen for an undocumented capability.
 - [x] **Timezone field** — **Resolved/shipped (TD61).** Read-only text (`ReadOnlyField`) with a hint that the zone is set at signup and only support corrects it: a manager can never change it (`PATCH /tenants/settings` refuses a changed zone, `422 PLATFORM_TENANT_TIMEZONE_IMMUTABLE`), because Billing keeps an immutable snapshot of it. It was an editable `<select>` before TD61. The form neither holds nor sends the timezone.
+- [x] **Feature gating (Billing, UC-125)** — `/dashboard/settings` is route-gated on `HOTSITE` (`feature-registry.ts`), and the Agendamento / Fidelidade / Chatbot / Formulário de contato sections are replaced by a `LockedFeatureCard` when the tenant lacks their feature (`SETTINGS_SECTION_FEATURE`, `apps/web/features/platform/settings-locked-sections.ts:7-12`; `app/dashboard/settings/page.tsx`). Screen `manager/prototypes/billing/03`; details in `prototypes/configuracoes/dev-notes.md` § Two data sources, one form.
 
 ## Prototype
 

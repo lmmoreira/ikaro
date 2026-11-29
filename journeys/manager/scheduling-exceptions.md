@@ -82,6 +82,7 @@ Folder: `manager/prototypes/scheduling-exceptions/` — relocated from `docs/dis
 
 Redrawn in place, `shared/feedback-pane.css` (all ✅ Criado): `01d` (the result view keeps the real row actions Reatribuir · Reagendar · Cancelar on still-open rows, no "Tentar de novo"), `01j` (load failure as a page-level `FeedbackMessage` with the retry label "Tentar de novo"; no intro above it, as shipped) and `01k` (the whole-request failure stays **inside the open sheet**, above its buttons, with the selection kept; there is no list-level banner). `01h`, `01i` and the sheets `01c`/`01f` are unchanged.
 
+
 ## Open questions / gaps
 
 - [x] Stories exist: `M23-S08` (backend + BFF), `M23-S14` (this page), `M23-S23` (notifications). `M23-S14` is built.
@@ -93,3 +94,4 @@ Redrawn in place, `shared/feedback-pane.css` (all ✅ Criado): `01d` (the result
 - [ ] **Reagendar on a booking whose customer chose the deactivated resource** (`CUSTOMER_CHOICE`) can only fail: the reschedule keeps the customer's pick and cannot re-resolve a resource that is gone (`docs/BUSINESS_LOGIC_REFERENCE` § RESCHEDULE). The row still shows the link and the manager sees the error. A per-item flag computed on read could hide it; not decided.
 - [ ] **No single action changes the time and the resource together.** With a customer-chosen resource and no free alternative at the same time (Reatribuir disabled), only Cancelar is left, so the customer has to book again; a Reagendar that also takes a target resource is an idea, not decided.
 - [ ] **A `PENDING` / `INFO_REQUESTED` booking** has no Reagendar (only a confirmed booking can be rescheduled); how the manager moves such a booking's time is the normal approval flow, not this screen.
+- [x] **Feature gating (Billing, UC-125)** — `/dashboard/scheduling-exceptions` is route-gated on the `BOOKING` feature (`ROUTE_FEATURES`, `apps/web/shared/lib/billing/feature-registry.ts:26`): a tenant without it sees `LockedFeaturePage` (`manager/prototypes/billing/03b`), not drawn here.

@@ -77,6 +77,7 @@ UC-022 / UC-025 — one path (handleStaffLogin):
 ## Known limitations
 
 - **No "Bem-vindo(a)!" first-login banner** was built. First login still completes successfully; the user lands directly on `/dashboard/bookings` (via `/dashboard`).
+- **`/select-staff-tenant` error fallback:** the server page (`app/select-staff-tenant/page.tsx`) fetches `GET /auth/staff-tenants` and, if the call fails or returns non-OK, passes `initialOptions = null`; `SelectStaffTenantClient` then renders the error state (`selectTenantError` + `selectTenantRetry`). That state has no screen in this prototype set.
 
 
 ---
@@ -88,7 +89,7 @@ UC-022 / UC-025 — one path (handleStaffLogin):
 ## Suspended-account notice — staff (`02-suspended-notice.html`; `StaffSuspendedNotice`)
 
 File: `02-suspended-notice.html` — Status: EXISTS (M25-S31a). Visual base: staff login card (`app/dashboard/login/page.tsx`).
-Props: `role: 'STAFF'`. Component `StaffSuspendedNotice` (M25-S31a), rendered by `app/dashboard/suspended/page.tsx`. The page branches on the role (built in M25-S31a, after M25-S29 shipped the manager notice) (STAFF -> this; MANAGER -> `ManagerSuspendedNotice`; M26 later repoints managers to the billing page). The redirect to `/dashboard/suspended` is done by the shared helper `resolveSuspendedRedirect` called from `loadDashboardShellContext`, not `app/dashboard/layout.tsx`; it no longer depends on the role, so a suspended `STAFF` member is redirected too. No nav; API answers `BILLING_TENANT_SUSPENDED` (403, M25-S16).
+Props: `tenantSlug: string` (`StaffSuspendedNoticeProps`, `StaffSuspendedNotice.tsx:6-8`; there is no `role` prop — the role branch is in the page). Component `StaffSuspendedNotice` (M25-S31a), rendered by `app/dashboard/suspended/page.tsx`. The page branches on the role (built in M25-S31a, after M25-S29 shipped the manager notice) (STAFF -> this; MANAGER -> `ManagerSuspendedNotice`; M26 later repoints managers to the billing page). The redirect to `/dashboard/suspended` is done by the shared helper `resolveSuspendedRedirect` called from `loadDashboardShellContext`, not `app/dashboard/layout.tsx`; it no longer depends on the role, so a suspended `STAFF` member is redirected too. No nav; API answers `BILLING_TENANT_SUSPENDED` (403, M25-S16).
 BFF: `GET /v1/billing/access`.
 Copy: "Conta suspensa", "Esta conta está suspensa. Fale com o gerente.", button "Sair". Reason-neutral.
 States: single static state; loading = brand mark only; no load-error state — a failed access lookup fails open (the dashboard renders as today).
