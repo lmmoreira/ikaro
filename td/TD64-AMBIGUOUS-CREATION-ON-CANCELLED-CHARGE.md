@@ -7,7 +7,7 @@
 - **Context**: Billing (`ProviderChargeCreationService`, `BillingProviderPort`, the cancel-retry family of jobs, `IChargeRepository`)
 - **Created**: 2026-11-29
 - **Discovered**: M26-S19b PR #857 review, round 3 (the `hasUnresolvedProviderCancel` in-flight clause)
-- **State**: Discovered 2026-11-29 (design decided, see Chosen approach); Story 0 implemented on `feat/td64-s0-ambiguous-creation-resolver`, in PR review
+- **State**: ✅ Done — Story 0 implemented and merged via PR #860 (2026-11-29)
 - **Related**: M26-S05 (the creation claim and lease), M26-S06 (`ProviderChargeCancellationService`), M26-S07 (reconcile and the cancel retry); M26-S19b added `hasUnresolvedProviderCancel`, which makes a replacement wait only inside the 10-minute creation lease; M26-S37 (the real Asaas adapter implements the lookup this TD adds to the port)
 
 ## Problem
@@ -30,7 +30,7 @@ The window is narrow (process death inside one provider call, at the same moment
 
 Rejected: **re-running `createCharge` inside the provider's `Idempotency-Key` retention window** (the first design of this TD). It depends on a window nobody has measured (`docs/ASAAS_PROVIDER.md` G15), it needs a second mechanism for a charge older than the window (the same lookup this design uses), it widens three entry gates (the retry selector, `execute` and the claim SQL), and it can issue a second invoice that then has to be cancelled. Rejected: blocking the replacement forever (the manager would have no invoice for a case nothing resolves).
 
-### Story 0 — Resolve an ambiguous creation on a cancelled charge
+### Story 0 — Resolve an ambiguous creation on a cancelled charge ✅ Done
 
 **Agent:** `backend-ts`
 **Complexity:** M
