@@ -312,7 +312,8 @@ Replace "bump the ceiling" with a visible budget over the report Story 0 produce
 - `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (modify: the budget block, slow flag, `::warning::`; the spec already covers the heap reporter)
 - `docs/ENGINEERING_RULES_TESTING.md`, `docs/DEFINITION_OF_DONE.md` (modify); `docs/CI_TRAPS.md` only if a trap entry is needed
 - `.claude/commands/implement-story.md` (modify: line 61), `.claude/commands/pre-pr.md` (modify: line 224) and the regenerated `.agents` mirrors from `bash scripts/codex-skill.sh`
-- Not touched: `.github/workflows/pr-tests.yml` (the report already appends to `GITHUB_STEP_SUMMARY`), `apps/backend/jest.config.ts`, `story-discovery.md` (none carries the text)
+- `.github/workflows/pr-tests.yml` (modify: the `app` path filter gains `scripts/integration-*.cjs`; found in round 1 of the PR, because a scripts-and-docs change skipped Backend Integration Tests, so the story's own CI evidence could not exist)
+- Not touched: `apps/backend/jest.config.ts`, `story-discovery.md` (none carries the text)
 
 **Acceptance criteria — product:**
 - [ ] A contributor who adds integration suites sees, in the PR's job summary, how close the job (or each shard, once Story 2 exists) is to its heap budget and which suites are slow, before it becomes a failing job.

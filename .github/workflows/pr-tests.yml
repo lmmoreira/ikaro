@@ -46,6 +46,9 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.nvmrc'
               - 'docker/**'
+              # The scripts the integration job runs and reports with (TD62): a change to one must
+              # run the job that exercises it, not only their own node:test specs.
+              - 'scripts/integration-*.cjs'
               - '.github/workflows/pr-tests.yml'
               - '.github/workflows/pr-quality.yml'
 
