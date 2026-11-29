@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
+import { mapSequentially } from '../../../../shared/utils/sequential';
 import {
   AMBIGUOUS_CREATION_RUN_BUDGET_MS,
   BILLING_JOB_PAGE_SIZE,
@@ -105,7 +106,8 @@ export class ResolveAmbiguousCreationsStep {
     input: ResolveAmbiguousCreationsStepInput,
   ): Promise<void> {
     run.scanned += page.length;
-    for (const ref of page) {
+    await mapSequentially(page, async (ref) => {
+      // Past the budget no further lookup starts; the charges not reached stay selected.
       if (this.clock.now().getTime() >= run.deadline) {
         run.truncated = true;
         return;
@@ -121,7 +123,7 @@ export class ResolveAmbiguousCreationsStep {
           error: err instanceof Error ? err.message : String(err),
         });
       }
-    }
+    });
   }
 
   private resolveOne(

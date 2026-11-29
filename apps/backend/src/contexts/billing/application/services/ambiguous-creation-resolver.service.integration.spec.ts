@@ -1,3 +1,4 @@
+import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import { ChargeBuilder } from '../../../../test/builders/billing';
 import {
   createSweepWorld,
@@ -59,7 +60,7 @@ describe('AmbiguousCreationResolverService (integration)', () => {
     const created = await world.provider.createCharge({
       merchantProfileKey: 'BRL_FAKE',
       providerCustomerId,
-      dueDate: new Date(Date.now() + 7 * 24 * 60 * MINUTE).toISOString().slice(0, 10),
+      dueDate: addDaysUTC(todayUTC(), 7),
       lines: [{ description: 'HOTSITE STANDARD', amountMinor: 4900 }],
       currency: 'BRL',
       taxBehavior: 'INCLUSIVE',
