@@ -227,6 +227,14 @@ A booking is no longer always "this service, its fixed length, a name and a time
 - **Attendees:** only when the schema has `requiresNamedAttendees`; each needs a non-blank name (`BOOKING_ATTENDEE_NAME_REQUIRED`) and an `isMinor` flag. `customerId` is always null: an attendee is not linked to a customer record.
 - **Staff-created bookings (UC-108):** `intakeOptional` — no required answer, count or consent is demanded; blank answers are dropped; if staff entered nothing the booking has no intake (the detail says "Não coletado — reserva da equipe").
 
+### Customer cancellation window (UC-007, TD66-S0)
+
+1. **Only an `APPROVED` booking has a window.** `PENDING` and `INFO_REQUESTED` bookings are always self-cancellable, and `cancellableUntil` is `null` for every status but `APPROVED`.
+2. **Per line:** `Service.cancellationWindowHoursOverride ?? tenant cancellationWindowHours` (`??`, so an override of `0` means "cancellable until the start", not "unset"). A line whose service cannot be found counts at the tenant window.
+3. **Per booking:** the **largest** line window (the strictest notice). A basket of [2h override, a service with no override] under a 48h tenant window gets 48h. This differs on purpose from the reschedule rule below, which ignores an inheriting line.
+4. **Read live, never snapshotted:** a policy or tenant edit also applies to existing bookings. The check is strict (`now < scheduledAt − window`).
+5. **One resolver, three callers:** `resolveEffectiveCancellationWindowHours` (`booking-cancellation-window.helpers.ts`) feeds `CancelBookingAsCustomerUseCase`, the booking list and the booking detail, so the cancel button (which reads `cancellableUntil`) and the server check cannot disagree. The services come from one `findByIds` per request, only for the `APPROVED` bookings.
+
 ### Reschedule and quote revisions (UC-069, S03, S30)
 
 Two use cases share their helpers: `RescheduleBookingUseCase` (staff) and `RescheduleBookingAsCustomerUseCase` (the customer's own booking; `BOOKING_FORBIDDEN` for anyone else's).

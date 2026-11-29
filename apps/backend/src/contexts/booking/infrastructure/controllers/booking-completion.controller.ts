@@ -102,7 +102,7 @@ export class BookingCompletionController {
         tenantId,
         customerId: customerId!,
         correlationId,
-        cancellationWindowHours: settings.booking.cancellationWindowHours,
+        tenantCancellationWindowHours: settings.booking.cancellationWindowHours,
       })
       .catch(mapBookingError);
   }

@@ -133,7 +133,7 @@ describe('LoyaltyBookingAdapter', () => {
     expect(getBookingById.execute).toHaveBeenCalledWith({
       bookingId: BOOKING_ID,
       tenantId: TENANT_ID,
-      cancellationWindowHours: 0,
+      tenantCancellationWindowHours: 0,
     });
   });
 

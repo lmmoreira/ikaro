@@ -73,7 +73,7 @@ describe('GetBookingByIdUseCase — full booking detail (M23-S47)', () => {
     useCase.execute({
       bookingId,
       tenantId: TENANT_A,
-      cancellationWindowHours: 48,
+      tenantCancellationWindowHours: 48,
       includeDetailExtras: true,
       ...overrides,
     });

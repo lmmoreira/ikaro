@@ -5,8 +5,11 @@ import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-even
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
+import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
+import { ServiceBuilder } from '../../../../test/builders/booking/service.builder';
 import {
   BookingBuilder,
+  BookingLineBuilder,
   FutureCommitmentExceptionBuilder,
 } from '../../../../test/builders/booking/index';
 import { futureDate } from '../../../../test/utils/date-helpers';
@@ -30,7 +33,7 @@ const ctx = {
   tenantId: TENANT_A,
   customerId: CUSTOMER_ID,
   correlationId: CORRELATION_ID,
-  cancellationWindowHours: 48,
+  tenantCancellationWindowHours: 48,
 };
 
 describe('CancelBookingAsCustomerUseCase', () => {
@@ -39,6 +42,7 @@ describe('CancelBookingAsCustomerUseCase', () => {
   let occupancyRepo: InMemoryResourceOccupancyRepository;
   let eventBus: InMemoryEventBus;
   let exceptionRepo: InMemoryFutureCommitmentExceptionRepository;
+  let serviceRepo: InMemoryServiceRepository;
   let useCase: CancelBookingAsCustomerUseCase;
 
   beforeEach(() => {
@@ -47,12 +51,14 @@ describe('CancelBookingAsCustomerUseCase', () => {
     bookingRepo = new InMemoryBookingRepository(eventBus, transitionRepo);
     occupancyRepo = new InMemoryResourceOccupancyRepository();
     exceptionRepo = new InMemoryFutureCommitmentExceptionRepository();
+    serviceRepo = new InMemoryServiceRepository();
     useCase = new CancelBookingAsCustomerUseCase(
       bookingRepo,
       occupancyRepo,
       new InMemoryTransactionManager(),
       exceptionRepo,
       new InMemoryTenantLock(),
+      serviceRepo,
     );
   });
 
@@ -198,8 +204,131 @@ describe('CancelBookingAsCustomerUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         ...ctx,
-        cancellationWindowHours: 24,
+        tenantCancellationWindowHours: 24,
       });
+      expect(result.status).toBe(BookingStatus.CANCELLED);
+    });
+  });
+
+  // A booking whose lines point at services seeded with the given cancellation-window overrides
+  // (null = inherit the tenant window), scheduled `hoursAhead` hours from now.
+  async function seedBooking(
+    overrides: Array<number | null>,
+    hoursAhead: number,
+    status: BookingStatus = BookingStatus.APPROVED,
+  ) {
+    const lines = [];
+    for (const override of overrides) {
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT_A)
+        .withBookingPolicy({ cancellationWindowHoursOverride: override })
+        .build();
+      await serviceRepo.save(service);
+      lines.push(new BookingLineBuilder().withServiceId(service.id).build());
+    }
+    const booking = new BookingBuilder()
+      .withTenantId(TENANT_A)
+      .withCustomerId(CUSTOMER_ID)
+      .withStatus(status)
+      .withLines(lines)
+      .withScheduledAt(new Date(Date.now() + hoursAhead * 60 * 60_000))
+      .build();
+    await bookingRepo.save(booking);
+    return booking;
+  }
+
+  describe('per-service cancellation window override (TD66-S0)', () => {
+    it('refuses inside a service override that is longer than the tenant window', async () => {
+      const booking = await seedBooking([72], 60); // tenant 48h allows it, override 72h does not
+
+      await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
+        CancellationWindowExpiredError,
+      );
+    });
+
+    it('allows outside a service override that is longer than the tenant window', async () => {
+      const booking = await seedBooking([72], 80);
+
+      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
+
+      expect(result.status).toBe(BookingStatus.CANCELLED);
+    });
+
+    it('allows inside the tenant window when the service override is shorter', async () => {
+      const booking = await seedBooking([2], 10); // tenant 48h would refuse, override 2h allows
+
+      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
+
+      expect(result.status).toBe(BookingStatus.CANCELLED);
+    });
+
+    it('refuses inside a shorter service override', async () => {
+      const booking = await seedBooking([2], 1);
+
+      await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
+        CancellationWindowExpiredError,
+      );
+    });
+
+    it('keeps using the tenant window when the service has no override', async () => {
+      const booking = await seedBooking([null], 10);
+
+      await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
+        CancellationWindowExpiredError,
+      );
+    });
+
+    it('treats an override of 0 as cancellable until the start, not as disabled', async () => {
+      const booking = await seedBooking([0], 1);
+
+      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
+
+      expect(result.status).toBe(BookingStatus.CANCELLED);
+    });
+
+    it('holds a multi-service booking to its largest effective window', async () => {
+      // [2h override, inheriting 48h]: 10h ahead is inside the inheriting line's 48h window
+      const booking = await seedBooking([2, null], 10);
+
+      await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
+        CancellationWindowExpiredError,
+      );
+    });
+
+    it('never time-restricts a PENDING booking, whatever the override', async () => {
+      const booking = await seedBooking([720], 1, BookingStatus.PENDING);
+
+      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
+
+      expect(result.status).toBe(BookingStatus.CANCELLED);
+    });
+
+    it('never time-restricts an INFO_REQUESTED booking, whatever the override', async () => {
+      const booking = await seedBooking([720], 1, BookingStatus.INFO_REQUESTED);
+
+      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
+
+      expect(result.status).toBe(BookingStatus.CANCELLED);
+    });
+
+    it("ignores another tenant's service override", async () => {
+      const foreign = new ServiceBuilder()
+        .withTenantId(TENANT_B)
+        .withBookingPolicy({ cancellationWindowHoursOverride: 720 })
+        .build();
+      await serviceRepo.save(foreign);
+      const booking = new BookingBuilder()
+        .withTenantId(TENANT_A)
+        .withCustomerId(CUSTOMER_ID)
+        .withStatus(BookingStatus.APPROVED)
+        .withLines([new BookingLineBuilder().withServiceId(foreign.id).build()])
+        .withScheduledAt(new Date(Date.now() + 60 * 60 * 60_000))
+        .build();
+      await bookingRepo.save(booking);
+
+      // 60h ahead is allowed by the tenant's 48h window; the foreign 720h override must not apply
+      const result = await useCase.execute({ bookingId: booking.id, ...ctx });
+
       expect(result.status).toBe(BookingStatus.CANCELLED);
     });
   });

@@ -8,6 +8,11 @@ import {
   FUTURE_COMMITMENT_EXCEPTION_REPOSITORY,
   IFutureCommitmentExceptionRepository,
 } from '../ports/future-commitment-exception-repository.port';
+import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
+import {
+  loadCancellationWindowServices,
+  resolveEffectiveCancellationWindowHours,
+} from './booking-cancellation-window.helpers';
 import { ListBookingsDto } from '../dtos/list-bookings.dto';
 import { Booking } from '../../domain/booking.aggregate';
 import { localDateEndUTC, localDateStartUTC } from '../../../../shared/utils/calendar-date';
@@ -16,7 +21,7 @@ import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo'
 export type ListBookingsUseCaseInput = ListBookingsDto & {
   tenantId: string;
   customerId?: string;
-  cancellationWindowHours: number;
+  tenantCancellationWindowHours: number;
   timezone: string;
 };
 
@@ -49,8 +54,8 @@ export interface BookingListItem {
   totalPrice: { amount: number; currency: string };
   lineSummary: BookingLineSummary[];
   createdAt: string;
-  // Deadline for customer self-cancellation (UC-007) — scheduledAt minus the tenant's
-  // cancellation window. Only APPROVED bookings carry it; other statuses are null.
+  // Deadline for customer self-cancellation (UC-007) — scheduledAt minus the booking's effective
+  // cancellation window (the largest of its services' override-or-tenant windows). Only APPROVED bookings carry it; other statuses are null.
   cancellableUntil: string | null;
   // Which physical resource(s), if any, this booking's line(s) resolved to (M21/M22
   // resource-scoped scheduling) — display-only, always shown regardless of any client-side
@@ -72,10 +77,11 @@ export class ListBookingsUseCase {
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
+    @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
   ) {}
 
   async execute(input: ListBookingsUseCaseInput): Promise<ListBookingsUseCaseResult> {
-    const { tenantId, customerId, cancellationWindowHours } = input;
+    const { tenantId, customerId, tenantCancellationWindowHours } = input;
 
     const { items, total, resourceAssignmentsByBookingId } =
       await this.bookingRepo.findAllByTenantPaginated(tenantId, {
@@ -98,11 +104,14 @@ export class ListBookingsUseCase {
           )
         : new Set();
 
+    // One lookup for the whole page, for the APPROVED rows only (the only ones with a window).
+    const windowServices = await loadCancellationWindowServices(this.serviceRepo, tenantId, items);
+
     return {
       items: items.map((b) =>
         this.toListItem(
           b,
-          cancellationWindowHours,
+          resolveEffectiveCancellationWindowHours(b, windowServices, tenantCancellationWindowHours),
           resourceAssignmentsByBookingId.get(b.id) ?? [],
           openExceptionIds.has(b.id),
         ),
@@ -118,7 +127,7 @@ export class ListBookingsUseCase {
 
   private toListItem(
     booking: Booking,
-    cancellationWindowHours: number,
+    effectiveCancellationWindowHours: number,
     assignedResources: readonly BookingResourceAssignmentSummary[],
     hasOpenException: boolean,
   ): BookingListItem {
@@ -146,7 +155,7 @@ export class ListBookingsUseCase {
         },
       })),
       createdAt: booking.createdAt.toISOString(),
-      cancellableUntil: booking.cancellableUntilIso(cancellationWindowHours),
+      cancellableUntil: booking.cancellableUntilIso(effectiveCancellationWindowHours),
       assignedResources,
       hasOpenException,
     };

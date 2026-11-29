@@ -27,6 +27,10 @@ import {
 } from '../ports/service-intake-schema-repository.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
 import {
+  loadCancellationWindowServices,
+  resolveEffectiveCancellationWindowHours,
+} from './booking-cancellation-window.helpers';
+import {
   BookingDetailExtras,
   EMPTY_BOOKING_DETAIL_EXTRAS,
   loadBookingDetailExtras,
@@ -53,7 +57,7 @@ export type { BookingAddressDetail, BookingLineDetail } from './booking-detail.h
 export type GetBookingByIdUseCaseInput = {
   bookingId: string;
   tenantId: string;
-  cancellationWindowHours: number;
+  tenantCancellationWindowHours: number;
   requestingCustomerId?: string;
   tenantBookingWindow?: TenantBookingWindow;
   // Staff-facing reads only (M23-S27): loads the booking's status history. Off by default so the
@@ -141,7 +145,7 @@ export class GetBookingByIdUseCase {
   ) {}
 
   async execute(input: GetBookingByIdUseCaseInput): Promise<GetBookingByIdUseCaseResult> {
-    const { tenantId, cancellationWindowHours, requestingCustomerId } = input;
+    const { tenantId, tenantCancellationWindowHours, requestingCustomerId } = input;
 
     const booking = await this.bookingRepo.findById(input.bookingId, tenantId);
     if (!booking) throw new BookingNotFoundError(input.bookingId);
@@ -163,7 +167,7 @@ export class GetBookingByIdUseCase {
             },
             {
               booking,
-              tenantDefaultRescheduleWindowHours: input.cancellationWindowHours,
+              tenantDefaultRescheduleWindowHours: tenantCancellationWindowHours,
               tenantBookingWindow: input.tenantBookingWindow,
             },
           )
@@ -180,12 +184,21 @@ export class GetBookingByIdUseCase {
       : null;
 
     const extras = await this.loadExtras(booking, input);
-    return this.toResult(
+    return this.toResult(booking, input, reschedule, { statusHistory, hasOpenException }, extras);
+  }
+
+  // The booking's own cancellation window (UC-007): its services' overrides over the tenant default.
+  private async effectiveCancellationWindowHours(
+    booking: Booking,
+    input: GetBookingByIdUseCaseInput,
+  ): Promise<number> {
+    const services = await loadCancellationWindowServices(this.serviceRepo, input.tenantId, [
       booking,
-      cancellationWindowHours,
-      reschedule,
-      { statusHistory, hasOpenException },
-      extras,
+    ]);
+    return resolveEffectiveCancellationWindowHours(
+      booking,
+      services,
+      input.tenantCancellationWindowHours,
     );
   }
 
@@ -216,7 +229,7 @@ export class GetBookingByIdUseCase {
 
   private async toResult(
     booking: Booking,
-    cancellationWindowHours: number,
+    input: GetBookingByIdUseCaseInput,
     reschedule: BookingRescheduleOptionsDetail | null,
     staffOnly: {
       statusHistory: BookingStatusHistoryEntryDetail[] | null;
@@ -224,15 +237,17 @@ export class GetBookingByIdUseCase {
     },
     extras: BookingDetailExtras,
   ): Promise<GetBookingByIdUseCaseResult> {
-    const [beforeServicePhotoUrls, afterServicePhotoUrls] = await Promise.all([
-      this.signPhotoUrls(booking.beforeServicePhotoUrls),
-      this.signPhotoUrls(booking.afterServicePhotoUrls),
-    ]);
+    const [beforeServicePhotoUrls, afterServicePhotoUrls, effectiveCancellationWindowHours] =
+      await Promise.all([
+        this.signPhotoUrls(booking.beforeServicePhotoUrls),
+        this.signPhotoUrls(booking.afterServicePhotoUrls),
+        this.effectiveCancellationWindowHours(booking, input),
+      ]);
 
     return {
       ...this.buildResult(
         booking,
-        cancellationWindowHours,
+        effectiveCancellationWindowHours,
         { beforeServicePhotoUrls, afterServicePhotoUrls },
         reschedule,
       ),
@@ -243,7 +258,7 @@ export class GetBookingByIdUseCase {
 
   private buildResult(
     booking: Booking,
-    cancellationWindowHours: number,
+    effectiveCancellationWindowHours: number,
     signedPhotoUrls: { beforeServicePhotoUrls: string[]; afterServicePhotoUrls: string[] },
     reschedule: BookingRescheduleOptionsDetail | null,
   ): BaseBookingResult {
@@ -276,7 +291,7 @@ export class GetBookingByIdUseCase {
       completedAt: booking.completedAt?.toISOString() ?? null,
       rejectionReason: booking.rejectionReason,
       createdAt: booking.createdAt.toISOString(),
-      cancellableUntil: booking.cancellableUntilIso(cancellationWindowHours),
+      cancellableUntil: booking.cancellableUntilIso(effectiveCancellationWindowHours),
       reschedule,
       pointsEarned: booking.status === BookingStatus.COMPLETED ? booking.pointsEarned() : null,
     };

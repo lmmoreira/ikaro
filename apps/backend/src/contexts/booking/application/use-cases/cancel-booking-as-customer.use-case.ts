@@ -19,6 +19,11 @@ import {
   IFutureCommitmentExceptionRepository,
 } from '../ports/future-commitment-exception-repository.port';
 import { ITenantLockPort, TENANT_LOCK_PORT } from '../ports/tenant-lock.port';
+import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
+import {
+  loadCancellationWindowServices,
+  resolveEffectiveCancellationWindowHours,
+} from './booking-cancellation-window.helpers';
 import {
   saveTerminalBookingsInTransaction,
   TerminalBookingDeps,
@@ -28,7 +33,7 @@ export type CancelBookingAsCustomerUseCaseInput = {
   tenantId: string;
   customerId: string;
   correlationId: string;
-  cancellationWindowHours: number;
+  tenantCancellationWindowHours: number;
 };
 
 export interface CancelBookingAsCustomerUseCaseResult {
@@ -46,6 +51,7 @@ export class CancelBookingAsCustomerUseCase {
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
+    @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
   ) {}
 
   private get closingDeps(): TerminalBookingDeps {
@@ -68,7 +74,13 @@ export class CancelBookingAsCustomerUseCase {
     if (booking.customerId !== customerId) throw new BookingForbiddenError();
 
     if (booking.status === BookingStatus.APPROVED) {
-      if (!booking.isEligibleForCancellation(input.cancellationWindowHours)) {
+      const services = await loadCancellationWindowServices(this.serviceRepo, tenantId, [booking]);
+      const windowHours = resolveEffectiveCancellationWindowHours(
+        booking,
+        services,
+        input.tenantCancellationWindowHours,
+      );
+      if (!booking.isEligibleForCancellation(windowHours)) {
         throw new CancellationWindowExpiredError();
       }
     }

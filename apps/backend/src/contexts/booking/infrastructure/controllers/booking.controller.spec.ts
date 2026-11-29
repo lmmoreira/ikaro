@@ -121,6 +121,7 @@ describe('BookingController', () => {
       listBookings: new ListBookingsUseCase(
         repo,
         new InMemoryFutureCommitmentExceptionRepository(),
+        new InMemoryServiceRepository(),
       ),
       getBooking: new GetBookingByIdUseCase(
         repo,
@@ -281,7 +282,11 @@ describe('BookingController', () => {
           createTestBookableUntilGuard().guard,
         ),
         makeStaffUseCase(new InMemoryBookingCustomerPort(), repoB),
-        new ListBookingsUseCase(repoB, new InMemoryFutureCommitmentExceptionRepository()),
+        new ListBookingsUseCase(
+          repoB,
+          new InMemoryFutureCommitmentExceptionRepository(),
+          new InMemoryServiceRepository(),
+        ),
         new GetBookingByIdUseCase(
           repoB,
           storageService,
@@ -376,7 +381,11 @@ describe('BookingController', () => {
           createTestBookableUntilGuard().guard,
         ),
         makeStaffUseCase(noPhonePort, repoC),
-        new ListBookingsUseCase(repoC, new InMemoryFutureCommitmentExceptionRepository()),
+        new ListBookingsUseCase(
+          repoC,
+          new InMemoryFutureCommitmentExceptionRepository(),
+          new InMemoryServiceRepository(),
+        ),
         new GetBookingByIdUseCase(
           repoC,
           storageService,
