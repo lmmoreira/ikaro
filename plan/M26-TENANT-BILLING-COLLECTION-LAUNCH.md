@@ -2727,6 +2727,7 @@ Any divergence is fixed in the **fake** (and the corrected sequences in `docs/TE
   - [ ] The identity address (street, number, complement, neighborhood, CEP, city, state) flows from S16's identity through the port, the fake and the contract `IDENTITY` fixture into `ensureCustomer`; a changed identity updates the existing customer; `PAYMENT_DELETED` normalises to `PaymentCancelled`, an opened dispute to the dispute-opened event (never `PaymentChargeback`)
   - [ ] Nightly workflow: least-privilege `permissions`, `persist-credentials: false`, SHA-pinned actions, de-duplicated failure issue, no PII / URL / key in the log (workflow lint clean)
   - [ ] The sandbox contract run creates a customer with an alphanumeric CNPJ (`12ABC34501DE35`) and a charge for it, and records the result as launch gate G17 in `docs/ASAAS_PROVIDER.md`; a refusal is a stuck condition for the BR charge path, not a silent skip
+  - [ ] **Idempotency-Key retention measured (carried from M26-S19b, TD64):** the sandbox run (or the provider's documentation, if the sandbox cannot show it) measures how long a repeated `POST /v3/payments` with the same `Idempotency-Key` still answers `409`, and records the window and an upper retry bound inside it as gate G15 in `docs/ASAAS_PROVIDER.md`; `td/TD64-AMBIGUOUS-CREATION-ON-CANCELLED-CHARGE.md` cannot be discovered without that number
 - Tenant isolation: none — the adapter carries no tenant data beyond the provider customer reference
 - E2E: none — live check above
 - [ ] Checkov clean (workflow lint)
