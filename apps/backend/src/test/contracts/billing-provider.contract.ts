@@ -249,6 +249,23 @@ function registerCoreCases(
     expect((await harness.provider.fetchChargeStatus(providerChargeId)).state).toBe('CANCELED');
   });
 
+  // Sandbox-live from M26-S37 (TD64): finding the invoice of a charge whose creation answer was lost.
+  it('finds a charge by its external reference, with its status, and finds none for an unknown one', async () => {
+    const harness = await create();
+    const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
+    const input = chargeInput(harness, providerCustomerId);
+    const created = await harness.provider.createCharge(input);
+
+    const found = await harness.provider.findChargeByReference(input.externalReference);
+
+    expect(found.map((charge) => charge.providerChargeId)).toEqual([created.providerChargeId]);
+    expect(found[0].state).toBe('PENDING');
+    expect(found[0].externalReference).toBe(input.externalReference);
+    await expect(harness.provider.findChargeByReference('contract-never-created')).resolves.toEqual(
+      [],
+    );
+  });
+
   it('refuses to cancel a paid charge with ChargeAlreadyPaidError', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);

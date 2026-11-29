@@ -53,6 +53,7 @@ export function createSelfHealHarness() {
     base.clock,
     repair,
     release,
+    base.resolveAmbiguous,
     checkHealth,
     evaluateFreeze,
   );

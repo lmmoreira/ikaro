@@ -52,8 +52,9 @@ export interface IChargeRepository {
   /**
    * Whether a charge this one replaced may still be payable at the provider: another charge of the
    * subscription, of the same `kind` and (for a `PERIOD` charge) the same `period_start`, that is
-   * `CANCELED` and either has `provider_cancel_pending` still set, or has **no provider id yet but a
-   * creation attempt started at or after `inFlightSince`** (its provider call may still be running;
+   * `CANCELED` and either has `provider_cancel_pending` still set, or has **no provider id yet, a
+   * creation still `PENDING` and a creation attempt started at or after `inFlightSince`** (a resolved
+   * or abandoned creation, TD64, no longer holds a replacement back) (its provider call may still be running;
    * once it returns, the creation step sets the flag itself and cancels it) (UC-136 main flow 3,
    * UC-134). A replacement must not be made payable while this is true, or the payer holds two
    * payable invoices for one period; the cancel retry clears the flag and the creation retry then
@@ -214,6 +215,20 @@ export interface IChargeRepository {
 
   /** Locally cancelled charges whose provider cancel is still to do, by `(due_date, id)`: `IDX_billing_charges_cancel_pending`. */
   listProviderCancelPendingForJob(limit: number, after?: DueChargeRef): Promise<DueChargeRef[]>;
+
+  /**
+   * TD64: cancelled charges whose provider creation was in flight when they were cancelled and never
+   * completed (`CANCELED`, creation still `PENDING`, no provider id) and whose last attempt is older
+   * than `attemptedBefore`: the provider may hold an invoice nothing knows about. Ordered by
+   * `(provider_creation_last_attempt_at, id)`, at most `limit`, after the `after` row:
+   * `IDX_billing_charges_ambiguous_creation`. A charge the resolver cannot settle yet stays
+   * selected, so the caller pages on from the last row.
+   */
+  listAmbiguousCreationForJob(
+    attemptedBefore: Date,
+    limit: number,
+    after?: AmbiguousCreationRef,
+  ): Promise<AmbiguousCreationRef[]>;
 }
 
 /** One charge as the operator's list shows it: facts only, no payment link or provider data. */
@@ -261,6 +276,11 @@ export interface PaidChargeRef extends ChargeRef {
 /** An open `RECOVERY` charge with the subscription that keys its selection order. */
 export interface RecoveryChargeRef extends ChargeRef {
   subscriptionId: string;
+}
+
+/** A cancelled charge whose provider creation may have reached the provider, with its place in the resolver's order. */
+export interface AmbiguousCreationRef extends ChargeRef {
+  lastAttemptAt: Date;
 }
 
 /** A charge the creation retry may attempt, with its place in the retry order. */

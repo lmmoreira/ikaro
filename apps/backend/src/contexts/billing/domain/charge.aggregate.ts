@@ -338,10 +338,49 @@ export class Charge extends AggregateRoot {
   }
 
   /**
+   * TD64: a charge cancelled while its creation call was in flight, whose answer was never stored,
+   * is found at the provider by its reference. Only the provider and its id are stored (there is no
+   * link to show for a cancelled charge); no event is raised and the status is untouched. Legal only
+   * on a `CANCELED` charge whose creation never completed; a repeat of the same id is a no-op.
+   */
+  markCreationResolved(provider: BillingProvider, providerChargeId: string): void {
+    if (providerChargeId.trim() === '') {
+      throw new ChargeInvariantError('A provider charge needs a non-empty id');
+    }
+    if (this._providerChargeId === providerChargeId && this._provider === provider) return;
+    this.assertAmbiguousCreation('be resolved at the provider');
+    this._provider = provider;
+    this._providerChargeId = providerChargeId;
+    this._providerCreationStatus = 'READY';
+  }
+
+  /**
+   * TD64: the provider holds nothing for a charge cancelled while its creation call was in flight,
+   * so there is nothing to cancel there. `provider_creation_status` becomes `FAILED`, which leaves
+   * every selector (they all read `PENDING`). Legal only on a `CANCELED` charge whose creation never
+   * completed; a repeat is a no-op.
+   */
+  markCreationAbandoned(): void {
+    if (this._providerCreationStatus === 'FAILED' && this._status === 'CANCELED') return;
+    this.assertAmbiguousCreation('abandon its provider creation');
+    this._providerCreationStatus = 'FAILED';
+  }
+
+  private assertAmbiguousCreation(action: string): void {
+    if (
+      this._status !== 'CANCELED' ||
+      this._providerCreationStatus !== 'PENDING' ||
+      this._providerChargeId !== null
+    ) {
+      throw this.illegal(action);
+    }
+  }
+
+  /**
    * A provider creation attempt failed. It records nothing on the charge: the charge stays
    * `PENDING` for the retry query, and the attempt was already counted by the repository's claim
    * (the only place that increments `provider_creation_attempts`, so one attempt is never counted
-   * twice). `provider_creation_status = FAILED` is unreachable in M26. Illegal once `READY`.
+   * twice). `provider_creation_status = FAILED` is reached only by `markCreationAbandoned` (TD64). Illegal once `READY`.
    */
   markCreationFailed(): void {
     if (this._providerCreationStatus === 'READY') throw this.illegal('fail its provider creation');

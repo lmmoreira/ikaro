@@ -4,6 +4,8 @@ import { ProviderChargeCreationService } from '../../contexts/billing/applicatio
 import { RecoveryChargePlanner } from '../../contexts/billing/application/services/recovery-charge-planner.service';
 import { SubscriptionSweepRules } from '../../contexts/billing/application/services/subscription-sweep-rules.service';
 import { ProviderChargeCancellationService } from '../../contexts/billing/application/services/provider-charge-cancellation.service';
+import { ResolveAmbiguousCreationsStep } from '../../contexts/billing/application/jobs/resolve-ambiguous-creations.helpers';
+import { AmbiguousCreationResolverService } from '../../contexts/billing/application/services/ambiguous-creation-resolver.service';
 import { SweepOneSubscriptionUseCase } from '../../contexts/billing/application/use-cases/sweep-one-subscription.use-case';
 import type { Charge } from '../../contexts/billing/domain/charge.aggregate';
 import { providerOfMerchantProfileKey } from '../../contexts/billing/domain/merchant-profile-key';
@@ -96,6 +98,15 @@ export function createSweepHarness() {
     txManager,
     clock,
   );
+  const ambiguousResolver = new AmbiguousCreationResolverService(
+    registry,
+    subscriptions,
+    charges,
+    cancellation,
+    txManager,
+    clock,
+  );
+  const resolveAmbiguous = new ResolveAmbiguousCreationsStep(charges, ambiguousResolver, clock);
   const rules = new SubscriptionSweepRules(charges, planner);
   const sweepOne = new SweepOneSubscriptionUseCase(
     subscriptions,
@@ -218,6 +229,8 @@ export function createSweepHarness() {
     creation,
     applyFact,
     cancellation,
+    ambiguousResolver,
+    resolveAmbiguous,
     sweepOne,
     sweep,
     seedTenant,

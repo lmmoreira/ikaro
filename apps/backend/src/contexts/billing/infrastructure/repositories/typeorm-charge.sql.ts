@@ -39,3 +39,17 @@ export function afterPendingCreation(after: {
     { afterAt: after.lastAttemptAt, afterId: after.id },
   ];
 }
+
+// The keyset of the ambiguous-creation resolver's order (`provider_creation_last_attempt_at`, then
+// id): the rows after the last one of the previous page. Every selected row has an attempt, so
+// there is no NULL branch.
+export function afterAmbiguousCreation(after: {
+  id: string;
+  lastAttemptAt: Date;
+}): [string, Record<string, unknown>] {
+  return [
+    `(c.providerCreationLastAttemptAt > :afterAt
+      OR (c.providerCreationLastAttemptAt = :afterAt AND c.id > :afterId))`,
+    { afterAt: after.lastAttemptAt, afterId: after.id },
+  ];
+}

@@ -1,12 +1,13 @@
 import { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import type {
+  AmbiguousCreationRef,
   ListChargesQuery,
   OverdueChargeRef,
   PendingCreationRef,
 } from '../../application/ports/charge-repository.port';
 import { PROVIDER_CREATION_LEASE_MINUTES } from '../../domain/billing-constants';
 import { ChargeEntity } from '../entities/charge.entity';
-import { afterPendingCreation } from './typeorm-charge.sql';
+import { afterAmbiguousCreation, afterPendingCreation } from './typeorm-charge.sql';
 
 // The cross-tenant job selectors of the charge repository (no tenant: ids only), each served by its
 // own standalone partial index on `billing.charges`. The builders are exported so the integration
@@ -82,4 +83,30 @@ export function buildOverdueCandidatesQuery(
     });
   }
   return query.orderBy('c.dueDate', 'ASC').addOrderBy('c.id', 'ASC').limit(limit);
+}
+
+/**
+ * TD64: the cancelled charges whose provider creation never completed and whose last attempt is
+ * older than `attemptedBefore`. Served by `IDX_billing_charges_ambiguous_creation (provider_creation_last_attempt_at, id)
+ * WHERE status = 'CANCELED' AND provider_creation_status = 'PENDING' AND provider_charge_id IS NULL`:
+ * the three predicates are literals so the planner can prove the partial index. A keyset page on
+ * `(last attempt, id)`, because a charge the resolver cannot settle yet stays selected.
+ */
+export function buildAmbiguousCreationQuery(
+  repo: Repository<ChargeEntity>,
+  attemptedBefore: Date,
+  limit: number,
+  after?: AmbiguousCreationRef,
+): SelectQueryBuilder<ChargeEntity> {
+  const query = refQuery(repo)
+    .addSelect('c.providerCreationLastAttemptAt', 'lastAttemptAt')
+    .where("c.status = 'CANCELED'")
+    .andWhere("c.providerCreationStatus = 'PENDING'")
+    .andWhere('c.providerChargeId IS NULL')
+    .andWhere('c.providerCreationLastAttemptAt < :attemptedBefore', { attemptedBefore });
+  if (after) query.andWhere(...afterAmbiguousCreation(after));
+  return query
+    .orderBy('c.providerCreationLastAttemptAt', 'ASC')
+    .addOrderBy('c.id', 'ASC')
+    .limit(limit);
 }

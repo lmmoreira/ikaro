@@ -29,7 +29,7 @@ describe('SelfHealJob (UC-140)', () => {
     return tenantId;
   };
 
-  it('runs the four steps and returns each result', async () => {
+  it('runs the five steps and returns each result', async () => {
     const tenantId = seedOldTenantWithoutSubscription();
     await h.subscriptions.save(new SubscriptionBuilder().build());
 
@@ -37,6 +37,7 @@ describe('SelfHealJob (UC-140)', () => {
 
     expect(result.repair).toMatchObject({ ok: true, value: { repaired: 1 } });
     expect(result.release).toEqual({ ok: true, value: { released: 0 } });
+    expect(result.ambiguous).toMatchObject({ ok: true, value: { scanned: 0, resolved: 0 } });
     expect(result.health).toMatchObject({ ok: true });
     expect(result.freeze).toMatchObject({ ok: true });
     expect(await h.subscriptions.findByTenantId(tenantId)).not.toBeNull();
@@ -51,6 +52,37 @@ describe('SelfHealJob (UC-140)', () => {
     await expect(run()).rejects.toThrow('db down');
 
     expect(await h.subscriptions.findByTenantId(tenantId)).not.toBeNull();
+    expect(health).toHaveBeenCalled();
+  });
+
+  it('a failing ambiguous-creation step does not stop the health or freeze steps, and the run rethrows it', async () => {
+    await h.subscriptions.save(new SubscriptionBuilder().build());
+    jest.spyOn(h.resolveAmbiguous, 'execute').mockRejectedValue(new Error('charges down'));
+    const health = jest.spyOn(h.checkHealth, 'execute');
+
+    await expect(run()).rejects.toThrow('charges down');
+
+    expect(health).toHaveBeenCalled();
+  });
+
+  it('a charge the ambiguous step could not resolve fails the step but not the others', async () => {
+    await h.subscriptions.save(new SubscriptionBuilder().build());
+    const failure = new Error('one charge threw');
+    jest.spyOn(h.resolveAmbiguous, 'execute').mockResolvedValue({
+      scanned: 1,
+      resolved: 0,
+      abandoned: 0,
+      waiting: 0,
+      left: 0,
+      skipped: 0,
+      failed: 1,
+      truncated: false,
+      failures: [failure],
+    });
+    const health = jest.spyOn(h.checkHealth, 'execute');
+
+    await expect(run()).rejects.toBe(failure);
+
     expect(health).toHaveBeenCalled();
   });
 

@@ -122,7 +122,10 @@ export class FakeBillingProvider implements BillingProviderPort {
 
   async fetchChargeStatus(providerChargeId: string): Promise<NormalizedChargeStatus> {
     this.consumeFailure();
-    const charge = this.chargeOrThrow(providerChargeId);
+    return this.statusOf(this.chargeOrThrow(providerChargeId));
+  }
+
+  private statusOf(charge: FakeCharge): NormalizedChargeStatus {
     return {
       providerChargeId: charge.id,
       state: charge.state,
@@ -133,6 +136,13 @@ export class FakeBillingProvider implements BillingProviderPort {
       disputeOpen: charge.disputeOpen,
       externalReference: charge.externalReference,
     };
+  }
+
+  async findChargeByReference(externalReference: string): Promise<NormalizedChargeStatus[]> {
+    this.consumeFailure();
+    return [...this.charges.values()]
+      .filter((charge) => charge.externalReference === externalReference)
+      .map((charge) => this.statusOf(charge));
   }
 
   async readAccountHealth(_merchantProfileKey: string): Promise<ProviderAccountHealth> {

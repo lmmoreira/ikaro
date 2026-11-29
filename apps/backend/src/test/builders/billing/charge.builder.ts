@@ -147,6 +147,12 @@ export class ChargeBuilder {
     return this;
   }
 
+  /** The creation outcome without a provider id: `FAILED` is the resolver's "the provider never saw it" (TD64). */
+  withProviderCreationStatus(providerCreationStatus: ChargeProviderCreationStatus): this {
+    this.providerCreationStatus = providerCreationStatus;
+    return this;
+  }
+
   withProviderCancelPending(providerCancelPending = true): this {
     this.providerCancelPending = providerCancelPending;
     return this;
