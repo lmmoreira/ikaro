@@ -75,6 +75,46 @@ describe('ProviderChargeReissueService (UC-136 main flow 3)', () => {
     ).toBe('PENDING');
   });
 
+  it('never makes the replacement payable while the old charge is still payable at the provider', async () => {
+    const subscription = active();
+    await h.seedTenant(subscription);
+    const old = await h.seedCharge(subscription, {
+      period: ['2026-04-01', '2026-04-30'],
+      dueDate: '2026-04-01',
+    });
+    const locked = (await h.charges.findById(subscription.tenantId, old.id))!;
+    locked.cancel();
+    locked.markProviderCancelPending();
+    await h.charges.save(locked);
+    const replacement = await h.seedCharge(subscription, {
+      period: ['2026-04-01', '2026-04-30'],
+      dueDate: '2026-04-01',
+      ready: false,
+    });
+    h.provider.failNextCall('UNAVAILABLE');
+
+    const first = await run(subscription.tenantId, [old.id], replacement.id);
+
+    expect(first).toEqual({ paid: false, creation: 'WAITING_FOR_CANCEL' });
+    expect((await h.charges.findById(subscription.tenantId, old.id))!.providerCancelPending).toBe(
+      true,
+    );
+    expect(
+      (await h.charges.findById(subscription.tenantId, replacement.id))!.providerCreationStatus,
+    ).toBe('PENDING');
+
+    // The cancel retry clears the flag; the creation retry then proceeds.
+    await h.cancellation.execute({
+      tenantId: subscription.tenantId,
+      chargeIds: [old.id],
+      correlationId: 'corr-retry',
+    });
+    await expect(run(subscription.tenantId, [], replacement.id)).resolves.toEqual({
+      paid: false,
+      creation: 'READY',
+    });
+  });
+
   it('only creates when there is nothing to cancel, and does nothing when there is neither', async () => {
     const subscription = active();
     await h.seedTenant(subscription);

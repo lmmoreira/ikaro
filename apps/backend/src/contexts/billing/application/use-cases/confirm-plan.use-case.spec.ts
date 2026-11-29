@@ -1,8 +1,10 @@
 import type { FeatureKey } from '@ikaro/validation';
 import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../../test/builders/billing';
 import { createPlanHarness } from '../../../../test/infrastructure/billing-plan-harness';
+import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   BillingAddressRequiredError,
+  BillingTenantNotFoundError,
   PlanAlreadyConfirmedError,
   PlanChangeNotAllowedError,
 } from '../../domain/errors/billing-domain.error';
@@ -58,6 +60,19 @@ describe('ConfirmPlanUseCase (UC-136 A13, UC-130)', () => {
     expect(open).toHaveLength(1);
     expect(open[0].kind).toBe('PERIOD');
     expect(open[0].periodStart?.value).toBe('2026-03-18');
+  });
+
+  it('confirms only the caller’s own tenant: another tenant’s id finds no subscription and touches nothing of the first', async () => {
+    const mine = trial(INSIDE_LEAD, '2026-03-18');
+    await h.seedTenant(mine);
+
+    await expect(
+      h.confirmPlan.execute({ tenantId: uuidv7(), correlationId: 'corr-other' }),
+    ).rejects.toBeInstanceOf(BillingTenantNotFoundError);
+
+    const stored = (await h.subscriptions.findByTenantId(mine.tenantId))!;
+    expect(stored.planConfirmedAt).toBeNull();
+    expect(await h.charges.findOpenByTenant(mine.tenantId)).toEqual([]);
   });
 
   it('refuses a second confirm, a non-trial and an incomplete billing identity', async () => {

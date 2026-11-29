@@ -1,6 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, MoreThanOrEqual, Not, QueryFailedError, Repository } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  IsNull,
+  MoreThanOrEqual,
+  Not,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { drainDomainEvents } from '../../../../shared/infrastructure/outbox/drain-domain-events';
 import { runInNewTransaction } from '../../../../shared/infrastructure/run-in-new-transaction';
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
@@ -97,6 +105,26 @@ export class TypeOrmChargeRepository extends ChargeJobSelectors implements IChar
       { tenantId, subscriptionId, kind: 'RECOVERY', status: In(OPEN_STATUSES) },
       false,
     );
+  }
+
+  async hasUnresolvedProviderCancel(
+    tenantId: string,
+    subscriptionId: string,
+    kind: 'PERIOD' | 'RECOVERY',
+    periodStart: string | null,
+    excludeChargeId: string,
+  ): Promise<boolean> {
+    return this.readManager().exists(ChargeEntity, {
+      where: {
+        tenantId,
+        subscriptionId,
+        kind,
+        status: 'CANCELED',
+        providerCancelPending: true,
+        id: Not(excludeChargeId),
+        ...(kind === 'PERIOD' ? { periodStart: periodStart ?? IsNull() } : {}),
+      },
+    });
   }
 
   // The earliest period start of the current trial that is not cancelled, so a re-issued charge

@@ -3,6 +3,11 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
+import {
+  addDaysUTC,
+  localDateStartUTC,
+  utcDateToLocalDate,
+} from '../../../../shared/utils/calendar-date';
 import { ErrorFilter } from '../../../../shared/filters/error.filter';
 import { TenantAccessGuard } from '../../../../shared/guards/tenant-access.guard';
 import {
@@ -19,6 +24,9 @@ import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const ZONE = 'America/Sao_Paulo';
+// The paid period of every seeded tenant ends ten days from now: the next period starts the day after.
+const PERIOD_END = new Date(Date.now() + 10 * DAY_MS);
 type Item = { featureKey: string; tier: string };
 const standard = (featureKey: string): Item => ({ featureKey, tier: 'STANDARD' });
 
@@ -71,7 +79,7 @@ describe('BillingController plan save and confirm (integration, UC-136)', () => 
         .withCreatedAt(new Date(Date.now() - 30 * DAY_MS))
         .build(),
     );
-    const periodEnd = new Date(Date.now() + 10 * DAY_MS);
+    const periodEnd = PERIOD_END;
     const subscription = configure(
       new SubscriptionEntityBuilder()
         .withTenantId(tenantId)
@@ -133,9 +141,12 @@ describe('BillingController plan save and confirm (integration, UC-136)', () => 
       openCharge: null,
       planConfirmedAt: null,
     });
-    expect(typeof body.effectiveFrom).toBe('string');
+    // The change starts the local day after the paid period ends (ten days from now), never now.
+    const effective = addDaysUTC(utcDateToLocalDate(PERIOD_END, ZONE), 1);
+    expect(body.effectiveFrom).toBe(effective);
     const booking = (await itemsOf(tenantId)).find((item) => item.featureKey === 'BOOKING')!;
-    expect(booking.endsAt).not.toBeNull();
+    expect(booking.endsAt?.getTime()).toBe(localDateStartUTC(effective, ZONE).getTime());
+    expect(booking.endsAt!.getTime()).toBeGreaterThan(Date.now());
     const hotsite = (await itemsOf(tenantId)).find((item) => item.featureKey === 'HOTSITE')!;
     expect(hotsite.endsAt).toBeNull();
   });

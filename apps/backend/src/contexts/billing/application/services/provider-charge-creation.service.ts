@@ -45,7 +45,8 @@ export interface CreateProviderChargeCommand {
  * `CANCELED` created it at the provider and then cancelled it there, because the charge was
  * cancelled (or its tenant exempted) while the call was in flight. `PROVIDER_FAILED` leaves it
  * `PENDING` for the retry query. `NOT_FOUND`, `NOT_PENDING`, `EXEMPT`, `TENANT_INACTIVE`, `HELD`,
- * `PROVIDER_UNSUPPORTED` and `NOT_CLAIMED` make no provider call at all. None of them throws: a
+ * `PROVIDER_UNSUPPORTED`, `WAITING_FOR_CANCEL` (the charge it replaced is still payable at the
+ * provider) and `NOT_CLAIMED` make no provider call at all. None of them throws: a
  * provider failure is part of the design, not an error of the run.
  */
 export type ProviderChargeCreationResult =
@@ -57,6 +58,7 @@ export type ProviderChargeCreationResult =
   | 'TENANT_INACTIVE'
   | 'HELD'
   | 'PROVIDER_UNSUPPORTED'
+  | 'WAITING_FOR_CANCEL'
   | 'NOT_CLAIMED'
   | 'PROVIDER_FAILED';
 
@@ -105,10 +107,28 @@ export class ProviderChargeCreationService {
       return 'HELD';
     }
 
+    // A replacement never becomes payable while the charge it replaced still is: the payer would
+    // hold two payable invoices for one period. Like a hold, this is a wait, not a failure: no
+    // claim and no attempt counted, and the creation retry tries again once the cancel retry has
+    // cleared the predecessor's flag (UC-136 main flow 3).
+    if (await this.predecessorStillPayable(charge)) {
+      this.logger.log('billing_charge_creation_waiting_for_cancel', { tenantId, chargeId });
+      return 'WAITING_FOR_CANCEL';
+    }
     if (!(await this.charges.claimForProviderCreation(tenantId, chargeId, this.clock.now()))) {
       return 'NOT_CLAIMED';
     }
     return this.createClaimed(command, adapter, charge, account, subscription);
+  }
+
+  private predecessorStillPayable(charge: Charge): Promise<boolean> {
+    return this.charges.hasUnresolvedProviderCancel(
+      charge.tenantId,
+      charge.subscriptionId,
+      charge.kind,
+      charge.periodStart?.value ?? null,
+      charge.id,
+    );
   }
 
   // The lease is ours: the provider calls, then the READY write. A provider failure leaves the charge
