@@ -422,6 +422,116 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
     expect(openRecovery).toHaveLength(1);
   });
 
+  it('a process that dies right after the commit leaves a recoverable state: the old invoice flagged, the replacement PENDING, and the retries finish the job in order', async () => {
+    const tenant = await seedActive(false);
+    const old = await world.seedCharge(tenant, {
+      period: [effective, addDaysUTC(effective, 29)],
+      dueDate: effective,
+    });
+    // The provider half never starts: the process is gone after the commit.
+    const dying = new ProviderChargeReissueService(world.cancellation, world.creation);
+    jest.spyOn(dying, 'execute').mockRejectedValueOnce(new Error('process died after commit'));
+    const savePlanThatDies = new SavePlanUseCase(
+      world.subscriptions,
+      world.accounts,
+      world.charges,
+      world.prices,
+      booking,
+      lock,
+      world.txManager,
+      world.clock,
+      new PlanChangeChargePlanner(
+        world.charges,
+        world.prices,
+        new RecoveryChargePlanner(world.charges, world.prices),
+      ),
+      dying,
+      issuer,
+    );
+
+    await expect(
+      savePlanThatDies.execute({
+        tenantId: tenant.tenantId,
+        items: [HOTSITE, BOOKING],
+        actorId: 'manager-1',
+        correlationId: 'corr-dies',
+      }),
+    ).rejects.toThrow('process died after commit');
+
+    const rows = await world.chargeRows(tenant.tenantId);
+    const replacement = rows.find((row) => row.id !== old.id)!;
+    expect(rows.find((row) => row.id === old.id)).toMatchObject({
+      status: 'CANCELED',
+      providerCancelPending: true,
+    });
+    expect(replacement).toMatchObject({ status: 'PENDING', providerCreationStatus: 'PENDING' });
+    // The creation retry first finds the old invoice still payable and waits...
+    await expect(
+      world.creation.execute({
+        tenantId: tenant.tenantId,
+        chargeId: replacement.id,
+        correlationId: 'corr-retry-1',
+      }),
+    ).resolves.toBe('WAITING_FOR_CANCEL');
+    // ...the cancel retry cancels it at the provider and clears the flag...
+    await world.cancellation.execute({
+      tenantId: tenant.tenantId,
+      chargeIds: [old.id],
+      correlationId: 'corr-cancel-retry',
+    });
+    // ...and then the replacement becomes payable: the period is never without a payable invoice.
+    await expect(
+      world.creation.execute({
+        tenantId: tenant.tenantId,
+        chargeId: replacement.id,
+        correlationId: 'corr-retry-2',
+      }),
+    ).resolves.toBe('READY');
+  });
+
+  it('B-R1: a save racing the status sweep on a payment-suspending subscription leaves one open recovery charge, priced from whichever plan won', async () => {
+    const tenant = await world.seedSubscription({
+      configure: (b) =>
+        b.withStatus('PAST_DUE').withPastDueSince(world.daysAgo(15)).withTrialEndsAt(null),
+    });
+    await world.ds
+      .getRepository(SubscriptionItemEntity)
+      .insert(
+        new SubscriptionItemEntityBuilder()
+          .withTenantId(tenant.tenantId)
+          .withSubscriptionId(tenant.subscriptionId)
+          .withFeatureKey('BOOKING')
+          .withStartsAt(world.daysAgo(30))
+          .build(),
+      );
+    await world.seedCharge(tenant, {
+      dueDate: addDaysUTC(todayInTimezone(ZONE, new Date()), -20),
+      status: 'OVERDUE',
+    });
+
+    const [swept, saved] = await Promise.allSettled([
+      world.sweepOne.execute({
+        tenantId: tenant.tenantId,
+        correlationId: 'corr-sweep',
+        frozenProfileKeys: new Set(),
+      }),
+      save(tenant, [HOTSITE]),
+    ]);
+
+    expect(swept.status).toBe('fulfilled');
+    const open = (await world.charges.findOpenByTenant(tenant.tenantId)).filter(
+      (charge) => charge.kind === 'RECOVERY',
+    );
+    expect(open).toHaveLength(1);
+    // Save first: refused while PAST_DUE, the sweep prices HOTSITE and BOOKING. Sweep first: the
+    // save replaces the recovery charge with HOTSITE alone.
+    if (saved.status === 'fulfilled') {
+      expect(open[0].lines.map((line) => line.featureKey)).toEqual(['HOTSITE']);
+    } else {
+      expect(saved.reason).toBeInstanceOf(PlanChangeNotAllowedError);
+    }
+  });
+
   it('never makes the replacement payable while the old invoice is still payable at the provider; the creation proceeds once the cancel is retried', async () => {
     const tenant = await seedActive(false);
     const old = await world.seedCharge(tenant, {
