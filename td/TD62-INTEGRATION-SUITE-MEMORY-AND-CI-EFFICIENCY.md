@@ -295,7 +295,12 @@ Run `backend-integration` as a matrix of `--shard=i/N` jobs, each on its own run
 **Pattern:** Plain composition: a budget check over the report Story 0 produces; no named design pattern applies.
 
 **Description:**
-Replace "bump the ceiling" with a visible budget. Each shard's job summary shows its peak heap against the ceiling and its duration, warns when the heap passes a stated share of the ceiling (the share and the slow-suite threshold come from Story 1's post-merge numbers: a 3,736 MB peak and +20 MB per suite on the single job, written in the doc; the warning share is also the trigger that reopens Story 2, so the doc says so), and lists suites over the slow threshold (`slowTestThreshold` plus the report). The warning is not a failing check (a red PR for a slow file would block unrelated work) but it is posted in the job summary where a reviewer sees it, and the heap-limit section of `docs/ENGINEERING_RULES_TESTING.md` is rewritten so the next agent's first step is the report and sharding (reopen Story 2; raise `N` once it exists) or a trimmed helper, with a ceiling bump as the last resort and the evidence it needs. `docs/DEFINITION_OF_DONE.md` and `/story-discovery`'s "a story that adds integration suites" line point to the same budget, and the `/pre-pr` and `/story-discovery` guidance about "the last green run's heap" is replaced by "read the job summary".
+Replace "bump the ceiling" with a visible budget over the report Story 0 produces. Decided in discovery (2026-11-29):
+- **Shape.** A 2-to-3-line "Budget" block at the top of the existing job summary (peak heap against the ceiling, the share used, the job's suite time). Suites over the slow threshold are flagged inside the existing "slowest suites" table; there is no second table.
+- **Ceiling source.** `scripts/integration-heap-reporter.cjs` records V8's real `heap_size_limit` (`v8.getHeapStatistics()`, in the same process as the single Jest worker) as a `limitMB` field, so the report never parses `package.json` and no number is duplicated. V8's limit sits slightly above the `--max-old-space-size` value; the report displays it rounded and the implementation checks the offset empirically. An artifact from before this story has no `limitMB` and degrades to a "ceiling unknown" line.
+- **Thresholds.** Warn when the peak passes **60% of the ceiling** (about 4,900 MB of 8,192 MB, roughly 59 more suites of runway at +20 MB per suite, from Story 1's 3,736 MB peak). This is also the trigger that reopens Story 2, and the doc says so. The slow-suite threshold is one **5 s** constant in `integration-report.cjs` only (3 of 171 suites today); `jest.config.ts` gets no `slowTestThreshold`, so the number lives once.
+- **Visibility.** The summary plus a `::warning::` annotation, so the PR's Checks tab shows it without opening the job summary. It is never a failing check: an over-budget run exits 0 (a red PR for a slow file would block unrelated work).
+- **Docs.** The heap-limit section of `docs/ENGINEERING_RULES_TESTING.md` is rewritten so the next agent's first step is the budget, then a trimmed helper or sharding (reopen Story 2), with a ceiling bump as the last resort and the evidence it needs. `docs/DEFINITION_OF_DONE.md` gets a row in its "which checks a story's diff triggers" table. The "last green run's heap" line in `implement-story.md:61` becomes "read the job summary", and the stale "about 10 minutes (about 600 s for 102 suites)" in `pre-pr.md:224` is corrected to the post-Story-1 figures.
 
 **Backend use case steps:** none.
 **Backend HTTP surface:** none.
@@ -303,11 +308,11 @@ Replace "bump the ceiling" with a visible budget. Each shard's job summary shows
 **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- `.github/workflows/pr-tests.yml` (modify: the budget lines in the job summary)
-- `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (modify: the budget and threshold output)
-- `apps/backend/jest.config.ts` (modify: `slowTestThreshold`)
-- `docs/ENGINEERING_RULES_TESTING.md`, `docs/DEFINITION_OF_DONE.md`, `docs/CI_TRAPS.md` (modify)
-- `.claude/commands/story-discovery.md`, `.claude/commands/pre-pr.md` (modify: the line that sends an agent to the last green run) and the regenerated Codex mirrors from `bash scripts/codex-skill.sh`
+- `scripts/integration-heap-reporter.cjs` (modify: record `limitMB`)
+- `scripts/integration-report.cjs`, `scripts/integration-report.spec.cjs` (modify: the budget block, slow flag, `::warning::`; the spec already covers the heap reporter)
+- `docs/ENGINEERING_RULES_TESTING.md`, `docs/DEFINITION_OF_DONE.md` (modify); `docs/CI_TRAPS.md` only if a trap entry is needed
+- `.claude/commands/implement-story.md` (modify: line 61), `.claude/commands/pre-pr.md` (modify: line 224) and the regenerated `.agents` mirrors from `bash scripts/codex-skill.sh`
+- Not touched: `.github/workflows/pr-tests.yml` (the report already appends to `GITHUB_STEP_SUMMARY`), `apps/backend/jest.config.ts`, `story-discovery.md` (none carries the text)
 
 **Acceptance criteria — product:**
 - [ ] A contributor who adds integration suites sees, in the PR's job summary, how close the job (or each shard, once Story 2 exists) is to its heap budget and which suites are slow, before it becomes a failing job.
@@ -315,7 +320,7 @@ Replace "bump the ceiling" with a visible budget. Each shard's job summary shows
 **Acceptance criteria — technical:**
 - [ ] **No test coverage lost:** no spec changes; the suite and test totals (171 suites, 2,362 tests at Story 1's merge, plus any since) are unchanged on the story's own CI run.
 - Unit:
-  - [ ] `integration-report.spec.cjs`: a heap over the budget share warns, one under it does not, a suite over the slow threshold is listed, and a report with no heap data degrades to a message instead of failing
+  - [ ] `integration-report.spec.cjs`: a heap over 60% of the ceiling warns (summary line and `::warning::`), one under it does not; a suite over 5 s is flagged in the slowest table; an over-budget run still exits 0; a report with no heap data or no `limitMB` degrades to a message instead of failing; the heap reporter records `limitMB`
 - Integration: none
 - E2E: none
 - [ ] `architecture-check`, `actionlint` and `zizmor` clean; the Codex mirrors regenerated in the same commit
