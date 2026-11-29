@@ -37,6 +37,7 @@ An index, not a second copy of the rules: list the story's changed files (`git d
 | a lock (`ITenantLockPort`, `*ForUpdate`, `lock*`) or a path that takes one | `docs/LOCK_CATALOG.md` § 3 (entry), § 4 (sequence) and § 3.1 (test), plus a concurrent integration test | the lock-catalog item above (and CI's `lock-catalog-coverage`) |
 | a migration file | `docs/DATABASE_SCHEMA.md` table, `integration-global-setup.ts` registration, `PERSISTENCE_BYPASS_IGNORES` | the three migration items above |
 | a new top-level `docs/*.md` | the `> **When to load:**` and `> **Tags:**` header lines, tags from the vocabulary in `packages/architecture-check/architecture-policy.json` | CI's `doc-orientation` (`docs/GITHUB_WORKFLOWS_GUIDELINES.md` detector table) |
+| a new `*.integration.spec.ts` | the last green `Backend Integration Tests` run's **Budget** line (peak heap against its ceiling) has headroom; a warning means trim a helper or reopen TD62 Story 2 before any ceiling bump | `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit |
 | UI under `apps/web/**` | journey GAP status flipped, sibling-file parity, journey-vs-code (`/docs-audit` Step 2c) | "Journey GAP-status drift" and "Sibling-file structural parity" below |
 
 ---

@@ -3,8 +3,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const v8 = require('node:v8');
 
 const {
+  SLOW_SUITE_MS,
+  budgetAnnotations,
   buildSummary,
   combineSummaries,
   main,
@@ -309,6 +312,7 @@ test('the heap reporter writes one line per suite and truncates on a new run', (
     path: '/repo/apps/backend/src/a.integration.spec.ts',
     durationMs: 3200,
     heapMB: 300,
+    limitMB: Math.round(v8.getHeapStatistics().heap_size_limit / (1024 * 1024)),
     status: 'passed',
     passed: 3,
     failed: 0,
@@ -319,4 +323,88 @@ test('the heap reporter writes one line per suite and truncates on a new run', (
 
   reporter.onRunStart();
   assert.equal(fs.readFileSync(file, 'utf8'), '');
+});
+
+const withLimit = (limitMB) => (heapMB, name) => entry(name, 1000, heapMB, { limitMB });
+
+test('a peak over 60% of the ceiling warns in the summary and as an annotation, one under does not', () => {
+  const over = buildSummary({
+    heapEntries: [withLimit(1000)(100, 'a'), withLimit(1000)(600, 'b')],
+  });
+  const overText = renderSummary(over);
+  assert.match(overText, /Budget: peak 600 MB of 1000 MB \(60%\), warns at 60%\. OVER BUDGET/);
+  assert.equal(budgetAnnotations(over).length, 1);
+  assert.match(
+    budgetAnnotations(over)[0],
+    /^::warning title=Integration suite heap budget::peak 600 MB/,
+  );
+
+  const under = buildSummary({
+    heapEntries: [withLimit(1000)(100, 'a'), withLimit(1000)(599, 'b')],
+  });
+  assert.doesNotMatch(renderSummary(under), /OVER BUDGET/);
+  assert.match(renderSummary(under), /Budget: peak 599 MB of 1000 MB \(60%\)/);
+  assert.deepEqual(budgetAnnotations(under), []);
+});
+
+test('the budget is judged per invocation against its own ceiling', () => {
+  const merged = combineSummaries([
+    { name: 'gcs', summary: buildSummary({ heapEntries: [withLimit(1000)(700, 'g')] }) },
+    { name: 'main', summary: buildSummary({ heapEntries: [withLimit(8000)(700, 'm')] }) },
+  ]);
+  const text = renderSummary(merged);
+  assert.match(text, /\[gcs\] Budget: peak 700 MB of 1000 MB \(70%\).*OVER BUDGET/);
+  assert.match(text, /\[main\] Budget: peak 700 MB of 8000 MB \(9%\), warns at 60%\.$/m);
+  assert.equal(budgetAnnotations(merged).length, 1);
+  assert.match(budgetAnnotations(merged)[0], /\(gcs\)/);
+});
+
+test('a heap file from before the ceiling was recorded, or with no heap at all, degrades to a message', () => {
+  const noLimit = renderSummary(buildSummary({ heapEntries: [entry('a', 1000, 500)] }));
+  assert.match(noLimit, /Budget: peak 500 MB, ceiling unknown/);
+  assert.deepEqual(budgetAnnotations(buildSummary({ heapEntries: [entry('a', 1000, 500)] })), []);
+
+  const noHeap = renderSummary(buildSummary({ heapEntries: [entry('a', 1000, null)] }));
+  assert.match(noHeap, /Budget: no heap figures to compare/);
+});
+
+test('a suite over the slow threshold is flagged in the slowest table and counted, one at it is not', () => {
+  const summary = buildSummary({
+    heapEntries: [
+      entry('slow', SLOW_SUITE_MS + 1, 100),
+      entry('edge', SLOW_SUITE_MS, 100),
+      entry('fast', 100, 100),
+    ],
+  });
+  const text = renderSummary(summary, { markdown: true });
+  assert.match(text, /Slow suites \(over 5 s\): 1 of 3\./);
+  assert.match(text, /slow\.integration\.spec\.ts` \| 5\.0 s \(slow\) \|/);
+  assert.doesNotMatch(text, /edge\.integration\.spec\.ts` \| 5\.0 s \(slow\)/);
+});
+
+test('an over-budget run is a warning only: main prints the annotation in CI and returns normally', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-budget-'));
+  fs.writeFileSync(path.join(dir, 'heap-main.ndjson'), ndjson([withLimit(1000)(900, 'a')]));
+  const ci = [];
+  const summary = main(['--dir', dir], { GITHUB_ACTIONS: 'true' }, (text) => ci.push(text));
+  assert.ok(ci.some((line) => line.startsWith('::warning ')));
+  assert.equal(summary.heapByRun[0].heap.peak.heapMB, 900);
+
+  const local = [];
+  main(['--dir', dir], {}, (text) => local.push(text));
+  assert.ok(!local.some((line) => line.startsWith('::warning ')));
+});
+
+test('the CLI exits 0 on an over-budget run', () => {
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'integration-budget-cli-'));
+  fs.writeFileSync(path.join(dir, 'heap-main.ndjson'), ndjson([withLimit(1000)(990, 'a')]));
+  const result = spawnSync(
+    process.execPath,
+    [path.join(__dirname, 'integration-report.cjs'), '--dir', dir],
+    { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: '' } },
+  );
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /OVER BUDGET/);
+  assert.match(result.stdout, /^::warning /m);
 });
