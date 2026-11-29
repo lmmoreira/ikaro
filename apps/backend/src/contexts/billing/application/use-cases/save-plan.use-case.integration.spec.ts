@@ -529,6 +529,7 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       expect(open[0].lines.map((line) => line.featureKey)).toEqual(['HOTSITE']);
     } else {
       expect(saved.reason).toBeInstanceOf(PlanChangeNotAllowedError);
+      expect(open[0].lines.map((line) => line.featureKey).sort()).toEqual(['BOOKING', 'HOTSITE']);
     }
   });
 
