@@ -2,6 +2,7 @@
 
 > **When to load:** questioning or revisiting a technology choice (TypeORM, NestJS, Next.js, Pub/Sub, Cloud Run, PostgreSQL, Secret Manager, Terraform, the email provider, the payment providers) and why it was made, with its scaling path; current infrastructure facts are in `docs/DEPLOYMENT_STRATEGY.md` and `docs/INFRASTRUCTURE_TOOLING_MAP.md`.
 > **Tags:** agent-process
+
 **Date:** 2026-05-12 (originally written; later edits are dated where they occur)  
 **Status:** Decision record. The stack below is implemented, except §10 Payment Providers, which is planned (Billing milestone; the port, the fake and the contract suite are built, M25-S14); the checklist and next-steps sections near the end are the original pre-development plan, kept as history.  
 **Audience:** Development team, stakeholders, AI agents  
@@ -10,6 +11,8 @@
 ---
 
 > **Historical illustrations:** the Kafka, Vault, Kubernetes, AWS/Azure-provider and multi-cloud material in this document records Phase-2 options weighed at inception. The committed target is GCP only (`.copilot/context.md` §1) and none of them is planned; the sections that describe them are kept for the reasoning, not as a roadmap.
+
+> **Code blocks in §1-§4 are sketches, not the repository's patterns:** they predate the repository's current conventions and can differ from them (for example injecting concrete classes instead of ports). Follow `.copilot/context.md` §7 and `docs/AGENT_PATTERNS.md` for how code is actually written (repository ports, one use case per handler, a consumer name on every `subscribe()`).
 
 ## Executive Summary
 
@@ -438,7 +441,7 @@ Per `docs/OBSERVABILITY_STRATEGY.md`, Next.js optimizations help:
 
 ```
 - Largest Contentful Paint (LCP): < 2.5s (automatic with next/image)
-- First Input Delay (FID): < 100ms (React 19 concurrent rendering)
+- Interaction to Next Paint (INP): < 200ms (React 19 concurrent rendering; INP replaced First Input Delay as a Core Web Vital)
 - Cumulative Layout Shift (CLS): < 0.1 (next/image prevents layout shift)
 ```
 
@@ -513,7 +516,7 @@ export class PubSubPublisher implements EventPublisher {
 }
 
 // NestJS subscriber — uses IEventBus port, NOT @OnEvent() (which is in-memory only)
-// The PubSubEventBus adapter calls this handler when a message arrives on the subscription.
+// The Pub/Sub event-bus adapter (`GcpPubSubEventBusAdapter`) calls this handler when a message arrives on the subscription.
 @Injectable()
 export class BookingCompletedHandler implements IEventHandler<BookingCompletedEvent> {
   constructor(private eventBus: IEventBus) {}
@@ -672,17 +675,17 @@ All automatic. Zero configuration needed.
 ```
 Day 1 (1M requests/month):
 ├─ Compute: 0.45 * 1M * $0.00001 = $4.50
-├─ Request charges: 1M * $0.40 = $0.40
+├─ Request charges: 1M requests = 1 * $0.40 per 1M = $0.40
 └─ Total: ~$5/month
 
 Month 12 (100M requests/month):
-├─ Compute: 500 * 1M * $0.00001 = $50
-├─ Request charges: 100M * $0.40 = $4.00
-└─ Total: ~$54/month
+├─ Compute: ~$50 (estimate)
+├─ Request charges: 100M requests = 100 * $0.40 per 1M = $40.00
+└─ Total: ~$90/month
 
 Year 2 (1B requests/month):
-├─ Compute: 5000 * 1M * $0.00001 = $500
-├─ Request charges: 1B * $0.40 = $400
+├─ Compute: ~$500 (estimate)
+├─ Request charges: 1B requests = 1,000 * $0.40 per 1M = $400
 └─ Total: ~$900/month
 ```
 
@@ -1334,7 +1337,7 @@ Additions:
 ├─ Cloud SQL High Availability (one-click)
 ├─ Load balancing (config)
 └─ API caching layer (optional)
-Cost: $800/month → $2k/month
+Cost: ~$730/month at Month 24 (see § COST SUMMARY), growing toward ~$2k/month
 Code Changes: Zero
 ```
 
@@ -1424,7 +1427,7 @@ This tech stack decision is **not immutable**:
 Before development begins, confirm:
 
 - [ ] **All stakeholders reviewed** this document
-- [ ] **Cost projections approved** ($50/month MVP)
+- [ ] **Cost projections approved** (about $43/month at launch, per § COST SUMMARY)
 - [ ] **Scalability path understood** (no refactoring needed)
 - [ ] **Team comfortable with** TypeORM, NestJS, Next.js
 - [ ] **Local dev environment** tested (docker-compose)

@@ -123,6 +123,9 @@ For even better performance with large datasets (Phase 2), consider cursor-based
 ### 5. **Stored objects in responses and requests (images, documents)**
 A response field that refers to a stored public object is a **full public URL, resolved by the backend** through `IStorageService.getPublicUrl` at the response boundary; a request field that refers to one takes the **storage path** (`tenants/<tenantId>/…`, or a `tmp/…` staging path for a fresh upload). The web renders the URL it receives as given and never composes a public storage URL for saved data — so a change of public host (the planned `img.ikaro.online` domain) needs no web **code** change. The web's image-origin configuration must still match the new host: `NEXT_PUBLIC_HOTSITE_IMAGE_BASE_URL` (an origin only) feeds `next.config.ts` `remotePatterns` and the CSP `img-src`, and a stale origin blocks the images the backend now points to. Where a form edits a saved object, the web recovers the path on write from the URL it holds (`extractRawStoragePath`, the function the hotsite editor's `stripResolvedImageUrls` uses); a `tmp/` path passes through unchanged. Each resource section below names the fields that follow this rule: the hotsite manifest and admin content (all image fields) and a service's public profile (`coverImageUrl`, `galleryImageUrls` — TD56-S07). The booking photos in the private bucket are the other model: a fresh read-signed URL at display time (see "Media Upload"). Rule for backend code: `docs/ENGINEERING_RULES_BACKEND.md` § Resolve stored object paths at the response boundary.
 
+### 6. **Health probes**
+Probe routes carry no JWT and no tenant header, and are never throttled: BFF `GET /v1/health/live` (`200 { status: "ok" }`, process up) and `GET /v1/health/ready` (`200 { status: "ok" }` only when the backend's own `/health/ready` answers within 2 s, otherwise `503` Problem Details with code `BFF_UPSTREAM_UNAVAILABLE`); backend `GET /health/live` and `GET /health/ready` (readiness pings the database). The web service has its own `GET /api/health/live` and `GET /api/health/ready` (`{ status: "ok" | "error" }`, `503` when the BFF is not ready). Who calls them and how, uptime checks and Cloud Run probes: `docs/OBSERVABILITY_STRATEGY.md` and `docs/DEPLOYMENT_STRATEGY.md`.
+
 ---
 
 ## 1. Authentication & Multi-Tenancy
@@ -1122,8 +1125,8 @@ Auth: JWT + `MANAGER` only on every endpoint — a deliberate, self-consistent r
   ```json
   {
     "type":            "STAFF",           // "STAFF" | "ROOM" | "EQUIPMENT" — never "LOCATION" (backfilled only)
-    "refId":           "uuid",            // required iff type = "STAFF" — an existing Staff id
-    "name":            "Camila Duarte",   // required for ROOM/EQUIPMENT; denormalized display name for STAFF too
+    "refId":           "uuid",            // required iff type = "STAFF" (an existing Staff id); enforced in the domain (`BOOKING_RESOURCE_TYPE_REF_ID_MISMATCH`), the request schema only marks it optional
+    "name":            "Camila Duarte",   // required for every type (1-255 chars); for STAFF it is the denormalized display name
     "workingHours":    { "monday": { "open": "09:00", "close": "18:00" }, "...": "..." }, // optional — omit to inherit tenant hours
     "turnoverMinutes": 15,                // optional, default 0
     "maxCapacity":     null               // optional, ROOM/EQUIPMENT/LOCATION only

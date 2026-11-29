@@ -1884,7 +1884,7 @@ Charge {
   method:          'CARD' | 'PIX' | 'BOLETO' | null
   paidAt, provider, providerChargeId, paymentUrl, paymentUrlExpiresAt, receiptUrl   -- provider is NULL until provider creation succeeds: `markCreationReady` takes the provider along with the id and link
   paymentReturnSeenAt: DateTime | null
-  refundedAmountMinor: bigint
+  refunded:        MinorAmount                         -- column `refunded_amount_minor`
   providerCreationStatus: 'PENDING' | 'READY' | 'FAILED'   -- `FAILED` exists in the column's CHECK but is unreachable in M26: `markCreationFailed` records nothing, a failed attempt stays `PENDING`
   providerCancelPending: Boolean   -- set before the post-commit provider cancel of a locally cancelled charge, cleared on confirmation; reconcile retries it
   providerCreationAttempts / providerCreationLastAttemptAt   -- the creation lease: written only by the repository's claim, never by `save()`

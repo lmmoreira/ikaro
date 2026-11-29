@@ -3159,6 +3159,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ### **UC-133: Manager Cancels the Subscription**
 
+> **Planned, not built:** no `/v1/billing/cancel` route exists in the BFF or the backend yet (see the index row).
+
 - **Actor:** Staff (`MANAGER`) — any manager; the billing email is notified
 - **Preconditions:** `ACTIVE`, `PAST_DUE` or `TRIALING`.
 - **Trigger:** The manager clicks "Cancelar assinatura" and confirms on the cancel page.
@@ -3175,6 +3177,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ---
 
 ### **UC-134: Manager Reactivates a Cancelled or Suspended Subscription**
+
+> **Planned, not built:** no `/v1/billing/reactivate` route exists in the BFF or the backend yet (see the index row).
 
 - **Actor:** Staff (`MANAGER`)
 - **Preconditions:** Cancelling, or `SUSPENDED` (either payment-based reason or `CANCELED`), before the purge. An `OPERATOR` suspension is lifted only by the operator (UC-111).
@@ -3209,6 +3213,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ---
 
 ### **UC-136: Manager Changes the Plan (Self-Service)**
+
+> **Partly built:** the plan reads and preview (`GET /v1/billing/plan`, `POST /v1/billing/plan/preview`, M26-S17) and the plan save and trial confirm (`PUT /v1/billing/plan`, `POST /v1/billing/plan/confirm`, M26-S19b) are live; the Plano tab UI is planned (M26-S30). See the index row.
 
 - **Actor:** Staff (`MANAGER`)
 - **Preconditions:** Subscription not `PAST_DUE`, not `exempt`, not cancelling, and not suspended by the operator (`OPERATOR`). A subscription `SUSPENDED` for `NON_PAYMENT`, `PAYMENT_REVERSED` or `CANCELED` **can choose its plan before paying** (A14).

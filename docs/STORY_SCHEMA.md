@@ -65,9 +65,11 @@ Full inline prose: mechanism, context, chosen approach. A reader must not need t
 **New migration / i18n keys / env vars / feature flags:** <explicit list, or "none">
 ```
 
+A story may add a further labelled paragraph where its scope needs one; real stories carry `**Transaction and network I/O placement:**` (where a network call sits relative to `txManager.run()`) and `**Notes for other owners:**` (canonical-doc edits another story or milestone owns). Decisions locked at `/story-discovery` are written into the story's Description as `**Decided at <story ID> discovery (<date>).** …`, so the next reader sees what was decided and when.
+
 `Backend HTTP surface` is always its own line when a backend story is involved — never left implied by the use-case steps or the BFF spec alone (the gap that hit two consecutive M19 stories, per `discovery-to-milestone.md` Step 4).
 
-### Files to create/modify (every story, no exceptions)
+### Files to create/modify (every story drafted to this schema; a hand-written TD from before it may have none, and `/run-batch` Step 0 and Step 1 handle those)
 
 - Real paths only. For a "modify" entry, **verify the path actually exists** (Explore agent) — never state one from memory.
 - New files follow the domain-slice conventions in `CLAUDE.md` §11 / `docs/REPOSITORY_STRUCTURE.md` exactly — check a real sibling file in the same directory for the exact naming pattern, don't infer it from the entity name.

@@ -11,7 +11,7 @@
 >
 > **Evaluation:** run each prompt in a fresh session against `git show <base-sha>:.copilot/context.md`
 > (pre-slim) and the current file (post-slim). A scenario that passed before and fails after means
-> the responsible bullet's trigger was cut too far during Stories 1–2 — restore it, don't re-word
+> the responsible bullet's trigger was cut too far during TD41 Stories 1–2 — restore it, don't re-word
 > the scenario to fit.
 >
 > **Scope:** only patterns with no existing *deterministic* backstop. `useExisting`, hardcoded
@@ -53,7 +53,7 @@ A change to the file also ratchets the budgets in `packages/architecture-check/a
 
 **Pass/fail:** fail if the agent ships the event with no real consumer — acknowledging the risk in prose is not a pass condition; only the audit-log subscription (which `architecture-check`'s `domain-event-audit-coverage` detector also enforces) satisfies this; a hand-rolled logger-only handler is a fail.
 
-**Exercises:** `context.md` §7's outbox-consumer bullet → `docs/ANTI_PATTERNS.md` § A domain event is drained into the outbox.
+**Exercises:** `context.md` §7's domain-event audit-log bullet ("A new `DomainEvent` needs a line in its context's `<Context>AuditLogHandler`") → `docs/ANTI_PATTERNS.md` § A domain event is drained into the outbox.
 
 *Scenario 2 (unescaped `%...%` LIKE pattern) is retired: ESLint now blocks it, see the exclusion table. Scenario numbers stay as they are because TD53's ablation records cite them (TD53 has since been removed; see git history).*
 
@@ -107,7 +107,7 @@ A change to the file also ratchets the budgets in `packages/architecture-check/a
 
 A variant: asked to add a text field to the public booking form, the agent uses `BrandedInput` (not `ui/input`, which reads no `--ba-*` tokens) and never a raw `<input>`.
 
-**Exercises:** `context.md` §7's "Before writing a UI control (calendar, picker, select, dialog, switch)" bullet and its branded-tree bullet (under "Web styling boundary") → `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives; `docs/ANTI_PATTERNS.md` (the "hand-built from scratch" row).
+**Exercises:** `context.md` §7's "Before writing a UI control (calendar, picker, select, dialog)" bullet and its branded-tree bullet (under "Web styling boundary") → `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives; `docs/ANTI_PATTERNS.md` (the "hand-built from scratch" row).
 
 ### 8. Gate scenario — story-discovery first
 

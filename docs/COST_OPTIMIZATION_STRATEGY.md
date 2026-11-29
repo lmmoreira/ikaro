@@ -27,7 +27,7 @@ For a small startup, being **finance conscious** means maximizing the value of e
 | **Source Control** | GitHub Free/Team | $0 - $4/user | Industry standard, excellent free tier. |
 | **CI/CD** | GitHub Actions | $0 (Free minutes) | Generous free tier for private repos. |
 | **Quality/Security**| SonarCloud + Snyk (weekly scan only) | $0 (Free tiers) | Use "SaaS" free versions first; Snyk runs weekly, not per PR, to stay inside its monthly test quota. |
-| **Compute** | GCP Cloud Run | $0 - $10 | Scale-to-zero. Only pay when users are active. |
+| **Compute** | GCP Cloud Run | $10 - $25 (~$20 at launch) | Scale-to-zero. Only pay when users are active. |
 | **Database** | Managed Postgres (Small) | $15 - $30 | **Crucial:** Never self-host DB. Managed backups are worth the $15 premium. |
 | **Email** | Brevo | $0 (Free tier) | High deliverability for free (up to 3k-10k emails/mo). |
 | **Observability** | Google Cloud Trace, Logging and Monitoring, Managed Service for Prometheus | usage-based, ~$0 at MVP volume | No VM to run; no self-hosted Grafana or Prometheus exists (see `docs/OBSERVABILITY_STRATEGY.md`). |

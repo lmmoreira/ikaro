@@ -369,6 +369,11 @@ An acceptance criterion such as "negative, fractional, zero and empty input are 
 - **`test-harness-registration`:** the integration test-data harness stays in sync with entities and migrations.
 - **`tenant-access-route-metadata`:** every backend route declares its entitlement and suspension policy.
 - **`event-handler-suspension-declaration`:** every `eventBus.subscribe()` passes a literal `{ skipWhenSuspended }`: `true` on a handler that sends something outbound, `false` on audit-log, state-sync and Billing handlers.
+- **`transactional-save`, `transactional-io`:** every repository `save()` is textually inside the `txManager.run()` callback, and no cross-service network I/O runs inside it (`docs/ENGINEERING_RULES_BACKEND.md` § Transactions).
+- **`unsafe-use-existing`, `reverse-di-alias`, `global-module-export-pairing`:** no `useExisting` alias of a class that is also its own provider, and a `@Global()` module lists every token it provides in `exports:`.
+- **`vo-create-no-bare-error`:** a shared value object's `create()` throws its own typed domain error, never a bare `Error`.
+- **`ikaro-types-drift`:** web and BFF interfaces agree with `@ikaro/types`, over the full codebase, not only the diff.
+- **`domain-event-audit-coverage`:** every domain event has a line in its context's audit-log handler.
 - **`lock-catalog-coverage`:** every lock port method is catalogued in `docs/LOCK_CATALOG.md`.
 - **`occupancy-release-choke-point`:** resource occupancy is released only through its choke point.
 - **`doc-link-integrity`, `doc-orientation`:** doc pointers resolve, and every doc has its `When to load` / `Tags` header.

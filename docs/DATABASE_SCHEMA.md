@@ -1694,7 +1694,7 @@ CREATE INDEX "IDX_staff_staff_tenant_oauth" ON staff.staff (tenant_id, google_oa
 
 ## Migrations
 
-- Migrations are per-context and live in `apps/backend/src/contexts/<context>/infrastructure/migrations/`
+- Migrations are per-context and live in `apps/backend/src/contexts/<context>/infrastructure/migrations/`; the `shared` schema's (outbox, inbox, relay grants) live in `apps/backend/src/shared/infrastructure/migrations/`
 - Run as a **separate CI job** (Stage 4.5) before application deployment — never at app startup (`synchronize: false`)
 - Every migration must follow the **Expand/Contract** pattern for rolling-deploy safety
 - Must provide a `down()` method for emergency rollback

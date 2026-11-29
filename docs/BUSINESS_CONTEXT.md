@@ -302,7 +302,7 @@ The lists above describe the original MVP. These have since shipped; the canonic
 
 - **Architecture:** Hexagonal (ports & adapters) with DDD principles.
 - **Deployment:** **Docker-centric**. The entire platform is containerized and runs on GCP Cloud Run (the committed, GCP-only target; see `docs/TECH_STACK_DECISIONS.md`).
-- **No Vendor Lock-in:** 
+- **Portability where it is cheap (the target itself is GCP-only):** 
   - Standard PostgreSQL only — no proprietary extensions; only the bundled contrib extension `btree_gist` (used for the exclusion constraints) is enabled.
   - Observability using open standards: **OpenTelemetry** exported to Google Cloud Trace, Logging and Managed Service for Prometheus.
   - Infrastructure as Code (Terraform) focused on portable resources.
