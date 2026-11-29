@@ -10,6 +10,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar.
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken = {{managerLogin.response.body.accessToken}}
 @staffToken   = {{staffLogin.response.body.accessToken}}
@@ -19,6 +24,7 @@
 ###
 # @name managerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -26,6 +32,7 @@ Content-Type: application/json
 ###
 # @name staffLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "funcionario@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -36,6 +43,7 @@ Content-Type: application/json
 
 ### Get the authenticated staff member's own profile
 GET {{bffUrl}}/v1/staff/me
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -43,12 +51,14 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### 401 — No JWT (hotsite auth bar unauthenticated state)
 GET {{bffUrl}}/v1/staff/me
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 403 — Tenant mismatch (authenticated at a different tenant)
 GET {{bffUrl}}/v1/staff/me
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 X-Tenant-Slug: autospa-premium
 
@@ -60,12 +70,14 @@ X-Tenant-Slug: autospa-premium
 
 ### List all staff (default limit=50)
 GET {{bffUrl}}/v1/staff
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### List staff with explicit pagination
 GET {{bffUrl}}/v1/staff?limit=10&offset=0
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -76,6 +88,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Invite a new STAFF member
 POST {{bffUrl}}/v1/staff/invite
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -90,6 +103,7 @@ Content-Type: application/json
 
 ### Invite a new MANAGER
 POST {{bffUrl}}/v1/staff/invite
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -104,6 +118,7 @@ Content-Type: application/json
 
 ### 403 — STAFF role (non-manager) attempts to invite
 POST {{bffUrl}}/v1/staff/invite
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 Content-Type: application/json
 
@@ -122,6 +137,7 @@ Content-Type: application/json
 
 ### Get a specific staff member by id
 GET {{bffUrl}}/v1/staff/{{staffWorkerId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -133,6 +149,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Update a staff member's name and role
 PATCH {{bffUrl}}/v1/staff/{{staffWorkerId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -149,12 +166,14 @@ Content-Type: application/json
 
 ### Deactivate a staff member
 PATCH {{bffUrl}}/v1/staff/{{staffWorkerId}}/deactivate
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Reactivate a deactivated staff member
 PATCH {{bffUrl}}/v1/staff/{{staffWorkerId}}/activate
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -165,23 +184,27 @@ Authorization: Bearer {{managerToken}}
 
 ### 401 — No JWT
 GET {{bffUrl}}/v1/staff
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 403 — STAFF role (non-manager) attempts to list
 GET {{bffUrl}}/v1/staff
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### 404 — Staff id not found in tenant
 GET {{bffUrl}}/v1/staff/00000000-0000-4000-8000-000000009999
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### 400 — Update with empty name
 PATCH {{bffUrl}}/v1/staff/{{staffWorkerId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -194,16 +217,19 @@ Content-Type: application/json
 
 ### 403 — Self-deactivation attempt
 PATCH {{bffUrl}}/v1/staff/{{managerId}}/deactivate
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### 403 — Self-reactivation attempt
 PATCH {{bffUrl}}/v1/staff/{{managerId}}/activate
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### 409 — Already-active member reactivation attempt
 PATCH {{bffUrl}}/v1/staff/{{staffWorkerId}}/activate
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

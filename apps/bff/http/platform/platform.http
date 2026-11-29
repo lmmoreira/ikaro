@@ -9,6 +9,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # HAPPY PATH
 # ─────────────────────────────────────────────────────────────────────────────
@@ -17,6 +22,7 @@
 # Tenant access (M25-S17): HOTSITE + PUBLIC_MANIFEST — reachable while the tenant is suspended (200, never a
 # typed denial) so the "Página não publicada" page can render (UC-122).
 GET {{bffUrl}}/v1/public/platform/manifest/{{tenantSlug}}
+X-Web-Internal-Key: {{webInternalKey}}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ERROR CASES
@@ -24,11 +30,13 @@ GET {{bffUrl}}/v1/public/platform/manifest/{{tenantSlug}}
 
 ### 404 — Unknown tenant slug
 GET {{bffUrl}}/v1/public/platform/manifest/no-such-tenant-slug
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 404 — Hotsite exists but is not published
 GET {{bffUrl}}/v1/public/platform/manifest/unpublished-hotsite-tenant
+X-Web-Internal-Key: {{webInternalKey}}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Published hotsites listing (M12-S09 — backs apps/web sitemap.xml)
@@ -37,6 +45,7 @@ GET {{bffUrl}}/v1/public/platform/manifest/unpublished-hotsite-tenant
 ### List active tenants with a published hotsite — { items: [{ slug, updatedAt }] }
 # Tenant access (M25-S17): HOTSITE + PUBLIC_MANIFEST — names no tenant, so it is never gated (UC-122).
 GET {{bffUrl}}/v1/public/platform/published-hotsites
+X-Web-Internal-Key: {{webInternalKey}}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Chatbot widget (M19-S09 — UC-033, UC-034)
@@ -44,12 +53,14 @@ GET {{bffUrl}}/v1/public/platform/published-hotsites
 
 ### Chatbot availability status — { available: boolean } — never cached
 GET {{bffUrl}}/v1/public/platform/chatbot/status
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Send a chatbot message (first message of a conversation — no sessionId)
 POST {{bffUrl}}/v1/public/platform/chatbot/messages
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -61,6 +72,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### Send a chatbot message (existing conversation — sessionId from a prior reply)
 POST {{bffUrl}}/v1/public/platform/chatbot/messages
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -73,11 +85,13 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### 400 — Missing X-Tenant-Slug on chatbot status
 GET {{bffUrl}}/v1/public/platform/chatbot/status
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 400 — Missing X-Tenant-Slug on chatbot messages
 POST {{bffUrl}}/v1/public/platform/chatbot/messages
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -88,6 +102,7 @@ Content-Type: application/json
 
 ### 400 — Empty message
 POST {{bffUrl}}/v1/public/platform/chatbot/messages
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -99,12 +114,14 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### 404 — Unknown tenant slug on chatbot status
 GET {{bffUrl}}/v1/public/platform/chatbot/status
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: no-such-tenant-slug
 
 ###
 
 ### 404 — Unknown tenant slug on chatbot messages
 POST {{bffUrl}}/v1/public/platform/chatbot/messages
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: no-such-tenant-slug
 

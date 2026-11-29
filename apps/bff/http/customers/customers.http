@@ -15,6 +15,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @customerToken = {{customerLogin.response.body.accessToken}}
 @staffToken    = {{staffLogin.response.body.accessToken}}
@@ -24,6 +29,7 @@
 ###
 # @name customerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "cliente@email.com.br", "tenantSlug": "{{tenantSlug}}", "type": "customer" }
@@ -31,6 +37,7 @@ Content-Type: application/json
 ###
 # @name staffLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -44,30 +51,35 @@ Content-Type: application/json
 
 ### HAPPY PATH — search by name fragment (the API accepts any non-blank term)
 GET {{bffUrl}}/v1/customers?search=joaos&limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### HAPPY PATH — search by phone, any typed format (M23-S39) — each item carries `phone`
 GET {{bffUrl}}/v1/customers?search=(31)%2099999-8888&limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### HAPPY PATH — list all customers (no search param)
 GET {{bffUrl}}/v1/customers?limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### ERROR — blank search term (trims to empty) → 400
 GET {{bffUrl}}/v1/customers?search=%20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### ERROR — customer JWT (wrong role) → 403
 GET {{bffUrl}}/v1/customers?limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -79,29 +91,34 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — staff views a customer profile
 GET {{bffUrl}}/v1/customers/{{customerId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### ERROR — customerId not a UUID → 400
 GET {{bffUrl}}/v1/customers/not-a-uuid
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### ERROR — no JWT → 401
 GET {{bffUrl}}/v1/customers/{{customerId}}
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — customer JWT (wrong role) → 403
 GET {{bffUrl}}/v1/customers/{{customerId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### ERROR — unknown customer id → 404
 GET {{bffUrl}}/v1/customers/00000000-0000-4000-8000-000000009999
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -112,17 +129,20 @@ Authorization: Bearer {{staffToken}}
 
 ### HAPPY PATH — customer views own profile
 GET {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### ERROR — no JWT → 401
 GET {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — manager JWT (wrong role) → 403
 GET {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -134,6 +154,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — set phone (required before authenticated booking)
 PATCH {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -145,6 +166,7 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — update name and default address
 PATCH {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -164,6 +186,7 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — clear default address (set to null)
 PATCH {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -175,6 +198,7 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — clear phone (set to null)
 PATCH {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -186,6 +210,7 @@ Authorization: Bearer {{customerToken}}
 
 ### ERROR — invalid phone format → 400
 PATCH {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -197,6 +222,7 @@ Authorization: Bearer {{customerToken}}
 
 ### ERROR — no JWT → 401
 PATCH {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -207,6 +233,7 @@ Content-Type: application/json
 
 ### ERROR — manager JWT (wrong role) → 403
 PATCH {{bffUrl}}/v1/customers/me
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -225,15 +252,18 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — list other tenants for the switch-tenant screen
 GET {{bffUrl}}/v1/customers/tenants
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### ERROR — no JWT → 401
 GET {{bffUrl}}/v1/customers/tenants
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — manager JWT (wrong role) → 403
 GET {{bffUrl}}/v1/customers/tenants
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

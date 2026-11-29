@@ -9,6 +9,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken  = {{managerLogin.response.body.accessToken}}
 @customerToken = {{customerLogin.response.body.accessToken}}
@@ -18,6 +23,7 @@
 ###
 # @name managerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -25,6 +31,7 @@ Content-Type: application/json
 ###
 # @name customerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "cliente@email.com.br", "tenantSlug": "{{tenantSlug}}", "type": "customer" }
@@ -38,6 +45,7 @@ Content-Type: application/json
 # Returns CustomerLoyaltyBalanceResponse: { currentPoints, nextExpiryDate, nextExpiryPoints,
 # conversionRate } — conversionRate is the live pointsPerCurrencyUnit from tenant settings
 GET {{bffUrl}}/v1/loyalty/balance
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
@@ -46,6 +54,7 @@ Authorization: Bearer {{customerToken}}
 # Returns CustomerLoyaltyEntriesResponse: { items: [{ entryId, serviceName, pointsEarned,
 # earnedAt, expiresAt, expired }], total, page, limit }
 GET {{bffUrl}}/v1/loyalty/entries?page=1&limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
@@ -55,6 +64,7 @@ Authorization: Bearer {{customerToken}}
 # amountSaved, redeemedAt, bookingReference }], total, page, limit }
 # amountSaved is "R$ 0,00" when pointsPerCurrencyUnit is 0 (redemption disabled)
 GET {{bffUrl}}/v1/loyalty/redemptions?page=1&limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -67,17 +77,20 @@ Authorization: Bearer {{customerToken}}
 # Returns StaffCustomerLoyaltyDetailResponse: { customer, balance, entries, redemptions } —
 # entries and redemptions are the first page (page=1, limit=20) of the sub-routes below
 GET {{bffUrl}}/v1/customers/{{customerId}}/loyalty
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### 401 — no JWT
 GET {{bffUrl}}/v1/customers/{{customerId}}/loyalty
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 403 — customer JWT (wrong role)
 GET {{bffUrl}}/v1/customers/{{customerId}}/loyalty
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
@@ -86,18 +99,21 @@ Authorization: Bearer {{customerToken}}
 # Returns EnrichedLoyaltyBalanceResponse: { currentPoints, nextExpiryDate, nextExpiryPoints,
 # conversionRate } — conversionRate from live tenant settings
 GET {{bffUrl}}/v1/customers/{{customerId}}/loyalty/balance
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### GET /v1/customers/:customerId/loyalty/entries — admin views customer earning history
 GET {{bffUrl}}/v1/customers/{{customerId}}/loyalty/entries?page=1&limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### GET /v1/customers/:customerId/loyalty/redemptions — admin views customer redemption history
 GET {{bffUrl}}/v1/customers/{{customerId}}/loyalty/redemptions?page=1&limit=20
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -108,6 +124,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — redeem points (no booking or notes)
 POST {{bffUrl}}/v1/loyalty/redeem
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -120,6 +137,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — redeem points linked to a booking with notes
 POST {{bffUrl}}/v1/loyalty/redeem
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -134,6 +152,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — pointsToRedeem less than 1 → 400
 POST {{bffUrl}}/v1/loyalty/redeem
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -146,6 +165,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — insufficient balance → 422
 POST {{bffUrl}}/v1/loyalty/redeem
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -158,6 +178,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — no JWT → 401
 POST {{bffUrl}}/v1/loyalty/redeem
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -169,6 +190,7 @@ Content-Type: application/json
 
 ### ERROR — customer JWT (wrong role) → 403
 POST {{bffUrl}}/v1/loyalty/redeem
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 

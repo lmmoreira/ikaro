@@ -11,60 +11,75 @@
 #
 # resourceSelections = <serviceId>:<legIndex or ->:<resourceType>:<resourceId>[,…]
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 ### Availability for one day
 # Each slot: startsAt, appointmentEndsAt (what the customer is told; no buffer), endsAt (window held, incl. the buffer)
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Availability with the customer's chosen resource pinned to a CUSTOMER_CHOICE requirement
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceSelections={{serviceId}}:-:STAFF:{{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Availability for a CUSTOMER_SELECTED service with its chosen duration
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&durationMinutes=120
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Summary for a date range, with a pinned pick and a chosen duration
 GET {{bffUrl}}/v1/schedule/availability/summary?from=2026-06-01&to=2026-06-07&serviceIds={{serviceId}}&resourceSelections={{serviceId}}:-:STAFF:{{resourceId}}&durationMinutes=120
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 400 — Missing X-Tenant-Slug
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 400 — resourceId and resourceSelections together
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceId={{resourceId}}&resourceSelections={{serviceId}}:-:STAFF:{{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 400 — malformed resourceSelections item
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceSelections=not-a-selection
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 400 — non-positive durationMinutes
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&durationMinutes=0
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 422 — a pick the service does not allow, or an inactive/out-of-pool/other-tenant resource (BOOKING_SERVICE_RESOURCE_TYPE_UNAVAILABLE)
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceSelections={{serviceId}}:-:ROOM:{{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 422 — durationMinutes out of range for a CUSTOMER_SELECTED service (BOOKING_DURATION_OUT_OF_RANGE)
 GET {{bffUrl}}/v1/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&durationMinutes=9999
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}

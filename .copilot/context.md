@@ -54,7 +54,7 @@ Any code that breaks these is a defect regardless of test coverage.
 3. Every domain event includes `tenantId`, `eventId` (idempotency key), `occurredAt` (ISO-8601 UTC), `correlationId`.
 4. Composite FKs use `(tenant_id, id)` to block cross-tenant references at DB level.
 5. **Customers are multi-tenant** — same Google `sub` → multiple `Customer` rows (one per tenant). No unique on `google_oauth_id` alone.
-6. **Staff can be multi-tenant** — `UNIQUE(tenant_id, google_oauth_id)`, same shape as customers. Multiple active records → issue selection token → `/select-staff-tenant`. Full invite/activate/deactivate lifecycle: `docs/TENANT_ISOLATION_STRATEGY.md`.
+6. **Staff can be multi-tenant** — `UNIQUE(tenant_id, google_oauth_id)`, same shape as customers. Login is per-tenant (slug in OAuth state); 2+ records → post-login `/select-staff-tenant` switch. Lifecycle: `docs/TENANT_ISOLATION_STRATEGY.md`.
 7. File paths prefixed by tenant (see Storage in §1).
 8. Logs, metrics, traces include `tenant_id`. OTel span attrs: `tenant.id`, `user.id`, `correlation.id`.
 9. Event consumers are idempotent (at-least-once). Dedup via `eventId`.
@@ -338,7 +338,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Writing any code | `docs/CODE_STANDARDS.md` (19 KB) + `docs/AGENT_PATTERNS.md` (57 KB) + `docs/ENGINEERING_RULES_SHARED.md` (57 KB) — read whole |
 | Finishing a story / before PR | `docs/DEFINITION_OF_DONE.md` (16 KB) |
 | CI failure / pre-PR | `docs/CI_TRAPS.md` (119 KB) — the failing tool's own section only: `grep -n '^## ' docs/CI_TRAPS.md` |
-| Implement a UC | `docs/USE_CASES.md` (366 KB) — the UC's own section only: `grep -n 'UC-0NN'` + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects (the aggregate's subsection) + `docs/DOMAIN_EVENTS.md` § Event Categories (the event's entry) |
+| Implement a UC | `docs/USE_CASES.md` (402 KB) — the UC's own section only: `grep -n 'UC-0NN'` + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects (the aggregate's subsection) + `docs/DOMAIN_EVENTS.md` § Event Categories (the event's entry) |
 | Complex/cross-cutting business logic (algorithm/state machine/formula spanning multiple UCs or aggregates); booking scheduling: resources, window, recurrence, worklist, alerts, no-show (M21–M23) | `docs/BUSINESS_LOGIC_REFERENCE.md` (196 KB) — its bounded-context section only (booking: the matching `Booking — …` section, + DB/migration, UC rows) before re-deriving from scattered prose (see also `/story-discovery` 4r, `/mark-done` Step 4) |
 | Database / migration; a lock, a deadlock or a hung request | `docs/DATABASE_SCHEMA.md` § Global Standards + the context's `Schema:` section (`grep -n '^## Schema'`) + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects + `docs/ENGINEERING_RULES_BACKEND.md` § Transactions (a migration: also § Migration backfills); locks: `docs/LOCK_CATALOG.md` § The order locks are taken in (every lock, its order, its business case) |
 | API endpoint | `docs/API_CONTRACTS.md` § Base Standards + the resource's own numbered section (`grep -n '^## ' docs/API_CONTRACTS.md`; 252 KB) + the cited UC |

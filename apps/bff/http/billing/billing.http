@@ -15,6 +15,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken = {{managerLogin.response.body.accessToken}}
 @staffToken   = {{staffLogin.response.body.accessToken}}
@@ -22,6 +27,7 @@
 ###
 # @name managerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -29,28 +35,34 @@ Content-Type: application/json
 ###
 # @name staffLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "funcionario@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
 
 ### Summary
 GET {{bffUrl}}/v1/billing/summary
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Charge history (Pattern A, newest first)
 GET {{bffUrl}}/v1/billing/charges?limit=10&offset=0
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Out-of-range page: 400
 GET {{bffUrl}}/v1/billing/charges?limit=101
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Staff: 403
 GET {{bffUrl}}/v1/billing/summary
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ### No token: 401
 GET {{bffUrl}}/v1/billing/charges
+X-Web-Internal-Key: {{webInternalKey}}
 
 # ── Plan reads (M26-S17, UC-136) ──────────────────────────────────────────────────────────────────
 # GET /v1/billing/plan and POST /v1/billing/plan/preview: MANAGER only, reachable by the manager of
@@ -59,10 +71,12 @@ GET {{bffUrl}}/v1/billing/charges
 
 ### Plan
 GET {{bffUrl}}/v1/billing/plan
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Preview
 POST {{bffUrl}}/v1/billing/plan/preview
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -70,6 +84,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Dependency unmet: 422 BILLING_FEATURE_DEPENDENCY_UNMET
 POST {{bffUrl}}/v1/billing/plan/preview
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -77,6 +92,7 @@ Authorization: Bearer {{managerToken}}
 
 ### A feature selected twice: 400
 POST {{bffUrl}}/v1/billing/plan/preview
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -84,10 +100,12 @@ Authorization: Bearer {{managerToken}}
 
 ### Staff: 403
 GET {{bffUrl}}/v1/billing/plan
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ### No token: 401
 POST {{bffUrl}}/v1/billing/plan/preview
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "items": [] }
@@ -101,23 +119,28 @@ Content-Type: application/json
 ### { status: "PAID", paymentUrl: null, expiresAt: null }. 409 BILLING_CHARGE_NOT_PAYABLE,
 ### 422 BILLING_ADDRESS_REQUIRED, 503 BILLING_PROVIDER_UNAVAILABLE, 404 BILLING_CHARGE_NOT_FOUND
 POST {{bffUrl}}/v1/billing/charges/{{chargeId}}/payment-link
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Payment return: 200 { status, paymentConfirmationPending }; the web calls it when the manager
 ### comes back from the hosted page (`?payment=return&charge={id}`)
 POST {{bffUrl}}/v1/billing/charges/{{chargeId}}/payment-return
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Not a UUID: 400
 POST {{bffUrl}}/v1/billing/charges/not-a-uuid/payment-link
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Staff: 403
 POST {{bffUrl}}/v1/billing/charges/{{chargeId}}/payment-link
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ### No token: 401
 POST {{bffUrl}}/v1/billing/charges/{{chargeId}}/payment-return
+X-Web-Internal-Key: {{webInternalKey}}
 
 
 # ── Billing identity (M26-S16, UC-118) ───────────────────────────────────────────────────────────
@@ -128,10 +151,12 @@ POST {{bffUrl}}/v1/billing/charges/{{chargeId}}/payment-return
 ### Identity: 200 { provisioning: false, taxIdType, taxId, legalName, billingEmail, address }
 ### (or 200 { provisioning: true } while the billing account is being prepared)
 GET {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ### Save: 200 with the same shape; every field is optional
 PUT {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -144,6 +169,7 @@ Content-Type: application/json
 
 ### Alphanumeric CNPJ as typed: forwarded untouched, validated by the backend: 200
 PUT {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -151,6 +177,7 @@ Content-Type: application/json
 
 ### Bad check digits: 422 BILLING_IDENTITY_TAX_ID_INVALID
 PUT {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -158,6 +185,7 @@ Content-Type: application/json
 
 ### Invalid email: 422 BILLING_IDENTITY_EMAIL_INVALID
 PUT {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -165,6 +193,7 @@ Content-Type: application/json
 
 ### Wrong postal code: 400 ADDRESS_POSTAL_CODE_INVALID
 PUT {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -172,6 +201,7 @@ Content-Type: application/json
 
 ### A body the shared schema refuses (a null address): 400, the backend is never called
 PUT {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
@@ -179,10 +209,12 @@ Content-Type: application/json
 
 ### Staff: 403
 GET {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ### No token: 401
 PUT {{bffUrl}}/v1/billing/identity
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "legalName": "x" }

@@ -12,11 +12,17 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 @staffToken = {{staffLogin.response.body.accessToken}}
 
 ###
 # @name staffLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "staff@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -29,6 +35,7 @@ Content-Type: application/json
 ### requirement needs a pick that is missing. A service with only automatic requirements, or the
 ### default shape, sends no "resourceSelections" at all.
 POST {{bffUrl}}/v1/recurring-booking-schedules
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 Content-Type: application/json
 
@@ -50,6 +57,7 @@ Content-Type: application/json
 
 ### Pending requests — the approval queue
 GET {{bffUrl}}/v1/recurring-booking-schedules?status=PENDING_APPROVAL
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
@@ -57,24 +65,28 @@ Authorization: Bearer {{staffToken}}
 ### One schedule by id (M23-S42) → 200 the list-item shape with "serviceName"; a customer token
 ### gets 404 for a schedule that is not theirs
 GET {{bffUrl}}/v1/recurring-booking-schedules/{{pendingScheduleId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Approve — 200 {id, status: "ACTIVE", occurrenceCount}
 POST {{bffUrl}}/v1/recurring-booking-schedules/{{pendingScheduleId}}/approve
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Reject — 200 {id, status: "CANCELLED"}
 POST {{bffUrl}}/v1/recurring-booking-schedules/{{pendingScheduleId}}/reject
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### 409 — already resolved or past its hold (BOOKING_RECURRING_SCHEDULE_NOT_PENDING_APPROVAL)
 POST {{bffUrl}}/v1/recurring-booking-schedules/{{resolvedScheduleId}}/approve
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
@@ -82,4 +94,5 @@ Authorization: Bearer {{staffToken}}
 ### End a schedule early — 200 {id, status: "CANCELLED", cancelledBookingIds[]}; cancels every future occurrence (UC-070 A2).
 ### A CUSTOMER ends their own; STAFF|MANAGER may end any schedule of the tenant.
 POST {{bffUrl}}/v1/recurring-booking-schedules/{{activeScheduleId}}/end
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}

@@ -14,6 +14,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 @managerToken  = {{managerLogin.response.body.accessToken}}
 @customerToken = {{customerLogin.response.body.accessToken}}
 
@@ -22,6 +27,7 @@
 ###
 # @name managerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -29,6 +35,7 @@ Content-Type: application/json
 ###
 # @name customerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "cliente@email.com.br", "tenantSlug": "{{tenantSlug}}", "type": "customer" }
@@ -37,6 +44,7 @@ Content-Type: application/json
 
 ###
 POST {{bffUrl}}/v1/bookings/attachments/signed-url
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -49,6 +57,7 @@ Authorization: Bearer {{customerToken}}
 
 ###
 POST {{bffUrl}}/v1/bookings/attachments/signed-url
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -61,6 +70,7 @@ Content-Type: application/json
 
 ###
 POST {{bffUrl}}/v1/bookings/attachments/signed-url
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -73,6 +83,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 400 — fileName with path traversal
 POST {{bffUrl}}/v1/bookings/attachments/signed-url
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -83,6 +94,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 400 — unsupported content type
 POST {{bffUrl}}/v1/bookings/attachments/signed-url
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -93,6 +105,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 400 — guest with no tenantSlug and no token
 POST {{bffUrl}}/v1/bookings/attachments/signed-url
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {

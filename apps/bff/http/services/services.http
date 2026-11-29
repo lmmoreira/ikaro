@@ -10,6 +10,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken  = {{managerLogin.response.body.accessToken}}
 @staffToken    = {{staffLogin.response.body.accessToken}}
@@ -20,6 +25,7 @@
 ###
 # @name managerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -27,6 +33,7 @@ Content-Type: application/json
 ###
 # @name staffLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "funcionario@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -34,6 +41,7 @@ Content-Type: application/json
 ###
 # @name customerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "cliente@email.com.br", "tenantSlug": "{{tenantSlug}}", "type": "customer" }
@@ -46,18 +54,21 @@ Content-Type: application/json
 
 ### List active services for a tenant by slug (no auth required)
 GET {{bffUrl}}/v1/public/services
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Read a service's active intake schema only, no auth required (UC-068 step 1, M23-S02)
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/intake-schema
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 400 — Missing X-Tenant-Slug on public intake-schema read
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/intake-schema
+X-Web-Internal-Key: {{webInternalKey}}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # HAPPY PATH — staff list + get by id (returns inactive services too)
@@ -67,18 +78,21 @@ GET {{bffUrl}}/v1/public/services/{{serviceId}}/intake-schema
 
 ### Staff list — includes inactive services (MANAGER JWT)
 GET {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Staff list — STAFF JWT also allowed
 GET {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}
 
 ###
 
 ### Get a single service by id (active or inactive)
 GET {{bffUrl}}/v1/services/{{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -89,6 +103,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Create a new service (MANAGER JWT required)
 POST {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -105,6 +120,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Create a service using STAFF role JWT
 POST {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{staffToken}}
 
@@ -124,6 +140,7 @@ Authorization: Bearer {{staffToken}}
 
 ### Update service name and price (partial update)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -136,6 +153,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Clear description (set to null)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -147,6 +165,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Convert an APPOINTMENT service to SESSION (UC-056) — classResourceSlots required in the same request
 PATCH {{bffUrl}}/v1/services/{{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -167,6 +186,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Set a flat resource requirement (UC-050)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/resource-requirements
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -180,6 +200,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Make the service resource-free: an empty flat list is accepted (TD51-S00)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/resource-requirements
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -191,6 +212,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Set the buffer override (0 = no buffer) / clear it with null to inherit the tenant default (UC-053)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -202,6 +224,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Set sequential legs (UC-052)
 PUT {{bffUrl}}/v1/services/{{serviceId}}/legs
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -216,12 +239,14 @@ Authorization: Bearer {{managerToken}}
 
 ### Read the active intake schema and its version history (UC-054 read path, M22-S04)
 GET {{bffUrl}}/v1/services/{{serviceId}}/intake-schema
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### The Serviços edit page's composite read: the service plus its intake schema in one response (M22-S04)
 GET {{bffUrl}}/v1/services/{{serviceId}}/edit-view
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -232,6 +257,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Set the booking policy (UC-055) — only valid on an APPOINTMENT service
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/booking-policy
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -247,6 +273,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Publish a booking-intake schema (UC-054) — 201, a new version; an older version is never edited
 POST {{bffUrl}}/v1/services/{{serviceId}}/intake-schema
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -267,12 +294,14 @@ Authorization: Bearer {{managerToken}}
 
 ### Deactivate a service (logical delete) — returns 204 No Content
 DELETE {{bffUrl}}/v1/services/{{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Reactivate a deactivated service
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/activate
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -283,28 +312,33 @@ Authorization: Bearer {{managerToken}}
 
 ### 400 — Missing X-Tenant-Slug on public list
 GET {{bffUrl}}/v1/public/services
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 401 — Staff list without a JWT
 GET {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 403 — Staff list with CUSTOMER JWT
 GET {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### 404 — Get a non-existent service
 GET {{bffUrl}}/v1/services/00000000-0000-4000-8000-000000009999
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### 400 — Negative priceAmount (Zod validation at BFF)
 POST {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -319,6 +353,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 403 — CUSTOMER JWT not allowed
 POST {{bffUrl}}/v1/services
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -333,6 +368,7 @@ Authorization: Bearer {{customerToken}}
 
 ### 409 — PATCH on deactivated service
 PATCH {{bffUrl}}/v1/services/{{serviceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -344,52 +380,61 @@ Authorization: Bearer {{managerToken}}
 
 ### Resource options a customer may pick, no auth required (M23-S29)
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/resource-options
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 400 — Missing X-Tenant-Slug on public resource-options
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/resource-options
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 404 — resource-options for an unknown, inactive or cross-tenant service
 GET {{bffUrl}}/v1/public/services/00000000-0000-4000-8000-000000009999/resource-options
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Quote the price of a chosen duration, no auth required (M23-S29)
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/quote?durationMinutes=90
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 400 — Missing X-Tenant-Slug on public quote
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/quote?durationMinutes=90
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 400 — quote with a non-numeric duration
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/quote?durationMinutes=abc
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 422 — quote with an out-of-range duration (BOOKING_DURATION_OUT_OF_RANGE)
 GET {{bffUrl}}/v1/public/services/{{serviceId}}/quote?durationMinutes=9999
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 404 — quote for an unknown, inactive or cross-tenant service
 GET {{bffUrl}}/v1/public/services/00000000-0000-4000-8000-000000009999/quote?durationMinutes=60
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### Publish the service's public page and set its profile (UC-013 A5, TD56-S03) — STAFF or MANAGER; the slug is generated
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/public-page
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -406,6 +451,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 400 — a profile over the limits (13 inclusions)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/public-page
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -415,21 +461,25 @@ Authorization: Bearer {{managerToken}}
 
 ### Public read of a published service page (UC-109) — no JWT
 GET {{bffUrl}}/v1/public/services/by-slug/massagem-relaxante
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 400 — Missing X-Tenant-Slug on the public by-slug read
 GET {{bffUrl}}/v1/public/services/by-slug/massagem-relaxante
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### 400 — a slug that cannot exist
 GET {{bffUrl}}/v1/public/services/by-slug/NOT_A_SLUG
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}
 
 ###
 
 ### 404 — an unpublished page, an inactive service or an unknown slug
 GET {{bffUrl}}/v1/public/services/by-slug/nao-existe
+X-Web-Internal-Key: {{webInternalKey}}
 X-Tenant-Slug: {{tenantSlug}}

@@ -17,6 +17,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken  = {{managerLogin.response.body.accessToken}}
 @customerToken = {{customerLogin.response.body.accessToken}}
@@ -26,6 +31,7 @@
 ###
 # @name managerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -33,6 +39,7 @@ Content-Type: application/json
 ###
 # @name customerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "cliente@email.com.br", "tenantSlug": "{{tenantSlug}}", "type": "customer" }
@@ -55,58 +62,68 @@ Content-Type: application/json
 
 ### Queue — "Precisa de ação": PENDING/INFO_REQUESTED within window (M13-S17: from+to filter)
 GET {{bffUrl}}/v1/bookings?status=PENDING,INFO_REQUESTED&from=2026-06-22&to=2026-07-05
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Queue — "Hoje": APPROVED bookings for today
 GET {{bffUrl}}/v1/bookings?status=APPROVED&date=2026-06-21
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Queue — "Próximos dias": APPROVED bookings from tomorrow to window end (M13-S17: from+to window)
 GET {{bffUrl}}/v1/bookings?status=APPROVED&from=2026-06-22&to=2026-07-05
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### Pagination — page 2 with 10 items per page
 GET {{bffUrl}}/v1/bookings?status=PENDING,INFO_REQUESTED&page=2&limit=10
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### CUSTOMER — own bookings, CustomerBookingListResponse (M13-S06)
 GET {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### CUSTOMER — own bookings, all statuses (default status filter is PENDING,INFO_REQUESTED, same as staff)
 GET {{bffUrl}}/v1/bookings?status=PENDING,INFO_REQUESTED,APPROVED,COMPLETED,REJECTED,CANCELLED
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### An occurrence of a recurring schedule is its linked booking — list one schedule's occurrences (M23-S08)
 GET {{bffUrl}}/v1/bookings?recurringScheduleId={{recurringScheduleId}}&status=PENDING,INFO_REQUESTED,APPROVED
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### ERROR — no JWT → 401
 GET {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — invalid status value → 400
 GET {{bffUrl}}/v1/bookings?status=INVALID
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — recurringScheduleId is not a UUID → 400
 GET {{bffUrl}}/v1/bookings?recurringScheduleId=not-a-uuid
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -121,18 +138,21 @@ Authorization: Bearer {{managerToken}}
 # statusHistory (M23-S27) lists every status change oldest first, with the backend-resolved
 # actorName (null for a guest/system actor or an unresolvable staff member — render a role label).
 GET {{bffUrl}}/v1/bookings/{{bookingId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### CUSTOMER views own booking detail — CustomerBookingDetailResponse (M13-S07)
 GET {{bffUrl}}/v1/bookings/{{bookingId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### 404 — booking not found
 GET {{bffUrl}}/v1/bookings/00000000-0000-4000-8000-000000009999
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
@@ -151,6 +171,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — guest booking (no pickup service)
 POST {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -175,6 +196,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### HAPPY PATH — guest booking with pickup service (requiresPickupAddress=true)
 POST {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -199,6 +221,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### ERROR — missing X-Tenant-Slug → 400
 POST {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -213,6 +236,7 @@ Content-Type: application/json
 
 ### ERROR — invalid email → 400 (Zod validation)
 POST {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -228,6 +252,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### ERROR — slot unavailable → 409
 POST {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -243,6 +268,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### ERROR — the business is closed that day → 409 BOOKING_SLOT_CLOSED (a Sunday or a day with a closure, inside the booking window)
 POST {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -258,6 +284,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### ERROR — open day but outside business hours → 409 BOOKING_OUTSIDE_BUSINESS_HOURS (also for staff and customers)
 POST {{bffUrl}}/v1/bookings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 X-Tenant-Slug: {{tenantSlug}}
 
@@ -279,6 +306,7 @@ X-Tenant-Slug: {{tenantSlug}}
 
 ### HAPPY PATH — staff books for an existing customer (find the id with GET /v1/customers?search=)
 POST {{bffUrl}}/v1/bookings/staff
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -292,6 +320,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — staff books for a person who is not in the system (guest booking)
 POST {{bffUrl}}/v1/bookings/staff
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -307,6 +336,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — both customerId and contact fields → 400
 POST {{bffUrl}}/v1/bookings/staff
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -323,6 +353,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — CUSTOMER token → 403
 POST {{bffUrl}}/v1/bookings/staff
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -342,6 +373,7 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — customer books (no pickup service)
 POST {{bffUrl}}/v1/bookings/authenticated
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -355,6 +387,7 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — customer books with pickup address
 POST {{bffUrl}}/v1/bookings/authenticated
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -376,6 +409,7 @@ Authorization: Bearer {{customerToken}}
 
 ### ERROR — no JWT → 401
 POST {{bffUrl}}/v1/bookings/authenticated
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -387,6 +421,7 @@ Content-Type: application/json
 
 ### ERROR — manager JWT (wrong role) → 403
 POST {{bffUrl}}/v1/bookings/authenticated
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -399,6 +434,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — invalid serviceId (not a UUID) → 400
 POST {{bffUrl}}/v1/bookings/authenticated
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -416,6 +452,7 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — manager requests more info
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/request-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -427,6 +464,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — message too short (min 20 chars) → 400
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/request-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -438,6 +476,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — no JWT → 401
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/request-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -448,6 +487,7 @@ Content-Type: application/json
 
 ### ERROR — customer JWT (wrong role) → 403
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/request-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -459,6 +499,7 @@ Authorization: Bearer {{customerToken}}
 
 ### ERROR — terminal state (COMPLETED) → 422
 PATCH {{bffUrl}}/v1/bookings/{{completedBookingId}}/request-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -475,29 +516,34 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — manager approves a PENDING booking
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/approve
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### ERROR — no JWT → 401
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/approve
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — customer JWT (wrong role) → 403
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/approve
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### ERROR — terminal state (COMPLETED) → 422
 PATCH {{bffUrl}}/v1/bookings/{{completedBookingId}}/approve
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### ERROR — the booking's time, or the scheduledAt sent, is closed → 409 BOOKING_SLOT_CLOSED / BOOKING_OUTSIDE_BUSINESS_HOURS (no staff exemption; the booking stays PENDING)
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/approve
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -514,6 +560,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — manager rejects with reason
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/reject
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -525,6 +572,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — reason too short (min 10 chars) → 400
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/reject
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -536,6 +584,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — no JWT → 401
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/reject
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -546,6 +595,7 @@ Content-Type: application/json
 
 ### ERROR — customer JWT (wrong role) → 403
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/reject
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -557,6 +607,7 @@ Authorization: Bearer {{customerToken}}
 
 ### ERROR — terminal state (COMPLETED) → 422
 PATCH {{bffUrl}}/v1/bookings/{{completedBookingId}}/reject
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -572,6 +623,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — authenticated customer submits info
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/submit-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -584,6 +636,7 @@ Authorization: Bearer {{customerToken}}
 
 ### ERROR — missing JWT → 401
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/submit-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -594,6 +647,7 @@ Content-Type: application/json
 
 ### ERROR — MANAGER JWT (wrong role) → 403
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/submit-info
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -612,6 +666,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — guest submits info with valid JWT token (paste token from MailHog email link)
 # PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/submit-info/guest?token=<paste-token-from-email>
+# X-Web-Internal-Key: {{webInternalKey}}
 # Content-Type: application/json
 #
 # {
@@ -622,6 +677,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — missing token → 400
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/submit-info/guest
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -632,6 +688,7 @@ Content-Type: application/json
 
 ### ERROR — invalid token → 401
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/submit-info/guest?token=invalid.token.string
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -647,22 +704,26 @@ Content-Type: application/json
 
 ### HAPPY PATH — guest reads booking summary with valid JWT token (paste token from MailHog email link)
 # GET {{bffUrl}}/v1/bookings/{{bookingId}}/guest?token=<paste-token-from-email>
+# X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — missing token → 400
 GET {{bffUrl}}/v1/bookings/{{bookingId}}/guest
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — invalid token → 401
 GET {{bffUrl}}/v1/bookings/{{bookingId}}/guest?token=invalid.token.string
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — booking not INFO_REQUESTED (already processed) → 409
 # Paste a token whose booking has already moved past INFO_REQUESTED.
 # GET {{bffUrl}}/v1/bookings/{{bookingId}}/guest?token=<paste-token-for-processed-booking>
+# X-Web-Internal-Key: {{webInternalKey}}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PATCH /v1/bookings/:id/cancel — customer cancels own booking (UC-007)
@@ -673,17 +734,20 @@ GET {{bffUrl}}/v1/bookings/{{bookingId}}/guest?token=invalid.token.string
 
 ### HAPPY PATH — customer cancels a PENDING booking
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/cancel
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### ERROR — no JWT → 401
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/cancel
+X-Web-Internal-Key: {{webInternalKey}}
 
 ###
 
 ### ERROR — cancellation window expired (APPROVED booking within 48 h) → 422
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/cancel
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{customerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -695,6 +759,7 @@ Authorization: Bearer {{customerToken}}
 
 ### HAPPY PATH — admin cancels without reason
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/cancel
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -704,6 +769,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — admin cancels PENDING booking with optional reason
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/cancel
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -715,6 +781,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — terminal state (COMPLETED) → 422
 PATCH {{bffUrl}}/v1/bookings/{{completedBookingId}}/cancel
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -724,6 +791,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — booking not found → 404
 PATCH {{bffUrl}}/v1/bookings/00000000-0000-4000-8000-000000009999/cancel
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -738,6 +806,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — reschedule an APPROVED booking
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/reschedule
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -749,6 +818,7 @@ Authorization: Bearer {{managerToken}}
 
 ### HAPPY PATH — reschedule with optional adminNotes
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/reschedule
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -761,6 +831,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — no JWT → 401
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/reschedule
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 {
@@ -771,6 +842,7 @@ Content-Type: application/json
 
 ### ERROR — booking not APPROVED (PENDING) → 422
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/reschedule
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -782,6 +854,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — the new time is closed → 409 BOOKING_SLOT_CLOSED / BOOKING_OUTSIDE_BUSINESS_HOURS (also for a customer token; the booking keeps its old time)
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/reschedule
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -793,6 +866,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — past scheduledAt → 422
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/reschedule
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -813,6 +887,7 @@ Authorization: Bearer {{managerToken}}
 
 ### SUCCESS — APPROVED → COMPLETED (no loyalty discount)
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/complete
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -828,6 +903,7 @@ Authorization: Bearer {{managerToken}}
 
 ### SUCCESS — APPROVED → COMPLETED with loyalty discount (discountByPoints)
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/complete
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -846,6 +922,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — booking not APPROVED (PENDING) → 422
 PATCH {{bffUrl}}/v1/bookings/{{bookingId}}/complete
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -860,6 +937,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — missing line in request → 400
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/complete
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -872,6 +950,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — no staff role → 403
 PATCH {{bffUrl}}/v1/bookings/{{approvedBookingId}}/complete
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -891,6 +970,7 @@ Authorization: Bearer {{customerToken}}
 
 ### SUCCESS — mark a no-show (optional internal reason)
 POST {{bffUrl}}/v1/bookings/{{approvedBookingId}}/no-show
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -900,6 +980,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — already terminal → 409 BOOKING_ALREADY_TERMINAL
 POST {{bffUrl}}/v1/bookings/{{completedBookingId}}/no-show
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -907,6 +988,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — customer token → 403
 POST {{bffUrl}}/v1/bookings/{{approvedBookingId}}/no-show
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -914,6 +996,7 @@ Authorization: Bearer {{customerToken}}
 
 ### SUCCESS — manager corrects the no-show to COMPLETED
 POST {{bffUrl}}/v1/bookings/{{approvedBookingId}}/no-show/correct
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -924,6 +1007,7 @@ Authorization: Bearer {{managerToken}}
 
 ### ERROR — reason too short → 400
 POST {{bffUrl}}/v1/bookings/{{approvedBookingId}}/no-show/correct
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 

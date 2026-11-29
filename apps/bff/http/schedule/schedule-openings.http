@@ -11,6 +11,11 @@
 #
 # REST Client environment: select "local" in VS Code status bar
 
+# The BFF answers only requests that carry the web key (WebOnlyGuard, every route, public or not):
+# WEB_INTERNAL_KEY is read from apps/bff/.env.
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+
 # ── File-level response captures (updated automatically when login request runs) ──
 @managerToken  = {{managerLogin.response.body.accessToken}}
 @staffToken    = {{staffLogin.response.body.accessToken}}
@@ -23,6 +28,7 @@
 ###
 # @name managerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -30,6 +36,7 @@ Content-Type: application/json
 ###
 # @name staffLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "staff@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
@@ -37,6 +44,7 @@ Content-Type: application/json
 ###
 # @name customerLogin
 POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 
 { "email": "cliente@email.com.br", "tenantSlug": "{{tenantSlug}}", "type": "customer" }
@@ -49,12 +57,14 @@ Content-Type: application/json
 
 ### List openings in December 2026
 GET {{bffUrl}}/v1/schedule/openings?from=2026-12-01&to=2026-12-31
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 ###
 
 ### List openings scoped to one resource (omit resourceId for tenant-wide only)
 GET {{bffUrl}}/v1/schedule/openings?from=2026-12-01&to=2026-12-31&resourceId={{resourceId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -66,6 +76,7 @@ Authorization: Bearer {{managerToken}}
 ### Create an opening for a normally-closed Sunday
 # @name createOpening
 POST {{bffUrl}}/v1/schedule/openings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -84,6 +95,7 @@ Authorization: Bearer {{managerToken}}
 
 ### Create a resource-scoped opening (set @resourceId to a real Resource id first)
 POST {{bffUrl}}/v1/schedule/openings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -99,6 +111,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 403 — STAFF cannot set resourceId (UC-010f)
 POST {{bffUrl}}/v1/schedule/openings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{staffToken}}
 
@@ -113,6 +126,7 @@ Authorization: Bearer {{staffToken}}
 
 ### 404 — resourceId does not exist or belongs to another tenant (UC-010f A3)
 POST {{bffUrl}}/v1/schedule/openings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -132,6 +146,7 @@ Authorization: Bearer {{managerToken}}
 ### Remove an opening
 # Run createOpening above first; @openingId is captured from its response.
 DELETE {{bffUrl}}/v1/schedule/openings/{{openingId}}
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -142,6 +157,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 422 — Past date
 POST {{bffUrl}}/v1/schedule/openings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -155,6 +171,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 422 — Day already open in businessHours
 POST {{bffUrl}}/v1/schedule/openings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{managerToken}}
 
@@ -168,6 +185,7 @@ Authorization: Bearer {{managerToken}}
 
 ### 403 — Customer token
 POST {{bffUrl}}/v1/schedule/openings
+X-Web-Internal-Key: {{webInternalKey}}
 Content-Type: application/json
 Authorization: Bearer {{customerToken}}
 
@@ -181,4 +199,5 @@ Authorization: Bearer {{customerToken}}
 
 ### 404 — Opening not found
 DELETE {{bffUrl}}/v1/schedule/openings/00000000-0000-4000-8000-000000000099
+X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

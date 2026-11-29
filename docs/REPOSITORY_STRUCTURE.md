@@ -11,7 +11,7 @@
 .
 ├── apps/
 │   ├── backend/          # NestJS modular monolith
-│   │   └── src/contexts/ # booking/ customer/ staff/ loyalty/ notification/ platform/ billing/ (schema, price-list, subscription and billing-account aggregates and repositories, the access, operator, registration and dev-clock use cases; the Charge, ChargeLine and ProviderEvent model and repositories; the Charge flow's use cases are planned)
+│   │   └── src/contexts/ # booking/ customer/ staff/ loyalty/ notification/ platform/ billing/ (schema, price-list, subscription and billing-account aggregates and repositories, the access, operator, registration and dev-clock use cases; the Charge, ChargeLine and ProviderEvent model and repositories; the Charge flow's use cases are built: issue-charge and creation retry, status sweep, reconcile, self-heal and suspension freeze, dunning reminders and the `provider_events` purge, each with its `cron/billing-*` trigger (M26-S05..S10), the provider webhook processing, the dev simulate endpoint, the manager summary, charge-history, billing-identity, payment-link/return and plan catalog/preview reads, and the BOOKING-removal guard and `bookableUntil` cap (M26-S04, S13..S18b); plan save, trial confirm, cancel and reactivate, and operator price changes are planned)
 │   ├── bff/              # NestJS BFF (feature slices under src/features/)
 │   └── web/              # Next.js 16 (domain features + shell slices + shared/)
 ├── packages/
@@ -50,7 +50,7 @@ Backend is already in the canonical shape and should stay close to this layout:
 apps/backend/src/
 ├── config/
 ├── contexts/
-│   ├── billing/       # schema (M25-S03); aggregates land story by story: FeaturePrice (M25-S04), Subscription and BillingAccount (M25-S08) are built, Charge is not; the access resolution (the shared `TenantAccessPort`, its adapter and the `CachingSubscriptionRepository` cache, M25-S13), the internal operator, registration, access and dev-clock controllers, the billing provider port with its registry and fake provider and Asaas event normalizer (M25-S14), and the signup-registration lock adapter (`infrastructure/locks/`) are built
+│   ├── billing/       # schema (M25-S03); aggregates land story by story: FeaturePrice (M25-S04), Subscription and BillingAccount (M25-S08) and Charge, ChargeLine and ProviderEvent (M26-S02) are built, and the Charge flow's use cases, the six `cron` trigger routes (`cron-billing.controller.ts`), the webhook, manager read, payment, identity and plan-read use cases (M26-S04..S18b) are built too (plan save, cancel/reactivate and operator price changes are planned); the access resolution (the shared `TenantAccessPort`, its adapter and the `CachingSubscriptionRepository` cache, M25-S13), the internal operator, registration, access and dev-clock controllers, the billing provider port with its registry and fake provider and Asaas event normalizer (M25-S14), and the signup-registration lock adapter (`infrastructure/locks/`) are built
 │   ├── booking/
 │   │   ├── domain/
 │   │   ├── application/
@@ -115,7 +115,7 @@ The BFF mirrors backend ownership by feature slice. Domain-owned code uses the c
 apps/bff/src/
 ├── features/
 │   ├── auth/                 # technical slice: OAuth, JWT issuance, tenant selection
-│   ├── billing/              # domain slice (partly built): `GET /v1/billing/access` (M25-S13, role-reduced); the Asaas provider webhook route (`billing.webhook.public.controller.ts`, M26-S04); manager billing routes and public prices are planned
+│   ├── billing/              # domain slice (partly built): `GET /v1/billing/access` (M25-S13, role-reduced); the Asaas provider webhook route (`billing.webhook.public.controller.ts`, M26-S04); the manager reads (`GET /v1/billing/summary`, `/charges`, `/identity`, `/plan`), `PUT /v1/billing/identity`, `POST /v1/billing/plan/preview` and the two payment routes (`billing.controller.ts`, M26-S14..S17), and public prices (`billing.public.controller.ts`, M26-S23) are built; the plan save, cancel and reactivate routes are planned
 │   ├── booking/              # domain slice: bookings, schedule, services, attachments
 │   ├── customer/             # domain slice
 │   ├── loyalty/              # domain slice

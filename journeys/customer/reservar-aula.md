@@ -63,9 +63,9 @@ flowchart TD
 
 | Call | When | Roles |
 |---|---|---|
-| `GET /v1/class-types` | Catálogo de aulas — page load. `ClassType` is a BFF read model composed from `Service` + `ClassScheduleTemplate` + next-session projection — **never** a persistence aggregate (canonical vocabulary: `docs/USE_CASES.md` UC-081/UC-079). | CUSTOMER |
-| `GET /v1/class-types/:classTypeId/sessions?from=&limit=` | Seleção de sessão drop-in (UC-085) | CUSTOMER |
-| `GET /v1/class-types/:classTypeId/recurring-slots` | Montagem da série | CUSTOMER |
+| `GET /v1/class-types` (contract to confirm in M24-S17) | Catálogo de aulas — page load. `ClassType` is a BFF read model composed from `Service` + `ClassScheduleTemplate` + next-session projection — **never** a persistence aggregate (canonical vocabulary: `docs/USE_CASES.md` UC-081/UC-079). | CUSTOMER |
+| `GET /class-sessions?serviceId=&from=` | Seleção de sessão drop-in (UC-085) — authoritative browse read (`docs/API_CONTRACTS.md`, plan/M24 S04); replaces the discovery-era `GET /v1/class-types/:classTypeId/sessions?from=&limit=` | CUSTOMER |
+| `GET /v1/class-types/:classTypeId/recurring-slots` | Montagem da série — discovery-era route, contract to confirm in M24-S17 | CUSTOMER |
 | `POST /v1/class-session-bookings` | Confirmação drop-in (UC-086/087) | CUSTOMER |
 | `POST /v1/recurring-enrollments` | Confirmação série (UC-093) | CUSTOMER |
 
