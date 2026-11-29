@@ -368,6 +368,12 @@ export const BillingErrorCode = {
   FEATURE_HAS_DEPENDENTS: 'BILLING_FEATURE_HAS_DEPENDENTS',
   PLAN_EMPTY: 'BILLING_PLAN_EMPTY',
   NO_PRICE_FOR_COUNTRY: 'BILLING_NO_PRICE_FOR_COUNTRY',
+  // The plan save and the trial confirm (M26-S19b, UC-136): removing BOOKING while a commitment
+  // extends past the effective date (409, carries the blockers), a plan the subscription's state
+  // does not allow to change (409) and a trial plan that is already confirmed (409).
+  FEATURE_IN_USE: 'BILLING_FEATURE_IN_USE',
+  PLAN_CHANGE_NOT_ALLOWED: 'BILLING_PLAN_CHANGE_NOT_ALLOWED',
+  PLAN_ALREADY_CONFIRMED: 'BILLING_PLAN_ALREADY_CONFIRMED',
   // Paying a charge (M26-S15, UC-119): a charge that cannot be paid any more (409), the billing
   // identity a held charge still waits for (422, reused by the plan save and reactivate), a provider
   // that cannot issue a link or create a charge (503, retryable, reused by reactivate) and a charge id

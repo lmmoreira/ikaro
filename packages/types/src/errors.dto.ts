@@ -28,6 +28,23 @@ export interface RecurringScheduleConflictProblemDetail extends ProblemDetail {
   conflicts?: RecurringScheduleConflict[];
 }
 
+/** One commitment that blocks removing BOOKING (M26-S18a): an id and a tenant-local date, never customer data. */
+export interface BillingFeatureInUseBlocker {
+  category: 'BOOKING' | 'RECURRING_SCHEDULE';
+  id: string;
+  /** `YYYY-MM-DD`: a booking's end day or a schedule's last day. */
+  date: string;
+}
+
+/**
+ * `409 BILLING_FEATURE_IN_USE` (M26-S19b, UC-136 A11). `params` carries the counts and the date for
+ * the message (`effectiveFrom`, `bookings`, `recurringSchedules`); the bounded list of what blocks
+ * (at most 10, bookings first) rides beside it, because `params` holds scalars only.
+ */
+export interface FeatureInUseProblemDetail extends ProblemDetail {
+  blockers: BillingFeatureInUseBlocker[];
+}
+
 export interface ValidationViolation {
   field: string;
   code: string;

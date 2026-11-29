@@ -169,6 +169,7 @@
     "event": "PlanChanged",
     "consumers": [
       "audit-log",
+      "revalidate-hotsite-on-plan-change",
       "send-plan-changed-notification"
     ]
   },

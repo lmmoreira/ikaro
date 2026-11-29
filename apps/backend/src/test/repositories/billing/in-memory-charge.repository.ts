@@ -77,6 +77,32 @@ export class InMemoryChargeRepository implements IChargeRepository {
       .sort((a, b) => a.dueDate.value.localeCompare(b.dueDate.value) || a.id.localeCompare(b.id));
   }
 
+  async hasUnresolvedProviderCancel(
+    tenantId: string,
+    subscriptionId: string,
+    kind: 'PERIOD' | 'RECOVERY',
+    periodStart: string | null,
+    excludeChargeId: string,
+    inFlightSince: Date,
+  ): Promise<boolean> {
+    return this.saved.some((c) => {
+      const predecessor =
+        c.tenantId === tenantId &&
+        c.subscriptionId === subscriptionId &&
+        c.kind === kind &&
+        c.id !== excludeChargeId &&
+        c.status === 'CANCELED' &&
+        (kind === 'RECOVERY' || (c.periodStart?.value ?? null) === periodStart);
+      if (!predecessor) return false;
+      const lastAttempt = this.claims.get(c.id)?.lastAttemptAt ?? null;
+      const creationInFlight =
+        c.providerChargeId === null &&
+        lastAttempt !== null &&
+        lastAttempt.getTime() >= inFlightSince.getTime();
+      return c.providerCancelPending || creationInFlight;
+    });
+  }
+
   async findOpenRecoveryBySubscription(
     tenantId: string,
     subscriptionId: string,

@@ -1822,6 +1822,7 @@ Persist the manager's plan choice. **`PUT /v1/billing/plan`** `{ items: [{ featu
   - [ ] Error cases: cancel on `SUSPENDED` / `exempt` → `BILLING_CANCEL_NOT_ALLOWED`; reactivate on an `OPERATOR` suspension or with nothing to reactivate → `BILLING_REACTIVATE_NOT_ALLOWED` (the purged-tenant case arrives with M27); reactivate with no billing address → `BILLING_ADDRESS_REQUIRED` and no charge created or cancelled
 - Integration:
   - [ ] **Concurrency (`UQ_billing_charges_open_recovery`):** two simultaneous reactivates produce one open recovery charge and both responses carry it
+  - [ ] **Concurrency (B-R1) with the plan save (carried from M26-S19b):** a manager `reactivate` racing a plan save on a payment-suspended subscription leaves exactly one open recovery charge, priced from the plan that won (S19b's save re-issues the open recovery charge, and S19b could not test this race because reactivate does not exist yet); mutation-check it like S19b's `save-plan.use-case.integration.spec.ts`
   - [ ] **Concurrency (B-R1):** a cancel racing a webhook payment serialises; a payment arriving first leaves the subscription `ACTIVE` with a scheduled cancel only if requested after
   - [ ] Provider cancel failure → local state saved, reconcile later; provider create failure on reactivate → `BILLING_PROVIDER_UNAVAILABLE`, charge `PENDING`, retry covered by S05's retry query
   - [ ] "Old charge already paid" path reactivates without a recovery charge

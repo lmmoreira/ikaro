@@ -17,8 +17,10 @@ import type {
   BillingIdentityResponse,
   BillingPaymentLinkResponse,
   BillingPaymentReturnResponse,
+  BillingPlanConfirmResponse,
   BillingPlanPreviewResponse,
   BillingPlanResponse,
+  BillingPlanSaveResponse,
   BillingSummaryResponse,
 } from '@ikaro/types';
 import {
@@ -36,8 +38,10 @@ import { AppLogger } from '../../shared/observability/app-logger';
 import {
   toBillingAccessResponse,
   toBillingChargesResponse,
+  toBillingPlanConfirmResponse,
   toBillingPlanPreviewResponse,
   toBillingPlanResponse,
+  toBillingPlanSaveResponse,
   toBillingSummaryResponse,
 } from './billing.mapper';
 import {
@@ -54,7 +58,9 @@ import {
   BackendBillingIdentitySchema,
   BackendBillingPaymentLinkSchema,
   BackendBillingPaymentReturnSchema,
+  BackendBillingPlanConfirmSchema,
   BackendBillingPlanPreviewSchema,
+  BackendBillingPlanSaveSchema,
   BackendBillingPlanSchema,
   BackendBillingSummarySchema,
 } from './billing.schemas';
@@ -140,6 +146,28 @@ export class BillingController {
       items: body.items,
     });
     return toBillingPlanPreviewResponse(BackendBillingPlanPreviewSchema.parse(raw));
+  }
+
+  // UC-136 main flow 3 (M26-S19b): the backend validates, schedules and re-issues; this layer
+  // forwards its typed refusals (read-only states, `BILLING_FEATURE_IN_USE` with its blockers) and
+  // carries no check or annotation of its own (M25-S33).
+  @Put('plan')
+  @HttpCode(HttpStatus.OK)
+  @Roles('MANAGER')
+  async savePlan(
+    @Body(new ZodValidationPipe(PlanPreviewSchema)) body: PlanPreviewDto,
+  ): Promise<BillingPlanSaveResponse> {
+    const raw = await this.backendHttp.put<unknown>('/billing/plan', { items: body.items });
+    return toBillingPlanSaveResponse(BackendBillingPlanSaveSchema.parse(raw));
+  }
+
+  // UC-136 A13: the trial's default selection confirmed unchanged; no body.
+  @Post('plan/confirm')
+  @HttpCode(HttpStatus.OK)
+  @Roles('MANAGER')
+  async confirmPlan(): Promise<BillingPlanConfirmResponse> {
+    const raw = await this.backendHttp.post<unknown>('/billing/plan/confirm', {});
+    return toBillingPlanConfirmResponse(BackendBillingPlanConfirmSchema.parse(raw));
   }
 
   // UC-119: the one route that returns a provider URL. The backend owns "is it payable" and

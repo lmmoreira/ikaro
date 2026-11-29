@@ -103,6 +103,49 @@ X-Actor-Role: MANAGER
 
 { "items": [{ "featureKey": "HOTSITE", "tier": "STANDARD" }, { "featureKey": "LOYALTY", "tier": "STANDARD" }] }
 
+### Save the plan (M26-S19b, UC-136): 200 { planConfirmedAt, effectiveFrom, deferredBecauseNextInvoicePaid, newTotalMinor, openCharge }.
+### During a trial it also confirms the plan; while SUSPENDED for payment effectiveFrom is null (it applies at the payment).
+PUT {{baseUrl}}/billing/plan
+Content-Type: application/json
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
+{ "items": [{ "featureKey": "HOTSITE", "tier": "STANDARD" }, { "featureKey": "CHATBOT", "tier": "PLUS" }] }
+
+### Save without BOOKING while a booking or recurring schedule reaches the effective date: 409 BILLING_FEATURE_IN_USE
+### (params: effectiveFrom, bookings, recurringSchedules; blockers: at most 10 { category, id, date })
+PUT {{baseUrl}}/billing/plan
+Content-Type: application/json
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
+{ "items": [{ "featureKey": "HOTSITE", "tier": "STANDARD" }] }
+
+### Save while PAST_DUE, exempt, cancelling or operator-suspended: 409 BILLING_PLAN_CHANGE_NOT_ALLOWED
+### Save with no billing address saved: 422 BILLING_ADDRESS_REQUIRED
+### Save with an unmet dependency / an empty plan / a tier with no price: 422 (as the preview)
+PUT {{baseUrl}}/billing/plan
+Content-Type: application/json
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
+{ "items": [] }
+
+### Confirm the trial's default plan unchanged: 200 { planConfirmedAt }; issues the first invoice when the
+### trial end is within the 10-day lead. 409 BILLING_PLAN_ALREADY_CONFIRMED, 409 BILLING_PLAN_CHANGE_NOT_ALLOWED
+### (not a trial / exempt), 422 BILLING_ADDRESS_REQUIRED
+POST {{baseUrl}}/billing/plan/confirm
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
 ### Empty selection: 422 BILLING_PLAN_EMPTY
 POST {{baseUrl}}/billing/plan/preview
 Content-Type: application/json

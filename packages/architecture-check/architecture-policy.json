@@ -213,6 +213,14 @@
         "reviewBy": "2027-02-28"
       },
       {
+        "source": "apps/backend/src/contexts/platform/infrastructure/events/plan-changed-hotsite-revalidation.handler.ts",
+        "target": "billing",
+        "targetPaths": ["apps/backend/src/contexts/billing/domain/events/plan-changed.event.ts"],
+        "rationale": "Platform revalidates the hotsite when its tenant saves a plan: a BOOKING cap set or cleared changes the manifest's booking window (M26-S19b, UC-136 A11).",
+        "owner": "platform",
+        "reviewBy": "2027-02-28"
+      },
+      {
         "source": "apps/backend/src/contexts/loyalty/infrastructure/events/booking-completed.handler.ts",
         "target": "booking",
         "targetPaths": [
@@ -1119,22 +1127,6 @@
       "rationale": "M26-S11: thrown by findPlatformTemplate and consumed only by Billing's asynchronous email handlers (S12), which log billing_template_missing and rethrow so Pub/Sub redelivers. Notification has no HTTP transport mapper, the same reasoning as the EmailDeliveryException exception above, so no endpoint can throw it.",
       "owner": "notification",
       "reviewBy": "2027-05-23"
-    },
-    {
-      "rule": "error-mapper-coverage",
-      "class": "PlanChangeNotAllowedError",
-      "path": "apps/backend/src/contexts/billing/domain/errors/billing-domain.error.ts",
-      "rationale": "M26-S19a: thrown by Subscription.applySelectionFrom and confirmPlan, which no route calls until M26-S19b adds the plan save and confirm use cases; S19b maps it (409 BILLING_PLAN_CHANGE_NOT_ALLOWED) and removes this exception. A wire code is additive-only once shipped, so the code is not minted before an endpoint can throw it (the M25-S08 precedent).",
-      "owner": "billing",
-      "reviewBy": "2027-02-28"
-    },
-    {
-      "rule": "error-mapper-coverage",
-      "class": "PlanAlreadyConfirmedError",
-      "path": "apps/backend/src/contexts/billing/domain/errors/billing-domain.error.ts",
-      "rationale": "M26-S19a: thrown by Subscription.confirmPlan, which no route calls until M26-S19b adds the confirm use case; S19b maps it (409 BILLING_PLAN_ALREADY_CONFIRMED) and removes this exception.",
-      "owner": "billing",
-      "reviewBy": "2027-02-28"
     },
     {
       "rule": "shared-vo-error-mapper-coverage",

@@ -5,8 +5,10 @@ import {
   type BillingAccessResponse,
   type BillingChargesResponse,
   type BillingOpenChargeDto,
+  type BillingPlanConfirmResponse,
   type BillingPlanPreviewResponse,
   type BillingPlanResponse,
+  type BillingPlanSaveResponse,
   type BillingSummaryReadyResponse,
   type BillingSummaryResponse,
   type PublicPricesResponse,
@@ -16,7 +18,9 @@ import { ZodError } from 'zod';
 import type {
   BackendBillingCharges,
   BackendBillingPlan,
+  BackendBillingPlanConfirm,
   BackendBillingPlanPreview,
+  BackendBillingPlanSave,
   BackendBillingSummary,
   BackendPublicPrices,
   BackendTenantAccess,
@@ -249,6 +253,32 @@ export function toBillingPlanPreviewResponse(
     effectiveFrom: backend.effectiveFrom,
     deferredBecauseNextInvoicePaid: backend.deferredBecauseNextInvoicePaid,
   };
+}
+
+export function toBillingPlanSaveResponse(
+  backend: BackendBillingPlanSave,
+): BillingPlanSaveResponse {
+  return {
+    planConfirmedAt: backend.planConfirmedAt,
+    effectiveFrom: backend.effectiveFrom,
+    deferredBecauseNextInvoicePaid: backend.deferredBecauseNextInvoicePaid,
+    newTotalMinor: backend.newTotalMinor,
+    openCharge:
+      backend.openCharge === null
+        ? null
+        : {
+            id: backend.openCharge.id,
+            amountMinor: backend.openCharge.amountMinor,
+            status: backend.openCharge.status,
+            hasPaymentLink: backend.openCharge.hasPaymentLink,
+          },
+  };
+}
+
+export function toBillingPlanConfirmResponse(
+  backend: BackendBillingPlanConfirm,
+): BillingPlanConfirmResponse {
+  return { planConfirmedAt: backend.planConfirmedAt };
 }
 
 /**

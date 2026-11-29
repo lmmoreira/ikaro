@@ -220,6 +220,30 @@ export interface BillingPlanPreviewResponse {
   deferredBecauseNextInvoicePaid: boolean;
 }
 
+/** The open charge a plan save leaves behind: what the page needs to offer "Pagar agora" (never the URL). */
+export type BillingPlanSaveOpenChargeDto = Pick<
+  BillingOpenChargeDto,
+  'id' | 'amountMinor' | 'status' | 'hasPaymentLink'
+>;
+
+/** `PUT /v1/billing/plan` (UC-136 main flow 3, M26-S19b). */
+export interface BillingPlanSaveResponse {
+  /** ISO-8601 UTC; set once the trial plan is confirmed (a save during the trial confirms it), `null` otherwise. */
+  planConfirmedAt: string | null;
+  /** What a preview of the same selection answers; `null` while `SUSPENDED` for a payment reason (applies at the payment). */
+  effectiveFrom: string | null;
+  deferredBecauseNextInvoicePaid: boolean;
+  newTotalMinor: number;
+  /** The invoice to pay now (the re-issued next-period charge, or the recovery charge while suspended), if any. */
+  openCharge: BillingPlanSaveOpenChargeDto | null;
+}
+
+/** `POST /v1/billing/plan/confirm` (trial only, UC-136 A13). */
+export interface BillingPlanConfirmResponse {
+  /** ISO-8601 UTC. */
+  planConfirmedAt: string;
+}
+
 export interface BillingChargeLineDto {
   featureKey: FeatureKey;
   tier: ChatbotTier | 'STANDARD';
