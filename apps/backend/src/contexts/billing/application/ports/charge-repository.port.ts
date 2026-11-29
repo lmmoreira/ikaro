@@ -50,12 +50,15 @@ export interface IChargeRepository {
   ): Promise<Charge | null>;
 
   /**
-   * Whether a charge this one replaced is still payable at the provider: another charge of the
+   * Whether a charge this one replaced may still be payable at the provider: another charge of the
    * subscription, of the same `kind` and (for a `PERIOD` charge) the same `period_start`, that is
-   * `CANCELED` with `provider_cancel_pending` still set (UC-136 main flow 3, UC-134). A replacement
-   * must not be made payable while this is true, or the payer holds two payable invoices for one
-   * period; the cancel retry clears the flag and the creation retry then proceeds. `excludeChargeId`
-   * is the replacement itself. Served by the subscription's own charges (a handful of rows).
+   * `CANCELED` and either has `provider_cancel_pending` still set, or has **no provider id yet but a
+   * creation attempt started at or after `inFlightSince`** (its provider call may still be running;
+   * once it returns, the creation step sets the flag itself and cancels it) (UC-136 main flow 3,
+   * UC-134). A replacement must not be made payable while this is true, or the payer holds two
+   * payable invoices for one period; the cancel retry clears the flag and the creation retry then
+   * proceeds. `excludeChargeId` is the replacement itself. Served by the subscription's own charges
+   * (a handful of rows).
    */
   hasUnresolvedProviderCancel(
     tenantId: string,
@@ -63,6 +66,7 @@ export interface IChargeRepository {
     kind: 'PERIOD' | 'RECOVERY',
     periodStart: string | null,
     excludeChargeId: string,
+    inFlightSince: Date,
   ): Promise<boolean>;
 
   /** The charges a tenant can still pay (`PENDING` / `OVERDUE`), oldest due date first. */

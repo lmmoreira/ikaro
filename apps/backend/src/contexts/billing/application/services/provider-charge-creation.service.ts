@@ -10,6 +10,7 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import type { BillingAccount, BillingProvider } from '../../domain/billing-account.aggregate';
+import { PROVIDER_CREATION_LEASE_MINUTES } from '../../domain/billing-constants';
 import type { Charge } from '../../domain/charge.aggregate';
 import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
@@ -128,6 +129,7 @@ export class ProviderChargeCreationService {
       charge.kind,
       charge.periodStart?.value ?? null,
       charge.id,
+      new Date(this.clock.now().getTime() - PROVIDER_CREATION_LEASE_MINUTES * 60_000),
     );
   }
 

@@ -1,5 +1,18 @@
+import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
+import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
+import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
+import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
+import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
+import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
+import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import {
+  FeatureInUseError,
+  PlanChangeNotAllowedError,
+} from '../../domain/errors/billing-domain.error';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
-import { PlanChangeNotAllowedError } from '../../domain/errors/billing-domain.error';
+import { TypeOrmChargeRepository } from '../../infrastructure/repositories/typeorm-charge.repository';
+import { TypeOrmSubscriptionRepository } from '../../infrastructure/repositories/typeorm-subscription.repository';
 import { TypeOrmBookableUntilLockAdapter } from '../../../../shared/infrastructure/typeorm-bookable-until-lock.adapter';
 import {
   addDaysUTC,
@@ -37,12 +50,14 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
   let world: SweepWorld;
   let booking: InMemoryBillingBookingPort;
   let savePlan: SavePlanUseCase;
+  let savePlanWithRealOutbox: SavePlanUseCase;
+  let issuer: PeriodChargeIssuer;
   let effective: string;
 
   beforeAll(async () => {
     world = await createSweepWorld();
     booking = new InMemoryBillingBookingPort();
-    const issuer = new PeriodChargeIssuer(
+    issuer = new PeriodChargeIssuer(
       world.subscriptions,
       world.accounts,
       world.charges,
@@ -68,6 +83,45 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       new ProviderChargeReissueService(world.cancellation, world.creation),
       issuer,
     );
+    // The same use case over repositories that write the REAL outbox, to read `shared.outbox` itself.
+    const outboxRepo = new TypeOrmOutboxRepository(world.ds.getRepository(OutboxEventEntity));
+    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: false });
+    const publisher = new OutboxPublisher(
+      outboxRepo,
+      new OutboxRelayService(
+        outboxRepo,
+        new InMemoryEventBus(),
+        new TypeOrmInboxRepository(world.ds.getRepository(InboxRecordEntity)),
+        config,
+        world.txManager,
+      ),
+      config,
+    );
+    const realSubscriptions = new TypeOrmSubscriptionRepository(
+      world.ds.getRepository(SubscriptionEntity),
+      publisher,
+    );
+    const realCharges = new TypeOrmChargeRepository(
+      world.ds.getRepository(ChargeEntity),
+      publisher,
+    );
+    savePlanWithRealOutbox = new SavePlanUseCase(
+      realSubscriptions,
+      world.accounts,
+      realCharges,
+      world.prices,
+      booking,
+      lock,
+      world.txManager,
+      world.clock,
+      new PlanChangeChargePlanner(
+        realCharges,
+        world.prices,
+        new RecoveryChargePlanner(realCharges, world.prices),
+      ),
+      new ProviderChargeReissueService(world.cancellation, world.creation),
+      issuer,
+    );
   });
 
   const lock = new TypeOrmBookableUntilLockAdapter();
@@ -85,9 +139,9 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
 
   // An ACTIVE tenant whose paid period ends in ten days: HOTSITE and BOOKING, the next period
   // starts on `effective`.
-  async function seedActive(withBooking = true): Promise<SweepTenant> {
+  async function seedActive(withBooking = true, daysUntilEffective = 11): Promise<SweepTenant> {
     const today = todayInTimezone(ZONE, new Date());
-    effective = addDaysUTC(today, 11);
+    effective = addDaysUTC(today, daysUntilEffective);
     const tenant = await world.seedSubscription({
       configure: (b) => b.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate(effective),
     });
@@ -95,7 +149,7 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       { tenantId: tenant.tenantId },
       {
         currentPeriodStart: world.daysAgo(20),
-        currentPeriodEnd: localDateEndUTC(addDaysUTC(today, 10), ZONE),
+        currentPeriodEnd: localDateEndUTC(addDaysUTC(today, daysUntilEffective - 1), ZONE),
       },
     );
     if (withBooking) {
@@ -186,6 +240,186 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
     expect(result.effectiveFrom! > effective).toBe(true);
     const rows = await world.chargeRows(tenant.tenantId);
     expect(rows.map((row) => row.status)).toEqual(['PAID']);
+  });
+
+  it('writes the PlanChanged outbox row with the committed plan rows, in the save’s own transaction', async () => {
+    const tenant = await seedActive();
+
+    await savePlanWithRealOutbox.execute({
+      tenantId: tenant.tenantId,
+      items: [HOTSITE],
+      actorId: 'manager-1',
+      correlationId: 'corr-outbox',
+    });
+
+    const rows = await world.ds
+      .getRepository(OutboxEventEntity)
+      .find({ where: { tenantId: tenant.tenantId } });
+    expect(rows.map((row) => row.eventName)).toEqual(['PlanChanged']);
+    expect(rows[0].payload).toMatchObject({ correlationId: 'corr-outbox' });
+    const items = await world.ds
+      .getRepository(SubscriptionItemEntity)
+      .find({ where: { tenantId: tenant.tenantId } });
+    expect(items.some((item) => item.featureKey === 'BOOKING' && item.endsAt !== null)).toBe(true);
+    await world.ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = $1`, [tenant.tenantId]);
+  });
+
+  it('B-R1: a save racing the issue job on one subscription serialises: exactly one open invoice for the period, carrying the final selection', async () => {
+    // The next invoice is due inside the 10-day lead and not issued yet: the job and the save both want it.
+    const tenant = await seedActive(false, 5);
+
+    await Promise.all([
+      issuer.execute({ tenantId: tenant.tenantId, correlationId: 'corr-issue' }),
+      save(tenant, [HOTSITE, BOOKING]),
+    ]);
+
+    const open = await world.charges.findOpenByTenant(tenant.tenantId);
+    expect(open).toHaveLength(1);
+    expect(open[0].periodStart?.value).toBe(effective);
+    expect(open[0].lines.map((line) => line.featureKey).sort()).toEqual(['BOOKING', 'HOTSITE']);
+  });
+
+  it('a payment arriving after the save cancelled the invoice (the late webhook) keeps the paid period on the plan it was paid for', async () => {
+    const tenant = await seedActive(false);
+    const old = await world.seedCharge(tenant, {
+      period: [effective, addDaysUTC(effective, 29)],
+      dueDate: effective,
+    });
+    await save(tenant, [HOTSITE, BOOKING]);
+    expect((await world.chargeRows(tenant.tenantId)).find((row) => row.id === old.id)?.status).toBe(
+      'CANCELED',
+    );
+
+    await world.applyFact.execute({
+      tenantId: tenant.tenantId,
+      chargeId: old.id,
+      fact: { type: 'PAID', method: 'PIX', paidAt: new Date(), receiptUrl: null },
+      recipientEmail: null,
+      correlationId: 'corr-late-payment',
+    });
+
+    const rows = await world.chargeRows(tenant.tenantId);
+    expect(rows.find((row) => row.id === old.id)?.status).toBe('PAID');
+    expect(rows.filter((row) => row.status === 'PAID' || row.status === 'PENDING')).toHaveLength(1);
+    const items = await world.ds
+      .getRepository(SubscriptionItemEntity)
+      .find({ where: { tenantId: tenant.tenantId } });
+    // The paid period holds HOTSITE alone; BOOKING starts only after it.
+    const booking = items.filter((item) => item.featureKey === 'BOOKING');
+    const periodEnd = localDateEndUTC(addDaysUTC(effective, 29), ZONE).getTime();
+    expect(booking.length).toBeGreaterThan(0);
+    expect(booking.every((item) => item.startsAt.getTime() > periodEnd)).toBe(true);
+  });
+
+  it('a save cancelling a charge whose provider creation is in flight: the orphan provider charge is cancelled when the call returns, and the replacement waits for it', async () => {
+    const tenant = await seedActive(false);
+    const old = await world.seedCharge(tenant, {
+      period: [effective, addDaysUTC(effective, 29)],
+      dueDate: effective,
+      ready: false,
+    });
+    let release!: () => void;
+    let reached!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const atProvider = new Promise<void>((resolve) => (reached = resolve));
+    const original = world.provider.createCharge.bind(world.provider);
+    jest.spyOn(world.provider, 'createCharge').mockImplementationOnce(async (input) => {
+      reached();
+      await gate;
+      return original(input);
+    });
+    const creating = world.creation.execute({
+      tenantId: tenant.tenantId,
+      chargeId: old.id,
+      correlationId: 'corr-create',
+    });
+    await atProvider;
+
+    const result = await save(tenant, [HOTSITE, BOOKING]);
+
+    // The replacement did not become payable beside the invoice still being created.
+    expect(result.openCharge).toMatchObject({ hasPaymentLink: false });
+    release();
+    await expect(creating).resolves.toBe('CANCELED');
+    const rows = await world.chargeRows(tenant.tenantId);
+    const cancelled = rows.find((row) => row.id === old.id)!;
+    expect(cancelled).toMatchObject({ status: 'CANCELED', providerCancelPending: false });
+    expect(cancelled.providerChargeId).not.toBeNull();
+    const replacement = rows.find((row) => row.id !== old.id)!;
+    expect(replacement.providerCreationStatus).toBe('PENDING');
+    await world.ds
+      .getRepository(ChargeEntity)
+      .update({ id: replacement.id }, { providerCreationLastAttemptAt: null });
+    await expect(
+      world.creation.execute({
+        tenantId: tenant.tenantId,
+        chargeId: replacement.id,
+        correlationId: 'corr-retry',
+      }),
+    ).resolves.toBe('READY');
+  });
+
+  it('B-U1: a booking that commits while the save waits is counted: the save is refused and writes nothing', async () => {
+    const tenant = await seedActive();
+    const holder = await holdTransaction({ txManager: world.txManager }, () =>
+      lock.lockCommitmentsShared(tenant.tenantId),
+    );
+    const since = await databaseNow(world.ds);
+    const saving = save(tenant, [HOTSITE]).then(
+      () => null,
+      (err: unknown) => err,
+    );
+
+    try {
+      await waitForBlockedLock(world.ds, 'advisory', since);
+      // The booking commits while the save waits: the count the save then reads includes it.
+      booking.seedImpact(tenant.tenantId, {
+        bookings: 1,
+        recurringSchedules: 0,
+        blockers: [{ category: 'BOOKING', id: 'booking-1', date: effective }],
+      });
+    } finally {
+      await holder.release();
+    }
+
+    expect(await saving).toBeInstanceOf(FeatureInUseError);
+    const items = await world.ds
+      .getRepository(SubscriptionItemEntity)
+      .find({ where: { tenantId: tenant.tenantId } });
+    expect(items.every((item) => item.endsAt === null)).toBe(true);
+    expect(world.outbox.published.filter((event) => event.eventName === 'PlanChanged')).toEqual([]);
+  });
+
+  it('suspended for payment: two saves racing leave exactly one open recovery charge', async () => {
+    const tenant = await world.seedSubscription({
+      configure: (b) =>
+        b
+          .withStatus('SUSPENDED')
+          .withSuspension('NON_PAYMENT', world.daysAgo(2))
+          .withTrialEndsAt(null),
+    });
+    await world.ds
+      .getRepository(SubscriptionItemEntity)
+      .insert(
+        new SubscriptionItemEntityBuilder()
+          .withTenantId(tenant.tenantId)
+          .withSubscriptionId(tenant.subscriptionId)
+          .withFeatureKey('BOOKING')
+          .withStartsAt(world.daysAgo(30))
+          .build(),
+      );
+    await world.seedCharge(tenant, {
+      kind: 'RECOVERY',
+      dueDate: addDaysUTC(todayInTimezone(ZONE, new Date()), 5),
+    });
+
+    await Promise.all([save(tenant, [HOTSITE]), save(tenant, [HOTSITE, BOOKING])]);
+
+    const rows = await world.chargeRows(tenant.tenantId);
+    const openRecovery = rows.filter(
+      (row) => row.kind === 'RECOVERY' && (row.status === 'PENDING' || row.status === 'OVERDUE'),
+    );
+    expect(openRecovery).toHaveLength(1);
   });
 
   it('never makes the replacement payable while the old invoice is still payable at the provider; the creation proceeds once the cancel is retried', async () => {

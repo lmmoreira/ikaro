@@ -83,17 +83,24 @@ export class InMemoryChargeRepository implements IChargeRepository {
     kind: 'PERIOD' | 'RECOVERY',
     periodStart: string | null,
     excludeChargeId: string,
+    inFlightSince: Date,
   ): Promise<boolean> {
-    return this.saved.some(
-      (c) =>
+    return this.saved.some((c) => {
+      const predecessor =
         c.tenantId === tenantId &&
         c.subscriptionId === subscriptionId &&
         c.kind === kind &&
         c.id !== excludeChargeId &&
         c.status === 'CANCELED' &&
-        c.providerCancelPending &&
-        (kind === 'RECOVERY' || (c.periodStart?.value ?? null) === periodStart),
-    );
+        (kind === 'RECOVERY' || (c.periodStart?.value ?? null) === periodStart);
+      if (!predecessor) return false;
+      const lastAttempt = this.claims.get(c.id)?.lastAttemptAt ?? null;
+      const creationInFlight =
+        c.providerChargeId === null &&
+        lastAttempt !== null &&
+        lastAttempt.getTime() >= inFlightSince.getTime();
+      return c.providerCancelPending || creationInFlight;
+    });
   }
 
   async findOpenRecoveryBySubscription(

@@ -131,7 +131,7 @@ describe('BillingController plan save and confirm (integration, UC-136)', () => 
   const itemsOf = (tenantId: string) =>
     ds.getRepository(SubscriptionItemEntity).find({ where: { tenantId } });
 
-  it('schedules the removal at the next period, keeps today’s row and writes PlanChanged with the save', async () => {
+  it('schedules the removal at the next period, keeps today’s row and starts the change the day after the paid period', async () => {
     const tenantId = await seedTenant([standard('HOTSITE'), standard('BOOKING')]);
 
     const { body } = await put(tenantId, [standard('HOTSITE')]).expect(200);

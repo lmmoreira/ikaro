@@ -113,17 +113,25 @@ export class TypeOrmChargeRepository extends ChargeJobSelectors implements IChar
     kind: 'PERIOD' | 'RECOVERY',
     periodStart: string | null,
     excludeChargeId: string,
+    inFlightSince: Date,
   ): Promise<boolean> {
+    const predecessor = {
+      tenantId,
+      subscriptionId,
+      kind,
+      status: 'CANCELED',
+      id: Not(excludeChargeId),
+      ...(kind === 'PERIOD' ? { periodStart: periodStart ?? IsNull() } : {}),
+    };
     return this.readManager().exists(ChargeEntity, {
-      where: {
-        tenantId,
-        subscriptionId,
-        kind,
-        status: 'CANCELED',
-        providerCancelPending: true,
-        id: Not(excludeChargeId),
-        ...(kind === 'PERIOD' ? { periodStart: periodStart ?? IsNull() } : {}),
-      },
+      where: [
+        { ...predecessor, providerCancelPending: true },
+        {
+          ...predecessor,
+          providerChargeId: IsNull(),
+          providerCreationLastAttemptAt: MoreThanOrEqual(inFlightSince),
+        },
+      ],
     });
   }
 

@@ -115,6 +115,38 @@ describe('ProviderChargeReissueService (UC-136 main flow 3)', () => {
     });
   });
 
+  it('waits while the old charge’s own provider creation may still be running, and creates once its lease is over', async () => {
+    const subscription = active();
+    await h.seedTenant(subscription);
+    const old = await h.seedCharge(subscription, {
+      period: ['2026-04-01', '2026-04-30'],
+      dueDate: '2026-04-01',
+      ready: false,
+    });
+    // The old charge's creation holds its lease (the provider call is in flight, no provider id
+    // yet) when the save cancels it locally: nothing is flagged, because nothing is known yet.
+    await h.charges.claimForProviderCreation(subscription.tenantId, old.id, h.clock.now());
+    const locked = (await h.charges.findById(subscription.tenantId, old.id))!;
+    locked.cancel();
+    await h.charges.save(locked);
+    const replacement = await h.seedCharge(subscription, {
+      period: ['2026-04-01', '2026-04-30'],
+      dueDate: '2026-04-01',
+      ready: false,
+    });
+
+    await expect(run(subscription.tenantId, [], replacement.id)).resolves.toEqual({
+      paid: false,
+      creation: 'WAITING_FOR_CANCEL',
+    });
+
+    h.clock.advanceMs(11 * 60_000);
+    await expect(run(subscription.tenantId, [], replacement.id)).resolves.toEqual({
+      paid: false,
+      creation: 'READY',
+    });
+  });
+
   it('only creates when there is nothing to cancel, and does nothing when there is neither', async () => {
     const subscription = active();
     await h.seedTenant(subscription);
