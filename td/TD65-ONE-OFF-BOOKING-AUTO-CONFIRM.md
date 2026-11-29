@@ -8,7 +8,7 @@
 - **Created**: 2026-11-29
 - **Discovered**: TD63-S0 story discovery, while re-verifying the documentation audit against the code. The user decided the intended rule there.
 - **State**: Open — one investigation story, awaiting story discovery. Its output is the implementation stories, appended with `/create-story`.
-- **Related**: `td/TD63-DOCUMENTATION-AUDIT-DRIFT.md` (the docs already describe the intended rule and state today's behavior as this gap), `docs/USE_CASES.md` UC-055, UC-001/UC-002, UC-061–065, UC-070, `docs/discovery/multivertical-booking/multivertical-booking.md` (decision items 20, 21 and 32: service-owned approval policy with a tenant default, snapshotted onto the booking)
+- **Related**: `archive/td/TD63-DOCUMENTATION-AUDIT-DRIFT.md` (the docs already describe the intended rule and state today's behavior as this gap), `docs/USE_CASES.md` UC-055, UC-001/UC-002, UC-061–065, UC-070, `docs/discovery/multivertical-booking/multivertical-booking.md` (decision items 20, 21 and 32: service-owned approval policy with a tenant default, snapshotted onto the booking)
 
 ## Problem
 

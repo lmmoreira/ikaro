@@ -8,7 +8,7 @@
 - **Created**: 2026-11-29
 - **Discovered**: TD63-S0 story discovery, while verifying the cancellation-settings documentation against the code
 - **State**: Open — one story, awaiting story discovery
-- **Related**: `td/TD63-DOCUMENTATION-AUDIT-DRIFT.md` (the docs already describe the override as stored but not yet effective), `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (cancellation-boundary test coverage), `docs/USE_CASES.md` UC-007, UC-055, `docs/TENANTS_SETTINGS_SCHEMA.md` `cancellationWindowHours`
+- **Related**: `archive/td/TD63-DOCUMENTATION-AUDIT-DRIFT.md` (the docs already describe the override as stored but not yet effective), `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (cancellation-boundary test coverage), `docs/USE_CASES.md` UC-007, UC-055, `docs/TENANTS_SETTINGS_SCHEMA.md` `cancellationWindowHours`
 
 ## Problem
 
