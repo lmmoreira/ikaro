@@ -69,7 +69,7 @@ A story may add a further labelled paragraph where its scope needs one; real sto
 
 `Backend HTTP surface` is always its own line when a backend story is involved — never left implied by the use-case steps or the BFF spec alone (the gap that hit two consecutive M19 stories, per `discovery-to-milestone.md` Step 4).
 
-### Files to create/modify (every story drafted to this schema; a hand-written TD from before it may have none, and `/run-batch` Step 0 and Step 1 handle those)
+### Files to create/modify (every story drafted to this schema; a hand-written TD from before it may have none; `/run-batch` Step 0 then derives an approximate set and flags the risk)
 
 - Real paths only. For a "modify" entry, **verify the path actually exists** (Explore agent) — never state one from memory.
 - New files follow the domain-slice conventions in `CLAUDE.md` §11 / `docs/REPOSITORY_STRUCTURE.md` exactly — check a real sibling file in the same directory for the exact naming pattern, don't infer it from the entity name.

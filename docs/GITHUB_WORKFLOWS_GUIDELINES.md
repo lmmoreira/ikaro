@@ -105,7 +105,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 | `error-mapper-coverage`, `error-prototype-chain`, `vo-create-no-bare-error`, `shared-vo-error-mapper-coverage` | every domain error maps to a typed HTTP error; VOs throw typed errors, not `Error` |
 | `aggregate-primitive-vo`, `vo-construction-validation` | aggregate properties use the shared value objects; VO normalization is reachable from `create()` |
 | `use-case-result-naming`, `use-case-input-naming` | `execute()` types are named `{ClassName}Result` / `{ClassName}Input` |
-| `bff-controller-inline-type`, `ikaro-types-drift`, `closed-enum-registry` | BFF response types live in `.types.ts`; web and BFF interfaces agree with `@ikaro/types`; mirrored closed enums have identical members |
+| `bff-controller-inline-type`, `ikaro-types-drift`, `closed-enum-registry` | BFF response types live in `.types.ts`; the web transport interfaces agree with `@ikaro/types`; mirrored closed enums have identical members |
 | `test-builder-coverage`, `entity-builder-pk-uuidv7-default`, `test-harness-registration`, `no-jest-fn-for-repository-or-port` | every entity has a builder defaulting to `uuidv7()`; integration helpers are registered; ports are faked with `InMemory*`, never `jest.fn()` |
 | `domain-event-audit-coverage` | every domain event has an `audit-log` subscription |
 | `tenant-access-route-metadata`, `event-handler-suspension-declaration` | every backend route declares its tenant-access policy (UC-125); every `subscribe()` call carries a literal `{ skipWhenSuspended }` |
