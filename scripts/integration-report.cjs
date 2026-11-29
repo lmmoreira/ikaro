@@ -18,6 +18,11 @@ const path = require('node:path');
 
 const DEFAULT_TOP = 15;
 const DEFAULT_DIR = 'integration-report';
+// The budget (TD62-S3). The job warns, and never fails, once the peak heap passes this share of the
+// ceiling: 60% of 8,192 MB is about 4,900 MB, the point where Story 2 (sharding) is reopened. A suite
+// over the slow threshold is flagged in the slowest table; 5 s lists about 3 of 171 suites.
+const WARN_SHARE = 0.6;
+const SLOW_SUITE_MS = 5000;
 const HEAP_FILE = /^heap(?:-(.+))?\.ndjson$/;
 const JEST_FILE = /^jest(?:-(.+))?\.json$/;
 
@@ -46,6 +51,7 @@ function suitesFromHeap(entries) {
     path: normalizeSuitePath(entry.path),
     durationMs: entry.durationMs,
     heapMB: typeof entry.heapMB === 'number' ? entry.heapMB : null,
+    limitMB: typeof entry.limitMB === 'number' ? entry.limitMB : null,
     status: entry.status,
     tests: (entry.passed || 0) + (entry.failed || 0) + (entry.skipped || 0),
   }));
@@ -57,6 +63,7 @@ function suitesFromJest(jestReport) {
     path: normalizeSuitePath(result.name),
     durationMs: result.endTime - result.startTime,
     heapMB: null,
+    limitMB: null,
     status: result.status === 'failed' ? 'failed' : 'passed',
     tests: (result.assertionResults || []).length,
   }));
@@ -86,7 +93,7 @@ function totalsFrom(suites, jestReport) {
 function heapFigures(suites) {
   const withHeap = suites.filter((suite) => suite.heapMB !== null);
   if (withHeap.length === 0) {
-    return { first: null, last: null, peak: null, growthPerSuite: null, count: 0 };
+    return { first: null, last: null, peak: null, growthPerSuite: null, count: 0, limitMB: null };
   }
   const first = withHeap[0];
   const last = withHeap[withHeap.length - 1];
@@ -98,6 +105,21 @@ function heapFigures(suites) {
     peak: withHeap.reduce((best, suite) => (suite.heapMB > best.heapMB ? suite : best)),
     growthPerSuite: growthPerSuite === null ? null : Math.round(growthPerSuite * 10) / 10,
     count: withHeap.length,
+    // An artifact from before TD62-S3 has no ceiling: the budget then says so instead of guessing.
+    limitMB: withHeap.reduce((best, suite) => suite.limitMB ?? best, null),
+  };
+}
+
+// The budget of one invocation: its peak heap against its ceiling.
+function budgetOf(heap) {
+  if (heap.count === 0) return { state: 'no-heap' };
+  if (heap.limitMB === null) return { state: 'no-limit', peakMB: heap.peak.heapMB };
+  const share = heap.peak.heapMB / heap.limitMB;
+  return {
+    state: share >= WARN_SHARE ? 'over' : 'ok',
+    peakMB: heap.peak.heapMB,
+    limitMB: heap.limitMB,
+    percent: Math.round(share * 100),
   };
 }
 
@@ -177,21 +199,68 @@ function rowLabel(suite) {
   return suite.run ? `${suite.run} ${suite.order}` : String(suite.order);
 }
 
-function renderTable(rows, markdown) {
+function timeText(suite, flagSlow) {
+  return flagSlow && suite.durationMs > SLOW_SUITE_MS
+    ? `${seconds(suite.durationMs)} (slow)`
+    : seconds(suite.durationMs);
+}
+
+function renderTable(rows, markdown, flagSlow = false) {
   if (markdown) {
     return [
       '| # | Suite | Time | Heap after |',
       '|---|---|---|---|',
       ...rows.map(
         (suite) =>
-          `| ${rowLabel(suite)} | \`${suite.path}\` | ${seconds(suite.durationMs)} | ${heapText(suite)} |`,
+          `| ${rowLabel(suite)} | \`${suite.path}\` | ${timeText(suite, flagSlow)} | ${heapText(suite)} |`,
       ),
     ];
   }
   return rows.map(
     (suite) =>
-      `  ${rowLabel(suite).padStart(8)}  ${seconds(suite.durationMs).padStart(8)}  ${heapText(suite).padStart(8)}  ${suite.path}`,
+      `  ${rowLabel(suite).padStart(8)}  ${timeText(suite, flagSlow).padStart(8)}  ${heapText(suite).padStart(8)}  ${suite.path}`,
   );
+}
+
+function heapBudgets(summary) {
+  const runs = summary.heapByRun ?? [{ name: null, heap: summary.heap }];
+  return runs.map(({ name, heap }) => ({ name, ...budgetOf(heap) }));
+}
+
+function budgetText(budget) {
+  const label = budget.name ? `[${budget.name}] ` : '';
+  const warnAt = `${Math.round(WARN_SHARE * 100)}%`;
+  if (budget.state === 'no-heap') return `${label}Budget: no heap figures to compare.`;
+  if (budget.state === 'no-limit') {
+    return `${label}Budget: peak ${budget.peakMB} MB, ceiling unknown (this heap file records no limit).`;
+  }
+  const base = `${label}Budget: peak ${budget.peakMB} MB of ${budget.limitMB} MB (${budget.percent}%), warns at ${warnAt}.`;
+  return budget.state === 'over'
+    ? `${base} OVER BUDGET: see docs/ENGINEERING_RULES_TESTING.md § Node's default V8 heap limit before raising the ceiling.`
+    : base;
+}
+
+function renderBudgetLines(summary) {
+  const slow = summary.suites.filter((suite) => suite.durationMs > SLOW_SUITE_MS).length;
+  return [
+    ...heapBudgets(summary).map(budgetText),
+    `Slow suites (over ${SLOW_SUITE_MS / 1000} s): ${slow} of ${summary.suites.length}.`,
+  ];
+}
+
+// One `::warning::` workflow command per over-budget invocation, for the PR's Checks tab. It is an
+// annotation, never a failing check: the report exits 0 whatever the budget says.
+function budgetAnnotations(summary) {
+  return heapBudgets(summary)
+    .filter((budget) => budget.state === 'over')
+    .map((budget) => {
+      const label = budget.name ? ` (${budget.name})` : '';
+      return (
+        `::warning title=Integration suite heap budget${label}::peak ${budget.peakMB} MB is ` +
+        `${budget.percent}% of the ${budget.limitMB} MB ceiling (warns at ${Math.round(WARN_SHARE * 100)}%). ` +
+        "Trim a helper or reopen TD62 Story 2 (sharding) before raising the ceiling; see the job summary and docs/ENGINEERING_RULES_TESTING.md § Node's default V8 heap limit."
+      );
+    });
 }
 
 function renderHeapLine(heap, label = '') {
@@ -225,6 +294,7 @@ function renderSummary(summary, { markdown = false, top = DEFAULT_TOP } = {}) {
       (totals.failedTests === null ? '' : ` (${totals.failedTests} failed)`) +
       ` · suite time: ${seconds(summary.totalDurationMs)} · totals from ${totals.source}`,
     ...renderHeapLines(summary),
+    ...(summary.suites.length > 0 ? renderBudgetLines(summary) : []),
   ];
   if (summary.skippedLines > 0) {
     lines.push(`Note: ${summary.skippedLines} unreadable line(s) skipped in the heap file.`);
@@ -236,7 +306,12 @@ function renderSummary(summary, { markdown = false, top = DEFAULT_TOP } = {}) {
     lines.push('', 'No suite results were recorded.');
     return lines.join('\n');
   }
-  lines.push('', `${sub}${top} slowest suites`, '', ...renderTable(summary.slowest, markdown));
+  lines.push(
+    '',
+    `${sub}${top} slowest suites`,
+    '',
+    ...renderTable(summary.slowest, markdown, true),
+  );
   if (summary.heaviest.length > 0) {
     lines.push(
       '',
@@ -301,6 +376,9 @@ function main(argv, env, write) {
   const options = parseArgs(argv);
   const summary = combineSummaries(readInvocations(options.dir, options.top), options.top);
   write(renderSummary(summary, { top: options.top }));
+  if (env.GITHUB_ACTIONS === 'true') {
+    for (const annotation of budgetAnnotations(summary)) write(annotation);
+  }
   if (options.list) {
     write(
       `\nSuite paths (${summary.suitePaths.length}, sorted):\n${summary.suitePaths.join('\n')}`,
@@ -316,6 +394,9 @@ function main(argv, env, write) {
 }
 
 module.exports = {
+  SLOW_SUITE_MS,
+  WARN_SHARE,
+  budgetAnnotations,
   buildSummary,
   combineSummaries,
   main,

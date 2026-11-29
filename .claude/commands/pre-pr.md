@@ -221,7 +221,7 @@ pnpm --filter @ikaro/backend test:integration > <scratchpad>/be-integration.log 
 pnpm --filter @ikaro/bff test:component > <scratchpad>/bff-component.log 2>&1
 ```
 
-Run each as its own command with `run_in_background: true` and wait for its completion notice, never in the foreground. The backend suite takes about 10 minutes (about 600 s for 102 suites), which is the foreground timeout ceiling: a foreground run that reaches it is killed and takes its test containers with it, and the failures printed at the end (`terminating connection due to administrator command`, `the database system is shutting down`) are that teardown, not a test failure. Read the `Test Suites:` and `Tests:` lines of each log and `grep '^FAIL'` it.
+Run each as its own command with `run_in_background: true` and wait for its completion notice, never in the foreground. The backend suite takes about 5 minutes in CI (5m17s for 171 suites at TD62 Story 1's merge) and longer on a small local host, close enough to the foreground timeout ceiling that a foreground run can reach it: a foreground run that reaches it is killed and takes its test containers with it, and the failures printed at the end (`terminating connection due to administrator command`, `the database system is shutting down`) are that teardown, not a test failure. Read the `Test Suites:` and `Tests:` lines of each log and `grep '^FAIL'` it.
 
 ```
 ### Step 4 — Integration tests

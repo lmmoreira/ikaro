@@ -17,11 +17,19 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const v8 = require('node:v8');
 
 const BYTES_PER_MB = 1024 * 1024;
 const DEFAULT_OUTPUT = path.join('integration-report', 'heap.ndjson');
 
-function toSuiteEntry(testResult) {
+// The heap ceiling V8 enforces in this process (the Jest worker runs in-band with `--maxWorkers=1`),
+// so the report compares the heap against the real limit and no number is copied from a script.
+// It sits slightly above the `--max-old-space-size` value, so the report shows it rounded.
+function heapLimitMB() {
+  return Math.round(v8.getHeapStatistics().heap_size_limit / BYTES_PER_MB);
+}
+
+function toSuiteEntry(testResult, limitMB = heapLimitMB()) {
   const failed = testResult.numFailingTests > 0 || Boolean(testResult.testExecError);
   return {
     path: testResult.testFilePath,
@@ -30,6 +38,7 @@ function toSuiteEntry(testResult) {
       typeof testResult.memoryUsage === 'number'
         ? Math.round(testResult.memoryUsage / BYTES_PER_MB)
         : null,
+    limitMB,
     status: failed ? 'failed' : 'passed',
     passed: testResult.numPassingTests,
     failed: testResult.numFailingTests,
@@ -56,3 +65,4 @@ class IntegrationHeapReporter {
 
 module.exports = IntegrationHeapReporter;
 module.exports.toSuiteEntry = toSuiteEntry;
+module.exports.heapLimitMB = heapLimitMB;
