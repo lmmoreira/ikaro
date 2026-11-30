@@ -331,12 +331,7 @@ describe('SubmitInfoForm', () => {
     );
     await screen.findByText('Enviada');
 
-    expect(createGuestAttachmentSignedUrl).toHaveBeenCalledWith(
-      TOKEN,
-      BOOKING_ID,
-      'photo.jpg',
-      'image/jpeg',
-    );
+    expect(createGuestAttachmentSignedUrl).toHaveBeenCalledWith(TOKEN, 'photo.jpg', 'image/jpeg');
 
     await user.type(screen.getByLabelText(/Sua resposta/), 'Segue a foto solicitada.');
     await user.click(screen.getByRole('button', { name: 'Enviar resposta' }));

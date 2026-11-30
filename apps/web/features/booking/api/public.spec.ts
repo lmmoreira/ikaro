@@ -196,37 +196,24 @@ describe('createAttachmentSignedUrl', () => {
     });
   });
 
-  it('includes bookingId when provided', async () => {
-    const signedUrl: AttachmentSignedUrlResponse = {
-      signedUrl: 'https://storage.example.com/upload?sig=abc',
-      filePath: 'tenants/tenant-1/bookings/b-1/photo.jpg',
-      expiresAt: '2026-06-15T12:00:00.000Z',
-    };
+  it('sends no bookingId in the request body (the BFF schema has no such field)', async () => {
     fetchSpy.mockResolvedValue(
-      new Response(JSON.stringify(signedUrl), {
-        status: 201,
-        headers: { 'content-type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({
+          signedUrl: 'https://storage.example.com/upload?sig=abc',
+          filePath: 'tmp/photo.jpg',
+          expiresAt: '2026-06-15T12:00:00.000Z',
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } },
+      ),
     );
 
-    const result = await createAttachmentSignedUrl(
-      'lavacar-beloauto',
-      'photo.jpg',
-      'image/jpeg',
-      'b-1',
-    );
+    await createAttachmentSignedUrl('lavacar-beloauto', 'photo.jpg', 'image/jpeg');
 
-    expect(result).toEqual(signedUrl);
-    expect(fetchSpy).toHaveBeenCalledWith('/api/bookings/attachments/signed-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fileName: 'photo.jpg',
-        contentType: 'image/jpeg',
-        tenantSlug: 'lavacar-beloauto',
-        bookingId: 'b-1',
-      }),
-    });
+    const init = fetchSpy.mock.calls[0]?.[1] as RequestInit;
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('bookingId');
+    expect(Object.keys(body).sort()).toEqual(['contentType', 'fileName', 'tenantSlug']);
   });
 
   it('throws when the BFF returns an error', async () => {
@@ -249,10 +236,10 @@ describe('createGuestAttachmentSignedUrl', () => {
     fetchSpy.mockRestore();
   });
 
-  it('sends guestToken and bookingId (not tenantSlug) to the signed-url route', async () => {
+  it('sends guestToken (not tenantSlug) to the signed-url route', async () => {
     const signedUrl: AttachmentSignedUrlResponse = {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
-      filePath: 'tenants/tenant-1/bookings/booking-1/photo.jpg',
+      filePath: 'tmp/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
     };
     fetchSpy.mockResolvedValue(
@@ -264,7 +251,6 @@ describe('createGuestAttachmentSignedUrl', () => {
 
     const result = await createGuestAttachmentSignedUrl(
       'signed.jwt.token',
-      'booking-1',
       'photo.jpg',
       'image/jpeg',
     );
@@ -276,17 +262,36 @@ describe('createGuestAttachmentSignedUrl', () => {
       body: JSON.stringify({
         fileName: 'photo.jpg',
         contentType: 'image/jpeg',
-        bookingId: 'booking-1',
         guestToken: 'signed.jwt.token',
       }),
     });
+  });
+
+  it('sends no bookingId in the request body (the BFF schema has no such field)', async () => {
+    fetchSpy.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          signedUrl: 'https://storage.example.com/upload?sig=abc',
+          filePath: 'tmp/photo.jpg',
+          expiresAt: '2026-06-15T12:00:00.000Z',
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    await createGuestAttachmentSignedUrl('signed.jwt.token', 'photo.jpg', 'image/jpeg');
+
+    const init = fetchSpy.mock.calls[0]?.[1] as RequestInit;
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('bookingId');
+    expect(Object.keys(body).sort()).toEqual(['contentType', 'fileName', 'guestToken']);
   });
 
   it('throws when the BFF returns an error', async () => {
     fetchSpy.mockResolvedValue(new Response(null, { status: 401 }));
 
     await expect(
-      createGuestAttachmentSignedUrl('signed.jwt.token', 'booking-1', 'photo.jpg', 'image/jpeg'),
+      createGuestAttachmentSignedUrl('signed.jwt.token', 'photo.jpg', 'image/jpeg'),
     ).rejects.toThrow(/Failed to create guest attachment signed URL/);
   });
 });

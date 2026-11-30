@@ -10,7 +10,6 @@ import { compressImage } from '@/shared/utils/compress-image';
 import { Button } from '@/shared/components/ui/button';
 
 interface CustomerPhotoUploadProps {
-  readonly bookingId: string;
   readonly value: readonly string[];
   readonly onChange: (filePaths: string[]) => void;
 }
@@ -26,7 +25,6 @@ interface UploadItem {
 }
 
 export function CustomerPhotoUpload({
-  bookingId,
   value,
   onChange,
 }: CustomerPhotoUploadProps): React.JSX.Element {
@@ -37,7 +35,7 @@ export function CustomerPhotoUpload({
   async function uploadFile(file: File): Promise<string> {
     const compressed = await compressImage(file);
     return uploadFileToSignedUrl(compressed, (fileName, contentType) =>
-      createCustomerAttachmentSignedUrl(fileName, contentType, bookingId),
+      createCustomerAttachmentSignedUrl(fileName, contentType),
     );
   }
 

@@ -10,7 +10,6 @@ import { Button } from '@/shared/components/ui/button';
 
 interface AfterServicePhotoUploadProps {
   readonly slug: string;
-  readonly bookingId?: string;
   readonly label: string;
   readonly value: readonly string[];
   readonly onChange: (filePaths: string[]) => void;
@@ -30,7 +29,6 @@ const INPUT_ID = 'after-service-photo-upload-input';
 
 export function AfterServicePhotoUpload({
   slug,
-  bookingId,
   label,
   value,
   onChange,
@@ -41,7 +39,7 @@ export function AfterServicePhotoUpload({
   async function uploadFile(file: File): Promise<string> {
     const compressed = await compressImage(file);
     return uploadFileToSignedUrl(compressed, (fileName, contentType) =>
-      createAttachmentSignedUrl(slug, fileName, contentType, bookingId),
+      createAttachmentSignedUrl(slug, fileName, contentType),
     );
   }
 

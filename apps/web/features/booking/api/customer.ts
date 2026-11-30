@@ -39,12 +39,11 @@ export async function submitBookingInfoAsCustomer(
 export async function createCustomerAttachmentSignedUrl(
   fileName: string,
   contentType: ImageContentType,
-  bookingId: string,
 ): Promise<AttachmentSignedUrlResponse> {
   const res = await fetch('/api/bookings/attachments/signed-url', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileName, contentType, bookingId }),
+    body: JSON.stringify({ fileName, contentType }),
   });
   if (!res.ok) throw new Error(`Failed to create signed upload URL (${res.status})`);
   return res.json() as Promise<AttachmentSignedUrlResponse>;

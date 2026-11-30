@@ -132,7 +132,7 @@ Slot button label = `startsAt–appointmentEndsAt` (start + the service duration
 
 **Photo upload flow (`PhotoUpload`):**
 1. User selects file
-2. `POST /api/bookings/attachments/signed-url` (same-origin Next route; `createAttachmentSignedUrl` in `features/booking/api/public.ts`) with `{ fileName, contentType, tenantSlug: slug }` (+ optional `bookingId`)
+2. `POST /api/bookings/attachments/signed-url` (same-origin Next route; `createAttachmentSignedUrl` in `features/booking/api/public.ts`) with `{ fileName, contentType, tenantSlug: slug }`
 3. Receive `{ signedUrl: string; filePath: string; expiresAt: string }` (`AttachmentSignedUrlResponse`, `packages/types/src/booking.dto.ts`)
 4. `PUT` file bytes directly to `signedUrl` (GCS signed URL — CORS pre-configured)
 5. Push `filePath` to `photoFilePaths[]` — uploads always target `tmp/<a>/<b>/…` staging (the BFF accepts only that shape, `TMP_PHOTO_PATH_REGEX` in `bookings.schemas.ts`); the backend promotes them to `tenants/<tenantId>/bookings/<bookingId>/…` once the booking is saved

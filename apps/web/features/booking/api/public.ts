@@ -99,17 +99,11 @@ export async function createAttachmentSignedUrl(
   slug: string,
   fileName: string,
   contentType: ImageContentType,
-  bookingId?: string,
 ): Promise<AttachmentSignedUrlResponse> {
   const res = await fetch('/api/bookings/attachments/signed-url', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      fileName,
-      contentType,
-      tenantSlug: slug,
-      ...(bookingId ? { bookingId } : {}),
-    }),
+    body: JSON.stringify({ fileName, contentType, tenantSlug: slug }),
   });
 
   if (!res.ok) {
@@ -120,24 +114,22 @@ export async function createAttachmentSignedUrl(
 }
 
 // Guest variant (UC-005 A2, M13-S40): same /api/bookings/attachments/signed-url route, but
-// identifies the caller via the signed guestToken instead of tenantSlug. The BFF's
-// generateAttachmentSignedUrl() already has a guestToken+bookingId branch (Scenario 3) —
-// verifies the token and scopes the upload to tenants/<tenantId>/bookings/<bookingId>/<file>,
-// same as every other booking photo. No backend or BFF change needed.
+// identifies the caller via the signed guestToken instead of tenantSlug. The BFF only uses the
+// verified token to resolve the tenant; the upload itself lands in tmp/ staging (like every
+// other booking photo), so no bookingId is sent.
 export async function createGuestAttachmentSignedUrl(
   guestToken: string,
-  bookingId: string,
   fileName: string,
   contentType: ImageContentType,
 ): Promise<AttachmentSignedUrlResponse> {
   const res = await fetch('/api/bookings/attachments/signed-url', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileName, contentType, bookingId, guestToken }),
+    body: JSON.stringify({ fileName, contentType, guestToken }),
   });
 
   if (!res.ok) {
-    throw new Error(`Failed to create guest attachment signed URL for booking "${bookingId}"`);
+    throw new Error('Failed to create guest attachment signed URL');
   }
 
   return res.json() as Promise<AttachmentSignedUrlResponse>;

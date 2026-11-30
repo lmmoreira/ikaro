@@ -214,7 +214,6 @@ describe('MarkCompleteBookingPage', () => {
       'lavacar-beloauto',
       'photo.jpg',
       'image/jpeg',
-      'b-1',
     );
 
     await user.click(screen.getAllByRole('button', { name: 'Confirmar conclusão' })[0]);

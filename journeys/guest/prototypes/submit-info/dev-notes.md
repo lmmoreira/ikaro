@@ -87,7 +87,7 @@ PATCH /v1/bookings/:id/submit-info/guest?token=<JWT>
 ## Photo upload flow (✅ shipped, different design than originally proposed)
 
 No dedicated `POST /v1/bookings/:id/presigned-url/guest` endpoint was created. Instead the existing
-`POST /bookings/attachments/signed-url` route gained a `guestToken`+`bookingId` branch
+`POST /bookings/attachments/signed-url` route gained a `guestToken` branch
 (`createGuestAttachmentSignedUrl()` in `apps/web/features/booking/api/public.ts`), reusing the same
 upload endpoint the authenticated flow uses. That route is `@Public()` and throttled to 10 requests per minute (`@Throttle`, `bookings-attachments.controller.ts`).
 

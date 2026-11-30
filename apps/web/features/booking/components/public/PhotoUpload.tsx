@@ -19,15 +19,13 @@ interface PhotoUploadCommonProps {
 interface PhotoUploadBySlugProps extends PhotoUploadCommonProps {
   readonly slug: string;
   readonly guestToken?: undefined;
-  readonly bookingId?: undefined;
 }
 
 // Guest responding to an existing booking (UC-005 A2): identify by the signed guest token
-// instead — ties the upload to that specific booking via the BFF's guestToken branch.
+// instead — the BFF verifies it to resolve the tenant.
 interface PhotoUploadByGuestTokenProps extends PhotoUploadCommonProps {
   readonly slug?: undefined;
   readonly guestToken: string;
-  readonly bookingId: string;
 }
 
 type PhotoUploadProps = PhotoUploadBySlugProps | PhotoUploadByGuestTokenProps;
@@ -59,7 +57,7 @@ export function PhotoUpload(props: PhotoUploadProps): React.JSX.Element {
     return uploadFileToSignedUrl(compressed, (fileName, contentType) =>
       props.guestToken === undefined
         ? createAttachmentSignedUrl(props.slug, fileName, contentType)
-        : createGuestAttachmentSignedUrl(props.guestToken, props.bookingId, fileName, contentType),
+        : createGuestAttachmentSignedUrl(props.guestToken, fileName, contentType),
     );
   }
 
