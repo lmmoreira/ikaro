@@ -105,7 +105,7 @@ searchCustomers(term?: string, limit?: number): Promise<CustomerSearchListRespon
 ## Known limitations
 
 - **Entry into this page from booking detail:** UC-003 already shows the customer's balance in the booking detail card, but there's no "Ver histórico completo →" link from there into `/dashboard/loyalty/[customerId]` yet — still an open discoverability gap, not addressed by this story.
-- **Manual redemption has no screen, but its client code exists:** `redeemPoints` (`apps/web/features/loyalty/api.ts:18`, `POST /loyalty/redeem`) and `useRedeemPoints` (`hooks/useLoyalty.ts:5`) are built and used by nothing outside specs — dead code until a UC for manual redemption is documented (see `fidelidade.md` open question "Resgate manual sem booking" and `docs/USE_CASES.md` UC-016's note).
+- **Manual redemption has no screen, but its client code exists:** `redeemPoints` (`apps/web/features/loyalty/api.ts:18`, `POST /loyalty/redeem`) and `useRedeemPoints` (`hooks/useLoyalty.ts:5`) are built and used by nothing outside specs — dead code until a screen for manual redemption is built (the endpoint is documented as API-only in `docs/USE_CASES.md` UC-146; see `fidelidade.md` open question "Resgate manual sem booking").
 
 ## TD57-S15 — feedback pattern on the loyalty screens (drawn 2026-11-04, built 2026-11-04)
 

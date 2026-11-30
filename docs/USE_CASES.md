@@ -398,6 +398,7 @@ UC-XXX: [Use Case Name]
   - **A1: Closure not found or belongs to another tenant** → `404 Not Found`.
 - **Postconditions:** Closure deleted. Availability recalculated on next read.
 - **Events Triggered:** None.
+- **Known gap (TD68):** the backend does not yet restrict removal of a resource-scoped closure (`resourceId` set) to MANAGER the way UC-010e restricts its creation — today STAFF can also remove it. The intended rule is MANAGER-only for a resource-scoped closure.
 
 ---
 
@@ -444,6 +445,7 @@ Used when `businessHours[dayOfWeek] = null` (e.g., Sunday is always closed) but 
   - **A2 (M21 Cluster 1): Opening is tenant-wide (`resourceId = null`) and one or more resource-scoped openings still depend on it for the same date** → `409 Conflict` (`BOOKING_TENANT_OPENING_HAS_RESOURCE_DEPENDENTS`) — the resource-scoped openings must be removed first. Never applies when deleting a resource-scoped opening directly.
 - **Postconditions:** Opening deleted.
 - **Events Triggered:** None.
+- **Known gap (TD68):** like UC-010b, removal of a resource-scoped opening is not yet restricted to MANAGER (UC-010f restricts its creation); today STAFF can also remove it. The intended rule is MANAGER-only for a resource-scoped opening.
 
 ---
 
@@ -1986,7 +1988,7 @@ Returns:
 - **Events Triggered:** None (read operation).
 - **Out of scope (MVP):** No tier labels (BRONZE/SILVER/GOLD), no per-service breakdown (deferred to M13 dashboard). Gifts and rewards are offered by the admin outside the system.
 
-> **Undocumented endpoint found via `/docs-audit` (2026-08-04):** `POST /v1/loyalty/redeem` (`apps/bff/src/features/loyalty/loyalty.controller.ts`, `@Roles('MANAGER', 'STAFF')`, body `{ customerId, pointsToRedeem, notes?, bookingId? }`) is fully implemented but has no corresponding UC — this contradicted the "no manual admin point adjustments" out-of-scope line above, which has been removed since the feature evidently exists. **Do not treat this note as the UC** — it stays a missing-UC item (`.copilot/context.md` §6): write a real UC under the next free number (check the UC index first; UC-032 is reserved for `plan/M17-CLOUD-DEPLOY.md` S38's custom-domain UC) covering this flow's actual preconditions/main flow/alt flows before citing it in a story.
+> **Manual admin redemption:** the staff-facing `POST /v1/loyalty/redeem` that records a redemption outside a booking completion is documented in UC-146. This UC covers reading balances and history only.
 
 ---
 
@@ -2014,6 +2016,32 @@ Returns:
 - **Events Triggered:** `PointsExpiringSoon` (one per affected customer per tenant).
 - **Config key:** `settings.loyalty.expiryWarningDays` (integer, default 7, range 1–90, must be less than `expiryDays`) is validated and stored but **not yet read by the job**, which uses a fixed 7-day window; `settings.loyalty.enableNotifications` is likewise not read at runtime.
 - **Out of scope (MVP):** No per-service breakdown in the email. No opt-out mechanism.
+
+---
+
+### **UC-146: Admin Manually Redeems a Customer's Loyalty Points**
+
+- **Actor:** Staff member with `STAFF` or `MANAGER` role
+- **Endpoint:** `POST /v1/loyalty/redeem` (BFF, `STAFF | MANAGER`; `201`) → backend `POST /loyalty/redeem` (`/v1` exists only on the BFF). Contract: `docs/API_CONTRACTS.md` § Loyalty Redemption — Admin.
+- **Status:** API-only. No dashboard screen calls it: the web client code (`redeemPoints` in `apps/web/features/loyalty/api.ts`, the `useRedeemPoints` hook) exists but nothing outside its specs uses it. A redemption made while completing a booking is a different path (UC-009, `BookingCompleted`), not this endpoint.
+- **Preconditions:** Authenticated `STAFF` or `MANAGER` session. The tenant is entitled to the `LOYALTY` feature and is not suspended (UC-120, UC-125). The customer belongs to the tenant and already has a loyalty balance row (has earned points at least once).
+- **Trigger:** The admin records that a customer used points for a reward given outside the system (UC-016's out-of-scope note: gifts and rewards are offered by the admin outside the system).
+- **Main Flow:**
+   1. Admin submits `{ customerId, pointsToRedeem, notes?, bookingId? }`: `customerId` a UUID, `pointsToRedeem` an integer of at least 1, `notes` free text, `bookingId` an optional UUID of the booking the redemption relates to (stored as given, not checked against the bookings).
+   2. System validates the body (the BFF and the backend each validate the same schema) and takes the tenant and the admin's id from the request context (`X-Actor-ID`), never from the body.
+   3. In one transaction, System locks the customer's `LoyaltyBalance` row (`docs/LOCK_CATALOG.md` R6, the same lock the earn and expiry paths take), checks that `pointsToRedeem` does not exceed `current_points`, decrements the balance and inserts a `LoyaltyRedemption` row (append-only) holding `pointsRedeemed`, `redeemedBy` (the admin), `notes`, `bookingId` and the tenant's `settings.loyalty.pointsPerCurrencyUnit` at that moment.
+   4. System answers `201 { redemptionId, customerId, pointsRedeemed, newBalance, redeemedAt }`.
+- **Alternative Flows:**
+   - **A1: Request body invalid** (`customerId` or `bookingId` not a UUID, `pointsToRedeem` missing, not an integer or below 1) → `400`, rejected before any read or write.
+   - **A2: Customer has no balance row in this tenant** (never earned points, or an id from another tenant) → `404 LOYALTY_BALANCE_NOT_FOUND`. No redemption is recorded.
+   - **A3: `pointsToRedeem` exceeds the current balance** → `422 LOYALTY_INSUFFICIENT_POINTS`. Nothing is written; the balance never goes below zero.
+   - **A4: Tenant not entitled to `LOYALTY`** → `403 BILLING_FEATURE_NOT_ENTITLED` (UC-125).
+   - **A5: Tenant suspended** → `403 BILLING_TENANT_SUSPENDED`; redemption is refused while suspended (UC-120).
+   - **A6: Caller is a `CUSTOMER` or not authorised for the role** → `403`; no session → `401`.
+   - **A7: Two redemptions, or a redemption and an expiry run, race on the same customer** → the balance row lock serialises them; the later one reads the committed balance and may fail with A3. Points already expired by the sweep are never redeemed.
+- **Postconditions:** `loyalty_balances.current_points` decreased by `pointsToRedeem` and one `loyalty_redemptions` row exists, atomically. The redemption appears in the customer's and the admin's redemption history (UC-016), where its saved amount is computed from the rate stored on the row. Earning rows (`loyalty_entries`) are not changed.
+- **Events Triggered:** None. The `loyalty_redemptions` row is the audit trail (`docs/DOMAIN_EVENTS.md`: no `PointsRedeemed` event).
+- **Not implemented:** no reversal or correction of a redemption, and no reward catalogue; `notes` has no length limit in the schema.
 
 ---
 
@@ -3432,6 +3460,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-013 | Edit service (incl. A5 — publish the service's public page) | STAFF \| MANAGER | Service updated |
 | UC-016 | View loyalty metrics | Customer (own) / Admin (`STAFF`\|`MANAGER`, any customer) | Read-only: `current_points` (O(1) balance), next expiry date/points, paginated earning entries + redemptions |
 | UC-016b | Weekly loyalty expiry warning | System (cron) | Monday 06:00 UTC — emit `PointsExpiringSoon` per customer with expiring points; Notification context sends email |
+| UC-146 | Admin manually redeems a customer's loyalty points *(API-only, no screen)* | STAFF \| MANAGER | `loyalty_balances.current_points` decremented and one `loyalty_redemptions` row inserted atomically; no event |
 | UC-017 | View analytics | Admin | Future feature |
 | UC-018 | Admin receives daily schedule | System & Manager | Scheduled reminder email at 6 AM |
 | UC-019 | Customer reminder (day before) | System & Customer | Cron emits `BookingReminderDue`; Notification sends email at 6 AM |

@@ -120,7 +120,7 @@ COMPLETED / REJECTED / CANCELLED / NO_SHOW  (terminal; NO_SHOW → COMPLETED by 
 - UC-017 (booking analytics) — future, out of MVP
 - UC-030 today means "Admin Edits Staff Member Profile" — a different concept from an earlier draft where UC-030 covered staff deactivate/reactivate; that pair now lives at UC-029 (deactivate) / UC-031 (reactivate). Don't confuse the two when citing UC-030 — check `docs/USE_CASES.md`'s table first.
 
-**Missing UCs (do not implement until documented):** Customer profile edit beyond phone-collection (UC-021 A3), audit log view, notification template management, failed-notification retry, manual admin loyalty-point redemption (`POST /v1/loyalty/redeem` exists and is implemented but has no UC — see `docs/USE_CASES.md` UC-016's note).
+**Missing UCs (do not implement until documented):** Customer profile edit beyond phone-collection (UC-021 A3), audit log view, notification template management, failed-notification retry.
 
 ---
 
