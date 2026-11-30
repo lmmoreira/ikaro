@@ -192,25 +192,18 @@ describe('PhotoUpload', () => {
     expect(createAttachmentSignedUrl).not.toHaveBeenCalled();
   });
 
-  describe('guest mode (guestToken + bookingId)', () => {
+  describe('guest mode (guestToken)', () => {
     it('uploads via createGuestAttachmentSignedUrl instead of the slug-based call', async () => {
       const user = userEvent.setup();
       vi.mocked(createGuestAttachmentSignedUrl).mockResolvedValue({
         signedUrl: 'https://storage.example.com/upload?sig=abc',
-        filePath: 'tenants/tenant-1/bookings/booking-1/photo.jpg',
+        filePath: 'tmp/photo.jpg',
         expiresAt: '2026-06-15T12:00:00.000Z',
       });
       fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
       const onChange = vi.fn();
 
-      renderWithIntl(
-        <PhotoUpload
-          guestToken="signed.jwt.token"
-          bookingId="booking-1"
-          value={[]}
-          onChange={onChange}
-        />,
-      );
+      renderWithIntl(<PhotoUpload guestToken="signed.jwt.token" value={[]} onChange={onChange} />);
 
       await user.upload(
         screen.getByLabelText('Fotos do veículo (opcional)'),
@@ -220,26 +213,18 @@ describe('PhotoUpload', () => {
       expect(await screen.findByText('Enviada')).toBeInTheDocument();
       expect(createGuestAttachmentSignedUrl).toHaveBeenCalledWith(
         'signed.jwt.token',
-        'booking-1',
         'photo.jpg',
         'image/jpeg',
       );
       expect(createAttachmentSignedUrl).not.toHaveBeenCalled();
-      expect(onChange).toHaveBeenCalledWith(['tenants/tenant-1/bookings/booking-1/photo.jpg']);
+      expect(onChange).toHaveBeenCalledWith(['tmp/photo.jpg']);
     });
 
     it('shows an error status when the guest upload fails', async () => {
       const user = userEvent.setup();
       vi.mocked(createGuestAttachmentSignedUrl).mockRejectedValue(new Error('401'));
 
-      renderWithIntl(
-        <PhotoUpload
-          guestToken="signed.jwt.token"
-          bookingId="booking-1"
-          value={[]}
-          onChange={vi.fn()}
-        />,
-      );
+      renderWithIntl(<PhotoUpload guestToken="signed.jwt.token" value={[]} onChange={vi.fn()} />);
 
       await user.upload(
         screen.getByLabelText('Fotos do veículo (opcional)'),

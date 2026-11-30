@@ -147,7 +147,6 @@ export function MarkCompleteBookingPage({
               <CardContent className="p-4">
                 <AfterServicePhotoUpload
                   slug={tenantSlug}
-                  bookingId={booking.bookingId}
                   label={t('afterPhotosLabel')}
                   value={submission.afterServicePhotoUrls}
                   onChange={(filePaths) => submission.setAfterServicePhotoUrls(filePaths)}

@@ -22,7 +22,6 @@ interface UseInfoSubmitOptions {
 }
 
 export interface InfoSubmitController {
-  readonly bookingId: string;
   readonly form: ReturnType<typeof useFormFeedback>;
   readonly message: string;
   readonly photoUrls: string[];
@@ -77,7 +76,6 @@ export function useInfoSubmit({
     form.feedback === null ? null : { ...form.feedback, testId: 'info-submit-error' };
 
   return {
-    bookingId,
     form,
     message,
     photoUrls,
@@ -168,11 +166,7 @@ export function InfoSubmitForm({
             )}
           </div>
 
-          <CustomerPhotoUpload
-            bookingId={controller.bookingId}
-            value={controller.photoUrls}
-            onChange={controller.setPhotoUrls}
-          />
+          <CustomerPhotoUpload value={controller.photoUrls} onChange={controller.setPhotoUrls} />
         </Card>
       </form>
     </>

@@ -10,7 +10,6 @@ import { compressImage } from '@/shared/utils/compress-image';
 import { Button } from '@/shared/components/ui/button';
 
 interface CustomerPhotoUploadProps {
-  readonly bookingId: string;
   readonly value: readonly string[];
   readonly onChange: (filePaths: string[]) => void;
 }
@@ -25,21 +24,18 @@ interface UploadItem {
   readonly filePath?: string;
 }
 
+async function uploadFile(file: File): Promise<string> {
+  const compressed = await compressImage(file);
+  return uploadFileToSignedUrl(compressed, createCustomerAttachmentSignedUrl);
+}
+
 export function CustomerPhotoUpload({
-  bookingId,
   value,
   onChange,
 }: CustomerPhotoUploadProps): React.JSX.Element {
   const t = useTranslations('customer.infoSubmit');
   const [items, setItems] = useState<UploadItem[]>([]);
   const inputId = useId();
-
-  async function uploadFile(file: File): Promise<string> {
-    const compressed = await compressImage(file);
-    return uploadFileToSignedUrl(compressed, (fileName, contentType) =>
-      createCustomerAttachmentSignedUrl(fileName, contentType, bookingId),
-    );
-  }
 
   function statusLabel(status: UploadStatus): string {
     if (status === 'uploading') return t('photoUploading');

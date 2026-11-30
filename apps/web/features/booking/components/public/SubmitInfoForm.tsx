@@ -195,12 +195,7 @@ export function SubmitInfoForm({
             )}
 
             <div className="mt-4">
-              <PhotoUpload
-                guestToken={token}
-                bookingId={bookingId}
-                value={photoUrls}
-                onChange={setPhotoUrls}
-              />
+              <PhotoUpload guestToken={token} value={photoUrls} onChange={setPhotoUrls} />
             </div>
 
             <button

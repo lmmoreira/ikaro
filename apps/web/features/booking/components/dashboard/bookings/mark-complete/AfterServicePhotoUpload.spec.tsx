@@ -101,7 +101,6 @@ describe('AfterServicePhotoUpload', () => {
       'lavacar-beloauto',
       'photo.webp',
       'image/webp',
-      undefined,
     );
   });
 

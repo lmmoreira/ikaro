@@ -34,7 +34,7 @@ describe('CustomerPhotoUpload', () => {
   });
 
   it('renders the file input and helper text with pt-BR copy', () => {
-    renderWithIntl(<CustomerPhotoUpload bookingId="b1" value={[]} onChange={vi.fn()} />);
+    renderWithIntl(<CustomerPhotoUpload value={[]} onChange={vi.fn()} />);
 
     expect(screen.getByLabelText('Fotos (opcional)')).toBeInTheDocument();
     expect(screen.getByText('Clique para adicionar fotos')).toBeInTheDocument();
@@ -51,7 +51,7 @@ describe('CustomerPhotoUpload', () => {
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
 
-    renderWithIntl(<CustomerPhotoUpload bookingId="b1" value={[]} onChange={onChange} />);
+    renderWithIntl(<CustomerPhotoUpload value={[]} onChange={onChange} />);
 
     await user.upload(
       screen.getByLabelText('Fotos (opcional)'),
@@ -63,7 +63,7 @@ describe('CustomerPhotoUpload', () => {
       'src',
       expect.stringContaining('blob:'),
     );
-    expect(createCustomerAttachmentSignedUrl).toHaveBeenCalledWith('photo.jpg', 'image/jpeg', 'b1');
+    expect(createCustomerAttachmentSignedUrl).toHaveBeenCalledWith('photo.jpg', 'image/jpeg');
     expect(onChange).toHaveBeenCalledWith(['tenants/tenant-1/bookings/b1/photo.jpg']);
     expect(fetchSpy).toHaveBeenCalledWith('https://storage.example.com/upload?sig=abc', {
       method: 'PUT',
@@ -84,7 +84,7 @@ describe('CustomerPhotoUpload', () => {
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
-    renderWithIntl(<CustomerPhotoUpload bookingId="b1" value={[]} onChange={vi.fn()} />);
+    renderWithIntl(<CustomerPhotoUpload value={[]} onChange={vi.fn()} />);
 
     await user.upload(
       screen.getByLabelText('Fotos (opcional)'),
@@ -92,11 +92,7 @@ describe('CustomerPhotoUpload', () => {
     );
 
     expect(await screen.findByText('Enviada')).toBeInTheDocument();
-    expect(createCustomerAttachmentSignedUrl).toHaveBeenCalledWith(
-      'photo.webp',
-      'image/webp',
-      'b1',
-    );
+    expect(createCustomerAttachmentSignedUrl).toHaveBeenCalledWith('photo.webp', 'image/webp');
   });
 
   it('removes the thumbnail and calls onChange without the removed filePath', async () => {
@@ -109,7 +105,7 @@ describe('CustomerPhotoUpload', () => {
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
 
-    renderWithIntl(<CustomerPhotoUpload bookingId="b1" value={[]} onChange={onChange} />);
+    renderWithIntl(<CustomerPhotoUpload value={[]} onChange={onChange} />);
 
     await user.upload(
       screen.getByLabelText('Fotos (opcional)'),
@@ -132,7 +128,7 @@ describe('CustomerPhotoUpload', () => {
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 500 }));
 
-    renderWithIntl(<CustomerPhotoUpload bookingId="b1" value={[]} onChange={vi.fn()} />);
+    renderWithIntl(<CustomerPhotoUpload value={[]} onChange={vi.fn()} />);
 
     await user.upload(
       screen.getByLabelText('Fotos (opcional)'),
@@ -144,7 +140,7 @@ describe('CustomerPhotoUpload', () => {
 
   it('shows an error status for unsupported file types without requesting a signed URL', async () => {
     const user = userEvent.setup();
-    renderWithIntl(<CustomerPhotoUpload bookingId="b1" value={[]} onChange={vi.fn()} />);
+    renderWithIntl(<CustomerPhotoUpload value={[]} onChange={vi.fn()} />);
 
     await user.upload(
       screen.getByLabelText('Fotos (opcional)'),
