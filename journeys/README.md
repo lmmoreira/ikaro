@@ -567,9 +567,9 @@ Creating HTML prototype files before `<actor>/<slug>.md` exists. The journey `.m
 
 ### ❌ Using `.topbar-avatar` for dashboard avatars (hidden on desktop)
 
-`tokens.css` hides `.topbar-avatar` at `≥1024px` because the sidebar footer takes over identity display on desktop. Using `.topbar-avatar` for the clickable avatar element in dashboard prototype screens causes it to disappear on desktop.
+`tokens.css` hides `.topbar-avatar` at `≥1024px` because the sidebar footer takes over identity display on desktop. `.topbar-avatar` is therefore the **mobile-only** avatar of the standard dashboard shell (`journeys/shared/dashboard-shell.html`, used by most staff and manager screens, where the sidebar footer shows the user on desktop): keep it there. Using it for an avatar that must stay visible on desktop (a clickable avatar with no sidebar footer to take over) makes it disappear.
 
-**Fix:** Use `.auth-avatar` for all avatar elements in dashboard prototype screens (topbar and sidebar footer). If the user's display name should appear next to the avatar in the topbar on desktop, add an explicit override: `@media (min-width: 1024px) { .topbar-user-name { display: inline !important; } }`.
+**Fix:** Use `.auth-avatar` for any avatar that must be visible on every breakpoint (topbar and sidebar footer of screens that are not the standard shell). If the user's display name should appear next to the avatar in the topbar on desktop, add an explicit override: `@media (min-width: 1024px) { .topbar-user-name { display: inline !important; } }`.
 
 ### ❌ `.topbar-brand` hidden on desktop in non-sidebar layouts
 

@@ -21,14 +21,14 @@
     <div class="dashboard-layout">
       <aside class="sidebar">
         <div class="sidebar-header"><div class="sidebar-logo">B</div><div><p class="sidebar-tenant-name">BeloAuto Demo</p><p class="sidebar-tenant-slug">@beloauto</p></div></div>
-        <nav class="sidebar-nav" style="margin-top:.5rem"><a class="sidebar-nav-item" href="#">▣ Agenda</a><a class="sidebar-nav-item" href="#">◷ Horários</a><a class="sidebar-nav-item" href="#">⌁ Serviços</a><a class="sidebar-nav-item" href="#">☆ Fidelidade</a></nav>
+        <nav class="sidebar-nav" style="margin-top:.5rem"><a class="sidebar-nav-item" href="../../../../staff/prototypes/agenda/00-agenda.html">▣ Agenda</a><a class="sidebar-nav-item" href="../../../../staff/prototypes/horarios/00-schedule.html">◷ Horários</a><a class="sidebar-nav-item" href="../../../../staff/prototypes/servicos/01-servicos-list.html">⌁ Serviços</a><a class="sidebar-nav-item" href="../../../../staff/prototypes/fidelidade/00-customer-search.html">☆ Fidelidade</a></nav>
         <p class="sidebar-section-label">Somente Gerente</p>
-        <nav class="sidebar-nav"><a class="sidebar-nav-item" href="#">♙ Equipe</a><a class="sidebar-nav-item" href="#">⚙ Configurações</a><a class="sidebar-nav-item active" href="../01-hotsite-editor.html">◎ Hotsite</a></nav>
+        <nav class="sidebar-nav"><a class="sidebar-nav-item" href="../../equipe/01-team-list.html">♙ Equipe</a><a class="sidebar-nav-item" href="../../configuracoes/01-settings-form.html">⚙ Configurações</a><a class="sidebar-nav-item active" href="../01-hotsite-editor.html">◎ Hotsite</a></nav>
         <div class="sidebar-footer"><div class="list-avatar" style="flex-shrink:0;width:2rem;height:2rem;font-size:.8125rem">AP</div><div><p class="sidebar-user-name">Ana Pereira</p><span class="role-badge role-badge-manager">Gerente</span></div></div>
       </aside>
       <main class="main-content"><div class="dashboard-body"></div></main>
     </div>
-    <nav class="bottom-nav"><a class="bottom-nav-item" href="#">Agenda</a><a class="bottom-nav-item" href="#">Horários</a><a class="bottom-nav-item" href="#">Serviços</a><a class="bottom-nav-item" href="#">Fidelidade</a><a class="bottom-nav-item active" href="../01-hotsite-editor.html">Mais</a></nav>`;
+    <nav class="bottom-nav"><a class="bottom-nav-item" href="../../../../staff/prototypes/agenda/00-agenda.html">Agenda</a><a class="bottom-nav-item" href="../../../../staff/prototypes/horarios/00-schedule.html">Horários</a><a class="bottom-nav-item" href="../../../../staff/prototypes/servicos/01-servicos-list.html">Serviços</a><a class="bottom-nav-item" href="../../../../staff/prototypes/fidelidade/00-customer-search.html">Fidelidade</a><a class="bottom-nav-item active" href="../01-hotsite-editor.html">Mais</a></nav>`;
   shell.querySelector('.dashboard-body').append(content);
   page.append(shell);
 })();

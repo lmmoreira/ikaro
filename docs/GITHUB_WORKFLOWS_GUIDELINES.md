@@ -120,7 +120,7 @@ Every pull request to `main` triggers (`pr-quality.yml`, `pr-tests.yml` — they
 ## 6. Release Management
 
 - **Continuous Deployment:** Merges to `main` that touch the `deploy-staging.yml` path filter (`apps/**`, `packages/**`, `pnpm-lock.yaml`, the workflow itself) are automatically deployed to **Staging**; other merges (docs, `plan/`, `infra/`-only) do not deploy. `deploy-staging.yml` also has a manual `workflow_dispatch` that redeploys `main`'s current tip with no code change.
-- **Production Promotion:** Merges to `main` that change `apps/**`, `packages/**`, `pnpm-lock.yaml` or `deploy-staging.yml` itself deploy to Staging automatically. **Production** is promoted manually through `deploy-production.yml` (`workflow_dispatch`); its `migrate-and-deploy` job needs the `production` environment's required-reviewer approval, and the smoke test runs after the deploy.
+- **Production Promotion:** Staging deploys as above. **Production** is promoted manually through `deploy-production.yml` (`workflow_dispatch`); its `migrate-and-deploy` job needs the `production` environment's required-reviewer approval, and the smoke test runs after the deploy.
 
 ---
 

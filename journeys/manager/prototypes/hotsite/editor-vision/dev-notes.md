@@ -38,4 +38,5 @@ A edição do hotsite é guiada pela prévia: o gerente vê o rascunho enquanto 
 
 - Several `href="#"` anchors are placeholders with no destination screen: "Ver site" / "Ver site publicado" (`06-seo`, `08-inline-editor`), "Publicar" on `10-grouped-module-fields` and `11-sharing-preview` (the other tabs link to `04-task-validation.html`), and "Aplicar manifesto" on `07-manifest`. In the shipped editor these are real actions (publish, open the public page, apply the manifest), not navigation.
 - The active tab of each page links to itself (`href="#"` on `02`, `05`, `06`, `07`): intentional, it is the current tab.
+- The sidebar and bottom-nav items injected by `ikaro-shell.js` (Agenda, Horários, Serviços, Fidelidade, Equipe, Configurações) link to the other journeys' canonical entry screens, as `journeys/README.md` Part 4 requires; the shell has no "Recursos" item, unlike the production sidebar and the other manager screens.
 
