@@ -7,7 +7,7 @@
 - **Context**: Web (customer `my-account` cancel flow), i18n, customer journey prototypes; backend and BFF unchanged
 - **Created**: 2026-11-30
 - **Discovered**: TD66-S0 `/mark-done` docs audit, while checking what still described the cancellation window as tenant-only
-- **State**: Open — one story, discovery done 2026-11-30, ready for implementation
+- **State**: ✅ Done — implemented and merged via PR #862 (2026-11-30)
 - **Related**: `archive/td/TD66-SERVICE-CANCELLATION-WINDOW-OVERRIDE-UNREAD.md` (the per-service override this note ignores), `plan/M13-DASHBOARD-FRONTEND.md` (M13-S27: "never hardcode 48 client-side"), `docs/USE_CASES.md` UC-007, `journeys/customer/prototypes/minha-conta/`
 
 ## Problem
@@ -41,7 +41,7 @@ Decided at discovery (2026-11-30):
 
 ## Stories
 
-### Story 0 — Show the booking's real cancellation deadline (or none) on the cancel confirmation
+### Story 0 — Show the booking's real cancellation deadline (or none) on the cancel confirmation ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** S
