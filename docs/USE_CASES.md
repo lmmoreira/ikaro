@@ -386,7 +386,7 @@ UC-XXX: [Use Case Name]
 
 #### **UC-010b: STAFF | MANAGER Removes a Schedule Closure**
 
-- **Actor:** STAFF | MANAGER
+- **Actor:** STAFF | MANAGER (MANAGER only when the closure is resource-scoped, `resourceId` set)
 - **Endpoint:** `DELETE /v1/schedule/closures/:id`
 - **Preconditions:** Closure exists and belongs to the tenant.
 - **Trigger:** Admin clicks "Remove" on a closure entry.
@@ -395,10 +395,10 @@ UC-XXX: [Use Case Name]
   2. System deletes it.
   3. The previously blocked window becomes bookable again.
 - **Alternative Flows:**
-  - **A1: Closure not found or belongs to another tenant** → `404 Not Found`.
+  - **A1: Closure not found or belongs to another tenant** → `404 Not Found`. Checked first, so a STAFF actor learns nothing about a row beyond what the `404` already told them.
+  - **A2: Closure is resource-scoped (`resourceId` set) and the actor is STAFF** → `403 Forbidden` (`BOOKING_FORBIDDEN`), row unchanged. The same MANAGER-only rule UC-010e applies to creating a resource-scoped closure; a tenant-wide closure (`resourceId = null`) stays removable by STAFF and MANAGER.
 - **Postconditions:** Closure deleted. Availability recalculated on next read.
 - **Events Triggered:** None.
-- **Known gap (TD68):** the backend does not yet restrict removal of a resource-scoped closure (`resourceId` set) to MANAGER the way UC-010e restricts its creation — today STAFF can also remove it. The intended rule is MANAGER-only for a resource-scoped closure.
 
 ---
 
@@ -432,7 +432,7 @@ Used when `businessHours[dayOfWeek] = null` (e.g., Sunday is always closed) but 
 
 #### **UC-010d: STAFF | MANAGER Removes a Schedule Opening**
 
-- **Actor:** STAFF | MANAGER
+- **Actor:** STAFF | MANAGER (MANAGER only when the opening is resource-scoped, `resourceId` set)
 - **Endpoint:** `DELETE /v1/schedule/openings/:id`
 - **Preconditions:** Opening exists and belongs to the tenant.
 - **Trigger:** Admin clicks "Remove" on an opening entry.
@@ -441,11 +441,11 @@ Used when `businessHours[dayOfWeek] = null` (e.g., Sunday is always closed) but 
   2. System deletes it.
   3. The date reverts to its default closed state per `businessHours`.
 - **Alternative Flows:**
-  - **A1: Opening not found or belongs to another tenant** → `404 Not Found`.
+  - **A1: Opening not found or belongs to another tenant** → `404 Not Found`. Checked first, before the role rule in A3.
   - **A2 (M21 Cluster 1): Opening is tenant-wide (`resourceId = null`) and one or more resource-scoped openings still depend on it for the same date** → `409 Conflict` (`BOOKING_TENANT_OPENING_HAS_RESOURCE_DEPENDENTS`) — the resource-scoped openings must be removed first. Never applies when deleting a resource-scoped opening directly.
+  - **A3: Opening is resource-scoped (`resourceId` set) and the actor is STAFF** → `403 Forbidden` (`BOOKING_FORBIDDEN`), row unchanged. The same MANAGER-only rule UC-010f applies to creating a resource-scoped opening; a tenant-wide opening stays removable by STAFF and MANAGER.
 - **Postconditions:** Opening deleted.
 - **Events Triggered:** None.
-- **Known gap (TD68):** like UC-010b, removal of a resource-scoped opening is not yet restricted to MANAGER (UC-010f restricts its creation); today STAFF can also remove it. The intended rule is MANAGER-only for a resource-scoped opening.
 
 ---
 
@@ -3452,9 +3452,9 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-009 | Mark booking complete | Staff \| Manager | APPROVED → COMPLETED + photos + N LoyaltyEntry rows (one per line) |
 | UC-010 | Manage schedule closures and openings | STAFF \| MANAGER | ScheduleClosure or ScheduleOpening created/removed |
 | UC-010a | Create a schedule closure (full day or partial) | STAFF \| MANAGER | `ScheduleClosure` persisted (tenant-wide); no event |
-| UC-010b | Remove a schedule closure | STAFF \| MANAGER | `ScheduleClosure` deleted; no event |
+| UC-010b | Remove a schedule closure | STAFF \| MANAGER (MANAGER only if resource-scoped) | `ScheduleClosure` deleted; no event |
 | UC-010c | Open a normally-closed day (schedule opening) | STAFF \| MANAGER | `ScheduleOpening` persisted; no event |
-| UC-010d | Remove a schedule opening | STAFF \| MANAGER | `ScheduleOpening` deleted; no event |
+| UC-010d | Remove a schedule opening | STAFF \| MANAGER (MANAGER only if resource-scoped) | `ScheduleOpening` deleted; no event |
 | UC-011 | View calendar | Any | Read available slots filtered by basket's total duration |
 | UC-012 | Create service | STAFF \| MANAGER | Service created with points value |
 | UC-013 | Edit service (incl. A5 — publish the service's public page) | STAFF \| MANAGER | Service updated |

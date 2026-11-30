@@ -1056,7 +1056,7 @@ Errors:
 - `422` — date is in the past
 
 ### **Schedule Closures (UC-010a, UC-010b, UC-010e)**
-Auth: JWT + `MANAGER|STAFF` on all write endpoints. **Exception (M21 Cluster 1):** a request body with `resourceId` set requires `MANAGER` specifically — `resourceId` omitted (tenant-wide, today's behavior) stays open to `MANAGER|STAFF`.
+Auth: JWT + `MANAGER|STAFF` on all write endpoints. **Exception (M21 Cluster 1):** a request body with `resourceId` set requires `MANAGER` specifically — `resourceId` omitted (tenant-wide, today's behavior) stays open to `MANAGER|STAFF`. The same rule covers removal: `DELETE` of a resource-scoped closure requires `MANAGER` (the backend checks the stored row's `resourceId`; the BFF forwards its `403`).
 
 - `GET /schedule/closures?from=YYYY-MM-DD&to=YYYY-MM-DD&resourceId=` → list closures in range (sorted by date ASC). `resourceId` optional — omit for tenant-wide only.
 - `POST /schedule/closures` → create closure (full-day or partial)
@@ -1077,10 +1077,11 @@ Auth: JWT + `MANAGER|STAFF` on all write endpoints. **Exception (M21 Cluster 1):
 
 - `DELETE /schedule/closures/:id` → remove closure
   - `204` on success
-  - `404` if not found or belongs to another tenant
+  - `404` if not found or belongs to another tenant (checked first)
+  - `403` (`BOOKING_FORBIDDEN`) if the closure is resource-scoped (`resourceId` set) and the caller is `STAFF`; a tenant-wide closure stays removable by `MANAGER|STAFF` (UC-010b)
 
 ### **Schedule Openings (UC-010c, UC-010d, UC-010f)**
-Auth: JWT + `MANAGER|STAFF` on all write endpoints. **Exception (M21 Cluster 1):** a request body with `resourceId` set requires `MANAGER` specifically — `resourceId` omitted (tenant-wide, today's behavior) stays open to `MANAGER|STAFF`.
+Auth: JWT + `MANAGER|STAFF` on all write endpoints. **Exception (M21 Cluster 1):** a request body with `resourceId` set requires `MANAGER` specifically — `resourceId` omitted (tenant-wide, today's behavior) stays open to `MANAGER|STAFF`. The same rule covers removal: `DELETE` of a resource-scoped opening requires `MANAGER` (the backend checks the stored row's `resourceId`; the BFF forwards its `403`).
 
 - `GET /schedule/openings?from=YYYY-MM-DD&to=YYYY-MM-DD&resourceId=` → list openings in range. `resourceId` optional — omit for tenant-wide only.
 - `POST /schedule/openings` → open a normally-closed day
@@ -1100,7 +1101,8 @@ Auth: JWT + `MANAGER|STAFF` on all write endpoints. **Exception (M21 Cluster 1):
 
 - `DELETE /schedule/openings/:id` → remove opening; day reverts to default-closed
   - `204` on success
-  - `404` if not found or belongs to another tenant
+  - `404` if not found or belongs to another tenant (checked first)
+  - `403` (`BOOKING_FORBIDDEN`) if the opening is resource-scoped (`resourceId` set) and the caller is `STAFF`; a tenant-wide opening stays removable by `MANAGER|STAFF` (UC-010d)
   - `409` if the opening is tenant-wide (`resourceId` unset) and one or more resource-scoped openings still depend on it for that date (`BOOKING_TENANT_OPENING_HAS_RESOURCE_DEPENDENTS` — M21 Cluster 1) — remove the resource-scoped openings first. Never applies when deleting a resource-scoped opening directly.
 
 ### **Resource Management (UC-044–UC-049)**
