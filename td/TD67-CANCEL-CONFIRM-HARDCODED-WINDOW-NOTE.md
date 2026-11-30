@@ -8,7 +8,7 @@
 - **Created**: 2026-11-30
 - **Discovered**: TD66-S0 `/mark-done` docs audit, while checking what still described the cancellation window as tenant-only
 - **State**: Open — one story, awaiting story discovery
-- **Related**: `td/TD66-SERVICE-CANCELLATION-WINDOW-OVERRIDE-UNREAD.md` (the per-service override this note ignores), `plan/M13-DASHBOARD-FRONTEND.md` (M13-S27: "never hardcode 48 client-side"), `docs/USE_CASES.md` UC-007, `journeys/customer/prototypes/minha-conta/`
+- **Related**: `archive/td/TD66-SERVICE-CANCELLATION-WINDOW-OVERRIDE-UNREAD.md` (the per-service override this note ignores), `plan/M13-DASHBOARD-FRONTEND.md` (M13-S27: "never hardcode 48 client-side"), `docs/USE_CASES.md` UC-007, `journeys/customer/prototypes/minha-conta/`
 
 ## Problem
 
