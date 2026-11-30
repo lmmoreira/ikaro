@@ -44,6 +44,9 @@ jobs:
       - run: pnpm integration-projects:check
       # The PR-round status script's own spec had a root script and no workflow that ran it.
       - run: pnpm pr-round-status:test
+      # The reviewer-dispatch script (Codex first, Claude fallback) that /pre-pr, /pr-land and
+      # /story-discovery call; its spec runs it against fake CLIs, so no network or login is needed.
+      - run: pnpm external-review:test
 
   dependency-cruise:
     name: Dependency graph validation

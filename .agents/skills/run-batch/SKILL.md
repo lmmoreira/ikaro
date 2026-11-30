@@ -69,10 +69,10 @@ Wait for explicit confirmation before Step 3.
 ## Step 3 — Batched discovery (one consolidated Q&A)
 
 For each story in the confirmed batch, in this session — **never as a detached subagent**, since Step 6 needs a live reply and a spawned agent can't pause mid-run to get one:
-1. Run `story-discovery.md`'s Steps 0–5 exactly as written: workspace-state check, locate the story, load referenced docs, the dependency-symbol check, and the full discovery checklist (4a–4q, including the pattern/test-strategy/business-rule lock-in).
-2. Do **not** run that story's Step 6 individually. Instead, fold its Blockers/Risks/Questions into this skill's own running list, tagged with the story ID.
+1. Run `story-discovery.md`'s Steps 0–5d exactly as written: workspace-state check, locate the story, load referenced docs, the dependency-symbol check, every Step 4 section that applies (4a–4w, including the related-files, test-scenario and invariants checks and the pattern/test-strategy/business-rule lock-in), the draft (Step 5) and its **independent review** (Steps 5b–5c). Dispatch each story's review in the background as soon as its draft is written (`/external-review`, one `--id` per story, a distinct log each) so the reviews of the batch run while the next story is being analysed; a story's rework starts when its own review returns.
+2. Do **not** run that story's Step 6 individually. Instead, fold its remaining Blockers/Risks/Questions, its `Reviewer disagrees` points and its "Settled by evidence" lines into this skill's own running list, tagged with the story ID.
 
-Once every story in the batch has been processed through Step 5, present one consolidated ask:
+Once every story in the batch has been processed through Step 5d, present one consolidated ask:
 
 ```
 ## Batched discovery questions — <story IDs>
@@ -93,10 +93,12 @@ Wait for the user's single reply covering the whole batch.
 ## Step 4 — Doc updates, verdicts, commit
 
 For each story, using only the answers relevant to it:
-1. Apply `story-discovery.md`'s Step 7 (propose doc updates, full §0 permission protocol).
-2. Emit that story's Step 8 readiness verdict.
+1. Apply `story-discovery.md`'s Step 7a and 7b: write that story's contract and doc updates into the working tree (no commit yet), and, if the answers changed a design or test decision, run its delta review (Step 6) first.
+2. Decide whether the story is **ready to push**: every condition of `story-discovery.md`'s Step 8 holds except "the contract is on `main`" (that one can only become true after the push below). A story with an open blocker, an unanswered question or a rejected review is not.
 
-If every story reaches ✅ READY, commit and push the combined doc updates as one commit covering the whole batch (usually the same milestone plan file), same as a solo story-discovery run's Step 7 commit/push handling.
+Then one combined commit and push (Step 7c's single ask, `architecture-check`, detached push, `git log origin/main -1` to confirm) of the contracts of **every story that is ready to push**, usually in the same milestone plan file. A story left out keeps its unpushed edit out of that commit (stage specific files and hunks, never `git add -A`) and is reported NOT READY with its blocker.
+
+Only after the push lands, emit each story's final Step 8 verdict: a ready-to-push story now has its contract on `main` and is READY; a story left out is NOT READY. Never emit READY for a story before its contract is on `main`, and never hold the push of the ready stories hostage to one that is not.
 
 If any story comes back ❌ NOT READY, drop it from this batch — run it solo later once resolved — and continue with the remaining READY stories. A batch that shrinks to 1 story is fine; it just loses the concurrency benefit for this round.
 
