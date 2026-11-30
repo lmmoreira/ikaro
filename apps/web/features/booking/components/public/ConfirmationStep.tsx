@@ -58,7 +58,7 @@ export function ConfirmationStep({
 }: ConfirmationStepProps): React.JSX.Element {
   const t = useTranslations('booking');
   const tc = useTranslations('common');
-  const { formatDateLong, formatTime } = useFormatting();
+  const { formatCalendarDateLong, formatTime } = useFormatting();
   const basket = composeBasket({
     services,
     serviceIds: selectedServiceIds,
@@ -118,7 +118,7 @@ export function ConfirmationStep({
       </p>
 
       <p data-testid="confirmation-datetime" style={{ color: 'var(--ba-text)' }}>
-        {formatDateLong(new Date(selectedDate + 'T00:00:00Z'))} ·{' '}
+        {formatCalendarDateLong(new Date(selectedDate + 'T00:00:00Z'))} ·{' '}
         {formatTime(new Date(selectedSlot.startsAt))} –{' '}
         {formatTime(new Date(selectedSlot.appointmentEndsAt))}
       </p>

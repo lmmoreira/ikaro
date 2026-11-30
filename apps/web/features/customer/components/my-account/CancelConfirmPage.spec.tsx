@@ -40,14 +40,20 @@ function TopbarStatusProbe(): React.JSX.Element {
   );
 }
 
-vi.mock('@/shared/lib/formatting/use-formatting', () => ({
-  useFormatting: () => ({
-    formatMoney: (amount: number) => `R$ ${amount.toFixed(2)}`,
-    // Derived from the date so two different deadlines render two different texts.
-    formatTime: (date: Date) => date.toISOString().slice(11, 16),
-    formatDateLong: (date: Date) => date.toISOString().slice(0, 10),
-  }),
-}));
+// The real formatters in a real tenant zone (not a UTC stand-in), so a date and a time that disagree
+// on the zone would show up here.
+vi.mock('@/shared/lib/formatting/use-formatting', async () => {
+  const real = await vi.importActual<typeof import('@/shared/lib/formatting/format-time')>(
+    '@/shared/lib/formatting/format-time',
+  );
+  return {
+    useFormatting: () => ({
+      formatMoney: (amount: number) => `R$ ${amount.toFixed(2)}`,
+      formatTime: (date: Date) => real.formatTime(date, 'pt-BR', 'America/Sao_Paulo', '24h'),
+      formatDateLong: (date: Date) => real.formatDateLong(date, 'pt-BR', 'America/Sao_Paulo'),
+    }),
+  };
+});
 
 const pushMock = vi.fn();
 const backMock = vi.fn();
@@ -122,7 +128,21 @@ describe('CancelConfirmPage', () => {
       render(<CancelConfirmPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
 
       expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
-        'Cancelamento gratuito até 2026-06-18 às 10:00',
+        'Cancelamento gratuito até Quinta-feira, 18 de junho às 07:00',
+      );
+    });
+
+    // 01:00Z on the 19th is 22:00 on the 18th in São Paulo: the day must be the 18th, like the time.
+    it('prints the date and the time in the same tenant zone, across a UTC midnight', () => {
+      render(
+        <CancelConfirmPage
+          booking={makeBooking({ cancellableUntil: '2026-06-19T01:00:00.000Z' })}
+          tenantSlug="lavacar-bh"
+        />,
+      );
+
+      expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
+        'Cancelamento gratuito até Quinta-feira, 18 de junho às 22:00',
       );
     });
 
@@ -134,7 +154,7 @@ describe('CancelConfirmPage', () => {
         />,
       );
       expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
-        'Cancelamento gratuito até 2026-06-19 às 14:30',
+        'Cancelamento gratuito até Sexta-feira, 19 de junho às 11:30',
       );
       unmount();
 
@@ -145,7 +165,7 @@ describe('CancelConfirmPage', () => {
         />,
       );
       expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
-        'Cancelamento gratuito até 2026-07-02 às 08:15',
+        'Cancelamento gratuito até Quinta-feira, 2 de julho às 05:15',
       );
     });
 

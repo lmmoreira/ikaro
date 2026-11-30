@@ -49,7 +49,7 @@ function DatePopover({
   onChange,
 }: DatePopoverProps): React.JSX.Element {
   const t = useTranslations('booking');
-  const { timezone, formatDateLong } = useFormatting();
+  const { timezone, formatCalendarDateLong } = useFormatting();
   const today = toISODateInTimezone(new Date(), timezone);
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => localDateFromISO(value || today));
@@ -67,7 +67,9 @@ function DatePopover({
           className="min-w-[11rem] justify-start gap-2 px-3 font-normal"
         >
           <CalendarIcon className="h-4 w-4 shrink-0 opacity-60" />
-          {value ? formatDateLong(utcDateFromISO(value)) : t('availabilityAlert.date.placeholder')}
+          {value
+            ? formatCalendarDateLong(utcDateFromISO(value))
+            : t('availabilityAlert.date.placeholder')}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">

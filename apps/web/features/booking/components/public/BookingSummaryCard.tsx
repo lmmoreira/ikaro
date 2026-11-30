@@ -36,7 +36,7 @@ export function BookingSummaryCard({
   duration = null,
 }: BookingSummaryCardProps): React.JSX.Element {
   const t = useTranslations('booking');
-  const { formatDateLong, formatTime } = useFormatting();
+  const { formatCalendarDateLong, formatTime } = useFormatting();
   const basket = composeBasket({
     services,
     serviceIds: selectedServiceIds,
@@ -48,7 +48,7 @@ export function BookingSummaryCard({
   const totalText = useBasketTotalText(basket);
   const serviceLabel =
     basket.lines.length === 1 ? t('summary.serviceSingular') : t('summary.servicePlural');
-  const date = formatDateLong(new Date(selectedDate + 'T00:00:00Z'));
+  const date = formatCalendarDateLong(new Date(selectedDate + 'T00:00:00Z'));
   // One row per line whenever the basket holds more than one line (or a journey); a single plain
   // service keeps the compact name-and-total form.
   const rowPerLine = basket.hasJourney || basket.lines.length > 1;

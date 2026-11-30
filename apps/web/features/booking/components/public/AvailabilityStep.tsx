@@ -55,7 +55,7 @@ export function AvailabilityStep({
 }: AvailabilityStepProps): React.JSX.Element {
   const t = useTranslations('booking');
   const tc = useTranslations('common');
-  const { formatDateLong } = useFormatting();
+  const { formatCalendarDateLong } = useFormatting();
 
   return (
     <div>
@@ -98,7 +98,7 @@ export function AvailabilityStep({
             data-testid="slots-heading"
           >
             {t('availability.slotsHeading', {
-              date: formatDateLong(utcDateFromISO(selectedDate)),
+              date: formatCalendarDateLong(utcDateFromISO(selectedDate)),
             })}
           </p>
           <SlotPicker

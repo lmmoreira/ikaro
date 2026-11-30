@@ -27,7 +27,7 @@ export function ReschedulePicker({
   onSelectSlot,
 }: ReschedulePickerProps): React.JSX.Element {
   const t = useTranslations('customer.reschedule');
-  const { timezone, formatDateLong } = useFormatting();
+  const { timezone, formatCalendarDateLong } = useFormatting();
   const resourceSelections =
     reschedule.resourceSelections.length > 0 ? reschedule.resourceSelections : undefined;
   const durationMinutes = reschedule.durationMinutes ?? undefined;
@@ -54,7 +54,7 @@ export function ReschedulePicker({
       {selectedDate !== null && (
         <Card className="rounded-xl border-gray-100 p-4 shadow-none">
           <p className="mb-2.5 text-sm font-semibold text-gray-900">
-            {t('slotsSectionLabel', { date: formatDateLong(utcDateFromISO(selectedDate)) })}
+            {t('slotsSectionLabel', { date: formatCalendarDateLong(utcDateFromISO(selectedDate)) })}
           </p>
           <SlotPicker
             slug={tenantSlug}

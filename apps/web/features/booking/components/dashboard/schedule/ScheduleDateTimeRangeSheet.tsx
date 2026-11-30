@@ -10,6 +10,7 @@ import { BookingActionSheetShell } from '@/features/booking/components/dashboard
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { toISODateInTimezone } from '@/shared/lib/formatting/date-utils';
+import { utcDateFromISO } from '@/shared/lib/formatting/calendar-day';
 import { buildTimeOptions } from './time-options';
 import { TimeSelectField } from './TimeSelectField';
 
@@ -66,7 +67,7 @@ export function ScheduleDateTimeRangeSheet<TBody, TResponse>({
   buildRequest,
 }: ScheduleDateTimeRangeSheetProps<TBody, TResponse>): React.JSX.Element | null {
   const locale = useResolvedLocale();
-  const { formatDateLong } = useFormatting();
+  const { formatCalendarDateLong } = useFormatting();
   // The popovers portal into the dialog's own content: a modal dialog leaves the rest inert.
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const [date, setDate] = useState(initialDate);
@@ -132,7 +133,7 @@ export function ScheduleDateTimeRangeSheet<TBody, TResponse>({
                 variant="outline"
                 className="w-full justify-start px-3 font-normal"
               >
-                {formatDateLong(selectedDate)}
+                {formatCalendarDateLong(utcDateFromISO(date))}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start" container={portalContainer}>

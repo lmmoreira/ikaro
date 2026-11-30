@@ -28,12 +28,12 @@ interface LeadFormDateRangeControlProps {
 function resolveDateRangeLabel(
   value: LeadFormDateRangeValue,
   placeholder: string,
-  formatDateLong: (date: Date) => string,
+  formatCalendarDateLong: (date: Date) => string,
 ): string {
   if (!value.from) return placeholder;
-  const from = formatDateLong(utcDateFromISO(value.from));
+  const from = formatCalendarDateLong(utcDateFromISO(value.from));
   if (!value.to) return from;
-  return `${from} – ${formatDateLong(utcDateFromISO(value.to))}`;
+  return `${from} – ${formatCalendarDateLong(utcDateFromISO(value.to))}`;
 }
 
 // Picking a range via react-day-picker's own range mode already keeps `from` <= `to` — clicking
@@ -44,7 +44,7 @@ export function LeadFormDateRangeControl({
   onChange,
   placeholder,
 }: LeadFormDateRangeControlProps): React.JSX.Element {
-  const { formatDateLong } = useFormatting();
+  const { formatCalendarDateLong } = useFormatting();
   const [open, setOpen] = useState(false);
 
   const selectedRange: DateRange | undefined = value.from
@@ -66,7 +66,7 @@ export function LeadFormDateRangeControl({
     });
   }
 
-  const label = resolveDateRangeLabel(value, placeholder, formatDateLong);
+  const label = resolveDateRangeLabel(value, placeholder, formatCalendarDateLong);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

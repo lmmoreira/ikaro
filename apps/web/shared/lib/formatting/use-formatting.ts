@@ -2,6 +2,7 @@
 
 import { useContext } from 'react';
 import {
+  formatCalendarDateLong,
   formatDate,
   formatDateLong,
   formatMonthYear,
@@ -19,7 +20,10 @@ export interface FormattingUtils {
   timeFormat: '24h' | '12h';
   formatMoney: (amount: number) => string;
   formatDate: (date: Date) => string;
+  // An instant's long date in the tenant's time zone (pair it with formatTime).
   formatDateLong: (date: Date) => string;
+  // A calendar day (UTC-midnight Date from utcDateFromISO / parseDateKey), pinned to UTC.
+  formatCalendarDateLong: (date: Date) => string;
   formatTime: (date: Date) => string;
   formatMonthYear: (date: Date) => string;
   formatMonthYearRange: (start: Date, end: Date) => string;
@@ -36,7 +40,8 @@ export function useFormatting(): FormattingUtils {
     timeFormat,
     formatMoney: (amount) => formatMoney(amount, locale, currency),
     formatDate: (date) => formatDate(date, timezone, dateFormat),
-    formatDateLong: (date) => formatDateLong(date, locale),
+    formatDateLong: (date) => formatDateLong(date, locale, timezone),
+    formatCalendarDateLong: (date) => formatCalendarDateLong(date, locale),
     formatTime: (date) => formatTime(date, locale, timezone, timeFormat),
     formatMonthYear: (date) => formatMonthYear(date, locale),
     formatMonthYearRange: (start, end) => formatMonthYearRange(start, end, locale),
