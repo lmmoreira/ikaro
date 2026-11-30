@@ -1,7 +1,7 @@
 # M11 — Notifications & Cron Jobs
 
 **Phase:** Local Development  
-**Goal:** The Notification context is fully implemented: per-tenant email templates in pt-BR, complete NotificationLog audit trail, SendGrid adapter (with MailHog for local dev), event idempotency table, and all cron reminder jobs. Customers receive day-before and day-of reminders; admins receive a daily schedule digest; customers receive loyalty expiry warnings.  
+**Goal:** The Notification context is fully implemented: per-tenant email templates in pt-BR, complete NotificationLog audit trail, email adapter (planned as SendGrid; the shipped production adapter is Brevo SMTP, with MailHog for local dev), event idempotency table (since superseded by the shared `shared.inbox`, TD24-S04), and all cron reminder jobs. Customers receive day-before and day-of reminders; admins receive a daily schedule digest; customers receive loyalty expiry warnings.  
 **Depends on:** M10 (all booking events exist), M04-S05 (Notification bootstrap), M02-S06 (tenant settings)  
 **Blocks:** M13 (dashboard notification history page), M17 (formerly M15; the email provider's API key in Secret Manager — Brevo is the production adapter, not SendGrid)
 
@@ -194,14 +194,14 @@ This allows the same domain event to produce notifications across multiple templ
 
 ---
 
-### M11-S03 — SendGrid adapter + MailHog local adapter ✅ Done
+### M11-S03 — Email adapter (planned as SendGrid; shipped as Brevo SMTP) + MailHog local adapter ✅ Done
 
 **Agent:** `backend-ts`  
 **Complexity:** M  
 **Docs to load:** `docs/BOUNDED_CONTEXTS.md` § Notification context, `docs/TENANTS_SETTINGS_SCHEMA.md` § Notification Settings
 
 **Description:**  
-Introduce `IEmailSender` as a thin email-only transport port, distinct from `IDeliveryChannel` (which covers all channels: EMAIL, SMS, WhatsApp). Implement `SendGridEmailAdapter` (production) and `MailhogEmailAdapter` (local dev, renamed from `SmtpEmailAdapter`) as pure-transport `IEmailSender` implementations — no rendering logic. Rename the existing `SmtpEmailAdapter` into `MailhogEmailAdapter` (transport) + a new `EmailDeliveryChannelAdapter` that bridges `IDeliveryChannel` → `IEmailSender`. The `EmailDeliveryChannelAdapter` retains the existing `render()` switch for now; M11-S07 moves rendering to use cases and removes it.
+Introduce `IEmailSender` as a thin email-only transport port, distinct from `IDeliveryChannel` (which covers all channels: EMAIL, SMS, WhatsApp). *(Historical: the production adapter was built as `BrevoEmailAdapter`, `EMAIL_ADAPTER=brevo` — `SendGridEmailAdapter` was never implemented; the SendGrid wording below is the original plan.)* Implement `SendGridEmailAdapter` (production) and `MailhogEmailAdapter` (local dev, renamed from `SmtpEmailAdapter`) as pure-transport `IEmailSender` implementations — no rendering logic. Rename the existing `SmtpEmailAdapter` into `MailhogEmailAdapter` (transport) + a new `EmailDeliveryChannelAdapter` that bridges `IDeliveryChannel` → `IEmailSender`. The `EmailDeliveryChannelAdapter` retains the existing `render()` switch for now; M11-S07 moves rendering to use cases and removes it.
 
 **Delivery chain (anticipating M11-S07 architecture):**
 ```

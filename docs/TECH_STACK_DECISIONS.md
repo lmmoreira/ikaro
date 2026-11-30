@@ -446,7 +446,7 @@ Per `docs/OBSERVABILITY_STRATEGY.md`, Next.js optimizations help:
 ```
 
 ### Cost Impact
-- **Infrastructure:** $0-1/month (MVP)
+- **Infrastructure:** $0-1/month (MVP) for the framework itself (no licence or CDN charge); the web service's own Cloud Run compute is part of the Cloud Run line in § COST SUMMARY (~$20/month for backend + BFF + web together at MVP)
 - **Development:** Fast, excellent DX
 - **Performance:** Built-in optimization
 
@@ -555,6 +555,8 @@ Push delivery is at-least-once and may redeliver a message, so every consumer de
 | Enterprise (10M events/day) | $150-200 |
 
 **Key:** Linear cost scaling with actual usage (no over-provisioning).
+
+*(Figures differ between this table and § COST SUMMARY, which budgets Pub/Sub at $5 for 10K events/day, $40 for 100K and $100 for 500K. This table is the original per-event estimate; § COST SUMMARY is the canonical, line-itemised figure.)*
 
 ### Guaranteed Delivery
 
@@ -809,6 +811,8 @@ Year 1:   db-n1-highmem-16 (104 GB)   $300/month → 10M bookings
 
 Each upgrade: Zero downtime, zero code changes
 ```
+
+*(The ladder prices are the original illustrative estimates. Figures differ between this ladder and § COST SUMMARY — $10 vs $15 for db-f1-micro, $30 vs $100 for db-n1-standard-1; § COST SUMMARY is the canonical figure. Both environments run db-f1-micro today: `db_tier` in `infra/terraform/envs/*/variables.tf`.)*
 
 #### Read Replicas for Scaling Reads
 
@@ -1065,7 +1069,7 @@ Month 15+:   Ready for AWS/Azure (same Vault everywhere)
 |-----------|---|---|
 | **Reproducibility** | ❌ Manual steps error-prone | ✅ Identical every time |
 | **Documentation** | ❌ Outdated quickly | ✅ Code is documentation |
-| **Cloud Migration** | ❌ Rebuild everything | ✅ Change provider, redeploy |
+| **Cloud Migration** | ❌ Rebuild everything | ✅ Re-apply the same code to a new GCP project or region (GCP only; a provider switch is not planned) |
 | **Version Control** | ❌ History lost | ✅ Git history of all changes |
 | **Team Onboarding** | ❌ Complex runbooks | ✅ Code review process |
 
@@ -1233,7 +1237,7 @@ High-deliverability free tier (3k–10k emails/month) suitable at MVP scale; sta
 
 ## 10. PAYMENT PROVIDERS: Asaas (BRL) + Stripe (USD) behind one port *(planned, Billing milestone)*
 
-**Added 2026-10-29** (promoted from the tenant-billing discovery; at that date nothing under `contexts/billing` existed. Today the `BillingProviderPort`, the fake adapter and the contract suite (M25-S14), the aggregates and the operator routes are built; the Asaas and Stripe adapters are planned, M26).
+**Added 2026-10-29** (promoted from the tenant-billing discovery; at that date nothing under `contexts/billing` existed. Today the `BillingProviderPort`, the fake adapter and the contract suite (M25-S14), the aggregates and the operator routes are built; the Asaas webhook event normalizer and the Asaas secrets exist, the live Asaas adapter is M26, and the Stripe adapter is M28, reserved until a Stripe account exists).
 
 ### Decision
 Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) and **Stripe for USD** (the same milestone sequence, released only after its real account and sandbox flow is verified), both behind one `BillingProviderPort` defined in Ikaro's terms — never a provider type beyond the adapter. **The provider owns the money** (charging, retries, hosted payment pages, receipts, refunds, chargebacks): Ikaro never stores card data and never renders a card form; it keeps only the status it needs, mirrored from the provider by webhook plus a reconcile job.
@@ -1248,7 +1252,7 @@ Ikaro charges its tenants through **Asaas for BRL** (the first adapter, Brazil) 
 - **No provider subscriptions in the baseline:** Ikaro issues its own charges so plan changes at period boundaries, dated price versions and the early invoice stay Ikaro's policy; optional provider-collected card billing (a hosted recurring checkout) is a later slice that mirrors provider-generated charges into ordinary charges.
 - **Test environments never touch a live provider:** a `FakeBillingProvider` and one contract suite run on every PR, the provider sandboxes run nightly and in staging, and a live merchant profile key is refused outside production when it is looked up — `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
 - **Ikaro absorbs provider fees** in the list price.
-- Secrets (`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, sandbox and live separately) live in Secret Manager — § 7 above.
+- Secrets (`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, sandbox and live separately) live in Secret Manager — § 7 above. Today only the two Asaas secrets (`asaas-api-key`, `asaas-webhook-token`) are provisioned (`base_secret_ids` in `infra/terraform/modules/secrets/main.tf`); the Stripe secrets are added with M28.
 - The verified Asaas facts (documentation plus the M25-S01 sandbox run) and its launch gates: `docs/ASAAS_PROVIDER.md`; the Stripe facts, the account-opening checklist and the owner and accountant gates stay in `docs/discovery/tenant-billing/tenant-billing_PROVIDERS.md` until Stripe has its own doc; the decision's context: `docs/discovery/tenant-billing/tenant-billing.md` § 3.
 
 ---

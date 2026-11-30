@@ -49,7 +49,7 @@ export class XxxValidationError extends Error implements DomainErrorShape {
 
 `code` is typed against that VO's own literal union in `packages/types/src/error-codes.ts` (e.g. `PhoneErrorCode`, `EmailErrorCode`) — never `string` — so a code outside the catalog is a compile error (TD23 §9).
 
-Wire an `instanceof XxxValidationError` branch (→ 400) into **every** context's error mapper that calls the VO's `create()` — a shared VO can be called from multiple contexts (`Address` is called from both `booking` and `customer`). Once a second mapper needs the same branch, extract a shared `mapSharedXxxError()` helper into `shared/http/` (see `address-validation-error.mapper.ts`) instead of duplicating it — SonarCloud's new-code-duplication gate fails on the second copy.
+Wire an `instanceof XxxValidationError` branch (→ 400, except `TaxIdValidationError` → 422, a signup field rule per `docs/API_CONTRACTS.md`) into **every** context's error mapper that calls the VO's `create()` — a shared VO can be called from multiple contexts (`Address` is called from both `booking` and `customer`). The shared branches already exist in `shared/http/`: a context mapper calls `mapSharedVoError(err)` (`vo-validation-error.mapper.ts`: Money, PhoneNumber, SeoTitle, SeoDescription, Slug, HexColor, Timezone, TimeOfDay, CalendarDate, Email, TaxId) and `mapSharedAddressError(err)` (`address-validation-error.mapper.ts`: Address, CountryCode) — never re-write those `instanceof` branches per context. Add a branch to the matching existing helper (or, for a new VO family, extract a new `mapSharedXxxError()` helper into `shared/http/`) instead of duplicating it — SonarCloud's new-code-duplication gate fails on the second copy.
 
 ### Single source of truth for a validation rule's code
 
@@ -230,8 +230,8 @@ Two shapes, not one:
 ### Code naming convention
 
 `<ORIGIN>_<REASON>`, upper snake case:
-- Backend domain, by context: `BOOKING_*`, `CUSTOMER_*`, `STAFF_*`, `LOYALTY_*`, `PLATFORM_*`
-- Backend shared VOs: `ADDRESS_*`, `COUNTRY_CODE_*`, `PHONE_*`, `MONEY_*`, `SEO_*`, `SLUG_*`, `HEX_COLOR_*`, `TIMEZONE_*`, `TIME_OF_DAY_*`, `EMAIL_*` — see "VO validation errors must be mapped with a typed `code`" above for how a VO's own error class ties into this
+- Backend domain, by context: `BOOKING_*`, `CUSTOMER_*`, `STAFF_*`, `LOYALTY_*`, `PLATFORM_*`, `BILLING_*`, and `SIGNUP_*` (provisioning-time signup rules, also thrown by the shared `TaxId` VO as `SIGNUP_TAX_ID_*`)
+- Backend shared VOs: `ADDRESS_*`, `COUNTRY_CODE_*`, `PHONE_*`, `MONEY_*`, `SEO_*`, `SLUG_*`, `HEX_COLOR_*`, `TIMEZONE_*`, `TIME_OF_DAY_*`, `CALENDAR_DATE_*`, `EMAIL_*` — see "VO validation errors must be mapped with a typed `code`" above for how a VO's own error class ties into this
 - BFF-originated: `BFF_*` (e.g. `BFF_GUEST_TOKEN_INVALID`, `BFF_UPSTREAM_UNAVAILABLE`)
 - Framework/generic fallback: `AUTH_UNAUTHORIZED`, `AUTH_FORBIDDEN`, `INTERNAL_ERROR`, `NOT_FOUND`, and the small closed `GenericErrorCode` set for VO-less Zod rules (see "Single source of truth for a validation rule's code" above)
 

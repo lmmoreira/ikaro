@@ -56,7 +56,7 @@
     FILE:      apps/web/features/platform/components/settings/SettingsForm.tsx  (EXISTS for the other 6 sections; the Chatbot section-card below is a GAP — not yet built)
     PAGE:      apps/web/app/dashboard/settings/page.tsx  (EXISTS — no [slug] segment)
     UC-026 — Admin edits tenant settings; the Chatbot section is new, relocated from
-    docs/discovery/CHATBOT/prototype/07-tenant-settings.html and shown here against the FULL,
+    the former CHATBOT discovery prototype (07-tenant-settings, since promoted) and shown here against the FULL,
     current 7-section form (not an excerpt) so it doesn't repeat the staleness bug already fixed
     once in 01b/01c in this same folder.
     ACTION: PATCH /tenants/settings  (BFF: apps/bff/src/features/platform/tenant-settings.controller.ts)
@@ -66,7 +66,7 @@
   -->
 
   <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
-    Protótipo — formulário completo (6 seções existentes) + nova seção "Chatbot" (GAP, ver docs/discovery/CHATBOT/CHATBOT.md §5)
+    Protótipo — formulário completo (6 seções existentes) + nova seção "Chatbot" (GAP, ver docs/TENANTS_SETTINGS_SCHEMA.md §7)
   </div>
 
   <div class="dashboard-topbar">
@@ -350,7 +350,7 @@
           </div>
         </div>
 
-        <!-- Chatbot — NEW (GAP, docs/discovery/CHATBOT/CHATBOT.md §5, docs/TENANTS_SETTINGS_SCHEMA.md §7) -->
+        <!-- Chatbot — NEW (GAP, docs/TENANTS_SETTINGS_SCHEMA.md §7) -->
         <div class="section-card">
           <div class="section-card-title">Chatbot</div>
           <div class="section-card-sub">Conhecimento usado pelo assistente do hotsite para responder visitantes</div>
@@ -363,7 +363,7 @@
               Os limites de volume/custo (conversas por dia, mensagens por conversa, etc.) e o
               provedor de IA <strong>não aparecem neste formulário</strong> — são padrões fixos da
               plataforma, ajustáveis apenas pela Ikaro diretamente no banco de dados quando
-              necessário (docs/discovery/CHATBOT/CHATBOT.md §5). <code>knowledgeText</code> é o
+              necessário (docs/TENANTS_SETTINGS_SCHEMA.md §7). <code>knowledgeText</code> é o
               único campo desta categoria editável por aqui.
             </div>
           </div>

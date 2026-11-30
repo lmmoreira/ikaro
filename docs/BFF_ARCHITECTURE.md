@@ -22,7 +22,7 @@ The BFF (Backend-for-Frontend) is a **separate NestJS service** (`apps/bff/`) th
 
 ## NestJS Module Structure
 
-> **Note:** the tree below reflects the real `apps/bff/src/` layout. Controllers call `BackendHttpService` directly — there is **no** separate `.service.ts` delegation layer per module (the early `booking.service.ts` / `customer.service.ts` design was dropped; only `auth/` has standalone services, for JWT issuance and OAuth state handling, which have no `BackendHttpService` equivalent to delegate to).
+> **Note:** the tree below reflects the real `apps/bff/src/` layout. Controllers call `BackendHttpService` directly — there is **no** separate `.service.ts` delegation layer per module (the early `booking.service.ts` / `customer.service.ts` design was dropped; only `auth/` has standalone services, for JWT issuance, OAuth state handling and the signup session, which have no `BackendHttpService` equivalent to delegate to, and `platform/signup.service.ts`, which orchestrates the multi-call self-signup flow (validate, reserve, provision, release) across Platform and Billing).
 
 ```
 apps/bff/src/
@@ -342,6 +342,7 @@ export class BackendHttpService {
   }
 
   // get / post / patch / put / delete use headers() (JWT actor);
+  // postWithoutTenant uses tenantlessHeaders() (X-Internal-Key + X-Correlation-ID, no tenant header: the provider webhook and the signup flow's calls);
   // getForPublic / postForPublic / patchForPublic use publicHeaders(tenantId) (X-Tenant-ID + X-Internal-Key only).
   async get<T>(path: string, params?: Record<string, unknown>): Promise<T> {
     return this.call(
@@ -362,7 +363,7 @@ In production (`BACKEND_AUTH_MODE=iam`) a singleton `BackendAuthInterceptor` (`a
 
 **No response cache:** the BFF caches nothing. Every call goes to the backend, including the by-slug tenant read that each public route starts from (`withPublicTenant`, the hotsite manifest): one extra hop per public request, and a renamed slug resolves at once. M25-S16 briefly added an opt-in `cache: { key, ttlMs }` option, a `BffCache` port and an in-memory adapter so the tenant-access guard and the controller could share that read; M25-S33 removed the guard and, with it, the cache layer. A cache for a hot read returns only with a measured need and goes behind a port provided by DI.
 
-**Public POST variant:** `postForPublic(path, body, tenantId, timeoutMs = 10_000)` is the unauthenticated (guest/hotsite) counterpart of `post`, built on the tenant id instead of a JWT actor. Its `timeoutMs` is the one per-call timeout override in the class: the chatbot message endpoint passes a longer value because a real LLM completion can outlast the usual 10 seconds.
+**Public POST variant:** `postForPublic(path, body, tenantId, timeoutMs = 10_000)` is the unauthenticated (guest/hotsite) counterpart of `post`, built on the tenant id instead of a JWT actor. Its `timeoutMs` is a per-call timeout override: the chatbot message endpoint passes a longer value because a real LLM completion can outlast the usual 10 seconds. `postWithoutTenant(path, body, timeoutMs = 10_000)` takes the same override: it is the call for a caller with no user and no tenant (the provider webhook, and the signup flow's `validate` call, which raises it to 15 s because it verifies Turnstile).
 
 ---
 
@@ -374,7 +375,7 @@ In production (`BACKEND_AUTH_MODE=iam`) a singleton `BackendAuthInterceptor` (`a
 
 Because it's an `ExceptionFilter` and not an `Interceptor`, `ErrorFilter` also catches — and logs `error.code` for — exceptions thrown by any of the guards above it in the pipeline (`JwtAuthGuard`, `TenantGuard`, `RolesGuard`, `ActiveStaffGuard`), not just errors surfaced from `BackendHttpService`'s call to the backend.
 
-The BFF also originates its own errors — guest-token failures, guard rejections (`RolesGuard`, `ActiveStaffGuard`, dev-login guards), tenant-not-registered checks — through the same canonical envelope, using `throwProblemDetail()` (`apps/bff/src/shared/http/problem-detail.ts`, which wraps `@ikaro/nestjs-http`'s implementation and narrows the allowed `code` type to `BffThrowableCode` — only the origins a BFF site is actually permitted to throw: `BffErrorCode`, `AuthErrorCode`, `GenericErrorCode`, and the single reused `StaffErrorCode.DEACTIVATED`). No BFF-originated error uses a different shape from what the backend emits — exactly one `ProblemDetail` shape reaches the client regardless of which layer raised it.
+The BFF also originates its own errors — guest-token failures, guard rejections (`RolesGuard`, `ActiveStaffGuard`, dev-login guards), tenant-not-registered checks — through the same canonical envelope, using `throwProblemDetail()` (`apps/bff/src/shared/http/problem-detail.ts`, which wraps `@ikaro/nestjs-http`'s implementation and narrows the allowed `code` type to `BffThrowableCode` — only the origins a BFF site is actually permitted to throw: `BffErrorCode`, `AuthErrorCode`, `GenericErrorCode`, the single reused `StaffErrorCode.DEACTIVATED`, and the two signup codes the BFF itself throws, `SignupErrorCode.RATE_LIMITED` and `SignupErrorCode.TRIAL_NOT_AVAILABLE`). No BFF-originated error uses a different shape from what the backend emits — exactly one `ProblemDetail` shape reaches the client regardless of which layer raised it.
 
 Full pattern (code catalog, naming convention, frontend resolver, "adding a new error" checklist): `docs/ENGINEERING_RULES_SHARED.md` § Exception handling & i18n pattern. Full discovery/rollout history: `docs/ENGINEERING_RULES_SHARED.md`.
 
@@ -706,7 +707,7 @@ Every customer login link in the app (`HotsiteAuthBar`, `/[slug]/login`) redirec
 ```typescript
 // oauth-state.ts
 export interface OAuthState {
-  loginType?: 'staff';
+  loginType?: 'staff' | 'signup';   // `signup`: the self-signup Google step, carries no tenantSlug or returnTo
   tenantSlug?: string;
   returnTo?: string;   // relative path, e.g. "/autowash-pro/lead-form"
 }

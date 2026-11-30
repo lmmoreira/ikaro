@@ -436,7 +436,7 @@ The redrawn screens show the **target** layout (messages in the pane, fixed mobi
 - `06`/`06h`: the "Nova reserva recorrente" link in the ENDED and CANCELLED states (M23-S17/S22); `RecurringScheduleDetail` has no such link today ✔.
 - `02`: the "Fotos antes do serviço" card with an upload tile on an approved booking; `BookingDetailMain` only lists photos that already exist ✔.
 - `02g`: the banner naming who cancelled and when; the code shows that in the termination card.
-- `05`: the current tenant pinned first and marked "Atual"; the code keeps the API order.
+- `05`: the current tenant pinned first; the code keeps the API order. (The "Atual" marker on the current tenant is built: `TenantOptionRow` `currentBadgeLabel`, `switchTenantCurrentBadge`.)
 
 **Existing behaviour the prototypes do not draw (unchanged by the story):**
 - `02b`/`02e`: the "Fotos (opcional)" upload inside the info form.

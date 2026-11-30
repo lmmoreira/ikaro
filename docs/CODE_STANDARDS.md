@@ -59,11 +59,11 @@ Before writing any use case, define failure modes in `domain/errors/<context>-do
 | Zod schema | `{Action}Schema` | `ApproveBookingSchema` |
 | Public hotsite response type (`@ikaro/types`) | `Hotsite<Resource>Response` / `Hotsite<Resource>ListResponse` | `HotsiteManifestResponse`, `HotsiteServiceResponse` / `HotsiteServiceListResponse` |
 
-Both `{UseCaseName}Input` and `{UseCaseName}Result` are defined in the use case file. HTTP Zod schemas stay in `dtos/` and are **not** reused as use case input types — the controller validates HTTP input with the Zod schema, constructs the `{UseCaseName}Input` (adding context-derived fields), then calls `execute(input)`.
+Both `{ClassName}Input` and `{ClassName}Result` (`ClassName` is the full class name including the `UseCase` suffix, e.g. `ApproveBookingUseCaseInput`) are defined in the use case file. HTTP Zod schemas stay in `dtos/` and are **not** reused as use case input types — the controller validates HTTP input with the Zod schema, constructs the `{ClassName}Input` (adding context-derived fields), then calls `execute(input)`.
 
 - Never `*RequestDto`, `*InputDto`, `*Info`.
-- One `{UseCaseName}Input` per use case. Use cases with genuinely no input (e.g. global scheduled jobs) may keep `execute()` with no arguments — do not create a dummy `{}` type.
-- When a path param must be combined with a request body, merge them into the `{UseCaseName}Input` — the controller assembles it from `@Param`, `@Body`, and `RequestContext`.
+- One `{ClassName}Input` per use case. Use cases with genuinely no input (e.g. global scheduled jobs) may keep `execute()` with no arguments — do not create a dummy `{}` type.
+- When a path param must be combined with a request body, merge them into the `{ClassName}Input` — the controller assembles it from `@Param`, `@Body`, and `RequestContext`.
 
 ---
 
@@ -95,7 +95,7 @@ Both `{UseCaseName}Input` and `{UseCaseName}Result` are defined in the use case 
 
 ## Zod v4 validators
 
-Use `z.uuid()` and `z.email()` — **never** `z.string().uuid()` / `z.string().email()`. The chained forms are deprecated in Zod v4 and flagged by SonarCloud (S1874). The same applies to `z.url()` instead of `z.string().url()`. `z.uuid()` rejects UUIDs that are not RFC 4122 compliant, so test fixtures must use a compliant one such as `'10000000-0000-4000-8000-000000000001'`.
+Use `z.uuid()` and `z.email()` — **never** `z.string().uuid()` / `z.string().email()`. The chained forms are deprecated in Zod v4 and flagged by SonarCloud (S1874). The same applies to `z.url()` instead of `z.string().url()`. `z.uuid()` rejects UUIDs that are not RFC 4122 compliant, so test fixtures must use a compliant one such as `'10000000-0000-4000-8000-000000000001'`. ESLint enforces the `.uuid()`/`.email()` chains (`ZOD_UUID_SELECTOR` / `ZOD_EMAIL_SELECTOR` in `packages/config/eslint-base.js`); nothing selects `.url()`, so that one is a review rule.
 
 ---
 

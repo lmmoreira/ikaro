@@ -3,7 +3,7 @@
 **Actor(s):** STAFF | MANAGER
 **Goal:** Look up any customer's active loyalty balance, earning history, and redemption history from the dashboard
 **UCs covered:** UC-016 (admin/staff variant)
-**Status:** Reviewed
+**Status:** Built (M13-S25; TD57-S15 feedback states built: `00c` redrawn, `01d`, `01e` added)
 
 ## Flow
 

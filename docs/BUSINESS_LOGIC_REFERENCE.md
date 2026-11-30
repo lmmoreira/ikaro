@@ -1,6 +1,6 @@
 # Ikaro — Business Logic Reference (Visual)
 
-> **When to load:** implementing or changing a complex rule that spans several use cases or aggregates (resource-scoped scheduling, booking window, recurring reservations, the worklist, availability alerts, no-show, hotsite template application); read the one section for your context. Aggregate shapes are in `docs/DOMAIN_MODEL.md`, flows in `docs/USE_CASES.md`.
+> **When to load:** implementing or changing a complex rule that spans several use cases or aggregates (resource-scoped scheduling, booking window, recurring reservations, the worklist, availability alerts, no-show, hotsite template application, the loyalty earn-and-settle on a completed booking, and Billing: subscription state and suspension, the charge lifecycle, the provider webhook, charge issuing, the status sweep, reconcile, self-heal, dunning reminders and manager emails, manager reads, payment links, the billing identity, the plan save and the self-signup trial rule); read the one section for your context. Aggregate shapes are in `docs/DOMAIN_MODEL.md`, flows in `docs/USE_CASES.md`.
 > **Tags:** backend
 
 **Audience:** developers and AI agents who need to understand a genuinely complex, cross-cutting piece of business logic without re-deriving it from prose scattered across several docs.

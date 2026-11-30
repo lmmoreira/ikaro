@@ -226,7 +226,7 @@ Create the `docker/docker-compose.yml` that launches every external dependency t
 
 **Agent:** `backend-ts`  
 **Complexity:** M  
-**Docs to load:** `docs/DATABASE_SCHEMA.md` § migration ordering, `docs/CI_CD_PIPELINE.md` § Stage 4.5 migrations
+**Docs to load:** `docs/DATABASE_SCHEMA.md` § migration ordering, `docs/CI_CD_PIPELINE.md` § Staging deployment (migration step; was "Stage 4.5 migrations")
 
 **Description:**  
 Set up TypeORM DataSource configuration for each bounded context and the migration runner scripts. No migration files are created yet — this story establishes the tooling so that every subsequent backend story can generate and run migrations with a single command. TypeORM `synchronize` must be `false` — the app never auto-migrates.

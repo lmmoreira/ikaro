@@ -95,7 +95,7 @@
 
 ## 2. Stories — P0 (Critical, do first)
 
-### AUD-001 — Transactional outbox for all domain events
+### AUD-001 — Transactional outbox for all domain events ✅ Done
 **Risk:** 🔴 Critical · **Effort:** L · **Phase:** Now · **Depends on:** — · **Audit ref:** `OPUS_AUDITORY.md` §4.1, §12.2, §12.3
 **Status:** ✅ Done — `docs/DOMAIN_EVENTS.md` (TD24-S01 through S04)
 
@@ -137,7 +137,7 @@ Respect the aggregate-driven event rule (`CLAUDE.md §7`): events are still reco
 
 ---
 
-### AUD-002 — Fix booking slot-conflict race + prove optimistic locking
+### AUD-002 — Fix booking slot-conflict race + prove optimistic locking ✅ Done
 **Risk:** 🔴 Critical · **Effort:** M · **Phase:** Now · **Depends on:** — · **Audit ref:** §4.2, §4.3
 **Status:** ✅ Done — fixed in `feat/td08-aud-002-booking-slot-race`
 
@@ -174,7 +174,7 @@ The exclusion constraint is the robust primitive — prefer it. Brazil tenants h
 
 ---
 
-### AUD-003 — Adversarial concurrency + event-failure test suite
+### AUD-003 — Adversarial concurrency + event-failure test suite ✅ Done (TD08 scope closed)
 **Risk:** 🔴 Critical · **Effort:** M · **Phase:** Now · **Depends on:** AUD-001, AUD-002 · **Audit ref:** §11.1, §11.2
 **Status:** ✅ TD08 scope closed — 4/4 in-scope scenarios done (scenarios 1–4); scenario 5 (DLQ routing) is intentionally out of TD08/TD24's scope entirely — owned by M17-S19 (provisions the DLQ) + M17-S35 (one-time poison-message verification), not reopened here
 
@@ -211,7 +211,7 @@ These are the "write the test first" cases. Use unique inline tenant UUIDs for i
 
 ## 3. Stories — P1 (High)
 
-### AUD-004 — Event idempotency & duplicate-send prevention (crons + notifications)
+### AUD-004 — Event idempotency & duplicate-send prevention (crons + notifications) ✅ Done
 **Risk:** 🟠 High · **Effort:** M · **Phase:** Now · **Depends on:** AUD-001 · **Audit ref:** §12.4, §12.5
 **Status:** ✅ Done — all 3 items closed, largely absorbed by TD24 (D5/D7/D15/D17)
 
@@ -242,7 +242,7 @@ Duplicate booking confirmations and daily reminders to customers/staff are a vis
 
 ---
 
-### AUD-005 — Graceful shutdown hooks (backend + BFF)
+### AUD-005 — Graceful shutdown hooks (backend + BFF) ✅ Done
 **Risk:** 🟠 High · **Effort:** XS · **Phase:** Now · **Depends on:** — · **Audit ref:** §5.2
 **Status:** ✅ Done
 
@@ -261,7 +261,7 @@ Add `app.enableShutdownHooks()` in both bootstraps; ensure SIGTERM drains the HT
 
 ---
 
-### AUD-006 — Helmet / security headers on BFF
+### AUD-006 — Helmet / security headers on BFF ✅ Done
 **Risk:** 🟠 High · **Effort:** XS · **Phase:** Now · **Depends on:** — · **Audit ref:** §5.6
 **Status:** ✅ Done
 
@@ -276,7 +276,7 @@ Add `helmet()` to the BFF bootstrap. Tune as needed (the BFF serves JSON, so def
 
 ---
 
-### AUD-007 — CSP + security headers across apps/web
+### AUD-007 — CSP + security headers across apps/web ✅ Done
 **Risk:** 🟠 High · **Effort:** S · **Phase:** Now · **Depends on:** — · **Audit ref:** §8.3
 **Status:** ✅ Done
 
@@ -359,7 +359,7 @@ Either (a) add `import 'client-only'` at the top of `bff-client.ts` so any accid
 
 ---
 
-### AUD-010 — Fix the brittle `multer` override (real CVE)
+### AUD-010 — Fix the brittle `multer` override (real CVE) ✅ Done
 **Risk:** 🟠 High · **Effort:** S · **Phase:** Now · **Depends on:** — · **Audit ref:** §10.6
 **Status:** ✅ Done
 
@@ -376,7 +376,7 @@ Run `pnpm why multer` to find the path that still resolves `2.1.1`; fix the over
 
 ---
 
-### AUD-011 — Tenant-settings cache (in-memory LRU + TTL)
+### AUD-011 — Tenant-settings cache (in-memory LRU + TTL) ✅ Done
 **Risk:** 🟡 Medium · **Effort:** S · **Phase:** Now · **Depends on:** — · **Audit ref:** §5.1
 **Status:** ✅ Done
 
@@ -396,7 +396,7 @@ Put a shared cache port behind a `CachingTenantRepository` decorator in front of
 
 ---
 
-### AUD-012 — Prototype-pollution guard in `deepMerge`
+### AUD-012 — Prototype-pollution guard in `deepMerge` ✅ Done
 **Risk:** 🟡 Medium · **Effort:** XS · **Phase:** Now · **Depends on:** — · **Audit ref:** §5.7
 **Status:** ✅ Done
 
@@ -413,7 +413,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 ## 4. Stories — P2 (Medium)
 
-### AUD-013 — Per-tenant font loading (LCP)
+### AUD-013 — Per-tenant font loading (LCP) ✅ Done
 **Risk:** 🟡 Medium · **Effort:** S · **Phase:** Now · **Audit ref:** §8.1
 **Status:** ✅ Done
 
@@ -421,7 +421,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 **Fix:** Load only the 1–2 fonts the tenant's branding selects (dynamic map keyed by branding), or set `preload: false` on non-selected families.
 **Acceptance:** ✅ A rendered hotsite preloads only the tenant's selected fonts; verify via the emitted `<link rel=preload>` set / Lighthouse.
 
-### AUD-014 — Coverage floor in test runners
+### AUD-014 — Coverage floor in test runners ✅ Done
 **Risk:** 🟡 Medium · **Effort:** XS · **Phase:** Now · **Audit ref:** §11.3
 **Status:** ✅ Done
 
@@ -429,7 +429,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 **Fix:** Add a `coverageThreshold`/`thresholds` block (e.g. 80/75/80/80) to jest and vitest (and BFF jest). Tune to current levels so it doesn't break the build, then ratchet up.
 **Acceptance:** ✅ Test runners fail locally/CI if coverage drops below the floor.
 
-### AUD-015 — Playwright E2E in CI + expand booking flows
+### AUD-015 — Playwright E2E in CI + expand booking flows ✅ Done
 **Risk:** 🟡 Medium · **Effort:** M · **Phase:** Now · **Audit ref:** §9.4, §11.4
 **Status:** ✅ Done
 
@@ -446,7 +446,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 **Acceptance:** ☐ Replaying a POST with the same idempotency key returns the original result without creating a second booking.
 **Note:** App-code change, so do it pre-deploy even though related infra (Redis) is deferred.
 
-### AUD-017 — Manifest module `safeParse` fail-soft
+### AUD-017 — Manifest module `safeParse` fail-soft ✅ Done
 **Risk:** 🟡 Medium · **Effort:** S · **Phase:** Now · **Audit ref:** §8.6
 **Status:** ✅ Done
 
@@ -498,7 +498,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 **Fix:** Consumer-driven contract tests (Pact), or lighter: shared response-shape fixtures validated on both sides (backend asserts it produces them; BFF asserts it consumes them).
 **Acceptance:** ☐ A contract/fixture suite fails if backend response shapes drift from BFF expectations.
 
-### AUD-023 — Runtime accessibility tests (axe)
+### AUD-023 — Runtime accessibility tests (axe) ✅ Done
 **Risk:** 🟡 Medium · **Effort:** S · **Phase:** Now · **Audit ref:** §11.7
 **Status:** ✅ Done
 
@@ -506,7 +506,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 **Fix:** Add `jest-axe` assertions to hotsite module-component specs and an axe scan to the booking E2E; assert contrast-derivation against known good/bad color pairs.
 **Acceptance:** ☐ Module components pass axe checks; contrast logic has explicit assertions.
 
-### AUD-024 — CI efficiency: dedupe test runs, docker cache, trivy
+### AUD-024 — CI efficiency: dedupe test runs, docker cache, trivy ✅ Done
 **Risk:** 🟡 Medium · **Effort:** S · **Phase:** Now · **Audit ref:** §9.3, §9.6
 **Status:** ✅ Done — PR #46
 
@@ -514,7 +514,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 **Fix:** Generate coverage once, pass via artifacts to the Sonar job. Add `buildx` + `cache-from: type=gha` to image builds. Track unfixed-vuln exceptions on a schedule. Pin node/pnpm once (`.nvmrc` + `packageManager`).
 **Acceptance:** ✅ Each coverage suite runs once per PR; Docker builds use layer cache; versions are single-sourced.
 
-### AUD-025 — Public-image CDN delivery vs signed URLs
+### AUD-025 — Public-image CDN delivery vs signed URLs ✅ Done
 **Risk:** 🟡 Medium · **Effort:** S · **Phase:** Pre-deploy · **Audit ref:** §8.5
 **Status:** ✅ Done — fixed in PR #292 (2026-07-30)
 
@@ -536,7 +536,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 ## 5. Stories — P3 (Low / Polish)
 
-### AUD-027 — Booking-lines diff-upsert (drop delete-all)
+### AUD-027 — Booking-lines diff-upsert (drop delete-all) ✅ Done
 **Risk:** 🔵 Low · **Effort:** S · **Phase:** Now · **Audit ref:** §5.5
 **What's wrong:** `typeorm-booking.repository.ts:122-131` deletes all lines and re-inserts on every modifying save — write amplification, index churn, discards line identity.
 **Fix:** Diff-and-upsert (insert new, update changed, delete removed) when justified. Low urgency at MVP volumes.
@@ -590,7 +590,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 **Fix:** `@nest-lab/throttler-storage-redis`, `app.set('trust proxy', …)` keying on real client IP, add a per-tenant tier.
 **Acceptance:** ☐ Rate limits hold across instances; per-tenant throttling works; correct client IP is used.
 
-### AUD-033 — Readiness probe checks dependencies
+### AUD-033 — Readiness probe checks dependencies ✅ Done
 **Status:** ✅ Resolved by **M17-S04 — Real readiness checks (`/health/ready`) on all 3 services**
 
 **What changed:** Backend `/health/ready` now performs a real database readiness check via Terminus/TypeORM, BFF `/health/ready` chains to backend `/health/ready`, and web `/api/health/ready` chains to BFF `/health/ready`. `/health/live` remains shallow on all services.
@@ -599,7 +599,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 **Acceptance:** ☑ `/ready` fails when the serving dependency chain is unavailable; `/live` remains unaffected.
 
-### AUD-034 — Wire OpenTelemetry tracing + metrics
+### AUD-034 — Wire OpenTelemetry tracing + metrics ✅ Done
 **Risk:** 🟠 High · **Effort:** M · **Phase:** Infra/Deploy · **Audit ref:** §13.4
 **Status:** ✅ Done — shipped and extensively hardened via M17-S34/S54/S55/S56
 
@@ -665,7 +665,7 @@ Add an explicit guard that strips/rejects `__proto__`, `constructor`, and `proto
 
 ---
 
-### AUD-043 — Rename `apps/web/middleware.ts` → `proxy.ts` (Next.js 16 deprecation)
+### AUD-043 — Rename `apps/web/middleware.ts` → `proxy.ts` (Next.js 16 deprecation) ✅ Done
 **Risk:** 🔵 Low · **Effort:** XS · **Phase:** Now · **Depends on:** — · **Audit ref:** not in the original audit — noticed incidentally in `pnpm dev` output while verifying AUD-007 live
 **Status:** ✅ Done — renamed in PR #292 (2026-07-30)
 

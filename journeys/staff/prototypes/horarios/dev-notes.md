@@ -108,13 +108,14 @@ GET /v1/bookings?status=<csv>&from=YYYY-MM-DD&to=YYYY-MM-DD
 - `STAFF_DAY_OFF` → "Folga da equipe"
 - `MAINTENANCE` → "Manutenção"
 - `HOLIDAY` → "Feriado"
-- Empty start/end = full-day closure (show hint: "Vazio = bloqueio do dia inteiro")
+- Empty start/end = full-day closure. Shipped hint (`dashboard.schedule.fullDayHint`): "Se a data inteira estiver bloqueada, deixe horário inicial e final em branco." (the prototype HTML `00`/`01` draws a shorter "Vazio = dia inteiro" — prototype copy, not the shipped string)
 
 **Error messages (pt-BR):**
-- 409 overlap: "Já existe um bloqueio nesse período."
-- 409 full-day vs partial: "Conflito com bloqueio parcial existente na mesma data."
-- 422 past date: "Não é possível bloquear datas passadas."
-- Warning (201 + bookings exist, UC-010a A4): non-blocking inline banner — "X agendamento(s) aprovado(s) existe(m) nesse período. Reagende ou cancele manualmente."
+- 409 overlap, including a full-day vs partial conflict (one code, `BOOKING_SCHEDULE_ALREADY_CLOSED`): "A agenda já está fechada para esta data."
+- 422 past date (`BOOKING_CLOSURE_DATE_IN_PAST`): "Não é possível fechar a agenda para uma data no passado."
+- 422 half-filled time range (`BOOKING_CLOSURE_TIME_RANGE_INCOMPLETE`): "Informe o horário de início e término, ou deixe ambos em branco para um fechamento de dia inteiro."
+- Warning (201 + bookings exist, UC-010a A4): non-blocking inline banner (`dashboard.schedule.closureWarning`) — "# agendamento já está dentro deste bloqueio." / "# agendamentos já estão dentro deste bloqueio."
+- (Error strings are the shipped `packages/i18n/locales/pt-BR/errors.json` copy; the earlier draft wording here differed.)
 
 **On success:** close sheet; optimistically update `SchedulePage` state; show warning banner if returned (do NOT block on warning — closure was created)
 
@@ -140,9 +141,9 @@ Shows: reason label + formatted date + time range. "Remover bloqueio" button = d
 | `notes` | `<Textarea>` | optional; max 200 chars |
 
 **Error messages (pt-BR):**
-- 409 already exists: "Já existe uma abertura para esta data."
-- 422 past date: "Não é possível abrir datas passadas."
-- 422 day already open: "Esse dia já está aberto nas configurações regulares. Ajuste os horários de funcionamento."
+- 409 already exists (`BOOKING_SCHEDULE_OPENING_ALREADY_EXISTS`): "Já existe uma abertura de agenda para esta data."
+- 422 past date (`BOOKING_OPENING_DATE_IN_PAST`): "Não é possível abrir a agenda para uma data no passado."
+- 422 day already open (`BOOKING_DAY_ALREADY_OPEN_IN_SETTINGS`): "Este dia já está aberto nas configurações de horário de funcionamento."
 
 ## Component: RemoveOpeningDialog (UC-010d)
 

@@ -21,6 +21,7 @@
 | 2 | M21-S03 | Resource-scoped schedule closures/openings — backend + BFF (UC-010e, UC-010f) |
 | 3 | M21-S04 | Manager "Recursos" frontend — list/create/edit-hours/deactivate/reactivate |
 | 4 | M21-S05 | Staff/Manager "Horários" resource-scoped extension frontend — resource picker + scoped calendar |
+| follow-up | M21-S06 | Close the staff-wrap-vs-`StaffDeactivated` race with a tenant-staff advisory lock (added post-promotion; depends on S01) |
 
 ```mermaid
 graph TD
@@ -30,6 +31,7 @@ graph TD
   S01 --> S04
   S03 --> S05
   S04 --> S05
+  S01 --> S06
 ```
 
 **Wave note (corrected during this milestone's own self-dry-run):** S05 was originally proposed as Wave 3, parallel with S04. The mechanical supplying-endpoint check found `ResourcePicker` (S05) needs S04's `useResources()` hook to populate its dropdown — nothing else in this milestone supplies a resource-list read for the frontend. S05 is therefore **Wave 4**, sequential after S04, not parallel with it.

@@ -106,7 +106,7 @@ POST /bookings/authenticated
 `PhotoUpload` is reused unchanged. The BFF endpoint `POST /bookings/attachments/signed-url` handles both paths:
 
 - **Guest** (no auth): send `{ fileName, contentType, tenantSlug: slug }` in body
-- **Customer** (auth): send `{ fileName, contentType }` — the BFF resolves the tenant from the auth header, `guestToken` or `tenantSlug` (`resolveTenantIdForAttachmentUpload` in `apps/bff/src/features/booking/bookings-attachments.controller.ts`)
+- **Customer** (auth): send `{ fileName, contentType }` — the BFF resolves the tenant from the auth header, `guestToken` or `tenantSlug` (`resolveTenantIdForAttachmentUpload` in `apps/bff/src/features/booking/attachment-tenant-resolver.ts`, called by `bookings-attachments.controller.ts`)
 
 `PhotoUpload` calls `createAttachmentSignedUrl(slug, ...)` (`apps/web/features/booking/api/public.ts`), a same-origin `POST /api/bookings/attachments/signed-url` that always sends `tenantSlug`; the route handler (`apps/web/app/api/bookings/attachments/signed-url/route.ts`) forwards the httpOnly session cookie server-side, so the customer path needs no `credentials` option and no `mode` prop on `PhotoUpload` (decided: `tenantSlug` is passed for the customer too).
 

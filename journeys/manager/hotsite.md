@@ -12,7 +12,7 @@ flowchart TD
     classDef existing fill:#e6ffe6,stroke:#3a3
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
-    Start(["Dashboard sidebar/bottom-sheet<br/>'Somente Gerente' → Hotsite"]) --> Editor["/dashboard/hotsite<br/>Hotsite Editor — abre no editor visual (TD55-S01);<br/>'Editar em detalhes' abre as abas<br/>(Branding + Layout + SEO + Manifesto)"]
+    Start(["Dashboard sidebar/bottom-sheet<br/>'Somente Gerente' → Hotsite"]) --> Editor["/dashboard/hotsite<br/>Hotsite Editor — abre no editor visual (TD55-S01);<br/>'Editar em detalhes' abre as abas<br/>(Templates + Branding + Layout + SEO + Manifesto)"]
 
     Editor --> EditBranding(("Edita cor/fonte/botão"))
     Editor --> ToggleModule(("Liga/desliga módulo"))
@@ -20,6 +20,8 @@ flowchart TD
     Editor --> ConfigModule(("Click 'Configurar' em um módulo (M13-S36)"))
     ConfigModule --> ModuleConfig["ModuleConfigShell + painel por tipo<br/>(ex.: HeroConfigPanel, 12 tipos)"]
     ModuleConfig --> Editor
+    ConfigModule -->|"UC-131 (só o tenant da Ikaro)"| TrialPanel["❓ GAP: TrialSignupCtaConfigPanel<br/>módulo TRIAL_SIGNUP_CTA (planejado, Billing)"]
+    TrialPanel --> Editor
     Editor --> EditSeo(("Edita título/descrição SEO"))
 
     EditBranding --> ColorValid{"Cor em hex válido?"}
@@ -52,6 +54,7 @@ flowchart TD
     UnpublishSuccess --> PublishBtn
     UnpublishSuccess --> DetailedEditor
 
+    class TrialPanel gap
     class Editor,DetailedEditor,ColorError,UrlFallback,PreviewPane,PublishSuccess,UnpublishSuccess,ModuleConfig existing
 ```
 

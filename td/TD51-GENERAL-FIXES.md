@@ -65,7 +65,7 @@ Make `bufferAfterMinutes` nullable for appointment services throughout the domai
 - `apps/backend/src/contexts/booking/application/use-cases/service-result.mapper.ts`
 - `apps/backend/src/contexts/booking/infrastructure/controllers/service.controller.ts` + `service.controller.integration.spec.ts`
 - Write/read-path helpers listed under Write-path consistency, each with its `.spec.ts`; `availability-query.service.ts`
-- `apps/backend/http/booking/services.http`, `apps/bff/http/booking/services.http` (nullable buffer + empty flat requirements examples)
+- `apps/backend/http/booking/services.http`, `apps/bff/http/services/services.http` (nullable buffer + empty flat requirements examples)
 - `apps/bff/src/features/booking/services.schemas.ts`, `services.mapper.ts`, `services.types.ts`, `services.controller.spec.ts`
 - `apps/web/features/booking/components/dashboard/services/ServiceBufferAfterMinutesField.tsx` + spec
 - `apps/web/features/booking/components/dashboard/services/ServiceResourceRequirementsPanel.tsx` + spec

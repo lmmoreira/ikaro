@@ -13,6 +13,8 @@ All use cases operate within a **tenant scope**. When a user (staff or customer)
 
 **"Admin" in this document** is shorthand for a dashboard user with the `STAFF` or `MANAGER` role (the role guard of each endpoint is stated in its UC; `MANAGER` is a superset). It is not a separate JWT role.
 
+**"Operator" in this document** is the Ikaro platform operator, not a tenant user: it has no JWT role and no `Staff` row. Its endpoints sit under `/internal/**` and are guarded by `InternalApiGuard` + `PlatformAdminGuard` (the `X-Platform-Admin-Key` header, `PLATFORM_ADMIN_KEY`). "Visitor" (UC-109) is a `GUEST` or `CUSTOMER` viewing a public page.
+
 ---
 
 ## Format
@@ -1225,7 +1227,7 @@ Returns:
 - **Actor:** STAFF | MANAGER
 - **Endpoint:** `POST /recurring-booking-schedules/:id/approve`, `POST /recurring-booking-schedules/:id/reject`
 - **Preconditions:** `RecurringBookingSchedule` exists, `status = PENDING_APPROVAL`.
-- **Trigger:** A request reaches `PENDING_APPROVAL` through UC-070 and appears in staff's approval queue (same surface as UC-098's guest-reservation queue, or the existing manual-approval-appointment queue).
+- **Trigger:** A request reaches `PENDING_APPROVAL` through UC-070 and appears in staff's approval queue. The built surface is the existing manual-approval-appointment queue; UC-098's guest-class-reservation queue (planned, not built — Classes section) is a future sibling of the same kind, not a surface that exists today.
 - **Main Flow:**
   1. Staff reviews the request: customer, service, recurrence pattern, and resolved/eligible resource(s).
   2. Staff approves or rejects in one action.
@@ -1358,7 +1360,7 @@ Returns:
 
 ## Classes/Sessions Use Cases (M24 Cluster 4)
 
-> ⚠️ **Planned, not built:** every use case in this section (UC-078 – UC-107 and the class parts of earlier UCs; UC-108, the last heading below, is the exception: it shipped in M23-S39/S40 as `POST /bookings/staff`) is a target design for the M24 plan; no controller for any of its endpoints (`/class-sessions`, `/class-session-bookings`, `/recurring-enrollments`, `/class-access-contracts`, `PATCH /services/:id/guest-access-policy`) exists in the backend or BFF yet. The Classes & Sessions section of `docs/API_CONTRACTS.md` carries the same marker.
+> ⚠️ **Planned, not built:** every use case in this section (UC-078 – UC-107 and the class parts of earlier UCs; UC-108 and UC-109, the last two headings below, are the exceptions: UC-108 shipped in M23-S39/S40 as `POST /bookings/staff`, and UC-109 shipped in TD56-S03 as `GET /v1/public/services/by-slug/:publicSlug`) is a target design for the M24 plan; no controller for any of its endpoints (`/class-sessions`, `/class-session-bookings`, `/recurring-enrollments`, `/class-access-contracts`, `PATCH /services/:id/guest-access-policy`) exists in the backend or BFF yet. The Classes & Sessions section of `docs/API_CONTRACTS.md` carries the same marker.
 
 > Introduced by M24 — Multi-Vertical Scheduling, Cluster 4 (Classes/Sessions), the final and largest cluster. Depends on Clusters 1–3. See `docs/DOMAIN_MODEL.md` § `ClassScheduleTemplate`/`ClassSession`/`ClassSessionBooking`/`RecurringEnrollment`/`ClassAccessContract` and `docs/DATABASE_SCHEMA.md`. This cluster also completes UC-056's SESSION branch (`Service.classResourceSlots` becomes actionable) and UC-058's forward-referenced class-template availability check, and delivers UC-075's Presets D/E/F.
 
@@ -1963,7 +1965,7 @@ Returns:
 
 ### **UC-016: View Customer Loyalty Metrics**
 
-- **Actor:** Authenticated Customer (own metrics) **or** Admin/Staff (viewing any customer in their tenant via dedicated endpoints)
+- **Actor:** Authenticated Customer (`CUSTOMER` role, own metrics) **or** Admin (`STAFF`|`MANAGER`, viewing any customer in their tenant via the dedicated `/customers/:customerId/loyalty/*` endpoints)
 - **Preconditions:** Customer exists in the tenant. They may or may not have completed bookings yet.
 - **Trigger:** Customer clicks "My Loyalty" or Admin opens a customer's profile
 - **Main Flow (Customer — own data):**
@@ -1973,7 +1975,7 @@ Returns:
   4. System separately returns paginated `loyalty_entries` (earning history) with `isActive` flag (`expiresAt > now()`). Service names are resolved via `ILoyaltyBookingPort`.
   5. System separately returns paginated `loyalty_redemptions` (redemption history).
 
-- **Main Flow (Admin/Staff — any customer):**
+- **Main Flow (Admin — `STAFF`|`MANAGER`, any customer):**
   Same data shape and queries as the customer flow, but the `customerId` comes from the URL path (`/customers/:customerId/loyalty/*`) instead of the JWT. Admin can view any customer in their tenant.
 
 - **Alternative Flows:**
@@ -2266,20 +2268,20 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 > **Cron scheduling note (applies to UC-018, UC-019, UC-020):** A single global cron fires every 30 minutes. On each fire it queries `tenants` for records whose current local time (UTC offset from `settings.businessHours.timezone`) equals 06:00. Only those tenants are processed. This ensures "6 AM tenant-local" without per-tenant scheduled jobs.
 
-- **Actor:** System (scheduled job) & Staff/Admin
-- **Preconditions:** Admin has active account and bookings for today
+- **Actor:** System (scheduled job) & `MANAGER`-role staff (the recipients — see A2)
+- **Preconditions:** The tenant has at least one active manager account and bookings for today
 - **Trigger:** System cron job runs at 6 AM tenant-local time
 - **Main Flow:**
   1. System queries all APPROVED bookings for today
   2. System fetches customer details, service details
-  3. System sends email to admin with:
+  3. System sends email to the tenant's managers (A2) with:
      - List of customers arriving today
      - Service each customer booked
      - Appointment times
      - Customer phone (for contact)
      - Any notes from booking
-  4. Admin receives email at 6 AM
-  5. Admin can review day's schedule
+  4. Each manager receives the email at 6 AM
+  5. Manager can review day's schedule
 
 - **Alternative Flows:**
   - **A1: No bookings today** → System sends: "You have no bookings scheduled for today"
@@ -2505,7 +2507,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ### **UC-026: Admin Edits Tenant Settings**
 
 - **Actor:** Staff member with `MANAGER` role (to save changes)
-- **Preconditions:** Admin is authenticated. `GET /tenants/settings` (viewing the screen) allows `STAFF`|`MANAGER`; `PATCH /tenants/settings` (saving changes) is `MANAGER`-only — STAFF can view the settings screen but not edit it.
+- **Preconditions:** Admin is authenticated. `GET /tenants/settings` (viewing the screen) allows `STAFF`|`MANAGER`; `PATCH /tenants/settings` (saving changes) is `MANAGER`-only. The API read is open to `STAFF`, but the dashboard settings screen itself is `MANAGER`-only (`apps/web/proxy.ts` `MANAGER_ONLY_ROUTES` includes `/dashboard/settings`; a STAFF user is sent back to the dashboard home) — so STAFF can call the read endpoint but never reaches the screen.
 - **Trigger:** Admin clicks "Configurações" → "Geral" in the dashboard.
 > **Scope expanded (`M13-S31`):** the shipped settings form covers substantially more than the original draft below — `booking.autoApproveEnabled` (the tenant default approval mode: a service with no `defaultApprovalMode` of its own inherits `AUTO_CONFIRM` when true, `MANUAL_APPROVAL` when false — read via `getAutoApproveEnabled` in the recurring-schedule request use case and `resolveApprovalMode` in `service-result.mapper.ts`), `minBookingAdvanceHours`, `maxBookingAdvanceDays`, `slotGranularityMinutes`, `welcomeStaffScreenDays`; `loyalty.expiryWarningDays`, `enableNotifications`, `notificationMinPoints` (the form and validator accept all three, but the weekly warning job reads only `notificationMinPoints`: `expiryWarningDays` and `enableNotifications` have no runtime effect yet); read-only **Localização** (`countryCode`-driven, see `docs/TENANTS_SETTINGS_SCHEMA.md`); and `businessInfo.socialLinks`. (The former **Notificações** section / `notification.fromEmail` was removed in `M18-S09` — emails are always sent From the platform sender with Reply-To = `businessInfo.email`.) See `docs/TENANTS_SETTINGS_SCHEMA.md` for the authoritative field list — the list below is illustrative, not exhaustive.
 
@@ -2625,6 +2627,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 > **Updated (`M13-S13`/`M13-S44`):** a new staff row is provisioned `is_active = true` from creation (never inactive — see UC-025's note). `InviteStaffUseCase` rejects an email that has **ever** linked a Google account (`google_oauth_id IS NOT NULL`), regardless of whether that row is currently active or deactivated — re-inviting can never reactivate a deactivated staff member. The only path back for a deactivated staff member is UC-031 (Admin Reactivates Staff Member).
 
 - **Actor:** Staff member with `MANAGER` role
+- **Endpoint:** `POST /v1/staff/invite` (BFF, `MANAGER`; body `{ email, firstName, lastName, role }`, `201`) → backend `POST /staff/invite`
 - **Preconditions:** Admin is authenticated with MANAGER role.
 - **Trigger:** Admin clicks "Equipe" → "Convidar membro" in the dashboard.
 - **Main Flow:**
@@ -2647,6 +2650,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ### **UC-029: Admin Deactivates Staff Member**
 
 - **Actor:** Staff member with `MANAGER` role
+- **Endpoint:** `PATCH /v1/staff/:id/deactivate` (BFF, `MANAGER`; no body, `200`) → backend `PATCH /staff/:id/deactivate`
 - **Preconditions:** Admin is authenticated with MANAGER role. Target staff member is active and belongs to the same tenant.
 - **Trigger:** Admin clicks "Desativar" on a staff member's profile in the dashboard.
 - **Main Flow:**
@@ -2671,6 +2675,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ### **UC-030: Admin Edits Staff Member Profile**
 
 - **Actor:** Staff member with `MANAGER` role
+- **Endpoint:** `PATCH /v1/staff/:id` (BFF, `MANAGER`; body `name`/`role`, `200`) → backend `PATCH /staff/:id`
 - **Preconditions:** Admin is authenticated with MANAGER role. Target staff member belongs to the same tenant.
 - **Trigger:** Admin clicks a staff member's row in the team list.
 - **Main Flow:**
@@ -2693,6 +2698,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ### **UC-031: Admin Reactivates Staff Member**
 
 - **Actor:** Staff member with `MANAGER` role
+- **Endpoint:** `PATCH /v1/staff/:id/activate` (BFF, `MANAGER`; no body, `200`) → backend `PATCH /staff/:id/activate`
 - **Preconditions:** Admin is authenticated with MANAGER role. Target staff member is currently deactivated (`staff.is_active = false`) and belongs to the same tenant.
 - **Trigger:** Admin clicks "Ativar" on a deactivated staff member's row in the team list.
 - **Main Flow:**
@@ -2757,6 +2763,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ---
 
 ### **UC-112: Operator Maintains the List Prices (`FeaturePrice`)**
+
+> **Use case planned, supporting pieces built:** none of the operator endpoints below exists, and nothing publishes `SubscriptionPriceChangeAnnounced` yet. Already built: the `feature_price_versions` table and entity, the event class (with its audit-log subscription) and the Notification handler that emails the manager when it arrives.
 
 - **Actor:** Operator
 - **Endpoints:** *(planned: not built in M25)* `PUT /internal/billing/feature-prices` (create a price with its first amount, or hide it with `selectable = false`); `POST /internal/billing/feature-prices/adjust?dryRun=` (percentage adjustment — the normal way to raise prices); `POST /internal/billing/feature-prices/{featureKey}/{countryCode}/{tier}/versions?dryRun=` (one exact price). All `InternalApiGuard` + `PlatformAdminGuard`.
@@ -2951,6 +2959,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    - **Staff** → a suspended notice ("Esta conta está suspensa. Fale com o gerente.").
    - **Customer** → the account with an "Empresa inativa" badge on open bookings. Booking and loyalty history stay readable, and **a booking's detail can still be opened** as a read-only view (a neutral notice, no reschedule, no response to an information request, no new booking); rescheduling, responding, attachments, a new booking (the booking page is the neutral "Página indisponível", UC-122), loyalty earning and redemption are blocked; **cancelling an existing future booking is allowed**, through the same cancel page an operational tenant uses. The recurring-reservation and availability-alert pages are not offered either (their reads are refused): the "+ Novo" menu is a disabled button everywhere (topbar, Início, bookings list), and a typed URL to one of those pages returns the customer to the bookings list.
    One global guard applies the declarative `@SuspensionAccess` route policy (`docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement — the declarative choke points); Booking decides the record-dependent rules (a past booking cannot be cancelled, the cancellation deadline) and Loyalty the earning / redemption refusals.
+   The web learns the tenant's state from the BFF `GET /v1/billing/access`, which carries no `@Roles`: it is open to every authenticated role (`MANAGER`, `STAFF`, `CUSTOMER`) and answers for a suspended tenant, because the notice and the manager redirect above depend on it.
 - **Alternative Flows:**
    - **A1: Direct URL to a blocked page** → a typed backend denial; web routing redirects only where a role-specific safe destination exists.
    - **A2: JWT issued before the suspension** → the guard checks current access, not the token claims, so it takes effect immediately (bounded by the cache TTL).
@@ -3159,7 +3168,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ### **UC-133: Manager Cancels the Subscription**
 
-> **Planned, not built:** no `/v1/billing/cancel` route exists in the BFF or the backend yet (see the index row).
+> **Planned, not built:** no `/v1/billing/cancel` route exists in the BFF or the backend yet (see the index row). Already built: the `SubscriptionCancelled` event class (with its audit-log subscription) and the Notification handler that emails the manager when it arrives; nothing publishes it yet.
 
 - **Actor:** Staff (`MANAGER`) — any manager; the billing email is notified
 - **Preconditions:** `ACTIVE`, `PAST_DUE` or `TRIALING`.
@@ -3421,10 +3430,10 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-011 | View calendar | Any | Read available slots filtered by basket's total duration |
 | UC-012 | Create service | STAFF \| MANAGER | Service created with points value |
 | UC-013 | Edit service (incl. A5 — publish the service's public page) | STAFF \| MANAGER | Service updated |
-| UC-016 | View loyalty metrics | Customer/Admin | Read-only: `current_points` (O(1) balance), next expiry date/points, paginated earning entries + redemptions |
+| UC-016 | View loyalty metrics | Customer (own) / Admin (`STAFF`\|`MANAGER`, any customer) | Read-only: `current_points` (O(1) balance), next expiry date/points, paginated earning entries + redemptions |
 | UC-016b | Weekly loyalty expiry warning | System (cron) | Monday 06:00 UTC — emit `PointsExpiringSoon` per customer with expiring points; Notification context sends email |
 | UC-017 | View analytics | Admin | Future feature |
-| UC-018 | Admin receives daily schedule | System & Admin | Scheduled reminder email at 6 AM |
+| UC-018 | Admin receives daily schedule | System & Manager | Scheduled reminder email at 6 AM |
 | UC-019 | Customer reminder (day before) | System & Customer | Cron emits `BookingReminderDue`; Notification sends email at 6 AM |
 | UC-020 | Customer reminder (day of) | System & Customer | Cron emits `BookingReminderDueToday`; Notification sends email at 6 AM |
 | UC-021 | Customer login | Customer | OAuth, tenant-scoped (login-time multi-tenant selection descoped — see UC-021 note) |
@@ -3453,7 +3462,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-010f | Manager creates a resource-scoped schedule opening | MANAGER | `ScheduleOpening` created with `resourceId` set |
 | UC-044 | Manager views the resource list | MANAGER | Read operation |
 | UC-045 | Manager creates a resource | MANAGER | `Resource` created |
-| UC-046 | Manager edits a resource's working hours | MANAGER | `Resource.workingHours` updated |
+| UC-046 | Manager edits a resource | MANAGER | Any of `name`, `type`, `refId`, `workingHours`, `turnoverMinutes`, `maxCapacity` updated |
 | UC-047 | Manager deactivates a resource | MANAGER | `Resource.isActive = false`; resolution worklist for existing commitments |
 | UC-048 | System cascades a staff deactivation to the wrapping STAFF resource | System | Consumes `StaffDeactivated`; `Resource.isActive = false` |
 | UC-049 | Manager reactivates a resource | MANAGER | `Resource.isActive = true` |
@@ -3519,7 +3528,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-109 | Visitor opens a service page | GUEST \| CUSTOMER | Branded read-only page; booking starts with the service preselected |
 | UC-110 | Billing starts a trial subscription when a tenant is provisioned *(built, M25-S09 / S11)* | System | `TRIALING` `Subscription` + default items + `BillingAccount` built from the registration named in `TenantProvisioned` (or `ACTIVE`/exempt when the registration says so) |
 | UC-111 | Operator extends grace or suspends a tenant *(built, M25-S15b)* | Operator | `graceUntil` set, or `SUSPENDED` (`OPERATOR`) / `unsuspend`; audited |
-| UC-112 | Operator maintains the list prices *(planned, not built)* | Operator | Dated `feature_price_versions` (exact or percentage adjustment); `SubscriptionPriceChangeAnnounced` per affected tenant |
+| UC-112 | Operator maintains the list prices *(planned, not built: the operator write endpoints and the publisher of the event do not exist; the supporting pieces are built — `feature_price_versions`, the `SubscriptionPriceChangeAnnounced` event class and its manager email handler)* | Operator | Dated `feature_price_versions` (exact or percentage adjustment); `SubscriptionPriceChangeAnnounced` per affected tenant |
 | UC-113 | System issues the next charge *(built, M26-S05)* | System | `PERIOD` `Charge` + lines + provider payment link; `ChargeIssued` after `READY` |
 | UC-114 | System handles a provider webhook *(built, M26-S04)* | Provider → System | Idempotent `provider_events` insert + charge/subscription transition in one transaction; exact `200` |
 | UC-115 | System sweeps statuses *(built, M26-S06)* | System | `OVERDUE` / `PAST_DUE` / `SUSPENDED` / `ACTIVE` per the ladder; stale charge cancelled + recovery charge issued |
@@ -3540,7 +3549,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-130 | Trial banner and first charge *(first invoice from the confirmed plan built, M26-S05 and M26-S19b; the banner UI is planned)* | Manager | `SubscriptionBanner` for the trial, past-due and missing-address states; first invoice from the confirmed plan |
 | UC-131 | Manager configures the `TRIAL_SIGNUP_CTA` module *(planned, not built)* | Manager (Ikaro tenant) | 13th module type, platform-owner tenant only; always links to `/ikaro-trial` |
 | UC-132 | System erases tenants left suspended too long *(planned, slice G, deferred)* | System | 90/180-day clean-up: 30/7-day warnings, a durable `TenantPurgeJob`, every context deletes idempotently, Platform removes the tenant root last |
-| UC-133 | Manager cancels the subscription *(planned, not built)* | Manager | `cancelAt` set (`ACTIVE`, paid trial) or immediate `SUSPENDED` (`PAST_DUE`, unpaid trial); `SubscriptionCancelled` |
+| UC-133 | Manager cancels the subscription *(planned, not built: no cancel route and nothing publishes the event yet; the `SubscriptionCancelled` event class and its manager email handler are built)* | Manager | `cancelAt` set (`ACTIVE`, paid trial) or immediate `SUSPENDED` (`PAST_DUE`, unpaid trial); `SubscriptionCancelled` |
 | UC-134 | Manager reactivates a cancelled or suspended subscription *(planned, not built)* | Manager | `cancelAt` cleared, or stale charge cancelled and a one-month `RECOVERY` charge issued |
 | UC-135 | Manager enables or disables automatic charging, Pix Automático *(planned, deferred release gate)* | Manager | Provider-hosted authorization; Ikaro keeps issuing each charge |
 | UC-136 | Manager changes the plan *(plan reads and preview built, M26-S17: `GET /v1/billing/plan`, `POST /v1/billing/plan/preview`; save and trial confirm built, M26-S19b; the Plano tab UI is planned, M26-S30)* | Manager | Next-period selection validated and scheduled; trial "Confirmar plano"; unpaid invoice re-issued; a payment-suspended tenant chooses its plan before paying (the recovery charge is re-issued); `PlanChanged` |
@@ -3552,6 +3561,6 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-139 | System sends dunning reminders *(built, M26-S09; the emails built in M26-S12)* | System | `BillingReminderDue` per milestone (plan confirmation, trial ending, due soon, overdue, recovery charge open), deduplicated |
 | UC-140 | System heals itself (provisioning repair, provider health, suspension freeze) *(built, M26-S08)* | System | Missing trial created; webhook re-enabled, with the alert kept until a delivery succeeds; sweep frozen while the provider is unhealthy |
 | UC-141 | Manager discards a never-paid tenant *(planned, slice G, deferred)* | Manager | Type-the-slug confirmation; immediate purge (`SELF_SERVICE_DISCARD`); slug and trial eligibility freed |
-| UC-142 | A deactivated tenant stops being billed *(planned, slice G, deferred)* | System | Open charges cancelled, subscription `SUSPENDED`/`CANCELED`; the issue job skips inactive tenants |
+| UC-142 | A deactivated tenant stops being billed *(planned, slice G, deferred)* | System | Open charges cancelled, subscription `SUSPENDED` with reason `CANCELED`; the issue job skips inactive tenants |
 
 > **Milestone owners (UC-110 to UC-145, from the M25 plan's coverage check):** M25 builds UC-110, UC-111, UC-120 to UC-123, UC-125, UC-126, UC-137 and the clock part of UC-138; M26 builds UC-112 (operator price changes), UC-113 to UC-119, UC-121 (the suspended-manager redirect repoint, M26-S32), UC-124, UC-127, UC-128, UC-130, UC-131, UC-133, UC-134, UC-136, UC-138 (simulate), UC-139 and UC-140; M27 builds UC-132, UC-141 and UC-142; M29 builds UC-135 and UC-143; M30 builds UC-144 and UC-145. UC-129 is not scheduled (an M24 follow-up). The rows and sections of UC-143 to UC-145 sit beside UC-135 on purpose (see the ordering note in the detail section), not in numeric order.

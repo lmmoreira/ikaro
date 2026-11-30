@@ -34,7 +34,7 @@
 | `TenantProvisionedBookingHandler` (class name qualified — see Gotchas) | `apps/backend/src/contexts/booking/infrastructure/events/tenant-provisioned.handler.ts` |
 | `BookingStaffAdapter` (narrow Booking→Staff lookup: same-tenant/existing/active) | `apps/backend/src/contexts/booking/infrastructure/cross-context/booking-staff.adapter.ts` |
 | `TypeOrmTenantLockAdapter.lockTenantStaff` | `apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-tenant-lock.adapter.ts` |
-| Migrations (4, in order) | `1748500000007-CreateBookingResources.ts`, `1748500000008-BackfillLocationResources.ts`, `<AddResourceIdToScheduleClosuresAndOpenings>.ts` (S03), no new migration in S06 |
+| Migrations (3, in order; S06 adds none) | `1748500000007-CreateBookingResources.ts`, `1748500000008-BackfillLocationResources.ts`, `1748500000009-AddResourceIdToScheduleClosuresAndOpenings.ts` (S03) |
 
 ### BFF
 

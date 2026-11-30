@@ -12,7 +12,7 @@
 | `resource-requirement-availability.ts` — free functions extracted from `service.aggregate.ts` (`assertClassResourceSlotsMatchBookingModel`, `assertResourceRequirementsAvailable`, `assertClassResourceSlotsAvailable`) | `apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts` |
 | `service-leg-span.ts` — `computeLegsTotalSpanMinutes(legs)`, pure/standalone so S03's availability engine can reuse it without depending on `Service` | `apps/backend/src/contexts/booking/domain/service-leg-span.ts` |
 | `ServiceBookingIntakeSchema` — new **aggregate root**, versioned append-only (`publish()`, `reconstitute()`, no `update()`) | `apps/backend/src/contexts/booking/domain/service-booking-intake-schema.ts` |
-| `Service.aggregate.ts` — extended: `bookingModel` (`APPOINTMENT`\|`SESSION`), `bufferAfterMinutes`, `setResourceRequirements()`/`setLegs()`/`setClassResourceSlots()` (mutually exclusive), `changeBookingModel()`, `setBookingPolicy()` | `apps/backend/src/contexts/booking/domain/service.aggregate.ts` |
+| `Service.aggregate.ts` — extended: `bookingModel` (`APPOINTMENT`\|`SESSION`), `bufferAfterMinutes`, `setResourceRequirements()`/`setLegs()` (mutually exclusive); `setClassResourceSlots()` was planned but never shipped — `classResourceSlots` is supplied only to `Service.create()` and `changeBookingModel()` (a conversion to SESSION must pass the slots in the same call; no separate slot-management setter), `changeBookingModel()`, `setBookingPolicy()` | `apps/backend/src/contexts/booking/domain/service.aggregate.ts` |
 | `ResourceOccupiedSlot`, `DayGridOccupancyBlock`, `resource-occupancy-lock-state.ts` (`REQUESTED`/`HOLD`/`COMMITTED`) | `apps/backend/src/contexts/booking/domain/{resource-occupied-slot,day-grid-occupancy-block,resource-occupancy-lock-state}.ts` |
 | `BookingSlotUnavailableError` | `apps/backend/src/contexts/booking/domain/errors/booking-domain.error.ts` |
 
@@ -31,7 +31,7 @@
 | `IResourceOccupancyRepository` (booking-context-local write path) | `application/ports/resource-occupancy-repository.port.ts` |
 | `IBookingAvailabilityPort` — extended: `findOccupancyByTenantAndResource` (HOLD/COMMITTED, availability) + `findDayGridOccupancy` (S05 — also REQUESTED, resolves `refId`); deliberately two methods, not one with a flag | `application/ports/booking-availability.port.ts` |
 | `ITenantLockPort.lockResources()` — one advisory lock per resourceId, sorted ascending | `application/ports/tenant-lock.port.ts` |
-| `BookingSlotConflictService` — rewritten resource-scoped (38 lines): takes pre-resolved `ResourceOccupancyWindow[]` candidates, locks + checks only; no longer knows services/dates | `application/services/booking-slot-conflict.service.ts` |
+| `BookingSlotConflictService` — rewritten resource-scoped (small, locks + checks only): takes pre-resolved `ResourceOccupancyWindow[]` candidates, locks + checks only; no longer knows services/dates | `application/services/booking-slot-conflict.service.ts` |
 | `resource-occupancy.helpers.ts` (`resolveFlatLineCandidates`) | `application/use-cases/resource-occupancy.helpers.ts` |
 
 ### Backend — controllers
@@ -77,7 +77,7 @@ Shared Zod schemas (`PublishServiceIntakeSchemaSchema`, `ScheduleDayGridQuerySch
 | `DayGridBlock`/`DayGridColumn`/`DayGridResponse` | `packages/types/src/schedule.dto.ts` |
 | `SERVICE_INTAKE_HISTORY_LIMIT` (= 5) | `packages/types/src/*` (shared constant, not per-layer-duplicated) |
 | Error codes — 15 `BOOKING_SERVICE_*` (see Error Mapping) + `BOOKING_SLOT_UNAVAILABLE` | `packages/types/src/error-codes.ts` |
-| `dayGridFetchError`, `dayGridEmptyColumn`, `dayGridPlaceholderBooking` i18n keys | `packages/i18n/locales/{pt-BR,en}/web.json` |
+| `dayGridFetchError`, `dayGridPlaceholderBooking` i18n keys (`dayGridEmptyColumn` was removed by TD44 Story 4 and is absent from the locales now — the per-column empty message is gone; an empty column just renders the blank timeline, and the page-level `ScheduleDayHeader` shows the day's booking count) | `packages/i18n/locales/{pt-BR,en}/web.json` |
 
 ### Test infrastructure
 
@@ -228,4 +228,4 @@ Original prototype (`08-visao-geral-manager.html`, 2026-07-29, CAND-13c) mocked 
 - **TD43** (shipped in #522): the columns board discards day-grid's own `startsAt`/`endsAt` (which include buffer/turnover) in favor of the matched booking's own `scheduledAt`/`totalDurationMins` — a booking whose buffer pushes past midnight can silently disappear from a column. Edge case (large buffer + cross-midnight), not mainline.
 - **TD44** : Story 0 — no cap on simultaneously-checked resource columns. Story 1 — Week view's booking badges don't respect the resource filter the way Day view's columns do; resolved design (post user discussion) is real per-day filtering (a booking shows only if ≥1 assigned resource is checked, reusing the same day-grid-as-lookup technique across the 7 visible days) plus plural `resourceNames` badges (a booking bundled to 2 checked resources renders once, both names).
 
-i18n: `dayGridFetchError`, `dayGridEmptyColumn`, `dayGridPlaceholderBooking` (both locales). `dayGridColumnsSummary` was planned but dropped — never implemented, not referenced anywhere live.
+i18n: `dayGridFetchError`, `dayGridPlaceholderBooking` (both locales); `dayGridEmptyColumn` shipped at first but was removed by TD44 Story 4 (the grid itself shows an empty day, the page header carries the count) and is absent from the locales now. `dayGridColumnsSummary` was planned but dropped — never implemented, not referenced anywhere live.

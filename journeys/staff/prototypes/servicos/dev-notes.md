@@ -33,6 +33,12 @@ No `[slug]` segment on any of these — the staff/manager dashboard is JWT/sessi
 | Update service | `PATCH /v1/services/:id` | STAFF \| MANAGER | `UpdateServiceBody` | `200 StaffServiceResponse` |
 | Deactivate service | `DELETE /v1/services/:id` | STAFF \| MANAGER | — | `204` |
 | Activate service | `PATCH /v1/services/:id/activate` | STAFF \| MANAGER | — | `200` |
+| Update resource requirements (UC-050/051) | `PATCH /v1/services/:id/resource-requirements` | STAFF \| MANAGER | `UpdateServiceResourceRequirementsBody` | `200 UpdateServiceResourceRequirementsResult` |
+| Replace legs (UC-052) | `PUT /v1/services/:id/legs` | STAFF \| MANAGER | `UpdateServiceLegsBody` | `200 UpdateServiceLegsResult` |
+| Update booking policy (UC-055) | `PATCH /v1/services/:id/booking-policy` | STAFF \| MANAGER | `UpdateServiceBookingPolicyBody` | `200 UpdateServiceBookingPolicyResult` |
+| Update public page (TD56-S03) | `PATCH /v1/services/:id/public-page` | STAFF \| MANAGER | `UpdateServicePublicPageBody` | `200 UpdateServicePublicPageResult` |
+| Publish intake schema (UC-054) | `POST /v1/services/:id/intake-schema` | STAFF \| MANAGER | `PublishServiceIntakeSchemaBody` | `201 PublishServiceIntakeSchemaResult` |
+| Get intake schema | `GET /v1/services/:id/intake-schema` | STAFF \| MANAGER | — | `ServiceIntakeSchemaResponse` |
 
 Routes confirmed in; request/response types are `CreateServiceBody`/`UpdateServiceBody` (BFF) and `StaffService*Response` (`packages/types/src/service.dto.ts`); see `apps/bff/src/features/booking/services.controller.ts`.
 
@@ -65,7 +71,7 @@ interface UpdateServiceDto {       // every field optional; there is NO isActive
   durationMinutes?: number;
   loyaltyPointsValue?: number;
   requiresPickupAddress?: boolean;
-  bufferAfterMinutes?: number;     // int, >= 0
+  bufferAfterMinutes?: number | null; // int, >= 0; null clears the override (BFF schema: .nonnegative().nullable().optional())
   bookingModel?: BookingModel;
   classResourceSlots?: ClassResourceSlot[]; // required when the same request converts bookingModel to SESSION
 }
@@ -186,7 +192,7 @@ The 3 previously-separate pages (`04-service-resource-config.html`, `05-service-
 
 **Protagonist standardized to Vitta Studio's "Massagem Relaxante"** across all 4 tabs — the old 03/04/05 files inconsistently mixed 3 different services across 2 tenants (BeloAuto's "Lavagem Completa Detalhada" on the old 03, Vitta Studio's "Massagem Relaxante" on the old 04, Vitta Studio's "Sala Aurora" on the old 05/05b), found via `/docs-audit` 2026-09-17.
 
-**Known follow-up, not yet fixed:** `03b-deactivate-confirm.html` and `03c-service-edit-inactive.html` still reference the old "Lavagem Completa Detalhada" / BeloAuto branding — they weren't rebranded in this pass (their sidebar/nav uses an older relative-path convention than 03/03d's, and a careless swap risked breaking navigation; the mismatch is a real but low-severity inconsistency, deliberately deferred rather than risking a rushed nav bug).
+**Known follow-up (partly resolved since):** `03b-deactivate-confirm.html` and `03c-service-edit-inactive.html` still referenced the old "Lavagem Completa Detalhada" / BeloAuto branding when this was written — they weren't rebranded in this pass (their sidebar/nav uses an older relative-path convention than 03/03d's, and a careless swap risked breaking navigation; the mismatch is a real but low-severity inconsistency, deliberately deferred rather than risking a rushed nav bug). `03c` was later rebuilt (round 2 below) with its own BeloAuto service ("Polimento + Higienização") and no longer carries "Lavagem Completa Detalhada"; `03b` (and its failure variant `03j`) still do.
 
 **File map (all shipped, M22-S04):**
 

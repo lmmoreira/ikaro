@@ -11,10 +11,11 @@ Two workflows provide the main PR gates:
 
 - `.github/workflows/pr-quality.yml` ("PR — Quality Gates") — formatting, linting, type-check, `architecture-check`, `dependency-cruise`, `knip`, `attw-check`, `actionlint`, `zizmor`, the `pubsub-catalog` and `env-contract` checks, the infra PR-shape guards (`no-infra-app-mix`, `no-foundation-plus-other-infra-mix`), and other static quality gates. See `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § 5.
 - `.github/workflows/pr-tests.yml` ("PR — Quality And Security") — the applicable unit, component, integration, and E2E suites, plus SonarCloud, dependency review, Gitleaks, Trivy, Checkov, and the `all-checks-passed` aggregate.
+  The `all-checks-passed` aggregate's `needs` are `test-suite-passed`, `gitleaks`, `trivy-scan`, `checkov` and `sonar` — **not** `dependency-review`, which reports as its own "Dependency Review" check (it runs only after `test-suite-passed` succeeds on an app change, and fails on `high` severity).
 
 Additional path-scoped validation:
 
-- `.github/workflows/build-otel-collector.yml` builds, validates, and scans the custom collector image when its Docker/configuration surface changes.
+- `.github/workflows/build-otel-collector.yml` builds, validates, and scans the custom collector image when its Docker/configuration surface changes. Its `workflow_dispatch` runs only the build-and-scan job; the image push runs on a `push` to `main` only.
 - `.github/workflows/infra-deploy.yml` and `.github/workflows/foundation-deploy.yml` own Terraform planning/deployment concerns for their separate roots.
 
 The exact job list can evolve; do not duplicate it in milestone plans. Read the workflow being changed and follow `docs/GITHUB_WORKFLOWS_GUIDELINES.md`.
@@ -52,13 +53,19 @@ Foundation and environment Terraform use separate roots and states:
 - `.github/workflows/foundation-deploy.yml` — project-level/shared prerequisites.
 - `.github/workflows/infra-deploy.yml` — environment infrastructure.
 
+`infra-deploy.yml` triggers and manual inputs (full detail and rationale: `infra/terraform/README.md` § Pipeline triggers and manual dispatches):
+
+- A `push` to `main` that changes `infra/terraform/**` outside `foundation/**` auto-applies staging and then, after environment approval, prod. Both applies wait on `foundation-applied-check`, which fails unless a successful `foundation-deploy.yml` apply (staging and prod) exists at or after the last commit that touched `foundation/**`; re-run that job after the Foundation apply, no new commit needed.
+- `foundation-deploy.yml` applies only on a manual `workflow_dispatch` from `main` with its boolean `apply` input set to `true`; pull requests only plan.
+- `infra-deploy.yml`'s `workflow_dispatch` input `verify_normal_deployer_environment` (`none` / `staging` / `prod`): `none` runs the drift jobs on demand, `staging` / `prod` run a protected no-change apply that proves the normal deployer identity cannot mutate Foundation IAM.
+
 They do not exchange Terraform outputs automatically. Apply ordering and manually bridged values are documented in `infra/terraform/README.md`, which is authoritative for infrastructure deployment mechanics.
 
 ## Scheduled maintenance
 
 `.github/workflows/weekly-jobs.yml` contains repository maintenance that is intentionally time-based rather than part of every PR (including the weekly Snyk scan).
 
-`.github/workflows/infra-deploy.yml` also has a weekly cron (Monday 09:30 UTC) that runs Terraform drift detection (`drift-staging`, `drift-prod`).
+`.github/workflows/infra-deploy.yml` also has a weekly cron (Monday 09:30 UTC) that runs Terraform drift detection (`drift-staging`, `drift-prod`); the response to a failure is `docs/RUNBOOKS.md` § A Terraform drift check failed.
 
 ### Nightly billing provider contract job *(planned, Billing milestone)*
 

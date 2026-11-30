@@ -42,7 +42,7 @@
 | `1748000000010` | `CreateNotificationLogs` | Initial `notification_logs` table (M04 bootstrap) |
 | `1748100000010` | `CreateNotificationTemplates` | `notification_templates` + 16 seeded global-default rows (`tenant_id=NULL`) |
 | `1748200000010` | `AlterNotificationLogs` | Adds `recipient_email`, `status`, `retry_count`, `error_message`, `sent_at`; drops old UNIQUE constraint |
-| `1748200000020` | `CreateNotificationProcessedEvents` | `processed_events` idempotency table |
+| `1748200000020` | `CreateNotificationProcessedEvents` | `processed_events` idempotency table — **superseded:** the migration/table no longer exist; consumer dedup moved to the shared `shared.inbox` (TD24-S04) |
 | `1748300000010` | `AddNotificationLogUniqueConstraint` | Adds `UNIQUE(tenant_id, event_id, notification_type, channel)` for upsert |
 
 ---
@@ -73,7 +73,7 @@ NotificationDispatcherAdapter (INotificationDispatcher)
 |---|---|
 | `dispatchTemplates(templates, dto, to, variables)` | Render + dispatch to single recipient; writes log; throws on delivery failure |
 | `dispatchTemplatesToMany(templates, dto, emails[], variables)` | Same but fan-out to multiple emails (admin digest); `saveLog` uses `emails[0]` as canonical |
-| `isAlreadySent(eventId, notificationType, channel)` | Checks `processed_events` — not `notification_logs` |
+| `isAlreadySent(eventId, notificationType, channel)` | Checks `processed_events` — not `notification_logs` — **superseded:** `isAlreadySent` no longer exists; idempotency is the shared inbox (TD24-S04) |
 | `saveLog(...)` | Writes SENT `NotificationLog` + `markProcessed()` inside `txManager.run()` |
 | `saveFailedLog(...)` | Writes FAILED `NotificationLog` only — does NOT mark processed → retry is allowed |
 
@@ -93,7 +93,7 @@ NotificationDispatcherAdapter (INotificationDispatcher)
 
 | Table | PK / UNIQUE | Purpose |
 |---|---|---|
-| `processed_events` | `(event_id, notification_type, channel)` | Dedup check before dispatch — allows same eventId for admin + customer independently |
+| `processed_events` | `(event_id, notification_type, channel)` | Dedup check before dispatch — allows same eventId for admin + customer independently — **superseded:** table no longer exists (migration history squashed); dedup is `shared.inbox` keyed `(eventId, consumerName)` (TD24-S04) |
 | `notification_logs` | `UNIQUE(tenant_id, event_id, notification_type, channel)` | Upsert audit trail — FAILED rows overwritten by SENT on retry |
 
 `notification_logs` upsert rule: `retry_count` increments at DB level only when `EXCLUDED.status = 'FAILED'`. Domain object always passes `retryCount: 0`; DB CASE WHEN handles increment.

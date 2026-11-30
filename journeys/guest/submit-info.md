@@ -18,7 +18,7 @@ flowchart TD
     Form --> FillText(("Preenche resposta\n(texto obrigatório)"))
     FillText --> PhotoOpt{"Upload de fotos\n(opcional)?"}
     PhotoOpt -->|"Sem fotos"| Submit
-    PhotoOpt -->|"Com fotos"| Upload(("Upload via\npresigned URL S3"))
+    PhotoOpt -->|"Com fotos"| Upload(("Upload via\npresigned URL GCS"))
     Upload --> Submit(("Clica 'Enviar resposta'"))
 
     Submit --> API["PATCH /v1/bookings/:id/submit-info/guest\n?token=…"]

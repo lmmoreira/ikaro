@@ -1078,7 +1078,7 @@ Represents an authenticated user with a profile.
 - `Customer` (root)
 
 **Value Objects:**
-- `CustomerId` (unique identifier, from Google OAuth sub)
+- `CustomerId` (unique identifier — a backend-generated uuidv7; the Google OAuth `sub` is the separate `googleOAuthId` field, never the id)
 - `Email`
 - `Phone`
 
@@ -1257,8 +1257,9 @@ Represents an employee.
 **Value Objects:**
 - `StaffId` (unique identifier)
 - `Email`
-- `FullName`
 - `StaffRole` (MANAGER, STAFF) [foundation for future role-based access]
+
+> There is no `FullName` value object: `name` is a plain `String | null` (see the properties below).
 
 **Properties:**
 ```
@@ -1350,7 +1351,7 @@ Payloads and consumers: `docs/DOMAIN_EVENTS.md` § Billing Context Events. Every
 | `ChargeIssued` | A charge exists at the provider with a payment link (issue job, recovery, re-issue) | Notification Context (invoice email) |
 | `ChargePaid` | The provider's first paid signal for a charge | Notification Context (receipt) |
 | `SubscriptionPastDue` / `SubscriptionSuspended` / `SubscriptionReactivated` | Status ladder transitions (UC-115, UC-134); a deactivated tenant (UC-142) raises `SubscriptionSuspended` (reason `CANCELED`) beside `SubscriptionCancelled`. Payloads: `Suspended` carries `reason`, `suspendedAt`, `purgeAt`; `Reactivated` carries `reactivatedAt` and `suspendedAt` (`docs/DOMAIN_EVENTS.md`) | Notification Context; for `Suspended` only, also the reason-neutral customer notice (reasons `OPERATOR` / `NON_PAYMENT` / `PAYMENT_REVERSED`, built in M25-S28): Booking raises one `TenantUnavailableNoticeDue` command per affected customer and Notification sends one email each; hotsite revalidation (Platform; built in M25-S25). The access cache is not a consumer: the state-changing use case invalidates it after commit |
-| `SubscriptionCancelled` / `PlanChanged` | The manager cancels or changes the plan (UC-133, UC-136) | Notification Context (billing email) |
+| `SubscriptionCancelled` / `PlanChanged` | The manager cancels or changes the plan (UC-133, UC-136) | Notification Context (billing email); for `PlanChanged` also hotsite revalidation (Platform, `PlanChangedHotsiteRevalidationHandler`: a saved BOOKING cap changes the booking window the manifest carries) |
 | `BillingReminderDue` *(a Command in `domain/commands/`, like `BookingReminderDue`; not an audited domain event)* | Daily dunning cadence (UC-139) | Notification Context |
 | `SubscriptionPriceChangeAnnounced` | The operator schedules a list-price change (UC-112), one per affected tenant | Notification Context |
 | `TenantPurgeWarning` / `TenantPurgeRequested` / `TenantPurgeContextCompleted` *(slice G)* | Clean-up of a long-suspended or discarded tenant (UC-132, UC-141) | Notification Context (warning); every context as a purge participant; Billing's purge coordinator |
@@ -1427,6 +1428,23 @@ NO_SHOW         -> COMPLETED   (manager correction only; otherwise terminal)
 
 ### **BookingType**
 Enum: `GUEST | CUSTOMER`
+
+### **CalendarDate / TimeOfDay / Timezone** *(shared; `src/shared/value-objects/{calendar-date,time-of-day,timezone}.vo.ts`)*
+- `CalendarDate` — a real `YYYY-MM-DD` date (no time, no timezone); rejects shape-valid impossible dates such as `2026-02-30`. `today()` is the UTC date.
+- `TimeOfDay` — `HH:MM` (00:00–23:59); a PostgreSQL `TIME` value (`HH:MM:SS`) is normalised to `HH:MM`.
+- `Timezone` — a valid IANA timezone name.
+- Each is immutable and `create()` throws its own typed validation error (`CalendarDateValidationError`, `TimeOfDayValidationError`, `TimezoneValidationError`).
+
+### **HexColor / SeoTitle / SeoDescription** *(shared, Platform hotsite; `src/shared/value-objects/{hex-color,seo-title,seo-description}.vo.ts`)*
+- `HexColor` — `#RRGGBB`, stored upper-cased.
+- `SeoTitle` — at most 60 characters; `SeoDescription` — at most 158 characters (`SEO_TITLE_MAX_LENGTH` / `SEO_DESCRIPTION_MAX_LENGTH` in `packages/validation/src/hotsite.ts`).
+- Each is immutable, with `create()` (validates, typed error) and `reconstitute()` (skips validation).
+
+### **CountryCode** *(shared; `src/shared/value-objects/country-code.vo.ts`)*
+Two-letter ISO 3166-1 alpha-2 code, trimmed and upper-cased, that must also be a country the platform supports (`isSupportedCountryCode` from `@ikaro/i18n`). `create()` throws `CountryCodeValidationError` (`FORMAT_INVALID` or `UNSUPPORTED`). Used across contexts, e.g. Billing (the subscription's immutable billing country), Platform (tenant settings, signup), Customer and Booking.
+
+### **MinorAmount** *(Billing context; `contexts/billing/domain/value-objects/minor-amount.vo.ts`)*
+A non-negative safe integer in minor units plus an ISO 4217 currency code (checked against the runtime's `Intl.supportedValuesOf('currency')` list). Sits beside the Decimal-based shared `Money`; see the Billing amounts note under `FeatureKey / ChatbotTier` below.
 
 ### **TaxId** *(Billing context; `apps/backend/src/shared/value-objects/tax-id.vo.ts`, shared because Platform's signup reuses it)*
 BR business or personal tax identity: **CNPJ** (14 characters) or **CPF** (11 digits). Since July 2026 the Receita Federal issues **alphanumeric CNPJs** (12 alphanumeric characters followed by 2 numeric check digits); existing numeric CNPJs stay valid, and the check-digit algorithm is the same (each character counts as its ASCII code minus 48, weights and modulo 11 unchanged). `create()` strips `.`, `/` and `-`, uppercases, infers the type (11 digits = CPF, 14 characters = CNPJ), validates the check digits and stores the normalised value (CPF digits-only, CNPJ digits and uppercase letters); `reconstitute()` skips validation. The types a country accepts come from the `taxId` entry added to `CountrySpec` beside `AddressSpec` (BR: `CNPJ` | `CPF`, required; US: optional, either `EIN` — the 9-digit Employer Identification Number, `12-3456789`, stored digits-only, the type Stripe takes as `us_ein`, never needed to charge because US sales tax comes from the address — or `OTHER`, another US document as free text (trimmed, at most 32 characters) for someone with no EIN; a country with no rule of its own: `OTHER` only). The entry carries one placeholder per accepted type (a BR field that takes a CPF or a CNPJ shows both). **The user declares the type** (the identity form's tax-id type field): `create(raw, spec, declaredType?)` checks the value against that type only, and free-text `OTHER` is never a silent fallback — an undeclared value is tried against the country's checked types (BR: CPF then CNPJ by shape; US: EIN), so a mistyped EIN is refused instead of stored unchecked. A nine-digit SSN has the same shape as an EIN, so only the declared type tells them apart. A type is only built for a country that accepts it, and `TaxId.isAllowedFor(spec)` lets an aggregate holding an id it did not build check that: BR never holds an `EIN` or `OTHER`, the US never a `CPF` or `CNPJ`. An `OTHER` value may be an SSN or ITIN: personal data, treated like any tax id (kept while the tenant lives, deleted by the purge, never in an event, a log line or a span attribute). A failure throws one typed `TaxIdValidationError` whose `code` is `SIGNUP_TAX_ID_INVALID` (bad check digits, wrong length or characters) or `SIGNUP_TAX_ID_REQUIRED` (absent where `CountrySpec` requires it), mapped to `422` by `mapSharedVoError` (`vo-bare-error`). The manager's account edit (M26) catches it and throws its own `BILLING_IDENTITY_TAX_ID_INVALID`, a code M26 adds. Required for a BR tenant from self-signup because Asaas requires the customer's `cpfCnpj` when a charge is created (an operator-provisioned tenant may have none until the manager adds it, UC-110 A7, and its first charge is held, UC-113 A8) (`docs/ASAAS_PROVIDER.md` § 1).

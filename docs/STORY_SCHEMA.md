@@ -27,6 +27,20 @@ This file is the fix: one schema, referenced everywhere. A new rule gets added o
 - `[status]`: `✅ Done`, or omitted while pending. A story marked `❌ Cut` is never built and is exempt from the core fields below (`M17-S28`, `M17-S29`); keep its heading and the reason it was cut.
 - `**[GATE]**`: an optional label written in the heading and in the milestone's story table for a story that is a release gate, one whose completion gates a release step (e.g. `M26-S39` launch readiness; `M25-S01` is the earlier spike form). It is informational: no command parses it, so `/story-discovery` and `/run-batch` treat a gate story like any other.
 
+### Terminal / non-done status markers (in use in real files)
+
+Besides `✅ Done` and `❌ Cut`, real story headings carry these markers, and each means the story is **not to be implemented as written**:
+
+| Marker | Meaning | Example |
+|---|---|---|
+| `❌ Cut` | Never built; the heading and the reason are kept | `M17-S28`, `M17-S29` |
+| `❌ Merged into <ID>` | Folded into another story at discovery; never a separate story, dependents point at the target | `M25-S21b` → `M25-S21a` |
+| `❌ Dropped — <reason>` | Never implemented; nothing to build (the rationale is in the story body) | `M25-S23` |
+| `➡️ Moved to <ID>` | Re-homed in another milestone, where the full spec now lives | `M23-S10`, `M23-S15` → `M24-S21`, `M24-S22` |
+| `⏸ Deferred (<date>)` | Deferred, not cancelled; the story body states when to reopen it | TD62 Story 2 |
+
+`/story-discovery` and `/run-batch` only test for `✅ Done` (they do not parse these markers), so a story carrying one still reads as "not done" to them: never select one for discovery or a batch, and do not treat a dependency carrying one as satisfied without reading its body. A `⏸ Deferred` story is reopened only when the condition its body states is met, with the corrections its body lists applied. Like `❌ Cut`, these stories are exempt from the core fields below.
+
 ### Core fields (every story, no exceptions)
 
 ```

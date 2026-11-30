@@ -125,12 +125,14 @@ Notification Context subscribes:
 │  │  Aggregates: Subscription (+ items), BillingAccount, Charge        │ │
 │  │             (+ lines), FeaturePrice (+ versions, platform-wide)    │ │
 │  │  Published: ChargeIssued, ChargePaid, Subscription*, PlanChanged,  │ │
-│  │             BillingReminderDue, TenantPurge*  (billing emails)     │ │
+│  │             BillingReminderDue, TenantPurge* (unbuilt, slice G)    │ │
 │  │  Consumes:  TenantProvisioned (Platform), TenantPurgeContext-      │ │
 │  │             Completed; implements the shared TenantAccessPort      │ │
 │  └───────────────────────────────────────────────────────────────────┘ │
 └────────────────────────────────────────────────────────────────────────┘
 ```
+
+**Edges the diagram does not draw (verified against the subscribers):** Staff consumes `TenantProvisioned` (creates the first MANAGER); Platform consumes `SubscriptionSuspended` / `SubscriptionReactivated` / `PlanChanged` from Billing (hotsite revalidation only); Notification consumes the Billing events (billing emails). `TenantPurgeRequested` / `TenantPurgeContextCompleted` and the other slice G events (`TenantPurge*`, `TenantDeactivated`) are not built: no event class exists yet, so the purge arrows in this document describe the planned design.
 
 **Not pictured — `shared.outbox`/`shared.inbox` are transport infrastructure, not a context (TD24):** the diagram above shows the 7 bounded contexts (Billing, § 7, is the 7th); the transactional outbox (publish-side durability) and shared inbox (consume-side idempotency) that carry every event between them are deliberately absent from it — they're the same category as Pub/Sub itself, a cross-cutting mechanism every context's events flow through, not a further business capability with its own aggregates. See `docs/ARCHITECTURE.md` §Communication Patterns and `docs/DOMAIN_EVENTS.md`.
 

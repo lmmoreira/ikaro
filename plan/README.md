@@ -44,10 +44,10 @@ GCP infrastructure is provisioned, CI/CD deploy pipelines are activated, and the
 | [M20](M20-LEAD-FORM-MODULE.md) | Lead Form Hotsite Module | Local | 16 | M12, M13, M19 |
 | [M21](M21-MULTIVERTICAL-FOUNDATION.md) | Multi-Vertical Scheduling: Foundation | Local | 6 | — |
 | [M22](M22-MULTIVERTICAL-SERVICE-AVAILABILITY.md) | Multi-Vertical Scheduling: Service Extensions & Availability Engine | Local | 6 | M21 |
-| [M23](M23-MULTIVERTICAL-APPOINTMENT-BOOKING.md) | Multi-Vertical Scheduling: Appointment Booking & Extensions | Local | 51 | M21, M22 |
+| [M23](M23-MULTIVERTICAL-APPOINTMENT-BOOKING.md) | Multi-Vertical Scheduling: Appointment Booking & Extensions | Local | 51 (49 shipped; S10 and S15 moved to M24-S21/S22) | M21, M22 |
 | [M24](M24-MULTIVERTICAL-CLASSES-SESSIONS.md) | Multi-Vertical Scheduling: Classes & Sessions | Local | 22 | M21, M22, M23 |
-| [M25](M25-TENANT-BILLING-FOUNDATION.md) | Tenant Billing: Foundation & Dark Enforcement | Local | 35 | — (does not depend on M24) |
-| [M26](M26-TENANT-BILLING-COLLECTION-LAUNCH.md) | Tenant Billing: BR Collection, Self-Signup & Launch | Local | 39 | M25 |
+| [M25](M25-TENANT-BILLING-FOUNDATION.md) | Tenant Billing: Foundation & Dark Enforcement | Local | 38 (36 shipped; S21b merged into S21a, S23 dropped) | — (does not depend on M24) |
+| [M26](M26-TENANT-BILLING-COLLECTION-LAUNCH.md) | Tenant Billing: BR Collection, Self-Signup & Launch | Local | 41 (S01–S39; S18 and S19 each split a/b) | M25 |
 | [M115](M115-PRODUCTION-READINESS.md) | Production Readiness | Local | 4 | M10, M03, M00 |
 
 ---

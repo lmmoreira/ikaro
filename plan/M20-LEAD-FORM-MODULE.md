@@ -33,6 +33,8 @@
 | M20-S12 | Leads search — schema + backend + BFF (UC-041, added post-promotion 2026-08-23) |
 | M20-S13 | Leads search — frontend UI (UC-041, added post-promotion 2026-08-23) |
 | M20-S14 | Move Cloudflare Turnstile verification from BFF to backend — fixes a live staging egress bug, no new infrastructure (added post-promotion 2026-08-27) |
+| M20-S15 | Fix the Turnstile widget silently stuck on soft (client-side) navigation to `/[slug]/lead-form` (added post-promotion; depends on S05, S09) |
+| M20-S16 | Add a real `LeadFormSubmissionReceived` consumer + provision its missing Pub/Sub topic — fixes a live staging outbox-backlog alert (added post-promotion; depends on S02) |
 
 ```mermaid
 graph TD
@@ -55,6 +57,9 @@ graph TD
   S10 --> S13
   S12 --> S13
   S05 --> S14
+  S05 --> S15
+  S09 --> S15
+  S02 --> S16
 ```
 
 **Wave 0:** none — purely additive schema (new tables only; `tenants.settings` gains a new JSONB category via the existing generic mechanism, no column/migration on `tenants` itself).

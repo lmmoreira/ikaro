@@ -32,6 +32,7 @@ interface HotsiteManifestResponse extends HotsiteResponse {
   business: HotsiteBusinessInfoResponse;
   localization: HotsiteLocalizationResponse;
   booking?: HotsiteBookingSettingsResponse;
+  unavailableFeatures?: FeatureKey[]; // features the tenant does not hold; absent/empty = all available
 }
 ```
 
@@ -115,7 +116,7 @@ Fonts are pre-loaded at build time via `next/font/google` in `apps/web/features/
 | `"Manrope"` | Manrope | Rounded display headings — Mimo Pet |
 | `"DM Sans"` | DM Sans | Body copy across the six template prototypes |
 
-`font-config.ts` exports `FONT_VARIABLES` (array of CSS variable class names, applied to `<body className>`) and `FONT_MAP` (key → CSS variable string, e.g. `{ "Inter": "var(--font-inter)" }`). Unknown keys fall back to `"Inter"`.
+`font-config.ts` exports `FONT_VARIABLES` (array of every font's CSS variable class name; the dashboard's `BrandingTab` applies it so the font picker can preview every option), `FONT_MAP` (key → CSS variable string, e.g. `{ "Inter": "var(--font-inter)" }`) and `FONT_CLASS_MAP` (key → class name). The public hotsite does not load all ten: `app/[slug]/layout.tsx` applies only the tenant's two active fonts, `getActiveFontVariables(headingFontFamily, bodyFontFamily)`, to the `#hotsite-root` element's `className`. Unknown keys fall back to `"Inter"`.
 
 ### CSS Variable Mapping
 
@@ -780,7 +781,7 @@ export const HOTSITE_REVALIDATE_SECONDS = 300;
 ```
 
 ```typescript
-// apps/web/app/[slug]/page.tsx  (and the booking/, booking/availability-alert/, login/ and lead-form/ page.tsx files; the layout has no `revalidate`)
+// apps/web/app/[slug]/page.tsx  (and the booking/, booking/availability-alert/, login/, lead-form/ and servicos/[serviceSlug]/ page.tsx files; the layout has no `revalidate`)
 // Next.js statically analyses segment config exports — imported variables are not resolved.
 // Must be a literal. Keep in sync with HOTSITE_REVALIDATE_SECONDS in features/platform/hotsite/revalidate.ts.
 export const revalidate = 300;
@@ -828,9 +829,9 @@ The `isDev ? 0` guard disables caching in `NODE_ENV=development` so local edits 
 
 **Rule:** Never hardcode `300` or any revalidation number in a `fetch()` call or page export — always import from `features/platform/hotsite/revalidate.ts` so all TTLs move together.
 
-> **Correction (M23-S44, 2026-10-10):** the ISR rationale in the next two paragraphs predates the root layout's `force-dynamic` (see the bold note at the start of this section). Every route already renders per request, so reading `cookies()`/`headers()` in the `[slug]` tree would no longer change the HTML's rendering mode, and no ISR cache of the HTML exists to lose. The pattern stays the compliant one — `HotsiteAuthBar` resolves its auth state after hydration — but the cost the paragraphs describe is not currently paid by anyone; what stays cached is the manifest and services data.
+> **Correction (M23-S44, 2026-10-10):** the ISR rationale in the next two paragraphs, and in the `headers()` paragraph after them, predates the root layout's `force-dynamic` (see the bold note at the start of this section). Every route already renders per request, so reading `cookies()`/`headers()` in the `[slug]` tree would no longer change the HTML's rendering mode, and no ISR cache of the HTML exists to lose. The pattern stays the compliant one — `HotsiteAuthBar` resolves its auth state after hydration — but the cost the paragraphs describe is not currently paid by anyone; what stays cached is the manifest and services data.
 
-**Session-aware widgets must not break this cache (M13-S42).** Any UI that needs to know whether the current visitor is logged in (e.g. `HotsiteAuthBar`) must be a `'use client'` component that fetches its own auth state *after* hydration — via a same-origin proxy route, see `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` §4 — and must **never** call `cookies()` from `next/headers` anywhere in the `[slug]` page/layout server-render tree. Calling `cookies()` there forces Next.js to treat the whole route as dynamic per-request, silently disabling the ISR cache above for every visitor, not just logged-in ones.
+**Session-aware widgets must not break this cache (M13-S42).** Any UI that needs to know whether the current visitor is logged in (e.g. `HotsiteAuthBar`) must be a `'use client'` component that fetches its own auth state *after* hydration — via a same-origin proxy route, see `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` §5 (and §1, Customer Shell, for `GET /api/session`) — and must **never** call `cookies()` from `next/headers` anywhere in the `[slug]` page/layout server-render tree. Calling `cookies()` there forces Next.js to treat the whole route as dynamic per-request, silently disabling the ISR cache above for every visitor, not just logged-in ones.
 
 **`headers()` is the same trap as `cookies()`.** Both are Next.js "Dynamic APIs" — calling either one anywhere in the `[slug]` page/layout server-render tree forces the whole route dynamic, silently disabling ISR (and any future CDN cache) the same way. This surfaced concretely in AUD-007 (`td/TD08-AUDIT-REMEDIATION-BACKLOG.md`): a per-request CSP nonce for the JSON-LD script (`shells/hotsite/components/JsonLdScript.tsx`) would require reading the nonce via `headers()` in `app/[slug]/page.tsx` — which would have quietly killed this page's ISR cache. The nonce was dropped in favor of a scoped `script-src 'unsafe-inline'` CSP exception instead; see that story for the full rationale. Treat any future need to read `headers()` (or `cookies()`) in this route tree as a caching regression to solve around, not a one-line addition.
 
@@ -848,7 +849,7 @@ Follow these steps in order. Every step is mandatory.
 
 **1. Define the data contract**
 
-Add the new module-type string to `HOTSITE_MODULE_TYPES` in `packages/validation/src/hotsite.ts` and a strict schema for it in `packages/types/src/hotsite-schemas.ts` and its entry in `HotsiteModuleSchema` (`packages/validation/src/hotsite-modules.ts`) — the spec there fails if a canonical type has no schema. The web registers the same schema (step 3), and the shared fixtures in `packages/types/src/testing/hotsite-module-contract.ts` get the matching cases. Also decide whether it accepts `presentation` and `presentation.background` (`hotsite-layout.rules.ts`), and add an entry to every exhaustive `Record<HotsiteModuleType, …>` (`MODULE_SCHEMAS` in `page-model.ts`, `MODULE_CONFIG_PANELS`, the `hotsite.layout.modules.*` labels) — the canonical source since TD37-S21. The backend domain type (`apps/backend/src/contexts/platform/domain/hotsite-config.types.ts`) and its `MODULE_TYPES` runtime Set both derive from it automatically; no separate backend edit needed. A module that only one tenant may hold (the planned `TRIAL_SIGNUP_CTA`, platform-owner tenant only) also adds its restriction to `hotsite-layout.rules.ts` and an explicit exclusion in the template catalogue spec (`catalogue.spec.ts`, which compares every template layout to the full registry).
+Add the new module-type string to `HOTSITE_MODULE_TYPES` in `packages/validation/src/hotsite.ts` and a strict schema for it in `packages/types/src/hotsite-schemas.ts` and its entry in `HotsiteModuleSchema` (`packages/validation/src/hotsite-modules.ts`) — the spec there fails if a canonical type has no schema. The web registers the same schema (step 3), and the shared fixtures in `packages/types/src/testing/hotsite-module-contract.ts` get the matching cases. Also decide whether it accepts `presentation` and `presentation.background` (`hotsite-layout.rules.ts`), and add an entry to every exhaustive `Record<HotsiteModuleType, …>` (`MODULE_SCHEMAS` in `page-model.ts`, `MODULE_CONFIG_PANELS`, the `hotsite.layout.modules.*` labels) — the canonical source since TD37-S21. The backend domain type (`apps/backend/src/contexts/platform/domain/hotsite-config.types.ts`) and its `MODULE_TYPES` runtime Set both derive from it automatically, so `HotsiteModuleType` needs no separate backend edit; the same file's `HotsiteModuleData` union (the type of `HotsiteModule.data`) is hand-maintained, so add the new `XxxModuleData` interface and a union member there. A module that only one tenant may hold (the planned `TRIAL_SIGNUP_CTA`, platform-owner tenant only) also adds its restriction to `hotsite-layout.rules.ts` and an explicit exclusion in the template catalogue spec (`catalogue.spec.ts`, which compares every template layout to the full registry).
 
 In the **same commit**, also add the new member to `HotsiteModuleType` in `packages/types/src/enums.ts` — this is a deliberately independent, web-facing copy (never derived from `@ikaro/validation`, which `apps/web` must not depend on), but `packages/architecture-check`'s `closedEnumRegistry` detector requires it to always match the canonical source exactly, in both directions. Unlike `LEAD_FORM`'s original rollout (M20-S01 → M20-S07, staged across multiple PRs), a staged rollout for this enum is no longer supported — a member missing from either side fails `pnpm architecture-check`. Add the TypeScript data-shape interface itself to `packages/types/src/hotsite.ts` (alongside the other `XxxModuleData` interfaces, which `HotsiteModuleType` is only re-exported from — not declared in). Keep the `data` shape flat — avoid deep nesting.
 
@@ -882,6 +883,8 @@ Create `apps/web/shells/hotsite/components/XxxModule.tsx`. Rules:
 **3. Add a Zod schema to `module-schemas.ts`**
 
 Add a `XxxModuleDataSchema` to `apps/web/features/platform/hotsite/module-schemas.ts` and register it in `MODULE_DATA_SCHEMAS`. Without this, `isValidModuleData('XXX', data)` returns `true` for any data including structurally invalid payloads — a malformed module will reach the component and may crash the page. Every `HotsiteModuleType` must have a schema registered before its story ships.
+
+The same feature folder (`apps/web/features/platform/hotsite/`) has four more per-type registries to check, none of them an exhaustive `Record` the compiler forces: `MODULE_ORDER` in `default-layout.ts` (the canonical order; `materializeLayout` appends a missing type from it, and `manifest-schema.ts` validates a pasted layout's type values and maximum length against it) with `DEFAULT_MODULE_DATA` beside it (minimal data for a type absent from a saved layout; needed when the module has required fields), `NON_ALTERNATING_TYPES` in `page-model.ts` (a module that paints its own self-contained background is left out of the alternating-surface sequence), and `PRESENTATION_SUPPORT` in `module-presentation.ts` (what a section presentation may carry for the type, mirroring the backend's `hotsite-layout.rules.ts`; a type with no entry has no section, like `NAVIGATION` and `CHATBOT`). In `packages/hotsite-templates`, `catalogue.spec.ts` requires every catalogue template's layout to list each of `HOTSITE_MODULE_TYPES` exactly once, so a new type is also added to every template layout (or, for a restricted type, explicitly excluded in that spec, see step 1).
 
 **4. Register the render branch**
 
@@ -928,7 +931,7 @@ The manifest pattern is designed to grow without rework:
 
 | Future feature | How it fits |
 |---|---|
-| New module type | Add interface + component + add render branch in `app/[slug]/page.tsx` — rendering engine unchanged |
+| New module type | Add interface + component + add a `case` to the switch in `shells/hotsite/components/HotsiteModuleView.tsx` (§7 step 4; `app/[slug]/page.tsx` needs no edit) — rendering engine unchanged |
 | Module layout variants | Add a `variant` field to the module's `data` interface — no manifest schema change |
 | Deeper per-module theming | Add more `--ba-*` tokens to `applyBranding()` — all modules inherit automatically |
 | Side-by-side columns | Wrap modules in a `ROW` container type with `columns` array — post-MVP |

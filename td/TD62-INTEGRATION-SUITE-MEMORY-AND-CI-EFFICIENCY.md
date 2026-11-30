@@ -335,7 +335,7 @@ Replace "bump the ceiling" with a visible budget over the report Story 0 produce
 
 *(Written by Story 0 and appended to by Stories 1 and 2: the baseline, the retention analysis, the ranked levers, the adopt-or-drop table and the shard layout, each with numbers.)*
 
-### Story 0 — measurement and root cause (2026-11-28)
+### Finding 0 — measurement and root cause (written by Story 0) (2026-11-28)
 
 Measured locally on the development host (8 GB RAM, warm Docker images) with the report tooling this story adds. Local runs were four sequential shards at 4096 MB (`docs/CI_TRAPS.md`), because one 8 GB process does not fit this host beside Docker. **The CI baseline is the second column of the Baseline table, taken from this story's own PR run.**
 
@@ -411,7 +411,7 @@ The numbers that matter:
 - `docs/ENGINEERING_RULES_TESTING.md` and `.copilot/context.md`: the container-reuse statements, the heap-ceiling paragraph now points here.
 - `docs/TESTING_STRATEGY.md` already says "one shared ephemeral Postgres container per integration run" (lines 26 and 861), which is correct; it needed no change.
 
-### Story 1 — the levers, measured (2026-11-28)
+### Finding 1 — the levers, measured (written by Story 1) (2026-11-28)
 
 **Protocol.** Shard 4/4 of the integration project (42 suites, 408 tests) as the unit, one worker, 4096 MB, its own Jest cache directory per variant (cleared for a cold run), ABAB over three rounds, the median of three reported, every run waiting for a host with no other Jest or push hook. A run only counts when it exits 0 with 0 failed tests; runs a memory kill spoiled were discarded and repeated (one baseline run lost its Postgres container, one unit run lost workers to `earlyoom`). The names hash of the 408 tests was identical in every run.
 

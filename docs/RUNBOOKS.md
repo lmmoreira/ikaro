@@ -1,6 +1,6 @@
 # Runbooks — Ikaro
 
-> **When to load:** an operator is rolling back a production promote, handling a staging problem or running a Pub/Sub or scheduled-job procedure, correcting a tenant's timezone, or responding to a billing alert or operator billing case (planned); why the system is built this way is in `docs/DEPLOYMENT_STRATEGY.md`.
+> **When to load:** an operator is rolling back a production promote, handling a staging problem, responding to a failed Terraform drift check, or running a Pub/Sub or scheduled-job procedure, correcting a tenant's timezone, or responding to a billing alert or operator billing case (planned); why the system is built this way is in `docs/DEPLOYMENT_STRATEGY.md`.
 > **Tags:** infra
 
 Operational procedures for production incidents and controlled platform operations — what an operator actually runs, not why the system is built the way it is (that's `plan/M17-CLOUD-DEPLOY.md`).
@@ -95,6 +95,7 @@ Recipe from a real incident (M17-S27, 2026-07-24): a tenant hotsite manifest loo
 3. **`ALTER DEFAULT PRIVILEGES` (what those two migrations use to grant DML) is prospective-only** — it never retroactively grants on tables that already exist at the time it runs. Fixing a role-name mismatch and simply re-running those two migrations against an already-migrated environment does nothing for tables created by migrations that ran in between; the app will just fail on the next schema/relation instead.
 4. **Remediation, pre-production only:** a full schema reset + full migration replay makes the fix retroactive without a special repair migration, since every table gets created after its schema's (now-correct) default-privilege rule is set:
    ```sql
+   DROP SCHEMA IF EXISTS "billing" CASCADE;
    DROP SCHEMA IF EXISTS "shared" CASCADE;
    DROP SCHEMA IF EXISTS "notification" CASCADE;
    DROP SCHEMA IF EXISTS "loyalty" CASCADE;
@@ -104,12 +105,13 @@ Recipe from a real incident (M17-S27, 2026-07-24): a tenant hotsite manifest loo
    DROP SCHEMA IF EXISTS "platform" CASCADE;
    DELETE FROM public.migrations;
    ```
-   then `gcloud run jobs execute ikaro-migrate --project=<project> --region=<region> --wait`. This is safe only pre-production and only for the one environment that ran the broken version — see the migration-history exception in `docs/DEFINITION_OF_DONE.md` § Migration history — pre-production exception for why this specific combination doesn't violate "never edit an applied migration."
+   The list is every schema the migrations create (`BootstrapSchemas1700000000000`: the six context schemas; `AddSharedSchema1748400000005`: `shared`; `CreateBillingSchema1748500000039`: `billing`) — extend it, and the verification query in step 6, when a migration creates another schema.
+   Then run `gcloud run jobs execute ikaro-migrate --project=<project> --region=<region> --wait`. This is safe only pre-production and only for the one environment that ran the broken version — see the migration-history exception in `docs/DEFINITION_OF_DONE.md` § Migration history — pre-production exception for why this specific combination doesn't violate "never edit an applied migration."
 5. **Staging DB access is Cloud SQL Studio only** (no direct network path, TD32) — authenticate as `ikaro_migrator` via built-in auth (Secret Manager: `db-migrator-password`), not your personal IAM login, which has no object-level grants (TD32).
 6. **Verify a reset actually took effect — don't trust "it's done."** The first attempt in the real incident silently failed to apply. Query directly:
    ```sql
    SELECT count(*) FROM public.migrations;
-   SELECT nspname FROM pg_namespace WHERE nspname IN ('platform','customer','staff','booking','loyalty','notification','shared');
+   SELECT nspname FROM pg_namespace WHERE nspname IN ('platform','customer','staff','booking','loyalty','notification','shared','billing');
    ```
 7. **Verify a migrate-job replay actually ran fresh**, not a no-op, by reading its own execution logs: `"N migrations are new migrations must be executed"` means it replayed; `"No migrations are pending"` means nothing happened and the reset didn't take.
 
@@ -143,6 +145,18 @@ curl -sI https://storage.googleapis.com/ikaro-public-staging/shared/hotsite-temp
 | `the deployer was able to overwrite a released object; IAM is too broad` | the staging immutability check succeeded where a `403` was required | Stop. The grant has widened (a role other than the conditional `objectCreator`); find the binding and remove it before any further deploy |
 
 Because assets are only ever added, a rollback (re-running a previous SHA) re-runs the sync as a no-op, and an old release never needs a catalogue object removed.
+
+## Terraform pipeline
+
+### A Terraform drift check failed
+
+`infra-deploy.yml` runs the read-only `drift-staging` and `drift-prod` jobs every Monday 09:30 UTC (as `tf-planner`), and on demand with `workflow_dispatch` left at `verify_normal_deployer_environment=none`. Open the failed job; the first failing step names the cause. Never "fix" drift with a manual `terraform apply` (`infra/terraform/README.md` § Running locally).
+
+1. **`Verify normal deployer boundary (TD34, …)`** prints named `PASS` / `FAIL` lines. A `FAIL` means `ikaro-tf-deployer` holds more than its approved `tfNormalInfrastructureDeployer` project role and its `serviceAccountUser` (actAs) on the five runtime service accounts, or has any access to the Foundation service account. That boundary is Foundation-owned: remove the out-of-band grant, or change it through a Foundation PR and a `foundation-deploy.yml` `apply=true` run. Do not loosen the check to turn it green.
+2. **`terraform plan -detailed-exitcode`**: exit 2 means live infrastructure differs from the configuration (real drift, the plan is in the log); exit 1 means the plan itself errored. Either revert the out-of-band change, or codify it in a normal Terraform PR so the next merge's apply does not silently undo it.
+3. **prod only: `Verify state bucket security (TD27)`** runs even when the plan step failed. A `FAIL` line names the `ikaro-tfstate` setting or IAM binding that no longer matches `infra/terraform/state-bucket-expected-config.json`; restore the bucket, or update that file in a reviewed PR if the change was deliberate.
+
+After remediation, re-dispatch `infra-deploy.yml` from `main` (default input) to confirm both drift jobs are green.
 
 ## Pub/Sub and scheduled jobs
 

@@ -31,7 +31,7 @@ For a small startup, being **finance conscious** means maximizing the value of e
 | **Database** | Managed Postgres (Small) | $15 - $30 | **Crucial:** Never self-host DB. Managed backups are worth the $15 premium. |
 | **Email** | Brevo | $0 (Free tier) | High deliverability for free (up to 3k-10k emails/mo). |
 | **Observability** | Google Cloud Trace, Logging and Monitoring, Managed Service for Prometheus | usage-based, ~$0 at MVP volume | No VM to run; no self-hosted Grafana or Prometheus exists (see `docs/OBSERVABILITY_STRATEGY.md`). |
-| **Total MVP Cost** | | **~$20 - $50** | A professional, scalable SaaS for the price of a dinner. Indicative lean-startup range; the canonical, line-itemised launch cost of the committed GCP stack is `docs/TECH_STACK_DECISIONS.md` § COST SUMMARY (~$43/month). |
+| **Total MVP Cost** | | **~$20 - $50** | A professional, scalable SaaS for the price of a dinner. Indicative lean-startup range (the paid rows above sum to $25 - $55 at their extremes; ~$20 compute at launch plus the small database lands near the low-to-middle of it); the canonical, line-itemised launch cost of the committed GCP stack is `docs/TECH_STACK_DECISIONS.md` § COST SUMMARY (~$43/month). |
 
 ---
 
@@ -41,7 +41,7 @@ For a small startup, being **finance conscious** means maximizing the value of e
 Use "Serverless Containers" (GCP Cloud Run). If no one is using the app at 3 AM, you pay $0 for compute.
 
 ### **B. Development Environments**
-- **No permanent "Dev" server:** Developers run everything in **Docker locally**.
+- **No permanent "Dev" server:** Developers run the backing services (PostgreSQL, the Pub/Sub, GCS and mail emulators) in **Docker locally** (`docker/docker-compose.yml`, `pnpm infra:up`); the apps themselves run on the host (`pnpm dev`).
 - **Ephemeral Staging (idea, not implemented):** Staging is a persistent Terraform environment today; spinning it up only while a PR is open was considered and not built.
 
 ### **C. Managed Database vs. VPS**

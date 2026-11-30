@@ -1,9 +1,9 @@
 # M115 — Production Readiness
 
 **Phase:** Local Development  
-**Goal:** Close three security and developer-experience gaps introduced as explicit MVP shortcuts: replace the plain-string photo-upload contract with a real GCS signed-URL flow; add a dev-only OAuth bypass so developers can test any user persona without a Google redirect; and protect all unguarded `/internal/*` backend routes with a shared API key guard.  
+**Goal:** Close three security and developer-experience gaps introduced as explicit MVP shortcuts: replace the plain-string photo-upload contract with a real GCS signed-URL flow; add a dev-only OAuth bypass so developers can test any user persona without a Google redirect; and protect all unguarded `/internal/*` backend routes with a shared API key guard (S01–S03). A fourth story, S04, is a tech-debt rename of `guest*` → `contact*` on the Booking aggregate, events and DB columns.  
 **Depends on:** M10 (all stories done), M03-S05 (BFF auth), M00-S06 (GCS adapter)  
-**Blocks:** M12 (staging/production deployment)
+**Blocks:** M12 — via M115-S01 only (the GCS signed-URL upload that M12-S02's admin image uploads require; M12's own `Depends on` cites it). The earlier parenthetical "(staging/production deployment)" was not what M12 (Hotsite Frontend) covers; M17 later relies on S02/S03 (dev login in staging E2E, the `internal-api-key` secret).
 
 ---
 

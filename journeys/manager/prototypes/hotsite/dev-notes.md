@@ -39,7 +39,7 @@ Backend and BFF are both fully implemented and `MANAGER`-guarded (confirmed via 
 | Apply a template to the current (possibly unsaved) draft. Body `{ content: { branding, layout, seo } }`, validated by `ApplyHotsiteTemplateSchema`: `layout` is required, `branding` and `seo` default to `{}`, and image fields are storage paths as in `PATCH`. Pure, persists nothing; returns `{ content, appliedTemplate, appliedSampleTestimonials }` or `404 PLATFORM_HOTSITE_TEMPLATE_NOT_FOUND`. A failed apply leaves the draft unchanged and the gallery offers Retry | `POST /tenants/hotsite/templates/:templateId/apply` | MANAGER |
 | Chatbot cap status (new, feeds the `01e` red banner) — served by `tenant-settings.controller.ts` (`GET /v1/tenants/chatbot/cap-status`), not by `hotsite-admin.controller.ts` | `GET /v1/tenants/chatbot/cap-status` → `{ dailyCapReachedToday: boolean }` | MANAGER |
 
-All of the `tenants/hotsite` endpoints exist in `apps/bff/src/features/platform/hotsite-admin.controller.ts`, proxying `apps/backend/src/contexts/platform/infrastructure/controllers/hotsite-admin.controller.ts`. `.http` coverage confirmed on both sides. `GET /v1/tenants/chatbot/cap-status` shipped in `M19-S10`; per `docs/API_CONTRACTS.md` § Chatbot Cap Status, which reuses the identical per-tenant daily-cap `COUNT` query `POST /public/platform/chatbot/messages` already runs for cap enforcement, not a new counting mechanism.
+All of the `tenants/hotsite` endpoints exist in `apps/bff/src/features/platform/hotsite-admin.controller.ts` (the two template routes, `GET templates` and `POST templates/:templateId/apply`, are in `hotsite-templates.controller.ts` beside it), proxying `apps/backend/src/contexts/platform/infrastructure/controllers/hotsite-admin.controller.ts` (which serves all of them, templates included). `.http` coverage confirmed on both sides. `GET /v1/tenants/chatbot/cap-status` shipped in `M19-S10`; per `docs/API_CONTRACTS.md` § Chatbot Cap Status, which reuses the identical per-tenant daily-cap `COUNT` query `POST /public/platform/chatbot/messages` already runs for cap enforcement, not a new counting mechanism.
 
 ---
 
@@ -101,7 +101,7 @@ The editor exposed the 18 fields above (before TD56-S06) in five sections: Cores
 
 ## Manifesto (advanced editing)
 
-`ManifestTab.tsx` is the fourth editor tab. It accepts the JSON object `{ branding, layout, seo }`, validates its structure, known unique module types and each module's data shape before applying it to the draft. It is an advanced escape hatch; Branding, Layout and SEO remain the guided manager workflow. `01-hotsite-editor.html` includes this delivered state, while `packages/hotsite-templates/definitions/beloauto.json` (merged with its copy by `buildTemplateManifest`) is a realistic configuration and `hotsite-impl/beloauto.html` its public-site output reference.
+`ManifestTab.tsx` is the fifth and last editor tab (Templates, Branding, Layout, SEO, Manifesto; `HotsiteEditorMainView.tsx`). It accepts the JSON object `{ branding, layout, seo }`, validates its structure, known unique module types and each module's data shape before applying it to the draft. It is an advanced escape hatch; Templates, Branding, Layout and SEO remain the guided manager workflow. `01-hotsite-editor.html` includes this delivered state, while `packages/hotsite-templates/definitions/beloauto.json` (merged with its copy by `buildTemplateManifest`) is a realistic configuration and `hotsite-impl/beloauto.html` its public-site output reference.
 
 ---
 

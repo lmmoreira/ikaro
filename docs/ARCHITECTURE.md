@@ -102,7 +102,7 @@ Each Bounded Context (e.g., Booking) follows the same internal structure to ensu
 - **Driving Adapters (Input):**
   - REST Controllers (NestJS).
   - Internal Event Listeners.
-  - **Scheduled Tasks (Cron Jobs):** Cloud Scheduler publishes to `cron-*` Pub/Sub topics (full list and consumers: `infra/terraform/pubsub-catalog.json`). Consumers include booking and admin-schedule reminders, loyalty expiry and its warning, the availability-alert sweep and expiry, recurring-schedule approval expiry, the outbox relay, and the chatbot, lead-form and resource-occupancy retention purges.
+  - **Scheduled Tasks (Cron Jobs):** Cloud Scheduler publishes to `cron-*` Pub/Sub topics (full list and consumers: `infra/terraform/pubsub-catalog.json`). Consumers include booking and admin-schedule reminders, loyalty expiry and its warning, the availability-alert sweep and expiry, recurring-schedule approval expiry, the outbox relay, the chatbot, lead-form and resource-occupancy retention purges, the chatbot provider-balance poll, and the Billing jobs (charge issuing, status sweep, provider reconcile, reminders, self-heal, provider-events purge).
   - CLI Commands.
 - **Driven Adapters (Output):**
   - `TypeOrmBookingRepository` (TypeORM).
@@ -157,7 +157,7 @@ src/contexts/booking/
 - **Technology Mapping:**
   - *Publisher:* `BookingContext` completes a wash → `eventBus.publish(new BookingCompleted(data))`.
   - *Subscriber:* `LoyaltyContext` → `eventBus.subscribe('BookingCompleted', handleLoyaltyUpdate)`.
-- **Transactional guarantee (`shared.outbox` / `shared.inbox`, TD24):** `IEventBus.publish()`'s implied contract — a published fact reaches consumers exactly-once *in effect* — is made real by a transactional outbox on the publish side and a shared inbox on the consume side, **for consumers whose write path is idempotency-safe** (loyalty/staff via a DB unique constraint, notification via `shared.inbox`'s atomic `tryClaim`/`unclaim`). One known exception: notification's multi-recipient dispatch (`dispatchTemplatesToMany`) can still resend to already-successful recipients after a partial batch failure — see `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` AUD-004 item 3, still open. Both `shared.outbox`/`shared.inbox` are **shared transport infrastructure, not a bounded context** — the same category as Pub/Sub itself, not a 7th context alongside Booking/Loyalty/Notification/Customer/Staff/Platform. See `docs/DATABASE_SCHEMA.md`'s `Schema: shared` section and `docs/DOMAIN_EVENTS.md` for the full design.
+- **Transactional guarantee (`shared.outbox` / `shared.inbox`, TD24):** `IEventBus.publish()`'s implied contract — a published fact reaches consumers exactly-once *in effect* — is made real by a transactional outbox on the publish side and a shared inbox on the consume side, **for consumers whose write path is idempotency-safe** (loyalty/staff via a DB unique constraint, notification via `shared.inbox`'s atomic `tryClaim`/`unclaim`). One known exception: notification's multi-recipient dispatch (`dispatchTemplatesToMany`) can still resend to already-successful recipients after a partial batch failure — see `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` AUD-004 item 3, still open. Both `shared.outbox`/`shared.inbox` are **shared transport infrastructure, not a bounded context** — the same category as Pub/Sub itself, not a bounded context of its own alongside Booking/Loyalty/Notification/Customer/Staff/Platform/Billing. See `docs/DATABASE_SCHEMA.md`'s `Schema: shared` section and `docs/DOMAIN_EVENTS.md` for the full design.
 
 ---
 

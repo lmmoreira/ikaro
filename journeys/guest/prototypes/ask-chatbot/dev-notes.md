@@ -3,7 +3,7 @@
 ## Overview
 
 Built end to end by M19-S11 (2026-08-17) — the widget, its client fetchers, the fake/noop LLM
-adapter, and page.tsx registration all ship in that story; see the File map below for exact
+adapter, and hotsite-module registration (`page.tsx` then, now `HotsiteModuleView.tsx`) all ship in that story; see the File map below for exact
 status per file. Promoted into canonical docs from the chatbot discovery process
 (`docs/USE_CASES.md` UC-033/UC-034, `docs/BOUNDED_CONTEXTS.md`, `docs/DATABASE_SCHEMA.md`,
 `docs/API_CONTRACTS.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § CHATBOT,
@@ -38,7 +38,8 @@ context each row's Action column records.
 **Resolved at M19-S11 story-discovery (2026-08-17):** `sessionId` **and** the visible `messages` transcript
 both persist to `sessionStorage`, so a reload restores the visible conversation client-side — closes the
 "reload/F5 behavior" open question below in favor of client-side caching (no new backend read endpoint).
-`CHATBOT` renders with no divider before/after it in `page.tsx`'s render loop, matching the existing
+`CHATBOT` renders with no divider before/after it in the hotsite render loop (originally `page.tsx`; since moved to
+`apps/web/shells/hotsite/components/HotsiteModuleView.tsx`, `case 'CHATBOT'`), matching the existing
 `FOOTER` special-case (the `bubble` variant is `position: fixed`, outside document flow). The
 one-file-no-split decision from this same discovery session was superseded the same day by TD37-S05: once
 that story's `max-lines`/`max-lines-per-function` ESLint rules landed, `ChatbotWidget.tsx` (459 lines)

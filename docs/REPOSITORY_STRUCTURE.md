@@ -25,7 +25,7 @@
 │   ├── infra-scripts/    # shared infra/tooling scripts
 │   ├── nestjs-http/      # shared NestJS HTTP module helpers (backend + bff)
 │   ├── validation/       # shared validation primitives (e.g. phone/email format checks)
-│   └── architecture-check/ # full-codebase static architecture validation (contextDependencyMatrix, VO registry, max-lines exceptions)
+│   └── architecture-check/ # full-codebase static architecture validation (detectors + `architecture-policy.json`: contextDependencyMatrix, VO registry, harness registrations, max-lines exceptions); the policy's `contextDependencyMatrix.permittedEdges` is also what `scripts/dependency-cruiser.config.cjs` (dep-cruise) enforces
 ├── infra/
 │   └── terraform/        # GCP resources (Cloud Run, Cloud SQL, Pub/Sub, Secret Manager) — modules/, envs/{staging,prod}/, foundation/; see infra/terraform/README.md
 ├── .github/workflows/    # CI/CD pipeline YAML files
@@ -181,8 +181,9 @@ apps/web/
 │   ├── components/
 │   │   └── ui/
 │   ├── lib/                 # illustrative: `ls apps/web/shared/lib` is authoritative
-│   │   ├── address/ api/ auth/ eslint/ formatting/ health/
-│   │   └── i18n/ preferences/ runtime-env/ upload/
+│   │   ├── address/ api/ auth/ billing/ design-tokens/ eslint/
+│   │   ├── feedback/ formatting/ health/ i18n/ preferences/
+│   │   └── runtime-env/ upload/
 │   └── utils/
 ├── providers/
 ├── i18n/
@@ -220,7 +221,7 @@ apps/web/
 
 ## Guard placement
 
-- **`src/shared/guards/`** - guards used across multiple contexts: the role guards that enforce the `X-Actor-Role` header contract (`CustomerRoleGuard`, `ManagerRoleGuard`, `StaffOrManagerRoleGuard`, `AnyAuthenticatedRoleGuard`) the service-to-service guards (`InternalApiGuard`, `PubSubPushGuard`) and `PlatformAdminGuard` (`platform-admin.guard.ts`, moved here from the Platform context by M25-S15a because Billing's operator routes also use it). Every guard has its own `.spec.ts`.
+- **`src/shared/guards/`** - guards used across multiple contexts: the role guards that enforce the `X-Actor-Role` header contract (`CustomerRoleGuard`, `ManagerRoleGuard`, `StaffOrManagerRoleGuard`, `AnyAuthenticatedRoleGuard`), the service-to-service guards (`InternalApiGuard`, `PubSubPushGuard`), the global `TenantAccessGuard` (`tenant-access.guard.ts`: entitlement and suspension, see `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement) and `PlatformAdminGuard` (`platform-admin.guard.ts`, moved here from the Platform context by M25-S15a because Billing's operator routes also use it). Every guard has its own `.spec.ts`.
 - **`src/contexts/<context>/infrastructure/guards/`** - guards with domain-specific logic tied to one context (none exists today since `PlatformAdminGuard` moved to `src/shared/guards/`; a guard that injects a repository of one context, for example, would stay local). These stay local.
 - Never import a guard from another context's `infrastructure/guards/` path - that is a context-isolation violation.
 
@@ -231,7 +232,11 @@ apps/web/
 ```text
 apps/backend/src/test/
 ├── infrastructure/   # InMemory doubles: InMemoryEventBus, InMemoryTransactionManager,
-│                     # InMemoryXxxRepository, InMemoryXxxPort, InMemoryStorageService
+│                     # InMemoryXxxRepository, InMemoryXxxPort, InMemoryStorageService;
+│                     # also the billing-*-harness.ts files (issue, plan, reconcile, reminders,
+│                     # self-heal, sweep) that wire a real use-case graph over the in-memory doubles
+├── contracts/        # billing-provider.contract.ts (the provider-port contract suite) and
+│                     # fake-billing-provider.harness.ts
 ├── utils/            # create{Booking,Customer,Loyalty,Notification,Platform,Billing}IntegrationApp(), createSuspendedExperienceApp(),
 │                     # waitFor() (wait-for.ts), date-helpers.ts, address-helpers.ts,
 │                     # actor-headers.ts, fake-config.ts, test-config-module.ts,
@@ -245,7 +250,7 @@ apps/backend/src/test/
 └── repositories/     # test-only repository helpers
 ```
 
-Also at the root of `apps/backend/src/test/`: `test-datasource.ts`, `integration-global-setup.ts`, `integration-global-teardown.ts` and `integration-run-guard.ts`.
+Also at the root of `apps/backend/src/test/`: `test-datasource.ts`, `integration-global-setup.ts`, `integration-global-teardown.ts`, `integration-run-guard.ts` and `integration-gcs-setup.ts` (runs before every spec of the `integration-gcs` Jest project and fails fast when the real-storage run flag is missing).
 
 `apps/bff/src/test/` holds the BFF equivalents: `backend-http.mock.ts`, `component-test.helpers.ts`, `execution-context.factory.ts` and `builders/` (`current-user-payload`, `hotsite-service`, `billing-identity`, `billing-plan`, `billing-summary`).
 

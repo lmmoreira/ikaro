@@ -17,7 +17,7 @@
 | S01 | In-memory stub | `src/test/infrastructure/in-memory-storage.service.ts` | Default override in both booking + notification integration app helpers |
 | S01 | Booking integration app | `src/test/utils/booking-integration-app.ts` | Default-overrides `STORAGE_SERVICE`; accepts `overrideProviders` |
 | S01 | Notification integration app | `src/test/utils/notification-integration-app.ts` | Also default-overrides `STORAGE_SERVICE` (BookingModule pulled via extraModules) |
-| S01 | Guest token utils | `apps/bff/src/features/booking/guest-token.util.ts` | Exports `tryDecodeRawJwt` + `verifyGuestToken`; `tryVerifyGuestToken` was removed |
+| S01 | Guest token utils | `apps/bff/src/features/booking/guest-token.util.ts` | Exports `GuestTokenPayloadSchema`, `verifyGuestToken`, `verifyGuestTokenOrThrow` (`tryVerifyGuestToken` was removed; originally also exported `tryDecodeRawJwt`, which now lives in `apps/bff/src/shared/auth/decode-user-jwt.ts`) |
 | S02 | Dev login flow | `apps/bff/src/features/auth/auth-dev-login.flow.ts` (route declared in `auth.controller.ts`; originally a standalone `dev-login.controller.ts`) | `POST /auth/dev-login`; `@Public()` |
 | S02 | Dev login HTTP file | `apps/bff/http/auth/dev-login.http` | Self-contained; captures `@managerToken`/`@customerToken` |
 | S03 | Internal API guard | `src/shared/guards/internal-api.guard.ts` | SHA-256 + `timingSafeEqual`; registered via `APP_GUARD` in `AppModule` |

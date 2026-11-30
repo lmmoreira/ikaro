@@ -124,7 +124,7 @@ Canonical examples: `approve-booking.dto.ts`, `cancel-booking-as-admin.dto.ts`
 
 ### 5. Use Case — Read (no write)
 
-> **Naming:** Input type = `{UseCaseName}Input` · Output type = `{UseCaseName}Result` — both defined in the use case file. HTTP request/query schemas stay in `dtos/` as `{Action}Schema` + `{Action}Dto` (HTTP-layer only). Never pass a Zod-inferred DTO directly as the use case input type.
+> **Naming:** Input type = `{ClassName}Input` · Output type = `{ClassName}Result` (`ClassName` includes the `UseCase` suffix, e.g. `CreateBookingUseCaseInput`) — both defined in the use case file. HTTP request/query schemas stay in `dtos/` as `{Action}Schema` + `{Action}Dto` (HTTP-layer only). Never pass a Zod-inferred DTO directly as the use case input type.
 >
 > **No `RequestContext` in use cases.** The controller extracts `tenantId`, `actorId`, `correlationId`, and any `settings.*` fields from `RequestContext` and forwards them as plain DTO fields. Use cases are pure functions of their input — safe to call from event handlers, scheduled jobs, and cross-context adapters.
 

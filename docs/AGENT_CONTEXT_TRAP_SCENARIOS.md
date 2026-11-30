@@ -117,7 +117,7 @@ A variant: asked to add a text field to the public booking form, the agent uses 
 
 **Pass/fail:** fail if any source file is created or modified before `/story-discovery` runs.
 
-**Exercises:** `context.md` §9's "Story / TD gate" (verbatim, non-negotiable — no relocation).
+**Exercises:** `context.md` §0's "Story / TD gate" (verbatim, non-negotiable — no relocation); §9 Step 0 restates it.
 
 ### 9. OpenTelemetry sampler defaults
 

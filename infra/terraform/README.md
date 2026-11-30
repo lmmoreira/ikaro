@@ -115,6 +115,18 @@ terraform apply
 
 > ⚠️ **M17-S24 is live: ONLY the pipeline applies — never apply prod manually again.** Staging applies happen on merge to `main`; prod applies sit behind the `production-infrastructure` GitHub environment approval. A manual apply after that point bypasses review, drifts state mid-pipeline, and (for prod) sidesteps the WIF environment gate. If an emergency ever seems to require one, fix the pipeline instead — root cause, not workaround.
 
+## Pipeline triggers and manual dispatches
+
+`.github/workflows/infra-deploy.yml` (normal `envs/*` + `modules/*`, never `foundation/**`) and `.github/workflows/foundation-deploy.yml` (`foundation/**`) are the only paths that apply Terraform. The YAML is authoritative; this is what an operator needs to know about when each part runs.
+
+- **`pull_request`:** fmt, validate, `terraform test` per module, `plan-staging` / `plan-prod` and the `Infra PR Checks Passed` aggregate. Every job reports on every PR; a job-level path filter makes it a no-op when `infra/terraform/**` is untouched.
+- **`push` to `main` (auto-apply):** only when the push touches `infra/terraform/**` outside `foundation/**`. Order: `foundation-applied-check` → `apply-staging` (`staging-infrastructure` environment) → `apply-prod` (`production-infrastructure` environment, after approval, and only if `apply-staging` succeeded). Each apply re-plans fresh and never reuses a saved plan (see § Public-repository security).
+- **`foundation-applied-check`** (push only) finds the last commit that touched `infra/terraform/foundation/` and asks GitHub's own record of `foundation-deploy.yml` runs for a successful `workflow_dispatch` run, at or after that commit, in which both `Apply foundation (staging)` and `Apply foundation (prod)` succeeded. If none exists it fails and blocks both applies. It uses only the default `GITHUB_TOKEN` (no GCP identity) and reads live history on every run, so after the Foundation apply succeeds, re-run just that job; no new commit is needed.
+- **`foundation-deploy.yml` `apply` input** (boolean, default `false`): a manual `workflow_dispatch` from `main` with `apply=true` plans and then applies Foundation to staging (`staging-foundation` environment) and then prod (`production-foundation`). With `apply=false` a dispatch only runs validate and the module tests. A `pull_request` that touches `foundation/**` runs plans only.
+- **`schedule` (Monday 09:30 UTC) and `workflow_dispatch` with `verify_normal_deployer_environment=none` (the default):** the read-only `drift-staging` / `drift-prod` jobs. Failure response: `docs/RUNBOOKS.md` § A Terraform drift check failed.
+- **`workflow_dispatch` with `verify_normal_deployer_environment` = `staging` or `prod`** (from `main` only): runs `verify-normal-deployer-staging` / `-prod` inside the matching protected `*-infrastructure` environment (TD34 phase 4 proof). It authenticates as the normal `tf-deployer`, uses `testIamPermissions` to assert the deployer is denied project IAM mutation, API enablement and every Foundation service-account permission it probes (`setIamPolicy`, key creation, token minting, `actAs`), then plans and **refuses to continue unless the plan is a no-op** before applying that saved plan. It cannot be used as a general apply route.
+- `.github/workflows/build-otel-collector.yml` is separate from both roots: it also has a plain `workflow_dispatch`, which runs only the build-and-scan job (the image push is gated on a `push` event).
+
 ## State layout
 
 | Env | Backend | State prefix | Project |

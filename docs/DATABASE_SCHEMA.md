@@ -250,6 +250,8 @@ Owned by: **Customer Context** (`src/contexts/customer/`)
 | created_at | TIMESTAMP WITH TIME ZONE | DEFAULT now() |
 | updated_at | TIMESTAMP WITH TIME ZONE | DEFAULT now() |
 | **UNIQUE** | (tenant_id, google_oauth_id) — `UQ_customer_customers_tenant_oauth` | One row per Google account per tenant; also serves the OAuth lookup |
+| **INDEX** | (tenant_id) — `IDX_customer_customers_tenant_id` | Tenant base filter |
+| **INDEX** | (tenant_id, google_oauth_id) — `IDX_customer_customers_tenant_oauth` | Plain index on the same columns as the unique above (created by the first migration, before the unique existed) |
 
 > No UNIQUE on `google_oauth_id` alone — same person can be a customer in multiple tenants as separate rows.
 
@@ -275,6 +277,9 @@ Owned by: **Staff Context** (`src/contexts/staff/`)
 | updated_at | TIMESTAMP WITH TIME ZONE | DEFAULT now() |
 | **UNIQUE** | (tenant_id, google_oauth_id) WHERE google_oauth_id IS NOT NULL — `UQ_staff_tenant_google_oauth_id` | Partial, because a pending invite has no `google_oauth_id` yet. Per-tenant unique — this is what *allows* the same person to have separate active rows at multiple tenants, not what prevents it (staff are multi-tenant, same shape as customers) |
 | **UNIQUE** | (tenant_id, email) | Required for invite flow (UC-025, UC-028) |
+| **INDEX** | (tenant_id) — `IDX_staff_staff_tenant_id` | Tenant base filter |
+| **INDEX** | (tenant_id, email) — `IDX_staff_staff_tenant_email` | Plain index beside the `UQ_staff_tenant_email` unique (created by the first migration) |
+| **INDEX** | (tenant_id, google_oauth_id) — `IDX_staff_staff_tenant_oauth` | Plain (non-partial) OAuth lookup beside the partial unique above |
 
 ---
 
@@ -296,7 +301,9 @@ Owned by: **Booking Context** (`src/contexts/booking/`)
 | is_active | BOOLEAN | NOT NULL DEFAULT true |
 | created_at | TIMESTAMP WITH TIME ZONE | DEFAULT now() |
 | updated_at | TIMESTAMP WITH TIME ZONE | DEFAULT now() |
-| **INDEX** | (tenant_id, is_active) | Fast active service list |
+| **INDEX** | (tenant_id) — `IDX_booking_services_tenant_id` | Tenant base filter |
+| **INDEX** | (tenant_id, is_active) — `IDX_booking_services_tenant_active` | Fast active service list |
+| **UNIQUE** | (tenant_id, id) — `UQ_booking_services_tenant_id` | Composite FK target for `booking_lines` and the other intra-context references (migration `1748000000014`) |
 
 ### `booking.bookings`
 A booking is the parent of one or more `booking_lines`. All service-level details live on the lines.
@@ -627,6 +634,7 @@ A versioned, service-owned definition of booking questions, consent text/version
 | quantity_position | INT | NULLABLE — set only for a fungible `requiredQuantity > 1` requirement, disambiguating which unit this row fills |
 | resource_name_at_assignment | VARCHAR(255) | NOT NULL — immutable display snapshot, same discipline as `booking_lines.service_name_at_booking` |
 | assigned_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
+| **UNIQUE** | (tenant_id, id) — `UQ_booking_booking_line_resource_assignments_tenant_id` | Composite FK target for `resource_occupancy` |
 | **UNIQUE** | (tenant_id, booking_line_id, resource_id, COALESCE(leg_index, -1), COALESCE(quantity_position, -1)) | Null-safe uniqueness — Postgres treats `NULL ≠ NULL` |
 | **INDEX** | (tenant_id, resource_id) | Resource utilization / professional-history BI queries |
 
@@ -655,6 +663,7 @@ A versioned, service-owned definition of booking questions, consent text/version
 | **CHECK** | `(lock_state = 'HOLD' AND hold_expires_at IS NOT NULL) OR (lock_state IN ('COMMITTED','REQUESTED') AND hold_expires_at IS NULL)` | Prevents a permanent hold or an expiring committed/requested allocation |
 | **CHECK** | `ends_at > starts_at` | |
 | **CHECK** | `CHK_booking_resource_occupancy_gap`: `(gap_source IS NULL AND gap_minutes IS NULL) OR (gap_source IS NOT NULL AND gap_minutes IS NOT NULL AND gap_source IN ('SERVICE_BUFFER','RESOURCE_TURNOVER') AND gap_minutes > 0)` | M18-S10, migration `1748500000025-AddGapToResourceOccupancy` — added `NOT VALID` then `VALIDATE`d separately (no `ACCESS EXCLUSIVE`); the explicit `IS NOT NULL`s matter because a CHECK passes on NULL |
+| **UNIQUE** | (tenant_id, id) — `UQ_booking_resource_occupancy_tenant_id` | Composite-FK discipline (migration `1748500000012`) |
 | **EXCLUDE USING gist** | (tenant_id WITH =, resource_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (lock_state IN ('HOLD','COMMITTED')) | The exclusivity guarantee itself — the one shared constraint every family's write path inserts into. `REQUESTED` rows are deliberately outside this WHERE clause — they exist for M22-S05's day-grid dependency, not for exclusivity (the day-grid's own query includes `REQUESTED` alongside `HOLD`/`COMMITTED`, unlike `findOccupancyByTenantAndResource`, which excludes it) |
 | **INDEX** | (tenant_id, resource_id, starts_at) | |
 | **INDEX** | (tenant_id, hold_expires_at) WHERE lock_state = 'HOLD' | TD51, migration `1748500000037-AddResourceOccupancyHoldExpiryIndex` (plain `CREATE INDEX`: nothing was in production) — serves `ExpireBookingHoldsJob`'s per-tenant sweep; partial because only a `HOLD` row has a deadline. Tenant-led, so no standalone variant is needed |
@@ -806,6 +815,7 @@ Append-only, source-exclusive across the two booking families (appointment resch
 | actor_id | UUID | NULLABLE |
 | occurred_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 | **CHECK** | `(booking_id IS NOT NULL AND class_session_booking_id IS NULL) OR (booking_id IS NULL AND class_session_booking_id IS NOT NULL)` | Source-exclusive |
+| **INDEX** | (tenant_id) — `IDX_booking_bkg_quote_revisions_tenant` | Tenant base filter |
 | **UNIQUE** | (tenant_id, booking_id, revision_no) WHERE booking_id IS NOT NULL | Partial revision sequence per source |
 | **UNIQUE** | (tenant_id, class_session_booking_id, revision_no) WHERE class_session_booking_id IS NOT NULL | **Not created yet** — migration `1748500000016` creates `class_session_booking_id` as a plain UUID with no FK and no unique; M24 adds both with `class_session_bookings` |
 
@@ -1084,14 +1094,14 @@ One immutable row per `BookingLine` completed for an authenticated customer. App
 | customer_id | UUID | NOT NULL — no FK (cross-context ref to `customer.customers`) |
 | booking_id | UUID | NOT NULL today (planned, M24 Cluster 4, not built: widened to NULLABLE — see below) — no FK (cross-context ref to `booking.bookings`) |
 | booking_line_id | UUID | NOT NULL today (planned, M24 Cluster 4, not built: widened to NULLABLE) — no FK (cross-context ref to `booking.booking_lines`) |
-| class_session_booking_id | UUID | NULLABLE, added by M24 Cluster 4 — no FK (cross-context ref to `booking.class_session_bookings`) |
+| class_session_booking_id | UUID | NULLABLE; planned (M24 Cluster 4, not built: the column does not exist yet) — no FK (cross-context ref to `booking.class_session_bookings`) |
 | service_id | UUID | NOT NULL — no FK (cross-context ref to `booking.services`; denormalised for per-service queries) |
 | points | INT | NOT NULL, CHECK > 0 — = `booking_lines.points_value_at_booking` (appointment) or `class_session_bookings.points_value_at_booking` (class), at completion |
 | earned_at | TIMESTAMP WITH TIME ZONE | NOT NULL, DEFAULT now() |
 | expires_at | TIMESTAMP WITH TIME ZONE | NOT NULL — `earned_at + tenants.settings.loyalty.expiryDays` |
 | **UNIQUE** | (tenant_id, booking_line_id) | Idempotency — replaying `BookingCompleted` is a no-op. Postgres permits multiple NULLs under a plain UNIQUE, so this keeps enforcing uniqueness only among non-null values once the column is nullable. |
-| **UNIQUE** | (tenant_id, class_session_booking_id) WHERE class_session_booking_id IS NOT NULL | Added M24 Cluster 4 — idempotency for `ClassSessionBookingCompleted` |
-| **CHECK** | `CHK_loyalty_entries_source_exclusive`: `(booking_id IS NOT NULL AND booking_line_id IS NOT NULL AND class_session_booking_id IS NULL) OR (booking_id IS NULL AND booking_line_id IS NULL AND class_session_booking_id IS NOT NULL)` | Added M24 Cluster 4 — source-exclusive across the two booking families |
+| **UNIQUE** | (tenant_id, class_session_booking_id) WHERE class_session_booking_id IS NOT NULL | Planned (M24 Cluster 4, not built) — idempotency for `ClassSessionBookingCompleted` |
+| **CHECK** | `CHK_loyalty_entries_source_exclusive`: `(booking_id IS NOT NULL AND booking_line_id IS NOT NULL AND class_session_booking_id IS NULL) OR (booking_id IS NULL AND booking_line_id IS NULL AND class_session_booking_id IS NOT NULL)` | Planned (M24 Cluster 4, not built) — source-exclusive across the two booking families |
 | **INDEX** | (tenant_id) — `IDX_loyalty_entries_tenant_id` | Tenant base filter |
 | **INDEX** | (tenant_id, customer_id) — `IDX_loyalty_entries_tenant_customer` | A customer's entries |
 | **INDEX** | (tenant_id, customer_id, expires_at) — `IDX_loyalty_entries_tenant_customer_expires` | Active balance query |
@@ -1453,7 +1463,7 @@ Created **before** the tenant exists, by every provisioning path (self-signup th
 | created_at | TIMESTAMP WITH TIME ZONE | NOT NULL DEFAULT now() |
 | **INDEX** (standalone) | (google_sub) | the signup eligibility check runs before any tenant context exists |
 
-The trial rule is checked under `pg_advisory_xact_lock(hashtextextended('signup:'||google_sub, 0))` (`docs/LOCK_CATALOG.md`). It refuses a second trial (`trialAvailable: false`, and **no row is inserted**) when the Google `sub`'s history is not entirely paid (an unpaid earlier tenant, a `COMPLETED` row whose subscription does not exist yet, or an in-flight `RESERVED` row) **or** the normalised tax id already belongs to a `billing_accounts` row whose subscription never paid (`IDX_billing_billing_accounts_tax_id`) or to an in-flight `RESERVED` registration (a tiny, short-lived table: no extra index). The lock is on the Google `sub` only, so the tax-id half of the rule is **best-effort under concurrency** (two simultaneous signups from different Google accounts with one tax id can both pass; see B-A1 in the lock catalog). A `RESERVED` row is released (deleted) by the signup flow itself after a **definitive** refusal of provisioning (an HTTP 4xx), never after a timeout, a network error or a 5xx, because the tenant may have committed and `COMPLETED` is set later by the `TenantProvisioned` handler (`POST /internal/billing/registrations/{id}/release`, idempotent, one conditional `DELETE` that never matches a `COMPLETED` row); the one-hour sweep is the backstop. The row is deleted by the purge's `BILLING` step and, immediately, by the self-service discard of a never-paid tenant (which frees the trial eligibility). **Retention:** a `COMPLETED` row keeps only the minimum needed for the trial-eligibility rule (`google_sub`, `terms_version` / `terms_accepted_at`, `tenant_id`; the tax id is already cleared) until the tenant is purged, then it is deleted; there is no separate TTL while the tenant lives because the eligibility rule needs it. Only a `RESERVED` row has a TTL (released after one hour). Retention summary: `docs/DATA_RETENTION_AND_PRIVACY.md` § Planned: Billing data retention (Billing release).
+The trial rule is checked under `pg_advisory_xact_lock(hashtextextended('signup:'||google_sub, 0))` (`docs/LOCK_CATALOG.md`). It refuses a second trial (`trialAvailable: false`, and **no row is inserted**) when the Google `sub`'s history is not entirely paid (an unpaid earlier tenant, a `COMPLETED` row whose subscription does not exist yet, or an in-flight `RESERVED` row) **or** the normalised tax id already belongs to a `billing_accounts` row whose subscription never paid (`IDX_billing_billing_accounts_tax_id`) or to an in-flight `RESERVED` registration (a tiny, short-lived table: no extra index). The lock is on the Google `sub` only, so the tax-id half of the rule is **best-effort under concurrency** (two simultaneous signups from different Google accounts with one tax id can both pass; see B-A1 in the lock catalog). A `RESERVED` row is released (deleted) by the signup flow itself after a **definitive** refusal of provisioning (an HTTP 4xx), never after a timeout, a network error or a 5xx, because the tenant may have committed and `COMPLETED` is set later by the `TenantProvisioned` handler (`POST /internal/billing/registrations/{id}/release`, idempotent, one conditional `DELETE` that never matches a `COMPLETED` row); the one-hour sweep is the backstop. The row is deleted by the purge's `BILLING` step and, immediately, by the self-service discard of a never-paid tenant (which frees the trial eligibility). **Retention:** a `COMPLETED` row keeps only the minimum needed for the trial-eligibility rule (`google_sub`, `terms_version` / `terms_accepted_at`, `tenant_id`; the tax id is already cleared) until the tenant is purged, then it is deleted; there is no separate TTL while the tenant lives because the eligibility rule needs it. Only a `RESERVED` row has a TTL (released after one hour). Retention summary: `docs/DATA_RETENTION_AND_PRIVACY.md` § Billing data retention (Billing release; partly built).
 
 ### `billing.tenant_purge_jobs` / `billing.tenant_purge_steps` — erasure coordinator *(slice G)*
 `tenant_purge_jobs`: `id`, `tenant_id`, `reason` (`SUSPENSION_AGE` \| `SELF_SERVICE_DISCARD` \| `OPERATOR_REQUEST`), `status` (`REQUESTED` \| `IN_PROGRESS` \| `FAILED` \| `COMPLETED`), `requested_at`, `completed_at`, `last_error`, audit timestamps; `UNIQUE(tenant_id) WHERE status <> 'COMPLETED'` permits one in-flight purge. `tenant_purge_steps`: one idempotent completion per required participant (`BOOKING`, `CUSTOMER`, `STAFF`, `LOYALTY`, `NOTIFICATION`, `PLATFORM`, `BILLING`, `STORAGE`, `PROVIDER`) with `completed_at` and diagnostic metadata. DDL-level minimum (M25-S03 creates both tables; the coordinator that writes them is a later slice):
@@ -1672,7 +1682,7 @@ Every event/command consumer — each domain-event handler (including the per-co
 
 ## Indexing Strategy
 
-Every index **MUST** start with `tenant_id` to ensure query plans use tenant isolation first, **except** a standalone index that exists specifically to support a system-triggered, cross-tenant retention-purge job's own unscoped scan (`chatbot_messages.IDX_platform_chatbot_messages_created_at`/`ChatbotRetentionPurgeJob`; `lead_form_submissions.IDX_platform_lead_form_submissions_expires_at`/`LeadFormRetentionPurgeJob`, M20-S04; `loyalty_entries.IDX_loyalty_entries_expires_at`/`ExpirePointsJob` and `NotifyExpiringPointsJob`, TD60-S01) — these jobs deliberately delete across every tenant in one pass (no tenant_id predicate, matching `ExpirePointsJob`'s own precedent), so a tenant_id-leading composite index can't be seeked for that query; the Billing cross-tenant jobs follow the same rule with standalone partial indexes (`billing.subscriptions` on `next_due_date` / `trial_ends_at` / `cancel_at` / `suspended_at`, `billing.charges` on open status and on provider creation status, `billing.provider_events` on `received_at`, `billing.signup_registrations` on `google_sub`) because no tenant id arrives with a Cloud Scheduler trigger; per-tenant queries on the same column continue to use their own composite index as normal (Codex review finding, PR #422 — documented here to avoid future confusion, not itself a new pattern):
+Every index **MUST** start with `tenant_id` to ensure query plans use tenant isolation first, **except** a standalone index that exists specifically to support a system-triggered, cross-tenant retention-purge job's own unscoped scan (`chatbot_messages.IDX_platform_chatbot_messages_created_at`/`ChatbotRetentionPurgeJob`; `lead_form_submissions.IDX_platform_lead_form_submissions_expires_at`/`LeadFormRetentionPurgeJob`, M20-S04; `loyalty_entries.IDX_loyalty_entries_expires_at`/`ExpirePointsJob` and `NotifyExpiringPointsJob`, TD60-S01; `chatbot_sessions.IDX_chatbot_sessions_started_at_last_message_at`/`ChatbotRetentionPurgeJob`'s orphaned-session delete; `resource_occupancy.IDX_booking_resource_occupancy_ends_at`/`ResourceOccupancyRetentionPurgeJob`, TD40-S02; `platform.tenants.IDX_platform_tenants_created_at`/Billing self-heal's tenant listing, M26-S08) — these jobs deliberately delete across every tenant in one pass (no tenant_id predicate, matching `ExpirePointsJob`'s own precedent), so a tenant_id-leading composite index can't be seeked for that query; the Billing cross-tenant jobs follow the same rule with standalone partial indexes (`billing.subscriptions` on `next_due_date` / `trial_ends_at` / `cancel_at` / `suspended_at`, `billing.charges` on open status and on provider creation status, `billing.provider_events` on `received_at`, `billing.signup_registrations` on `google_sub`) because no tenant id arrives with a Cloud Scheduler trigger; per-tenant queries on the same column continue to use their own composite index as normal (Codex review finding, PR #422 — documented here to avoid future confusion, not itself a new pattern):
 
 Representative indexes, under the names the migrations create (the authoritative list is each table's `INDEX` rows above and its migration):
 

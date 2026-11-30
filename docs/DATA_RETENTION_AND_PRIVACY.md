@@ -50,6 +50,15 @@ The multi-vertical scheduling work added tables that hold personal data. This ta
 | `bookings.created_by_staff_id` / guest contact fields on staff-created bookings (UC-108) | The staff member who created a booking for a guest, plus the guest's name, phone and email | Follows the booking row — no rule |
 | `shared.outbox` / `shared.inbox` | Event envelopes (may carry contact details, e.g. `BookingNoShow`) | Swept after `OUTBOX_RETENTION_DAYS` / `INBOX_RETENTION_DAYS` (default 14) |
 
+Other tables that hold personal data, and what the code enforces today:
+
+| Data (table) | What it holds | Retention enforced in code today |
+|---|---|---|
+| `chatbot_messages`, `chatbot_sessions` | Visitor chat messages; the session carries `client_ip` (also the per-IP rate-limit key) | Messages older than **180 days** are deleted, then sessions started before that cutoff that no longer have messages (`CHATBOT_RETENTION_DAYS`, a code constant and not a `tenants.settings` key, `chatbot-retention-purge.job.ts`) |
+| `lead_form_submissions` | Submitter name, email, phone, answers and `ip_address` (abuse trail and rate-limit key) | Deleted once `expires_at` passes (`LeadFormRetentionPurgeJob`) |
+| `notification_logs` | `recipient_email` of every notification sent | No rule |
+| `customers`, `staff` | Name, email, phone (customers), Google `sub` | No rule; no deletion or anonymisation path is built (the automated tenant erasure below is planned) |
+
 Chatbot, lead-form and loyalty retention are enforced by their own jobs (`ChatbotRetentionPurgeJob`, `LeadFormRetentionPurgeJob`, the loyalty expiry cron) and are described with those features; they are not repeated here. The lead-form retention window is the per-tenant setting `leadForm.retentionMonths` (default 6, bounds 1–24 — see `docs/TENANTS_SETTINGS_SCHEMA.md`).
 
 ---
@@ -63,7 +72,7 @@ The following are explicitly deferred to M17-S51:
 
 ---
 
-## Planned: Billing data retention (Billing release)
+## Billing data retention (Billing release; partly built)
 
 > **Data stored today; retention partly built.** Built (M25): `billing.billing_accounts`, `billing.signup_registrations` and `billing.operator_audit` exist with entities and repositories (`apps/backend/src/contexts/billing/infrastructure/entities`), so those rows are stored today. Built (M26): the one-hour `RESERVED` registration release, run by the hourly self-heal job (M26-S08), and the `billing.provider_events` purge, the daily `cron-billing-provider-events-purge` job (M26-S10: batches of 1,000 rows, at most 20 batches a run, then the next run continues). The purge runs in staging; in production the job is created paused until launch readiness (M26-S39), so the 30-day rule is enforced there only once it is enabled. Not built: any retention or erasure for `billing.charges` and its lines (the fiscal years are still open) and the purge's `BILLING` step (M27). Tables: `docs/DATABASE_SCHEMA.md` § Schema: `billing`.
 
