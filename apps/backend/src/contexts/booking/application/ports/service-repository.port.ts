@@ -17,6 +17,15 @@ export interface IServiceRepository {
   // schema read, which sits beside GET /services/:id on the edit-page load).
   existsById(id: string, tenantId: string): Promise<boolean>;
   findByIds(ids: string[], tenantId: string): Promise<Service[]>;
+  // Each given service's cancellationWindowHoursOverride in one narrow read (the id and that one
+  // column): no aggregate hydration, no tenant-settings read, no child-table reads. For the
+  // customer-cancel check and the cancellableUntil of the booking list and detail (UC-007), which
+  // need only this number. A service that does not exist for the tenant is absent from the map;
+  // a null value means "inherits the tenant window". Never cached.
+  findCancellationWindowOverrides(
+    ids: string[],
+    tenantId: string,
+  ): Promise<Map<string, number | null>>;
   // TD56-S03 — the service whose generated public slug is `slug` within the tenant (any status,
   // published or not): the slug-clash check at first publish and the public by-slug read both use it
   // and apply their own published/active rules. Never cached — a single indexed lookup.

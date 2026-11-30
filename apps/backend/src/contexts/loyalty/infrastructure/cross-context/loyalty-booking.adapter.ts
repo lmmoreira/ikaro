@@ -19,12 +19,13 @@ export class LoyaltyBookingAdapter implements ILoyaltyBookingPort {
 
   async findBookingServices(tenantId: string, bookingId: string): Promise<ServiceSummary[]> {
     try {
-      // cancellationWindowHours only affects the response's cancellableUntil field, which this
-      // adapter never reads (it maps line service names only) — 0 is a safe unused placeholder.
+      // The tenant cancellation window only feeds the response's cancellableUntil field, which this
+      // adapter never reads (it maps line service names only) — 0 is a safe unused placeholder. For
+      // an APPROVED booking the use case still reads the booking's services once to resolve it.
       const booking = await this.getBookingById.execute({
         bookingId,
         tenantId,
-        cancellationWindowHours: 0,
+        tenantCancellationWindowHours: 0,
       });
       return booking.lines.map((line) => ({
         serviceId: line.serviceId,

@@ -106,6 +106,14 @@ export class AutoDegenerateServiceRepository implements IServiceRepository {
     return this.inner.lockBookingModels(ids, tenantId);
   }
 
+  async findCancellationWindowOverrides(
+    ids: string[],
+    tenantId: string,
+  ): Promise<Map<string, number | null>> {
+    await this.findByIds(ids, tenantId);
+    return this.inner.findCancellationWindowOverrides(ids, tenantId);
+  }
+
   async findAllByTenant(tenantId: string, filters?: ServiceFilters): Promise<Service[]> {
     return this.inner.findAllByTenant(tenantId, filters);
   }

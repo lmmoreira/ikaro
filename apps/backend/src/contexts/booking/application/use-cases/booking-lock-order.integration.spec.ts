@@ -152,7 +152,7 @@ describe('booking lock order (integration)', () => {
               tenantId: world.tenantId,
               customerId,
               correlationId: uuidv7(),
-              cancellationWindowHours: 48,
+              tenantCancellationWindowHours: 48,
             }),
           verify: async () => {
             expect(await entryStatus(ds, world.tenantId, entryIds[0])).toBe('DISMISSED');

@@ -76,6 +76,7 @@ describe('BookingCompletionController', () => {
           new InMemoryTransactionManager(),
           new InMemoryFutureCommitmentExceptionRepository(),
           new InMemoryTenantLock(),
+          fixtures.serviceRepo,
         ),
         new CancelBookingAsAdminUseCase(
           bookingRepo,

@@ -80,7 +80,7 @@ export class BookingController {
         ...query,
         tenantId,
         customerId: actorType === 'CUSTOMER' ? actorId : undefined,
-        cancellationWindowHours: settings.booking.cancellationWindowHours,
+        tenantCancellationWindowHours: settings.booking.cancellationWindowHours,
         timezone: settings.businessHours.timezone,
       })
       .catch(mapBookingError);
@@ -97,7 +97,7 @@ export class BookingController {
       .execute({
         bookingId: id,
         tenantId,
-        cancellationWindowHours: settings.booking.cancellationWindowHours,
+        tenantCancellationWindowHours: settings.booking.cancellationWindowHours,
         requestingCustomerId: actorType === 'CUSTOMER' ? actorId : undefined,
         tenantBookingWindow: this.tenantBookingWindow(),
         includeStatusHistory: actorType === 'STAFF',

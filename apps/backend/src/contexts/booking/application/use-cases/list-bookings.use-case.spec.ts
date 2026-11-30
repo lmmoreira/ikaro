@@ -1,7 +1,10 @@
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryFutureCommitmentExceptionRepository } from '../../../../test/repositories/booking/in-memory-future-commitment-exception.repository';
+import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
+import { ServiceBuilder } from '../../../../test/builders/booking/service.builder';
 import {
   BookingBuilder,
+  BookingLineBuilder,
   FutureCommitmentExceptionBuilder,
 } from '../../../../test/builders/booking/index';
 import { BookingStatus } from '../../domain/booking.aggregate';
@@ -15,17 +18,103 @@ const CUSTOMER_ID = '20000000-0000-4000-8000-000000000120';
 const SAO_PAULO = 'America/Sao_Paulo';
 const AUCKLAND = 'Pacific/Auckland';
 
-const defaultDto = { limit: 25, offset: 0, cancellationWindowHours: 48, timezone: SAO_PAULO };
+const defaultDto = { limit: 25, offset: 0, tenantCancellationWindowHours: 48, timezone: SAO_PAULO };
 
 describe('ListBookingsUseCase', () => {
   let repo: InMemoryBookingRepository;
   let exceptionRepo: InMemoryFutureCommitmentExceptionRepository;
+  let serviceRepo: InMemoryServiceRepository;
   let useCase: ListBookingsUseCase;
 
   beforeEach(() => {
     repo = new InMemoryBookingRepository();
     exceptionRepo = new InMemoryFutureCommitmentExceptionRepository();
-    useCase = new ListBookingsUseCase(repo, exceptionRepo);
+    serviceRepo = new InMemoryServiceRepository();
+    useCase = new ListBookingsUseCase(repo, exceptionRepo, serviceRepo);
+  });
+
+  describe('cancellableUntil with a per-service override (TD66-S0)', () => {
+    const scheduledAt = new Date('2026-08-10T14:00:00.000Z');
+
+    async function seedApproved(override: number | null, tenantId = TENANT_A) {
+      const service = new ServiceBuilder()
+        .withTenantId(tenantId)
+        .withBookingPolicy({ cancellationWindowHoursOverride: override })
+        .build();
+      await serviceRepo.save(service);
+      const booking = new BookingBuilder()
+        .withTenantId(TENANT_A)
+        .withStatus(BookingStatus.APPROVED)
+        .withScheduledAt(scheduledAt)
+        .withLines([new BookingLineBuilder().withServiceId(service.id).build()])
+        .build();
+      await repo.save(booking);
+      return booking;
+    }
+
+    it("returns each APPROVED row's own effective window, from one service lookup", async () => {
+      const overridden = await seedApproved(2);
+      const inheriting = await seedApproved(null);
+      const findOverrides = jest.spyOn(serviceRepo, 'findCancellationWindowOverrides');
+
+      const result = await useCase.execute({ ...defaultDto, tenantId: TENANT_A });
+
+      expect(findOverrides).toHaveBeenCalledTimes(1);
+      expect(result.items.find((i) => i.id === overridden.id)?.cancellableUntil).toBe(
+        '2026-08-10T12:00:00.000Z',
+      );
+      expect(result.items.find((i) => i.id === inheriting.id)?.cancellableUntil).toBe(
+        '2026-08-08T14:00:00.000Z',
+      );
+    });
+
+    it('returns the same value for a customer-scoped and a staff-scoped list', async () => {
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT_A)
+        .withBookingPolicy({ cancellationWindowHoursOverride: 2 })
+        .build();
+      await serviceRepo.save(service);
+      const booking = new BookingBuilder()
+        .withTenantId(TENANT_A)
+        .withCustomerId(CUSTOMER_ID)
+        .withStatus(BookingStatus.APPROVED)
+        .withScheduledAt(scheduledAt)
+        .withLines([new BookingLineBuilder().withServiceId(service.id).build()])
+        .build();
+      await repo.save(booking);
+
+      const staffList = await useCase.execute({ ...defaultDto, tenantId: TENANT_A });
+      const customerList = await useCase.execute({
+        ...defaultDto,
+        tenantId: TENANT_A,
+        customerId: CUSTOMER_ID,
+      });
+
+      expect(staffList.items[0].cancellableUntil).toBe('2026-08-10T12:00:00.000Z');
+      expect(customerList.items[0].cancellableUntil).toBe(staffList.items[0].cancellableUntil);
+    });
+
+    it("does not apply another tenant's service override", async () => {
+      const booking = await seedApproved(720, TENANT_B);
+
+      const result = await useCase.execute({ ...defaultDto, tenantId: TENANT_A });
+
+      expect(result.items.find((i) => i.id === booking.id)?.cancellableUntil).toBe(
+        '2026-08-08T14:00:00.000Z',
+      );
+    });
+
+    it('makes no service lookup when no row is APPROVED, and returns null', async () => {
+      await repo.save(
+        new BookingBuilder().withTenantId(TENANT_A).withStatus(BookingStatus.PENDING).build(),
+      );
+      const findOverrides = jest.spyOn(serviceRepo, 'findCancellationWindowOverrides');
+
+      const result = await useCase.execute({ ...defaultDto, tenantId: TENANT_A });
+
+      expect(findOverrides).not.toHaveBeenCalled();
+      expect(result.items[0].cancellableUntil).toBeNull();
+    });
   });
 
   describe('hasOpenException (M23-S46)', () => {
@@ -241,7 +330,7 @@ describe('ListBookingsUseCase', () => {
 
       const result = await useCase.execute({
         ...defaultDto,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         tenantId: TENANT_A,
       });
 

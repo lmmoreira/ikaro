@@ -986,6 +986,102 @@ describe('BookingController (integration)', () => {
     });
   });
 
+  describe('per-service cancellation window override (TD66-S0)', () => {
+    let overrideCustomerId: string;
+    let longOverrideServiceId: string;
+    let zeroOverrideServiceId: string;
+
+    beforeAll(async () => {
+      const customer = new CustomerEntityBuilder()
+        .withTenantId(tenantAId)
+        .withGoogleOAuthId('google-sub-cancel-override')
+        .withEmail('cancel-override@booking.test')
+        .withName('Cancel Override Customer')
+        .withPhone('+5531944440000')
+        .build();
+      await ds.getRepository(CustomerEntity).save(customer);
+      overrideCustomerId = customer.id;
+
+      const longOverride = new ServiceEntityBuilder()
+        .withTenantId(tenantAId)
+        .withName('Serviço Cancelamento 720h')
+        .withPriceAmount('100.00')
+        .withDurationMinutes(30)
+        .withIsActive(true)
+        .withCancellationWindowHoursOverride(720)
+        .build();
+      const zeroOverride = new ServiceEntityBuilder()
+        .withTenantId(tenantAId)
+        .withName('Serviço Cancelamento 0h')
+        .withPriceAmount('100.00')
+        .withDurationMinutes(30)
+        .withIsActive(true)
+        .withCancellationWindowHoursOverride(0)
+        .build();
+      await ds.getRepository(ServiceEntity).save([longOverride, zeroOverride]);
+      longOverrideServiceId = longOverride.id;
+      zeroOverrideServiceId = zeroOverride.id;
+    });
+
+    async function createApproved(serviceIdToBook: string, at: string): Promise<string> {
+      const { body: created } = await request(app.getHttpServer())
+        .post('/bookings/authenticated')
+        .set(actorHeaders(tenantAId, overrideCustomerId, 'CUSTOMER'))
+        .send({ scheduledAt: at, serviceIds: [serviceIdToBook] })
+        .expect(201);
+      await request(app.getHttpServer())
+        .patch(`/bookings/${created.bookingId}/approve`)
+        .set(actorHeaders(tenantAId, STAFF_ID, 'MANAGER'))
+        .expect(200);
+      return created.bookingId as string;
+    }
+
+    it('refuses a cancellation outside the tenant 48h window but inside a longer service override', async () => {
+      const at = openSlotAt(12, 13); // > 48h away, well inside the 720h override
+      const bookingId = await createApproved(longOverrideServiceId, at);
+
+      const { body } = await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/cancel-customer`)
+        .set(actorHeaders(tenantAId, overrideCustomerId, 'CUSTOMER'))
+        .expect(422);
+
+      expect(body.status).toBe(422);
+    });
+
+    it('allows a cancellation inside the tenant 48h window when the service override is 0', async () => {
+      const bookingId = await createApproved(zeroOverrideServiceId, nextOpenInstant(4));
+
+      const { body } = await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/cancel-customer`)
+        .set(actorHeaders(tenantAId, overrideCustomerId, 'CUSTOMER'))
+        .expect(200);
+
+      expect(body.status).toBe('CANCELLED');
+    });
+
+    it('returns a cancellableUntil from the override on the detail and the list, matching the server check', async () => {
+      const at = openSlotAt(13, 13);
+      const bookingId = await createApproved(longOverrideServiceId, at);
+      const expected = new Date(at).getTime() - 720 * 60 * 60_000;
+
+      const { body: detail } = await request(app.getHttpServer())
+        .get(`/bookings/${bookingId}`)
+        .set(actorHeaders(tenantAId, overrideCustomerId, 'CUSTOMER'))
+        .expect(200);
+      const { body: list } = await request(app.getHttpServer())
+        .get('/bookings')
+        .query({ limit: 100 })
+        .set(actorHeaders(tenantAId, overrideCustomerId, 'CUSTOMER'))
+        .expect(200);
+
+      expect(new Date(detail.cancellableUntil).getTime()).toBe(expected);
+      const listed = (list.items as Array<{ id: string; cancellableUntil: string }>).find(
+        (item) => item.id === bookingId,
+      );
+      expect(listed?.cancellableUntil).toBe(detail.cancellableUntil);
+    });
+  });
+
   describe('PATCH /bookings/:id/cancel-admin', () => {
     it('cancels a PENDING booking → CANCELLED, sets cancelledBy and isBusiness=true', async () => {
       const { body: created } = await request(app.getHttpServer())

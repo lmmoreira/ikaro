@@ -481,8 +481,8 @@ Generic bookable unit. Every existing tenant receives one active `LOCATION` reso
 | buffer_after_minutes | INT | NULLABLE — null on legged or SESSION services |
 | default_approval_mode | VARCHAR(20) | NULLABLE — CHECK IN ('AUTO_CONFIRM', 'MANUAL_APPROVAL'); null inherits tenant `autoApproveEnabled` |
 | manual_hold_minutes | INT | NULLABLE — null inherits platform default (30) |
-| cancellation_window_hours_override | INT | NULLABLE — null inherits tenant `cancellationWindowHours`; stored but not yet read by the customer self-cancel path (follow-up TD66) |
-| reschedule_window_hours_override | INT | NULLABLE — null inherits the same effective value as `cancellation_window_hours_override` |
+| cancellation_window_hours_override | INT | NULLABLE — null inherits tenant `cancellationWindowHours`; read live by the customer self-cancel check and `cancellableUntil` (a booking uses the largest `override ?? tenant` across its lines) |
+| reschedule_window_hours_override | INT | NULLABLE — null inherits the tenant `cancellationWindowHours` (not `cancellation_window_hours_override`) |
 | min_booking_advance_hours_override | INT | NULLABLE — null inherits tenant `minBookingAdvanceHours`; a value can only raise it (clamped on read, M23-S33) |
 | max_booking_advance_days_override | INT | NULLABLE — null inherits tenant `maxBookingAdvanceDays`; a value can only lower it (clamped on read, M23-S33) |
 | recurrence_eligible | BOOLEAN | NOT NULL DEFAULT false |

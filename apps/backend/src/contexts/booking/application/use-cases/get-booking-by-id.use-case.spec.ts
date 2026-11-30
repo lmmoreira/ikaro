@@ -70,7 +70,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.hasOpenException).toBeNull();
@@ -92,7 +92,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId,
           tenantId: TENANT_A,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
           includeOpenException: true,
         });
 
@@ -113,7 +113,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         includeOpenException: true,
       });
 
@@ -132,7 +132,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.id).toBe(booking.id);
@@ -172,7 +172,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.contactAddress).toEqual({
@@ -199,7 +199,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.contactAddress).toBeNull();
@@ -219,7 +219,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.notes).toBe('Carro está na garagem do prédio');
@@ -239,7 +239,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.beforeServicePhotoUrls).toEqual([
@@ -271,7 +271,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.totalActualPrice).toEqual({
@@ -301,7 +301,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.pointsEarned).toBe(15);
@@ -317,7 +317,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.totalActualPrice).toBeNull();
@@ -340,10 +340,77 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.cancellableUntil).toBe('2026-08-08T14:00:00.000Z');
+    });
+
+    describe('per-service cancellation window override (TD66-S0)', () => {
+      const scheduledAt = new Date('2026-08-10T14:00:00.000Z');
+
+      async function seedApproved(overrides: Array<number | null>) {
+        const lines = [];
+        for (const override of overrides) {
+          const service = new ServiceBuilder()
+            .withTenantId(TENANT_A)
+            .withBookingPolicy({ cancellationWindowHoursOverride: override })
+            .build();
+          await serviceRepo.save(service);
+          lines.push(new BookingLineBuilder().withServiceId(service.id).build());
+        }
+        const booking = new BookingBuilder()
+          .withTenantId(TENANT_A)
+          .withCustomerId(CUSTOMER_ID)
+          .withStatus(BookingStatus.APPROVED)
+          .withLines(lines)
+          .withScheduledAt(scheduledAt)
+          .build();
+        await repo.save(booking);
+        return booking;
+      }
+
+      it("derives cancellableUntil from the service's override instead of the tenant window", async () => {
+        const booking = await seedApproved([2]);
+
+        const result = await useCase.execute({
+          bookingId: booking.id,
+          tenantId: TENANT_A,
+          tenantCancellationWindowHours: 48,
+        });
+
+        expect(result.cancellableUntil).toBe('2026-08-10T12:00:00.000Z');
+      });
+
+      it('uses the largest effective window of a multi-service booking', async () => {
+        const booking = await seedApproved([2, null]);
+
+        const result = await useCase.execute({
+          bookingId: booking.id,
+          tenantId: TENANT_A,
+          tenantCancellationWindowHours: 48,
+        });
+
+        expect(result.cancellableUntil).toBe('2026-08-08T14:00:00.000Z');
+      });
+
+      it('does not read the services of a non-APPROVED booking', async () => {
+        const booking = new BookingBuilder()
+          .withTenantId(TENANT_A)
+          .withCustomerId(CUSTOMER_ID)
+          .withStatus(BookingStatus.PENDING)
+          .build();
+        await repo.save(booking);
+        const findOverrides = jest.spyOn(serviceRepo, 'findCancellationWindowOverrides');
+
+        await useCase.execute({
+          bookingId: booking.id,
+          tenantId: TENANT_A,
+          tenantCancellationWindowHours: 48,
+        });
+
+        expect(findOverrides).not.toHaveBeenCalled();
+      });
     });
 
     it('sets cancellableUntil to null for non-APPROVED bookings', async () => {
@@ -357,7 +424,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.cancellableUntil).toBeNull();
@@ -368,7 +435,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId: '00000000-0000-4000-8000-000000009999',
           tenantId: TENANT_A,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
         }),
       ).rejects.toBeInstanceOf(BookingNotFoundError);
     });
@@ -381,7 +448,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId: booking.id,
           tenantId: TENANT_A,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
         }),
       ).rejects.toBeInstanceOf(BookingNotFoundError);
     });
@@ -431,7 +498,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
       });
 
       expect(result.statusHistory).toBeNull();
@@ -483,7 +550,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         includeStatusHistory: true,
       });
 
@@ -514,7 +581,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         includeStatusHistory: true,
       });
 
@@ -531,7 +598,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         includeStatusHistory: true,
       });
 
@@ -551,7 +618,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         includeStatusHistory: true,
       });
 
@@ -567,7 +634,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId: booking.id,
           tenantId: TENANT_B,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
           includeStatusHistory: true,
         }),
       ).rejects.toThrow(BookingNotFoundError);
@@ -585,7 +652,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         requestingCustomerId: CUSTOMER_ID,
       });
 
@@ -597,7 +664,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId: '00000000-0000-4000-8000-000000009998',
           tenantId: TENANT_A,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
           requestingCustomerId: CUSTOMER_ID,
         }),
       ).rejects.toBeInstanceOf(BookingNotFoundError);
@@ -615,7 +682,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId: booking.id,
           tenantId: TENANT_A,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
           requestingCustomerId: CUSTOMER_ID,
         }),
       ).rejects.toBeInstanceOf(BookingNotFoundError);
@@ -632,7 +699,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId: booking.id,
           tenantId: TENANT_A,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
           requestingCustomerId: '',
         }),
       ).rejects.toBeInstanceOf(BookingNotFoundError);
@@ -686,7 +753,7 @@ describe('GetBookingByIdUseCase', () => {
       useCase.execute({
         bookingId,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         requestingCustomerId: CUSTOMER_ID,
         tenantBookingWindow: TENANT_WINDOW,
       });
@@ -741,7 +808,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         tenantBookingWindow: TENANT_WINDOW,
       });
 
@@ -754,7 +821,7 @@ describe('GetBookingByIdUseCase', () => {
       const result = await useCase.execute({
         bookingId: booking.id,
         tenantId: TENANT_A,
-        cancellationWindowHours: 48,
+        tenantCancellationWindowHours: 48,
         requestingCustomerId: CUSTOMER_ID,
       });
 
@@ -768,7 +835,7 @@ describe('GetBookingByIdUseCase', () => {
         useCase.execute({
           bookingId: booking.id,
           tenantId: TENANT_B,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
           requestingCustomerId: CUSTOMER_ID,
           tenantBookingWindow: TENANT_WINDOW,
         }),
@@ -824,7 +891,7 @@ describe('GetBookingByIdUseCase', () => {
         const result = await useCase.execute({
           bookingId: booking.id,
           tenantId: TENANT_A,
-          cancellationWindowHours: 48,
+          tenantCancellationWindowHours: 48,
           requestingCustomerId: CUSTOMER_ID,
           tenantBookingWindow,
         });

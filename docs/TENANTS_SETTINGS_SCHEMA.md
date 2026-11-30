@@ -77,7 +77,7 @@ Controls booking lifecycle and rules.
 
 | Key | Type | Default | Min | Max | Description |
 |-----|------|---------|-----|-----|-------------|
-| `cancellationWindowHours` | integer | 48 | 0 | 720 | Notice window for a customer's own cancellation of an `APPROVED` appointment: allowed while `now < scheduledAt − cancellationWindowHours` (strict — the exact cutoff instant is not cancellable). **`0` does not disable self-cancellation**: the customer can cancel until the appointment starts. `PENDING` and `INFO_REQUESTED` bookings are always self-cancellable, whatever the window. Read live from the current tenant settings on every check and every list/detail read model (`cancellableUntil`), so an edit applies to existing not-yet-started bookings too. It is also the tenant default for the customer-reschedule window. A service's `bookingPolicy.cancellationWindowHoursOverride` is stored and editable but is **not yet read** by the customer-cancel path (follow-up TD66); until then only this tenant value applies. |
+| `cancellationWindowHours` | integer | 48 | 0 | 720 | Notice window for a customer's own cancellation of an `APPROVED` appointment: allowed while `now < scheduledAt − window` (strict — the exact cutoff instant is not cancellable), where `window` is the booking's effective window: per line the service's `bookingPolicy.cancellationWindowHoursOverride` when set, otherwise this key, and the largest across the booking's lines. **`0` does not disable self-cancellation**: the customer can cancel until the appointment starts. `PENDING` and `INFO_REQUESTED` bookings are always self-cancellable, whatever the window. Read live from the current tenant settings on every check and every list/detail read model (`cancellableUntil`), so an edit applies to existing not-yet-started bookings too. It is also the tenant default for the customer-reschedule window. An override of `0` means "until the start" (`override ?? this key`); the same effective window feeds the customer-cancel check and `cancellableUntil`. |
 | `autoApproveEnabled` | boolean | false | — | — | Tenant-wide default approval mode for appointment bookings — inherited by `Service.defaultApprovalMode` when left `null` (UC-055, consumed starting M22-S02). Editable via dashboard Configurações → Booking since earlier; this is the first consumer. Intended rule: `AUTO_CONFIRM` creates an `APPROVED` one-off booking. Today only recurring schedules honor it; a one-off request is always created `PENDING` (known gap, follow-up TD65). |
 | `minBookingAdvanceHours` | integer | 0 | 0 | 8760 | Minimum hours in advance customer must book (0 = can book same day). Enforced by the backend on booking creation, customer reschedule (M23-S33) and the first occurrence of a new recurring schedule (M23-S35); a service's `minBookingAdvanceHoursOverride` can only raise it. |
 | `maxBookingAdvanceDays` | integer | 90 | 1 | 365 | Maximum days in advance customer can book. The last bookable day is `today + maxBookingAdvanceDays − 1` in the tenant timezone. Enforced by the backend on booking creation, customer reschedule (M23-S33) and the first occurrence of a new recurring schedule (M23-S35); a service's `maxBookingAdvanceDaysOverride` can only lower it. |
@@ -567,13 +567,18 @@ const currency = this.tenantContext.settings.localization.currency; // "BRL"
 ```typescript
 async canCancelBooking(booking: Booking, now: DateTime, tenantId: string): Promise<boolean> {
   const tenant = await this.tenantsRepository.findById(tenantId);
-  const cancellationWindowHours = tenant.settings.booking.cancellationWindowHours;
+  const tenantWindowHours = tenant.settings.booking.cancellationWindowHours;
   
   // The window gates only an APPROVED booking cancelled by its customer
   // (cancel-booking-as-customer.use-case.ts); a PENDING / INFO_REQUESTED one is always cancellable.
   if (booking.status !== BookingStatus.APPROVED) return true;
 
-  const cutoffTime = booking.scheduledAt.minus({ hours: cancellationWindowHours });
+  // Effective window (UC-007): per line the service's cancellationWindowHoursOverride ?? the tenant
+  // window, largest across the lines (resolveEffectiveCancellationWindowHours).
+  const windowHours = Math.max(
+    ...booking.lines.map((line) => line.service.cancellationWindowHoursOverride ?? tenantWindowHours),
+  );
+  const cutoffTime = booking.scheduledAt.minus({ hours: windowHours });
   return now < cutoffTime; // true = can still cancel (strict: the cutoff instant itself is not cancellable)
 }
 ```
