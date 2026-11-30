@@ -7,7 +7,7 @@
 - **Context**: Booking (customer self-cancel, list/detail read models), BFF, web service-policy form
 - **Created**: 2026-11-29
 - **Discovered**: TD63-S0 story discovery, while verifying the cancellation-settings documentation against the code
-- **State**: Open — one story, discovery done 2026-11-29, ready for implementation
+- **State**: ✅ Done — Story 0 implemented and merged via PR #861 (2026-11-30)
 - **Related**: `archive/td/TD63-DOCUMENTATION-AUDIT-DRIFT.md` (the docs already describe the override as stored but not yet effective), `td/TD08-AUDIT-REMEDIATION-BACKLOG.md` (cancellation-boundary test coverage), `docs/USE_CASES.md` UC-007, UC-055, `docs/TENANTS_SETTINGS_SCHEMA.md` `cancellationWindowHours`
 
 ## Problem
@@ -37,7 +37,7 @@ One story. Decisions locked in discovery (2026-11-29):
 
 ## Stories
 
-### Story 0 — Honor (or remove) the per-service cancellation window override
+### Story 0 — Honor (or remove) the per-service cancellation window override ✅ Done
 
 **Agent:** backend-ts (the BFF mapper and the web `canCancelBooking` rule already pass through and read `cancellableUntil`; neither changes)
 **Complexity:** M
