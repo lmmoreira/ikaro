@@ -7,7 +7,7 @@
 - **Context**: Backend + BFF (`booking` schedule closures and openings), web (attachment signed-URL clients); no migration
 - **Created**: 2026-11-30
 - **Discovered**: the full `/docs-audit` sweep of 2026-11-29/30, where code and documentation disagreed and the right direction was a product call. Both decided with the recommendation below (2026-11-30).
-- **State**: Discovered 2026-11-30 (`/run-batch`, batched discovery) — both stories READY; discovery decisions are folded into each story below
+- **State**: ✅ Done — both stories implemented and merged (S0 via PR #869, S1 via PR #870, 2026-11-30)
 - **Related**: `docs/USE_CASES.md` UC-010b, UC-010d, UC-010e, UC-010f; `docs/API_CONTRACTS.md` § Schedule Closures and the openings section after it (the "Exception (M21 Cluster 1)" auth line); `docs/USE_CASES.md` UC-005; `journeys/customer/prototypes/book-a-service/dev-notes.md` § Photo upload (already describes the body without `bookingId`)
 
 ## Problem
@@ -29,7 +29,7 @@ Decided with the recommendation on 2026-11-30:
 
 ## Stories
 
-### Story 0 — A resource-scoped closure or opening can be removed only by a MANAGER
+### Story 0 — A resource-scoped closure or opening can be removed only by a MANAGER ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** S
@@ -68,7 +68,7 @@ Make `DELETE /v1/schedule/closures/:id` and `DELETE /v1/schedule/openings/:id` r
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
-### Story 1 — The web stops sending a `bookingId` the BFF ignores
+### Story 1 — The web stops sending a `bookingId` the BFF ignores ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** S
