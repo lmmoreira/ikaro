@@ -77,7 +77,7 @@ This document is the error-response *reference*. The canonical code catalog is `
 
 | Code | Meaning | Usage |
 |------|---------|-------|
-| **400** | Bad Request | Validation errors, single-field or business rule violation |
+| **400** | Bad Request | Validation errors (a malformed or missing field); a few field-level rules also answer `400` (e.g. a too-short info message or rejection reason, `SIGNUP_TURNSTILE_FAILED`). A business-rule refusal is normally `409` or `422` |
 | **401** | Unauthorized | Missing/invalid/expired JWT |
 | **403** | Forbidden | Tenant mismatch or insufficient role |
 | **404** | Not Found | Resource does not exist in the current tenant |

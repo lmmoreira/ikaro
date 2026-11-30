@@ -829,7 +829,7 @@ describe('RescheduleBookingUseCase', () => {
 | Coverage ≥ 80% on **changed code** | SonarCloud (differential) | Block merge |
 | OpenAPI spec valid | Spectral *(planned — not implemented)* | — |
 | Security scan clean | Gitleaks | Block merge |
-| Image scan clean | Trivy (backend/bff/web images, plus the otel-collector image in `build-otel-collector.yml`) | Block merge (rolled into `All Checks Passed`) |
+| Image scan clean | Trivy (backend/bff/web images; the otel-collector image is scanned separately in `build-otel-collector.yml` when its files change) | Block merge (backend/bff/web rolled into `All Checks Passed`) |
 | IaC scan clean | Checkov | Block merge (rolled into `All Checks Passed`) |
 | No new high-severity vulnerable dependency | Dependency Review (`fail-on-severity: high`) | Fails its own "Dependency Review" check; not part of the `All Checks Passed` rollup (`docs/CI_CD_PIPELINE.md`) |
 | Architecture rules (detector suite) | `architecture-check` (job "Architecture validation") | Block merge |

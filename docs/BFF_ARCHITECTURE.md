@@ -22,7 +22,7 @@ The BFF (Backend-for-Frontend) is a **separate NestJS service** (`apps/bff/`) th
 
 ## NestJS Module Structure
 
-> **Note:** the tree below reflects the real `apps/bff/src/` layout. Controllers call `BackendHttpService` directly — there is **no** separate `.service.ts` delegation layer per module (the early `booking.service.ts` / `customer.service.ts` design was dropped; only `auth/` has standalone services, for JWT issuance, OAuth state handling and the signup session, which have no `BackendHttpService` equivalent to delegate to, and `platform/signup.service.ts`, which orchestrates the multi-call self-signup flow (validate, reserve, provision, release) across Platform and Billing).
+> **Note:** the tree below reflects the real `apps/bff/src/` layout. Controllers call `BackendHttpService` directly — there is **no** separate `.service.ts` delegation layer per module (the early `booking.service.ts` / `customer.service.ts` design was dropped; only `auth/` has standalone services, for JWT issuance, OAuth state handling, the login flow and the signup session, which have no `BackendHttpService` equivalent to delegate to, and `platform/signup.service.ts`, which orchestrates the multi-call self-signup flow (validate, reserve, provision, release) across Platform and Billing).
 
 ```
 apps/bff/src/

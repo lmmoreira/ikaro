@@ -31,7 +31,7 @@
 | `IResourceOccupancyRepository` (booking-context-local write path) | `application/ports/resource-occupancy-repository.port.ts` |
 | `IBookingAvailabilityPort` — extended: `findOccupancyByTenantAndResource` (HOLD/COMMITTED, availability) + `findDayGridOccupancy` (S05 — also REQUESTED, resolves `refId`); deliberately two methods, not one with a flag | `application/ports/booking-availability.port.ts` |
 | `ITenantLockPort.lockResources()` — one advisory lock per resourceId, sorted ascending | `application/ports/tenant-lock.port.ts` |
-| `BookingSlotConflictService` — rewritten resource-scoped (small, locks + checks only): takes pre-resolved `ResourceOccupancyWindow[]` candidates, locks + checks only; no longer knows services/dates | `application/services/booking-slot-conflict.service.ts` |
+| `BookingSlotConflictService` — rewritten resource-scoped (66 lines at this writing): takes pre-resolved `ResourceOccupancyWindow[]` candidates, locks + checks only; no longer knows services/dates | `application/services/booking-slot-conflict.service.ts` |
 | `resource-occupancy.helpers.ts` (`resolveFlatLineCandidates`) | `application/use-cases/resource-occupancy.helpers.ts` |
 
 ### Backend — controllers

@@ -113,7 +113,7 @@ GET /v1/bookings?status=<csv>&from=YYYY-MM-DD&to=YYYY-MM-DD
 **Error messages (pt-BR):**
 - 409 overlap, including a full-day vs partial conflict (one code, `BOOKING_SCHEDULE_ALREADY_CLOSED`): "A agenda já está fechada para esta data."
 - 422 past date (`BOOKING_CLOSURE_DATE_IN_PAST`): "Não é possível fechar a agenda para uma data no passado."
-- 422 half-filled time range (`BOOKING_CLOSURE_TIME_RANGE_INCOMPLETE`): "Informe o horário de início e término, ou deixe ambos em branco para um fechamento de dia inteiro."
+- 400 half-filled time range (`BOOKING_CLOSURE_TIME_RANGE_INCOMPLETE`): "Informe o horário de início e término, ou deixe ambos em branco para um fechamento de dia inteiro."
 - Warning (201 + bookings exist, UC-010a A4): non-blocking inline banner (`dashboard.schedule.closureWarning`) — "# agendamento já está dentro deste bloqueio." / "# agendamentos já estão dentro deste bloqueio."
 - (Error strings are the shipped `packages/i18n/locales/pt-BR/errors.json` copy; the earlier draft wording here differed.)
 
