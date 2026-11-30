@@ -223,7 +223,7 @@ export function useScheduleCoreData(props: SchedulePageControllerInput) {
     slotGranularityMinutes,
   } = props;
 
-  const { formatDateLong, timezone } = useFormatting();
+  const { formatCalendarDateLong, timezone } = useFormatting();
   const ui = useScheduleUiState(todayKey, initialWeekStartKey, initialSelectedDateKey);
   const visible = useScheduleVisibleData(props, ui);
   const { selectedDayGrid, selectedDayGridError } = useSelectedDayGrid(ui.selectedDateKey, visible);
@@ -247,7 +247,7 @@ export function useScheduleCoreData(props: SchedulePageControllerInput) {
   return {
     ui,
     timezone,
-    formatDateLong,
+    formatCalendarDateLong,
     ...visible,
     ...timelineDerived,
     scheduleFetchError: visible.scheduleFetchError ?? selectedDayGridError,

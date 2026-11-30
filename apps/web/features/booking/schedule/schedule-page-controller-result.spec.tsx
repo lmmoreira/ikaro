@@ -53,7 +53,7 @@ function makeCore(overrides: Partial<ScheduleCoreData> = {}): ScheduleCoreData {
   return {
     ui: makeUi(),
     timezone: 'America/Sao_Paulo',
-    formatDateLong: (date: Date) => date.toISOString().slice(0, 10),
+    formatCalendarDateLong: (date: Date) => date.toISOString().slice(0, 10),
     weekDates: [],
     visibleBookings: [],
     bookingsItems: [],

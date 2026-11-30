@@ -48,7 +48,7 @@ export function ScheduleRemovalDialog({
 }: ScheduleRemovalDialogProps): React.JSX.Element | null {
   const commonT = useTranslations('common');
   const locale = useResolvedLocale();
-  const { formatDateLong } = useFormatting();
+  const { formatCalendarDateLong } = useFormatting();
   const { isSubmitting, error, confirmRemoval } = useConfirmRemoval({
     onClose,
     onSubmit,
@@ -58,7 +58,7 @@ export function ScheduleRemovalDialog({
   if (!open || !target) return null;
 
   const removalTarget = target;
-  const dateLabel = formatDateLong(new Date(`${target.date}T00:00:00Z`));
+  const dateLabel = formatCalendarDateLong(new Date(`${target.date}T00:00:00Z`));
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();

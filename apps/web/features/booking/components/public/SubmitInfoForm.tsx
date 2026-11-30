@@ -75,7 +75,7 @@ export function SubmitInfoForm({
 
   function formatScheduledAt(iso: string): string {
     const date = new Date(iso);
-    return `${formatDateLong(date, locale)} ${formatTime(date, locale, timezone, timeFormat)}`;
+    return `${formatDateLong(date, locale, timezone)} ${formatTime(date, locale, timezone, timeFormat)}`;
   }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {

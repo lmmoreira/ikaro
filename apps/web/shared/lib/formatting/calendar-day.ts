@@ -25,8 +25,8 @@ export function localDateFromISO(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00`);
 }
 
-// Parsed as UTC deliberately — formatDateLong pins `timeZone: 'UTC'` internally, so it must be
-// fed a UTC-midnight Date to round-trip correctly regardless of the runtime's local offset (a
+// Parsed as UTC deliberately — formatCalendarDateLong pins `timeZone: 'UTC'` internally, so it must
+// be fed a UTC-midnight Date to round-trip correctly regardless of the runtime's local offset (a
 // local-midnight Date displays the wrong day for a runtime with a positive UTC offset). Only for
 // labels; using it for the Calendar's `selected` prop would reintroduce the shift above.
 export function utcDateFromISO(isoDate: string): Date {

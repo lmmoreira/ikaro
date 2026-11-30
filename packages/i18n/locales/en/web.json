@@ -769,7 +769,7 @@
       "title": "Cancel this booking?",
       "irreversibleNote": "This action cannot be undone.",
       "bookingSectionLabel": "Booking",
-      "warningNote": "Cancellations with less than 48 hours notice may not be accepted per the business's policy.",
+      "windowNote": "Free cancellation until {date} at {time}",
       "confirmNote": "Are you sure? The booking will be permanently cancelled.",
       "confirmButton": "Confirm cancellation",
       "confirming": "Cancelling...",

@@ -71,11 +71,11 @@ export function useScheduleLabels(
   readonly bookingCount: number;
   readonly slotLabels: string[];
 } {
-  const { ui, formatDateLong, selectedDayTimeline } = core;
+  const { ui, formatCalendarDateLong, selectedDayTimeline } = core;
 
   const selectedDayLabel = useMemo(
-    () => formatDateLong(parseDateKey(ui.selectedDateKey)),
-    [formatDateLong, ui.selectedDateKey],
+    () => formatCalendarDateLong(parseDateKey(ui.selectedDateKey)),
+    [formatCalendarDateLong, ui.selectedDateKey],
   );
   const bookingCount = selectedDayTimeline.events.filter(
     (event) => event.kind === 'booking',

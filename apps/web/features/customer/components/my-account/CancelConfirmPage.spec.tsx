@@ -11,19 +11,20 @@ import {
 import { CancelConfirmPage } from './CancelConfirmPage';
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => {
+  useTranslations: () => (key: string, values?: Record<string, string>) => {
     const translations: Record<string, string> = {
       title: 'Cancelar agendamento?',
       irreversibleNote: 'Esta ação não pode ser desfeita.',
       bookingSectionLabel: 'Agendamento',
-      warningNote: 'Cancelamentos com menos de 48 horas de antecedência podem não ser aceitos.',
+      windowNote: 'Cancelamento gratuito até {date} às {time}',
       confirmNote: 'Tem certeza? O agendamento será cancelado permanentemente.',
       confirmButton: 'Confirmar cancelamento',
       confirming: 'Cancelando...',
       backButton: 'Voltar',
       backToBooking: 'Agendamento',
     };
-    return translations[key] ?? key;
+    const template = translations[key] ?? key;
+    return template.replace(/\{(\w+)\}/g, (_match, name: string) => values?.[name] ?? '');
   },
   useLocale: () => 'pt-BR',
 }));
@@ -39,13 +40,20 @@ function TopbarStatusProbe(): React.JSX.Element {
   );
 }
 
-vi.mock('@/shared/lib/formatting/use-formatting', () => ({
-  useFormatting: () => ({
-    formatMoney: (amount: number) => `R$ ${amount.toFixed(2)}`,
-    formatTime: () => '10:00',
-    formatDateLong: () => 'Sábado, 20 de junho',
-  }),
-}));
+// The real formatters in a real tenant zone (not a UTC stand-in), so a date and a time that disagree
+// on the zone would show up here.
+vi.mock('@/shared/lib/formatting/use-formatting', async () => {
+  const real = await vi.importActual<typeof import('@/shared/lib/formatting/format-time')>(
+    '@/shared/lib/formatting/format-time',
+  );
+  return {
+    useFormatting: () => ({
+      formatMoney: (amount: number) => `R$ ${amount.toFixed(2)}`,
+      formatTime: (date: Date) => real.formatTime(date, 'pt-BR', 'America/Sao_Paulo', '24h'),
+      formatDateLong: (date: Date) => real.formatDateLong(date, 'pt-BR', 'America/Sao_Paulo'),
+    }),
+  };
+});
 
 const pushMock = vi.fn();
 const backMock = vi.fn();
@@ -58,7 +66,9 @@ vi.mock('@/features/booking/api/customer', () => ({
   cancelBookingAsCustomer: (...args: unknown[]) => cancelBookingMock(...args),
 }));
 
-function makeBooking(): CustomerBookingDetailResponse {
+function makeBooking(
+  overrides: Partial<CustomerBookingDetailResponse> = {},
+): CustomerBookingDetailResponse {
   return {
     pickupAddress: null,
     resources: [],
@@ -94,6 +104,7 @@ function makeBooking(): CustomerBookingDetailResponse {
     discountPointsUsed: null,
     discountAmount: null,
     pointsEarned: null,
+    ...overrides,
   };
 }
 
@@ -104,12 +115,81 @@ describe('CancelConfirmPage', () => {
     cancelBookingMock.mockReset();
   });
 
-  it('shows the booking summary and warning', () => {
+  it('shows the booking summary', () => {
     render(<CancelConfirmPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
 
     expect(screen.getByText('Cancelar agendamento?')).toBeInTheDocument();
     expect(screen.getByText('Lavagem Completa')).toBeInTheDocument();
     expect(screen.getByText('R$ 180.00')).toBeInTheDocument();
+  });
+
+  describe('the cancellation deadline note', () => {
+    it('shows the date and time of the booking own cancellableUntil for an APPROVED booking', () => {
+      render(<CancelConfirmPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
+
+      expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
+        'Cancelamento gratuito até Quinta-feira, 18 de junho às 07:00',
+      );
+    });
+
+    // 01:00Z on the 19th is 22:00 on the 18th in São Paulo: the day must be the 18th, like the time.
+    it('prints the date and the time in the same tenant zone, across a UTC midnight', () => {
+      render(
+        <CancelConfirmPage
+          booking={makeBooking({ cancellableUntil: '2026-06-19T01:00:00.000Z' })}
+          tenantSlug="lavacar-bh"
+        />,
+      );
+
+      expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
+        'Cancelamento gratuito até Quinta-feira, 18 de junho às 22:00',
+      );
+    });
+
+    it('shows a different deadline for a different cancellableUntil (it is not a constant)', () => {
+      const { unmount } = render(
+        <CancelConfirmPage
+          booking={makeBooking({ cancellableUntil: '2026-06-19T14:30:00.000Z' })}
+          tenantSlug="lavacar-bh"
+        />,
+      );
+      expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
+        'Cancelamento gratuito até Sexta-feira, 19 de junho às 11:30',
+      );
+      unmount();
+
+      render(
+        <CancelConfirmPage
+          booking={makeBooking({ cancellableUntil: '2026-07-02T08:15:00.000Z' })}
+          tenantSlug="lavacar-bh"
+        />,
+      );
+      expect(screen.getByTestId('confirm-notice')).toHaveTextContent(
+        'Cancelamento gratuito até Quinta-feira, 2 de julho às 05:15',
+      );
+    });
+
+    it.each(['PENDING', 'INFO_REQUESTED'] as const)(
+      'shows no note and no empty box for a %s booking, which has no window',
+      (status) => {
+        render(
+          <CancelConfirmPage
+            booking={makeBooking({ status, cancellableUntil: null })}
+            tenantSlug="lavacar-bh"
+          />,
+        );
+
+        expect(screen.queryByTestId('confirm-notice')).toBeNull();
+        expect(screen.queryByText(/Cancelamento gratuito/)).toBeNull();
+        expect(screen.getByText('Lavagem Completa')).toBeInTheDocument();
+      },
+    );
+
+    it('never renders a hardcoded hour count', () => {
+      render(<CancelConfirmPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
+
+      expect(screen.getByTestId('confirm-notice').textContent).not.toMatch(/\b48\b|horas/i);
+    });
   });
 
   it('confirming a successful cancel redirects to the my-account list', async () => {

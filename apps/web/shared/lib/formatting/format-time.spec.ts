@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDate,
+  formatCalendarDateLong,
   formatDateLong,
   formatMonthYear,
   formatMonthYearRange,
@@ -51,18 +52,55 @@ describe('formatDate', () => {
   });
 });
 
-describe('formatDateLong', () => {
-  it('formats a date in pt-BR long format, capitalized', () => {
-    expect(formatDateLong(new Date('2026-06-15T00:00:00Z'), 'pt-BR')).toBe(
+describe('formatDateLong (an instant, in the tenant time zone)', () => {
+  it('formats an instant in pt-BR long format, capitalized', () => {
+    expect(formatDateLong(new Date('2026-06-15T15:00:00Z'), 'pt-BR', 'America/Sao_Paulo')).toBe(
       'Segunda-feira, 15 de junho',
     );
   });
 
-  it('formats a date in en long format', () => {
-    const result = formatDateLong(new Date('2026-06-15T00:00:00Z'), 'en');
+  it('formats an instant in en long format', () => {
+    const result = formatDateLong(new Date('2026-06-15T15:00:00Z'), 'en', 'America/Sao_Paulo');
     expect(result).toMatch(/Monday/);
     expect(result).toMatch(/June/);
     expect(result).toMatch(/15/);
+  });
+
+  // The cancellation-deadline case: 01:00Z on the 19th is 22:00 on the 18th in São Paulo. The date
+  // must agree with formatTime(), which reads the same zone.
+  it('uses the tenant zone, so the day agrees with the time printed next to it', () => {
+    const instant = new Date('2026-06-19T01:00:00Z');
+    expect(formatDateLong(instant, 'pt-BR', 'America/Sao_Paulo')).toBe('Quinta-feira, 18 de junho');
+    expect(formatTime(instant, 'pt-BR', 'America/Sao_Paulo', '24h')).toBe('22:00');
+  });
+
+  it('moves to the next day in a zone ahead of UTC', () => {
+    expect(formatDateLong(new Date('2026-06-18T23:00:00Z'), 'en', 'Asia/Tokyo')).toMatch(/Friday/);
+  });
+});
+
+describe('formatCalendarDateLong (a calendar day, pinned to UTC)', () => {
+  it('formats a UTC-midnight day in pt-BR long format, capitalized', () => {
+    expect(formatCalendarDateLong(new Date('2026-06-15T00:00:00Z'), 'pt-BR')).toBe(
+      'Segunda-feira, 15 de junho',
+    );
+  });
+
+  it('formats a UTC-midnight day in en long format', () => {
+    const result = formatCalendarDateLong(new Date('2026-06-15T00:00:00Z'), 'en');
+    expect(result).toMatch(/Monday/);
+    expect(result).toMatch(/June/);
+    expect(result).toMatch(/15/);
+  });
+
+  it('never shifts the day with the tenant offset (the reason it exists)', () => {
+    // Midnight UTC is the evening of the 14th in São Paulo; a calendar day must still read the 15th.
+    expect(formatCalendarDateLong(new Date('2026-06-15T00:00:00Z'), 'pt-BR')).toBe(
+      'Segunda-feira, 15 de junho',
+    );
+    expect(formatDateLong(new Date('2026-06-15T00:00:00Z'), 'pt-BR', 'America/Sao_Paulo')).toBe(
+      'Domingo, 14 de junho',
+    );
   });
 });
 

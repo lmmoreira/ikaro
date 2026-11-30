@@ -59,7 +59,7 @@ export function RescheduleBookingPage({
 }: RescheduleBookingPageProps): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
   const locale = useResolvedLocale();
-  const { formatDateLong, formatTime } = useFormatting();
+  const { formatDateLong, formatCalendarDateLong, formatTime } = useFormatting();
   const rescheduleBookingMutation = useRescheduleBooking();
   const topbarStatus = useDashboardTopbarStatus();
   const setTopbarBookingStatus = topbarStatus?.setBookingStatus;
@@ -221,7 +221,7 @@ export function RescheduleBookingPage({
                 <CardContent className="p-4">
                   <p className="mb-3 text-sm font-semibold text-gray-900">
                     {t('availableSlotsLabel', {
-                      date: formatDateLong(utcDateFromISO(selectedDate)),
+                      date: formatCalendarDateLong(utcDateFromISO(selectedDate)),
                     })}
                   </p>
                   <SlotPicker

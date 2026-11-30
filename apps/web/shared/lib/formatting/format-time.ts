@@ -31,16 +31,29 @@ export function formatDate(date: Date, timezone: string, dateFormat: DateFormat)
   return `${day}/${month}/${year}`; // DD/MM/YYYY default
 }
 
-// Deliberately pins UTC (unlike dayCarouselLabel() in date-utils.ts, which uses local time)
-// and upper-cases the first letter — match both when asserting this in tests.
-export function formatDateLong(date: Date, locale: string): string {
+function formatLongDay(date: Date, locale: string, timeZone: string): string {
   const formatted = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    timeZone: 'UTC',
+    timeZone,
   }).format(date);
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+// The long date of an INSTANT (a booking's start, a deadline), in the tenant's time zone — the same
+// zone formatTime() uses, so a date and a time printed side by side always describe the same moment.
+// Upper-cases the first letter — match that when asserting this in tests. For a calendar day with no
+// time ("2026-06-18" parsed by utcDateFromISO), use formatCalendarDateLong instead.
+export function formatDateLong(date: Date, locale: string, timezone: string): string {
+  return formatLongDay(date, locale, timezone);
+}
+
+// The long date of a CALENDAR DAY: a Date that is UTC midnight standing in for "that day" (built by
+// utcDateFromISO / parseDateKey), which has no time zone of its own. Pins UTC so the day never
+// shifts with the viewer's or the tenant's offset. Never pass a real instant: use formatDateLong.
+export function formatCalendarDateLong(date: Date, locale: string): string {
+  return formatLongDay(date, locale, 'UTC');
 }
 
 function formatMonthName(date: Date, locale: string): string {

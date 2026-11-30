@@ -54,7 +54,7 @@ export function NewBookingAvailabilityStep({
 }: NewBookingAvailabilityStepProps): React.JSX.Element {
   const t = useTranslations('booking.availability');
   const tn = useTranslations('dashboard.newBooking.steps');
-  const { formatDateLong } = useFormatting();
+  const { formatCalendarDateLong } = useFormatting();
 
   return (
     <NewBookingStepLayout
@@ -84,7 +84,7 @@ export function NewBookingAvailabilityStep({
       {selectedDate && (
         <section>
           <p className={SECTION_LABEL_CLASS}>
-            {tn('slotsLabel', { date: formatDateLong(utcDateFromISO(selectedDate)) })}
+            {tn('slotsLabel', { date: formatCalendarDateLong(utcDateFromISO(selectedDate)) })}
           </p>
           <SlotPicker
             slug={slug}

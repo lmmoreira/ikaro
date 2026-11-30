@@ -150,7 +150,7 @@ export function BookingSubmittedDetails({
   requirements,
 }: BookingSubmittedDetailsProps): React.JSX.Element {
   const t = useTranslations('booking');
-  const { formatMoney, formatDateLong, formatTime } = useFormatting();
+  const { formatMoney, formatCalendarDateLong, formatTime } = useFormatting();
   const hasJourney = booking.lines.some((line) => (line.itinerary?.length ?? 0) > 0);
   const windows = lineWindows(booking);
   const rows = booking.lines.map((line, index) => {
@@ -213,7 +213,7 @@ export function BookingSubmittedDetails({
         style={{ color: 'var(--ba-text)' }}
         data-testid="submitted-datetime"
       >
-        {formatDateLong(new Date(selectedDate + 'T00:00:00Z'))}
+        {formatCalendarDateLong(new Date(selectedDate + 'T00:00:00Z'))}
         {` · ${formatTime(new Date(selectedSlot.startsAt))}–${formatTime(
           hasJourney && basketEnd ? basketEnd : new Date(selectedSlot.appointmentEndsAt),
         )}`}

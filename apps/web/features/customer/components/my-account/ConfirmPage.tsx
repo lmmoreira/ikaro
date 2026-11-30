@@ -18,8 +18,9 @@ interface ConfirmPageProps {
   readonly subtitle: string;
   readonly sectionLabel: string;
   readonly summary: React.ReactNode;
-  readonly notice: React.ReactNode;
-  readonly noticeTone: keyof typeof NOTICE_CLASS;
+  /** The note under the summary; with none, the box is not rendered at all. */
+  readonly notice?: React.ReactNode;
+  readonly noticeTone?: keyof typeof NOTICE_CLASS;
   readonly asideNote: string;
   readonly confirmLabel: string;
   readonly confirmTestId?: string;
@@ -43,7 +44,7 @@ export function ConfirmPage({
   sectionLabel,
   summary,
   notice,
-  noticeTone,
+  noticeTone = 'info',
   asideNote,
   confirmLabel,
   confirmTestId,
@@ -91,14 +92,17 @@ export function ConfirmPage({
             {summary}
           </Card>
 
-          <div
-            className={cn(
-              'rounded-xl border p-3.5 text-sm leading-relaxed',
-              NOTICE_CLASS[noticeTone],
-            )}
-          >
-            {notice}
-          </div>
+          {notice ? (
+            <div
+              className={cn(
+                'rounded-xl border p-3.5 text-sm leading-relaxed',
+                NOTICE_CLASS[noticeTone],
+              )}
+              data-testid="confirm-notice"
+            >
+              {notice}
+            </div>
+          ) : null}
         </div>
 
         <ActionPane
