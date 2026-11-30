@@ -628,8 +628,9 @@ jobs:
       # (min_instance_count=0 everywhere), but a long-lived, high-frequency
       # trunk-based project can accumulate toward Cloud Run's per-service
       # revision cap over time with no cleanup mechanism anywhere in this
-      # Terraform setup. Mirrors the registry's own "keep 5 most recent"
-      # policy (modules/registry, M17-S15) for consistency. Sorting
+      # Terraform setup. Same keep-the-N-newest shape as the registry's
+      # policy (modules/registry, M17-S15; its keep_count is now 10, lowered
+      # from 30 on 2026-11-24 — revisions here still keep 5). Sorting
       # descending by creation time and skipping the first 5 always keeps
       # the currently-serving revision (always the newest) — Cloud Run
       # refuses to delete a revision with live traffic anyway, so this

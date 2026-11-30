@@ -705,7 +705,7 @@ Add `NO_SHOW` as a new terminal status reachable from `APPROVED` (`APPROVED → 
 - `apps/backend/src/contexts/booking/application/dtos/list-bookings.dto.ts` (modify — whitelist)
 - `apps/bff/src/features/booking/bookings.controller.ts` (+ specs), `bookings.schemas.ts` (modify — routes, `BOOKING_STATUS_RE`)
 - `apps/web/features/booking/model/booking-status.ts`, `apps/web/features/customer/components/my-account/BookingStatusIcon.tsx`, `apps/web/features/booking/schedule/schedule-page-controller-result.ts`, `apps/web/features/customer/booking-sections.ts`, `apps/web/features/booking/components/dashboard/bookings/detail/BookingDetailAsideCard.tsx`, `BookingDetailMainBanner.tsx`, `apps/web/features/customer/components/my-account/BookingDetailPage.tsx`, `BookingDetailMain.tsx` (+ their specs) and `packages/i18n/locales/{pt-BR,en}/web.json` (modify — minimal read-only `NO_SHOW` status display; no new actions)
-- `apps/backend/http/booking/bookings.http` and `apps/bff/http/booking/bookings.http` (modify)
+- `apps/backend/http/booking/bookings.http` and `apps/bff/http/bookings/bookings.http` (modify)
 - `infra/terraform/pubsub-catalog.json` (regenerated, not hand-edited)
 - `docs/DATABASE_SCHEMA.md`, `docs/DOMAIN_EVENTS.md`, `docs/BOUNDED_CONTEXTS.md` (modify — already done in discovery; re-check at implementation), `.copilot/context.md` §5 (modify — drop the "not live until M23 ships" wording once merged)
 
@@ -839,7 +839,7 @@ Two coupled pieces, bundled because the materialization step is shared by both t
 
 **Backend HTTP surface:** `POST /recurring-booking-schedules/:id/approve`, `POST /recurring-booking-schedules/:id/reject`, no request body. `STAFF|MANAGER` only. Errors: `404` unknown schedule, `409 BOOKING_RECURRING_SCHEDULE_NOT_PENDING_APPROVAL` (already resolved or past its hold), `409 BOOKING_RECURRING_SCHEDULE_CONFLICT` with `conflicts` (approve only, decision A), `422` `BOOKING_CUSTOMER_PHONE_NOT_SET`. Add both routes to `apps/backend/http/booking/recurring-booking-schedules.http`.
 
-**BFF endpoint spec:** extend `recurring-booking-schedules.controller.ts` (S04) with the two new routes, `@Roles('STAFF','MANAGER')`, proxying to the backend and forwarding the actor headers; add both to `apps/bff/http/booking/recurring-booking-schedules.http`.
+**BFF endpoint spec:** extend `recurring-booking-schedules.controller.ts` (S04) with the two new routes, `@Roles('STAFF','MANAGER')`, proxying to the backend and forwarding the actor headers; add both to `apps/bff/http/bookings/recurring-booking-schedules.http`.
 
 **New migration / i18n keys / env vars / feature flags:** one migration (`…022`) — `CHK_booking_rbs_status` gains `ENDED` (DROP, then ADD … NOT VALID, then VALIDATE, the shape of migration `…019`). New error code `BOOKING_RECURRING_SCHEDULE_NOT_PENDING_APPROVAL` in `packages/types/src/error-codes.ts`, with entries in both `packages/i18n/locales/pt-BR/errors.json` and `.../en/errors.json` in the same commit. No env var, no feature flag.
 
@@ -858,7 +858,7 @@ Two coupled pieces, bundled because the materialization step is shared by both t
 - `apps/backend/src/contexts/booking/infrastructure/events/expire-recurring-schedule-approvals-trigger.handler.ts` (+ spec) (new — registers on `CRON_REMINDERS_TRIGGER`, same shape as `booking-reminder-trigger.handler.ts`) and `apps/backend/src/contexts/booking/booking.module-providers.ts` (modify — register the job and handler)
 - `apps/backend/src/contexts/booking/infrastructure/migrations/1748500000022-AddEndedToRecurringBookingScheduleStatus.ts` (new)
 - `apps/backend/src/contexts/booking/infrastructure/controllers/recurring-booking-schedule.controller.ts` (+ specs, + `.integration.spec.ts`) (modify — the two routes), `apps/backend/src/contexts/booking/domain/errors/recurring-booking-schedule.error.ts` and its problem mapper (modify — the not-pending-approval error)
-- `apps/backend/http/booking/recurring-booking-schedules.http`, `apps/bff/http/booking/recurring-booking-schedules.http` (modify — the two routes)
+- `apps/backend/http/booking/recurring-booking-schedules.http`, `apps/bff/http/bookings/recurring-booking-schedules.http` (modify — the two routes)
 - `apps/bff/src/features/booking/recurring-booking-schedules.controller.ts` (+ specs) (modify — the two routes) and `recurring-booking-schedules.types.ts` (status unions gain `'ENDED'`)
 - `packages/validation/src/booking.ts` (list-query `status` enum gains `'ENDED'`), `packages/types/src/error-codes.ts`, `packages/i18n/locales/{pt-BR,en}/errors.json` (modify)
 - `infra/terraform/pubsub-catalog.json` (regenerated, not hand-edited)
@@ -2296,7 +2296,7 @@ Give staff and managers the UI for UC-074, on the existing booking detail route 
 - `apps/backend/src/contexts/booking/application/ports/booking-status-transition-repository.port.ts`, `infrastructure/repositories/typeorm-booking-status-transition.repository.ts` (+ specs, + integration spec), `apps/backend/src/test/repositories/booking/in-memory-booking-status-transition.repository.ts` (modify — `findByBooking`)
 - `apps/backend/src/contexts/booking/application/ports/booking-staff.port.ts`, `infrastructure/cross-context/booking-staff.adapter.ts` (+ spec) (modify — `findNamesByIds`), the staff-context batched read it calls (+ spec, + integration spec), `apps/backend/src/test/` in-memory/double for `IBookingStaffPort` if one exists; `packages/architecture-check/architecture-policy.json` only if the new call adds a cross-context edge the existing `booking-staff.adapter.ts` entry does not cover (needs an explicit yes)
 - `apps/backend/src/contexts/booking/application/use-cases/get-booking-by-id.use-case.ts` (+ spec), its controller (+ specs) and `apps/backend/http/booking/bookings.http` (modify)
-- `apps/bff/src/features/booking/bookings.mapper.ts`, `bookings.types.ts`, `bookings.controller.ts` (+ specs), `apps/bff/http/booking/bookings.http` (modify); `packages/types/src/booking.dto.ts` (modify)
+- `apps/bff/src/features/booking/bookings.mapper.ts`, `bookings.types.ts`, `bookings.controller.ts` (+ specs), `apps/bff/http/bookings/bookings.http` (modify); `packages/types/src/booking.dto.ts` (modify)
 - `apps/web/features/booking/api/booking.ts` (+ spec) and `apps/web/features/booking/hooks/useBookingMutations.ts` (+ spec) (modify — `markNoShow`, `correctNoShow`)
 - `apps/web/features/booking/components/dashboard/bookings/sheets/NoShowSheet.tsx`, `CorrectNoShowSheet.tsx`, `BookingStatusHistory.tsx` (+ specs) (new)
 - `apps/web/features/booking/components/dashboard/bookings/detail/BookingActionPanel.tsx`, `BookingDetailSheets.tsx`, `BookingDetailMainBanner.tsx`, `BookingDetailAsideCard.tsx`, `BookingDetailPage.tsx` (+ specs) (modify)
@@ -3306,7 +3306,7 @@ Add the server side of UC-108. A staff member books a one-off appointment for so
 - `apps/backend/src/contexts/customer/application/use-cases/search-customers.use-case.ts`, `application/ports/customer-repository.port.ts`, `infrastructure/repositories/typeorm-customer.repository.ts`, `infrastructure/controllers/customer.controller.ts` (+ specs, + integration spec) (modify — phone match, `phone` in the item)
 - `apps/bff/src/features/booking/bookings.controller.ts`, `bookings.schemas.ts`, `bookings.mapper.ts`, `bookings.types.ts` (+ specs) (modify); `apps/bff/src/features/customer/customers.controller.ts`, `customers.mapper.ts`, `customers.schemas.ts`, `customers.types.ts` (+ specs) (modify — `phone`)
 - `packages/types/src/booking.dto.ts` (modify — `CreateBookingByStaffRequest`), the customer search item type (modify — `phone`)
-- `apps/backend/http/booking/bookings.http`, `apps/bff/http/booking/bookings.http`, and the customers `.http` files (modify)
+- `apps/backend/http/booking/bookings.http`, `apps/bff/http/bookings/bookings.http`, and the customers `.http` files (modify)
 - Docs (already updated 2026-10-08 with the UC-108 promotion; the story re-checks them): `docs/USE_CASES.md`, `docs/DOMAIN_MODEL.md`, `docs/DOMAIN_EVENTS.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md`
 
 **Shipped differently from the list above (recorded at `/pre-pr`, 2026-10-10):**

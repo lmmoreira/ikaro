@@ -49,7 +49,7 @@ const LOCALE_LITERAL_SELECTOR = {
   selector:
     "CallExpression[callee.name='resolveSupportedLocale'][arguments.length=1]:matches([arguments.0.type='Literal'], [arguments.0.type='TemplateLiteral'][arguments.0.expressions.length=0])",
   message:
-    "Do not hardcode a locale string in a protected-area layout — read payload.locale ?? 'pt-BR' from the decoded JWT instead (docs/ENGINEERING_RULES_SHARED.md §RequestContext; M13-S15 incident).",
+    "Do not hardcode a locale string in a protected-area layout — read payload.locale ?? 'pt-BR' from the decoded JWT instead (docs/ANTI_PATTERNS.md § hardcodes a locale string; M13-S15 incident).",
 };
 // NEXT_PUBLIC_HOTSITE_IMAGE_BASE_URL is the ORIGIN of the public image host, read only by the CSP
 // (proxy.ts) and next/image's remotePatterns (next.config.ts). A saved image reaches the web as a

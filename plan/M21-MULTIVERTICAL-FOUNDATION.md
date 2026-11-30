@@ -100,7 +100,7 @@ Create the `Resource` aggregate in `apps/backend/src/contexts/booking/domain/res
 - `apps/bff/src/features/booking/resource.controller.ts` (+ `.spec.ts`, `.component.spec.ts`) (new)
 - `apps/bff/src/features/booking/resource.schemas.ts` (new)
 - `apps/bff/src/features/booking/resource.types.ts` (new)
-- `apps/bff/http/booking/resources.http` (new)
+- `apps/bff/http/resources/resources.http` (new — the BFF `.http` directories are per resource, not `booking/`)
 
 **Acceptance criteria — product:**
 - [ ] Manager can create a `STAFF`/`ROOM`/`EQUIPMENT` resource, list all resources filtered by type/active state, edit any field of an existing resource (including correcting a mistaken `type`/`refId`), deactivate, and reactivate it.

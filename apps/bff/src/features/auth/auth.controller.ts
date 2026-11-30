@@ -31,7 +31,8 @@ export class AuthController {
   @UseGuards(GoogleAuthGuard)
   @Get('google')
   login(): void {
-    // GoogleAuthGuard passes tenantSlug or '__staff__' as OAuth state → Google redirects
+    // GoogleAuthGuard signs the OAuth state (type customer|staff|signup, tenantSlug, returnTo,
+    // nonce) and sets the nonce cookie → Google redirects
   }
 
   @Public()
