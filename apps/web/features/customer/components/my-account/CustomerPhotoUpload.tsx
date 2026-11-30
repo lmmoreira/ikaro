@@ -24,6 +24,11 @@ interface UploadItem {
   readonly filePath?: string;
 }
 
+async function uploadFile(file: File): Promise<string> {
+  const compressed = await compressImage(file);
+  return uploadFileToSignedUrl(compressed, createCustomerAttachmentSignedUrl);
+}
+
 export function CustomerPhotoUpload({
   value,
   onChange,
@@ -31,13 +36,6 @@ export function CustomerPhotoUpload({
   const t = useTranslations('customer.infoSubmit');
   const [items, setItems] = useState<UploadItem[]>([]);
   const inputId = useId();
-
-  async function uploadFile(file: File): Promise<string> {
-    const compressed = await compressImage(file);
-    return uploadFileToSignedUrl(compressed, (fileName, contentType) =>
-      createCustomerAttachmentSignedUrl(fileName, contentType),
-    );
-  }
 
   function statusLabel(status: UploadStatus): string {
     if (status === 'uploading') return t('photoUploading');
