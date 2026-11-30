@@ -1,4 +1,5 @@
 import type { BillingProvider } from '../../domain/billing-account.aggregate';
+import type { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import type { Charge } from '../../domain/charge.aggregate';
 import type { ChargeKind, ChargeStatus } from '../../domain/charge.types';
 
@@ -90,6 +91,14 @@ export interface IChargeRepository {
     subscriptionId: string,
     periodStartOnOrAfter: string,
   ): Promise<Charge | null>;
+
+  /**
+   * The latest `period_end` among the subscription's `PAID` `PERIOD` charges, or `null` when none
+   * was paid (UC-133: the end of the last paid period, which a next period already paid can push
+   * past the current one). Served by `UQ_billing_charges_period (tenant_id, subscription_id,
+   * period_start)`: a subscription has a handful of charges.
+   */
+  findLatestPaidPeriodEnd(tenantId: string, subscriptionId: string): Promise<CalendarDate | null>;
 
   /** One page of a tenant's history, newest due date first (id as tiebreak), with the unpaged total. */
   listByTenantPage(

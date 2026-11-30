@@ -1,0 +1,423 @@
+import { localDateEndUTC } from '../../../../shared/utils/calendar-date';
+import {
+  BillingAccountBuilder,
+  ChargeBuilder,
+  SubscriptionBuilder,
+  SubscriptionItemBuilder,
+} from '../../../../test/builders/billing';
+import { AddressBuilder } from '../../../../test/builders/shared';
+import { createCancelHarness } from '../../../../test/infrastructure/billing-cancel-harness';
+import { PROVIDER_CREATION_LEASE_MINUTES } from '../../domain/billing-constants';
+import {
+  BillingAddressRequiredError,
+  BillingProviderUnavailableError,
+  BillingTenantNotFoundError,
+} from '../../domain/errors/billing-domain.error';
+import { ReactivateNotAllowedError } from '../../domain/errors/subscription-lifecycle.errors';
+import type { Subscription } from '../../domain/subscription.aggregate';
+
+const ZONE = 'America/Sao_Paulo';
+const SUSPENDED_AT = new Date('2026-03-01T15:00:00Z');
+const MARCH_END = localDateEndUTC('2026-03-31', ZONE);
+const CORRELATION = 'corr-reactivate';
+
+// One open-ended HOTSITE item (R$ 49,00 in the harness), started before any date a spec uses.
+const hotsite = () =>
+  new SubscriptionItemBuilder()
+    .withFeatureKey('HOTSITE')
+    .withStartsAt(new Date('2026-01-01T03:00:00Z'))
+    .build();
+
+const suspended = (reason: 'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR') =>
+  new SubscriptionBuilder()
+    .withTrialEndsAt(null)
+    .withItems([hotsite()])
+    .withSuspension(reason, SUSPENDED_AT)
+    .build();
+
+const scheduledCancel = () =>
+  new SubscriptionBuilder()
+    .withStatus('ACTIVE')
+    .withItems([hotsite()])
+    .withAnchorDay(1)
+    .withTrialEndsAt(null)
+    .withCurrentPeriod(new Date('2026-03-01T03:00:00Z'), MARCH_END)
+    .withCancelAt(MARCH_END)
+    .withNextDueDate('2026-05-01')
+    .build();
+
+describe('ReactivateSubscriptionUseCase (UC-134)', () => {
+  let h: ReturnType<typeof createCancelHarness>;
+
+  const reactivate = (subscription: Subscription) =>
+    h.reactivate.execute({ tenantId: subscription.tenantId, correlationId: CORRELATION });
+  const published = () => h.outbox.published.map((envelope) => envelope.eventName);
+  const stored = async (subscription: Subscription) =>
+    (await h.subscriptions.findByTenantId(subscription.tenantId))!;
+  const charge = async (subscription: Subscription, id: string) =>
+    (await h.charges.findById(subscription.tenantId, id))!;
+  const openRecovery = (subscription: Subscription) =>
+    h.charges.findOpenRecoveryBySubscription(subscription.tenantId, subscription.id);
+
+  beforeEach(() => {
+    h = createCancelHarness();
+  });
+
+  describe('a payment suspension: one month of the selected plan, paid to reactivate', () => {
+    it.each(['NON_PAYMENT', 'PAYMENT_REVERSED'] as const)(
+      '%s cancels the stale open charge and issues one payable RECOVERY charge, never a URL',
+      async (reason) => {
+        const subscription = suspended(reason);
+        await h.seedTenant(subscription);
+        const stale = await h.seedCharge(subscription, {
+          period: ['2026-03-01', '2026-03-31'],
+          dueDate: '2026-03-01',
+          status: 'OVERDUE',
+        });
+
+        const result = await reactivate(subscription);
+
+        expect(result.cancelAt).toBeNull();
+        expect(result.openCharge).toMatchObject({
+          kind: 'RECOVERY',
+          status: 'PENDING',
+          amountMinor: 4900,
+          hasPaymentLink: true,
+        });
+        expect(JSON.stringify(result)).not.toContain('https://');
+        const old = await charge(subscription, stale.id);
+        expect([old.status, old.providerCancelPending]).toEqual(['CANCELED', false]);
+        const recovery = (await openRecovery(subscription))!;
+        expect(recovery.id).toBe(result.openCharge!.id);
+        expect(recovery.periodStart).toBeNull();
+        expect(published()).toContain('ChargeIssued');
+        expect((await stored(subscription)).status).toBe('SUSPENDED');
+      },
+    );
+
+    it('CANCELED has no open charge: the recovery charge is priced from the plan the manager saved while suspended', async () => {
+      const subscription = suspended('CANCELED');
+      await h.seedTenant(subscription);
+      await h.savePlan.execute({
+        tenantId: subscription.tenantId,
+        items: [
+          { featureKey: 'HOTSITE', tier: 'STANDARD' },
+          { featureKey: 'BOOKING', tier: 'STANDARD' },
+        ],
+        actorId: 'manager-1',
+        correlationId: CORRELATION,
+      });
+
+      const result = await reactivate(subscription);
+
+      expect(result.openCharge).toMatchObject({ kind: 'RECOVERY', amountMinor: 4900 + 3900 });
+    });
+
+    it('is idempotent: a second call returns the same open charge and never a second recovery charge', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+
+      const first = await reactivate(subscription);
+      const second = await reactivate(subscription);
+
+      expect(second.openCharge?.id).toBe(first.openCharge?.id);
+      const recoveries = (await h.charges.findOpenByTenant(subscription.tenantId)).filter(
+        (c) => c.kind === 'RECOVERY',
+      );
+      expect(recoveries).toHaveLength(1);
+    });
+
+    it('treats an old charge the provider says was just paid as the payment: reactivated, no recovery charge left (A4)', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      const stale = await h.seedCharge(subscription, {
+        period: ['2026-03-01', '2026-03-31'],
+        dueDate: '2026-03-01',
+        status: 'OVERDUE',
+      });
+      h.provider.simulatePayment(stale.providerChargeId!, 'PIX');
+
+      const result = await reactivate(subscription);
+
+      expect(result).toEqual({ cancelAt: null, openCharge: null });
+      expect((await charge(subscription, stale.id)).status).toBe('PAID');
+      expect(await openRecovery(subscription)).toBeNull();
+      expect((await stored(subscription)).status).toBe('ACTIVE');
+    });
+
+    it('a provider that cannot create the charge → BILLING_PROVIDER_UNAVAILABLE, the charge stays PENDING for the retry (A3)', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      h.provider.failNextCall('UNAVAILABLE');
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(
+        BillingProviderUnavailableError,
+      );
+
+      const pending = (await openRecovery(subscription))!;
+      expect([pending.status, pending.providerCreationStatus]).toEqual(['PENDING', 'PENDING']);
+      // Inside the creation lease of the failed attempt a retry returns that same charge, with no
+      // link yet (`payment-link` then answers a retryable 503); it never issues a second charge.
+      const inside = await reactivate(subscription);
+      expect(inside.openCharge).toMatchObject({ id: pending.id, hasPaymentLink: false });
+      // Once the lease is over, the manager's retry makes it payable.
+      h.clock.advanceMs((PROVIDER_CREATION_LEASE_MINUTES + 1) * 60_000);
+      const retried = await reactivate(subscription);
+      expect(retried.openCharge).toMatchObject({ id: pending.id, hasPaymentLink: true });
+    });
+
+    it('an incomplete billing identity refuses the request and creates and cancels nothing (A6)', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription, { billable: false });
+      const stale = await h.seedCharge(subscription, {
+        period: ['2026-03-01', '2026-03-31'],
+        dueDate: '2026-03-01',
+        status: 'OVERDUE',
+      });
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(BillingAddressRequiredError);
+
+      expect((await charge(subscription, stale.id)).status).toBe('OVERDUE');
+      expect(await openRecovery(subscription)).toBeNull();
+      expect(published()).toEqual([]);
+    });
+
+    it('a recovery charge the sweep held for a missing address: still refused without the address, returned and made payable once it is saved', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription, { billable: false });
+      const held = await h.seedCharge(subscription, {
+        kind: 'RECOVERY',
+        dueDate: '2026-03-15',
+        ready: false,
+      });
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(BillingAddressRequiredError);
+      expect((await charge(subscription, held.id)).providerCreationStatus).toBe('PENDING');
+
+      // The manager saves the billing address.
+      h.accounts.saved.length = 0;
+      await h.accounts.save(
+        new BillingAccountBuilder()
+          .withTenantId(subscription.tenantId)
+          .withTaxId('11144477735', 'CPF')
+          .withAddress(new AddressBuilder().build())
+          .build(),
+      );
+      const result = await reactivate(subscription);
+
+      expect(result.openCharge).toMatchObject({ id: held.id, hasPaymentLink: true });
+      expect(
+        (await h.charges.findOpenByTenant(subscription.tenantId)).filter(
+          (c) => c.kind === 'RECOVERY',
+        ),
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('a scheduled cancel inside the paid period', () => {
+    it('clears cancelAt, raises no event and, outside the issue lead, leaves the cancelled period to the issue job with the due date moved back', async () => {
+      const subscription = scheduledCancel();
+      await h.seedTenant(subscription);
+
+      const result = await reactivate(subscription);
+
+      expect(result).toEqual({ cancelAt: null, openCharge: null });
+      const now = await stored(subscription);
+      expect(now.cancelAt).toBeNull();
+      expect(now.nextDueDate?.value).toBe('2026-04-01');
+      expect(published()).toEqual([]);
+      expect(await h.charges.findOpenByTenant(subscription.tenantId)).toEqual([]);
+    });
+
+    it('inside the issue lead the cancelled period is invoiced again at once, once, with its own period dates and no due-date advance beyond it', async () => {
+      h.clock.setTo(new Date('2026-03-25T15:00:00Z'));
+      const subscription = scheduledCancel();
+      await h.seedTenant(subscription);
+      const cancelled = new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .withPeriod('2026-04-01', '2026-04-30')
+        .withDueDate('2026-04-01')
+        .withStatus('CANCELED')
+        .build();
+      await h.charges.save(cancelled);
+
+      const result = await reactivate(subscription);
+
+      expect(result.openCharge).toBeNull();
+      const open = await h.charges.findOpenByTenant(subscription.tenantId);
+      expect(open).toHaveLength(1);
+      expect(open[0]).toMatchObject({ kind: 'PERIOD' });
+      expect(open[0]!.periodStart?.value).toBe('2026-04-01');
+      expect(open[0]!.periodEnd?.value).toBe('2026-04-30');
+      expect(open[0]!.providerCreationStatus).toBe('READY');
+      expect((await stored(subscription)).nextDueDate?.value).toBe('2026-05-01');
+      // A second reactivate has nothing to undo any more.
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(ReactivateNotAllowedError);
+    });
+
+    it('leaves the due date alone when a live charge already holds the cancelled period (it would collide on the period index)', async () => {
+      const subscription = scheduledCancel();
+      await h.seedTenant(subscription);
+      const paidLate = new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .withPeriod('2026-04-01', '2026-04-30')
+        .withDueDate('2026-04-01')
+        .withPaid('PIX', new Date('2026-03-09T12:00:00Z'))
+        .build();
+      await h.charges.save(paidLate);
+
+      await reactivate(subscription);
+
+      const now = await stored(subscription);
+      expect([now.cancelAt, now.nextDueDate?.value]).toEqual([null, '2026-05-01']);
+    });
+
+    it('with no billing address the period is held, not failed: the cancel is undone and the issue job finishes it later', async () => {
+      h.clock.setTo(new Date('2026-03-25T15:00:00Z'));
+      const subscription = scheduledCancel();
+      await h.seedTenant(subscription, { billable: false });
+
+      const result = await reactivate(subscription);
+
+      expect(result).toEqual({ cancelAt: null, openCharge: null });
+      expect((await stored(subscription)).cancelAt).toBeNull();
+      expect(await h.charges.findOpenByTenant(subscription.tenantId)).toEqual([]);
+    });
+  });
+
+  describe('the charge lock (B-C1) after the subscription lock', () => {
+    it('locks every open charge in one batched, tenant-scoped call', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      const stale = await h.seedCharge(subscription, {
+        period: ['2026-03-01', '2026-03-31'],
+        dueDate: '2026-03-01',
+        status: 'OVERDUE',
+      });
+      const lock = jest.spyOn(h.charges, 'findByIdsForUpdate');
+
+      await reactivate(subscription);
+
+      expect(lock).toHaveBeenCalledWith(subscription.tenantId, [stale.id]);
+    });
+
+    it('a charge that became PAID between the read and the lock is left alone and does not fail the reactivate', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      const stale = await h.seedCharge(subscription, {
+        period: ['2026-03-01', '2026-03-31'],
+        dueDate: '2026-03-01',
+        status: 'OVERDUE',
+      });
+      const settled = new ChargeBuilder()
+        .withId(stale.id)
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .withPeriod('2026-03-01', '2026-03-31')
+        .withDueDate('2026-03-01')
+        .withPaid('PIX', new Date('2026-03-10T14:00:00Z'))
+        .build();
+      jest.spyOn(h.charges, 'findByIdsForUpdate').mockResolvedValueOnce([settled]);
+
+      await expect(reactivate(subscription)).resolves.toMatchObject({
+        openCharge: { kind: 'RECOVERY' },
+      });
+
+      expect(settled.status).toBe('PAID');
+    });
+  });
+
+  describe('what the provider step answered', () => {
+    const answer = (creation: string, paid = false) =>
+      jest.spyOn(h.reissue, 'execute').mockResolvedValueOnce({ paid, creation: creation as never });
+
+    it.each(['CANCELED', 'EXEMPT'])(
+      '%s: the charge was closed meanwhile (a plan save re-issued it): the answer is the charge open now, not an error',
+      async (creation) => {
+        const subscription = suspended('NON_PAYMENT');
+        await h.seedTenant(subscription);
+        answer(creation);
+
+        const result = await reactivate(subscription);
+
+        expect(result.openCharge).toMatchObject({ kind: 'RECOVERY' });
+      },
+    );
+
+    it('HELD: the billing identity went missing meanwhile → BILLING_ADDRESS_REQUIRED', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      answer('HELD');
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(BillingAddressRequiredError);
+    });
+
+    it.each(['PROVIDER_FAILED', 'PROVIDER_UNSUPPORTED', 'TENANT_INACTIVE'])(
+      '%s → a retryable BILLING_PROVIDER_UNAVAILABLE, the charge stays for the retry',
+      async (creation) => {
+        const subscription = suspended('NON_PAYMENT');
+        await h.seedTenant(subscription);
+        answer(creation);
+
+        await expect(reactivate(subscription)).rejects.toBeInstanceOf(
+          BillingProviderUnavailableError,
+        );
+
+        expect(await openRecovery(subscription)).not.toBeNull();
+      },
+    );
+  });
+
+  describe('refusals: nothing changes', () => {
+    it('an OPERATOR suspension is never lifted by the manager, whatever the address or an open charge', async () => {
+      const subscription = suspended('OPERATOR');
+      await h.seedTenant(subscription);
+
+      await expect(reactivate(subscription)).rejects.toMatchObject({
+        reason: 'OPERATOR_SUSPENSION',
+      });
+
+      expect((await stored(subscription)).suspensionReason).toBe('OPERATOR');
+      expect(await openRecovery(subscription)).toBeNull();
+      expect(published()).toEqual([]);
+    });
+
+    it.each([
+      [
+        'an active subscription with nothing scheduled',
+        () => new SubscriptionBuilder().withStatus('ACTIVE'),
+      ],
+      ['an exempt subscription', () => new SubscriptionBuilder().withExempt(true)],
+    ])('%s has nothing to reactivate', async (_label, build) => {
+      const subscription = build().build();
+      await h.seedTenant(subscription);
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(ReactivateNotAllowedError);
+
+      expect(published()).toEqual([]);
+    });
+  });
+
+  it("only ever touches the caller's tenant", async () => {
+    const mine = suspended('NON_PAYMENT');
+    const theirs = suspended('NON_PAYMENT');
+    await h.seedTenant(mine);
+    await h.seedTenant(theirs);
+
+    await reactivate(mine);
+
+    expect(await openRecovery(theirs)).toBeNull();
+    expect(await openRecovery(mine)).not.toBeNull();
+  });
+
+  it('answers not found for a tenant with no subscription', async () => {
+    await expect(
+      h.reactivate.execute({
+        tenantId: '0197b0a0-0000-7000-8000-0000000000ff',
+        correlationId: CORRELATION,
+      }),
+    ).rejects.toBeInstanceOf(BillingTenantNotFoundError);
+  });
+});

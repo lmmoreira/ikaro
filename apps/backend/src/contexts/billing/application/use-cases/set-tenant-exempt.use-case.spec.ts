@@ -2,8 +2,10 @@ import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-cl
 import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-memory-billing-platform.port';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
-import { SubscriptionBuilder } from '../../../../test/builders/billing';
+import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import { InMemoryChargeRepository } from '../../../../test/repositories/billing/in-memory-charge.repository';
 import { InMemoryOperatorAuditRepository } from '../../../../test/repositories/billing/in-memory-operator-audit.repository';
+import type { ProviderChargeCancellationService } from '../services/provider-charge-cancellation.service';
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
 import {
   BillingTenantNotFoundError,
@@ -21,6 +23,8 @@ describe('SetTenantExemptUseCase', () => {
   let subscriptions: InMemorySubscriptionRepository;
   let audits: InMemoryOperatorAuditRepository;
   let platform: InMemoryBillingPlatformPort;
+  let charges: InMemoryChargeRepository;
+  let cancelAtProvider: jest.Mock;
   let useCase: SetTenantExemptUseCase;
 
   beforeEach(() => {
@@ -29,6 +33,8 @@ describe('SetTenantExemptUseCase', () => {
     subscriptions = new InMemorySubscriptionRepository(outbox);
     audits = new InMemoryOperatorAuditRepository();
     platform = new InMemoryBillingPlatformPort();
+    charges = new InMemoryChargeRepository(outbox);
+    cancelAtProvider = jest.fn().mockResolvedValue({});
     useCase = new SetTenantExemptUseCase(
       subscriptions,
       audits,
@@ -36,6 +42,8 @@ describe('SetTenantExemptUseCase', () => {
       new AdvanceableClock(NOW),
       platform,
       { appEnv: 'local', platformOwnerSlug: OWNER_SLUG },
+      charges,
+      { execute: cancelAtProvider } as unknown as ProviderChargeCancellationService,
     );
   });
 
@@ -81,6 +89,112 @@ describe('SetTenantExemptUseCase', () => {
     expect(outbox.published[0]).toMatchObject({
       eventName: 'SubscriptionReactivated',
       data: { suspendedAt: SUSPENDED_AT.toISOString(), reactivatedAt: NOW.toISOString() },
+    });
+  });
+
+  describe('open charges (UC-137 step 1, M26-S20)', () => {
+    const open = (
+      subscription: { tenantId: string; id: string },
+      providerChargeId: string | null,
+    ) => {
+      const builder = new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .withPeriod('2026-12-01', '2026-12-31')
+        .withDueDate('2026-12-01');
+      return (
+        providerChargeId ? builder.withProviderReady('ASAAS', providerChargeId) : builder
+      ).build();
+    };
+
+    it('cancels every open charge locally, flags the ones the provider knows and cancels them there after commit, with no event of its own', async () => {
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await subscriptions.save(subscription);
+      const known = open(subscription, 'pay_known');
+      const unknown = new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .asRecovery()
+        .build();
+      await charges.save(known);
+      await charges.save(unknown);
+      outbox.published.length = 0;
+      const lock = jest.spyOn(charges, 'findByIdsForUpdate');
+
+      await useCase.execute({ tenantId: subscription.tenantId, ...INPUT, exempt: true });
+
+      const stored = async (id: string) => (await charges.findById(subscription.tenantId, id))!;
+      expect([
+        (await stored(known.id)).status,
+        (await stored(known.id)).providerCancelPending,
+      ]).toEqual(['CANCELED', true]);
+      expect([
+        (await stored(unknown.id)).status,
+        (await stored(unknown.id)).providerCancelPending,
+      ]).toEqual(['CANCELED', false]);
+      // One batched, tenant-scoped lock over every open charge.
+      expect(lock).toHaveBeenCalledTimes(1);
+      expect(lock.mock.calls[0]![0]).toBe(subscription.tenantId);
+      expect([...lock.mock.calls[0]![1]].sort()).toEqual([known.id, unknown.id].sort());
+      expect(cancelAtProvider).toHaveBeenCalledTimes(1);
+      expect(cancelAtProvider).toHaveBeenCalledWith({
+        tenantId: subscription.tenantId,
+        chargeIds: [known.id],
+        correlationId: INPUT.correlationId,
+      });
+      // No email-triggering event of any kind: an exempt subscription is never emailed about billing.
+      expect(outbox.published).toHaveLength(0);
+    });
+
+    it('leaves a paid charge and another tenant’s open charge alone', async () => {
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      const other = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await subscriptions.save(subscription);
+      await subscriptions.save(other);
+      const paid = new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .withPaid('PIX', NOW)
+        .build();
+      const theirs = open(other, 'pay_theirs');
+      await charges.save(paid);
+      await charges.save(theirs);
+
+      await useCase.execute({ tenantId: subscription.tenantId, ...INPUT, exempt: true });
+
+      expect((await charges.findById(subscription.tenantId, paid.id))!.status).toBe('PAID');
+      expect((await charges.findById(other.tenantId, theirs.id))!.status).toBe('PENDING');
+      expect(cancelAtProvider).not.toHaveBeenCalled();
+    });
+
+    it('does not touch charges when clearing exempt, nor when the tenant is already exempt', async () => {
+      const exempt = new SubscriptionBuilder().withStatus('ACTIVE').withExempt(true).build();
+      await subscriptions.save(exempt);
+      seedTenant('lavacar', exempt.tenantId);
+      const stray = open(exempt, 'pay_stray');
+      await charges.save(stray);
+
+      await useCase.execute({ tenantId: exempt.tenantId, ...INPUT, exempt: true });
+      await useCase.execute({ tenantId: exempt.tenantId, ...INPUT, exempt: false });
+
+      expect((await charges.findById(exempt.tenantId, stray.id))!.status).toBe('PENDING');
+      expect(cancelAtProvider).not.toHaveBeenCalled();
+    });
+
+    it('answers success when the provider step fails: the local cancel is committed and reconcile retries', async () => {
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await subscriptions.save(subscription);
+      const known = open(subscription, 'pay_known');
+      await charges.save(known);
+      cancelAtProvider.mockRejectedValueOnce(new Error('provider down'));
+
+      await expect(
+        useCase.execute({ tenantId: subscription.tenantId, ...INPUT, exempt: true }),
+      ).resolves.toMatchObject({ exempt: true });
+
+      expect((await charges.findById(subscription.tenantId, known.id))!.providerCancelPending).toBe(
+        true,
+      );
     });
   });
 

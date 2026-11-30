@@ -1,0 +1,621 @@
+import { TypeOrmBookableUntilLockAdapter } from '../../../../shared/infrastructure/typeorm-bookable-until-lock.adapter';
+import {
+  addDaysUTC,
+  localDateEndUTC,
+  todayInTimezone,
+} from '../../../../shared/utils/calendar-date';
+import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
+import { ChargeBuilder, SubscriptionItemEntityBuilder } from '../../../../test/builders/billing';
+import { InMemoryBillingBookingPort } from '../../../../test/infrastructure/in-memory-billing-booking.port';
+import {
+  createSweepWorld,
+  type SweepTenant,
+  type SweepWorld,
+} from '../../../../test/utils/billing-sweep-world';
+import {
+  databaseNow,
+  holdTransaction,
+  waitForBlockedLock,
+} from '../../../../test/utils/booking-lock-race-world';
+import { issuedPeriodWindow } from '../../domain/subscription-issue-window';
+import { ReactivateNotAllowedError } from '../../domain/errors/subscription-lifecycle.errors';
+import { OperatorAuditEntity } from '../../infrastructure/entities/operator-audit.entity';
+import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
+import { SubscriptionItemEntity } from '../../infrastructure/entities/subscription-item.entity';
+import { TypeOrmOperatorAuditRepository } from '../../infrastructure/repositories/typeorm-operator-audit.repository';
+import { PeriodChargeIssuer } from '../services/period-charge-issuer.service';
+import { PlanChangeChargePlanner } from '../services/plan-change-charge-planner.service';
+import { ProviderChargeReissueService } from '../services/provider-charge-reissue.service';
+import { RecoveryChargePlanner } from '../services/recovery-charge-planner.service';
+import { CancelSubscriptionUseCase } from './cancel-subscription.use-case';
+import { ReactivateSubscriptionUseCase } from './reactivate-subscription.use-case';
+import { SavePlanUseCase } from './save-plan.use-case';
+import { SetTenantExemptUseCase } from './set-tenant-exempt.use-case';
+
+const ZONE = 'America/Sao_Paulo';
+const HOTSITE = { featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const };
+
+// The real repositories, row locks and transactions against Postgres (docs/LOCK_CATALOG.md B-R1,
+// B-C1 and the open-recovery unique). The clock is the real one; the fake provider sits behind the
+// real registry; the seeded BR price list prices every feature.
+describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integration, UC-133, UC-134)', () => {
+  let world: SweepWorld;
+  let issuer: PeriodChargeIssuer;
+  let cancel: CancelSubscriptionUseCase;
+  let reactivate: ReactivateSubscriptionUseCase;
+  let savePlan: SavePlanUseCase;
+  let setExempt: SetTenantExemptUseCase;
+  let booking: InMemoryBillingBookingPort;
+  const today = () => todayInTimezone(ZONE, new Date());
+
+  beforeAll(async () => {
+    world = await createSweepWorld();
+    booking = new InMemoryBillingBookingPort();
+    issuer = new PeriodChargeIssuer(
+      world.subscriptions,
+      world.accounts,
+      world.charges,
+      world.prices,
+      world.txManager,
+      world.clock,
+      world.creation,
+    );
+    const recoveryPlanner = new RecoveryChargePlanner(world.charges, world.prices);
+    const reissue = new ProviderChargeReissueService(world.cancellation, world.creation);
+    cancel = new CancelSubscriptionUseCase(
+      world.subscriptions,
+      world.accounts,
+      world.charges,
+      world.txManager,
+      world.clock,
+      world.cancellation,
+    );
+    reactivate = new ReactivateSubscriptionUseCase(
+      world.subscriptions,
+      world.accounts,
+      world.charges,
+      world.txManager,
+      world.clock,
+      recoveryPlanner,
+      reissue,
+      issuer,
+    );
+    savePlan = new SavePlanUseCase(
+      world.subscriptions,
+      world.accounts,
+      world.charges,
+      world.prices,
+      booking,
+      new TypeOrmBookableUntilLockAdapter(),
+      world.txManager,
+      world.clock,
+      new PlanChangeChargePlanner(world.charges, world.prices, recoveryPlanner),
+      reissue,
+      issuer,
+    );
+    setExempt = new SetTenantExemptUseCase(
+      world.subscriptions,
+      new TypeOrmOperatorAuditRepository(world.ds.getRepository(OperatorAuditEntity)),
+      world.txManager,
+      world.clock,
+      world.platform,
+      { appEnv: 'local', platformOwnerSlug: null },
+      world.charges,
+      world.cancellation,
+    );
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    booking.clear();
+    world.outbox.published.length = 0;
+    await world.cleanup();
+  });
+
+  afterAll(async () => {
+    await world.destroy();
+  });
+
+  const input = (tenant: SweepTenant) => ({
+    tenantId: tenant.tenantId,
+    correlationId: 'corr-s20',
+  });
+  // Both answers read through one loose shape, so a test can name the field it checks.
+  interface Answer {
+    status?: string;
+    cancelAt?: string | null;
+    openCharge?: { id: string } | null;
+  }
+  const doCancel = (tenant: SweepTenant): Promise<Answer> => cancel.execute(input(tenant));
+  const doReactivate = (tenant: SweepTenant): Promise<Answer> => reactivate.execute(input(tenant));
+
+  // An ACTIVE tenant whose paid period ends the day before `effective`, with the next period's
+  // invoice already issued: the cancel's usual customer.
+  async function seedActive(
+    daysUntilEffective = 9,
+  ): Promise<{ tenant: SweepTenant; effective: string }> {
+    const effective = addDaysUTC(today(), daysUntilEffective);
+    const anchorDay = Math.min(Number(effective.slice(8, 10)), 28);
+    const nextDue = issuedPeriodWindow(CalendarDate.reconstitute(effective), anchorDay).nextDueDate;
+    const tenant = await world.seedSubscription({
+      configure: (b) => b.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate(nextDue.value),
+    });
+    await world.ds.getRepository(SubscriptionEntity).update(
+      { tenantId: tenant.tenantId },
+      {
+        anchorDay,
+        currentPeriodStart: world.daysAgo(20),
+        currentPeriodEnd: localDateEndUTC(addDaysUTC(effective, -1), ZONE),
+      },
+    );
+    return { tenant, effective };
+  }
+
+  const openRecovery = async (tenant: SweepTenant) =>
+    (await world.chargeRows(tenant.tenantId)).filter(
+      (row) => row.kind === 'RECOVERY' && (row.status === 'PENDING' || row.status === 'OVERDUE'),
+    );
+
+  describe('reactivate', () => {
+    it('B-R1 and the open-recovery unique: two simultaneous reactivates leave one open recovery charge and both answers carry it', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('NON_PAYMENT', world.daysAgo(3))
+            .withTrialEndsAt(null),
+      });
+
+      const [first, second] = await Promise.all([doReactivate(tenant), doReactivate(tenant)]);
+
+      const rows = await openRecovery(tenant);
+      expect(rows).toHaveLength(1);
+      expect((first.openCharge as { id: string }).id).toBe(rows[0]!.id);
+      expect((second.openCharge as { id: string }).id).toBe(rows[0]!.id);
+      expect(rows[0]!.providerCreationStatus).toBe('READY');
+    });
+
+    it('B-R1: a manager reactivate racing a plan save on a payment-suspended subscription leaves exactly one open recovery charge, priced from the plan that won', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('CANCELED', world.daysAgo(3))
+            .withTrialEndsAt(null),
+      });
+      await world.ds
+        .getRepository(SubscriptionItemEntity)
+        .insert(
+          new SubscriptionItemEntityBuilder()
+            .withTenantId(tenant.tenantId)
+            .withSubscriptionId(tenant.subscriptionId)
+            .withFeatureKey('BOOKING')
+            .withStartsAt(world.daysAgo(30))
+            .build(),
+        );
+
+      const settled = await Promise.allSettled([
+        doReactivate(tenant),
+        savePlan.execute({
+          tenantId: tenant.tenantId,
+          items: [HOTSITE],
+          actorId: 'manager-1',
+          correlationId: 'corr-save',
+        }),
+      ]);
+
+      expect(settled).toEqual([
+        expect.objectContaining({ status: 'fulfilled' }),
+        expect.objectContaining({ status: 'fulfilled' }),
+      ]);
+      const rows = await openRecovery(tenant);
+      expect(rows).toHaveLength(1);
+      // Whichever came first, the surviving charge carries the saved selection: HOTSITE alone.
+      const selection = (await world.subscriptions.findByTenantId(tenant.tenantId))!.selection;
+      const lines = (await world.charges.findById(tenant.tenantId, rows[0]!.id))!.lines.map(
+        (line) => line.featureKey,
+      );
+      expect(lines.sort()).toEqual(selection.map((entry) => entry.featureKey).sort());
+      expect(lines).toEqual(['HOTSITE']);
+    });
+
+    it('a sweep-held recovery charge is created at the provider by the reactivate once the address is saved, and no second one is made', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('NON_PAYMENT', world.daysAgo(3))
+            .withTrialEndsAt(null),
+      });
+      const held = await world.seedCharge(tenant, {
+        kind: 'RECOVERY',
+        dueDate: addDaysUTC(today(), 5),
+        ready: false,
+      });
+
+      const result = await doReactivate(tenant);
+
+      expect((result.openCharge as { id: string }).id).toBe(held.id);
+      const rows = await openRecovery(tenant);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ id: held.id, providerCreationStatus: 'READY' });
+    });
+
+    it('a provider that cannot create the charge → BILLING_PROVIDER_UNAVAILABLE, the charge stays PENDING for S05’s retry, which makes it payable', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('NON_PAYMENT', world.daysAgo(3))
+            .withTrialEndsAt(null),
+      });
+      world.provider.failNextCall('UNAVAILABLE');
+
+      await expect(doReactivate(tenant)).rejects.toMatchObject({
+        code: 'BILLING_PROVIDER_UNAVAILABLE',
+      });
+
+      const [pending] = await openRecovery(tenant);
+      expect(pending).toMatchObject({ status: 'PENDING', providerCreationStatus: 'PENDING' });
+      await expect(
+        world.creation.execute({
+          tenantId: tenant.tenantId,
+          chargeId: pending!.id,
+          correlationId: 'corr-retry',
+        }),
+      ).resolves.toMatch(/READY|NOT_CLAIMED/);
+    });
+
+    it('the old charge the provider says was just paid is the payment: reactivated through ApplyChargeFactService, no recovery charge', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('NON_PAYMENT', world.daysAgo(3))
+            .withTrialEndsAt(null),
+      });
+      const stale = await world.seedCharge(tenant, {
+        period: [addDaysUTC(today(), -30), addDaysUTC(today(), -1)],
+        dueDate: addDaysUTC(today(), -30),
+        status: 'OVERDUE',
+      });
+      world.provider.simulatePayment(stale.providerChargeId!, 'PIX');
+
+      const result = await doReactivate(tenant);
+
+      expect(result.openCharge).toBeNull();
+      expect(await openRecovery(tenant)).toHaveLength(0);
+      const row = await world.subscriptionRow(tenant.tenantId);
+      expect(row.status).toBe('ACTIVE');
+    });
+
+    it('undoing a scheduled cancel inside the paid period invoices the cancelled period exactly once, with its own dates and no due-date advance beyond it', async () => {
+      const { tenant, effective } = await seedActive();
+      const original = await world.subscriptionRow(tenant.tenantId);
+      const next = await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+      });
+
+      await doCancel(tenant);
+      const afterCancel = await world.subscriptionRow(tenant.tenantId);
+      expect(afterCancel.cancelAt).not.toBeNull();
+      expect((await world.chargeRows(tenant.tenantId)).find((r) => r.id === next.id)).toMatchObject(
+        {
+          status: 'CANCELED',
+          providerCancelPending: false,
+        },
+      );
+
+      const result = await doReactivate(tenant);
+
+      expect(result.openCharge).toBeNull();
+      const after = await world.subscriptionRow(tenant.tenantId);
+      expect(after.cancelAt).toBeNull();
+      expect(after.nextDueDate).toBe(original.nextDueDate);
+      const live = (await world.chargeRows(tenant.tenantId)).filter(
+        (r) => r.kind === 'PERIOD' && r.status !== 'CANCELED' && r.periodStart === effective,
+      );
+      expect(live).toHaveLength(1);
+      expect(live[0]).toMatchObject({
+        id: expect.not.stringMatching(next.id),
+        providerCreationStatus: 'READY',
+      });
+    });
+
+    it('two simultaneous undo calls: one undoes the cancel, the other finds nothing to reactivate, and the period is invoiced once', async () => {
+      const { tenant, effective } = await seedActive();
+      await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+      });
+      await doCancel(tenant);
+
+      const settled = await Promise.allSettled([doReactivate(tenant), doReactivate(tenant)]);
+
+      expect(settled.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      const failure = settled.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+      expect(failure.reason).toBeInstanceOf(ReactivateNotAllowedError);
+      const live = (await world.chargeRows(tenant.tenantId)).filter(
+        (r) => r.kind === 'PERIOD' && r.status !== 'CANCELED' && r.periodStart === effective,
+      );
+      expect(live).toHaveLength(1);
+    });
+  });
+
+  describe('the acceptance criteria that need real rows', () => {
+    it('undoing a cancel outside the issue lead issues nothing yet: the due date is back at the cancelled period and the job picks it up later', async () => {
+      const { tenant, effective } = await seedActive(20);
+
+      await doCancel(tenant);
+      await doReactivate(tenant);
+
+      const row = await world.subscriptionRow(tenant.tenantId);
+      expect([row.cancelAt, row.nextDueDate]).toEqual([null, effective]);
+      expect(await world.chargeRows(tenant.tenantId)).toHaveLength(0);
+    });
+
+    it('a live charge already holding the cancelled period keeps the due date where it is, so the issue job never collides on the period index', async () => {
+      const { tenant, effective } = await seedActive();
+      const before = await world.subscriptionRow(tenant.tenantId);
+      await world.ds
+        .getRepository(SubscriptionEntity)
+        .update({ tenantId: tenant.tenantId }, { cancelAt: before.currentPeriodEnd });
+      const live = await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+      });
+
+      await doReactivate(tenant);
+
+      const row = await world.subscriptionRow(tenant.tenantId);
+      expect([row.cancelAt, row.nextDueDate]).toEqual([null, before.nextDueDate]);
+      const rows = await world.chargeRows(tenant.tenantId);
+      expect(rows.map((r) => r.id)).toEqual([live.id]);
+    });
+
+    it('a recovery charge needs the billing address: without it nothing is created and the stale charge stays payable (422)', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('NON_PAYMENT', world.daysAgo(3))
+            .withTrialEndsAt(null),
+        billable: false,
+      });
+      const stale = await world.seedCharge(tenant, {
+        period: [addDaysUTC(today(), -30), addDaysUTC(today(), -1)],
+        dueDate: addDaysUTC(today(), -30),
+        status: 'OVERDUE',
+      });
+
+      await expect(doReactivate(tenant)).rejects.toMatchObject({
+        code: 'BILLING_ADDRESS_REQUIRED',
+      });
+
+      const rows = await world.chargeRows(tenant.tenantId);
+      expect(rows.map((r) => [r.id, r.status])).toEqual([[stale.id, 'OVERDUE']]);
+    });
+
+    it('after a paid recovery month, a cancel keeps the month the manager paid for (the older paid invoices end long before it)', async () => {
+      const { tenant } = await seedActive();
+      const recoveryEnd = addDaysUTC(today(), 25);
+      await world.ds
+        .getRepository(SubscriptionEntity)
+        .update(
+          { tenantId: tenant.tenantId },
+          { currentPeriodEnd: localDateEndUTC(recoveryEnd, ZONE) },
+        );
+      const old = new ChargeBuilder()
+        .withTenantId(tenant.tenantId)
+        .withSubscriptionId(tenant.subscriptionId)
+        .withPeriod(addDaysUTC(today(), -120), addDaysUTC(today(), -90))
+        .withDueDate(addDaysUTC(today(), -120))
+        .withVersion(undefined)
+        .withPaid('PIX', world.daysAgo(121))
+        .build();
+      await world.charges.save(old);
+
+      const result = await doCancel(tenant);
+
+      expect(result).toEqual({ cancelAt: localDateEndUTC(recoveryEnd, ZONE).toISOString() });
+    });
+
+    it('a plan save that wins after the reactivate re-issues the recovery charge at the new amount, whatever the suspension reason', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('CANCELED', world.daysAgo(3))
+            .withTrialEndsAt(null),
+      });
+      await world.ds
+        .getRepository(SubscriptionItemEntity)
+        .insert(
+          new SubscriptionItemEntityBuilder()
+            .withTenantId(tenant.tenantId)
+            .withSubscriptionId(tenant.subscriptionId)
+            .withFeatureKey('BOOKING')
+            .withStartsAt(world.daysAgo(30))
+            .build(),
+        );
+      const first = await doReactivate(tenant);
+
+      await savePlan.execute({
+        tenantId: tenant.tenantId,
+        items: [HOTSITE],
+        actorId: 'manager-1',
+        correlationId: 'corr-save-after',
+      });
+
+      const rows = await openRecovery(tenant);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.id).not.toBe(first.openCharge!.id);
+      const lines = (await world.charges.findById(tenant.tenantId, rows[0]!.id))!.lines;
+      expect(lines.map((line) => line.featureKey)).toEqual(['HOTSITE']);
+    });
+  });
+
+  describe('cancel', () => {
+    it('B-R1: a payment that lands first leaves the subscription ACTIVE with a cancel scheduled at the paid end, not an immediate suspension', async () => {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b.withStatus('PAST_DUE').withPastDueSince(world.daysAgo(3)).withTrialEndsAt(null),
+      });
+      const periodEnd = addDaysUTC(today(), 29);
+      // The holder's shape is a payment: the subscription row, moved back to ACTIVE, committed.
+      const holder = await holdTransaction({ txManager: world.txManager }, async () => {
+        const subscription = await world.subscriptions.findByTenantIdForUpdate(tenant.tenantId);
+        subscription!.markPeriodPaid(
+          CalendarDate.reconstitute(today()),
+          CalendarDate.reconstitute(periodEnd),
+          new Date(),
+          'corr-holder',
+          null,
+        );
+        await world.subscriptions.save(subscription!);
+      });
+      const since = await databaseNow(world.ds);
+      const cancelling = doCancel(tenant).then(
+        (value) => value,
+        (err: unknown) => err,
+      );
+
+      try {
+        await waitForBlockedLock(world.ds, 'row', since);
+      } finally {
+        await holder.release();
+      }
+      const result = await cancelling;
+
+      expect(result).toEqual({ cancelAt: localDateEndUTC(periodEnd, ZONE).toISOString() });
+      const row = await world.subscriptionRow(tenant.tenantId);
+      expect(row.status).toBe('ACTIVE');
+    });
+
+    it('a cancel racing an in-flight provider creation: the orphan provider charge is marked provider_cancel_pending and cancelled by the retry', async () => {
+      const { tenant, effective } = await seedActive();
+      const pending = await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+        ready: false,
+      });
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const createCharge = world.provider.createCharge.bind(world.provider);
+      jest.spyOn(world.provider, 'createCharge').mockImplementationOnce(async (input) => {
+        const created = await createCharge(input);
+        await gate;
+        return created;
+      });
+
+      const creating = world.creation.execute({
+        tenantId: tenant.tenantId,
+        chargeId: pending.id,
+        correlationId: 'corr-create',
+      });
+      // The provider has the invoice while the manager cancels.
+      await world.chargeRows(tenant.tenantId);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await doCancel(tenant);
+      // The provider cancel that creation then makes fails once: the orphan stays flagged.
+      world.provider.failNextCall('UNAVAILABLE');
+      release();
+      await creating;
+
+      const row = (await world.chargeRows(tenant.tenantId)).find((r) => r.id === pending.id)!;
+      expect(row).toMatchObject({ status: 'CANCELED', providerCancelPending: true });
+      expect(row.providerChargeId).not.toBeNull();
+      // S07's retry (the same service the cancel runs after commit) cancels it at the provider.
+      await world.cancellation.execute({
+        tenantId: tenant.tenantId,
+        chargeIds: [pending.id],
+        correlationId: 'corr-retry',
+      });
+      const settled = (await world.chargeRows(tenant.tenantId)).find((r) => r.id === pending.id)!;
+      expect(settled.providerCancelPending).toBe(false);
+    });
+
+    it('a provider cancel that fails leaves the local cancel saved and flagged for reconcile (A2)', async () => {
+      const { tenant, effective } = await seedActive();
+      const next = await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+      });
+      world.provider.failNextCall('UNAVAILABLE');
+
+      const result = await doCancel(tenant);
+
+      expect(result.cancelAt).toBeDefined();
+      expect((await world.chargeRows(tenant.tenantId)).find((r) => r.id === next.id)).toMatchObject(
+        {
+          status: 'CANCELED',
+          providerCancelPending: true,
+        },
+      );
+    });
+
+    it('negative guarantee: a late payment on the invoice the cancel closed keeps access to the paid period (the cancel date moves to its end)', async () => {
+      const { tenant, effective } = await seedActive();
+      const next = await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+      });
+      world.provider.failNextCall('UNAVAILABLE');
+      await doCancel(tenant);
+      world.provider.simulatePayment(next.providerChargeId!, 'PIX');
+
+      await world.cancellation.execute({
+        tenantId: tenant.tenantId,
+        chargeIds: [next.id],
+        correlationId: 'corr-late',
+      });
+
+      const rows = await world.chargeRows(tenant.tenantId);
+      expect(rows.find((r) => r.id === next.id)!.status).toBe('PAID');
+      const row = await world.subscriptionRow(tenant.tenantId);
+      expect(row.status).toBe('ACTIVE');
+      expect(row.cancelAt).toEqual(localDateEndUTC(addDaysUTC(effective, 29), ZONE));
+    });
+
+    it("tenant isolation: cancelling tenant A's subscription leaves tenant B's subscription and invoice untouched", async () => {
+      const a = await seedActive();
+      const b = await seedActive();
+      const theirs = await world.seedCharge(b.tenant, {
+        period: [b.effective, addDaysUTC(b.effective, 29)],
+        dueDate: b.effective,
+      });
+
+      await doCancel(a.tenant);
+
+      expect((await world.subscriptionRow(b.tenant.tenantId)).cancelAt).toBeNull();
+      expect(
+        (await world.chargeRows(b.tenant.tenantId)).find((r) => r.id === theirs.id)!.status,
+      ).toBe('PENDING');
+    });
+  });
+
+  describe('the operator’s exempt hook (UC-137 step 1)', () => {
+    it('setting exempt cancels the open charge locally and at the provider, in the same call', async () => {
+      const { tenant, effective } = await seedActive();
+      const open = await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+      });
+
+      await setExempt.execute({
+        tenantId: tenant.tenantId,
+        operator: 'Ana Souza',
+        reason: 'partner account',
+        exempt: true,
+        correlationId: 'corr-exempt',
+      });
+
+      const row = (await world.chargeRows(tenant.tenantId)).find((r) => r.id === open.id)!;
+      expect(row).toMatchObject({ status: 'CANCELED', providerCancelPending: false });
+      expect((await world.subscriptionRow(tenant.tenantId)).exempt).toBe(true);
+    });
+  });
+});

@@ -279,6 +279,22 @@ export class Charge extends AggregateRoot {
   }
 
   /**
+   * The local half of cancelling an unpaid charge, shared by every path that does it (the plan
+   * save, the status sweep, the manager's cancel and reactivate, the operator's exempt): `cancel()`,
+   * plus the `provider_cancel_pending` flag when the provider already knows the charge, so the
+   * provider call after commit (and reconcile, if it fails) finishes the job. Returns whether the
+   * provider has to be asked: `false` for a charge the provider never saw and for one that was
+   * already cancelled (its flag is whatever the first cancel left, never set again here).
+   */
+  cancelLocally(): boolean {
+    const alreadyCancelled = this._status === 'CANCELED';
+    this.cancel();
+    if (alreadyCancelled || this.providerChargeId === null) return false;
+    this.markProviderCancelPending();
+    return true;
+  }
+
+  /**
    * The provider's refunded total so far. Only a `PAID` charge is refunded: a partial refund only
    * raises `refunded`, the full amount also sets `REFUNDED`. The total is absolute, so a repeated
    * or older fact changes nothing, and more than the amount is illegal.

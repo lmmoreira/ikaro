@@ -315,6 +315,72 @@ describe('BillingController (component)', () => {
     });
   });
 
+  describe('cancel and reactivate (M26-S20)', () => {
+    const act = (route: 'cancel' | 'reactivate', jwt?: string) => {
+      const call = request(app.getHttpServer()).post(`/v1/billing/${route}`);
+      return jwt === undefined ? call : call.set('Authorization', `Bearer ${jwt}`);
+    };
+
+    it.each(['cancel', 'reactivate'] as const)('POST %s → 401 without a token', async (route) => {
+      expect((await act(route)).status).toBe(401);
+      expect(backendHttpService.post).not.toHaveBeenCalled();
+    });
+
+    it.each(['cancel', 'reactivate'] as const)(
+      'POST %s → 403 for STAFF and CUSTOMER, backend never called',
+      async (route) => {
+        setupActiveGuardMock(httpService);
+
+        const staff = await act(route, makeStaffJwt(jwtService));
+        const customer = await act(route, makeCustomerJwt(jwtService));
+
+        expect([staff.status, customer.status]).toEqual([403, 403]);
+        expect(backendHttpService.post).not.toHaveBeenCalled();
+      },
+    );
+
+    it('POST cancel → 200 for a MANAGER with the scheduled end, nothing undeclared on the wire', async () => {
+      setupActiveGuardMock(httpService);
+      backendHttpService.post.mockResolvedValueOnce({
+        cancelAt: '2026-12-31T02:59:59.999Z',
+        providerChargeIds: ['pay_internal'],
+      });
+
+      const res = await act('cancel', makeManagerJwt(jwtService));
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ cancelAt: '2026-12-31T02:59:59.999Z' });
+      expect(res.text).not.toContain('pay_internal');
+      expect(backendHttpService.post).toHaveBeenCalledWith('/billing/cancel', {});
+    });
+
+    it('POST reactivate → 200 for a MANAGER with the recovery charge and never a URL', async () => {
+      setupActiveGuardMock(httpService);
+      backendHttpService.post.mockResolvedValueOnce({
+        cancelAt: null,
+        openCharge: {
+          id: '50000000-0000-4000-8000-000000000011',
+          kind: 'RECOVERY',
+          dueDate: '2026-12-05',
+          subtotalMinor: 8800,
+          taxMinor: 0,
+          amountMinor: 8800,
+          status: 'PENDING',
+          hasPaymentLink: true,
+          paymentLinkExpiresAt: null,
+          paymentUrl: 'https://pay.example/i/1',
+        },
+      });
+
+      const res = await act('reactivate', makeManagerJwt(jwtService));
+
+      expect(res.status).toBe(200);
+      expect(res.body.openCharge).toMatchObject({ kind: 'RECOVERY', amountMinor: 8800 });
+      expect(res.text).not.toContain('pay.example');
+      expect(backendHttpService.post).toHaveBeenCalledWith('/billing/reactivate', {});
+    });
+  });
+
   describe('paying a charge (M26-S15)', () => {
     const CHARGE_ID = '50000000-0000-4000-8000-000000000001';
     const pay = (route: 'payment-link' | 'payment-return', jwt?: string, id = CHARGE_ID) => {

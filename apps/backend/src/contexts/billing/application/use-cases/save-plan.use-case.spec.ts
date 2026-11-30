@@ -304,7 +304,19 @@ describe('SavePlanUseCase (UC-136)', () => {
       expect(published()).toEqual(['PlanChanged', 'ChargeIssued']);
     });
 
-    it('touches no charge for a cancelled subscription: reactivate prices the recovery charge later', async () => {
+    it('re-issues the recovery charge a reactivate already issued for a cancelled subscription, at the new amount', async () => {
+      const subscription = suspended('CANCELED');
+      await h.seedTenant(subscription);
+      const old = await h.seedCharge(subscription, { kind: 'RECOVERY', dueDate: '2026-03-17' });
+
+      const result = await save(subscription, [entry('HOTSITE')]);
+
+      expect((await h.charges.findById(subscription.tenantId, old.id))!.status).toBe('CANCELED');
+      expect(result.openCharge).toMatchObject({ amountMinor: 4900, hasPaymentLink: true });
+      expect(result.openCharge!.id).not.toBe(old.id);
+    });
+
+    it('touches no charge for a cancelled subscription with none open: reactivate prices the recovery charge later', async () => {
       const subscription = suspended('CANCELED');
       await h.seedTenant(subscription);
 

@@ -146,6 +146,25 @@ X-Actor-ID: {{managerId}}
 X-Actor-Type: STAFF
 X-Actor-Role: MANAGER
 
+### Cancel (UC-133, M26-S20): ACTIVE or a paid trial → 200 { cancelAt } (the end of the last paid period);
+### PAST_DUE or nothing paid → 200 { status: "SUSPENDED", cancelAt: null }. Nothing is refunded.
+### 409 BILLING_ALREADY_CANCELLING, 409 BILLING_CANCEL_NOT_ALLOWED (suspended or exempt). No body.
+POST {{baseUrl}}/billing/cancel
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
+### Reactivate (UC-134, M26-S20): undo a scheduled cancel → 200 { cancelAt: null, openCharge: null }; a payment
+### suspension → 200 { cancelAt: null, openCharge: { kind: "RECOVERY", … } } (never a URL: call payment-link next).
+### 409 BILLING_REACTIVATE_NOT_ALLOWED (operator suspension, nothing to reactivate), 422 BILLING_ADDRESS_REQUIRED,
+### 503 BILLING_PROVIDER_UNAVAILABLE (the charge stays pending, retry). No body.
+POST {{baseUrl}}/billing/reactivate
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
 ### Empty selection: 422 BILLING_PLAN_EMPTY
 POST {{baseUrl}}/billing/plan/preview
 Content-Type: application/json

@@ -388,6 +388,12 @@ export const BillingErrorCode = {
   IDENTITY_TAX_ID_INVALID: 'BILLING_IDENTITY_TAX_ID_INVALID',
   IDENTITY_EMAIL_INVALID: 'BILLING_IDENTITY_EMAIL_INVALID',
   PROVISIONING: 'BILLING_PROVISIONING',
+  // Cancel and reactivate (M26-S20, UC-133 / UC-134), 409 each: a cancel on a subscription that is
+  // already cancelling, one with nothing to cancel (suspended or exempt), and a reactivate with
+  // nothing to reactivate or on a suspension only the operator lifts.
+  ALREADY_CANCELLING: 'BILLING_ALREADY_CANCELLING',
+  CANCEL_NOT_ALLOWED: 'BILLING_CANCEL_NOT_ALLOWED',
+  REACTIVATE_NOT_ALLOWED: 'BILLING_REACTIVATE_NOT_ALLOWED',
 } as const;
 export type BillingErrorCode = (typeof BillingErrorCode)[keyof typeof BillingErrorCode];
 

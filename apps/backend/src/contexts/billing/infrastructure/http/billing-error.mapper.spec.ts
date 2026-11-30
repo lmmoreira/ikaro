@@ -31,6 +31,11 @@ import {
   UnsuspendNotAllowedError,
 } from '../../domain/errors/billing-domain.error';
 import {
+  AlreadyCancellingError,
+  CancelNotAllowedError,
+  ReactivateNotAllowedError,
+} from '../../domain/errors/subscription-lifecycle.errors';
+import {
   MerchantProfileKeyNotAllowedError,
   ProviderNotSupportedError,
 } from '../../domain/errors/billing-provider.errors';
@@ -164,6 +169,21 @@ describe('mapBillingError', () => {
     const thrown = call(new UnsuspendNotAllowedError('payment based')) as HttpException;
     expect(thrown.getStatus()).toBe(HttpStatus.CONFLICT);
     expect(thrown.getResponse()).toMatchObject({ code: BillingErrorCode.UNSUSPEND_NOT_ALLOWED });
+  });
+
+  it.each([
+    [new AlreadyCancellingError(), BillingErrorCode.ALREADY_CANCELLING],
+    [new CancelNotAllowedError('SUSPENDED'), BillingErrorCode.CANCEL_NOT_ALLOWED],
+    [new CancelNotAllowedError('EXEMPT'), BillingErrorCode.CANCEL_NOT_ALLOWED],
+    [new ReactivateNotAllowedError('OPERATOR_SUSPENSION'), BillingErrorCode.REACTIVATE_NOT_ALLOWED],
+    [
+      new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE'),
+      BillingErrorCode.REACTIVATE_NOT_ALLOWED,
+    ],
+  ])('maps %s to a 409 with its own code (UC-133, UC-134)', (err, code) => {
+    const thrown = call(err) as HttpException;
+    expect(thrown.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(thrown.getResponse()).toMatchObject({ code });
   });
 
   it('maps SubscriptionConcurrentModificationError to a retryable 409 BILLING_CONCURRENT_MODIFICATION', () => {

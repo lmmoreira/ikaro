@@ -71,7 +71,7 @@ export class PlanChangeChargePlanner {
       items,
       effectiveFrom,
     );
-    this.cancelLocally(old);
+    old.cancelLocally();
     const replacement = PeriodChargeFactory.rebuild({
       subscription,
       items,
@@ -94,7 +94,7 @@ export class PlanChangeChargePlanner {
     if (open === null) return null;
     const old = await this.lockOpen(subscription.tenantId, open.id);
     if (old === null) return null;
-    this.cancelLocally(old);
+    old.cancelLocally();
     const replacement = await this.recoveryPlanner.planReplacing(subscription, now);
     return { cancelled: old, replacement };
   }
@@ -104,10 +104,5 @@ export class PlanChangeChargePlanner {
   private async lockOpen(tenantId: string, chargeId: string): Promise<Charge | null> {
     const locked = await this.charges.findByIdForUpdate(tenantId, chargeId);
     return locked?.open ? locked : null;
-  }
-
-  private cancelLocally(charge: Charge): void {
-    charge.cancel();
-    if (charge.providerChargeId !== null) charge.markProviderCancelPending();
   }
 }

@@ -51,9 +51,17 @@ import {
   PreviewPlanSelectionUseCaseResult,
 } from '../../application/use-cases/preview-plan-selection.use-case';
 import {
+  CancelSubscriptionUseCase,
+  CancelSubscriptionUseCaseResult,
+} from '../../application/use-cases/cancel-subscription.use-case';
+import {
   ConfirmPlanUseCase,
   ConfirmPlanUseCaseResult,
 } from '../../application/use-cases/confirm-plan.use-case';
+import {
+  ReactivateSubscriptionUseCase,
+  ReactivateSubscriptionUseCaseResult,
+} from '../../application/use-cases/reactivate-subscription.use-case';
 import {
   RecordPaymentReturnUseCase,
   RecordPaymentReturnUseCaseResult,
@@ -85,6 +93,8 @@ export class BillingController {
     private readonly previewPlanSelection: PreviewPlanSelectionUseCase,
     private readonly savePlanUseCase: SavePlanUseCase,
     private readonly confirmPlanUseCase: ConfirmPlanUseCase,
+    private readonly cancelSubscription: CancelSubscriptionUseCase,
+    private readonly reactivateSubscription: ReactivateSubscriptionUseCase,
     private readonly paymentLink: GetOrRegenerateChargePaymentLinkUseCase,
     private readonly paymentReturn: RecordPaymentReturnUseCase,
     private readonly getIdentity: GetBillingIdentityUseCase,
@@ -173,6 +183,32 @@ export class BillingController {
   @HttpCode(HttpStatus.OK)
   confirmPlan(): Promise<ConfirmPlanUseCaseResult> {
     return this.confirmPlanUseCase
+      .execute({
+        tenantId: this.requestContext.tenantId,
+        correlationId: this.requestContext.correlationId,
+      })
+      .catch(mapBillingError);
+  }
+
+  // UC-133: cancel (scheduled to the end of the paid period, or immediate when nothing is paid).
+  // The tenant is the caller's own; nothing is refunded. No body.
+  @Post('cancel')
+  @HttpCode(HttpStatus.OK)
+  cancel(): Promise<CancelSubscriptionUseCaseResult> {
+    return this.cancelSubscription
+      .execute({
+        tenantId: this.requestContext.tenantId,
+        correlationId: this.requestContext.correlationId,
+      })
+      .catch(mapBillingError);
+  }
+
+  // UC-134: undo a scheduled cancel, or cancel the stale charge and issue the one-month recovery
+  // charge. Reachable while suspended (`MANAGER_BILLING`). Never returns a payment URL. No body.
+  @Post('reactivate')
+  @HttpCode(HttpStatus.OK)
+  reactivate(): Promise<ReactivateSubscriptionUseCaseResult> {
+    return this.reactivateSubscription
       .execute({
         tenantId: this.requestContext.tenantId,
         correlationId: this.requestContext.correlationId,

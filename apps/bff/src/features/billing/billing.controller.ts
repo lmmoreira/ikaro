@@ -12,6 +12,7 @@ import {
 import { CanonicalParseUUIDPipe, ZodValidationPipe } from '@ikaro/nestjs-http';
 import type {
   BillingAccessResponse,
+  BillingCancelResponse,
   BillingChargesResponse,
   BillingIdentityReadyResponse,
   BillingIdentityResponse,
@@ -21,6 +22,7 @@ import type {
   BillingPlanPreviewResponse,
   BillingPlanResponse,
   BillingPlanSaveResponse,
+  BillingReactivateResponse,
   BillingSummaryResponse,
 } from '@ikaro/types';
 import {
@@ -37,11 +39,13 @@ import { BackendHttpService } from '../../shared/http/backend-http.service';
 import { AppLogger } from '../../shared/observability/app-logger';
 import {
   toBillingAccessResponse,
+  toBillingCancelResponse,
   toBillingChargesResponse,
   toBillingPlanConfirmResponse,
   toBillingPlanPreviewResponse,
   toBillingPlanResponse,
   toBillingPlanSaveResponse,
+  toBillingReactivateResponse,
   toBillingSummaryResponse,
 } from './billing.mapper';
 import {
@@ -53,6 +57,7 @@ import {
   toBillingPaymentReturnResponse,
 } from './billing-payment.mapper';
 import {
+  BackendBillingCancelSchema,
   BackendBillingChargesSchema,
   BackendBillingIdentitySavedSchema,
   BackendBillingIdentitySchema,
@@ -62,6 +67,7 @@ import {
   BackendBillingPlanPreviewSchema,
   BackendBillingPlanSaveSchema,
   BackendBillingPlanSchema,
+  BackendBillingReactivateSchema,
   BackendBillingSummarySchema,
 } from './billing.schemas';
 import { readTenantAccess } from './tenant-access.reader';
@@ -168,6 +174,26 @@ export class BillingController {
   async confirmPlan(): Promise<BillingPlanConfirmResponse> {
     const raw = await this.backendHttp.post<unknown>('/billing/plan/confirm', {});
     return toBillingPlanConfirmResponse(BackendBillingPlanConfirmSchema.parse(raw));
+  }
+
+  // UC-133: the backend owns every rule (the paid-period end, the immediate cases, the refusals)
+  // and its typed errors pass through; this layer adds no check. No body.
+  @Post('cancel')
+  @HttpCode(HttpStatus.OK)
+  @Roles('MANAGER')
+  async cancel(): Promise<BillingCancelResponse> {
+    const raw = await this.backendHttp.post<unknown>('/billing/cancel', {});
+    return toBillingCancelResponse(BackendBillingCancelSchema.parse(raw));
+  }
+
+  // UC-134: undo a scheduled cancel or issue the recovery charge. The answer never carries a URL:
+  // the web then calls `payment-link`. No body.
+  @Post('reactivate')
+  @HttpCode(HttpStatus.OK)
+  @Roles('MANAGER')
+  async reactivate(): Promise<BillingReactivateResponse> {
+    const raw = await this.backendHttp.post<unknown>('/billing/reactivate', {});
+    return toBillingReactivateResponse(BackendBillingReactivateSchema.parse(raw));
   }
 
   // UC-119: the one route that returns a provider URL. The backend owns "is it payable" and
