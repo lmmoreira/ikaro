@@ -113,6 +113,49 @@ describe('ScheduleOpeningController', () => {
       expect(err).toBeInstanceOf(HttpException);
       expect((err as HttpException).getStatus()).toBe(404);
     });
+
+    it('STAFF gets 403 (BOOKING_FORBIDDEN) removing a resource-scoped opening, and the row stays', async () => {
+      const opening = new ScheduleOpeningBuilder()
+        .withTenantId(TENANT_ID)
+        .withResourceId('00000000-0000-7000-8000-000000000003')
+        .withDate(futureDate(5))
+        .build();
+      await repo.save(opening);
+
+      const err = await buildController('STAFF')
+        .remove(opening.id)
+        .catch((e: unknown) => e);
+
+      expect(err).toBeInstanceOf(HttpException);
+      expect((err as HttpException).getStatus()).toBe(403);
+      expect((err as HttpException).getResponse()).toMatchObject({ code: 'BOOKING_FORBIDDEN' });
+      expect(await repo.findById(opening.id, TENANT_ID)).not.toBeNull();
+    });
+
+    it('MANAGER can remove a resource-scoped opening', async () => {
+      const opening = new ScheduleOpeningBuilder()
+        .withTenantId(TENANT_ID)
+        .withResourceId('00000000-0000-7000-8000-000000000003')
+        .withDate(futureDate(5))
+        .build();
+      await repo.save(opening);
+
+      await buildController('MANAGER').remove(opening.id);
+
+      expect(await repo.findById(opening.id, TENANT_ID)).toBeNull();
+    });
+
+    it('STAFF can remove a tenant-wide opening', async () => {
+      const opening = new ScheduleOpeningBuilder()
+        .withTenantId(TENANT_ID)
+        .withDate(futureDate(5))
+        .build();
+      await repo.save(opening);
+
+      await buildController('STAFF').remove(opening.id);
+
+      expect(await repo.findById(opening.id, TENANT_ID)).toBeNull();
+    });
   });
 
   describe('list()', () => {

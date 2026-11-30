@@ -56,6 +56,7 @@ Content-Type: application/json
 # ─────────────────────────────────────────────────────────────────────────────
 
 ### POST resource-scoped opening — 201 (set @resourceId to a real Resource id first)
+# @name createResourceOpening
 POST {{baseUrl}}/schedule/openings
 X-Tenant-ID: {{tenantId}}
 X-Actor-ID: {{managerId}}
@@ -166,6 +167,18 @@ Content-Type: application/json
   "startTime": "10:00",
   "endTime": "13:00"
 }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ERROR — STAFF removes a resource-scoped opening → 403 (UC-010d, TD68-S0)
+# ─────────────────────────────────────────────────────────────────────────────
+
+### DELETE a resource-scoped opening as STAFF — 403 BOOKING_FORBIDDEN (row stays; a MANAGER can remove it)
+# Run createResourceOpening above first; its response id is used here.
+DELETE {{baseUrl}}/schedule/openings/{{createResourceOpening.response.body.id}}
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: STAFF
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ERROR — opening not found → 404

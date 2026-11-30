@@ -86,6 +86,7 @@ import {
   RecurringBookingScheduleNotActiveError,
   RecurringBookingScheduleNotPendingApprovalError,
   RecurringBookingScheduleForbiddenError,
+  ResourceScopedScheduleRemovalForbiddenError,
   FutureCommitmentExceptionNotFoundError,
   FutureCommitmentExceptionAlreadyResolvedError,
   FutureCommitmentExceptionReassignTargetInvalidError,
@@ -98,7 +99,14 @@ type BookingDomainErrorCtor = new (...args: never[]) => BookingDomainError;
 // mapBookingError() itself stays under docs/CODE_STANDARDS.md's function-length limit.
 const STATUS_BY_ERROR_GROUP: [BookingDomainErrorCtor[], HttpStatus][] = [
   ...SPLIT_ERROR_GROUPS,
-  [[BookingForbiddenError, RecurringBookingScheduleForbiddenError], HttpStatus.FORBIDDEN],
+  [
+    [
+      BookingForbiddenError,
+      RecurringBookingScheduleForbiddenError,
+      ResourceScopedScheduleRemovalForbiddenError,
+    ],
+    HttpStatus.FORBIDDEN,
+  ],
   [
     [
       BookingInfoMessageTooShortError,

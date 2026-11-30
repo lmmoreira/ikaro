@@ -96,6 +96,7 @@ X-Actor-Role: STAFF
 ###
 
 ### Create a resource-scoped full-day closure (set @resourceId to a real Resource id first)
+# @name createResourceClosure
 POST {{baseUrl}}/schedule/closures
 Content-Type: application/json
 X-Tenant-ID: {{tenantId}}
@@ -202,6 +203,16 @@ X-Actor-Role: MANAGER
   "date": "2026-12-25",
   "reason": "MAINTENANCE"
 }
+
+###
+
+### 403 — STAFF cannot remove a resource-scoped closure (UC-010b, TD68-S0); a MANAGER can
+# Run createResourceClosure above first.
+DELETE {{baseUrl}}/schedule/closures/{{createResourceClosure.response.body.id}}
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: STAFF
 
 ###
 

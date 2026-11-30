@@ -5,6 +5,7 @@ import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories
 import { ScheduleOpeningBuilder } from '../../../../test/builders/booking/index';
 import { RemoveScheduleOpeningUseCase } from './remove-schedule-opening.use-case';
 import {
+  ResourceScopedScheduleRemovalForbiddenError,
   ScheduleOpeningNotFoundError,
   TenantOpeningHasResourceDependentsError,
 } from '../../domain/errors/booking-domain.error';
@@ -31,7 +32,7 @@ describe('RemoveScheduleOpeningUseCase', () => {
       .build();
     await repo.save(opening);
 
-    await useCase.execute({ id: opening.id, tenantId: TENANT_ID });
+    await useCase.execute({ id: opening.id, tenantId: TENANT_ID, actorRole: 'MANAGER' });
 
     const stored = await repo.findById(opening.id, TENANT_ID);
     expect(stored).toBeNull();
@@ -39,7 +40,11 @@ describe('RemoveScheduleOpeningUseCase', () => {
 
   it('throws ScheduleOpeningNotFoundError for unknown id', async () => {
     await expect(
-      useCase.execute({ id: '00000000-0000-7000-8000-000000000099', tenantId: TENANT_ID }),
+      useCase.execute({
+        id: '00000000-0000-7000-8000-000000000099',
+        tenantId: TENANT_ID,
+        actorRole: 'MANAGER',
+      }),
     ).rejects.toThrow(ScheduleOpeningNotFoundError);
   });
 
@@ -50,9 +55,9 @@ describe('RemoveScheduleOpeningUseCase', () => {
       .build();
     await repo.save(opening);
 
-    await expect(useCase.execute({ id: opening.id, tenantId: TENANT_ID })).rejects.toThrow(
-      ScheduleOpeningNotFoundError,
-    );
+    await expect(
+      useCase.execute({ id: opening.id, tenantId: TENANT_ID, actorRole: 'MANAGER' }),
+    ).rejects.toThrow(ScheduleOpeningNotFoundError);
   });
 
   describe('tenant-opening deletion cascade (M21 Cluster 1)', () => {
@@ -73,9 +78,9 @@ describe('RemoveScheduleOpeningUseCase', () => {
           .build(),
       );
 
-      await expect(useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID })).rejects.toThrow(
-        TenantOpeningHasResourceDependentsError,
-      );
+      await expect(
+        useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID, actorRole: 'MANAGER' }),
+      ).rejects.toThrow(TenantOpeningHasResourceDependentsError);
 
       const stored = await repo.findById(tenantWide.id, TENANT_ID);
       expect(stored).not.toBeNull();
@@ -89,7 +94,7 @@ describe('RemoveScheduleOpeningUseCase', () => {
         .build();
       await repo.save(tenantWide);
 
-      await useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID });
+      await useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID, actorRole: 'MANAGER' });
 
       const stored = await repo.findById(tenantWide.id, TENANT_ID);
       expect(stored).toBeNull();
@@ -104,7 +109,7 @@ describe('RemoveScheduleOpeningUseCase', () => {
         .build();
       await repo.save(scoped);
 
-      await useCase.execute({ id: scoped.id, tenantId: TENANT_ID });
+      await useCase.execute({ id: scoped.id, tenantId: TENANT_ID, actorRole: 'MANAGER' });
 
       const stored = await repo.findById(scoped.id, TENANT_ID);
       expect(stored).toBeNull();
@@ -119,7 +124,7 @@ describe('RemoveScheduleOpeningUseCase', () => {
       await repo.save(tenantWide);
       const lockSpy = jest.spyOn(tenantLock, 'lockTenantDay');
 
-      await useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID });
+      await useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID, actorRole: 'MANAGER' });
 
       expect(lockSpy).toHaveBeenCalledWith(TENANT_ID, date);
     });
@@ -134,9 +139,91 @@ describe('RemoveScheduleOpeningUseCase', () => {
       await repo.save(scoped);
       const lockSpy = jest.spyOn(tenantLock, 'lockTenantDay');
 
-      await useCase.execute({ id: scoped.id, tenantId: TENANT_ID });
+      await useCase.execute({ id: scoped.id, tenantId: TENANT_ID, actorRole: 'MANAGER' });
 
       expect(lockSpy).not.toHaveBeenCalled();
     });
+  });
+
+  describe('resource-scoped opening is MANAGER-only to remove (UC-010d, like create)', () => {
+    const RESOURCE_ID = '00000000-0000-7000-8000-000000000003';
+
+    it('NEVER deletes a resource-scoped opening for a STAFF actor, and rejects with the forbidden error', async () => {
+      const scoped = new ScheduleOpeningBuilder()
+        .withTenantId(TENANT_ID)
+        .withResourceId(RESOURCE_ID)
+        .withDate(futureDate(5))
+        .build();
+      await repo.save(scoped);
+      const deleteSpy = jest.spyOn(repo, 'delete');
+      const lockSpy = jest.spyOn(tenantLock, 'lockTenantDay');
+
+      await expect(
+        useCase.execute({ id: scoped.id, tenantId: TENANT_ID, actorRole: 'STAFF' }),
+      ).rejects.toThrow(ResourceScopedScheduleRemovalForbiddenError);
+
+      expect(deleteSpy).not.toHaveBeenCalled();
+      expect(lockSpy).not.toHaveBeenCalled();
+      expect(await repo.findById(scoped.id, TENANT_ID)).not.toBeNull();
+    });
+
+    it('lets a MANAGER delete a resource-scoped opening', async () => {
+      const scoped = new ScheduleOpeningBuilder()
+        .withTenantId(TENANT_ID)
+        .withResourceId(RESOURCE_ID)
+        .withDate(futureDate(5))
+        .build();
+      await repo.save(scoped);
+
+      await useCase.execute({ id: scoped.id, tenantId: TENANT_ID, actorRole: 'MANAGER' });
+
+      expect(await repo.findById(scoped.id, TENANT_ID)).toBeNull();
+    });
+
+    it('lets a STAFF actor delete a tenant-wide opening with no dependents', async () => {
+      const tenantWide = new ScheduleOpeningBuilder()
+        .withTenantId(TENANT_ID)
+        .withDate(futureDate(5))
+        .build();
+      await repo.save(tenantWide);
+
+      await useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID, actorRole: 'STAFF' });
+
+      expect(await repo.findById(tenantWide.id, TENANT_ID)).toBeNull();
+    });
+
+    it('keeps the tenant-wide dependents rule for STAFF (409-class error, row kept)', async () => {
+      const date = futureDate(5);
+      const tenantWide = new ScheduleOpeningBuilder()
+        .withTenantId(TENANT_ID)
+        .withDate(date)
+        .build();
+      await repo.save(tenantWide);
+      await repo.save(
+        new ScheduleOpeningBuilder()
+          .withTenantId(TENANT_ID)
+          .withResourceId(RESOURCE_ID)
+          .withDate(date)
+          .build(),
+      );
+
+      await expect(
+        useCase.execute({ id: tenantWide.id, tenantId: TENANT_ID, actorRole: 'STAFF' }),
+      ).rejects.toThrow(TenantOpeningHasResourceDependentsError);
+      expect(await repo.findById(tenantWide.id, TENANT_ID)).not.toBeNull();
+    });
+
+    it.each(['STAFF', 'MANAGER'] as const)(
+      'throws ScheduleOpeningNotFoundError for an unknown id (%s: 404 before 403)',
+      async (actorRole) => {
+        await expect(
+          useCase.execute({
+            id: '00000000-0000-7000-8000-000000000099',
+            tenantId: TENANT_ID,
+            actorRole,
+          }),
+        ).rejects.toThrow(ScheduleOpeningNotFoundError);
+      },
+    );
   });
 });

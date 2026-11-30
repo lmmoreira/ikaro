@@ -35,6 +35,7 @@ import {
 import { RemoveScheduleOpeningUseCase } from '../../application/use-cases/remove-schedule-opening.use-case';
 import { StaffOrManagerRoleGuard } from '../../../../shared/guards/staff-or-manager-role.guard';
 import { mapBookingError } from '../http/booking-error.mapper';
+import { staffActorRole } from './staff-actor-role';
 
 @Controller('schedule/openings')
 @RequiresFeature('BOOKING')
@@ -82,7 +83,9 @@ export class ScheduleOpeningController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', CanonicalParseUUIDPipe) id: string): Promise<void> {
-    const { tenantId } = this.ctx;
-    return this.removeOpening.execute({ id, tenantId }).catch(mapBookingError);
+    const { tenantId, actorRole } = this.ctx;
+    return this.removeOpening
+      .execute({ id, tenantId, actorRole: staffActorRole(actorRole) })
+      .catch(mapBookingError);
   }
 }

@@ -136,6 +136,80 @@ describe('ScheduleClosureController (integration)', () => {
 
       expect(body.status).toBe(404);
     });
+
+    describe('resource-scoped closure (TD68-S0: MANAGER-only, like create)', () => {
+      const RESOURCE_TENANT = '10000000-0000-4000-8000-000000000304';
+
+      // Closures reference their resource, so they go first.
+      afterAll(async () => {
+        await ds.getRepository(ScheduleClosureEntity).delete({ tenantId: RESOURCE_TENANT });
+        await ds.getRepository(ResourceEntity).delete({ tenantId: RESOURCE_TENANT });
+      });
+
+      async function seedResourceScopedClosure(offset: number): Promise<string> {
+        const resource = new ResourceEntityBuilder().withTenantId(RESOURCE_TENANT).build();
+        await ds.getRepository(ResourceEntity).save(resource);
+        const entity = new ScheduleClosureEntityBuilder()
+          .withTenantId(RESOURCE_TENANT)
+          .withResourceId(resource.id)
+          .withDate(futureDate(offset))
+          .build();
+        await ds.getRepository(ScheduleClosureEntity).save(entity);
+        return entity.id;
+      }
+
+      it('returns 403 BOOKING_FORBIDDEN for STAFF and leaves the row in place', async () => {
+        const id = await seedResourceScopedClosure(50);
+
+        const { body } = await request(app.getHttpServer())
+          .delete(`/schedule/closures/${id}`)
+          .set(actorHeaders(RESOURCE_TENANT, MANAGER_ID, 'STAFF'))
+          .expect(403);
+
+        expect(body.code).toBe('BOOKING_FORBIDDEN');
+        const found = await ds.getRepository(ScheduleClosureEntity).findOne({ where: { id } });
+        expect(found).not.toBeNull();
+      });
+
+      it('lets a MANAGER remove it (204)', async () => {
+        const id = await seedResourceScopedClosure(51);
+
+        await request(app.getHttpServer())
+          .delete(`/schedule/closures/${id}`)
+          .set(actorHeaders(RESOURCE_TENANT, MANAGER_ID, 'MANAGER'))
+          .expect(204);
+
+        const found = await ds.getRepository(ScheduleClosureEntity).findOne({ where: { id } });
+        expect(found).toBeNull();
+      });
+
+      it('lets STAFF remove a tenant-wide closure (204)', async () => {
+        const entity = new ScheduleClosureEntityBuilder()
+          .withTenantId(RESOURCE_TENANT)
+          .withDate(futureDate(52))
+          .build();
+        await ds.getRepository(ScheduleClosureEntity).save(entity);
+
+        await request(app.getHttpServer())
+          .delete(`/schedule/closures/${entity.id}`)
+          .set(actorHeaders(RESOURCE_TENANT, MANAGER_ID, 'STAFF'))
+          .expect(204);
+
+        const found = await ds
+          .getRepository(ScheduleClosureEntity)
+          .findOne({ where: { id: entity.id } });
+        expect(found).toBeNull();
+      });
+
+      it('returns 404 (not 403) for STAFF on an unknown id', async () => {
+        const { body } = await request(app.getHttpServer())
+          .delete('/schedule/closures/00000000-0000-4000-8000-000000000098')
+          .set(actorHeaders(RESOURCE_TENANT, MANAGER_ID, 'STAFF'))
+          .expect(404);
+
+        expect(body.status).toBe(404);
+      });
+    });
   });
 
   // ─── GET /schedule/closures ──────────────────────────────────────────────────
