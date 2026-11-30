@@ -108,10 +108,10 @@ Folder: `staff/prototypes/horarios/`
 |---|---|---|---|
 | List closures | `GET` | `/v1/schedule/closures` | STAFF \| MANAGER |
 | Create closure | `POST` | `/v1/schedule/closures` | STAFF \| MANAGER |
-| Remove closure | `DELETE` | `/v1/schedule/closures/:id` | STAFF \| MANAGER |
+| Remove closure | `DELETE` | `/v1/schedule/closures/:id` | STAFF \| MANAGER; **MANAGER only** for a resource-scoped closure (STAFF gets `403 BOOKING_FORBIDDEN`, TD68-S0) |
 | List openings | `GET` | `/v1/schedule/openings` | STAFF \| MANAGER |
 | Create opening | `POST` | `/v1/schedule/openings` | STAFF \| MANAGER |
-| Remove opening | `DELETE` | `/v1/schedule/openings/:id` | STAFF \| MANAGER |
+| Remove opening | `DELETE` | `/v1/schedule/openings/:id` | STAFF \| MANAGER; **MANAGER only** for a resource-scoped opening (STAFF gets `403 BOOKING_FORBIDDEN`, TD68-S0) |
 | List bookings (for calendar display) — all statuses; see note below | `GET` | `/v1/bookings?status=<csv>&from=&to=` | STAFF \| MANAGER |
 | **M21 Cluster 1:** list/create with `resourceId` | `GET`/`POST` | `/v1/schedule/closures`, `/v1/schedule/openings` — `resourceId` optional field/query param | STAFF\|MANAGER unscoped; **MANAGER only** when `resourceId` is set |
 | **M21 Cluster 1:** list resources for the filter menu / resource field | `GET` | `/v1/resources?type=&isActive=` | MANAGER |

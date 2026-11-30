@@ -4,6 +4,7 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import {
+  ResourceScopedScheduleRemovalForbiddenError,
   ScheduleOpeningNotFoundError,
   TenantOpeningHasResourceDependentsError,
 } from '../../domain/errors/booking-domain.error';
@@ -16,6 +17,7 @@ import { ITenantLockPort, TENANT_LOCK_PORT } from '../ports/tenant-lock.port';
 export type RemoveScheduleOpeningUseCaseInput = {
   id: string;
   tenantId: string;
+  actorRole: 'STAFF' | 'MANAGER';
 };
 
 @Injectable()
@@ -29,9 +31,15 @@ export class RemoveScheduleOpeningUseCase {
   ) {}
 
   async execute(input: RemoveScheduleOpeningUseCaseInput): Promise<void> {
-    const { id, tenantId } = input;
+    const { id, tenantId, actorRole } = input;
     const opening = await this.openingRepo.findById(id, tenantId);
     if (!opening) throw new ScheduleOpeningNotFoundError(id);
+    // Same rule as creating one: a resource-scoped opening is a MANAGER-only write (UC-010f).
+    // Checked after the load (a missing id stays a 404 for every role) and before the transaction
+    // and lock, which only a tenant-wide opening ever takes.
+    if (opening.resourceId !== null && actorRole !== 'MANAGER') {
+      throw new ResourceScopedScheduleRemovalForbiddenError();
+    }
 
     await this.txManager.run(async () => {
       // A resource-scoped opening on a date the tenant is normally closed can only exist

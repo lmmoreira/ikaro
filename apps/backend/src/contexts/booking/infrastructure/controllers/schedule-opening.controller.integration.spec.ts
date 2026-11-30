@@ -211,6 +211,72 @@ describe('ScheduleOpeningController (integration)', () => {
         .findOne({ where: { id: tenantWide.id as string } });
       expect(stillThere).not.toBeNull();
     });
+
+    describe('resource-scoped opening (TD68-S0: MANAGER-only, like create)', () => {
+      async function seedResourceScopedOpening(offset: number): Promise<string> {
+        const resource = new ResourceEntityBuilder().withTenantId(tenantAId).build();
+        await ds.getRepository(ResourceEntity).save(resource);
+        const entity = new ScheduleOpeningEntityBuilder()
+          .withTenantId(tenantAId)
+          .withResourceId(resource.id)
+          .withDate(futureDate(offset))
+          .build();
+        await ds.getRepository(ScheduleOpeningEntity).save(entity);
+        return entity.id;
+      }
+
+      it('returns 403 BOOKING_FORBIDDEN for STAFF and leaves the row in place', async () => {
+        const id = await seedResourceScopedOpening(60);
+
+        const { body } = await request(app.getHttpServer())
+          .delete(`/schedule/openings/${id}`)
+          .set(actorHeaders(tenantAId, MANAGER_ID, 'STAFF'))
+          .expect(403);
+
+        expect(body.code).toBe('BOOKING_FORBIDDEN');
+        const found = await ds.getRepository(ScheduleOpeningEntity).findOne({ where: { id } });
+        expect(found).not.toBeNull();
+      });
+
+      it('lets a MANAGER remove it (204)', async () => {
+        const id = await seedResourceScopedOpening(61);
+
+        await request(app.getHttpServer())
+          .delete(`/schedule/openings/${id}`)
+          .set(actorHeaders(tenantAId, MANAGER_ID, 'MANAGER'))
+          .expect(204);
+
+        const found = await ds.getRepository(ScheduleOpeningEntity).findOne({ where: { id } });
+        expect(found).toBeNull();
+      });
+
+      it('lets STAFF remove a tenant-wide opening (204)', async () => {
+        const entity = new ScheduleOpeningEntityBuilder()
+          .withTenantId(tenantAId)
+          .withDate(futureDate(62))
+          .build();
+        await ds.getRepository(ScheduleOpeningEntity).save(entity);
+
+        await request(app.getHttpServer())
+          .delete(`/schedule/openings/${entity.id}`)
+          .set(actorHeaders(tenantAId, MANAGER_ID, 'STAFF'))
+          .expect(204);
+
+        const found = await ds
+          .getRepository(ScheduleOpeningEntity)
+          .findOne({ where: { id: entity.id } });
+        expect(found).toBeNull();
+      });
+
+      it('returns 404 (not 403) for STAFF on an unknown id', async () => {
+        const { body } = await request(app.getHttpServer())
+          .delete('/schedule/openings/00000000-0000-4000-8000-000000000098')
+          .set(actorHeaders(tenantAId, MANAGER_ID, 'STAFF'))
+          .expect(404);
+
+        expect(body.status).toBe(404);
+      });
+    });
   });
 
   // ─── GET /schedule/openings ──────────────────────────────────────────────────

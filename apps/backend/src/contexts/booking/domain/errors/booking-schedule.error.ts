@@ -15,6 +15,19 @@ export class ScheduleClosureNotFoundError extends BookingDomainError {
   }
 }
 
+// A closure or opening scoped to one resource is a MANAGER-only write (UC-010e/UC-010f), so a STAFF
+// actor may not undo one either. Reuses BookingErrorCode.FORBIDDEN: STAFF is never offered a Remove
+// control for a resource-scoped entry, so no dedicated code or wording is needed.
+export class ResourceScopedScheduleRemovalForbiddenError extends BookingDomainError {
+  constructor() {
+    super(
+      'Only a manager can remove a closure or opening scoped to a resource',
+      BookingErrorCode.FORBIDDEN,
+    );
+    this.name = 'ResourceScopedScheduleRemovalForbiddenError';
+  }
+}
+
 export class ScheduleAlreadyClosedError extends BookingDomainError {
   constructor(date: string) {
     super(`Schedule is already closed for date: ${date}`, BookingErrorCode.SCHEDULE_ALREADY_CLOSED);

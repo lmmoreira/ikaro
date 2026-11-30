@@ -66,6 +66,7 @@ import {
   RecurringBookingScheduleInvalidDateRangeError,
   RecurringBookingScheduleNoOccurrencesError,
   RecurringBookingScheduleTermExceededError,
+  ResourceScopedScheduleRemovalForbiddenError,
 } from '../../domain/errors/booking-domain.error';
 import { mapBookingError } from './booking-error.mapper';
 
@@ -158,6 +159,13 @@ describe('mapBookingError', () => {
     const err = call(new BookingForbiddenError());
     expect(err).toBeInstanceOf(HttpException);
     expect(err.getStatus()).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('maps ResourceScopedScheduleRemovalForbiddenError to 403 with BOOKING_FORBIDDEN', () => {
+    const err = call(new ResourceScopedScheduleRemovalForbiddenError());
+    expect(err).toBeInstanceOf(HttpException);
+    expect(err.getStatus()).toBe(HttpStatus.FORBIDDEN);
+    expect(err.getResponse()).toMatchObject({ code: BookingErrorCode.FORBIDDEN });
   });
 
   it('maps ServiceDeactivatedError to 409', () => {

@@ -285,7 +285,12 @@ describe('booking context locks (integration)', () => {
           lockKind: 'advisory',
           hold: () =>
             holdTransaction(env, () => env.tenantLock.lockTenantDay(world.tenantId, date)),
-          start: () => removeOpening.execute({ id: opening.id, tenantId: world.tenantId }),
+          start: () =>
+            removeOpening.execute({
+              id: opening.id,
+              tenantId: world.tenantId,
+              actorRole: 'MANAGER',
+            }),
           verify: async () => {
             expect(
               await ds

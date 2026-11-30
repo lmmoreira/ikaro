@@ -40,6 +40,7 @@ import {
   InvalidTimeRangeError,
   OpeningDateInPastError,
   PickupAddressRequiredError,
+  ResourceScopedScheduleRemovalForbiddenError,
   ScheduleAlreadyClosedError,
   ScheduleClosureNotFoundError,
   ScheduleOpeningAlreadyExistsError,
@@ -232,6 +233,11 @@ describe('booking domain error subclasses', () => {
     {
       label: 'BookingForbiddenError',
       build: () => new BookingForbiddenError(),
+      code: BookingErrorCode.FORBIDDEN,
+    },
+    {
+      label: 'ResourceScopedScheduleRemovalForbiddenError',
+      build: () => new ResourceScopedScheduleRemovalForbiddenError(),
       code: BookingErrorCode.FORBIDDEN,
     },
     {
