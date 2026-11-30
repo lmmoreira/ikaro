@@ -7,7 +7,7 @@
 - **Context**: Web (customer `my-account` cancel flow), i18n, customer journey prototypes; backend and BFF unchanged
 - **Created**: 2026-11-30
 - **Discovered**: TD66-S0 `/mark-done` docs audit, while checking what still described the cancellation window as tenant-only
-- **State**: Open — one story, awaiting story discovery
+- **State**: Open — one story, discovery done 2026-11-30, ready for implementation
 - **Related**: `archive/td/TD66-SERVICE-CANCELLATION-WINDOW-OVERRIDE-UNREAD.md` (the per-service override this note ignores), `plan/M13-DASHBOARD-FRONTEND.md` (M13-S27: "never hardcode 48 client-side"), `docs/USE_CASES.md` UC-007, `journeys/customer/prototypes/minha-conta/`
 
 ## Problem
@@ -30,16 +30,14 @@ A customer reads this note at the moment they decide to cancel. A wrong number e
 
 ## Chosen approach
 
-Decided now (not left to discovery):
+Decided at discovery (2026-11-30):
 
-- No hardcoded hour count anywhere in the customer's cancel copy. A number or date shown comes from `booking.cancellableUntil`, the backend-computed per-booking deadline; the web does not compute or guess a window. No backend, BFF or `@ikaro/types` change.
-- A `PENDING` or `INFO_REQUESTED` booking shows no cancellation-window warning (it has none).
-
-Left to `/story-discovery`, because it is validated UX copy with prototypes behind it:
-
-- **A (recommended):** for an `APPROVED` booking, replace the note with the booking's own deadline in the style the detail page already uses ("Você pode cancelar até {date} às {time}"), formatted through `useFormatting` like the rest of the page; no note otherwise.
-- **B:** drop the note. The page already carries `irreversibleNote` and `confirmNote`, and the server refuses an out-of-window cancel with the dedicated error screen.
-- **C:** keep a generic sentence with no number ("Cancelamentos fora do prazo podem não ser aceitos conforme a política do estabelecimento"). Weakest: it still shows a warning to a customer who is inside the window.
+- No hardcoded hour count anywhere in the customer's cancel copy. Any date shown comes from `booking.cancellableUntil`, the backend-computed per-booking deadline; the web does not compute or guess a window. No backend, BFF or `@ikaro/types` change.
+- **Copy A.** For an `APPROVED` booking the confirm page shows an info-tone note with the detail page's own wording: pt-BR "Cancelamento gratuito até {date} às {time}", en "Free cancellation until {date} at {time}", formatted with `formatDateLong` and `formatTime` like `CancelAction`. A `PENDING` or `INFO_REQUESTED` booking shows no note (it has no window). Rejected: B (drop the note, which loses the deadline context, for example when the page is reached from a recurring schedule that never showed it) and C (a generic sentence, which still warns a customer who is inside the window).
+- **The rule is "`cancellableUntil !== null` shows the note", with no status check in the web.** The backend already returns `cancellableUntil` only for `APPROVED`; checking the status again in the web would re-implement that decision (the same shape as `CancelErrorPage.tsx:36`).
+- **Key.** `customer.cancelConfirm.windowNote` replaces `customer.cancelConfirm.warningNote`, which is deleted from both locales so no key is left orphaned.
+- **`ConfirmPage`.** `notice` and `noticeTone` become optional and the notice box renders only when a notice is given. Verified: today the box renders unconditionally, so a `null` notice leaves an empty coloured box. The three existing callers (`CancelConfirmPage`, `AvailabilityAlertCancelConfirm`, `RecurringScheduleEndConfirm`) all pass a notice and are unaffected.
+- **Prototypes.** The `PENDING` and `INFO_REQUESTED` variant (the same screen without the note box) is documented in `dev-notes.md` only; no new screen file is created, which would trigger `.copilot/context.md` §15's hard stop for what is the same screen minus one box.
 
 ## Stories
 
@@ -55,33 +53,36 @@ Left to `/story-discovery`, because it is validated UX copy with prototypes behi
 
 **Description:**
 
-Remove the hardcoded "48 horas" from the customer's cancel confirmation. For an `APPROVED` booking the page shows that booking's own deadline from `booking.cancellableUntil` (option A in "Chosen approach"; discovery confirms the copy with the user and the prototype); for `PENDING` and `INFO_REQUESTED` it shows no window note, because those have none. The change is web-only: `cancellableUntil` is already in `CustomerBookingDetailResponse`, computed with the booking's effective window (TD66-S0), and the BFF mapper passes it through. `ConfirmPage` takes `notice: React.ReactNode`, so a booking with no note passes `null`; discovery checks that `ConfirmPage` renders nothing (no empty warning box) for a `null` notice and fixes that in the same story if it does not. The same prototype copy and the journey notes are brought in line in this story, as a factual sync of existing `journeys/**` files (the normal doc-gate yes, not the new-journey hard stop of `.copilot/context.md` §15).
+Remove the hardcoded "48 horas" from the customer's cancel confirmation. For an `APPROVED` booking the page shows that booking's own deadline from `booking.cancellableUntil` as an info-tone note ("Cancelamento gratuito até {date} às {time}"); for `PENDING` and `INFO_REQUESTED` (`cancellableUntil` is null) it shows no note, because those have no window. The change is web-only: `cancellableUntil` is already in `CustomerBookingDetailResponse`, computed with the booking's effective window (TD66-S0), and the BFF mapper passes it through. **Decided at TD67-S0 discovery (2026-11-30):** copy A, the `windowNote` key, and `ConfirmPage` taking an optional `notice` and `noticeTone` (see "Chosen approach"). The prototype copy and `dev-notes.md` are brought in line in this story, as a factual sync of existing `journeys/**` files (the normal doc-gate yes, not the new-journey hard stop of `.copilot/context.md` §15). The two detail prototypes (`02`, `16b`) also lose "(48 horas antes do serviço)", which the shipped `CancelAction` never rendered.
 
 **Backend HTTP surface:** none — reuses `GET /bookings/:id` (`cancellableUntil`).
 **BFF endpoint spec:** none.
-**Prototype references:** `journeys/customer/prototypes/minha-conta/03-cancel-confirm.html`, `03c-cancel-confirm-feedback.html`, `03d-cancel-confirm-feedback-erro.html` (the note), `02-agendamento-detail.html` and `16b-detalhe-empresa-inativa.html` ("(48 horas antes do serviço)"), `dev-notes.md`; parent journey `journeys/customer/minha-conta.md`.
-**New migration / i18n keys / env vars / feature flags:** i18n only — `customer.cancelConfirm.warningNote` reworded or replaced in both `pt-BR` and `en` in the same change (exact key and copy locked in discovery; the existing `customer.bookingDetail.cancelWindowNote` "Cancelamento gratuito até {date} às {time}" is the wording precedent). No migration, env var or flag.
+**Prototype references:** `journeys/customer/prototypes/minha-conta/03-cancel-confirm.html`, `03c-cancel-confirm-feedback.html`, `03d-cancel-confirm-feedback-erro.html` (the warning box becomes the info box, in the style of `07h-cancelar-aviso.html`), `02-agendamento-detail.html` and `16b-detalhe-empresa-inativa.html` (drop "(48 horas antes do serviço)"), `dev-notes.md`; parent journey `journeys/customer/minha-conta.md` only lists the screens and quotes no copy, so it is unchanged.
+**New migration / i18n keys / env vars / feature flags:** i18n only — `customer.cancelConfirm.windowNote` added and `customer.cancelConfirm.warningNote` deleted, in both `pt-BR` ("Cancelamento gratuito até {date} às {time}") and `en` ("Free cancellation until {date} at {time}"), the same text as the existing `customer.bookingDetail.cancelWindowNote`. No migration, env var or flag.
 
-**Files to create/modify:** (verify each path at discovery)
-- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (`customer.cancelConfirm.warningNote`)
-- `apps/web/features/customer/components/my-account/CancelConfirmPage.tsx` (+ `CancelConfirmPage.spec.tsx`)
-- `apps/web/features/customer/components/my-account/ConfirmPage.tsx` (+ `ConfirmPage.spec.tsx`) only if a `null` notice does not render cleanly today
-- `journeys/customer/prototypes/minha-conta/03-cancel-confirm.html`, `03c-cancel-confirm-feedback.html`, `03d-cancel-confirm-feedback-erro.html`, `02-agendamento-detail.html`, `16b-detalhe-empresa-inativa.html`, `dev-notes.md`, and `journeys/customer/minha-conta.md` where it quotes the copy
+**Files to create/modify:**
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (`customer.cancelConfirm.windowNote` added, `warningNote` deleted)
+- `apps/web/features/customer/components/my-account/CancelConfirmPage.tsx` (+ `CancelConfirmPage.spec.tsx`, whose translation stub and "shows the booking summary and warning" case change)
+- `apps/web/features/customer/components/my-account/ConfirmPage.tsx` (+ `ConfirmPage.spec.tsx`): `notice` and `noticeTone` optional, the box renders only with a notice
+- `apps/web/e2e/my-account-detail-cancel.spec.ts` (assertions inside the two existing confirm-page flows; no new test)
+- `journeys/customer/prototypes/minha-conta/03-cancel-confirm.html`, `03c-cancel-confirm-feedback.html`, `03d-cancel-confirm-feedback-erro.html`, `02-agendamento-detail.html`, `16b-detalhe-empresa-inativa.html`, `dev-notes.md` (the `PENDING` / `INFO_REQUESTED` variant line)
+- Stale sweep after the change: grep `docs`, `journeys` and `plan` for the old "48 horas" / "48 hours" cancel copy; closed milestone snapshots (`plan/M13-*`) stay frozen
 
 **Acceptance criteria — product:**
-- [ ] The cancel confirmation of an `APPROVED` booking shows no hardcoded hour count; any window it shows is that booking's own `cancellableUntil`, so a 24-hour tenant, a 72-hour tenant and a service with an override each show their own.
-- [ ] The cancel confirmation of a `PENDING` or `INFO_REQUESTED` booking shows no cancellation-window warning.
-- [ ] `pt-BR` and `en` carry the same meaning in the same commit, and no `48` literal remains in the customer cancel copy.
-- [ ] The prototype screens and the journey notes show the same copy as the shipped page.
+- [ ] The cancel confirmation of an `APPROVED` booking shows "Cancelamento gratuito até {date} às {time}" built from that booking's own `cancellableUntil`, in the info tone, with no hardcoded hour count, so a 24-hour tenant, a 72-hour tenant and a service with an override each show their own deadline.
+- [ ] The cancel confirmation of a `PENDING` or `INFO_REQUESTED` booking shows no note and no empty box.
+- [ ] `pt-BR` and `en` carry the same meaning in the same commit, `warningNote` no longer exists, and no `48` literal remains in the customer cancel copy.
+- [ ] The prototype screens match the shipped page, `02` and `16b` no longer show "(48 horas antes do serviço)", and `dev-notes.md` records the `PENDING` / `INFO_REQUESTED` variant.
 
 **Acceptance criteria — technical:**
 - Unit (Vitest, jsdom):
-  - [ ] `CancelConfirmPage.spec.tsx`: an `APPROVED` booking renders its deadline from `cancellableUntil`, and two different `cancellableUntil` values render two different deadlines (the number is not a constant)
-  - [ ] `CancelConfirmPage.spec.tsx`: a `PENDING` and an `INFO_REQUESTED` booking render no window note (named negative-guarantee tests)
+  - [ ] `CancelConfirmPage.spec.tsx`: an `APPROVED` booking renders the date and time from `cancellableUntil`, and two different `cancellableUntil` values render two different deadlines (the number is not a constant)
+  - [ ] `CancelConfirmPage.spec.tsx`: a `PENDING` and an `INFO_REQUESTED` booking (`cancellableUntil: null`) render no note (named negative-guarantee tests)
   - [ ] `CancelConfirmPage.spec.tsx`: the rendered notice never contains a literal `48`
-  - [ ] `ConfirmPage.spec.tsx`: a `null` notice renders no empty notice box (only if `ConfirmPage` changes)
-- E2E:
-  - [ ] none unless the existing `apps/web/e2e/my-account-detail-cancel.spec.ts` already walks the confirm page, in which case add one `test.step` asserting the deadline text there (discovery greps it; a new test is not added)
+  - [ ] `ConfirmPage.spec.tsx`: no notice renders no notice box; a notice renders in its tone (the existing cases keep passing for the three current callers)
+- E2E (inside `apps/web/e2e/my-account-detail-cancel.spec.ts`, no new test; both flows already walk the confirm page):
+  - [ ] the APPROVED flow (line 15): after opening `/cancel`, "Cancelamento gratuito até" is visible, which proves the real `cancellableUntil` reaches the page through the BFF and backend
+  - [ ] the PENDING `test.step` (line 42): the same text is absent on its confirm page
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
@@ -90,4 +91,4 @@ Remove the hardcoded "48 horas" from the customer's cancel confirmation. For an 
 - **Premise verified (2026-11-30, against `origin/main`):** the literal is at `web.json:772` in both locales; `CancelConfirmPage.tsx:105` renders it with no status check; the cancel route renders the page for any status; `CustomerBookingDetailResponse.cancellableUntil` is the backend-computed deadline, `APPROVED` only; `CancelErrorPage` and the detail page already render it; no other TD or `docs/ANTI_PATTERNS.md` entry tracks this.
 - **Need check:** evidence is real and user-visible (one component, two locale lines, five prototype files; wrong in three cases); the cost is one reworded key and a few spec cases; no cheaper layer covers it (a lint rule for hours in copy would be new machinery with one occurrence); the existing solution is `cancellableUntil`, so there is no new backend work.
 - **Reversal check:** the fix aligns with a documented decision (M13: never hardcode the window client-side), it does not reverse one.
-- **Open for discovery:** which copy (A, B or C), the exact key name, whether `ConfirmPage` renders a `null` notice cleanly, whether `my-account-detail-cancel.spec.ts` already walks the confirm page, and whether `journeys/customer/minha-conta.md` quotes the note.
+- **Settled at discovery (2026-11-30):** copy A (info-tone deadline for `APPROVED`, nothing otherwise); key `windowNote` replaces `warningNote`; `ConfirmPage` takes an optional notice (verified: it rendered an empty box for `null`); the `PENDING` variant goes in `dev-notes.md` only; `my-account-detail-cancel.spec.ts` already walks both confirm pages, so assertions go there; `journeys/customer/minha-conta.md` quotes no copy and is unchanged.
