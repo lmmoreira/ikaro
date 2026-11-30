@@ -29,6 +29,8 @@ test.describe('customer my-account: booking detail, cancel and info-submit', () 
       .getByRole('link', { name: 'Cancelar agendamento' })
       .click();
     await expect(page).toHaveURL(`/${TENANT_SLUG}/my-account/bookings/${setup.bookingId}/cancel`);
+    // The booking's own deadline from the backend, not a fixed hour count.
+    await expect(page.getByTestId('confirm-notice')).toContainText('Cancelamento gratuito até');
 
     await page
       .getByTestId('action-pane-desktop')
@@ -53,10 +55,13 @@ test.describe('customer my-account: booking detail, cancel and info-submit', () 
         .getByTestId('action-pane-desktop')
         .getByRole('link', { name: 'Cancelar solicitação' })
         .click();
-      await page
+      const confirmButton = page
         .getByTestId('action-pane-desktop')
-        .getByRole('button', { name: 'Confirmar cancelamento' })
-        .click();
+        .getByRole('button', { name: 'Confirmar cancelamento' });
+      // A pending request has no cancellation window, so the confirmation shows no note.
+      await expect(confirmButton).toBeVisible();
+      await expect(page.getByTestId('confirm-notice')).toHaveCount(0);
+      await confirmButton.click();
 
       await expect(page).toHaveURL(`/${TENANT_SLUG}/my-account`);
     });

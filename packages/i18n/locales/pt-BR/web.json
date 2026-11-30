@@ -769,7 +769,7 @@
       "title": "Cancelar agendamento?",
       "irreversibleNote": "Esta ação não pode ser desfeita.",
       "bookingSectionLabel": "Agendamento",
-      "warningNote": "Cancelamentos com menos de 48 horas de antecedência podem não ser aceitos conforme a política do estabelecimento.",
+      "windowNote": "Cancelamento gratuito até {date} às {time}",
       "confirmNote": "Tem certeza? O agendamento será cancelado permanentemente.",
       "confirmButton": "Confirmar cancelamento",
       "confirming": "Cancelando...",

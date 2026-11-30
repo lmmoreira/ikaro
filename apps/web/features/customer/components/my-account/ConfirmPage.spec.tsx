@@ -19,7 +19,7 @@ function renderPage(
       subtitle="Esta ação não pode ser desfeita."
       sectionLabel="Agendamento"
       summary={<p>Lavagem Completa</p>}
-      notice="Cancelamentos com menos de 48 horas podem não ser aceitos."
+      notice="Um aviso sobre o cancelamento."
       noticeTone="warning"
       asideNote="Tem certeza?"
       confirmLabel="Confirmar cancelamento"
@@ -43,7 +43,36 @@ describe('ConfirmPage', () => {
     expect(screen.getByRole('heading', { name: 'Cancelar agendamento?' })).toBeTruthy();
     expect(screen.getByText('Esta ação não pode ser desfeita.')).toBeTruthy();
     expect(screen.getByText('Lavagem Completa')).toBeTruthy();
-    expect(screen.getByText(/Cancelamentos com menos de 48 horas/)).toBeTruthy();
+    expect(screen.getByText('Um aviso sobre o cancelamento.')).toBeTruthy();
+  });
+
+  it('renders the notice in the box of its tone', () => {
+    renderPage({ noticeTone: 'info' });
+
+    const box = screen.getByTestId('confirm-notice');
+    expect(box.textContent).toBe('Um aviso sobre o cancelamento.');
+    expect(box.className).toContain('bg-blue-50');
+    expect(box.className).not.toContain('bg-orange-50');
+  });
+
+  it('renders the warning tone in its own colours', () => {
+    renderPage({ noticeTone: 'warning' });
+
+    expect(screen.getByTestId('confirm-notice').className).toContain('bg-orange-50');
+  });
+
+  it('renders no notice box at all when there is no notice', () => {
+    renderPage({ notice: undefined, noticeTone: undefined });
+
+    expect(screen.queryByTestId('confirm-notice')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Cancelar agendamento?' })).toBeTruthy();
+    expect(screen.getByText('Lavagem Completa')).toBeTruthy();
+  });
+
+  it('renders no notice box for a null notice either', () => {
+    renderPage({ notice: null });
+
+    expect(screen.queryByTestId('confirm-notice')).toBeNull();
   });
 
   it('renders the actions in the sticky pane and in the mobile bar', () => {

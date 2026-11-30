@@ -38,6 +38,9 @@ export function CancelConfirmPage({
 
   const serviceNames = booking.lines.map((line) => line.serviceName).join(', ');
   const scheduledAt = booking.scheduledAt === null ? null : new Date(booking.scheduledAt);
+  // The backend returns the booking's own deadline for an APPROVED booking only; a PENDING or
+  // INFO_REQUESTED request has no window, so it gets no note.
+  const deadline = booking.cancellableUntil === null ? null : new Date(booking.cancellableUntil);
 
   useEffect(() => {
     setBookingStatus?.(booking.status);
@@ -102,8 +105,12 @@ export function CancelConfirmPage({
           </p>
         </>
       }
-      notice={t('warningNote')}
-      noticeTone="warning"
+      notice={
+        deadline === null
+          ? undefined
+          : t('windowNote', { date: formatDateLong(deadline), time: formatTime(deadline) })
+      }
+      noticeTone="info"
       asideNote={t('confirmNote')}
       confirmLabel={isSubmitting ? t('confirming') : t('confirmButton')}
       confirmTestId="booking-cancel-confirm"
