@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import {
   ScheduleOpeningEntityBuilder,
   ResourceEntityBuilder,
@@ -213,9 +213,19 @@ describe('ScheduleOpeningController (integration)', () => {
     });
 
     describe('resource-scoped opening (TD68-S0: MANAGER-only, like create)', () => {
+      const seededResourceIds: string[] = [];
+
+      // Openings reference their resource, so they go first; only this block's own rows.
+      afterAll(async () => {
+        if (seededResourceIds.length === 0) return;
+        await ds.getRepository(ScheduleOpeningEntity).delete({ resourceId: In(seededResourceIds) });
+        await ds.getRepository(ResourceEntity).delete({ id: In(seededResourceIds) });
+      });
+
       async function seedResourceScopedOpening(offset: number): Promise<string> {
         const resource = new ResourceEntityBuilder().withTenantId(tenantAId).build();
         await ds.getRepository(ResourceEntity).save(resource);
+        seededResourceIds.push(resource.id);
         const entity = new ScheduleOpeningEntityBuilder()
           .withTenantId(tenantAId)
           .withResourceId(resource.id)

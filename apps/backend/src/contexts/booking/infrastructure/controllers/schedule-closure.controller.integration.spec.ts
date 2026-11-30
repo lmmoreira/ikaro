@@ -140,6 +140,12 @@ describe('ScheduleClosureController (integration)', () => {
     describe('resource-scoped closure (TD68-S0: MANAGER-only, like create)', () => {
       const RESOURCE_TENANT = '10000000-0000-4000-8000-000000000304';
 
+      // Closures reference their resource, so they go first.
+      afterAll(async () => {
+        await ds.getRepository(ScheduleClosureEntity).delete({ tenantId: RESOURCE_TENANT });
+        await ds.getRepository(ResourceEntity).delete({ tenantId: RESOURCE_TENANT });
+      });
+
       async function seedResourceScopedClosure(offset: number): Promise<string> {
         const resource = new ResourceEntityBuilder().withTenantId(RESOURCE_TENANT).build();
         await ds.getRepository(ResourceEntity).save(resource);
