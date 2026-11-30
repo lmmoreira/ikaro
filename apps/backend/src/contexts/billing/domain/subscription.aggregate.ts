@@ -447,8 +447,13 @@ export class Subscription extends AggregateRoot {
       return nextPeriodPaid ? issuedPeriodWindow(start, this._anchorDay).nextDueDate : start;
     }
     if (this._currentPeriodEnd === null) return null;
-    const lastPaidDay = utcDateToLocalDate(this._currentPeriodEnd, this.timezone.value);
-    return CalendarDate.reconstitute(addDaysUTC(lastPaidDay, 1));
+    return this.dayAfterLocal(this._currentPeriodEnd);
+  }
+
+  // The tenant-local day after the one `instant` falls on: where the period after a paid one starts.
+  private dayAfterLocal(instant: Date): CalendarDate {
+    const day = utcDateToLocalDate(instant, this.timezone.value);
+    return CalendarDate.reconstitute(addDaysUTC(day, 1));
   }
 
   /**
@@ -646,9 +651,7 @@ export class Subscription extends AggregateRoot {
    * unpaid charge the cancel cancelled. `null` when nothing is scheduled.
    */
   get cancelledPeriodStart(): CalendarDate | null {
-    if (this._cancelAt === null) return null;
-    const lastPaidDay = utcDateToLocalDate(this._cancelAt, this.timezone.value);
-    return CalendarDate.reconstitute(addDaysUTC(lastPaidDay, 1));
+    return this._cancelAt === null ? null : this.dayAfterLocal(this._cancelAt);
   }
 
   /** A scheduled cancel that has not taken effect yet: access remains, and the manager can undo it. */
@@ -687,7 +690,7 @@ export class Subscription extends AggregateRoot {
       throw new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE');
     }
     this._cancelAt = null;
-    if (restorePeriod && this._nextDueDate !== null && start.value < this._nextDueDate.value) {
+    if (restorePeriod && this._nextDueDate !== null && start.isBefore(this._nextDueDate)) {
       this._nextDueDate = start;
     }
   }

@@ -11,6 +11,7 @@ import type { Charge } from '../../domain/charge.aggregate';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import { resolveCancelAt } from '../helpers/cancel-at.helper';
 import { resolveBillingRecipientEmail } from '../helpers/billing-recipient-email.helper';
+import { lockOpenCharges } from '../helpers/lock-open-charges.helper';
 import { loadSubscriptionForUpdate } from '../helpers/operator-billing.helpers';
 import {
   BILLING_ACCOUNT_REPOSITORY,
@@ -101,7 +102,7 @@ export class CancelSubscriptionUseCase {
       const subscription = await loadSubscriptionForUpdate(this.subscriptions, input.tenantId);
       subscription.assertCancellable();
       const result = await this.decide(subscription, input);
-      const locked = await this.lockClosedCharges(subscription, result);
+      const locked = await lockOpenCharges(this.charges, input.tenantId, this.closes(subscription));
       const providerCancelIds = locked.filter((charge) => charge.cancelLocally()).map((c) => c.id);
       await mapSequentially(locked, (charge) => this.charges.save(charge));
       await this.subscriptions.save(subscription);
@@ -129,28 +130,15 @@ export class CancelSubscriptionUseCase {
     return { cancelAt: cancelAt.toISOString() };
   }
 
-  // Immediate: every open charge. Scheduled: the open charges of a period that starts after the
-  // paid one (`cancelledPeriodStart` and later); an older unpaid period stays payable. Read under
-  // B-R1, then locked in one batched, ordered query (B-C1); a charge a payment settled in between
-  // is no longer open and is left alone.
-  private async lockClosedCharges(
-    subscription: Subscription,
-    result: CancelSubscriptionUseCaseResult,
-  ): Promise<Charge[]> {
-    const open = await this.charges.findOpenByTenant(subscription.tenantId);
+  // What the cancel closes, decided on the state the aggregate is in now: an immediate cancel has
+  // suspended it, so every open charge goes; a scheduled one closes the open charges of a period
+  // that starts at or after `cancelledPeriodStart`, and an older unpaid period stays payable.
+  private closes(subscription: Subscription): (charge: Charge) => boolean {
     const start = subscription.cancelledPeriodStart;
-    const closing = open.filter(
-      (charge) =>
-        result.cancelAt === null ||
-        (charge.kind === 'PERIOD' &&
-          start !== null &&
-          (charge.periodStart?.value ?? '') >= start.value),
-    );
-    if (closing.length === 0) return [];
-    const locked = await this.charges.findByIdsForUpdate(
-      subscription.tenantId,
-      closing.map((charge) => charge.id),
-    );
-    return locked.filter((charge) => charge.open);
+    if (subscription.status === 'SUSPENDED' || start === null) return () => true;
+    return (charge) =>
+      charge.kind === 'PERIOD' &&
+      charge.periodStart !== null &&
+      !charge.periodStart.isBefore(start);
   }
 }

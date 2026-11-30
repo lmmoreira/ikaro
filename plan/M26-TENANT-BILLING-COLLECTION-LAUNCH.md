@@ -1849,6 +1849,14 @@ Persist the manager's plan choice. **`PUT /v1/billing/plan`** `{ items: [{ featu
 
 **Note from M26-S19a (2026-11-28).** A payment that lands on a charge this story cancelled is applied by `ApplyChargeFactService`; because a cancel changes no plan rows, the charge's lines equal the plan and the alignment does nothing, so this story needs no code for it. Its integration suite still includes the case (cancel, then a late payment on the cancelled charge) as a **negative-guarantee** test.
 
+**As built (2026-11-30), deviations from the text above that the implementation found.**
+- **S19a's note was right about the plan rows and wrong about `cancelAt`:** a payment on the invoice a cancel closed leaves the subscription cancelling at the *old* date, so the paid month would be cut off. `Subscription.markPeriodPaid` now moves `cancelAt` to the end of a period paid beyond it (the cancel stays scheduled); pinned by the aggregate spec, the cancel use-case spec and the integration negative-guarantee test.
+- **`SavePlanUseCase` (S19b) is modified** (not in the Files list): it re-issues the open recovery charge for **every** payment suspension, `CANCELED` included. S19b excluded `CANCELED` because "no charge is open", which stopped being true once reactivate exists; the S19b-carried race test (reactivate × plan save) failed on it.
+- **`ReactivateSubscriptionUseCase` hands over the charge on `NOT_CLAIMED`, `CANCELED` and `EXEMPT`** creation answers instead of a `503`: another creator holds the lease (a second click), or a plan save re-issued the charge between the commit and the provider call. The charge comes back (`hasPaymentLink: false` when still being created) and `payment-link` answers the retryable `503`. A provider failure is still `503 BILLING_PROVIDER_UNAVAILABLE`.
+- **`CancelSubscriptionUseCase` re-reads the subscription** when the provider says an invoice it was cancelling was just paid, so the answer carries the committed `cancelAt`. The `SubscriptionCancelled` event and its email carry the date decided at commit (a rare race; the page shows the committed date).
+- **The three new domain errors live in `domain/errors/subscription-lifecycle.errors.ts`** (`billing-domain.error.ts` is at its 300-line cap); the HTTP mapper gained `mapLifecycleRefusal` and `mapManagerRefusal` for the same lint budget.
+- **Known and left as is:** a second reactivate does not retry a stale `PERIOD` charge's provider cancel (reconcile does); `findLatestPaidPeriodEnd` is not scoped to the current trial (an exempt-then-cleared tenant with an old paid period ending in the future would schedule instead of cancel at once: not reachable today).
+
 ---
 
 ### M26-S21 — Chatbot tier → model and caps mapping (Platform) ✅ Done

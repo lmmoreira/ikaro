@@ -6,9 +6,8 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import { mapSequentially } from '../../../../shared/utils/sequential';
-import type { Charge } from '../../domain/charge.aggregate';
 import { OperatorAudit } from '../../domain/operator-audit';
-import type { Subscription } from '../../domain/subscription.aggregate';
+import { lockOpenCharges } from '../helpers/lock-open-charges.helper';
 import { CHARGE_REPOSITORY, IChargeRepository } from '../ports/charge-repository.port';
 import { ProviderChargeCancellationService } from '../services/provider-charge-cancellation.service';
 import { BILLING_PLATFORM_PORT, type IBillingPlatformPort } from '../ports/billing-platform.port';
@@ -102,7 +101,8 @@ export class SetTenantExemptUseCase {
         : subscription.clearExempt(now, input.operator, isPlatformOwner);
       let providerCancelIds: string[] = [];
       if (changed) {
-        const open = input.exempt ? await this.lockOpenCharges(subscription) : [];
+        // B-C1 after B-R1: the open charges of a tenant that just became free are cancelled.
+        const open = input.exempt ? await lockOpenCharges(this.charges, input.tenantId) : [];
         providerCancelIds = open.filter((charge) => charge.cancelLocally()).map((c) => c.id);
         await mapSequentially(open, (charge) => this.charges.save(charge));
         await this.subscriptions.save(subscription);
@@ -119,17 +119,6 @@ export class SetTenantExemptUseCase {
       }
       return { result: toOperatorBillingState(subscription), providerCancelIds };
     });
-  }
-
-  // B-C1 after B-R1, one batched query; a charge a payment settled meanwhile is left alone.
-  private async lockOpenCharges(subscription: Subscription): Promise<Charge[]> {
-    const open = await this.charges.findOpenByTenant(subscription.tenantId);
-    if (open.length === 0) return [];
-    const locked = await this.charges.findByIdsForUpdate(
-      subscription.tenantId,
-      open.map((charge) => charge.id),
-    );
-    return locked.filter((charge) => charge.open);
   }
 
   private async isPlatformOwner(tenantId: string): Promise<boolean> {

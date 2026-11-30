@@ -18,6 +18,7 @@ import {
   waitForBlockedLock,
 } from '../../../../test/utils/booking-lock-race-world';
 import { issuedPeriodWindow } from '../../domain/subscription-issue-window';
+import { ANCHOR_DAY_MAX } from '../../domain/subscription.types';
 import { ReactivateNotAllowedError } from '../../domain/errors/subscription-lifecycle.errors';
 import { OperatorAuditEntity } from '../../infrastructure/entities/operator-audit.entity';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
@@ -135,7 +136,7 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
     daysUntilEffective = 9,
   ): Promise<{ tenant: SweepTenant; effective: string }> {
     const effective = addDaysUTC(today(), daysUntilEffective);
-    const anchorDay = Math.min(Number(effective.slice(8, 10)), 28);
+    const anchorDay = Math.min(Number(effective.slice(8, 10)), ANCHOR_DAY_MAX);
     const nextDue = issuedPeriodWindow(CalendarDate.reconstitute(effective), anchorDay).nextDueDate;
     const tenant = await world.seedSubscription({
       configure: (b) => b.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate(nextDue.value),

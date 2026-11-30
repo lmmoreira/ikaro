@@ -1,10 +1,11 @@
+import { localDateEndUTC } from '../../../../shared/utils/calendar-date';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { SubscriptionBuilder } from '../../../../test/builders/billing';
 import { resolveCancelAt } from './cancel-at.helper';
 
 // Subscription timezone is America/Sao_Paulo (UTC-3, no DST): the end of a day is 02:59:59.999 UTC next day.
 const NOW = new Date('2026-03-10T15:00:00Z');
-const endOf = (day: string): Date => new Date(`${day}T23:59:59.999-03:00`);
+const endOf = (day: string): Date => localDateEndUTC(day, 'America/Sao_Paulo');
 const date = (day: string): CalendarDate => CalendarDate.reconstitute(day);
 
 describe('resolveCancelAt (UC-133)', () => {

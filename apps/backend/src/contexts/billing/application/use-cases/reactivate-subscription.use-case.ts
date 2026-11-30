@@ -12,8 +12,10 @@ import {
   BillingAddressRequiredError,
   BillingProviderUnavailableError,
 } from '../../domain/errors/billing-domain.error';
+import { ReactivateNotAllowedError } from '../../domain/errors/subscription-lifecycle.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import { toOpenCharge } from '../helpers/billing-summary.helper';
+import { lockOpenCharges } from '../helpers/lock-open-charges.helper';
 import { loadSubscriptionForUpdate } from '../helpers/operator-billing.helpers';
 import {
   BILLING_ACCOUNT_REPOSITORY,
@@ -138,7 +140,8 @@ export class ReactivateSubscriptionUseCase {
   // issue). A live charge already holding the cancelled period (a late payment recorded on it)
   // keeps the due date where it is, so the issue job never collides with `UQ_billing_charges_period`.
   private async clearCancel(subscription: Subscription): Promise<boolean> {
-    const start = subscription.cancelledPeriodStart!;
+    const start = subscription.cancelledPeriodStart;
+    if (start === null) throw new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE');
     const live = await this.charges.findFirstPeriodCharge(
       subscription.tenantId,
       subscription.id,
@@ -162,16 +165,7 @@ export class ReactivateSubscriptionUseCase {
     cancelChargeIds: string[];
     toSave: Charge[];
   }> {
-    const open = await this.charges.findOpenByTenant(subscription.tenantId);
-    const locked =
-      open.length === 0
-        ? []
-        : (
-            await this.charges.findByIdsForUpdate(
-              subscription.tenantId,
-              open.map((charge) => charge.id),
-            )
-          ).filter((charge) => charge.open);
+    const locked = await lockOpenCharges(this.charges, subscription.tenantId);
     const existing = locked.find((charge) => charge.kind === 'RECOVERY') ?? null;
     const stale = locked.filter((charge) => charge.kind !== 'RECOVERY');
     const cancelChargeIds = stale.filter((charge) => charge.cancelLocally()).map((c) => c.id);
