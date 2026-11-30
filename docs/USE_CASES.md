@@ -222,7 +222,7 @@ UC-XXX: [Use Case Name]
 
 - **Alternative Flows:**
   - **A1: No bookings** → System shows "You haven't booked yet"
-  - **A2: Cancellation not eligible** → Cancel button hidden with note: "Cancellation available up to `tenants.settings.booking.cancellationWindowHours` hours before your appointment" (shown once `now >= cancellableUntil`, i.e. when the booking is no longer cancellable; the exact cutoff instant already counts as past the window — UC-007)
+  - **A2: Cancellation not eligible** → Cancel button hidden with note: "Cancellation available up to `<effective cancellation window>` hours before your appointment" (the booking's effective window: the service override or the tenant `cancellationWindowHours`, largest across the lines — UC-007) (shown once `now >= cancellableUntil`, i.e. when the booking is no longer cancellable; the exact cutoff instant already counts as past the window — UC-007)
 
 - **Postconditions:** Customer sees booking history and loyalty status
 - **Events Triggered:** None (read operation)
@@ -248,7 +248,7 @@ UC-XXX: [Use Case Name]
   8. System shows success: "Agendamento cancelado."
 
 - **Alternative Flows:**
-  - **A1: Inside cancellation window (APPROVED bookings only)** → System shows error: "Cancelamentos devem ser feitos com pelo menos `tenants.settings.booking.cancellationWindowHours` horas de antecedência."
+  - **A1: Inside cancellation window (APPROVED bookings only)** → System shows error: "Cancelamentos devem ser feitos com pelo menos `<effective cancellation window>` horas de antecedência." (the booking's effective window: the service override or the tenant `cancellationWindowHours`, largest across the lines)
   - **A2: Booking is COMPLETED, REJECTED, CANCELLED, or NO_SHOW** → System shows error: "Este agendamento não pode ser cancelado."
 
 - **Postconditions:** Booking is CANCELLED. Customer receives cancellation confirmation email. Admin notified.

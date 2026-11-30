@@ -669,13 +669,13 @@ PENDING ◄── BookingInfoSubmitted ◄────────┘
 
 ---
 
-### Cancellation (48 h window per tenant)
+### Cancellation (per-booking window, 48 h tenant default)
 
 ```
 Customer clicks "Cancel"
         │
         ▼
-  (now < appointment − tenants.settings.booking.cancellationWindowHours ?  -- strict; APPROVED only, PENDING/INFO_REQUESTED skip this check)
+  (now < appointment − effective cancellation window ?  -- strict; per line the service override ?? tenants.settings.booking.cancellationWindowHours, largest across the lines; APPROVED only, PENDING/INFO_REQUESTED skip this check)
         │           │
        NO         YES
         │           │

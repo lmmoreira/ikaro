@@ -54,7 +54,7 @@ const history = bookings.filter(b =>
 
 Show "Cancelar" on APPROVED bookings only while the server-computed deadline has not passed (PENDING and INFO_REQUESTED are always cancellable — UC-007 has no time restriction on them):
 ```ts
-// booking.cancellableUntil = scheduledAt minus the tenant's cancellation window (default 48h),
+// booking.cancellableUntil = scheduledAt minus the booking's effective cancellation window (the largest of its services' override-or-tenant windows; tenant default 48h),
 // computed server-side; non-null only for APPROVED bookings (apps/web/features/customer/booking-sections.ts `canCancelBooking`)
 const canCancel =
   booking.status === 'PENDING' || booking.status === 'INFO_REQUESTED'
