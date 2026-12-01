@@ -7,6 +7,7 @@ import {
   CancelNotAllowedError,
 } from '../../domain/errors/subscription-lifecycle.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
+import { GetBillingSummaryUseCase } from './get-billing-summary.use-case';
 
 const ZONE = 'America/Sao_Paulo';
 const LONG_AGO = new Date('2026-01-01T03:00:00Z');
@@ -409,6 +410,129 @@ describe('CancelSubscriptionUseCase (UC-133)', () => {
       expect(published()).toEqual([]);
       expect((await stored(subscription)).cancelAt).toBeNull();
     });
+  });
+
+  // M26-S40: the cancel page shows `cancelEffectiveAt` before the click. For the same stored state
+  // it must be exactly what the cancel then schedules (null when it is immediate); a payment landing
+  // in between is the POST's to decide (the committed-answer tests above).
+  describe('the billing summary previews the date the cancel schedules', () => {
+    const seedPaidPeriod = (subscription: Subscription, from: string, to: string, paidOn: string) =>
+      h.charges.save(
+        new ChargeBuilder()
+          .withTenantId(subscription.tenantId)
+          .withSubscriptionId(subscription.id)
+          .withPeriod(from, to)
+          .withDueDate(from)
+          .withPaid('PIX', new Date(paidOn))
+          .build(),
+      );
+    const previewed = async (subscription: Subscription): Promise<string | null> => {
+      const summary = await new GetBillingSummaryUseCase(
+        h.subscriptions,
+        h.accounts,
+        h.charges,
+        h.prices,
+        h.clock,
+      ).execute({ tenantId: subscription.tenantId });
+      if (summary.provisioning) throw new Error('the tenant was seeded, so it is not provisioning');
+      return summary.cancelEffectiveAt;
+    };
+    const seeded = async (subscription: Subscription): Promise<Subscription> => {
+      await h.seedTenant(subscription);
+      return subscription;
+    };
+
+    const scenarios: ReadonlyArray<[string, () => Promise<Subscription>]> = [
+      ['an active tenant with its current period paid', () => seeded(active())],
+      [
+        'an active tenant whose next period is already paid',
+        async () => {
+          const subscription = await seeded(active());
+          await seedPaidPeriod(subscription, '2026-04-01', '2026-04-30', '2026-03-09T12:00:00Z');
+          return subscription;
+        },
+      ],
+      [
+        'a paid recovery month (the end lives only on the subscription)',
+        async () => {
+          const subscription = await seeded(
+            new SubscriptionBuilder()
+              .withStatus('ACTIVE')
+              .withTrialEndsAt(null)
+              .withCurrentPeriod(
+                new Date('2026-03-05T12:00:00Z'),
+                localDateEndUTC('2026-04-04', ZONE),
+              )
+              .withNextDueDate('2026-04-05')
+              .build(),
+          );
+          await seedPaidPeriod(subscription, '2026-01-01', '2026-01-31', '2025-12-30T12:00:00Z');
+          return subscription;
+        },
+      ],
+      [
+        'a trial whose first invoice is paid',
+        async () => {
+          const subscription = await seeded(
+            new SubscriptionBuilder()
+              .withStatus('TRIALING')
+              .withTrialEndsAt(new Date('2026-03-20T03:00:00Z'))
+              .withNextDueDate('2026-04-20')
+              .build(),
+          );
+          await seedPaidPeriod(subscription, '2026-03-20', '2026-04-19', '2026-03-09T12:00:00Z');
+          return subscription;
+        },
+      ],
+      [
+        'an unpaid trial (an immediate cancel)',
+        () =>
+          seeded(
+            new SubscriptionBuilder()
+              .withStatus('TRIALING')
+              .withTrialEndsAt(new Date('2026-03-20T03:00:00Z'))
+              .withNextDueDate('2026-04-20')
+              .build(),
+          ),
+      ],
+      [
+        'a PAST_DUE tenant (an immediate cancel, even with a paid period still running)',
+        () =>
+          seeded(
+            new SubscriptionBuilder()
+              .withStatus('PAST_DUE')
+              .withTrialEndsAt(null)
+              .withCurrentPeriod(new Date('2026-03-01T03:00:00Z'), MARCH_END)
+              .build(),
+          ),
+      ],
+      [
+        'a fresh trial after an exemption, with a paid period of the earlier lifecycle',
+        async () => {
+          const subscription = await seeded(
+            new SubscriptionBuilder()
+              .withStatus('TRIALING')
+              .withTrialEndsAt(new Date('2026-03-24T03:00:00Z'))
+              .withNextDueDate('2026-04-24')
+              .build(),
+          );
+          await seedPaidPeriod(subscription, '2026-03-01', '2026-03-31', '2026-02-28T12:00:00Z');
+          return subscription;
+        },
+      ],
+    ];
+
+    it.each(scenarios)(
+      '%s: the preview is the date the cancel schedules',
+      async (_label, setup) => {
+        const subscription = await setup();
+
+        const preview = await previewed(subscription);
+        const result = await cancel(subscription);
+
+        expect(preview).toBe(result.cancelAt);
+      },
+    );
   });
 
   it("only ever touches the caller's tenant: another tenant's subscription and invoice are untouched", async () => {

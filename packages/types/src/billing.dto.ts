@@ -85,6 +85,12 @@ export interface BillingSummaryProvisioningResponse {
   provisioning: true;
 }
 
+/**
+ * Formats (UC-117): every `…At` instant below (`trialEndsAt`, `pastDueSince`, `suspendsAt`,
+ * `cancelAt`, `purgeAt`, `suspendedAt`, `cancelEffectiveAt`) is an ISO-8601 UTC string the page
+ * formats in `timezone`; `nextDueDate`, `planConfirmationFallbackAt` and `nextInvoiceIssuesAt` are
+ * calendar days (`YYYY-MM-DD`) that are never parsed as UTC instants.
+ */
 export interface BillingSummaryReadyResponse {
   provisioning: false;
   status: TenantAccessStatus;
@@ -102,6 +108,25 @@ export interface BillingSummaryReadyResponse {
   suspendsAt: string | null;
   cancelAt: string | null;
   purgeAt: string | null;
+  /** When the subscription was suspended (or cancelled, for `CANCELED`); non-null exactly when `purgeAt` is. */
+  suspendedAt: string | null;
+  /** Whether the tenant ever paid: the retention sentence says 180 days if so, 90 if not (it survives an exemption cycle). */
+  hasEverPaid: boolean;
+  /**
+   * The earliest day the issue job generates the next invoice (its due date minus the issue lead).
+   * `null` while an invoice is open, when a cancel is scheduled, for an unconfirmed trial plan, a
+   * trial whose first invoice is paid, `PAST_DUE`, `SUSPENDED` and exempt, and once that day is today
+   * or past. The job runs once a day at 04:30 UTC: exact for UTC−3, possibly a day later for UTC−8.
+   */
+  nextInvoiceIssuesAt: string | null;
+  /** Whether a cancel is possible now (not exempt, not `SUSPENDED`, none already scheduled). */
+  canCancel: boolean;
+  /**
+   * When a cancel made now takes effect (the end of the last paid period), the date `POST
+   * /billing/cancel` then schedules. `null`: the cancel would be immediate (while `canCancel`), or
+   * none is possible (`canCancel` false). The POST outcome stays authoritative if the state changes.
+   */
+  cancelEffectiveAt: string | null;
   planConfirmationRequired: boolean;
   planConfirmationFallbackAt: string | null;
   canDiscard: false;

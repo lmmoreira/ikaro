@@ -30,6 +30,7 @@ import { PlanChangeChargePlanner } from '../services/plan-change-charge-planner.
 import { ProviderChargeReissueService } from '../services/provider-charge-reissue.service';
 import { RecoveryChargePlanner } from '../services/recovery-charge-planner.service';
 import { CancelSubscriptionUseCase } from './cancel-subscription.use-case';
+import { GetBillingSummaryUseCase } from './get-billing-summary.use-case';
 import { ReactivateSubscriptionUseCase } from './reactivate-subscription.use-case';
 import { SavePlanUseCase } from './save-plan.use-case';
 import { SetTenantExemptUseCase } from './set-tenant-exempt.use-case';
@@ -517,6 +518,60 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
   });
 
   describe('cancel', () => {
+    // M26-S40: the cancel page shows `cancelEffectiveAt` before the click, from the same
+    // `readCancelAt`; on real rows it must be exactly what the cancel then schedules.
+    describe('the billing summary previews the date the cancel schedules', () => {
+      const previewOf = async (tenant: SweepTenant): Promise<string | null> => {
+        const summary = await new GetBillingSummaryUseCase(
+          world.subscriptions,
+          world.accounts,
+          world.charges,
+          world.prices,
+          world.clock,
+        ).execute({ tenantId: tenant.tenantId });
+        if (summary.provisioning)
+          throw new Error('the tenant was seeded, so it is not provisioning');
+        return summary.cancelEffectiveAt;
+      };
+
+      it('an active tenant: the end of its paid period', async () => {
+        const { tenant, effective } = await seedActive();
+
+        const preview = await previewOf(tenant);
+        const result = await doCancel(tenant);
+
+        expect(preview).toBe(localDateEndUTC(addDaysUTC(effective, -1), ZONE).toISOString());
+        expect(result).toEqual({ cancelAt: preview });
+      });
+
+      it('after a paid recovery month: the month the manager paid for, not an older paid invoice', async () => {
+        const { tenant } = await seedActive();
+        const recoveryEnd = addDaysUTC(today(), 25);
+        await world.ds
+          .getRepository(SubscriptionEntity)
+          .update(
+            { tenantId: tenant.tenantId },
+            { currentPeriodEnd: localDateEndUTC(recoveryEnd, ZONE) },
+          );
+        await world.charges.save(
+          new ChargeBuilder()
+            .withTenantId(tenant.tenantId)
+            .withSubscriptionId(tenant.subscriptionId)
+            .withPeriod(addDaysUTC(today(), -120), addDaysUTC(today(), -90))
+            .withDueDate(addDaysUTC(today(), -120))
+            .withVersion(undefined)
+            .withPaid('PIX', world.daysAgo(121))
+            .build(),
+        );
+
+        const preview = await previewOf(tenant);
+        const result = await doCancel(tenant);
+
+        expect(preview).toBe(localDateEndUTC(recoveryEnd, ZONE).toISOString());
+        expect(result).toEqual({ cancelAt: preview });
+      });
+    });
+
     it('B-R1: a payment that lands first leaves the subscription ACTIVE with a cancel scheduled at the paid end, not an immediate suspension', async () => {
       const tenant = await world.seedSubscription({
         configure: (b) =>

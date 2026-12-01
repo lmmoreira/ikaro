@@ -15,7 +15,7 @@
 
 @baseUrl = {{backendUrl}}
 
-### Summary: status, dates, items with prices, total, open charge, price changes
+### Summary: status, dates, items with prices, total, open charge, price changes, cancel capability and dates (canCancel, cancelEffectiveAt, nextInvoiceIssuesAt, suspendedAt, hasEverPaid)
 GET {{baseUrl}}/billing/summary
 X-Tenant-ID: {{tenantId}}
 X-Actor-ID: {{managerId}}

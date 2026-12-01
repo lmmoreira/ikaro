@@ -1,7 +1,9 @@
 import { localDateEndUTC } from '../../../../shared/utils/calendar-date';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
-import { SubscriptionBuilder } from '../../../../test/builders/billing';
-import { resolveCancelAt } from './cancel-at.helper';
+import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import { InMemoryChargeRepository } from '../../../../test/repositories/billing/in-memory-charge.repository';
+import type { Subscription } from '../../domain/subscription.aggregate';
+import { readCancelAt, resolveCancelAt } from './cancel-at.helper';
 
 // Subscription timezone is America/Sao_Paulo (UTC-3, no DST): the end of a day is 02:59:59.999 UTC next day.
 const NOW = new Date('2026-03-10T15:00:00Z');
@@ -66,5 +68,48 @@ describe('resolveCancelAt (UC-133)', () => {
 
   it('is immediate (null) when no period is known at all', () => {
     expect(resolveCancelAt(active(null), null, NOW)).toBeNull();
+  });
+});
+
+describe('readCancelAt (M26-S40: the one read the cancel and the billing summary share)', () => {
+  const paid = (subscription: Subscription, from: string, to: string) =>
+    new ChargeBuilder()
+      .withTenantId(subscription.tenantId)
+      .withSubscriptionId(subscription.id)
+      .withPeriod(from, to)
+      .withDueDate(from)
+      .withPaid('PIX', new Date('2026-03-01T12:00:00Z'))
+      .build();
+
+  it('reads the latest paid period end with the lifecycle bound and resolves it', async () => {
+    const charges = new InMemoryChargeRepository();
+    const subscription = new SubscriptionBuilder()
+      .withStatus('ACTIVE')
+      .withTrialEndsAt(null)
+      .withCurrentPeriod(new Date('2026-03-01T03:00:00Z'), endOf('2026-03-31'))
+      .build();
+    await charges.save(paid(subscription, '2026-04-01', '2026-04-30'));
+    const read = jest.spyOn(charges, 'findLatestPaidPeriodEnd');
+
+    const cancelAt = await readCancelAt(charges, subscription, NOW);
+
+    expect(cancelAt).toEqual(endOf('2026-04-30'));
+    expect(read).toHaveBeenCalledWith(
+      subscription.tenantId,
+      subscription.id,
+      subscription.paidChargesFrom,
+    );
+  });
+
+  // Negative guarantee: a period paid before an exemption was set and cleared is not this trial's.
+  it('ignores a paid period of an earlier lifecycle: a fresh unpaid trial is immediate', async () => {
+    const charges = new InMemoryChargeRepository();
+    const subscription = new SubscriptionBuilder()
+      .withStatus('TRIALING')
+      .withTrialEndsAt(new Date('2026-03-24T03:00:00Z'))
+      .build();
+    await charges.save(paid(subscription, '2026-03-01', '2026-03-31'));
+
+    expect(await readCancelAt(charges, subscription, NOW)).toBeNull();
   });
 });

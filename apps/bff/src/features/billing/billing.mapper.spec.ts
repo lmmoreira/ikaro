@@ -283,6 +283,48 @@ describe('toBillingSummaryResponse', () => {
   it('rejects a backend answer that breaks the contract', () => {
     expect(() => parse({ ...new BillingSummaryBuilder().build(), status: 'WHATEVER' })).toThrow();
   });
+
+  describe('the fields of the manager page (M26-S40)', () => {
+    it('passes the five fields through unchanged, with the same nullability', () => {
+      const backend = new BillingSummaryBuilder()
+        .withSuspendedAt('2026-11-01T12:00:00.000Z')
+        .withHasEverPaid(false)
+        .withNextInvoiceIssuesAt('2026-11-10')
+        .withCanCancel(false)
+        .withCancelEffectiveAt('2026-11-30T02:59:59.999Z')
+        .build();
+      const nulls = new BillingSummaryBuilder()
+        .withSuspendedAt(null)
+        .withNextInvoiceIssuesAt(null)
+        .withCancelEffectiveAt(null)
+        .build();
+
+      expect(toBillingSummaryResponse(parse(backend))).toMatchObject({
+        suspendedAt: '2026-11-01T12:00:00.000Z',
+        hasEverPaid: false,
+        nextInvoiceIssuesAt: '2026-11-10',
+        canCancel: false,
+        cancelEffectiveAt: '2026-11-30T02:59:59.999Z',
+      });
+      expect(toBillingSummaryResponse(parse(nulls))).toMatchObject({
+        suspendedAt: null,
+        nextInvoiceIssuesAt: null,
+        cancelEffectiveAt: null,
+      });
+    });
+
+    // The schema strips unknown keys, so a field the backend stops sending would otherwise vanish
+    // from the response without an error.
+    it.each([
+      'suspendedAt',
+      'hasEverPaid',
+      'nextInvoiceIssuesAt',
+      'canCancel',
+      'cancelEffectiveAt',
+    ])('rejects a ready answer that lacks %s', (field) => {
+      expect(() => parse({ ...new BillingSummaryBuilder().build(), [field]: undefined })).toThrow();
+    });
+  });
 });
 
 describe('toBillingChargesResponse', () => {

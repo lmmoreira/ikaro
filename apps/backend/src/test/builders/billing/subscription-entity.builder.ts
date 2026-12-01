@@ -20,7 +20,7 @@ export class SubscriptionEntityBuilder {
   private pastDueSince: Date | null = null;
   private graceUntil: Date | null = null;
   private cancelAt: Date | null = null;
-  private readonly planConfirmedAt: Date | null = null;
+  private planConfirmedAt: Date | null = null;
   private suspendedAt: Date | null = null;
   private readonly purgeWarning30SentAt: Date | null = null;
   private readonly purgeWarning7SentAt: Date | null = null;
@@ -92,6 +92,11 @@ export class SubscriptionEntityBuilder {
 
   withCancelAt(cancelAt: Date | null): this {
     this.cancelAt = cancelAt;
+    return this;
+  }
+
+  withPlanConfirmedAt(planConfirmedAt: Date | null): this {
+    this.planConfirmedAt = planConfirmedAt;
     return this;
   }
 

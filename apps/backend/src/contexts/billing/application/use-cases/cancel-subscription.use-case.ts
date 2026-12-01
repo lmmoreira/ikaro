@@ -9,7 +9,7 @@ import {
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import type { Charge } from '../../domain/charge.aggregate';
 import type { Subscription } from '../../domain/subscription.aggregate';
-import { resolveCancelAt } from '../helpers/cancel-at.helper';
+import { readCancelAt } from '../helpers/cancel-at.helper';
 import { resolveBillingRecipientEmail } from '../helpers/billing-recipient-email.helper';
 import { lockOpenCharges } from '../helpers/lock-open-charges.helper';
 import { loadSubscriptionForUpdate } from '../helpers/operator-billing.helpers';
@@ -132,12 +132,7 @@ export class CancelSubscriptionUseCase {
     input: CancelSubscriptionUseCaseInput,
   ): Promise<CancelSubscriptionUseCaseResult> {
     const now = this.clock.now();
-    const latestPaidEnd = await this.charges.findLatestPaidPeriodEnd(
-      input.tenantId,
-      subscription.id,
-      subscription.paidChargesFrom,
-    );
-    const cancelAt = resolveCancelAt(subscription, latestPaidEnd, now);
+    const cancelAt = await readCancelAt(this.charges, subscription, now);
     const account = await this.accounts.findByTenantId(input.tenantId);
     const recipientEmail = resolveBillingRecipientEmail(subscription.exempt, account);
     if (cancelAt === null) {

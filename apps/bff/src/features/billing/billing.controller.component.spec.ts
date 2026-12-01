@@ -256,6 +256,14 @@ describe('BillingController (component)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ provisioning: false, status: 'ACTIVE', exempt: false });
+      // The five fields of the manager page (M26-S40) reach the web as the backend sent them.
+      expect(res.body).toMatchObject({
+        suspendedAt: null,
+        hasEverPaid: true,
+        nextInvoiceIssuesAt: null,
+        canCancel: true,
+        cancelEffectiveAt: '2026-11-19T02:59:59.999Z',
+      });
       expect(res.text).not.toContain('https://pay.example/leak');
       expect(res.text).not.toContain('internalNote');
       expect(backendHttpService.get).toHaveBeenCalledWith('/billing/summary');

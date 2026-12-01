@@ -20,6 +20,7 @@ import {
   type ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
 } from '../ports/subscription-repository.port';
+import { readCancelAt } from '../helpers/cancel-at.helper';
 import { priceSelection } from '../helpers/priced-selection.helper';
 import {
   type PricedEntry,
@@ -63,12 +64,14 @@ export class GetBillingSummaryUseCase {
 
     const now = this.clock.now();
     const today = todayInTimezone(subscription.timezone.value, now);
-    const [priced, openCharge, firstChargePaid, addressRequired] = await Promise.all([
-      this.priceItems(subscription, now, today),
-      this.readOpenCharge(subscription),
-      this.readFirstChargePaid(subscription),
-      this.readAddressRequired(subscription),
-    ]);
+    const [priced, openCharge, firstChargePaid, addressRequired, cancelEffectiveAt] =
+      await Promise.all([
+        this.priceItems(subscription, now, today),
+        this.readOpenCharge(subscription),
+        this.readFirstChargePaid(subscription),
+        this.readAddressRequired(subscription),
+        this.readCancelEffectiveAt(subscription, now),
+      ]);
 
     return toReadySummary(subscription, {
       priced: priced.entries,
@@ -76,8 +79,21 @@ export class GetBillingSummaryUseCase {
       openCharge,
       firstChargePaid,
       addressRequired,
+      cancelEffectiveAt,
       now,
+      today: CalendarDate.reconstitute(today),
     });
+  }
+
+  /**
+   * Where a cancel made now takes effect, through the same `readCancelAt` the cancel uses; read only
+   * while a cancel is possible, so an exempt, suspended or already-cancelling subscription costs no
+   * query (the page polls this read while a payment settles).
+   */
+  private readCancelEffectiveAt(subscription: Subscription, now: Date): Promise<Date | null> {
+    return subscription.canCancel
+      ? readCancelAt(this.charges, subscription, now)
+      : Promise.resolve(null);
   }
 
   /** The plan the page lists and the version date it is priced at, per status (UC-117, UC-134). */

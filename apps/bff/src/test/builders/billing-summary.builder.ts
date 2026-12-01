@@ -19,6 +19,11 @@ export class BillingSummaryBuilder {
     suspendsAt: null,
     cancelAt: null,
     purgeAt: null,
+    suspendedAt: null,
+    hasEverPaid: true,
+    nextInvoiceIssuesAt: null,
+    canCancel: true,
+    cancelEffectiveAt: '2026-11-19T02:59:59.999Z',
     planConfirmationRequired: false,
     planConfirmationFallbackAt: null,
     canDiscard: false,
@@ -49,6 +54,31 @@ export class BillingSummaryBuilder {
 
   withExempt(exempt: boolean): this {
     this.summary = { ...this.summary, exempt };
+    return this;
+  }
+
+  withSuspendedAt(suspendedAt: string | null): this {
+    this.summary = { ...this.summary, suspendedAt };
+    return this;
+  }
+
+  withHasEverPaid(hasEverPaid: boolean): this {
+    this.summary = { ...this.summary, hasEverPaid };
+    return this;
+  }
+
+  withNextInvoiceIssuesAt(nextInvoiceIssuesAt: string | null): this {
+    this.summary = { ...this.summary, nextInvoiceIssuesAt };
+    return this;
+  }
+
+  withCanCancel(canCancel: boolean): this {
+    this.summary = { ...this.summary, canCancel };
+    return this;
+  }
+
+  withCancelEffectiveAt(cancelEffectiveAt: string | null): this {
+    this.summary = { ...this.summary, cancelEffectiveAt };
     return this;
   }
 
