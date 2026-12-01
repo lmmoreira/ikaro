@@ -1912,6 +1912,78 @@ The chatbot becomes a tiered, billed feature (`CHATBOT`, `BASIC` / `PLUS`; displ
 
 ---
 
+### M26-S40 — Billing summary fields for the manager page (UC-117, UC-130, UC-133)
+
+**Agent:** `backend-ts + bff-ts`
+**Complexity:** S
+**Docs to load:** `docs/USE_CASES.md` UC-117 (main flow, A5, A9), UC-130 and UC-133 (main flow, A3), `docs/API_CONTRACTS.md` § Billing — Manager API (the summary shape), `docs/BUSINESS_LOGIC_REFERENCE.md` § Billing — Manager reads: summary, charge history and the operator list (M26-S14) and § Billing — Cancel and reactivate (M26-S20), `docs/DOMAIN_MODEL.md` § Aggregate: Subscription, `docs/CODE_STANDARDS.md`, `docs/TESTING_STRATEGY.md` § Mandatory Patterns, `docs/BFF_ARCHITECTURE.md` § Purpose (the BFF adds no decision), `journeys/manager/prototypes/billing/dev-notes.md` § Audit notes
+**Dependencies:** M26-S14 (the summary this extends), M26-S19b (`planConfirmedAt` and the trial first-invoice rule), M26-S20 (`resolveCancelAt` and the lifecycle bound `paidChargesFrom`). **Blocks** M26-S27 (the Resumo and suspended wording read these fields) and M26-S31 (the cancel pages show the date access ends before the click).
+**Pattern:** plain composition — the aggregate side owns each decision (a pure function beside the existing issue-window rules), the use case adds at most one read, the pure helper `toReadySummary` maps. No named pattern applies.
+
+**Discovered:** 2026-12-01, docs audit of the manager billing prototypes against the shipped code (owner decision the same day: add the fields in a backend story before S27, and leave the event dates out).
+**Root cause:** `BillingSummaryReadyResponse` (`packages/types/src/billing.dto.ts:88-116`) carries none of these, although the subscription already stores them (`suspended_at`, `has_ever_paid`: `subscription.aggregate.ts:280,289`) or the rule exists but is only reachable through the write (`resolveCancelAt`, `application/helpers/cancel-at.helper.ts:15`, called only by `CancelSubscriptionUseCase`). The prototypes show sentences the web would otherwise have to invent: "suspensa em dd/mm", the 90 vs 180 day retention line, "acesso até dd/mm" on the cancel page before the POST, and "a primeira cobrança será gerada em dd/mm" (`01r`).
+
+**Description:**
+Four additive, read-only fields on `GET /billing/summary` (and `GET /v1/billing/summary` through the BFF), all on the `provisioning: false` answer. No migration, no new route, no new error code, no email or event.
+
+1. **`suspendedAt: string | null`**, an ISO-8601 instant: the subscription's `suspended_at` while `status` is `SUSPENDED`, `null` otherwise. The page words it by `suspensionReason` ("suspensa em" for non-payment, reversed payment or operator, "cancelada em" for `CANCELED`).
+2. **`hasEverPaid: boolean`**: the subscription's `has_ever_paid`. It, and not `firstChargePaid`, decides the retention sentence on the suspended and cancel pages (180 days if the tenant ever paid, 90 if never): `firstChargePaid` is the current lifecycle's first charge and is `false` after a reversed payment, and `has_ever_paid` survives an exemption cycle on purpose.
+3. **`firstInvoiceIssuesAt: string | null`**, a calendar date `YYYY-MM-DD` in the subscription's timezone: for a `TRIALING`, non-exempt subscription whose plan is confirmed (`planConfirmedAt` set) and that has no `PERIOD` charge yet, the trial's first invoice date minus `CHARGE_ISSUE_LEAD_DAYS` (10), i.e. the day the issue job will generate the first invoice. `null` for every other case, and also when that day is today or already past (the invoice is being issued or is held for a missing address; the page then relies on `addressRequired`, not on a date). It drives the "primeira cobrança será gerada em dd/mm" line of `01r`. The date rule is a pure function in `domain/subscription-issue-window.ts` (a sibling of `issuedPeriodWindow`), used by a thin `Subscription` getter; the web never subtracts the lead itself.
+4. **`cancelEffectiveAt: string | null`**, an ISO-8601 instant: when a cancel made now would take effect, computed by the same `resolveCancelAt` the cancel uses (so the page's "acesso até dd/mm" and the date the POST then schedules can never disagree). `null` when the cancel would be immediate (`PAST_DUE`, nothing paid, the paid period already ended) **and** when no cancel is possible (`SUSPENDED`, exempt, a cancel already scheduled, where `cancelAt` is the date). The read is `charges.findLatestPaidPeriodEnd(tenantId, subscriptionId, subscription.paidChargesFrom)` (the lifecycle bound S20 added), made **only** for a non-exempt `TRIALING` or `ACTIVE` subscription with no `cancelAt`; `PAST_DUE`, `SUSPENDED`, exempt and already-cancelling subscriptions make no extra query (the page polls this endpoint every 5 seconds while a payment settles).
+
+Field formats are stated once, in the DTO comments and in `docs/API_CONTRACTS.md`: instants (`suspendedAt`, `cancelEffectiveAt`, and the existing `trialEndsAt`, `suspendsAt`, `cancelAt`, `purgeAt`, `pastDueSince`) are ISO-8601 UTC strings the page formats in `summary.timezone`; calendar dates (`firstInvoiceIssuesAt`, `nextDueDate`, `planConfirmationFallbackAt`, `openCharge.dueDate`) are `YYYY-MM-DD`.
+
+**Out of scope (decided 2026-12-01):** reversal, refund and chargeback dates (the charge table has `paid_at` and `refunded_amount_minor` but no `refunded_at` or `chargeback_at`, so they would need a migration and changes to payment application; the history rows and `01m` show the status badge only) and the "Não contratados" prices (`GET /v1/billing/plan` already returns each feature's price, so S27 reads them there).
+
+**Transaction and network I/O placement:** read-only, no transaction, no provider call. At most one extra indexed read beyond today's four (`findLatestPaidPeriodEnd`, served by `UQ_billing_charges_period`).
+
+**Backend HTTP surface:** reuses `GET /billing/summary` (`billing.controller.ts`, `@NoFeatureGate()` + `@SuspensionAccess('MANAGER_BILLING')`, MANAGER); the response gains four fields.
+**BFF endpoint spec:** reuses `GET /v1/billing/summary` (MANAGER); `BackendBillingSummarySchema` parses the four fields at the boundary and `toBillingSummaryResponse` passes them through with the same nullability; the BFF adds no check or default (a layer never re-implements a decision the backend owns).
+**New migration / i18n keys / env vars / feature flags:** none.
+
+**Notes for other owners:** `M26-S27` and `M26-S31` list this story in their Dependencies (this story's append edits both lines). The dev-notes "Audit notes" bullet that says a backend and BFF story adds these fields is updated by this story's docs commit to say they are built. The reversal and refund dates stay out of the contract; S27 draws the status badge only.
+
+**Files to create/modify:**
+- `packages/types/src/billing.dto.ts` (modify — the four fields on `BillingSummaryReadyResponse`, format comments); rebuild the package before trusting a local type-check
+- `apps/backend/src/contexts/billing/domain/subscription-issue-window.ts` (modify — the pure first-invoice issue-date function) and `domain/subscription-issue-window.spec.ts` (new; siblings such as `subscription-sweep-window.spec.ts` exist)
+- `apps/backend/src/contexts/billing/domain/subscription.aggregate.ts` (modify — a thin `firstInvoiceIssueDate` getter; the file is over its line cap under a reviewed exception, so nothing else is added there)
+- `apps/backend/src/contexts/billing/application/helpers/billing-summary.helper.ts` (+ `billing-summary.helper.spec.ts`) (modify — map the four fields)
+- `apps/backend/src/contexts/billing/application/use-cases/get-billing-summary.use-case.ts` (+ `get-billing-summary.use-case.spec.ts`) (modify — the conditional paid-through read, the first-invoice existence read shared with `readFirstChargePaid`)
+- `apps/backend/src/contexts/billing/infrastructure/controllers/billing.controller.integration.spec.ts` (modify — the `GET /billing/summary` cases)
+- `apps/bff/src/features/billing/billing.schemas.ts`, `billing.mapper.ts` (+ `billing.mapper.spec.ts`, `billing.controller.component.spec.ts`) (modify)
+- `apps/bff/src/test/builders/billing-summary.builder.ts` (modify — defaults and `withXxx()` setters for the new fields)
+- `apps/backend/http/billing/billing.http`, `apps/bff/http/billing/billing.http` (modify only where a block lists the summary fields)
+- Docs (same PR): `docs/API_CONTRACTS.md` (the summary shape and the formats), `docs/BUSINESS_LOGIC_REFERENCE.md` § Billing — Manager reads (the four fields, the rules and the conditional read), `journeys/manager/prototypes/billing/dev-notes.md` (the audit-notes bullet), `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` (S27 and S31 Dependencies)
+
+**Acceptance criteria — product:**
+- [ ] The suspended page can say when the account was suspended or cancelled and choose the 90 or 180 day retention sentence from data, not from a guess.
+- [ ] The cancel confirmation page shows the exact day access ends before the manager confirms, and the date the cancel then schedules is the same one.
+- [ ] A trial with a confirmed plan and more than 10 days left can say when its first invoice will be generated (`01r`).
+- [ ] No existing summary field changes meaning, and the answer still carries no payment URL.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] `subscription-issue-window.spec.ts`: the first-invoice issue date is the trial first-invoice date minus 10 days for a confirmed trial; `null` for an unconfirmed plan, an exempt subscription, an `ACTIVE` one, and when that day is today or past (named test each)
+  - [ ] `billing-summary.helper.spec.ts`: `suspendedAt` is an ISO instant only while `SUSPENDED`; `hasEverPaid` mirrors the aggregate; the other two fields pass through; nothing else in the answer changes
+  - [ ] `get-billing-summary.use-case.spec.ts`, `cancelEffectiveAt` table-driven: an active tenant with its period paid; the next period already paid (its end, not the current one); a paid recovery month (`current_period_end`); a trial whose first invoice is paid (that first period's end); an unpaid trial and a `PAST_DUE` one (`null`, immediate); a paid period that already ended (`null`)
+  - [ ] **Same rule as the write (named test):** for every scenario above the summary's `cancelEffectiveAt` equals the `cancelAt` that `CancelSubscriptionUseCase` schedules (or both are immediate), through the `createCancelHarness`
+  - [ ] **Negative guarantee, named test:** `PAST_DUE`, `SUSPENDED`, exempt and already-cancelling subscriptions make no `findLatestPaidPeriodEnd` call (spy) and answer `null`
+  - [ ] A paid period of an earlier lifecycle (exempted, then cleared) is ignored by `cancelEffectiveAt` (the `paidChargesFrom` bound)
+  - [ ] `firstInvoiceIssuesAt` is `null` once a `PERIOD` charge exists for the current trial
+- Integration (`billing.controller.integration.spec.ts`, `GET /billing/summary`):
+  - [ ] a `SUSPENDED` tenant answers `suspendedAt` and `hasEverPaid`, and an exempt-cleared tenant keeps `hasEverPaid` true
+  - [ ] an active tenant with its next period already paid answers a `cancelEffectiveAt` equal to the `cancelAt` returned by `POST /billing/cancel` for the same tenant
+  - [ ] a confirmed trial with more than 10 days left answers `firstInvoiceIssuesAt`, and `null` after the invoice is issued
+- BFF:
+  - [ ] `billing.mapper.spec.ts` and `billing.controller.component.spec.ts`: the four fields pass through with the same nullability; the schema rejects a backend answer that lacks one
+- Tenant isolation:
+  - [ ] one tenant's paid future period never changes another tenant's `cancelEffectiveAt` (the existing cross-tenant summary test, extended with a paid future charge on the other tenant)
+- E2E: none — covered by integration; the pages that read the fields are S27 and S31
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+---
+
 ## Wave 3 — Self-signup and the hotsite module (backend / BFF / packages)
 
 ### M26-S22 — Slug rules and availability (UC-128) ✅ Done
@@ -2219,7 +2291,7 @@ Add the 13th hotsite module type, `TRIAL_SIGNUP_CTA` — a call to action, **not
 **Agent:** `frontend-ts`
 **Complexity:** L
 **Docs to load:** `docs/USE_CASES.md` UC-117 (all, A1–A8), `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § Staff/Manager Shell (the planned Assinatura entry), `docs/API_CONTRACTS.md` § Billing — Manager API (summary and charge history), `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives, `docs/CODE_STANDARDS.md`, `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys, `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer, `journeys/manager/billing.md`
-**Dependencies:** M26-S14 (summary and charges reads), M25-S29 (the route-to-feature registry the nav entry uses, and the `/dashboard/suspended` manager notice page, which this page **supplements** — S32 keeps that page for a manager who opens the URL directly; M25-S31a only adds the staff variant)
+**Dependencies:** M26-S14 (summary and charges reads), M26-S40 (the summary fields the Resumo, suspended and trial wording read: `suspendedAt`, `hasEverPaid`, `firstInvoiceIssuesAt`), M25-S29 (the route-to-feature registry the nav entry uses, and the `/dashboard/suspended` manager notice page, which this page **supplements** — S32 keeps that page for a manager who opens the URL directly; M25-S31a only adds the staff variant)
 **Pattern:** Server Component fetch (`bffServerFetch`) hydrating the shared summary query (`['billing','summary',tenantId]`) with client sub-components for tabs; one shared `generateMetadata()` fetch via React `cache()`; tabs as a `?tab=` query parameter (`resumo|plano|cobrancas|dados|automatica`, the journey's contract, also the deep-link target of S30/S32) on the existing `apps/web/shared/components/ui/tabs.tsx` primitive (it exists — read it first; a billing-local `role="tablist"` bar following the `ServiceEditTabBar` precedent is justified in the PR only if `ui/tabs` cannot be driven by a controlled `?tab=` value).
 
 **Description:**
@@ -2408,7 +2480,7 @@ The plan tab lists every feature with its price for the tenant's country, a togg
 **Agent:** `frontend-ts`
 **Complexity:** M
 **Docs to load:** `docs/USE_CASES.md` UC-133 and UC-134 (all), `docs/API_CONTRACTS.md` § Billing — Manager API (cancel, reactivate), `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives, `docs/CODE_STANDARDS.md`, `journeys/manager/billing.md`
-**Dependencies:** M26-S20 (cancel / reactivate endpoints), M26-S27 (the page)
+**Dependencies:** M26-S20 (cancel / reactivate endpoints), M26-S27 (the page), M26-S40 (`cancelEffectiveAt`: the date access ends, shown on the cancel pages before the click)
 **Pattern:** Destructive actions on their own confirmation page (`alert-dialog` for the second confirm where the prototype uses one); status-driven wording.
 
 **Description:**
