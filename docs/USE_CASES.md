@@ -3229,8 +3229,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    - **A5: Annual subscription** *(slice H)* → the recovery charge is always one month at the monthly price and the subscription returns to `MONTHLY` (UC-144).
    - **A6: Billing address still missing** → `BILLING_ADDRESS_REQUIRED` (reused: a recovery charge needs the address like any charge, UC-118 A6); nothing is issued until it is saved.
    - **A7: The cancel date has passed but the status sweep has not suspended the subscription yet** *(decided 2026-12-01)* → the paid period is over, so the cancel can no longer be undone: `409 BILLING_REACTIVATE_NOT_ALLOWED`, nothing changes. Once the sweep suspends it (`CANCELED`), "Reativar assinatura" takes the recovery path and the manager pays one month. This keeps an undo from granting the grace period for free (the boundary is the sweep's own, `cancelAt` reached).
-- **Postconditions:** Tenant active.
-- **Events Triggered:** `ChargeIssued`, `ChargePaid`, `SubscriptionReactivated`
+- **Postconditions:** By path: undoing a scheduled cancel leaves the subscription as it was, with `cancelAt` cleared; a suspended tenant stays `SUSPENDED` with one open `RECOVERY` charge until it is paid, and becomes active when the payment is confirmed (UC-114).
+- **Events Triggered:** By path: undoing a scheduled cancel raises none; the recovery path raises `ChargeIssued` when the charge is issued, and `ChargePaid` and `SubscriptionReactivated` when it is paid.
 
 ---
 
