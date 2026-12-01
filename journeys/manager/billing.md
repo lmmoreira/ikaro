@@ -48,7 +48,7 @@ flowchart TD
     CancelConfirm -->|"PAST_DUE or unpaid trial: immediate (06d)"| Suspended["Conta suspensa por cancelamento — única página acessível (01e)"]
     CancelConfirm -->|"paid trial: effective at the end of the first paid period (06e)"| Scheduled
     NonPayment["Conta suspensa por falta de pagamento (01d; payment reversed 01m, by Ikaro 01n)"] -->|"Pagar agora: one-month recovery charge (UC-119)"| Hosted
-    Scheduled -->|"Reativar assinatura (UC-134)"| Billing
+    Scheduled -->|"Reativar assinatura (UC-134), only before the cancel date; after it the account is suspended and the recovery charge applies"| Billing
     Suspended -->|"Reativar assinatura: recovery charge (UC-134)"| Hosted
 
     Billing -->|"Descartar este teste (never paid, UC-141, deferred)"| Discard["Deferred: discard confirmation — type the slug (10)"]:::deferred
