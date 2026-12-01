@@ -181,6 +181,67 @@ describe('Subscription.nextInvoiceIssueDate (M26-S40)', () => {
   );
 });
 
+// A date derived from aggregate state must follow every transition that moves its inputs, not only
+// the state a test builds it in (M26-S14 precedent: a fallback date that moved when the issue ran).
+describe('Subscription.nextInvoiceIssueDate across transitions (M26-S40)', () => {
+  const NO_FACTS = { openInvoice: false, firstInvoicePaid: false };
+  const NOW = new Date('2026-03-01T15:00:00Z'); // 12:00 in São Paulo: the local day is 2026-03-01
+  const active = () =>
+    new SubscriptionBuilder().withStatus('ACTIVE').withNextDueDate('2026-03-20').build();
+
+  it('confirming a trial plan turns null into the issue day', () => {
+    const trial = new SubscriptionBuilder()
+      .withStatus('TRIALING')
+      .withNextDueDate('2026-03-20')
+      .build();
+    expect(trial.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBeNull();
+
+    trial.confirmPlan(NOW);
+
+    expect(trial.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBe('2026-03-10');
+  });
+
+  it('issuing a period moves the day one cycle forward with the due date', () => {
+    const subscription = active();
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBe('2026-03-10');
+
+    subscription.advanceToNextPeriod(); // next_due_date 2026-03-20 → 2026-04-15 (anchor day 15)
+
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBe('2026-04-05');
+  });
+
+  it('scheduling a cancel clears it, and undoing the cancel brings it back', () => {
+    const subscription = active();
+
+    subscription.scheduleCancel(new Date('2026-03-31T02:59:59.999Z'), 'corr', null);
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBeNull();
+
+    subscription.clearCancel(false);
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBe('2026-03-10');
+  });
+
+  it('going PAST_DUE clears it', () => {
+    const subscription = active();
+
+    subscription.markPastDue(NOW, 'corr', null);
+
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBeNull();
+  });
+
+  it('setting exempt clears it, and clearing exempt starts an unconfirmed trial: null until it is confirmed', () => {
+    const subscription = active();
+
+    subscription.setExempt(NOW, 'operator', 'corr');
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBeNull();
+
+    subscription.clearExempt(NOW, 'operator', false); // a new trial ending 2026-03-15
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBeNull();
+
+    subscription.confirmPlan(NOW);
+    expect(subscription.nextInvoiceIssueDate(TODAY, NO_FACTS)).toBe('2026-03-05');
+  });
+});
+
 describe('Subscription.advanceToNextPeriod', () => {
   const advance = (nextDueDate: string, anchorDay: number) => {
     const subscription = new SubscriptionBuilder()

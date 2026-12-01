@@ -145,6 +145,41 @@ describe('Subscription — cancel and reactivate (UC-133, UC-134)', () => {
     });
   });
 
+  describe('canCancel follows every transition that moves its inputs', () => {
+    it('is false once a cancel is scheduled and true again after the undo', () => {
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+
+      subscription.scheduleCancel(CANCEL_AT, CORRELATION, EMAIL);
+      expect(subscription.canCancel).toBe(false);
+
+      subscription.clearCancel(false);
+      expect(subscription.canCancel).toBe(true);
+    });
+
+    it('is false after an immediate cancel (suspended) and after an exemption, true after the exemption is cleared', () => {
+      const cancelled = new SubscriptionBuilder().withStatus('PAST_DUE').build();
+      cancelled.cancelNow(NOW, CORRELATION, EMAIL);
+      expect(cancelled.canCancel).toBe(false);
+
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      subscription.setExempt(NOW, 'operator', CORRELATION);
+      expect(subscription.canCancel).toBe(false);
+      subscription.clearExempt(NOW, 'operator', false);
+      expect(subscription.canCancel).toBe(true);
+    });
+
+    it('stays true when an active subscription goes PAST_DUE, and is true again once an operator lifts a suspension', () => {
+      const pastDue = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      pastDue.markPastDue(NOW, CORRELATION, EMAIL);
+      expect(pastDue.canCancel).toBe(true);
+
+      const suspended = new SubscriptionBuilder().withSuspension('OPERATOR', NOW).build();
+      expect(suspended.canCancel).toBe(false);
+      suspended.unsuspendOperator(NOW, CORRELATION, EMAIL);
+      expect(suspended.canCancel).toBe(true);
+    });
+  });
+
   describe('cancelledPeriodStart and cancelScheduled', () => {
     it('is the first day after the paid period, in the subscription zone', () => {
       const subscription = new SubscriptionBuilder()
