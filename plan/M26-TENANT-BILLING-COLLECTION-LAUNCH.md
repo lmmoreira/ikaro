@@ -1912,7 +1912,7 @@ The chatbot becomes a tiered, billed feature (`CHATBOT`, `BASIC` / `PLUS`; displ
 
 ---
 
-### M26-S40 — Billing summary fields for the manager page (UC-117, UC-130, UC-133)
+### M26-S40 — Billing summary fields for the manager page (UC-117, UC-130, UC-133) ✅ Done
 
 **Agent:** `backend-ts + bff-ts`
 **Complexity:** M
