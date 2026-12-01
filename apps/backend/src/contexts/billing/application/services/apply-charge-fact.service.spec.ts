@@ -213,6 +213,40 @@ describe('ApplyChargeFactService', () => {
       expect(eventNames()).toEqual(['ChargePaid']);
     });
 
+    it('a payment that lands on an exempt subscription is recorded and published flagged exempt (the receipt consumer sends nothing), and changes none of its state', async () => {
+      const subscription = await subscriptionOf(new SubscriptionBuilder().withExempt(true));
+      const charge = await periodCharge(subscription, '2026-03-24', '2026-04-23');
+      charge.cancelLocally();
+      await charges.save(charge);
+
+      await useCase.execute({
+        tenantId: subscription.tenantId,
+        chargeId: charge.id,
+        fact: PAID,
+        recipientEmail: null,
+        correlationId: 'corr-exempt-race',
+      });
+
+      expect(charge.status).toBe('PAID');
+      expect(subscription.exempt).toBe(true);
+      expect([subscription.currentPeriodEnd, subscription.nextDueDate]).toEqual([null, null]);
+      const paid = outbox.published.filter((event) => event.eventName === 'ChargePaid');
+      expect(paid).toHaveLength(1);
+      expect(paid[0]?.data).toMatchObject({ exempt: true, recipientEmail: null });
+    });
+
+    it('a payment on a subscription that is not exempt is published with exempt false', async () => {
+      const subscription = await subscriptionOf(new SubscriptionBuilder().withStatus('TRIALING'));
+      const charge = await periodCharge(subscription, '2026-03-24', '2026-04-23');
+
+      await apply(subscription, charge, PAID);
+
+      expect(outbox.published.find((e) => e.eventName === 'ChargePaid')?.data).toMatchObject({
+        exempt: false,
+        recipientEmail: EMAIL,
+      });
+    });
+
     it('a stale charge the provider could not cancel because it was paid IS the payment: the open recovery charge is cancelled', async () => {
       const subscription = await subscriptionOf(
         new SubscriptionBuilder()

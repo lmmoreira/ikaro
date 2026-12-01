@@ -283,7 +283,7 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
       // The webhook of S04: B-R1 is not needed to prove the point, B-C1 on the charge is.
       await txManager.run(async () => {
         const charge = await charges.findByIdForUpdate(tenantId, input.externalReference);
-        charge?.markPaid('PIX', new Date(), null, 'corr-webhook', null);
+        charge?.markPaid('PIX', new Date(), null, 'corr-webhook', null, false);
         if (charge) await charges.save(charge);
       });
       return created;

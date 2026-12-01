@@ -20,7 +20,13 @@ import {
   SubscriptionInvariantError,
   UnsuspendNotAllowedError,
 } from './errors/billing-domain.error';
+import {
+  AlreadyCancellingError,
+  CancelNotAllowedError,
+  ReactivateNotAllowedError,
+} from './errors/subscription-lifecycle.errors';
 import { PlanChanged } from './events/plan-changed.event';
+import { SubscriptionCancelled } from './events/subscription-cancelled.event';
 import { SubscriptionPastDue } from './events/subscription-past-due.event';
 import { SubscriptionReactivated } from './events/subscription-reactivated.event';
 import { SubscriptionSuspended } from './events/subscription-suspended.event';
@@ -441,8 +447,13 @@ export class Subscription extends AggregateRoot {
       return nextPeriodPaid ? issuedPeriodWindow(start, this._anchorDay).nextDueDate : start;
     }
     if (this._currentPeriodEnd === null) return null;
-    const lastPaidDay = utcDateToLocalDate(this._currentPeriodEnd, this.timezone.value);
-    return CalendarDate.reconstitute(addDaysUTC(lastPaidDay, 1));
+    return this.dayAfterLocal(this._currentPeriodEnd);
+  }
+
+  // The tenant-local day after the one `instant` falls on: where the period after a paid one starts.
+  private dayAfterLocal(instant: Date): CalendarDate {
+    const day = utcDateToLocalDate(instant, this.timezone.value);
+    return CalendarDate.reconstitute(addDaysUTC(day, 1));
   }
 
   /**
@@ -598,8 +609,9 @@ export class Subscription extends AggregateRoot {
   }
 
   /**
-   * A cancellation takes effect (UC-115 rule 4; the immediate cancel of M26-S20 reuses it): a
-   * status that still has access goes to `SUSPENDED` with reason `CANCELED`. An already suspended
+   * A cancellation takes effect (UC-115 rule 4; `cancelNow`, the manager's immediate cancel of
+   * M26-S20, writes the same suspension): a status that still has access goes to `SUSPENDED`
+   * with reason `CANCELED`. An already suspended
    * subscription keeps its own reason, so a payment suspension is never relabelled and its recovery
    * charge stays payable. Exempt: refused. Returns whether it changed.
    */
@@ -608,6 +620,106 @@ export class Subscription extends AggregateRoot {
     if (this._status === 'SUSPENDED') return false;
     this.suspend('CANCELED', now, correlationId, recipientEmail);
     return true;
+  }
+
+  /**
+   * The manager cancels and access continues to `cancelAt`, the end of the last paid period
+   * (UC-133): sets it and raises `SubscriptionCancelled` (`immediate: false`). The status sweep
+   * suspends at `cancelAt` (UC-115 rule 4). Refused for an exempt or suspended subscription and for
+   * one already cancelling.
+   */
+  scheduleCancel(cancelAt: Date, correlationId: string, recipientEmail: string | null): void {
+    this.assertCancellable();
+    this._cancelAt = cancelAt;
+    this.raiseCancelled(cancelAt, false, correlationId, recipientEmail);
+  }
+
+  /**
+   * The manager cancels and nothing is paid (a `PAST_DUE` subscription or an unpaid trial, UC-133
+   * A3): `SUSPENDED` with reason `CANCELED` at once, raising `SubscriptionCancelled`
+   * (`immediate: true`) and `SubscriptionSuspended`. The suspended email is suppressed for this
+   * reason, so the manager gets the one cancel email. Same refusals as `scheduleCancel`.
+   */
+  cancelNow(now: Date, correlationId: string, recipientEmail: string | null): void {
+    this.assertCancellable();
+    this.raiseCancelled(now, true, correlationId, recipientEmail);
+    this.suspend('CANCELED', now, correlationId, recipientEmail);
+  }
+
+  /**
+   * The first day after the paid period a scheduled cancel protects: the start of the period whose
+   * unpaid charge the cancel cancelled. `null` when nothing is scheduled.
+   */
+  get cancelledPeriodStart(): CalendarDate | null {
+    return this._cancelAt === null ? null : this.dayAfterLocal(this._cancelAt);
+  }
+
+  /** A scheduled cancel that has not taken effect yet: access remains, and the manager can undo it. */
+  get cancelScheduled(): boolean {
+    return this._cancelAt !== null && this._status !== 'SUSPENDED';
+  }
+
+  /**
+   * What the manager's reactivate does here (UC-134): `CLEAR_CANCEL` for a scheduled cancel,
+   * `RECOVERY` for a payment suspension (`NON_PAYMENT`, `PAYMENT_REVERSED`, `CANCELED`). An
+   * `OPERATOR` suspension is lifted only by the operator, and anything else has nothing to reactivate.
+   * A scheduled cancel whose `cancelAt` has passed is no longer undoable (the paid period is over and
+   * the sweep suspends it next): refused, so the manager pays the recovery charge instead of getting
+   * the grace for free. Same boundary as `isCancelDue`, the sweep's own.
+   */
+  reactivationPath(now: Date): 'CLEAR_CANCEL' | 'RECOVERY' {
+    if (this._exempt) throw new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE');
+    if (this._status === 'SUSPENDED') {
+      if (this._suspensionReason === 'OPERATOR') {
+        throw new ReactivateNotAllowedError('OPERATOR_SUSPENSION');
+      }
+      return 'RECOVERY';
+    }
+    if (this.isCancelDue(now)) throw new ReactivateNotAllowedError('CANCELLATION_DUE');
+    if (this.cancelScheduled) return 'CLEAR_CANCEL';
+    throw new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE');
+  }
+
+  /**
+   * Undoes a scheduled cancel inside the paid period (UC-134): clears `cancelAt`. The cancel
+   * cancelled the unpaid charge of the period starting at `cancelledPeriodStart`, but
+   * `next_due_date` had already moved past it when that charge was issued, so the issue job would
+   * never pick that period again. With `restorePeriod` the due date moves back to that start (only
+   * ever backwards), and the issuer, run by the use case after commit, issues the period again. The
+   * use case passes `false` when a live charge already holds that period. Raises no event.
+   */
+  clearCancel(restorePeriod: boolean): void {
+    const start = this.cancelledPeriodStart;
+    if (start === null || !this.cancelScheduled) {
+      throw new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE');
+    }
+    this._cancelAt = null;
+    if (restorePeriod && this._nextDueDate !== null && start.isBefore(this._nextDueDate)) {
+      this._nextDueDate = start;
+    }
+  }
+
+  /** UC-133's refusals, checked before anything is read: exempt, suspended, already cancelling. */
+  assertCancellable(): void {
+    if (this._exempt) throw new CancelNotAllowedError('EXEMPT');
+    if (this._status === 'SUSPENDED') throw new CancelNotAllowedError('SUSPENDED');
+    if (this._cancelAt !== null) throw new AlreadyCancellingError();
+  }
+
+  private raiseCancelled(
+    cancelAt: Date,
+    immediate: boolean,
+    correlationId: string,
+    recipientEmail: string | null,
+  ): void {
+    this.addDomainEvent(
+      new SubscriptionCancelled(this.tenantId, correlationId, {
+        subscriptionId: this.id,
+        cancelAt: cancelAt.toISOString(),
+        immediate,
+        recipientEmail,
+      }),
+    );
   }
 
   /**
@@ -662,6 +774,25 @@ export class Subscription extends AggregateRoot {
     return this._trialEndsAt === null
       ? null
       : utcDateToLocalDate(this._trialEndsAt, this.timezone.value);
+  }
+
+  /**
+   * The first tenant-local day a paid `PERIOD` charge can belong to the current billing lifecycle:
+   * the day the trial ends while `TRIALING` (its first invoice starts there), otherwise the day the
+   * current period starts. Anything that starts earlier was paid in an earlier lifecycle (an
+   * exempted-then-cleared tenant starts a fresh trial and keeps its old paid charges) or ends no
+   * later than `current_period_end`, which the cancel date reads on its own. `null` without a start.
+   */
+  get paidChargesFrom(): CalendarDate | null {
+    if (this._status === 'TRIALING') {
+      const first = this.firstInvoiceFrom;
+      return first === null ? null : CalendarDate.reconstitute(first);
+    }
+    return this._currentPeriodStart === null
+      ? null
+      : CalendarDate.reconstitute(
+          utcDateToLocalDate(this._currentPeriodStart, this.timezone.value),
+        );
   }
 
   /** The trial window is over (rules 2 and 5): `TRIALING`, not exempt, `trialEndsAt` reached. */
@@ -758,6 +889,12 @@ export class Subscription extends AggregateRoot {
     const endsAt = localDateEndUTC(periodEnd.value, tz);
     if (this._currentPeriodEnd === null || endsAt.getTime() > this._currentPeriodEnd.getTime()) {
       this._currentPeriodEnd = endsAt;
+    }
+    // A scheduled cancel protects the last paid period (UC-133): a payment that lands beyond it
+    // (the invoice a cancel had closed, paid anyway while the provider cancel was failing or racing)
+    // moves the end to what was paid for. The cancel stays scheduled.
+    if (this._cancelAt !== null && endsAt.getTime() > this._cancelAt.getTime()) {
+      this._cancelAt = endsAt;
     }
     const startsAt = localDateStartUTC(periodStart.value, tz);
     // Only forward: an older period's payment (a stale charge paid after a recovery payment began a

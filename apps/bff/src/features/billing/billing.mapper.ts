@@ -3,12 +3,14 @@ import {
   CUSTOMER_FEATURE_KEYS,
   type ActorRole,
   type BillingAccessResponse,
+  type BillingCancelResponse,
   type BillingChargesResponse,
   type BillingOpenChargeDto,
   type BillingPlanConfirmResponse,
   type BillingPlanPreviewResponse,
   type BillingPlanResponse,
   type BillingPlanSaveResponse,
+  type BillingReactivateResponse,
   type BillingSummaryReadyResponse,
   type BillingSummaryResponse,
   type PublicPricesResponse,
@@ -16,11 +18,13 @@ import {
 import { FEATURE_KEYS } from '@ikaro/validation';
 import { ZodError } from 'zod';
 import type {
+  BackendBillingCancel,
   BackendBillingCharges,
   BackendBillingPlan,
   BackendBillingPlanConfirm,
   BackendBillingPlanPreview,
   BackendBillingPlanSave,
+  BackendBillingReactivate,
   BackendBillingSummary,
   BackendPublicPrices,
   BackendTenantAccess,
@@ -272,6 +276,21 @@ export function toBillingPlanSaveResponse(
             status: backend.openCharge.status,
             hasPaymentLink: backend.openCharge.hasPaymentLink,
           },
+  };
+}
+
+export function toBillingCancelResponse(backend: BackendBillingCancel): BillingCancelResponse {
+  return 'status' in backend
+    ? { status: backend.status, cancelAt: null }
+    : { cancelAt: backend.cancelAt };
+}
+
+export function toBillingReactivateResponse(
+  backend: BackendBillingReactivate,
+): BillingReactivateResponse {
+  return {
+    cancelAt: null,
+    openCharge: backend.openCharge ? toOpenCharge(backend.openCharge) : null,
   };
 }
 

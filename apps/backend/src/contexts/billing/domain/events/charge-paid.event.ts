@@ -14,6 +14,13 @@ interface ChargePaidData extends Record<string, unknown> {
   receiptUrl: string | null;
   /** The billing email, resolved by Billing at publish time; `null` falls back to the managers. */
   recipientEmail: string | null;
+  /**
+   * The subscription was exempt when the payment was applied (read under its lock): a payment that
+   * lands on an exempt tenant, in the race with the operator's exemption, still needs its audit
+   * record, but never a receipt, and `recipientEmail: null` alone would fall back to the managers.
+   * Absent on an event written before it existed: not exempt.
+   */
+  exempt?: boolean;
 }
 
 /** The first provider-verified paid signal for a charge (docs/DOMAIN_EVENTS.md § ChargePaid). */
@@ -34,6 +41,7 @@ export class ChargePaid extends DomainEvent<ChargePaidData> {
     paidAt: Date,
     receiptUrl: string | null,
     recipientEmail: string | null,
+    exempt: boolean,
   ): ChargePaid {
     return new ChargePaid(charge.tenantId, correlationId, {
       chargeId: charge.id,
@@ -43,6 +51,7 @@ export class ChargePaid extends DomainEvent<ChargePaidData> {
       paidAt: paidAt.toISOString(),
       receiptUrl,
       recipientEmail,
+      exempt,
     });
   }
 }

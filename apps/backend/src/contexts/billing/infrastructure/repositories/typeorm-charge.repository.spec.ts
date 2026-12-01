@@ -268,7 +268,14 @@ describe('TypeOrmChargeRepository', () => {
 
     it('drains the ChargePaid the aggregate raised into the outbox, once, in the same save', async () => {
       const charge = new ChargeBuilder().withTenantId(TENANT).withVersion(3).build();
-      charge.markPaid('PIX', new Date('2026-03-10T15:00:00Z'), null, 'corr-paid', 'a@example.test');
+      charge.markPaid(
+        'PIX',
+        new Date('2026-03-10T15:00:00Z'),
+        null,
+        'corr-paid',
+        'a@example.test',
+        false,
+      );
 
       await inTransaction(() => repo.save(charge));
       await inTransaction(() => repo.save(charge));

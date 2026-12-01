@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { BackendPublicPricesSchema } from './billing.public.schemas';
 import type {
+  BackendBillingCancelSchema,
   BackendBillingChargesSchema,
   BackendBillingIdentitySavedSchema,
   BackendBillingIdentitySchema,
@@ -10,6 +11,7 @@ import type {
   BackendBillingPlanPreviewSchema,
   BackendBillingPlanSaveSchema,
   BackendBillingPlanSchema,
+  BackendBillingReactivateSchema,
   BackendBillingSummarySchema,
   BackendTenantAccessSchema,
 } from './billing.schemas';
@@ -34,6 +36,12 @@ export type BackendBillingPlanSave = z.infer<typeof BackendBillingPlanSaveSchema
 
 /** The backend's trial plan confirm answer after the boundary parse. */
 export type BackendBillingPlanConfirm = z.infer<typeof BackendBillingPlanConfirmSchema>;
+
+/** The backend's cancel answer after the boundary parse (UC-133). */
+export type BackendBillingCancel = z.infer<typeof BackendBillingCancelSchema>;
+
+/** The backend's reactivate answer after the boundary parse (UC-134): the recovery charge, never a URL. */
+export type BackendBillingReactivate = z.infer<typeof BackendBillingReactivateSchema>;
 
 /** The backend's payment link after the boundary parse: the only place a provider URL survives. */
 export type BackendBillingPaymentLink = z.infer<typeof BackendBillingPaymentLinkSchema>;

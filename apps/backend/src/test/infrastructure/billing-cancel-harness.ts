@@ -1,0 +1,46 @@
+import { CancelSubscriptionUseCase } from '../../contexts/billing/application/use-cases/cancel-subscription.use-case';
+import { ReactivateSubscriptionUseCase } from '../../contexts/billing/application/use-cases/reactivate-subscription.use-case';
+import { RecoveryChargePlanner } from '../../contexts/billing/application/services/recovery-charge-planner.service';
+import { SetTenantExemptUseCase } from '../../contexts/billing/application/use-cases/set-tenant-exempt.use-case';
+import { InMemoryOperatorAuditRepository } from '../repositories/billing/in-memory-operator-audit.repository';
+import { createPlanHarness } from './billing-plan-harness';
+
+/**
+ * The in-memory wiring of cancel and reactivate (UC-133, UC-134) and of the operator's exempt hook:
+ * the plan harness (fake provider, repositories on one outbox, the real issuer, re-issue and
+ * cancellation services) with the three use cases on top. Prices are the plan harness's.
+ */
+export function createCancelHarness() {
+  const base = createPlanHarness();
+  const recoveryPlanner = new RecoveryChargePlanner(base.charges, base.prices);
+  const cancel = new CancelSubscriptionUseCase(
+    base.subscriptions,
+    base.accounts,
+    base.charges,
+    base.txManager,
+    base.clock,
+    base.cancellation,
+  );
+  const reactivate = new ReactivateSubscriptionUseCase(
+    base.subscriptions,
+    base.accounts,
+    base.charges,
+    base.txManager,
+    base.clock,
+    recoveryPlanner,
+    base.reissue,
+    base.issuer,
+  );
+  const audits = new InMemoryOperatorAuditRepository();
+  const setExempt = new SetTenantExemptUseCase(
+    base.subscriptions,
+    audits,
+    base.txManager,
+    base.clock,
+    base.platform,
+    { appEnv: 'local', platformOwnerSlug: 'ikaro' },
+    base.charges,
+    base.cancellation,
+  );
+  return { ...base, recoveryPlanner, cancel, reactivate, setExempt, audits };
+}

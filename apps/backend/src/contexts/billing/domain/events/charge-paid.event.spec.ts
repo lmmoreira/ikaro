@@ -22,15 +22,18 @@ describe('ChargePaid', () => {
   it('carries exactly the documented data fields, and no contact data beyond recipientEmail', () => {
     const { data } = new ChargePaidEventBuilder().build();
 
-    expect(Object.keys(data).sort()).toEqual([
-      'amountMinor',
-      'chargeId',
-      'currency',
-      'method',
-      'paidAt',
-      'receiptUrl',
-      'recipientEmail',
-    ]);
+    expect(Object.keys(data).sort()).toEqual(
+      [
+        'amountMinor',
+        'chargeId',
+        'currency',
+        'method',
+        'paidAt',
+        'receiptUrl',
+        'recipientEmail',
+        'exempt',
+      ].sort(),
+    );
   });
 
   it('builds itself from a charge: the amount and currency come from the charge, the rest from the facts', () => {
@@ -41,6 +44,7 @@ describe('ChargePaid', () => {
       new Date('2026-03-10T15:00:00Z'),
       null,
       'billing@example.test',
+      false,
     );
 
     expect(event).toMatchObject({ tenantId: 'tenant-1', correlationId: 'corr-1' });
@@ -52,7 +56,12 @@ describe('ChargePaid', () => {
       paidAt: '2026-03-10T15:00:00.000Z',
       receiptUrl: null,
       recipientEmail: 'billing@example.test',
+      exempt: false,
     });
+  });
+
+  it('carries exempt: true when the payment landed on an exempt subscription', () => {
+    expect(new ChargePaidEventBuilder().withExempt(true).build().data.exempt).toBe(true);
   });
 
   it('allows a null method when the provider reported none for a paid charge', () => {

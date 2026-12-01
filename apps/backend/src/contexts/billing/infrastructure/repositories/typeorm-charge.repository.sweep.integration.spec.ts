@@ -3,6 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
+import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import type { Charge } from '../../domain/charge.aggregate';
@@ -225,6 +226,59 @@ describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () 
       await expect(
         repo.findFirstPeriodCharge(t.tenantId, t.subscriptionId, '2026-01-01'),
       ).resolves.toBeNull();
+    });
+  });
+
+  describe('findLatestPaidPeriodEnd (UC-133)', () => {
+    const paid = (b: ChargeBuilder) => b.withPaid('PIX', new Date('2026-03-02T12:00:00Z'));
+
+    it('answers the latest period end among paid PERIOD charges, never an unpaid, cancelled, refunded or recovery charge, nor another tenant’s', async () => {
+      const t = await newTenant();
+      const other = await newTenant();
+      await seed(t, (b) => paid(b.withPeriod('2026-02-01', '2026-02-28')));
+      await seed(t, (b) => paid(b.withPeriod('2026-03-01', '2026-03-31')));
+      await seed(t, (b) => b.withPeriod('2026-04-01', '2026-04-30'));
+      await seed(t, (b) => b.withPeriod('2026-05-01', '2026-05-31').withStatus('CANCELED'));
+      await seed(t, (b) => paid(b.asRecovery()));
+      await seed(other, (b) => paid(b.withPeriod('2026-06-01', '2026-06-30')));
+
+      const latest = await repo.findLatestPaidPeriodEnd(t.tenantId, t.subscriptionId, null);
+
+      expect(latest?.value).toBe('2026-03-31');
+      // The tenant filter holds on its own: another tenant's lookup of this very subscription id
+      // finds nothing (a lookup keyed by the subscription id alone would answer 2026-03-31).
+      await expect(
+        repo.findLatestPaidPeriodEnd(other.tenantId, t.subscriptionId, null),
+      ).resolves.toBeNull();
+    });
+
+    it('answers null when nothing was paid', async () => {
+      const t = await newTenant();
+      await seed(t, (b) => b.withPeriod('2026-04-01', '2026-04-30'));
+
+      await expect(
+        repo.findLatestPaidPeriodEnd(t.tenantId, t.subscriptionId, null),
+      ).resolves.toBeNull();
+    });
+
+    it('counts only periods that start on or after the lifecycle bound: an earlier lifecycle’s paid period never answers', async () => {
+      const t = await newTenant();
+      await seed(t, (b) => paid(b.withPeriod('2026-03-01', '2026-03-31')));
+
+      await expect(
+        repo.findLatestPaidPeriodEnd(
+          t.tenantId,
+          t.subscriptionId,
+          CalendarDate.reconstitute('2026-03-24'),
+        ),
+      ).resolves.toBeNull();
+      await seed(t, (b) => paid(b.withPeriod('2026-03-24', '2026-04-23')));
+      const latest = await repo.findLatestPaidPeriodEnd(
+        t.tenantId,
+        t.subscriptionId,
+        CalendarDate.reconstitute('2026-03-24'),
+      );
+      expect(latest?.value).toBe('2026-04-23');
     });
   });
 

@@ -12,6 +12,7 @@ import {
 import { drainDomainEvents } from '../../../../shared/infrastructure/outbox/drain-domain-events';
 import { runInNewTransaction } from '../../../../shared/infrastructure/run-in-new-transaction';
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
+import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import {
   IChargeRepository,
@@ -156,6 +157,27 @@ export class TypeOrmChargeRepository extends ChargeJobSelectors implements IChar
     });
     if (!entity) return null;
     return (await this.hydrate(manager, tenantId, [entity]))[0] ?? null;
+  }
+
+  async findLatestPaidPeriodEnd(
+    tenantId: string,
+    subscriptionId: string,
+    periodStartOnOrAfter: CalendarDate | null,
+  ): Promise<CalendarDate | null> {
+    const entity = await this.readManager().findOne(ChargeEntity, {
+      where: {
+        tenantId,
+        subscriptionId,
+        kind: 'PERIOD',
+        status: 'PAID',
+        ...(periodStartOnOrAfter === null
+          ? {}
+          : { periodStart: MoreThanOrEqual(periodStartOnOrAfter.value) }),
+      },
+      order: { periodEnd: 'DESC' },
+      select: { id: true, periodEnd: true },
+    });
+    return entity?.periodEnd ? CalendarDate.reconstitute(entity.periodEnd) : null;
   }
 
   async listByTenantPage(

@@ -5,4 +5,5 @@ export interface SendChargePaidNotificationDto extends BaseNotificationDto {
   currency: string;
   paidAt: string;
   recipientEmail: string | null;
+  exempt: boolean;
 }

@@ -235,8 +235,10 @@ export class SavePlanUseCase {
     };
   }
 
-  // A payment suspension re-issues its open recovery charge at the new amount (a `CANCELED`
-  // suspension has none: reactivate prices it later); otherwise the next period's unpaid invoice.
+  // A payment suspension re-issues its open recovery charge at the new amount, whatever its reason:
+  // a `CANCELED` suspension has none until the manager's reactivate (M26-S20) issues one, and a save
+  // racing it must price that charge from the plan that won (`recovery` answers `null` when none is
+  // open); otherwise the next period's unpaid invoice.
   private async planCharges(
     subscription: Subscription,
     effectiveFrom: CalendarDate | null,
@@ -244,8 +246,9 @@ export class SavePlanUseCase {
     now: Date,
   ): Promise<{ reissue: ChargeReissue | null; periodChargeExists: boolean }> {
     if (effectiveFrom === null) {
-      const recovers = selectionChanged && subscription.suspensionReason !== 'CANCELED';
-      const reissue = recovers ? await this.chargePlanner.recovery(subscription, now) : null;
+      const reissue = selectionChanged
+        ? await this.chargePlanner.recovery(subscription, now)
+        : null;
       return { reissue, periodChargeExists: true };
     }
     return this.chargePlanner.nextPeriod(subscription, effectiveFrom);

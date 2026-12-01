@@ -238,6 +238,30 @@ export interface BillingPlanSaveResponse {
   openCharge: BillingPlanSaveOpenChargeDto | null;
 }
 
+/** `POST /v1/billing/cancel`, a cancel that takes effect later (UC-133): access continues to `cancelAt`. */
+export interface BillingCancelScheduledResponse {
+  /** ISO-8601 UTC: the end of the last paid period. */
+  cancelAt: string;
+}
+
+/** `POST /v1/billing/cancel`, a cancel that takes effect now (UC-133 A3): nothing was paid. */
+export interface BillingCancelImmediateResponse {
+  status: 'SUSPENDED';
+  cancelAt: null;
+}
+
+export type BillingCancelResponse = BillingCancelScheduledResponse | BillingCancelImmediateResponse;
+
+/**
+ * `POST /v1/billing/reactivate` (UC-134). `openCharge` is the one-month `RECOVERY` charge to pay
+ * (never its URL: the web then calls `payment-link`), or `null` when a scheduled cancel was undone
+ * or the old charge turned out to be the payment.
+ */
+export interface BillingReactivateResponse {
+  cancelAt: null;
+  openCharge: BillingOpenChargeDto | null;
+}
+
 /** `POST /v1/billing/plan/confirm` (trial only, UC-136 A13). */
 export interface BillingPlanConfirmResponse {
   /** ISO-8601 UTC. */

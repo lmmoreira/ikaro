@@ -141,7 +141,14 @@ function applyPaid(
     charge.clearProviderCancelPending();
     return { ...NO_CHANGE, chargeChanged: flagged, doublePaid: true };
   }
-  charge.markPaid(fact.method, fact.paidAt, fact.receiptUrl, ctx.correlationId, ctx.recipientEmail);
+  charge.markPaid(
+    fact.method,
+    fact.paidAt,
+    fact.receiptUrl,
+    ctx.correlationId,
+    ctx.recipientEmail,
+    subscription.exempt,
+  );
   const outcome =
     charge.kind === 'RECOVERY'
       ? applyRecoveryPaid(charge, subscription, fact, ctx)

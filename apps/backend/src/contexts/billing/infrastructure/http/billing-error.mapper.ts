@@ -33,6 +33,11 @@ import {
   SubscriptionConcurrentModificationError,
   UnsuspendNotAllowedError,
 } from '../../domain/errors/billing-domain.error';
+import {
+  AlreadyCancellingError,
+  CancelNotAllowedError,
+  ReactivateNotAllowedError,
+} from '../../domain/errors/subscription-lifecycle.errors';
 import { mapSharedAddressError } from '../../../../shared/http/address-validation-error.mapper';
 import { mapSharedVoError } from '../../../../shared/http/vo-validation-error.mapper';
 
@@ -100,6 +105,26 @@ function mapPlanSaveRefusal(err: unknown): void {
   }
 }
 
+// The refusals of the manager's cancel and reactivate (M26-S20, UC-133 / UC-134): already cancelling,
+// nothing to cancel, nothing to reactivate or an operator suspension, all 409. Returns when `err`
+// is none of these.
+function mapLifecycleRefusal(err: unknown): void {
+  if (
+    err instanceof AlreadyCancellingError ||
+    err instanceof CancelNotAllowedError ||
+    err instanceof ReactivateNotAllowedError
+  ) {
+    throw throwProblemDetail(HttpStatus.CONFLICT, err.code, err.message);
+  }
+}
+
+// The refusals of the manager's billing page: paying a charge, saving a plan, cancelling and reactivating.
+function mapManagerRefusal(err: unknown): void {
+  mapPaymentRefusal(err);
+  mapPlanSaveRefusal(err);
+  mapLifecycleRefusal(err);
+}
+
 // Billing's domain-error-to-HTTP mapper (M25-S06). Today it only handles the shared VO errors the
 // Billing aggregates construct (CountryCode, CalendarDate, TaxId, ...). Billing's own domain errors
 // are added by the story that first gives them an HTTP surface (S15b mapped the operator refusals,
@@ -128,8 +153,7 @@ export function mapBillingError(err: unknown): never {
   if (err instanceof BillingTenantNotFoundError) {
     throw throwProblemDetail(HttpStatus.NOT_FOUND, err.code, err.message);
   }
-  mapPaymentRefusal(err);
-  mapPlanSaveRefusal(err);
+  mapManagerRefusal(err);
   // Operator refusals (M25-S15b, UC-111 / UC-137): the exempt protection is a 403, the two state
   // conflicts are 409s.
   if (err instanceof ExemptProtectedError) {

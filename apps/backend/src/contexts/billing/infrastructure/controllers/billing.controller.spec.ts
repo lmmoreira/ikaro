@@ -9,6 +9,7 @@ import {
   SubscriptionBuilder,
 } from '../../../../test/builders/billing';
 import { AddressBuilder } from '../../../../test/builders/shared';
+import { createCancelHarness } from '../../../../test/infrastructure/billing-cancel-harness';
 import { createPlanHarness } from '../../../../test/infrastructure/billing-plan-harness';
 import { createReconcileHarness } from '../../../../test/infrastructure/billing-reconcile-harness';
 import { FixedClock } from '../../../../test/infrastructure/fixed-clock';
@@ -38,6 +39,8 @@ describe('BillingController', () => {
   let pay: ReturnType<typeof createReconcileHarness>;
   // Only the two plan use cases come from here; they are the real ones over their own harness.
   let plan: ReturnType<typeof createPlanHarness>;
+  // The cancel and reactivate use cases, the real ones over their own harness.
+  let lifecycle: ReturnType<typeof createCancelHarness>;
   let controller: BillingController;
 
   beforeEach(() => {
@@ -45,6 +48,7 @@ describe('BillingController', () => {
     // provider; the reads are wired by hand over the same charge repository.
     pay = createReconcileHarness();
     plan = createPlanHarness();
+    lifecycle = createCancelHarness();
     charges = pay.charges;
     const subscriptions = new InMemorySubscriptionRepository();
     accounts = new InMemoryBillingAccountRepository();
@@ -57,6 +61,8 @@ describe('BillingController', () => {
       new PreviewPlanSelectionUseCase(subscriptions, charges, prices, clock),
       plan.savePlan,
       plan.confirmPlan,
+      lifecycle.cancel,
+      lifecycle.reactivate,
       pay.paymentLink,
       pay.recordReturn,
       new GetBillingIdentityUseCase(accounts),
@@ -95,6 +101,11 @@ describe('BillingController', () => {
       controller.savePlan({ items: [{ featureKey: 'HOTSITE', tier: 'STANDARD' }] }),
     ).rejects.toMatchObject({ status: 404 });
     await expect(controller.confirmPlan()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('answers a cancel and a reactivate for a tenant with no subscription as not found, through the error mapper', async () => {
+    await expect(controller.cancel()).rejects.toMatchObject({ status: 404 });
+    await expect(controller.reactivate()).rejects.toMatchObject({ status: 404 });
   });
 
   it('lists the caller’s own charges for the requested page, never another tenant’s', async () => {

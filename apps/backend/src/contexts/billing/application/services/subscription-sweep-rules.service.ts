@@ -212,11 +212,7 @@ export class SubscriptionSweepRules {
   private cancelStale(run: SweepRun): void {
     for (const charge of run.openCharges()) {
       if (charge.kind === 'RECOVERY') continue;
-      charge.cancel();
-      if (charge.providerChargeId !== null) {
-        charge.markProviderCancelPending();
-        run.changes.cancelAtProvider.push(charge.id);
-      }
+      if (charge.cancelLocally()) run.changes.cancelAtProvider.push(charge.id);
       run.changed(charge);
     }
   }

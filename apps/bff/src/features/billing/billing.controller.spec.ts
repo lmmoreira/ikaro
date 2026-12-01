@@ -275,6 +275,70 @@ describe('BillingController', () => {
     });
   });
 
+  describe('cancel and reactivate (M26-S20, UC-133, UC-134)', () => {
+    const reflector = new Reflector();
+    const RECOVERY = {
+      id: '50000000-0000-4000-8000-000000000011',
+      kind: 'RECOVERY',
+      dueDate: '2026-12-05',
+      subtotalMinor: 8800,
+      taxMinor: 0,
+      amountMinor: 8800,
+      status: 'PENDING',
+      hasPaymentLink: true,
+      paymentLinkExpiresAt: null,
+    };
+
+    it('both routes are manager-only and carry no tenant-access annotation (the backend owns it)', () => {
+      for (const handler of [
+        BillingController.prototype.cancel,
+        BillingController.prototype.reactivate,
+      ]) {
+        expect(reflector.get(ROLES_KEY, handler)).toEqual(['MANAGER']);
+        expect(reflector.get(SUSPENSION_ACCESS_KEY, handler)).toBeUndefined();
+        expect(reflector.get(REQUIRES_FEATURE_KEY, handler)).toBeUndefined();
+      }
+    });
+
+    it('cancels through POST /billing/cancel and maps a scheduled and an immediate answer', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.post.mockResolvedValueOnce({ cancelAt: '2026-12-31T02:59:59.999Z' });
+      backendHttp.post.mockResolvedValueOnce({ status: 'SUSPENDED', cancelAt: null });
+      const controller = new BillingController(backendHttp);
+
+      await expect(controller.cancel()).resolves.toEqual({ cancelAt: '2026-12-31T02:59:59.999Z' });
+      await expect(controller.cancel()).resolves.toEqual({ status: 'SUSPENDED', cancelAt: null });
+      expect(backendHttp.post).toHaveBeenCalledWith('/billing/cancel', {});
+    });
+
+    it('reactivates through POST /billing/reactivate and maps the recovery charge, dropping what is not declared', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.post.mockResolvedValueOnce({
+        cancelAt: null,
+        openCharge: { ...RECOVERY, paymentUrl: 'https://provider.example/pay' },
+      });
+      backendHttp.post.mockResolvedValueOnce({ cancelAt: null, openCharge: null });
+      const controller = new BillingController(backendHttp);
+
+      await expect(controller.reactivate()).resolves.toEqual({
+        cancelAt: null,
+        openCharge: RECOVERY,
+      });
+      await expect(controller.reactivate()).resolves.toEqual({ cancelAt: null, openCharge: null });
+      expect(backendHttp.post).toHaveBeenCalledWith('/billing/reactivate', {});
+    });
+
+    it('rejects a backend answer that is not the documented shape instead of passing it on', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.post.mockResolvedValueOnce({ cancelAt: 7 });
+      backendHttp.post.mockResolvedValueOnce({ cancelAt: '2026-12-31T00:00:00.000Z' });
+      const controller = new BillingController(backendHttp);
+
+      await expect(controller.cancel()).rejects.toThrow();
+      await expect(controller.reactivate()).rejects.toThrow();
+    });
+  });
+
   describe('paying a charge (M26-S15, UC-119)', () => {
     const reflector = new Reflector();
     const CHARGE_ID = '50000000-0000-4000-8000-000000000001';

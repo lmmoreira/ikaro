@@ -12,6 +12,7 @@ export class ChargePaidEventBuilder {
   private paidAt: Date = new Date(Date.now() - 60_000);
   private receiptUrl: string | null = 'https://receipt.example.test/charge-1';
   private recipientEmail: string | null = 'billing@example.test';
+  private exempt = false;
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
@@ -58,6 +59,11 @@ export class ChargePaidEventBuilder {
     return this;
   }
 
+  withExempt(exempt: boolean): this {
+    this.exempt = exempt;
+    return this;
+  }
+
   build(): ChargePaid {
     return new ChargePaid(this.tenantId, this.correlationId, {
       chargeId: this.chargeId,
@@ -67,6 +73,7 @@ export class ChargePaidEventBuilder {
       paidAt: this.paidAt.toISOString(),
       receiptUrl: this.receiptUrl,
       recipientEmail: this.recipientEmail,
+      exempt: this.exempt,
     });
   }
 }

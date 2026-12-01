@@ -9,6 +9,7 @@ import { InMemoryChargeRepository } from '../../../../test/repositories/billing/
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
 import { ExtendGraceUseCase } from '../../application/use-cases/extend-grace.use-case';
 import { ListTenantBillingStatusUseCase } from '../../application/use-cases/list-tenant-billing-status.use-case';
+import type { ProviderChargeCancellationService } from '../../application/services/provider-charge-cancellation.service';
 import { SetTenantExemptUseCase } from '../../application/use-cases/set-tenant-exempt.use-case';
 import { SuspendTenantByOperatorUseCase } from '../../application/use-cases/suspend-tenant-by-operator.use-case';
 import { UnsuspendTenantUseCase } from '../../application/use-cases/unsuspend-tenant.use-case';
@@ -54,6 +55,11 @@ describe('InternalBillingOperatorController', () => {
           appEnv: 'local',
           platformOwnerSlug: null,
         },
+        new InMemoryChargeRepository(),
+        // These routes never reach the provider step (no charge exists in this spec), and the real
+        // service needs a registry and four repositories, so a one-method double stands in; the
+        // exempt hook's provider call is asserted in set-tenant-exempt.use-case.spec.ts.
+        { execute: jest.fn() } as unknown as ProviderChargeCancellationService,
       ),
       new ListTenantBillingStatusUseCase(subscriptions, new InMemoryChargeRepository(), clock),
     );

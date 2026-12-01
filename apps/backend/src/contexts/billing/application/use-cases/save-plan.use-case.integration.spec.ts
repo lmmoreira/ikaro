@@ -215,7 +215,7 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
     const holder = await holdTransaction({ txManager: world.txManager }, async () => {
       const subscription = await world.subscriptions.findByTenantIdForUpdate(tenant.tenantId);
       const charge = await world.charges.findByIdForUpdate(tenant.tenantId, paid.id);
-      charge!.markPaid('PIX', new Date(), null, 'corr-webhook', null);
+      charge!.markPaid('PIX', new Date(), null, 'corr-webhook', null, false);
       subscription!.markPeriodPaid(
         charge!.periodStart!,
         charge!.periodEnd!,

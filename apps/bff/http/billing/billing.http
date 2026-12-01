@@ -108,6 +108,23 @@ POST {{bffUrl}}/v1/billing/plan/confirm
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
+### Cancel the subscription (UC-133): 200 { cancelAt } or 200 { status: "SUSPENDED", cancelAt: null };
+### 409 BILLING_ALREADY_CANCELLING, 409 BILLING_CANCEL_NOT_ALLOWED
+POST {{bffUrl}}/v1/billing/cancel
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
+### Reactivate (UC-134): 200 { cancelAt: null, openCharge: { kind: "RECOVERY", … } | null }, never a URL;
+### 409 BILLING_REACTIVATE_NOT_ALLOWED, 422 BILLING_ADDRESS_REQUIRED, 503 BILLING_PROVIDER_UNAVAILABLE
+POST {{bffUrl}}/v1/billing/reactivate
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
+### Staff cannot cancel or reactivate: 403
+POST {{bffUrl}}/v1/billing/cancel
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{staffToken}}
+
 ### Staff cannot save or confirm: 403
 PUT {{bffUrl}}/v1/billing/plan
 X-Web-Internal-Key: {{webInternalKey}}

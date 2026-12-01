@@ -15,6 +15,7 @@ import {
 import type { BillingProvider } from '../../../contexts/billing/domain/billing-account.aggregate';
 import { PROVIDER_CREATION_LEASE_MINUTES } from '../../../contexts/billing/domain/billing-constants';
 import type { Charge } from '../../../contexts/billing/domain/charge.aggregate';
+import { CalendarDate } from '../../../shared/value-objects/calendar-date.vo';
 import { ChargeAlreadyExistsError } from '../../../contexts/billing/domain/errors/charge-already-exists.error';
 import { RecoveryChargeAlreadyOpenError } from '../../../contexts/billing/domain/errors/recovery-charge-already-open.error';
 
@@ -118,6 +119,29 @@ export class InMemoryChargeRepository implements IChargeRepository {
           c.open,
       ) ?? null
     );
+  }
+
+  // The latest period end among the subscription's paid `PERIOD` charges, like the production query.
+  async findLatestPaidPeriodEnd(
+    tenantId: string,
+    subscriptionId: string,
+    periodStartOnOrAfter: CalendarDate | null,
+  ): Promise<CalendarDate | null> {
+    const ends = this.saved
+      .filter(
+        (c) =>
+          c.tenantId === tenantId &&
+          c.subscriptionId === subscriptionId &&
+          c.kind === 'PERIOD' &&
+          c.status === 'PAID' &&
+          c.periodEnd !== null &&
+          (periodStartOnOrAfter === null ||
+            (c.periodStart !== null && c.periodStart.value >= periodStartOnOrAfter.value)),
+      )
+      .map((c) => c.periodEnd!.value)
+      .sort((a, b) => a.localeCompare(b));
+    const latest = ends.at(-1);
+    return latest === undefined ? null : CalendarDate.reconstitute(latest);
   }
 
   // The earliest period start of the current trial that is not cancelled, like the production query.

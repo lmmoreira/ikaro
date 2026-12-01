@@ -229,6 +229,19 @@ export const BackendBillingPlanConfirmSchema = z.object({
   planConfirmedAt: z.string(),
 });
 
+// ── Cancel and reactivate (M26-S20, UC-133, UC-134) ───────────────────────────────────────────
+// A scheduled cancel answers `{ cancelAt }`, an immediate one `{ status: 'SUSPENDED', cancelAt: null }`;
+// a reactivate answers the recovery charge to pay (never a URL), or none.
+export const BackendBillingCancelSchema = z.union([
+  z.object({ status: z.literal('SUSPENDED'), cancelAt: z.null() }),
+  z.object({ cancelAt: z.string() }),
+]);
+
+export const BackendBillingReactivateSchema = z.object({
+  cancelAt: z.null(),
+  openCharge: OpenChargeSchema.nullable(),
+});
+
 // ── Billing identity (M26-S16, UC-118) ────────────────────────────────────────────────────────
 // The backend's identity read and save answer, parsed at the boundary. The request body is the
 // shared `BillingIdentityUpdateSchema` of `@ikaro/validation`, imported by the controller, so the

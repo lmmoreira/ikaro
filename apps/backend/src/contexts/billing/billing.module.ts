@@ -113,6 +113,8 @@ import { ListBillingChargesUseCase } from './application/use-cases/list-billing-
 import { PreviewPlanSelectionUseCase } from './application/use-cases/preview-plan-selection.use-case';
 import { SavePlanUseCase } from './application/use-cases/save-plan.use-case';
 import { ConfirmPlanUseCase } from './application/use-cases/confirm-plan.use-case';
+import { CancelSubscriptionUseCase } from './application/use-cases/cancel-subscription.use-case';
+import { ReactivateSubscriptionUseCase } from './application/use-cases/reactivate-subscription.use-case';
 import { PlanChangeChargePlanner } from './application/services/plan-change-charge-planner.service';
 import { ProviderChargeReissueService } from './application/services/provider-charge-reissue.service';
 import { BookableUntilLockModule } from '../../shared/infrastructure/bookable-until-lock.module';
@@ -260,6 +262,8 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ProviderChargeReissueService,
     SavePlanUseCase,
     ConfirmPlanUseCase,
+    CancelSubscriptionUseCase,
+    ReactivateSubscriptionUseCase,
     // Paying a charge (M26-S15).
     GetOrRegenerateChargePaymentLinkUseCase,
     RecordPaymentReturnUseCase,
@@ -289,6 +293,8 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     PreviewPlanSelectionUseCase,
     SavePlanUseCase,
     ConfirmPlanUseCase,
+    CancelSubscriptionUseCase,
+    ReactivateSubscriptionUseCase,
     GetOrRegenerateChargePaymentLinkUseCase,
     RecordPaymentReturnUseCase,
     GetBillingIdentityUseCase,

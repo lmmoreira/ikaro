@@ -34,17 +34,19 @@ export function stepIndicator(page: Page, step: number, total: number): Locator 
 }
 
 const MAX_DAYS_TRIED = 14;
+const MAX_MONTHS_TRIED = 3;
 const SLOTS_LOAD_TIMEOUT_MS = 5_000;
 
-// Opens the first enabled day that lists at least one slot and returns it (YYYY-MM-DD). The first
-// enabled day is not enough: the tenant's today stays enabled after the business hours have passed,
-// with every slot already behind it, and the booking page hides those.
-export async function openFirstDayWithSlots(
+type DayPicker = 'day-option' | 'calendar-day';
+
+// Tries the enabled days of the picker as it is now; returns the first one that lists a slot.
+async function openFirstDayWithSlotsInView(
   page: Page,
-  dayTestId: 'day-option' | 'calendar-day' = 'day-option',
-): Promise<string> {
+  dayTestId: DayPicker,
+): Promise<{ readonly date: string | null; readonly firstDate: string; readonly tried: number }> {
   const days = page.locator(`[data-testid="${dayTestId}"]:not([disabled])`);
   await expect(days.first()).toBeVisible();
+  const firstDate = (await days.first().getAttribute('data-date')) ?? '';
   const tried = Math.min(await days.count(), MAX_DAYS_TRIED);
   for (let index = 0; index < tried; index += 1) {
     const day = days.nth(index);
@@ -58,9 +60,37 @@ export async function openFirstDayWithSlots(
         () => true,
         () => false,
       );
-    if (hasSlot) return date;
+    if (hasSlot) return { date, firstDate, tried };
   }
-  throw new Error(`none of the first ${tried} enabled days lists a bookable slot`);
+  return { date: null, firstDate, tried };
+}
+
+// Opens the first enabled day that lists at least one slot and returns it (YYYY-MM-DD). The first
+// enabled day is not enough: the tenant's today stays enabled after the business hours have passed,
+// with every slot already behind it, and the booking page hides those.
+//
+// The month grid (`calendar-day`) shows one month at a time, so on the last evening of a month the
+// only enabled day is today and none of its slots is left: the helper then moves to the next month
+// instead of failing on a calendar date (the carousel spans the month boundary by itself).
+export async function openFirstDayWithSlots(
+  page: Page,
+  dayTestId: DayPicker = 'day-option',
+): Promise<string> {
+  const months = dayTestId === 'calendar-day' ? MAX_MONTHS_TRIED : 1;
+  let tried = 0;
+  for (let month = 0; month < months; month += 1) {
+    const view = await openFirstDayWithSlotsInView(page, dayTestId);
+    if (view.date !== null) return view.date;
+    tried += view.tried;
+    if (month < months - 1) {
+      await page.getByTestId('calendar-next-month').click();
+      const viewedMonth = view.firstDate.slice(0, 7);
+      await expect(
+        page.locator(`[data-testid="${dayTestId}"]:not([disabled])`).first(),
+      ).toHaveAttribute('data-date', new RegExp(`^(?!${viewedMonth})`));
+    }
+  }
+  throw new Error(`none of the ${tried} enabled days tried lists a bookable slot`);
 }
 
 // Picks the first bookable day then its first slot; returns the day (YYYY-MM-DD).

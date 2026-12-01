@@ -779,7 +779,7 @@ flowchart TD
 
 ## Billing — Subscription state, access and suspension (M25)
 
-Only what M25 shipped: the operator-driven part. The charges, the payment-driven suspension and the `PAST_DUE` and trial sweeps are built by M26 and described in the sections below; the plan reads, the plan preview and the plan-save timeline rule are also built and described below; the plan save and trial confirm (M26-S19b) are built and described in the sections below; cancel and reactivate (UC-134) are not built and not described as built here. Aggregate shape: `docs/DOMAIN_MODEL.md` § Context 7: Billing Context; tables: `docs/DATABASE_SCHEMA.md` § Schema: `billing`; use cases UC-110, UC-111, UC-120–UC-125, UC-137 in `docs/USE_CASES.md`.
+Only what M25 shipped: the operator-driven part. The charges, the payment-driven suspension and the `PAST_DUE` and trial sweeps are built by M26 and described in the sections below; the plan reads, the plan preview and the plan-save timeline rule are also built and described below; the plan save and trial confirm (M26-S19b) are built and described in the sections below; cancel and reactivate (UC-133, UC-134) are built (M26-S20) and described in their own section below. Aggregate shape: `docs/DOMAIN_MODEL.md` § Context 7: Billing Context; tables: `docs/DATABASE_SCHEMA.md` § Schema: `billing`; use cases UC-110, UC-111, UC-120–UC-125, UC-137 in `docs/USE_CASES.md`.
 
 **Status and "operational".** `Subscription.status` is `TRIALING | ACTIVE | PAST_DUE | SUSPENDED` (`subscription.types.ts`). A subscription is *operational* in every status except `SUSPENDED` (`subscription.aggregate.ts`, `operational`): a suspended tenant has nothing entitled and its hotsite is down. Features come from `entitledAt(now)`, the one entitlement formula; no caller re-derives it.
 
@@ -807,7 +807,7 @@ Only what M25 shipped: the operator-driven part. The charges, the payment-driven
 
 ## Billing — The Charge: status table, concurrent writers and the recovery rule (M26-S02)
 
-The model: `Charge` (`charge.aggregate.ts`), `ChargeLine`, `RecoveryChargeFactory` and the two repositories. The provider webhook that drives it is built (M26-S04) and described in the next section; the issue job (UC-113) is built (M26-S05) and described in the section after the next; the status sweep (UC-115, M26-S06), reconcile (UC-116, M26-S07) and self-heal (UC-140, M26-S08) are built and have their own sections below; reactivate (UC-134) is not built and not described here. Shape and field list: `docs/DOMAIN_MODEL.md` § Aggregate: Charge; columns and indexes: `docs/DATABASE_SCHEMA.md` § `billing.charges`.
+The model: `Charge` (`charge.aggregate.ts`), `ChargeLine`, `RecoveryChargeFactory` and the two repositories. The provider webhook that drives it is built (M26-S04) and described in the next section; the issue job (UC-113) is built (M26-S05) and described in the section after the next; the status sweep (UC-115, M26-S06), reconcile (UC-116, M26-S07) and self-heal (UC-140, M26-S08) are built and have their own sections below; reactivate (UC-134) is built (M26-S20) and described in § Billing — Cancel and reactivate. Shape and field list: `docs/DOMAIN_MODEL.md` § Aggregate: Charge; columns and indexes: `docs/DATABASE_SCHEMA.md` § `billing.charges`.
 
 **Status table.** One method per row, a repeat is a no-op, anything else throws `IllegalChargeTransitionError`. `FAILED` has no transition into it (reserved for M29).
 
@@ -1258,6 +1258,40 @@ flowchart TD
 - **The window.** A `PERIOD` charge: its period start to the day after its period end, in the subscription's zone. A `RECOVERY` charge: the payment moment to the start of the next anchor day (`recoveryPaymentWindow`).
 - **Read-only states are the save's, not the payment's.** `applySelectionFrom` refuses while `planReadOnlyReason` is set; the alignment skips an exempt or operator-suspended subscription instead: no payment changes its status, so its plan rows are left as they are. The charge is still recorded `PAID` and its replacement still cancelled (the period index allows one), so after `unsuspendOperator` the tenant holds the plan that was saved, not the one it paid for in that window; the `billing_charge_revived` log line (`realigned: false`) is the trail.
 - **The payment path does not run the BOOKING removal guard.** The guard of UC-136 A11 governs a manager's save. A payment on a cancelled charge restores the plan the charge was issued for, so if that plan lacks `BOOKING` the window loses it: bookings already accepted stay, new ones past the window's end are capped, and the tenant never gets more than it paid for. Keeping `BOOKING` for a window that holds commitments would grant a feature that was not paid for.
+
+---
+
+## Billing — Cancel and reactivate: the paid-period end, the immediate cases and the recovery path (M26-S20)
+
+UC-133, UC-134, UC-137 step 1. Code: `CancelSubscriptionUseCase`, `ReactivateSubscriptionUseCase`, `resolveCancelAt` (`application/helpers/cancel-at.helper.ts`), `Subscription.scheduleCancel` / `cancelNow` / `clearCancel` / `reactivationPath` / `cancelledPeriodStart`, `Charge.cancelLocally` (`domain/`), and the exempt hook in `SetTenantExemptUseCase`. Locks: `docs/LOCK_CATALOG.md` B-R1 → B-C1. Statuses and events: `docs/DOMAIN_EVENTS.md` § SubscriptionCancelled.
+
+**Where a cancel takes effect.** `resolveCancelAt` answers a future instant, or `null` for an immediate cancel:
+
+```mermaid
+flowchart TD
+    A[manager cancels] --> B{exempt, SUSPENDED or already cancelling?}
+    B -->|yes| R[409 CANCEL_NOT_ALLOWED / ALREADY_CANCELLING, nothing changes]
+    B -->|no| C{PAST_DUE?}
+    C -->|yes| I[immediate]
+    C -->|no| D["paidThrough = later of current_period_end and the latest paid PERIOD charge's period end"]
+    D --> E{paidThrough after now?}
+    E -->|no: nothing paid, or the paid period already ended| I
+    E -->|yes| S[scheduled: cancelAt = paidThrough]
+    I --> I1[every open charge cancelled; SUSPENDED reason CANCELED; SubscriptionCancelled immediate + SubscriptionSuspended; no recovery charge]
+    S --> S1[open PERIOD charges for a period starting after the paid one cancelled; SubscriptionCancelled; the status sweep suspends at cancelAt]
+```
+
+- **Why the later of two facts.** The paid `PERIOD` charges alone miss a paid `RECOVERY` month (it has no period: it lives only on `current_period_end`), so right after a reactivation by payment the charge side would put `cancelAt` in the past and the sweep would suspend a tenant that just paid. `current_period_end` alone misses a next period that is already paid (invoices issue 10 days early) and, for a trial, is empty because a trial payment does not touch it. `current_period_end` already follows a paid period forward (`markPeriodPaid` only ever moves it later), so for an `ACTIVE` subscription the two usually agree; the charge read matters for trials.
+- **Only the current lifecycle's charges count.** The charge read is bounded by `Subscription.paidChargesFrom` (the day the trial ends while `TRIALING`, otherwise the day the current period starts): an exempted-then-cleared tenant starts a fresh trial and keeps its old paid charges, and one still running must not give the new unpaid trial a `cancelAt`.
+- **The answer follows a payment the provider step finds.** An invoice the provider says was just paid is applied after the cancel committed and can undo it (an unpaid trial's first invoice reactivates the subscription the cancel had just suspended). The use case then re-reads the committed state: a cancel that stands is answered as committed, one the payment undid is asked once more against the now-known paid period, and a failed read fails the request instead of reporting a cancellation that may no longer exist.
+- **The cancel stays correct when a payment lands afterwards.** `markPeriodPaid` moves `cancelAt` to the end of any paid period beyond it: the invoice a cancel closed can still be paid (the provider cancel failing, a racing payment, the `ChargeAlreadyPaidError` path), and the manager must keep what was paid for. The cancel stays scheduled; only its date moves.
+- **Which charges a scheduled cancel closes.** Open `PERIOD` charges whose period starts on or after `cancelledPeriodStart` (the day after `cancelAt`, in the subscription's zone). An older unpaid period stays payable. An immediate cancel closes every open charge. The local cancel is `Charge.cancelLocally()` (also used by the plan save and the sweep): `CANCELED`, plus `provider_cancel_pending` when the provider knows the charge; the provider call follows after commit through `ProviderChargeCancellationService`, which never throws.
+
+**Undoing a scheduled cancel.** `clearCancel(restorePeriod)` clears `cancelAt`. The cancel had closed the unpaid charge of the period starting at `cancelledPeriodStart`, but `next_due_date` had already moved past it when that charge was issued, so the issue job would never pick the period again. The due date moves back to that start, never forward, only when no live (non-cancelled) `PERIOD` charge holds the period (a late payment recorded on the closed charge would collide on `UQ_billing_charges_period` and the job would loop). After commit the use case calls `PeriodChargeIssuer` (the same step the plan confirm uses): it prices the period at its start, holds it while the billing address is missing, inserts nothing outside the 10-day issue lead (the issue job does it later), and runs the shared provider creation. No event, no email.
+
+**The undo ends at `cancelAt`.** `reactivationPath(now)` refuses a scheduled cancel that `isCancelDue(now)` (the sweep's own `now >= cancelAt` boundary) with `ReactivateNotAllowedError('CANCELLATION_DUE')`, `409 BILLING_REACTIVATE_NOT_ALLOWED` (decided 2026-12-01, UC-134 A7). Between `cancelAt` and the sweep's next run the paid period is already over, so clearing the cancel would give the manager the grace for free; they reactivate through the recovery charge once the sweep has suspended the subscription (`CANCELED`). The check runs under B-R1 with the use case's clock, so it cannot race the sweep's suspension (which takes the same lock).
+
+**Reactivating a payment suspension.** `reactivationPath()` is `RECOVERY` for `NON_PAYMENT`, `PAYMENT_REVERSED` and `CANCELED`; an `OPERATOR` suspension and a subscription with nothing to reactivate are `409 REACTIVATE_NOT_ALLOWED`. Under B-R1, then one batched B-C1 over every open charge: the billing identity must be billable (else `422`, nothing changes), every open `PERIOD` charge is cancelled, and the open `RECOVERY` charge is returned if one exists, otherwise one is inserted `PENDING` (`RecoveryChargePlanner`, priced today from the selected plan, which for a `CANCELED` suspension is the only moment it is priced). After commit `ProviderChargeReissueService` cancels the old charges and makes the recovery charge payable. Outcomes: payable, or already being created by another creator (`NOT_CLAIMED`: the charge comes back with `hasPaymentLink: false`), or closed meanwhile (a plan save re-issued it: the answer is the charge open now) are answers; a provider failure is the retryable `503` with the charge left `PENDING`; an old charge the provider says was just paid is the payment (no recovery charge remains). A plan save racing the reactivate re-issues the recovery charge it finds, whatever the suspension reason, so the surviving charge is priced from the plan that won.
 
 ---
 

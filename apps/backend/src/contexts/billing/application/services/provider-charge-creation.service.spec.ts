@@ -287,7 +287,7 @@ describe('ProviderChargeCreationService', () => {
     await seedAccount();
     provider.beforeCreate = async () => {
       const paid = await charges.findById(tenantId, charge.id);
-      paid?.markPaid('PIX', NOW, null, 'webhook-corr', null);
+      paid?.markPaid('PIX', NOW, null, 'webhook-corr', null, false);
       if (paid) await charges.save(paid);
     };
 
