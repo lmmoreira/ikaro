@@ -1,0 +1,13 @@
+# TEMPORARY exemption, tracked by td/TD66-REMOVE-TEMPORARY-TRIVY-IGNORE-NODE-BASE-IMAGE.md.
+#
+# CVE-2026-124709: OpenSSL denial of service (memory leak in QUIC stream handling) in the Alpine
+# base image's libcrypto3 and libssl3 3.5.9-r0. The fix exists upstream (Alpine 3.24's repository
+# has libcrypto3 3.5.10-r0) but no published node:22-alpine3.24 image carries it yet, and the repo
+# fixes OS-package findings by bumping the digest in apps/{backend,bff,web}/Dockerfile, never with
+# an `apk upgrade`. Without this entry the Trivy gate in pr-tests.yml and deploy-staging.yml blocks
+# every PR and every staging deploy.
+#
+# Remove this file, and the `trivyignores` input of both Trivy steps, in the PR that bumps the
+# digest (TD66). The `exp:` date makes Trivy stop honouring the entry by itself: the scans fail
+# again after it, which is the prompt to finish TD66, not a reason to extend the date quietly.
+CVE-2026-124709 exp:2027-01-15

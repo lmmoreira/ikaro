@@ -236,6 +236,8 @@ jobs:
           exit-code: '1'
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          # Temporary, expiring exemption for one base-image CVE: see .trivyignore and TD66.
+          trivyignores: .trivyignore
 
   # ---------------------------------------------------------------------
   # Push (matrix, parallel) — needs ALL of build-scan's matrix legs, so a
