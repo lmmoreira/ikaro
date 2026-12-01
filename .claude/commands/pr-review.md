@@ -7,7 +7,7 @@ metadata:
 
 Deep, multi-perspective review of a PR or the local branch's diff against `main`. This is a semantic/reasoning review, complementary to `/pre-pr` (mechanical gate) and `/bad-smell-audit` (structural patterns) — **it never invokes either of those, or any other Claude-Code skill**. Fix nothing — review only.
 
-This skill has no opinion about who wrote the code — it just reviews whatever PR it's pointed at. The decision to ask the *other* tool (Claude vs. Codex) to review a PR belongs to `/pre-pr`, which dispatches this skill to the other tool once the PR is open. This skill can equally well be run standalone, by either tool, against any PR.
+This skill has no opinion about who wrote the code — it just reviews whatever PR it's pointed at. Who runs a PR review (and the fallback when that tool cannot) is decided in one place, `/external-review`, which `/pre-pr` and `/pr-land` use to dispatch this skill. This skill can equally well be run standalone, by either tool, against any PR.
 
 Optional argument: `$ARGUMENTS`
 - blank — review the local branch: `git diff origin/main...HEAD`

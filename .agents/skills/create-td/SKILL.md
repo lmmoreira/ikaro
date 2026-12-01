@@ -119,7 +119,7 @@ New TDs standardize on three `#` for `Story N —` headings going forward (match
 
 ## Step 6 — Self-dry-run `/story-discovery`'s checklist
 
-For each drafted story, mentally run `/story-discovery`'s Step 4 checklist (4a–4q) against it before presenting to the user — same "shift left" principle as `/discovery-to-milestone` Step 5. Pay particular attention to 4o (no workarounds/improvisation/mounting complexity — a TD fixing a root-cause problem must not itself bake in a workaround) and 4q (pattern & test-strategy lock-in — a TD story needs the same upfront pattern/test-plan decision a milestone story now gets, per the 2026-08-21 process redesign).
+For each drafted story, mentally run `/story-discovery`'s Step 4 checklist (4a–4w, the sections that apply) against it before presenting to the user — same "shift left" principle as `/discovery-to-milestone` Step 5. Pay particular attention to 4o (no workarounds/improvisation/mounting complexity — a TD fixing a root-cause problem must not itself bake in a workaround) and 4q (pattern & test-strategy lock-in — a TD story needs the same upfront pattern/test-plan decision a milestone story now gets, per the 2026-08-21 process redesign).
 
 ---
 

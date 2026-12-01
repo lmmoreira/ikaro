@@ -53,7 +53,7 @@ Also check whether this is already tracked: grep the target file itself, `td/*.m
 
 ## Step 3 — Self-dry-run `/story-discovery`'s checklist
 
-Mentally run `/story-discovery`'s Step 4 checklist (4a–4q) against the drafted story before presenting it — same "shift left" principle as `/create-td` Step 6 and `/discovery-to-milestone` Step 5a. Pay particular attention to 4o (no workarounds/improvisation/mounting complexity) and 4q (pattern & test-strategy lock-in — this story needs the same upfront pattern/test-plan decision any other story now gets).
+Mentally run `/story-discovery`'s Step 4 checklist (4a–4w, the sections that apply) against the drafted story before presenting it — same "shift left" principle as `/create-td` Step 6 and `/discovery-to-milestone` Step 5a. Pay particular attention to 4o (no workarounds/improvisation/mounting complexity) and 4q (pattern & test-strategy lock-in — this story needs the same upfront pattern/test-plan decision any other story now gets).
 
 ---
 

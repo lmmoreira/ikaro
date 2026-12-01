@@ -3,7 +3,7 @@
 > **When to load:** before committing or reviewing code: the full list of merge-blocking mistakes with their fixes (the 11 most severe are inline in `CLAUDE.md` §8); failures that only appear in CI are in `docs/CI_TRAPS.md`.
 > **Tags:** agent-process, backend, web
 
-> Canonical list. Loaded automatically by `/pre-pr`. See `CLAUDE.md §8` for the 11 highest-severity/most-universal ones kept inline — narrower, single-incident precedents live here only.
+> Canonical list. `/pr-review` reads it in full once per review; `/pre-pr` consults it by diff trigger (`grep` the rows that match what changed), not whole. See `CLAUDE.md §8` for the 11 highest-severity/most-universal ones kept inline — narrower, single-incident precedents live here only.
 
 > **Names in `e.g.` examples are incident precedents, not a map of today's code.** Several no longer exist anywhere in `apps/` or `packages/` (checked 2026-10-21 by grep): `TenantQueryService`, `CustomerQueryService`, `LoyaltyQueryService`, `PlatformBookingAdapter`, `ICustomerLoyaltyPort`, `ITenantLocalizationPort`, `OutboxEventBus`, `GetManagerEmailsUseCase`, `hasRun`/`markRun`, `sending_queue` and `cron_run_log` (removed or never shipped — the rule each illustrates still holds). Don't grep for them expecting a live call site.
 

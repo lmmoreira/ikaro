@@ -1,13 +1,19 @@
 ---
 name: story-discovery
-description: Run a structured pre-implementation discovery session for a story or TD. Checks doc clarity, completeness, consistency, dependency artifacts, alignment with the validated UX prototype (frontend stories), and locks in the architectural pattern and a concrete test/e2e coverage plan - asking the user as many questions as needed to resolve every open decision before any code is written. Ends by asking how the user wants to set up the working environment (worktree vs direct branch).
+description: Run a structured pre-implementation discovery session for ONE story or TD. Checks doc clarity, completeness, consistency, dependency artifacts and UX-prototype alignment; independently finds every related file and derives the test scenarios; has an independent reviewer check the draft (dispatched through `/external-review`) before the user sees it; asks the user only the decisions that need a human; then persists the locked pattern, decisions, file list and named test plan into the story itself, which the rest of the autonomous chain reads. Ends by asking how the user wants to set up the working environment (worktree vs direct branch).
 metadata:
   short-description: Pre-implementation story discovery
 ---
 
-Run a structured pre-implementation discovery session for a story or TD. Checks doc clarity, completeness, consistency, dependency artifacts, alignment with the validated UX prototype (frontend stories), and locks in the architectural pattern and a concrete test/e2e coverage plan — asking the user as many questions as needed to resolve every open decision before any code is written. Ends by asking how the user wants to set up the working environment (worktree vs direct branch).
+**Scope: ONE story or TD.** For an idea or a `docs/discovery/` set use `/create-discovery`; to promote discovery docs into a milestone use `/discovery-to-milestone`; to draft a story or TD use `/create-story` / `/create-td`.
 
 This session is the one deep, front-loaded decision point in the workflow (CLAUDE.md §9): once it returns READY, the entire rest of the implementation — commit, push, `/pre-pr`, PR, CI-fix, bot-fix — runs autonomously with no further per-step permission asks. That's only safe if every pattern choice, test-strategy decision, and business-rule ambiguity gets resolved here, not deferred to implementation time.
+
+**What the rest of the chain reads from this session** (so it must be written down, not left in chat): `/implement-story` implements the **locked file list and pattern** and proves every technical acceptance criterion by a named test; `/pre-pr` re-reads the **decisions and locked file list** against the diff; `/pr-review` checks the PR against the story's **"Resolved during story-discovery"** block (decisions, pattern, test plan); `/mark-done` traces each **named test scenario** to a real test. Step 7 writes that block into the story and Step 8 refuses READY without it.
+
+**Quality bar — evidence, not memory.** Every fact this session states (a symbol or file exists, a doc says X, a precedent does Y, a dependency is Done) carries its evidence (`path:line` or `docs/<file> § heading`) or is listed under **Not verified**. Never answer from memory, never invent a path, name or rule the repo does not contain, and never fill a gap with a plausible default: a gap is a question, a risk or a not-verified line. The repo's documented rules beat taste.
+
+**Independent review.** Before the user sees anything, an independent reviewer, dispatched through `/external-review`, reviews the draft (Step 5b, `/story-discovery-review` through `/external-review`), and the author reworks it from that evidence. The user then sees only the decisions that genuinely need a human, plus what was settled by evidence and where the reviewer disagreed.
 
 > **HARD RULE — NO CODE CHANGES:** This skill only reads code and updates documentation files (`.md` plan and doc files). It NEVER writes or modifies any `.ts`, `.js`, or any source/test/config file. If a gap requires a code change (e.g. enriching an event payload, adding a method to an aggregate), flag it as a recommendation in the readiness verdict and let the user decide when and how to handle it — do NOT make the change.
 
@@ -17,32 +23,41 @@ Argument: `$ARGUMENTS` — story ID (e.g. `M09-S04`) or TD ID (e.g. `TD13`).
 
 ## Step 0 — Workspace state check
 
-Run these checks **before** reading any plan or doc files.
+Run these checks **before** reading the plan or any doc. None of them needs the plan file (the "already done" check is the first thing Step 1 does once the file is located).
 
-**1. Detect existing branch for this story:**
+**1. Be on an up-to-date `main`.** Discovery reads the docs from `main` and Step 7 commits and pushes its edits to `main`, so a stale checkout gives a wrong verdict and a rejected push:
 ```bash
-git branch -a | grep -i "<story-id>"
+git fetch origin
+git branch --show-current
+git status -sb
 ```
-If a branch already exists → **RISK**: "Branch `<branch-name>` already exists for this story — are you resuming interrupted work? Confirm before creating a new branch."
+If the branch is not `main` → **RISK**: "Current branch is `<branch>`, not `main` — discovery's doc edits are pushed to `main`; switch first or confirm." If `main` is behind `origin/main` → fast-forward it (`git merge --ff-only origin/main`) before reading anything; if it is ahead or diverged → **RISK**, say so and ask. Never read the plan from a stale checkout.
 
-**2. Detect dirty working tree:**
+**2. Detect existing work for this story** — branches, worktrees and PRs, matching the ID as a whole token (so `TD13` never matches `TD130`):
+```bash
+git branch -a | grep -iE "(^|[^0-9A-Za-z])<story-id>([^0-9A-Za-z]|$)"
+git worktree list | grep -iE "(^|[^0-9A-Za-z])<story-id>([^0-9A-Za-z]|$)"
+gh pr list --state all --search "<story-id> in:title,body" --json number,state,title,headRefName \
+  --jq '.[] | select((.title + " " + .headRefName) | test("(^|[^0-9A-Za-z])<story-id>([^0-9A-Za-z]|$)"; "i")) | "#\(.number) \(.state) \(.headRefName)"'
+```
+(GitHub's search tokenizes loosely and returns unrelated PRs; the `--jq` filter keeps only the PRs whose title or branch names this exact ID.)
+Any hit → **RISK**: "`<branch | worktree | PR #N (state)>` already exists for this story — are you resuming interrupted work? Confirm before creating a new branch." An open or merged PR that names the story is a stronger signal than a branch: say which.
+
+**3. Detect a dirty working tree:**
 ```bash
 git status --short
 ```
-If output is non-empty → **RISK**: "Working tree has uncommitted changes — stash or commit them before starting a new story."
+Non-empty → **RISK**: "Working tree has uncommitted changes — stash or commit them before starting a new story." (A change to this story's own plan or doc is the orphaned-edit trap described in Step 7's Worktree note.)
 
-**3. Check if story is already done:**
-In the plan file (located in Step 1), look for `✅ Done` next to the story ID. If found → **BLOCKER**: "Story `<story-id>` is already marked ✅ Done — should not be re-implemented. Confirm with user before proceeding."
-
-Surface any findings here immediately. If a BLOCKER is found in Step 0, stop and report it — do not proceed to Step 1 without user confirmation.
+Surface any findings here immediately. **Existing work for this story (check 2) is asked right now**, as one short question before Step 1 ("resume `<branch | worktree | PR #N>`, or start fresh?"): the answer decides whether this is a discovery at all, so it cannot wait for Step 6. Stop if the user says stop or that the work is already underway elsewhere. The other RISKs (a branch that is not `main`, a dirty tree) are fixed or noted now and carried into the Step 6 questions only if they still matter.
 
 ---
 
 ## Step 1 — Locate the story
 
 **Story ID format:**
-- `M<N>-S<NN>` (e.g. `M09-S04`) → plan file: `plan/<milestone>-*.md` — exclude `*_IMPLEMENTATION_DETAILS_IA.md` and `*_IMPLEMENTATION_DETAILS_DEVELOPER.md`
-- `TD<N>` (e.g. `TD13`) → plan file: `td/TD<N>-*.md`
+- `M<N>-S<NN>` (e.g. `M09-S04`; a story split at discovery carries a letter suffix such as `M26-S19b`) → plan file: `plan/<milestone>-*.md` — exclude `*_IMPLEMENTATION_DETAILS_IA.md` and `*_IMPLEMENTATION_DETAILS_DEVELOPER.md`
+- `TD<N>` (e.g. `TD13`) or `TD<N>-S<NN>` (a story inside a TD, e.g. `TD51-S06`) → plan file: `td/TD<N>-*.md`. A TD that was finished and archived lives under `archive/td/` and is **not** a discovery target: if `td/` has no match but `archive/td/TD<N>-*` does, say it was archived and stop.
 
 **Exactly one match expected** — if zero or more than one file matches, STOP:
 > Found <N> files matching `<pattern>`: <list>. Ambiguous — confirm with the user which file is canonical before proceeding.
@@ -51,23 +66,15 @@ Read the file and find `### <story-id> —` (full `M<milestone>-S<NN>` form, e.g
 > Story `<story-id>` not found in `<file>`. Check the ID and try again.
 
 Extract the story block's fields per **the canonical schema, `docs/STORY_SCHEMA.md`** (load it now if not already loaded this session). In particular:
-- **Files to create/modify** — if listed, verify each modified-file path actually exists (same Explore-agent discipline as the dependency-symbol check below); flag a missing declared path as a **RISK**, not silently. For each **new** file, also verify its parent folder exists and that a sibling of the same kind already lives there (`ls` the folder); a story that names `features/booking/utils/` when the slice keeps such helpers in `model/` is a RISK to correct in the story text, not a folder to invent (TD51-S04 precedent). **When the story's scope is "every route/file/call a detector or script lists"** (an annotation, migration or sweep story), run that detector against `main` now and use its own list as the scope: compare it with the story's Files list and flag a file the detector reports that the story does not name, and a listed file the detector already shows clean, which is verify-only (M25-S20: the detector's 41 warnings in 17 files included `listSuspendedTenantIds`, which the story text never named, and listed `billing.controller.ts` as "modify" although it already had zero). **A spec the story lists for a file under `packages/<name>/` needs that package to have a test runner:** check `packages/<name>/package.json` for a `test` script now. `packages/i18n` and `packages/config` have none, so a "(+ spec)" there can never be written; name the spec in the consuming app instead (for `CountrySpec`, the backend value-object spec that reads it, such as `country-code.vo.spec.ts`), or flag it as a **RISK** to correct in the story text (M26-S23: the Files list promised a spec for `country-defaults.ts`; it went into `country-code.vo.spec.ts`). **A listed "modify" of a shared schema, DTO or helper** (`packages/validation`, `packages/types`, an `application/helpers/` file) is checked for an existing one that already has the shape the story needs (grep the schema names): when one exists the story reuses it and drops the entry instead of shipping a duplicate (M26-S19b: the Files list asked for a save-body schema, the save reused `PlanPreviewSchema`, and the deviation surfaced only at `/mark-done`)
+- **Files to create/modify** — if listed, verify each modified-file path actually exists (same definition-level discipline as the Step 3 symbol check); flag a missing declared path as a **RISK**, not silently. For each **new** file, also verify its parent folder exists and that a sibling of the same kind already lives there (`ls` the folder); a story that names `features/booking/utils/` when the slice keeps such helpers in `model/` is a RISK to correct in the story text, not a folder to invent (TD51-S04 precedent). **When the story's scope is "every route/file/call a detector or script lists"** (an annotation, migration or sweep story), run that detector against `main` now and use its own list as the scope: compare it with the story's Files list and flag a file the detector reports that the story does not name, and a listed file the detector already shows clean, which is verify-only (M25-S20: the detector's 41 warnings in 17 files included `listSuspendedTenantIds`, which the story text never named, and listed `billing.controller.ts` as "modify" although it already had zero). **A spec the story lists for a file under `packages/<name>/` needs that package to have a test runner:** check `packages/<name>/package.json` for a `test` script now. `packages/i18n` and `packages/config` have none, so a "(+ spec)" there can never be written; name the spec in the consuming app instead (for `CountrySpec`, the backend value-object spec that reads it, such as `country-code.vo.spec.ts`), or flag it as a **RISK** to correct in the story text (M26-S23: the Files list promised a spec for `country-defaults.ts`; it went into `country-code.vo.spec.ts`). **A listed "modify" of a shared schema, DTO or helper** (`packages/validation`, `packages/types`, an `application/helpers/` file) is checked for an existing one that already has the shape the story needs (grep the schema names): when one exists the story reuses it and drops the entry instead of shipping a duplicate (M26-S19b: the Files list asked for a save-body schema, the save reused `PlanPreviewSchema`, and the deviation surfaced only at `/mark-done`)
 - **Prototype references** — every `journeys/...` path listed under a "Prototype references:", "Prototype reference:", or milestone-level "Journey prototype:" line
 - **Acceptance criteria — product / technical** — if the story predates the product/technical split (an older milestone or pre-standardization TD), treat its single flat AC list as-is rather than blocking on the missing split; note the gap as a RISK only if it makes verification ambiguous
 - **Infra-specific fields** (IAM/permissions, Live-verification check, PR sequence) — for any `devops`-agent story, confirm these are present; a missing Live-verification check on an infra-touching story is a RISK per CLAUDE.md §9's infra live-verification gate, not silently assumed unnecessary. When the Live-verification check is "the PR's own CI run shows X", name the job that produces X and confirm the story's changed files trigger it (the `app` filter of `detect-changes` in `pr-tests.yml`, or the other workflows' `paths:`). A scripts- or docs-only diff skips the app jobs, so an unchanged filter makes the check impossible: add the path to the filter and to the story's Files list (TD62-S3: the filter had no `scripts/**`, the integration job was skipped on the PR, and a Critical finding cost a round). **A story that adds a consumer (`subscribe()`) or a topic cannot run its live check before the merge**, because the Foundation apply dispatches from `main` and nothing exists to check until then: rewrite its Live-verification line as post-merge, naming the evidence (the apply run's logs show a `Creation complete` line for each new IAM member in staging and prod, then the story's own `gcloud` or log check) and state it in the PR-sequence line, so review does not re-flag it every round (M26-S19b: six rounds)
 - Any mention of: new DB migration/entity, new i18n keys, new env vars, new Pub/Sub topics, feature flags
 
-**Also check story status:** Look for `✅ Done` next to the story heading (Step 0 check #3).
+**Check story status first:** if the heading ends `✅ Done` → **BLOCKER**: "Story `<story-id>` is already marked ✅ Done — should not be re-implemented. Confirm with user before proceeding." If it carries a terminal marker from `docs/STORY_SCHEMA.md` § Terminal / non-done status markers (`❌ Cut`, `❌ Merged into <ID>`, `❌ Dropped`, `➡️ Moved to <ID>`, `⏸ Deferred`) → **BLOCKER** too: it is not to be implemented as written; say which and where it went. If a BLOCKER is found here, stop and report it — do not continue without user confirmation.
 
-**Immediately after extracting story content — spawn one Explore agent for symbol search.**
-
-From the Dependencies list and the story description, derive every artifact symbol the story expects (aggregate methods, use-case class names, event names, port names, component names, fetcher function names, page route paths — using the vocabulary rules in Step 3). Spawn an Explore agent with "very thorough" breadth and instruct it to run, for each symbol:
-
-```bash
-grep -r "<symbol>" apps/ --include="*.ts" --include="*.tsx" -l
-```
-
-The agent should return `{symbol, found: true/false, matchingFiles: [...]}` for each. Continue to Step 2 immediately without waiting — collect results before Step 4.
+**Immediately after extracting story content — derive the symbol list.** From the Dependencies list and the story description, list every artifact symbol the story expects (aggregate methods, use-case class names, event names, port names, component names, fetcher function names, page route paths, `@ikaro/types` and `packages/validation` exports — using the vocabulary rules in Step 3). Run the definition-level search in Step 3 yourself, in one Bash call; spawn an Explore agent only when the list is long (more than about 15 symbols) or a symbol needs a semantic search a grep cannot answer.
 
 ---
 
@@ -81,7 +88,7 @@ For each entry in "Docs to load":
 Also load unconditionally:
 - `docs/CODE_STANDARDS.md`
 - `docs/AGENT_PATTERNS.md`
-- `docs/ENGINEERING_RULES_SHARED.md` always, plus `docs/ENGINEERING_RULES_BACKEND.md`/`_INFRA.md`/`_FRONTEND.md`/`_TESTING.md` for whichever layer(s) this story touches (TD41-S4 split the former single `ENGINEERING_RULES.md` into these) — most "critical code invariants" (Transactions, Event Handlers, RequestContext, aggregate-events-outbox, Controller/Route boundaries) live in these files rather than inline in CLAUDE.md §7. A story can no longer be checked against them without loading the relevant file(s) explicitly.
+- `docs/ENGINEERING_RULES_SHARED.md` always, plus `docs/ENGINEERING_RULES_BACKEND.md`/`_INFRA.md`/`_FRONTEND.md`/`_TESTING.md` for whichever layer(s) this story touches — most "critical code invariants" (Transactions, Event Handlers, RequestContext, aggregate-events-outbox, Controller/Route boundaries) live in these files rather than inline in CLAUDE.md §7. A story can no longer be checked against them without loading the relevant file(s) explicitly.
 - `docs/DEFINITION_OF_DONE.md` — know the full completion bar before writing the story, not just at `/pre-pr` time (see 4p below).
 - **On demand only, an exception to this list:** the `plan/<milestone>_IMPLEMENTATION_DETAILS_IA.md` of a finished milestone this story extends or depends on (`ls plan/*_IMPLEMENTATION_DETAILS_IA.md`; it exists only once that milestone is done). Use it to see the patterns locked there and for 4j's check. Skip it for a story that touches none of that milestone's code; the code and the canonical docs answer "what exists" better than a milestone snapshot (`.copilot/context.md` §10).
 
@@ -96,28 +103,42 @@ Flag any path that doesn't resolve as a **BLOCKER**.
 
 ## Step 3 — Dependency symbol check
 
-Collect the results from the Explore agent spawned at the end of Step 1. If the agent has not yet returned, wait for it now.
+Check each symbol by its **definition**, not by any mention: a symbol that only appears in a comment, an import or a test is not found. Search `apps/` **and** `packages/` (`@ikaro/types`, `packages/validation`, `packages/i18n` live there). For each symbol run:
 
-The symbol vocabulary (used to brief the agent and to interpret its results):
+```bash
+# a class, interface, enum or function definition (an import or a mention never matches)
+grep -rnE "^\s*(export +)?(declare +)?(default +)?(abstract +)?(class|interface|enum|function\*?) +<Symbol>\b" apps packages --include='*.ts' --include='*.tsx' --exclude-dir=node_modules --exclude-dir=dist
+# a type alias or a const/let/var definition (`type X =` or `const X:`; `import { type X }` has neither)
+grep -rnE "^\s*(export +)?(declare +)?(const|let|var|type) +<Symbol>\b *(<[^=]*>)? *[=:]" apps packages --include='*.ts' --include='*.tsx' --exclude-dir=node_modules --exclude-dir=dist
+# a method or hook declared on a class or object
+grep -rnE "^\s+(public +|private +|protected +|static +|async +|readonly +)*<symbol>\s*[(<:=]" apps packages --include='*.ts' --include='*.tsx' --exclude-dir=node_modules --exclude-dir=dist
+# a route file or a locale key: ls the path / grep the key in packages/i18n/locales
+```
+
+More than one definition of the same name in different packages is itself a finding (an independent copy: see the closed-enum check below). Record `{symbol, found, definition path:line}`. For a method or exported function also read the signature and compare it with how the story says it will be called (an argument it does not take, a different return shape): a symbol that exists with the wrong shape is a **RISK**, not a confirmation.
+
+The symbol vocabulary (what to look for, per kind of dependency):
 - **`backend-ts`/`bff-ts` dependencies:** aggregate methods, use-case class names, event names, port interface names, repository method names.
 - **`frontend-ts`/`web-ts` dependencies:** component names, page/route file paths, hook names, exported fetcher function names (e.g. `DashboardShell`, `fetchStaffBookings`, `apps/web/app/dashboard/bookings/page.tsx`) — these live under `apps/web/`, not `apps/backend/`/`apps/bff/`.
 - **`devops` dependencies (live infra/cloud state):** when a dependency story is tagged `Agent: devops` and its own Acceptance Criteria describe *live* cloud state (an org policy, an IAM binding, an enabled API, a DNS record, a provisioned account) rather than committed code, a `✅ Done` marker is **not sufficient evidence** the AC is still true — plan-file status only proves the story was closed out, not that the described state exists today. Run one live, read-only check per such AC line — a real cloud-API read (`gcloud ... describe`/`list`, or equivalent) or a refresh-backed Terraform check (`terraform plan -refresh-only`) — before treating it as a **Confirmation**. **Never `terraform state show`**: it only reflects what the state *file* records, not the live provider, so it cannot catch the exact class of drift this rule exists to catch. If the check can't be run yet, or fails, it becomes a **BLOCKER** — same treatment as a missing code symbol below, never a softer RISK — with the exact command and its actual output (or the reason it couldn't run) noted, so the gap is visible before any code is written. (M17-S14 precedent, 2026-07-17: S07 was marked ✅ Done but its own "project-level org-policy exceptions" AC line had never actually been executed — caught only mid-implementation via a live check that should have run here instead.)
 - **`devops` IAM/binding forward-references (target resource doesn't exist yet):** when a devops story's own IAM/permission table includes a binding whose *target resource* (a specific Cloud Run service, Pub/Sub topic, secret, bucket, etc.) is created by a story that comes *later* in the dependency chain — or isn't a dependency at all — that binding cannot literally be created by this story; Terraform can't reference a resource that doesn't exist yet. For every binding row in the story's own table, check whether the target resource's owning story appears in this story's own Dependencies list (or is this same story). If not, flag as **[ORDERING]** RISK and propose the binding be created by whichever story actually owns the target resource instead (which must then depend on this story for the principal to exist) — never attempt to grant IAM on a resource this story's Terraform has no way to reference. (M17-S15/S17 precedent, 2026-07-18: S15's registry module originally described granting reader access to "runtime SAs" that don't exist until S17; S17's own table listed `run.invoker`/`pubsub.publisher` bindings on Cloud Run services and Pub/Sub topics that don't exist until S18/S19 — both caught only during story-discovery, twice in the same session.)
 
 - **A new `@ikaro/types` (or other workspace package) subpath export:** when the story's description or file list adds an `exports`/`typesVersions` entry for a subpath (for example shared test fixtures), the Files list must also name the `paths` entry in **every** consuming project's `tsconfig.json` (`apps/backend`, `apps/web`, `packages/validation`, ...): dependency-cruiser ignores `exports`, so an unmapped subpath fails `pnpm dep-cruise` with `not-to-unresolvable` (`docs/CI_TRAPS.md` § `moduleResolution: "Node"` doesn't see package.json `exports` subpaths). Treat a missing `paths` entry as a **RISK** and add it to the story's scope. (TD56-S01 precedent, 2026-10-23: the story planned `exports` and `typesVersions` only; the first PR run failed the dependency-graph gate in three projects.)
-- **Shared closed-enum/union extension impact:** when a story's own description or acceptance criteria call for adding a new member to a shared closed enum, string union, or Zod `z.enum([...])` (e.g. `HotsiteModuleType`, an error-code union, a status/type discriminator) — check whether that same conceptual value set has more than one independent copy across the codebase before assuming a single-file edit is sufficient. Grep the enum's own member names (not just its declared name) across `packages/types/src/`, `apps/backend/src/contexts/**/domain/`, `packages/validation/src/`, and any `apps/web/` exhaustive `Record<Type, ...>` map keyed by it. If more than one copy exists, list every copy found and add an explicit acceptance criterion to update all of them together — and flag whether any consumer (an exhaustive `Record`/`switch` in `apps/web/`, an ESLint exhaustiveness rule) would break on an addition to only one copy. Treat as a **RISK**, not a BLOCKER, unless the check can't be completed. (M20-S01 precedent, 2026-08-24: `'LEAD_FORM'` was added to the shared `HotsiteModuleType` union in `packages/types/src/enums.ts` without checking that `apps/backend/.../hotsite-config.types.ts` and `packages/validation/src/hotsite.ts` each carry an independent copy of the same conceptual type; the shared-package edit broke `apps/web`'s exhaustive `Record<HotsiteModuleType,...>` maps and had to be reverted mid-implementation. TD37 Story 21 is mechanizing this as a CI detector, but a story can be discovered before that detector exists — check by hand until it lands.)
+- **Shared closed-enum/union extension impact:** when a story's own description or acceptance criteria call for adding a new member to a shared closed enum, string union, or Zod `z.enum([...])` (e.g. `HotsiteModuleType`, an error-code union, a status/type discriminator) — check whether that same conceptual value set has more than one independent copy across the codebase before assuming a single-file edit is sufficient. Open the `closed-enum-registry` detector's registry (`packages/architecture-check/src/detectors/closed-enum-registry.ts`): a registered canonical/mirror pair must carry the same members in the same change, and CI fails if one side lags. Then grep the enum's own member names (not just its declared name) across `packages/types/src/`, `apps/backend/src/contexts/**/domain/`, `packages/validation/src/`, and any `apps/web/` exhaustive `Record<Type, ...>` map keyed by it, for a copy the registry does not know. List every copy found, add an explicit acceptance criterion to update all of them together, add the missing pair to the registry in the story's Files list, and flag whether any consumer (an exhaustive `Record`/`switch` in `apps/web/`, an ESLint exhaustiveness rule) would break on an addition to only one copy. Treat as a **RISK**, not a BLOCKER, unless the check can't be completed. (M20-S01 precedent, 2026-08-24: `'LEAD_FORM'` was added to the shared `HotsiteModuleType` union without checking the independent copies in `apps/backend/.../hotsite-config.types.ts` and `packages/validation/src/hotsite.ts`; the shared-package edit broke `apps/web`'s exhaustive `Record<HotsiteModuleType,...>` maps and had to be reverted mid-implementation. The detector now enforces the registered pairs; the hand check finds an unregistered one.)
 - **A closed value set that is also a database CHECK:** grep the member names in `apps/backend/src/**/migrations/`. Adding a member is a new expand-only migration (`DROP` + `ADD … NOT VALID` + `VALIDATE`), never an edit of one that has already run (check `gh run list --workflow deploy-staging.yml`). Put the migration, its `integration-global-setup.ts` and `PERSISTENCE_BYPASS_IGNORES` registrations and the `docs/DATABASE_SCHEMA.md` row in the story's Files list. (M25-S06: `EIN` was added mid-implementation to a type the S03 CHECK had already shipped to staging.)
 - **A field that accepts several formats:** ask whether the user declares the type or the value object infers it, whether two formats share a shape (a US SSN and EIN are both nine digits), and whether each type needs its own label and placeholder. Decide it in discovery, not in review. (M25-S06 settled these over four review rounds.)
 
 Also check: do any dependency stories have status **Pending**? If a required upstream story is not done → **BLOCKER**: "Story `<dep-id>` is a dependency and is not yet marked Done."
 
-If a symbol has `found: false` → **BLOCKER — dependency artifact not found in codebase**. The same applies to a failed or unconfirmed live infra-state check above.
+If a symbol is not found by definition → **BLOCKER — dependency artifact not found in codebase**. The same applies to a failed or unconfirmed live infra-state check above.
 
 ---
 
 ## Step 4 — Discovery checklist
 
-Run every check silently. Tag each finding as **BLOCKER**, **RISK**, or **CONFIRMATION**.
+Run every check silently. Tag each finding as **BLOCKER**, **RISK**, or **CONFIRMATION**. Run the sections that apply to this story's layers (4s/4s2/4k are frontend, 4l is infra, 4n is database, 4r2 is locks, and so on); a section that does not apply is skipped, not padded.
+
+**Evidence rule for every finding below.** A CONFIRMATION cites where it was verified (`path:line` or `docs/<file> § heading`); a RISK or BLOCKER cites what was searched and what was found (or not found). A claim that cannot be verified is not a confirmation: it goes to the draft's **Not verified** list and, when it matters, becomes a question. Never write "exists", "valid" or "matches" from memory.
 
 ### 4a. Doc validity
 - Every "Docs to load" path exists and resolves (`archive/` refs are always blockers — superseded content)
@@ -138,11 +159,15 @@ Run every check silently. Tag each finding as **BLOCKER**, **RISK**, or **CONFIR
 - Every event the story emits is defined in `docs/DOMAIN_EVENTS.md`
 - Each event carries: `eventId`, `tenantId`, `occurredAt`, `correlationId`, `eventName`, `eventVersion`, `data`
 - Domain-specific payload fields (e.g. `isBusiness`, `cancelledBy`) are documented
+- Every consumer the story adds is idempotent under at-least-once delivery (dedup by `eventId`, CLAUDE.md §2 invariant 9): name the dedup mechanism and the redelivery test. A new handler's class name is unique across the whole codebase (the Pub/Sub generator keys by bare class name), its `handle()` calls exactly one use case and passes `event.correlationId`, and its `subscribe()` carries a literal `{ skipWhenSuspended }`
+- A change to an existing event's payload bumps `eventVersion` and keeps the old shape readable by consumers still on it
 
 ### 4e. Multi-tenancy invariants
 - Every query implied by the story filters by `tenant_id`
 - Cross-aggregate references use composite FKs `(tenant_id, id)`
 - No implied `UNIQUE(google_oauth_id)` alone for customers
+- Identity and observability invariants the story touches: the actor comes from `RequestContext` (`X-Actor-ID`/`X-Actor-Type`/`X-Actor-Role`, a guest carries none; invariants 10–11), and new logs, metrics and spans carry `tenant_id` (`tenant.id`, `user.id`, `correlation.id`; invariant 8) with no PII (name, phone, e-mail, documents) in a log line, span attribute, metric label or error message (LGPD)
+- A new stored object path is prefixed `tenants/<tenant_id>/...` (invariant 7)
 
 ### 4f. Test coverage readability
 - At least one tenant-isolation acceptance criterion (Tenant A data + Tenant B caller → 404/403)
@@ -168,6 +193,9 @@ Run every check silently. Tag each finding as **BLOCKER**, **RISK**, or **CONFIR
 ### 4h. API contract
 - BFF endpoint: method, path, auth requirement (role/JWT), and response body fields are all specified
 - Shared endpoints (same path, different role) explicitly state how routing/branching works
+- Every new backend route declares its tenant-access policy (what a suspended tenant or a missing Billing feature gets: `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement; `architecture-check` fails an undeclared route). The story names it; a BFF check for the same thing is a duplicate decision (CLAUDE.md §7, "a layer never re-implements a decision")
+- The role matrix is explicit: which of CUSTOMER, STAFF, MANAGER and guest may call it, and the status each other role gets, named as the UC and the resource's section of `docs/API_CONTRACTS.md` state it (not assumed)
+- A list endpoint states its pagination and ordering and a maximum page size; a request body field is validated at the boundary (Zod), in both the BFF and the backend schema if both exist
 - Every response or request field that holds an object-storage path states who resolves it to a URL (the backend, via the storage port — `docs/API_CONTRACTS.md` Base Standards § 5) and which side strips it back to a path on write; a spec silent on this is a **RISK** (TD56-S07: a service's image paths were returned raw and each web caller composed its own URL, wrong on every deployed environment)
 
 ### 4i. Configuration / settings
@@ -209,6 +237,7 @@ Run every check silently. Tag each finding as **BLOCKER**, **RISK**, or **CONFIR
 ### 4m. i18n keys
 - Does the story description or acceptance criteria mention UI copy, labels, or error messages? → Check if the story lists the exact `packages/i18n/locales/en/web.json` + `pt-BR/web.json` keys to be added
 - If UI copy is implied but no i18n keys are specified → **RISK**: "Story implies new UI copy but doesn't name i18n keys — both locale files must be updated in the same commit"
+- A new error code in `@ikaro/types` needs an entry in **both** `packages/i18n/locales/pt-BR/errors.json` and `en/errors.json` (the exhaustiveness test fails CI otherwise) and a row in `docs/ERROR_CATALOG.md`; a story that adds one and names neither is a **RISK**
 
 ### 4n. Migration / entity registration
 - Does the story add a new TypeORM entity or database migration? → **RISK**: "`integration-global-setup.ts` must be updated in the same commit — missing registration causes silent test failures"
@@ -236,6 +265,7 @@ Discovery is the cheapest place to get the design right: a design that is wrong 
 6. **Default off, explicit on.** A new cross-cutting behaviour (a cache, a gate, a retry) is opt-in at the call site, not implicit for every caller.
 7. **Maintainability: the change-cost test.** Name the **two most likely next changes** (a new feature key, a new provider, a new cache backend, a new role) and, for each, how many files change and which ones. A design where a likely change touches the framework, the cache and several callers is not finished.
 8. **Load: only for a hot path.** If the story touches a hot path (a guard or interceptor, the request pipeline, a cron's per-tenant loop, an event handler, a list endpoint), give **numbers, not adjectives**: the calls, network hops and DB queries it adds **per request**; anything **unbounded** (a map, cache or list) and its cap; whether state is **per instance or shared** and what that does to staleness; the **timeout and the failure behaviour** when the dependency is down (fail open or closed, and why); any **per-item loop that calls out** (an N+1 or fan-out). **A selection a job bounds with a limit** (a cron's `LIMIT n` over the rows it works on): say what happens to the rows the job skips. If a skipped row stays selected (a held identity, a deactivated tenant, a missing price keep a subscription due), a head-only limit returns the same rows every run and starves everything behind them, so the design pages by keyset until the selection is exhausted, or skipping changes state so the row leaves the selection; a flat cap needs that answer written down (M26-S05: a 500-per-run cap was approved at discovery and replaced by paging after review). A story off every hot path writes `n/a — not a hot path` and nothing more; do not pad it.
+9. **Nearest sibling: read it, do not describe it from memory.** For each new use case, controller, BFF module, event handler, repository adapter, Nest module or web component, open the closest existing sibling of the same kind in the same context (`ls` the folder; for a precedent the story names, see 4q) and record, in the draft, what the new one must copy: how the module wires its providers (a `useClass` token for every adapter, never `useExisting`; `exports:` for anything another module injects, and for a `@Global()` module every token), the use-case input and result type names (`{ClassName}Input` / `{ClassName}Result`), where the file sits, how errors are mapped (a typed domain error plus its `mapXxxError` branch), and where the matching test builder and harness registration live. A story whose design departs from its sibling's shape on any of these is a `[PATTERN]` question for Step 6 with the sibling's shape as the recommendation.
 
 ### 4p. Stale-reference sweep anticipation (Definition of Done)
 **A story that restores or reverts code to an older shape** names each file it restores and runs `git log <sha>..main -- <file>` for it, so a fix made since is not lost (`docs/ENGINEERING_RULES_SHARED.md` § Re-check a same-file documented invariant). **A claim about history in a story** ("predates", "introduced by", "already existed") is verified with `git log -S` or `git blame` before it is written; M25-S33's text said a cache predated the access gate, and git showed S16 added both.
@@ -246,7 +276,7 @@ If this story replaces or removes an existing flow/mechanism (an auth pattern, a
 
 ### 4q. Pattern & test-strategy lock-in
 - **Architectural pattern:** does the story's design name the concrete pattern it uses (strategy, factory, builder, decorator, ports and adapters, plain composition, etc.) **and the force it resolves** (the problem that pattern removes here) — or explicitly state that no named pattern applies? "No pattern" is a valid answer; a pattern with no force behind it is speculative abstraction (`docs/CODE_STANDARDS.md` § Comments and abstraction discipline). Cross-check the answer with §4o2. A story that's silent on this pushes an undocumented judgment call into implementation time; surface it as a question in Step 6 instead.
-- **Test/e2e coverage plan:** does the story name concrete test scenarios — the specific unit cases, integration flows, and (for frontend stories) e2e/Playwright scenarios — rather than a vague "at least one integration test"? A vague coverage statement here becomes an implementation-time judgment call instead of a discovery-time decision. For every **new** E2E scenario the plan also names the existing E2E test of the same route or flow (grep `apps/web/e2e`) and says why the new one is not a `test.step` of it; an E2E test is the most expensive layer, and each assertion goes to the lowest layer that can prove it (`docs/TESTING_STRATEGY.md` § Layer 5, "Before adding an E2E test").
+- **Test/e2e coverage plan:** build the scenario table with 4v, then check: does the story name concrete test scenarios — the specific unit cases, integration flows, and (for frontend stories) e2e/Playwright scenarios — rather than a vague "at least one integration test"? A vague coverage statement here becomes an implementation-time judgment call instead of a discovery-time decision. For every **new** E2E scenario the plan also names the existing E2E test of the same route or flow (grep `apps/web/e2e`) and says why the new one is not a `test.step` of it; an E2E test is the most expensive layer, and each assertion goes to the lowest layer that can prove it (`docs/TESTING_STRATEGY.md` § Layer 5, "Before adding an E2E test").
 - **A named precedent is read, not just cited.** When the story's Pattern line or description names an existing class as its precedent (`CachingTenantRepository`, an adapter, a handler), open that class and compare *which layer it sits in* (a decorator on the repository, an adapter behind a port, a use case), *who triggers its side effects* (cache eviction inside `save()` versus a call made by each use case) and *what it stores*. If the story's design differs on any of these, raise it in Step 6 as a `[PATTERN]` question with the precedent's shape as the recommended option, instead of locking the story's wording. (M25-S13: the story cited `CachingTenantRepository` but described an answer cache plus an invalidator port; the repository-level decorator was chosen only after a PR-review question, which cost a redesign and a review round.)
 - **Negative-guarantee criteria:** for every AC phrased as "exempt", "not blocked", "not trimmed" or "rejected on save", does the plan name a test that pins it? Such a line holds by construction and nothing else will catch a regression (`docs/STORY_SCHEMA.md`).
 - **Business-rule ambiguity:** does anything in the story's description leave a business rule underspecified (a threshold, an edge case, a precedence between two rules)? Surface each as a question in Step 6 rather than letting the implementation step infer one.
@@ -283,9 +313,48 @@ For every interactive control the story's UI needs (a calendar, a date or time p
 - **For a date or boundary that crosses a context boundary** (a Billing date that Booking compares, a Platform setting a Billing rule depends on): name the **timezone owner** and read its documented decision before designing (`grep -rn "immutable\|snapshot\|never reads" docs/DOMAIN_MODEL.md docs/discovery/`); carry an **instant** unless both sides read the same zone from the same source. A date derived in one context's zone and converted in another's is a silent drift (M26-S18b: the cap date was derived in the subscription's immutable timezone and compared at the tenant's current midnight; found only by a bot; the documented "timezone is set once" invariant was not enforced in Platform either, and TD61 first proposed reversing decision 47 before anyone read it).
 - **For a runbook or operator SQL that changes a stored value** (a timezone, a currency, an id), list every column and row derived from that value by reading the owning code, not the story's own claim: an instant computed in the old value (`trial_ends_at` is the old zone's local midnight, and the trial's item rows start at it), a date that stays, a copy in another table (`booking.availability_alerts.timezone`). Plan one transaction that moves all of them, with a `STOP:` guard for every case it does not support, and plan to run it against the real schema (a provisioned tenant in the local E2E stack) before the PR, including each guard's refusal. A TD's "nothing else has to change" is a claim to verify (TD61-S1: the TD said nothing had to be re-anchored; changing only the two zone values left the trial end on the previous local day).
 
+### 4u. Related files and blast radius (do not trust the story's own file list)
+
+The story's "Files to create/modify" is a claim, not a fact. Derive the real set yourself and put the result in the draft as a **Related files** list (each entry: `path` · create | modify | verify-only · why · evidence), then compare it with the story's list:
+
+1. **Callers and importers.** For every existing symbol the story modifies (a method signature, a port, a schema, an event payload, a component prop), `grep -rn` its importers and callers across `apps/` and `packages/`. Each caller is either updated, unaffected (say why) or a **RISK**.
+2. **Existing tests of the touched files.** `ls` the sibling `.spec.ts` / `.integration.spec.ts` / `.spec.tsx` and the E2E specs that walk the route (`grep -rn <route-or-testid> apps/web/e2e`). A modified file with a spec the story does not touch is either still correct (verify-only) or stale.
+3. **Docs that describe the behaviour.** `grep` the symbol, route, field and error-code names in `docs/*.md` (above all `docs/API_CONTRACTS.md`, `docs/DOMAIN_MODEL.md`, `docs/DOMAIN_EVENTS.md`, `docs/DATABASE_SCHEMA.md`), `journeys/**` and the done milestones' `_IMPLEMENTATION_DETAILS_IA.md`. A doc that will go stale is in the story's scope (see 4p).
+4. **The nearest shipped analog.** Find the most similar already-merged story (`git log --oneline -- <the sibling's folder>`, or the plan file's Done stories of the same shape), open its commit or PR file list, and diff it against the story's list. What it touched and this story omits is the usual set of forgotten items: i18n keys in both locales, test builders and `integration-global-setup.ts`, harness registration, `architecture-policy.json`, the `.env.example`, `docs/DATABASE_SCHEMA.md`, an error-code entry, an audit-log line, the dashboard route registries (4j).
+5. **Generated or registered artifacts.** A new domain event regenerates `pubsub-catalog.json`; a new migration needs the next global timestamp (4n); a new route needs its tenant-access policy (4h); a new `@ikaro/types` export may need a `paths` entry (Step 3).
+
+An entry the story needs and its list omits is a **RISK** with the corrected list as the proposed fix; a listed file that is already correct is marked verify-only, never silently dropped. Do not invent a file: every entry carries the evidence that it exists or that its folder has a sibling of that kind.
+
+### 4v. Test scenario matrix (derive the scenarios; do not just check that some are named)
+
+Build one table in the draft, one row per scenario, from the acceptance criteria and the UC's main and alternative flows (the UC's own section in `docs/USE_CASES.md`):
+
+`AC / UC flow | scenario (a test name a developer can type) | layer | spec file | what breaks if the production line is removed`
+
+Walk this list for every AC and keep only the categories that apply, with the reason for each; a category left out needs one line saying why it does not apply:
+
+- the happy path and **each alternative flow** of the UC; **each failure mode with its named HTTP status** (4b)
+- **each role** that may call it (CUSTOMER, STAFF, MANAGER) and the **forbidden** ones, **guest** included, plus the not-found case
+- **tenant isolation**: tenant A's data, tenant B's caller → 404/403, on every new query and endpoint
+- **event redelivery**: the same event twice → one effect (idempotent consumer); an event that arrives out of order or for a deleted row
+- **concurrency**: two simultaneous callers on the same row or aggregate (the race-condition primitive from `docs/ENGINEERING_RULES_BACKEND.md`, and 4r2 for a lock)
+- **boundaries**: empty, one, many and past-the-cap lists; zero, null and missing optional fields; a value at, just under and just over a threshold; a date at the tenant-timezone midnight and across a month or DST edge, in the tenant's zone (never the runner's)
+- **data already in the table**: a migration over existing rows, a re-run, a row written by the old code
+- **frontend**: loading, empty, fetch-error, validation-error and success states each (4k), keyboard and accessibility (an axe check where the repo already uses one), **both locales** rendering, and a route reached only through its real entry point (4k)
+- **negative guarantees** ("exempt", "not blocked", "rejected on save"): a named test that pins each (4q)
+- **observability**: a criterion that promises a log line, metric, span or notification names the test that asserts it (4f)
+
+Assign each row to the **lowest layer that can prove it** (domain unit → use case with `InMemory` ports → controller/BFF → integration with the real database → E2E), and for every new E2E row name the existing E2E of the same route and say why the new one is not a `test.step` of it (4q). A row with no layer, no spec file or no failing-if-removed answer is incomplete. The table is the story's **test plan**: Step 7 turns it into the named `Acceptance criteria — technical` bullets.
+
+### 4w. Project-invariants walk (the rules CI or review would otherwise find later)
+
+Walk `CLAUDE.md` §2 (multi-tenancy invariants 1–11), §5 (state machine) and §8 (anti-patterns) once against the story and list **only the items the story actually touches**, each with the one-line reason it applies and where the story handles it (or that it does not: a **RISK**). Close with one line naming the groups that do not apply, so a silent skip is distinguishable from a considered one. Items the earlier sections already raised are referenced, not repeated. Typical triggers: a new query or table (1, 2, 4), a new event or consumer (3, 9, 4d), an actor-scoped read (5, 6, 11), a new route (4h), a new error code (4m), a new `DomainEvent` (its `<Context>AuditLogHandler` line, 4l), a Billing-dependent surface (`docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement), a new `tenants.settings` key (4i), a feature flag (4l) and what the code does when it is off, a user-supplied `LIKE` term (`escapeLikePattern`), a hardcoded locale string.
+
 ---
 
-## Step 5 — Print findings
+## Step 5 — Build the draft
+
+Compile everything Steps 0–4 found into one **draft**, written to a file in the session scratchpad (`<scratchpad>/story-discovery/<story-id>/draft.md`; `mktemp -d` when no scratchpad is named). **Do not print it to the user yet**: Step 5b sends it to the independent reviewer first, and Step 5d prints the version that survives. The draft has these parts, in this order:
 
 Start with a **Story scope summary** — a quick mental model for the agent before listing findings:
 
@@ -333,24 +402,79 @@ Then list findings:
 7. [PATTERN] Story proposes a new Port+Adapter for booking→loyalty reads; `infrastructure/cross-context/` already has one — extend it instead
 8. [STALE-SWEEP] Story replaces the legacy invite-link format but doesn't mention checking `docs/*.md`/`.claude/commands/**` for references to the old one
 
-### Confirmations (assumed settled — flag if any are wrong)
-1. APPROVED → CANCELLED transition is valid per state machine ✓
-2. `cancellation_window_hours` key exists in docs/TENANTS_SETTINGS_SCHEMA.md ✓
-3. PATCH /v1/bookings/:id/cancel endpoint created in M09-S01 — this story reuses it ✓
-4. "Tentar novamente" retry-button copy matches `01e-submit-error.html` exactly ✓
+### Confirmations (assumed settled — each cites its evidence)
+1. APPROVED → CANCELLED transition is valid per state machine ✓ (CLAUDE.md §5)
+2. `cancellation_window_hours` key exists ✓ (docs/TENANTS_SETTINGS_SCHEMA.md § Booking settings)
+3. PATCH /v1/bookings/:id/cancel endpoint created in M09-S01 — this story reuses it ✓ (apps/backend/src/contexts/booking/infrastructure/booking.controller.ts:88)
+4. "Tentar novamente" retry-button copy matches `01e-submit-error.html` exactly ✓ (journeys/customer/prototypes/…/01e-submit-error.html:42)
 ```
 
-If zero blockers and zero risks, emit:
+Then the parts the later steps depend on:
+
 ```
-✅ No issues found. Story is implementation-ready.
+### Related files (4u)
+| Path | create / modify / verify-only | Why | Evidence |
+
+### Test plan (4v)
+| AC / UC flow | Scenario | Layer | Spec file | Fails if the production line is removed because |
+
+### Planned questions (only what a human must decide)
+1. [DESIGN|PATTERN|BUSINESS|RISK] <question> — options: A <…> / B <…> — recommended: <A|B> because <evidence> — source searched: <where>
+
+### Not verified
+- <what could not be checked, and why>
+
+### Proposed contract (Step 7 writes this into the story)
+Pattern + force · decisions made so far · locked file list · named test plan · out of scope
 ```
-and skip Steps 6–7, go directly to Step 8.
+
+A "Planned question" is only a question if the repo cannot answer it: a document, the code, a precedent or a decision already in the story settles most of them, and those go under Confirmations with their evidence, not to the user. A question names what was searched.
+
+If the draft has zero blockers, risks and planned questions, it still goes to Step 5b: the reviewer may find a missing file or scenario, and Step 7 still persists the contract.
 
 ---
 
-## Step 6 — Questions to the user (one shot)
+## Step 5b — Independent review (before the user sees anything)
 
-Collect every question that requires human input (i.e., the answer isn't derivable from the existing docs) and post them all at once in a single numbered list. Group by theme. Distinguish blockers (must resolve before starting) from risks (can proceed with a stated default).
+Dispatch the independent review of the draft: `/story-discovery-review`, run through `/external-review` (`.claude/commands/external-review.md` decides who reviews and defines the call, every outcome and the fallback; this step does not restate any of that).
+
+```bash
+bash scripts/external-review.sh dispatch --kind story-discovery-review --id <story-id> \
+     --draft <scratchpad>/story-discovery/<story-id>/draft.md \
+     --out <scratchpad>/story-discovery/<story-id>/review-r1.md --wait --round 1
+```
+
+It takes minutes: run it in the background and carry on with nothing else that depends on it (a notification arrives when it ends; never end the turn waiting without a background task armed). Then:
+
+- **Exit 0 and the report ends with a `VERDICT:` line** → rework (Step 5c). With `--wait` the script prints two status lines (`STARTED` when the launch is verified, then the final outcome): read the **last** one; the exit code is the final status.
+- **A report with no `VERDICT:` line** is incomplete (the reviewer could not do the job): treat like a failed review.
+- **Any other outcome** (limit, update, sign-in, binary missing, failure, timeout) → follow `/external-review` (it defines the fallback and when the user must be told). Whatever report that produces goes through Step 5c like any other, and the contract records who reviewed and, for a fallback, why. If no review could be obtained at all, stop and tell the user: do not present an unreviewed draft as reviewed.
+- The user may waive the review ("skip the review"). Record `independent review: skipped at the user's request`. Never skip it on your own, for a small story included.
+
+## Step 5c — Rework from the review
+
+A review is evidence to check, not an order. For **each** finding and each `DROP`/`ADD` question suggestion:
+
+1. **Re-verify it yourself** against the code or doc it cites. Do not accept or reject a finding you have not opened.
+2. **Accept** it: change the draft (the file list, the scenario table, the design, the question list) and note `reviewer-accepted` next to the change. **Reject** it only with evidence (a doc, a `file:line`, a precedent), written in one line. Never drop a finding silently.
+3. A **DROP** moves the question to Confirmations with the evidence that answers it; an **ADD** becomes a planned question.
+4. A design or business point on which author and reviewer still disagree **after both checked the evidence** is not settled by either: it goes to the user as `Reviewer disagrees`, both positions and the evidence for each, your recommendation first. The user has the last word on design and business; the review never overrides them and never silently loses.
+
+Run a second review round (`--round 2`, same call, only the changed parts named in the prompt through `--extra-file`) **only** when round 1 returned `CHANGES_REQUESTED` and the rework changed a design, the pattern, the file list or the test plan in a way the reviewer has not seen. Two rounds is the ceiling **before the user sees anything**: what is still contested after round 2 goes to the user as `Reviewer disagrees`, as above. Do not loop to force an `APPROVE`. The one further review that Step 6 allows, after the user's answers changed a design or test decision, is separate from this ceiling, covers only what those answers changed, runs once, and is not repeated: the user's decision is final, so anything the reviewer still disputes there is recorded in the contract as `reviewer disagrees, user decided`.
+
+## Step 5d — What the user sees
+
+Print, in this order: the Scope summary; the Design review; **Blockers**, **Risks**; a compact **Settled by evidence** list (one line each: the question, the answer, where it came from, `author` or `reviewer-accepted`) so the user can audit what was decided without them; **Reviewer disagrees** (if any); and **Not verified**. The Related files and Test plan tables are printed in full. Then Step 6 asks only the planned questions that remain.
+
+If a fallback reviewer was used, or the review was skipped or could not run, say so on the first line of this output.
+
+---
+
+## Step 6 — Questions to the user
+
+Only what survived Steps 5b–5c: a business rule, a trade-off between candidates that both survived review, a scope choice, or a point where the reviewer disagrees. Anything the repo or the review settled is already under "Settled by evidence" and is not asked again. Collect the questions and post them all at once in a single numbered list, grouped by theme, blockers (must resolve before starting) apart from risks (can proceed with a stated default). Each question names the options, the **recommended** one first with its evidence, and what was searched.
+
+For a closed choice among two to four options (`[DESIGN]`, `[PATTERN]`, a threshold), prefer the `AskUserQuestion` tool, recommendation first and marked `(Recommended)`; use a plain numbered list for open questions.
 
 ```
 ## Questions before we start
@@ -358,22 +482,51 @@ Collect every question that requires human input (i.e., the answer isn't derivab
 Please answer all at once — I'll wait for one reply before proposing any doc changes.
 
 **Event payload**
-1. [BLOCKER] `BookingRescheduled` isn't in `docs/DOMAIN_EVENTS.md`. Should `data` carry `previousScheduledAt` + `newScheduledAt` + `rescheduledBy`? Or a different shape?
+1. [BLOCKER] `BookingRescheduled` isn't in `docs/DOMAIN_EVENTS.md`. Should `data` carry `previousScheduledAt` + `newScheduledAt` + `rescheduledBy`? Or a different shape? (Searched: docs/DOMAIN_EVENTS.md, the booking aggregate, the sibling `BookingCancelled` payload.)
 
 **BFF routing**
 2. [RISK] The story says one `PATCH /v1/bookings/:id/reschedule` endpoint but doesn't say how the BFF picks the backend use case. JWT role only, or also a body flag? (Default assumption: JWT role — confirm or override.)
 
 **Defaults**
 3. [CONFIRMATION] I'm reading "cancellation_window_hours absent → fall back to 48h" as the intent. Correct, or should a missing setting be a hard error?
+
+**Reviewer disagrees**
+4. [DESIGN] The reviewer prefers extending `CustomerLoyaltyReader` (apps/backend/.../cross-context/customer-loyalty.reader.ts:12) over a new port; I prefer a new port because <evidence>. Which one?
 ```
 
-Wait for the user's single reply before continuing.
+Wait for the user's reply. An answer often opens a follow-up: ask it **once**, in one more round, and only for a question that changes the design, the test plan or the file list. What is still unanswered after that round becomes a **BLOCKER** in the verdict (Step 8), never a silent default.
+
+**If the answers changed a design, the pattern, the file list or the test plan**, send those changes back for a short delta review (`--round` next, `--extra-file` naming what changed) before Step 7 writes them down, the same way as Step 5b/5c. If they only confirmed the recommendations, no further review is needed.
 
 ---
 
-## Step 7 — Propose doc updates
+## Step 7 — Persist the contract and propose doc updates
 
 > **DOCS ONLY.** This step updates `.md` files only — plan files and docs in `docs/`. Never touch `.ts`, `.js`, migration files, or any source/test/config file.
+
+Step 7 has two parts, and both are written to `main` in one commit. Part A is **not optional and not conditional on a gap**: it runs for every story, including one with no blockers and no questions. The one exception: if a BLOCKER or a planned question is **still open after Step 6**, do not persist a contract that has holes in it: write only the 7b doc fixes the user approved, then go to Step 8 and answer NOT READY.
+
+### 7a. Write the contract into the story
+
+Everything the rest of the chain reads (see the top of this file) is persisted into the story's own block in its plan file (`plan/M0X-*.md` or `td/TDNN-*.md`), not left in the chat:
+
+1. **Rewrite the `Acceptance criteria — technical` list in place** (`docs/STORY_SCHEMA.md` § Acceptance criteria — technical) with the named scenarios of the Step 4v test plan, one bullet per scenario under Unit / Integration / Tenant isolation / E2E, each naming its spec file. Replace the vague bullets; do not add a second list. This is the list `/implement-story` proves one by one and `/mark-done` traces to real tests.
+2. **Replace `Files to create/modify`** with the locked list from Step 4u (create / modify / verify-only), including every file the story had omitted.
+3. **Add one `**Resolved during story-discovery (<YYYY-MM-DD>):**` block** directly under the acceptance criteria (the heading `/pr-review` and `/mark-done` look for; real examples: `plan/M22-MULTIVERTICAL-SERVICE-AVAILABILITY.md`):
+
+```
+**Resolved during story-discovery (2026-12-01):**
+- **Pattern:** <named pattern, or "none: plain composition"> — force: <the problem it removes here>
+- **Decisions:** 1. <question> → <answer> (decided by: user | evidence <source> | reviewer-accepted); 2. …
+- **Design review:** <one line per new component: port → adapter shipped · second adapter would be · provided by · likely next changes>
+- **Out of scope / Non-goals:** <what a reviewer must not expect in this PR, and why>
+- **Independent review:** <the reviewer `/external-review` reported, and the reason when it was a fallback | skipped at the user's request | not performed: reason> · <N round(s)> · <final VERDICT> · disagreements and how each was settled
+- **Not verified:** <what discovery could not check, so the implementer checks it first>
+```
+
+Keep every entry specific enough that someone who never saw this chat can implement and review from it. Do not paste the whole draft: the story carries decisions and plans, not the discovery narrative.
+
+### 7b. Propose doc updates
 
 For every blocker or risk that a doc gap caused (missing event payload field, ambiguous criterion, wrong reference, missing consumer), propose a concrete doc fix. Show the exact content to add/change.
 
@@ -386,14 +539,11 @@ If resolving the gap would also require a **code change** (e.g. enriching an eve
 These changes are outside the scope of story-discovery. Implement them on the feature branch before writing story code, or address them in a separate preparatory commit on main.
 ```
 
-For EACH doc change, apply §0 permission protocol:
-1. Summarise what you intend to write.
-2. Ask: "May I now update `<path>`?"
-3. Write only after an explicit yes.
+### 7c. Ask once, write, check, commit, push
 
-If the user says no to a change, note it and proceed with the current docs.
+Apply the §0 doc gate with **one** ask, not one per file: list every path from 7a and 7b with a one-line summary of each change, and ask "May I now update these files, then commit and push them to `main` together?" (the user may answer per file; honour it). Write only after an explicit yes. If the user says no to a change, note it and proceed with the current docs; declining 7a leaves the story without its contract, so say plainly that Step 8 cannot return READY without it.
 
-**Once all approved Step-7 edits are written, run `pnpm architecture-check` (judge it by its exit status and read the `file:line [detector]` lines), then commit and push them to `main` together** — the push hook runs it on a docs-only push, and a `§ heading` pointer in the new plan or doc text that matches no real heading (`doc-link-integrity`) rejects the push: cite the heading's full text, or none (M25-S20: "§ Tenant access enforcement item 1" failed the first push). List the files, ask before the commit and again before the push (§0's gates apply as normal), same as any other commit. Do this before Step 9's worktree decision. This is the default specifically to prevent the orphaned-edit trap described in the Worktree note below: `EnterWorktree`'s default `fresh` base ref branches from `origin/main`, so committed-and-pushed Step-7 edits are already present in a freshly created worktree, with nothing to reapply. If the user declines the commit or the push, the edit stays uncommitted in the main checkout — follow the Worktree note's fallback guidance instead.
+**Once the approved edits are written, run `pnpm architecture-check` (judge it by its exit status and read the `file:line [detector]` lines), then commit and push them to `main` together** — the push hook runs it on a docs-only push, and a `§ heading` pointer in the new plan or doc text that matches no real heading (`doc-link-integrity`) rejects the push: cite the heading's full text, or none (M25-S20: "§ Tenant access enforcement item 1" failed the first push). Stage the specific files, never `git add -A`. **Run the push detached, per CLAUDE.md §0** (`nohup git push </dev/null >/tmp/push.log 2>&1 &`, wait on its PID; never `--no-verify`; never `pkill -f`): a foreground push held open by a tool call has been SIGKILLed mid-hook, and an exit status alone is not proof, so confirm with `git log origin/main -1` that the remote head moved. If the push is rejected because `main` moved, `git pull --rebase origin main` is for this unpushed docs-only commit only, then push again. Do this before Step 9's worktree decision. This is the default specifically to prevent the orphaned-edit trap described in the Worktree note below: `EnterWorktree`'s default `fresh` base ref branches from `origin/main`, so committed-and-pushed Step-7 edits are already present in a freshly created worktree, with nothing to reapply. If the user declines the commit or the push, the edit stays uncommitted in the main checkout — follow the Worktree note's fallback guidance instead.
 
 **Worktree note:** Step-7 edits are committed and pushed to `main` immediately (above) specifically so the trap below doesn't happen. But if a push was declined, or a doc edit lands in the main checkout some other way (see the M18-S02 case below), it's real: `EnterWorktree`'s new worktree branches fresh from `origin/main`, and does **not** carry forward uncommitted — or committed-but-unpushed — changes sitting in the main checkout. An edit left in that state is silently orphaned unless reapplied inside the worktree (confirmed in M17-S32, 2026-07-19 — before this commit-and-push default existed — `docs/BFF_ARCHITECTURE.md` had to be rewritten a second time after `EnterWorktree`). If the edit is committed but unpushed in the main checkout, don't retype the content — cherry-pick that exact commit into the worktree (`git log` to find the SHA, `git cherry-pick <sha>`), then remove the stray commit from the main checkout (`git reset --hard origin/main` — destructive, confirm with the user first per the git safety protocol) so a later routine push from there can never publish a duplicate or divergent version. If the edit is uncommitted, redo it inside the worktree and discard the orphaned uncommitted copy per the note below instead — or defer either case to Step 9 entirely and make the edit from inside the worktree in the first place. **This isn't limited to Step 7** — the same trap applies to any plan-file doc edit made in the main checkout at any point before `EnterWorktree` is called and pushed, including drafting the story itself (M18-S02, 2026-07-28: the *entire* initial story draft was written to the main checkout before story-discovery even started; it landed on `origin/main` only because the user separately committed and pushed it directly — the PR branch itself still forked before that push and missed a later refinement, caught only when a cross-tool PR review flagged what looked like a code/spec mismatch).
 
@@ -407,7 +557,15 @@ If the user says no to a change, note it and proceed with the current docs.
 
 ## Step 8 — Readiness verdict
 
-After all questions are answered and doc updates are applied (or declined), emit a final verdict:
+After all questions are answered and Step 7 is done (or declined), emit a final verdict. **READY requires all of these**, each checked now, not assumed:
+
+1. **The contract is on `main`:** the story's block in the plan file carries the rewritten `Acceptance criteria — technical` (named scenarios with spec files), the locked `Files to create/modify` and the `Resolved during story-discovery` block, and `git log origin/main -1 -- <plan file>` shows the commit (Step 7c). Without it `/implement-story`, `/pre-pr`, `/pr-review` and `/mark-done` have nothing to check against: NOT READY.
+2. **The independent review is on record:** performed (by the reviewer `/external-review` reported, fallback named) with its final `VERDICT`, or skipped at the user's request, or not performed with the reason. A review that returned `CHANGES_REQUESTED` with an accepted Critical or Important finding that the draft does not reflect: NOT READY.
+3. **No planned question is still open,** and no `Reviewer disagrees` point is unanswered.
+4. **The Design review block (§4o2) is printed** and every `[DESIGN]` question was answered or explicitly declined by the user; a story that adds a component and has no such block is not ready.
+5. **No BLOCKER remains,** and nothing is silently defaulted: an unanswered question is a blocker, never a default.
+
+Verdict:
 
 ```
 ## Readiness verdict
@@ -419,6 +577,10 @@ What was clarified:
 - BFF routing: JWT role determines use case (STAFF|MANAGER → admin; CUSTOMER → customer)
 - Missing cancellation_window_hours → default 48h
 - Tenant-isolation criterion added to plan file
+
+Contract: written to `plan/M09-….md` (commit <sha>, on origin/main) — N named test scenarios, M files locked
+Independent review: Codex, 2 rounds, final VERDICT: APPROVE (1 finding accepted, 1 rejected with evidence)
+Not verified: <list, or "none">
 ```
 
 or:
@@ -435,8 +597,6 @@ Do not start implementation until all blockers are cleared.
 ```
 
 If NOT READY, stop here. Do not proceed to Step 9.
-
-A ✅ READY verdict requires the **Design review** block (§4o2) to be printed and every `[DESIGN]` question to be answered or explicitly declined by the user; a story that adds a component and has no such block is not ready.
 
 A ✅ READY verdict is the single authorization for the rest of the implementation workflow (CLAUDE.md §9) — commit, push, `/pre-pr`, PR, CI-fix, and bot-fix all proceed autonomously from here with no further per-step asks; only the final merge review and any stuck condition come back to the user.
 
@@ -464,7 +624,7 @@ Wait for reply, then:
 **If worktree:**
 - Use the `EnterWorktree` tool with branch name `feat/<story-id-lowercase>-<short-description>` (e.g. `feat/m09-s04-booking-reschedule`).
 - With the project's `WorktreeCreate` hook active, the branch is named exactly as the name you passed, with the env files, history and dependencies already in place (`.claude/worktree-create.sh`), so no rename is needed. Without the hook, `EnterWorktree` names the branch `worktree-<name>` (a `/` in the name becomes `+`), not the name you passed. Rename it right away with `git branch -m feat/<story-id-lowercase>-<short-description>` so the pushed branch and the PR carry the intended name.
-- After `EnterWorktree` completes, confirm the worktree path and branch to the user.
+- After `EnterWorktree` completes, confirm the worktree path and branch to the user, and confirm the contract is in it: `grep -c "Resolved during story-discovery" <plan file>` inside the worktree must find this story's block (it was pushed in Step 7c, so a fresh worktree has it). If it is missing, the worktree forked before the push: `git fetch origin && git merge origin/main` (after `git fetch --unshallow origin` if the clone is shallow) before any code.
 - Cleanup is automatic, not a reminder to the user: CLAUDE.md §9 Step 11 (mark-done) removes the worktree immediately afterward, no permission needed —
   ```bash
   git worktree remove .claude/worktrees/<name> --force
