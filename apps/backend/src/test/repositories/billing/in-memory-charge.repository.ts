@@ -125,6 +125,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
   async findLatestPaidPeriodEnd(
     tenantId: string,
     subscriptionId: string,
+    periodStartOnOrAfter: CalendarDate | null,
   ): Promise<CalendarDate | null> {
     const ends = this.saved
       .filter(
@@ -133,7 +134,9 @@ export class InMemoryChargeRepository implements IChargeRepository {
           c.subscriptionId === subscriptionId &&
           c.kind === 'PERIOD' &&
           c.status === 'PAID' &&
-          c.periodEnd !== null,
+          c.periodEnd !== null &&
+          (periodStartOnOrAfter === null ||
+            (c.periodStart !== null && c.periodStart.value >= periodStartOnOrAfter.value)),
       )
       .map((c) => c.periodEnd!.value)
       .sort((a, b) => a.localeCompare(b));

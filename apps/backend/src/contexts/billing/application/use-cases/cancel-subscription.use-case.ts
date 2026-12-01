@@ -94,16 +94,19 @@ export class CancelSubscriptionUseCase {
       : outcome.result;
   }
 
-  // The cancel is committed, so a failed read is no reason to fail the request: the decided answer
-  // stands. A payment can also have undone the cancel itself (an unpaid trial's first invoice paid
-  // at the provider reactivates the subscription the cancel had just suspended): the paid period is
-  // known now, so the manager's cancel is asked once more against the committed state.
+  // A payment can have undone the cancel itself (an unpaid trial's first invoice paid at the
+  // provider reactivates the subscription the cancel had just suspended), so after one the decided
+  // answer may no longer be true. The paid period is known now: the manager's cancel is asked once
+  // more against the committed state. A failed read is deliberately not swallowed: with the state
+  // unknown, a success could report a cancellation that no longer exists, so the request fails and
+  // the retry meets the real state (cancelling or suspended: a 409 that says so; reactivated: it
+  // cancels again).
   private async committedAnswer(
     input: CancelSubscriptionUseCaseInput,
     decided: CancelSubscriptionUseCaseResult,
     mayAskAgain: boolean,
   ): Promise<CancelSubscriptionUseCaseResult> {
-    const fresh = await this.subscriptions.findFreshByTenantId(input.tenantId).catch(() => null);
+    const fresh = await this.subscriptions.findFreshByTenantId(input.tenantId);
     if (fresh === null) return decided;
     if (fresh.status === 'SUSPENDED') return { status: 'SUSPENDED', cancelAt: null };
     if (fresh.cancelAt !== null) return { cancelAt: fresh.cancelAt.toISOString() };
@@ -132,6 +135,7 @@ export class CancelSubscriptionUseCase {
     const latestPaidEnd = await this.charges.findLatestPaidPeriodEnd(
       input.tenantId,
       subscription.id,
+      subscription.paidChargesFrom,
     );
     const cancelAt = resolveCancelAt(subscription, latestPaidEnd, now);
     const account = await this.accounts.findByTenantId(input.tenantId);

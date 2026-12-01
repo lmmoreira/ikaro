@@ -96,9 +96,15 @@ export interface IChargeRepository {
    * The latest `period_end` among the subscription's `PAID` `PERIOD` charges, or `null` when none
    * was paid (UC-133: the end of the last paid period, which a next period already paid can push
    * past the current one). Served by `UQ_billing_charges_period (tenant_id, subscription_id,
-   * period_start)`: a subscription has a handful of charges.
+   * period_start)`: a subscription has a handful of charges. `periodStartOnOrAfter` keeps a paid
+   * period of an earlier lifecycle out of the answer (an exempted-then-cleared tenant starts a
+   * fresh trial and its old paid charges stay in the table); `null` applies no bound.
    */
-  findLatestPaidPeriodEnd(tenantId: string, subscriptionId: string): Promise<CalendarDate | null>;
+  findLatestPaidPeriodEnd(
+    tenantId: string,
+    subscriptionId: string,
+    periodStartOnOrAfter: CalendarDate | null,
+  ): Promise<CalendarDate | null>;
 
   /** One page of a tenant's history, newest due date first (id as tiebreak), with the unpaged total. */
   listByTenantPage(

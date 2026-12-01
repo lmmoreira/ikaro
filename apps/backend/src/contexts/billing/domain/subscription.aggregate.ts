@@ -776,6 +776,25 @@ export class Subscription extends AggregateRoot {
       : utcDateToLocalDate(this._trialEndsAt, this.timezone.value);
   }
 
+  /**
+   * The first tenant-local day a paid `PERIOD` charge can belong to the current billing lifecycle:
+   * the day the trial ends while `TRIALING` (its first invoice starts there), otherwise the day the
+   * current period starts. Anything that starts earlier was paid in an earlier lifecycle (an
+   * exempted-then-cleared tenant starts a fresh trial and keeps its old paid charges) or ends no
+   * later than `current_period_end`, which the cancel date reads on its own. `null` without a start.
+   */
+  get paidChargesFrom(): CalendarDate | null {
+    if (this._status === 'TRIALING') {
+      const first = this.firstInvoiceFrom;
+      return first === null ? null : CalendarDate.reconstitute(first);
+    }
+    return this._currentPeriodStart === null
+      ? null
+      : CalendarDate.reconstitute(
+          utcDateToLocalDate(this._currentPeriodStart, this.timezone.value),
+        );
+  }
+
   /** The trial window is over (rules 2 and 5): `TRIALING`, not exempt, `trialEndsAt` reached. */
   hasTrialEnded(now: Date): boolean {
     return (

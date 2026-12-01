@@ -120,6 +120,36 @@ describe('Subscription — cancel and reactivate (UC-133, UC-134)', () => {
     });
   });
 
+  describe('paidChargesFrom (the lifecycle bound of the cancel date)', () => {
+    it('is the day the trial ends while TRIALING: that is where its first invoice starts', () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('TRIALING')
+        .withTrialEndsAt(new Date('2026-03-24T03:00:00Z'))
+        .build();
+
+      expect(subscription.paidChargesFrom?.value).toBe('2026-03-24');
+    });
+
+    it('is the day the current period starts once it is running', () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withTrialEndsAt(null)
+        .withCurrentPeriod(new Date('2026-03-01T03:00:00Z'), CANCEL_AT)
+        .build();
+
+      expect(subscription.paidChargesFrom?.value).toBe('2026-03-01');
+    });
+
+    it('is null without a trial or a period', () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withTrialEndsAt(null)
+        .build();
+
+      expect(subscription.paidChargesFrom).toBeNull();
+    });
+  });
+
   describe('reactivationPath', () => {
     it.each<[string, () => SubscriptionBuilder, 'CLEAR_CANCEL' | 'RECOVERY']>([
       [

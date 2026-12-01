@@ -219,6 +219,30 @@ describe('CancelSubscriptionUseCase (UC-133)', () => {
       expect((await charge(subscription, first.id)).status).toBe('CANCELED');
     });
 
+    it('a paid period of an earlier lifecycle (exempted, then cleared) does not schedule a fresh unpaid trial: it is suspended at once', async () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('TRIALING')
+        .withTrialEndsAt(new Date('2026-03-24T03:00:00Z'))
+        .withNextDueDate('2026-04-24')
+        .build();
+      await h.seedTenant(subscription);
+      // Paid before the exemption and still running past the harness clock (03-10): without the
+      // lifecycle bound it would answer a cancelAt of 03-31.
+      await h.charges.save(
+        new ChargeBuilder()
+          .withTenantId(subscription.tenantId)
+          .withSubscriptionId(subscription.id)
+          .withPeriod('2026-03-01', '2026-03-31')
+          .withDueDate('2026-03-01')
+          .withPaid('PIX', new Date('2026-02-28T12:00:00Z'))
+          .build(),
+      );
+
+      const result = await cancel(subscription);
+
+      expect(result).toEqual({ status: 'SUSPENDED', cancelAt: null });
+    });
+
     it('a subscription whose paid period already ended is suspended at once, never given a cancelAt in the past', async () => {
       const subscription = new SubscriptionBuilder()
         .withStatus('ACTIVE')
@@ -260,11 +284,29 @@ describe('CancelSubscriptionUseCase (UC-133)', () => {
       expect([now.status, now.cancelAt]).toEqual(['ACTIVE', localDateEndUTC('2026-04-19', ZONE)]);
     });
 
-    it('a failed read after the payment does not fail a cancel that is committed: the decided answer stands', async () => {
+    it('a failed provider step (its own read fails before anything is paid) leaves the committed cancel and answers with it', async () => {
       const subscription = await unpaidTrialWithInvoicePaidAtProvider();
       jest.spyOn(h.subscriptions, 'findFreshByTenantId').mockRejectedValue(new Error('db blip'));
 
       await expect(cancel(subscription)).resolves.toEqual({ status: 'SUSPENDED', cancelAt: null });
+      expect((await stored(subscription)).status).toBe('SUSPENDED');
+    });
+
+    it('a failed read AFTER the payment is applied fails the request, never reports the cancellation the payment undid', async () => {
+      const subscription = await unpaidTrialWithInvoicePaidAtProvider();
+      const read = h.subscriptions.findFreshByTenantId.bind(h.subscriptions);
+      let reads = 0;
+      jest.spyOn(h.subscriptions, 'findFreshByTenantId').mockImplementation((tenantId) => {
+        reads += 1;
+        // The provider step's own read passes; the read that builds the answer fails.
+        return reads === 1 ? read(tenantId) : Promise.reject(new Error('db blip'));
+      });
+
+      await expect(cancel(subscription)).rejects.toThrow('db blip');
+
+      const now = await stored(subscription);
+      expect([now.status, now.cancelAt]).toEqual(['ACTIVE', null]);
+      expect(h.charges.saved.map((charge) => charge.status)).toEqual(['PAID']);
     });
   });
 

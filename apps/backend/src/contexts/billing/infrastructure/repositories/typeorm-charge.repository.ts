@@ -162,9 +162,18 @@ export class TypeOrmChargeRepository extends ChargeJobSelectors implements IChar
   async findLatestPaidPeriodEnd(
     tenantId: string,
     subscriptionId: string,
+    periodStartOnOrAfter: CalendarDate | null,
   ): Promise<CalendarDate | null> {
     const entity = await this.readManager().findOne(ChargeEntity, {
-      where: { tenantId, subscriptionId, kind: 'PERIOD', status: 'PAID' },
+      where: {
+        tenantId,
+        subscriptionId,
+        kind: 'PERIOD',
+        status: 'PAID',
+        ...(periodStartOnOrAfter === null
+          ? {}
+          : { periodStart: MoreThanOrEqual(periodStartOnOrAfter.value) }),
+      },
       order: { periodEnd: 'DESC' },
       select: { id: true, periodEnd: true },
     });
