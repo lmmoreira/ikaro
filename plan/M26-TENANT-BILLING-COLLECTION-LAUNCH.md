@@ -1781,7 +1781,7 @@ Persist the manager's plan choice. **`PUT /v1/billing/plan`** `{ items: [{ featu
 
 ---
 
-### M26-S20 — Cancel and reactivate (UC-133, UC-134)
+### M26-S20 — Cancel and reactivate (UC-133, UC-134) ✅ Done
 
 **Agent:** `backend-ts + bff-ts`
 **Complexity:** L
