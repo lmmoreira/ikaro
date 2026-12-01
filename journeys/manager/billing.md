@@ -88,11 +88,11 @@ Full shapes: `docs/API_CONTRACTS.md` § Billing — Manager API (BFF, role MANAG
 
 ## Prototype
 
-Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-billing/prototype/manager-*.html` (the `manager-` prefix was dropped; letter variants are unchanged). There is no `01p` file: the letter was never used, and there is no `05`: it was the hotsite CTA panel, now `manager/prototypes/hotsite/01g`/`01h`. 50 screens:
+Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-billing/prototype/manager-*.html` (the `manager-` prefix was dropped; letter variants are unchanged). There is no `01p` file: the letter was never used, and there is no `05`: it was the hotsite CTA panel, now `manager/prototypes/hotsite/01g`/`01h`. 51 screens:
 
 | Files | Screens | UC | Status |
 |---|---|---|---|
-| `01-billing-active`, `01b`–`01e`, `01h`, `01k`, `01l`, `01m`, `01n`, `01r` | Resumo by state: ACTIVE, trial (not confirmed, `01b`; confirmed with the first invoice not issued yet, `01r`), past due, suspended (non-payment / cancelled / payment reversed / by Ikaro), trial with the first invoice issued, price-change notice, exempt | UC-117, UC-119, UC-130, UC-134 | ❓ GAP |
+| `01-billing-active`, `01b`–`01e`, `01h`, `01k`, `01l`, `01m`, `01n`, `01r`, `01s` | Resumo by state: ACTIVE (with the open invoice, `01-billing-active`; with nothing open, the common case, `01s`), trial (not confirmed, `01b`; confirmed with the first invoice not issued yet, `01r`), past due, suspended (non-payment / cancelled / payment reversed / by Ikaro), trial with the first invoice issued, price-change notice, exempt | UC-117, UC-119, UC-130, UC-134 | ❓ GAP |
 | `01f`, `01g`, `01i`, `01j`, `01o` | Loading, load error, payment received (reactivating), link expired, payment not confirmed (`01o`: not a distinct state — M26-S28 folds it into the "ainda processando" state after the polling window) | UC-117, UC-119 | ❓ GAP |
 | `02`, `02b`, `02c`, `02d`, `02e`, `02f` | Dados de cobrança: BR, validation errors, US, saved, US / BR address required | UC-118 | ❓ GAP |
 | `03`, `03b` | Locked feature: Configurações → Chatbot not contracted (padlocked nav entries, "Contratar este recurso" → `08`), and a locked route opened by URL (built without the buy actions; M26 adds them) | UC-125 | ✅ Done (M25-S29) |
