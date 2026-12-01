@@ -2393,6 +2393,7 @@ The plan tab lists every feature with its price for the tenant's country, a togg
 **Acceptance criteria — technical:**
 - Unit (Vitest):
   - [ ] Each prototype state (`08`–`09`) renders; preview is debounced; the primary label switches in trial; read-only states (past due, operator suspension, cancelling, exempt, payment in progress) disable the controls and the payment-suspended states (`01d`, `01e`, `01m`, `08e`) stay editable
+  - [ ] **After a save, the way to pay (named test):** when the `PUT /v1/billing/plan` answer has a non-null `openCharge`, the Plano pane and the mobile bar show the secondary "Ver cobrança em aberto" (opens `?tab=resumo`); with `openCharge: null` it is absent; the save never redirects and never calls `payment-link` itself
   - [ ] Error-code → message mapping for every `BILLING_*` plan code; `BILLING_FEATURE_IN_USE` renders the categories from `params`
   - [ ] Save and confirm invalidate `['billing','summary',tenantId]` (spy); the `upcoming` note renders; `LockedFeatureCard` (both variants) shows **Contratar este recurso** (`?tab=plano`), **Ver minha assinatura** and **Falar com a gente** for a MANAGER and none of them for STAFF; confirming an untouched trial plan makes one `PUT` and no `POST …/confirm`
 - E2E:
