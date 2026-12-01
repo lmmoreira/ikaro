@@ -79,7 +79,7 @@
   <!--
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-141 (Manager Discards a Never-Paid Tenant). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
-    COMPONENT: DiscardTrialConfirm (GAP) — página de confirmação SEPARADA (como servicos/03b-deactivate-confirm.html); alcançada pelo link de texto "Descartar este teste" da página Assinatura; "Voltar" retorna a 01b-billing-trial.html — padrão detail-layout de confirmação
+    COMPONENT: DiscardTrialConfirm (GAP) — página de confirmação SEPARADA (como servicos/03b-deactivate-confirm.html); alcançada pelo botão vermelho de contorno "Descartar este teste" da ação lateral da página Assinatura; "Voltar" retorna a 01b-billing-trial.html — padrão detail-layout de confirmação
     BFF CALL:  POST /v1/billing/discard { confirmSlug } (TRIALING or SUSPENDED/NON_PAYMENT never paid only; erases the tenant, frees slug and trial eligibility)
     Irreversível e imediato; o gerente digita o slug para confirmar. Não se aplica a quem já pagou.
   -->
