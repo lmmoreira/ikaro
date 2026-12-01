@@ -35,7 +35,7 @@ git diff origin/main...HEAD --name-only | grep "^apps/web/"
 2. Pass this file list to the Explore agent as its explicit scope — the agent greps and reads **only those files**, not the full directory tree.
 3. **BE-4 is retired** — full-codebase missing-builder coverage (entities, events, commands, primary-key `uuidv7()` defaults, and the test-data-harness registration map) is now enforced mechanically by `pnpm architecture-check`'s `test-builder-coverage`, `entity-builder-pk-uuidv7-default`, and `test-harness-registration` detectors (TD37-S07) — no LLM audit step needed for it, in `--pr` mode or otherwise. `scripts/pre-pr.sh`'s own diff-scoped BE-4 check (Step 1, check 28) is unrelated and still runs — it's a fast, already-mechanical, PR-diff-only check, not the audit-prompt version being retired here.
 4. **BE-1 is also retired** — full-codebase, aggregate-props-typed-as-primitive-when-a-VO-exists coverage is now enforced mechanically by `pnpm architecture-check`'s `aggregate-primitive-vo` detector, against the closed, reviewed registry in `packages/architecture-check/architecture-policy.json`'s `aggregateValueObjectRegistry` (TD37-S09) — no LLM audit step needed for it, in `--pr` mode or otherwise.
-5. All other checks (BE-2, BE-3, BE-5, BE-6, BE-7, BFF-1–4, WEB-1–11) run normally but scoped to the changed file list.
+5. **WEB-3, WEB-8, WEB-9 and BFF-4 are CI-enforced too** (ESLint selectors, ESLint `raw-fetch-web`, the `ikaro-types-drift` detector and dependency-cruiser): do not hand them to the agents. All other checks (BE-2, BE-3, BE-5, BE-6, BE-7, BFF-1–3, BFF-5, WEB-1, WEB-2, WEB-4–7, WEB-10, WEB-11) run normally but scoped to the changed file list.
 
 If the `git diff` for a layer returns zero files, skip that layer entirely and report `(no changed files in this layer)`.
 
@@ -48,8 +48,8 @@ Spawn three Explore agents in parallel, one per layer. Give each agent the full 
 | Agent | Scope | Checks to pass |
 |---|---|---|
 | Backend | `apps/backend/src/` (full) or changed files list (--pr) | Backend checks section (BE-1 through BE-7; BE-1 and BE-4 retired — see PR mode note above) |
-| BFF | `apps/bff/src/` (full) or changed files list (--pr) | BFF checks section (BFF-1 through BFF-5) |
-| Web | `apps/web/` (full) or changed files list (--pr) | Web checks section (WEB-1 through WEB-11) |
+| BFF | `apps/bff/src/` (full) or changed files list (--pr) | BFF checks section (BFF-1 through BFF-5; BFF-4 is CI-enforced, skip it) |
+| Web | `apps/web/` (full) or changed files list (--pr) | Web checks section (WEB-1 through WEB-11; WEB-3, WEB-8 and WEB-9 are CI-enforced, skip them) |
 
 If `$ARGUMENTS` restricts to a single layer or a specific context path, spawn only the relevant agent.
 
@@ -121,7 +121,7 @@ BFF controllers must only call service methods and forward results — no domain
 
 ### BFF-2. Module/controller naming — bounded-context vs. aggregate
 
-BFF module folders must be named after bounded contexts (CLAUDE.md §3), not individual aggregates. Valid names: `booking`, `customer`, `staff`, `loyalty`, `notification`, `platform`. Flag any folder under `apps/bff/src/` whose name corresponds to an aggregate instead (e.g. a `tenants/` folder is wrong — `Tenant` lives inside `platform`).
+BFF slice folders under `apps/bff/src/features/` must be named after a bounded context that has a BFF slice (CLAUDE.md §3: `booking`, `customer`, `staff`, `loyalty`, `platform`, `billing`; Notification has none) or a technical slice (`auth`, CLAUDE.md §11), never after an individual aggregate. Check the live list with `ls apps/bff/src/features` and CLAUDE.md §3 and §11 before flagging anything: a name that is a context or a technical slice there is correct. Flag a folder whose name is an aggregate instead (e.g. a `tenants/` folder is wrong — `Tenant` lives inside `platform`).
 
 ### BFF-3. Hotsite public controller response types
 
@@ -131,7 +131,8 @@ Note: only applies to existing public controllers serving hotsite content — no
 
 ### BFF-4. Cross-app boundary violation
 
-Grep `apps/bff/src/` for `import` statements whose resolved path points into `apps/backend/src/contexts/`. The BFF must call the backend via HTTP or through service ports — never by importing backend context modules directly.
+**CI-enforced, skip it here.** dependency-cruiser's `no-bff-to-backend-context-import` rule (`scripts/dependency-cruiser.config.cjs`, run by `pnpm dep-cruise`, which `/pre-pr` Step 2 also runs) fails any BFF import that resolves into `apps/backend/src/contexts/`. Kept as the definition of the rule, not a check to perform by hand.
+
 
 ### BFF-5. New BFF Zod schema structurally identical to a new backend DTO schema (same PR)
 
@@ -159,7 +160,8 @@ For `*.tsx` files under `apps/web/features/*/components/`, `apps/web/shells/*/co
 
 ### WEB-3. CSS custom property type assertions
 
-Grep `apps/web/` for `as React.CSSProperties` in function return positions. Flag any instance where the function produces CSS custom property keys (keys starting with `--`). The correct return type is `React.CSSProperties & Record<\`--ba-${string}\`, string>` — `as` casting silences the type checker without enforcing the correct shape.
+**CI-enforced, skip it here.** The `no-restricted-syntax` selectors in `apps/web/eslint.config.js` flag an `as React.CSSProperties` on a returned value (the correct type is `React.CSSProperties & Record<`--ba-${string}`, string>`), and `pnpm lint` runs at push. Kept as the definition of the rule, not a check to perform by hand.
+
 
 ### WEB-4. Component spec files missing `// @vitest-environment jsdom`
 
@@ -183,7 +185,8 @@ Check the actual current fetcher/API layout first — `apps/web/features/<domain
 
 ### WEB-8. Raw `fetch()` bypassing the sanctioned transport helpers
 
-Grep `apps/web/` for `fetch(` calls. Every BFF/backend call must go through one of the three sanctioned helpers documented in CLAUDE.md §7 "Web → BFF transport": `bffServerFetch`, `bffPublicFetch`, or `bffClient`. Flag any raw `fetch(...)` call to a BFF/backend URL that bypasses all three — **unless** the call site has an inline comment documenting why (the existing exempted call sites in `features/platform/api.ts` and `features/platform/hotsite/api/*.ts` cite an isomorphic/`next.revalidate` constraint and a TD number; a new raw `fetch()` needs the same kind of documented rationale, not just a bare call).
+**CI-enforced, skip it here.** ESLint's `raw-fetch-web` rule (`apps/web/eslint.config.js`, reviewed exceptions in `architecture-policy.json`) bans a bare `fetch(...)` (including `globalThis.fetch` and `window.fetch`) outside the three sanctioned helpers `bffServerFetch`, `bffPublicFetch` and `bffClient` (`docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer), and `pnpm lint` runs at push. Kept as the definition of the rule, not a check to perform by hand.
+
 
 ### WEB-9. Local type/interface drifted or duplicated vs. `@ikaro/types`
 
@@ -234,7 +237,7 @@ Grep `apps/web/features/customer/` for exported functions/components with "Booki
 ### BFF
 
 #### BFF-1. Business logic in controllers
-- [ ] apps/bff/src/platform/platform.controller.ts:55 — conditional `if (tenant.status === 'ACTIVE')` should live in a service
+- [ ] apps/bff/src/features/platform/platform.controller.ts:55 — conditional `if (tenant.status === 'ACTIVE')` should live in a service
 ...
 
 #### BFF-2. Module/controller naming
@@ -252,7 +255,7 @@ Grep `apps/web/features/customer/` for exported functions/components with "Booki
 ### Web
 
 #### WEB-1. dangerouslySetInnerHTML without sanitization
-- [ ] components/hotsite/AboutModule/AboutModule.tsx:38 — raw `body` prop passed to `__html` without prior sanitization
+- [ ] apps/web/features/<domain>/components/<Component>.tsx:38 — raw `body` prop passed to `__html` without prior sanitization
 ...
 
 #### WEB-2. Non-readonly props (S6759)
