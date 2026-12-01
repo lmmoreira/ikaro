@@ -54,7 +54,7 @@ describe('SweepOneSubscriptionUseCase (integration, UC-115)', () => {
       const subscription = await world.subscriptions.findByTenantIdForUpdate(tenant.tenantId);
       const charge = await world.charges.findByIdForUpdate(tenant.tenantId, stale.id);
       if (!subscription || !charge) throw new Error('seeded rows missing');
-      charge.markPaid('PIX', new Date(), null, 'corr-webhook', null);
+      charge.markPaid('PIX', new Date(), null, 'corr-webhook', null, false);
       subscription.markPeriodPaid(
         charge.periodStart!,
         charge.periodEnd!,

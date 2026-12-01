@@ -77,7 +77,7 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (UC-119)', () => {
     it('an already-paid charge answers the paid state with no link, not an error (A4)', async () => {
       const charge = await seed({ paymentUrlExpiresAt: past() });
       const paid = await stored(charge);
-      paid.markPaid('PIX', h.clock.now(), null, 'corr', null);
+      paid.markPaid('PIX', h.clock.now(), null, 'corr', null, false);
       await h.charges.save(paid);
 
       await expect(link(charge)).resolves.toEqual({
@@ -222,7 +222,7 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (UC-119)', () => {
 
     it('a webhook that paid it is never overwritten: the link is stored and the answer is the paid state', async () => {
       const charge = await seed({ paymentUrlExpiresAt: past() });
-      settleDuringCall((c) => c.markPaid('PIX', h.clock.now(), null, 'corr', null), charge);
+      settleDuringCall((c) => c.markPaid('PIX', h.clock.now(), null, 'corr', null, false), charge);
 
       await expect(link(charge)).resolves.toEqual({
         status: 'PAID',

@@ -29,4 +29,18 @@ describe('SendChargePaidNotificationUseCase', () => {
     // 02:30 UTC is still the 9th in America/Sao_Paulo.
     expect(message!.body).toContain('09/12/2026');
   });
+
+  it('sends no receipt for an exempt tenant, even with no recipient (which would fall back to the managers)', async () => {
+    const result = await useCase.execute(dto().withExempt(true).withRecipientEmail(null).build());
+
+    expect(result).toEqual({ emailSent: false });
+    expect(fixture.dispatcher.dispatched).toEqual([]);
+  });
+
+  it('without a billing email, a tenant that is not exempt still falls back to the managers', async () => {
+    const result = await useCase.execute(dto().withRecipientEmail(null).build());
+
+    expect(result).toEqual({ emailSent: true });
+    expect(fixture.dispatcher.dispatched.length).toBeGreaterThan(0);
+  });
 });

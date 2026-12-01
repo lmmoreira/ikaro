@@ -123,7 +123,7 @@ describe('RecordPaymentReturnUseCase (UC-119, the on-demand refresh of UC-116)',
   describe('a charge that is not open', () => {
     it('a paid charge records nothing and reads nothing: it answers its state', async () => {
       const paid = await stored();
-      paid.markPaid('PIX', h.clock.now(), null, 'corr', null);
+      paid.markPaid('PIX', h.clock.now(), null, 'corr', null, false);
       await h.charges.save(paid);
       const fetched = jest.spyOn(h.provider, 'fetchChargeStatus');
 
@@ -159,7 +159,7 @@ describe('RecordPaymentReturnUseCase (UC-119, the on-demand refresh of UC-116)',
       const lock = h.charges.findByIdForUpdate.bind(h.charges);
       jest.spyOn(h.charges, 'findByIdForUpdate').mockImplementationOnce(async (tenantId, id) => {
         const current = await stored();
-        current.markPaid('PIX', h.clock.now(), null, 'corr', null);
+        current.markPaid('PIX', h.clock.now(), null, 'corr', null, false);
         await h.charges.save(current);
         return lock(tenantId, id);
       });

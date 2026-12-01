@@ -242,7 +242,7 @@ describe('TypeOrmChargeRepository (integration)', () => {
       await save(created);
       const creator = await repo.findById(t.tenantId, created.id);
       const webhook = await repo.findById(t.tenantId, created.id);
-      webhook?.markPaid('PIX', new Date(), null, 'corr-int', null);
+      webhook?.markPaid('PIX', new Date(), null, 'corr-int', null, false);
       await save(webhook as Charge);
       creator?.markCreationReady('ASAAS', 'pay_1', 'https://pay.example/1', null);
 
@@ -287,7 +287,7 @@ describe('TypeOrmChargeRepository (integration)', () => {
         await save(created);
         const chargeRepo = realOutboxRepo();
         const loaded = (await chargeRepo.findById(t.tenantId, created.id)) as Charge;
-        loaded.markPaid('PIX', new Date(), null, 'corr-int', 'a@example.test');
+        loaded.markPaid('PIX', new Date(), null, 'corr-int', 'a@example.test', false);
 
         await txManager.run(() => chargeRepo.save(loaded));
 
@@ -303,7 +303,7 @@ describe('TypeOrmChargeRepository (integration)', () => {
         await save(created);
         const chargeRepo = realOutboxRepo();
         const loaded = (await chargeRepo.findById(t.tenantId, created.id)) as Charge;
-        loaded.markPaid('PIX', new Date(), null, 'corr-int', null);
+        loaded.markPaid('PIX', new Date(), null, 'corr-int', null, false);
 
         await expect(
           txManager.run(async () => {

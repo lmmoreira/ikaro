@@ -687,5 +687,30 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
       expect(row).toMatchObject({ status: 'CANCELED', providerCancelPending: false });
       expect((await world.subscriptionRow(tenant.tenantId)).exempt).toBe(true);
     });
+
+    it('a payment found at the provider while the operator exempts the tenant is recorded, and its ChargePaid is flagged exempt so no receipt goes out', async () => {
+      const { tenant, effective } = await seedActive();
+      const open = await world.seedCharge(tenant, {
+        period: [effective, addDaysUTC(effective, 29)],
+        dueDate: effective,
+      });
+      world.provider.simulatePayment(open.providerChargeId!, 'PIX');
+      world.outbox.published.length = 0;
+
+      await setExempt.execute({
+        tenantId: tenant.tenantId,
+        operator: 'Ana Souza',
+        reason: 'partner account',
+        exempt: true,
+        correlationId: 'corr-exempt-paid',
+      });
+
+      const row = (await world.chargeRows(tenant.tenantId)).find((r) => r.id === open.id)!;
+      expect(row.status).toBe('PAID');
+      expect((await world.subscriptionRow(tenant.tenantId)).exempt).toBe(true);
+      const paid = world.outbox.published.filter((event) => event.eventName === 'ChargePaid');
+      expect(paid).toHaveLength(1);
+      expect(paid[0]?.data).toMatchObject({ exempt: true, recipientEmail: null });
+    });
   });
 });

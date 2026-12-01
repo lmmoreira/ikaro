@@ -41,6 +41,8 @@ export class ChargePaidNotificationHandler implements OnModuleInit {
         currency: d.currency,
         paidAt: d.paidAt,
         recipientEmail: d.recipientEmail,
+        // Absent on an event written before the flag existed: not exempt.
+        exempt: d.exempt ?? false,
       });
     } catch (err) {
       this.logger.error(

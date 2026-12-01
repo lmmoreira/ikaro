@@ -108,7 +108,7 @@ describe('RecordPaymentReturnUseCase (integration, UC-119, UC-116)', () => {
       const subscription = await world.subscriptions.findByTenantIdForUpdate(tenant.tenantId);
       const current = await world.charges.findByIdForUpdate(tenant.tenantId, charge.id);
       if (!subscription || !current) throw new Error('seeded rows missing');
-      current.markPaid('PIX', new Date(), null, 'corr-webhook', null);
+      current.markPaid('PIX', new Date(), null, 'corr-webhook', null, false);
       await world.charges.save(current);
       const [{ pid }] = await getActiveEntityManager()!.query<{ pid: number }[]>(
         'SELECT pg_backend_pid() AS pid',

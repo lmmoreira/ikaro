@@ -14,15 +14,19 @@ export interface SendChargePaidNotificationUseCaseInput {
   currency: SendChargePaidNotificationDto['currency'];
   paidAt: SendChargePaidNotificationDto['paidAt'];
   recipientEmail: SendChargePaidNotificationDto['recipientEmail'];
+  exempt: SendChargePaidNotificationDto['exempt'];
 }
 export type SendChargePaidNotificationUseCaseResult = BillingEmailResult;
 
-// The receipt email (UC-124): the tenant-local day the payment was confirmed.
+// The receipt email (UC-124): the tenant-local day the payment was confirmed. An exempt tenant is
+// never emailed about billing: a payment that lands on one (the race with the operator's exemption)
+// carries a null recipientEmail, which alone would fall back to the managers.
 @Injectable()
 export class SendChargePaidNotificationUseCase extends BaseBillingNotificationUseCase {
   async execute(
     input: SendChargePaidNotificationUseCaseInput,
   ): Promise<SendChargePaidNotificationUseCaseResult> {
+    if (input.exempt) return { emailSent: false };
     const emailSent = await this.sendBillingEmail({
       key: NotificationTemplateKey.CHARGE_PAID,
       dto: input,

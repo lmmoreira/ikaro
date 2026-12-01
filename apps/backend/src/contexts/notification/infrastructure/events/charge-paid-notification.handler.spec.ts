@@ -39,8 +39,22 @@ describe('ChargePaidNotificationHandler', () => {
         currency: received.data.currency,
         paidAt: received.data.paidAt,
         recipientEmail: received.data.recipientEmail,
+        exempt: false,
       }),
     );
+  });
+
+  it('passes exempt through, and reads an event written before the flag existed as not exempt', async () => {
+    const executeSpy = jest.spyOn(useCase, 'execute');
+    const exempt = event().withExempt(true).build();
+    const legacy = event().build();
+    delete legacy.data.exempt;
+
+    await handler.handle(exempt);
+    await handler.handle(legacy);
+
+    expect(executeSpy).toHaveBeenNthCalledWith(1, expect.objectContaining({ exempt: true }));
+    expect(executeSpy).toHaveBeenNthCalledWith(2, expect.objectContaining({ exempt: false }));
   });
 
   it('rethrows a failure so Pub/Sub nacks and retries', async () => {

@@ -241,7 +241,9 @@ export class Charge extends AggregateRoot {
    * wins, a later one is ignored), illegal once refunded, charged back or failed. A paid charge
    * needs no provider cancel any more, so the retry flag is cleared. Raises `ChargePaid` once: a
    * repeat is a no-op with no second event. `recipientEmail` is the billing email the caller
-   * resolved (`resolveBillingRecipientEmail`).
+   * resolved (`resolveBillingRecipientEmail`); `exempt` is the subscription's flag read under its
+   * lock, so the receipt consumer can tell "no billing email, tell the managers" from "exempt, tell
+   * nobody".
    */
   markPaid(
     method: PaymentMethod | null,
@@ -249,6 +251,7 @@ export class Charge extends AggregateRoot {
     receiptUrl: string | null,
     correlationId: string,
     recipientEmail: string | null,
+    exempt: boolean,
   ): void {
     if (this._status === 'PAID') return;
     if (this._status !== 'PENDING' && this._status !== 'OVERDUE' && this._status !== 'CANCELED') {
@@ -260,7 +263,7 @@ export class Charge extends AggregateRoot {
     this._receiptUrl = receiptUrl;
     this._providerCancelPending = false;
     this.addDomainEvent(
-      ChargePaid.forCharge(this, correlationId, method, paidAt, receiptUrl, recipientEmail),
+      ChargePaid.forCharge(this, correlationId, method, paidAt, receiptUrl, recipientEmail, exempt),
     );
   }
 
