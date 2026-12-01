@@ -67,7 +67,7 @@ flowchart TD
 | `/dashboard/billing/cancel` — cancel confirmation (a separate page: `app/dashboard/billing/cancel/page.tsx`; S27 hides `BottomNav` there and the suspended-redirect helper skips it) | `CancelSubscriptionPage`, `CancelOutcome`, `ReactivateAction` (prototype name `CancelSubscriptionConfirm`) | M26-S31 | ❓ GAP |
 | A feature the tenant has not bought (its settings section, or its route opened by URL) | `FeatureGate` locked state (settings section) and `LockedFeaturePage` (route opened by URL) (HTTP 200 with the explanation; the API answers `BILLING_FEATURE_NOT_ENTITLED`, 403, M25-S16; the "Contratar este recurso" action is added by M26) | M25-S29 | ✅ Done |
 | Every `/dashboard/**` page | `SubscriptionBanner` (manager-only; trial, past due, address missing) | M26-S32 | ❓ GAP |
-| `Sidebar` / `BottomNav` / `MoreSheet` | New manager-only "Assinatura" item | M26-S27 | ❓ GAP |
+| `dashboard-nav.ts` (`DASHBOARD_NAV`) | One manager-only "Assinatura" entry; `Sidebar`/`MoreSheet` render it with no edit, no bottom tab | M26-S27 | ❓ GAP |
 
 ## BFF calls in this flow
 
@@ -88,11 +88,11 @@ Full shapes: `docs/API_CONTRACTS.md` § Billing — Manager API (BFF, role MANAG
 
 ## Prototype
 
-Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-billing/prototype/manager-*.html` (the `manager-` prefix was dropped; letter variants are unchanged). There is no `01p` file: the letter was never used, and there is no `05`: it was the hotsite CTA panel, now `manager/prototypes/hotsite/01g`/`01h`. 49 screens:
+Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-billing/prototype/manager-*.html` (the `manager-` prefix was dropped; letter variants are unchanged). There is no `01p` file: the letter was never used, and there is no `05`: it was the hotsite CTA panel, now `manager/prototypes/hotsite/01g`/`01h`. 50 screens:
 
 | Files | Screens | UC | Status |
 |---|---|---|---|
-| `01-billing-active`, `01b`–`01e`, `01h`, `01k`, `01l`, `01m`, `01n` | Resumo by state: ACTIVE, trial (not confirmed), past due, suspended (non-payment / cancelled / payment reversed / by Ikaro), trial with the first invoice issued, price-change notice, exempt | UC-117, UC-119, UC-130, UC-134 | ❓ GAP |
+| `01-billing-active`, `01b`–`01e`, `01h`, `01k`, `01l`, `01m`, `01n`, `01r` | Resumo by state: ACTIVE, trial (not confirmed, `01b`; confirmed with the first invoice not issued yet, `01r`), past due, suspended (non-payment / cancelled / payment reversed / by Ikaro), trial with the first invoice issued, price-change notice, exempt | UC-117, UC-119, UC-130, UC-134 | ❓ GAP |
 | `01f`, `01g`, `01i`, `01j`, `01o` | Loading, load error, payment received (reactivating), link expired, payment not confirmed (`01o`: not a distinct state — M26-S28 folds it into the "ainda processando" state after the polling window) | UC-117, UC-119 | ❓ GAP |
 | `02`, `02b`, `02c`, `02d`, `02e`, `02f` | Dados de cobrança: BR, validation errors, US, saved, US / BR address required | UC-118 | ❓ GAP |
 | `03`, `03b` | Locked feature: Configurações → Chatbot not contracted (padlocked nav entries, "Contratar este recurso" → `08`), and a locked route opened by URL (built without the buy actions; M26 adds them) | UC-125 | ✅ Done (M25-S29) |
@@ -111,7 +111,7 @@ No screen of the Billing promotion stays in `docs/discovery/tenant-billing/proto
 
 - [ ] Each M26 story (S27-S32 manager, S33/S34 guest and hotsite CTA) still needs `/story-discovery` before implementation.
 - [ ] `dev-notes.md` was moved as-is from the discovery; only the `journeys/README.md` template's **File map** table was missing and is now added (apps/web path / status / action, from `plan/M25` and `plan/M26`). Props, BFF call, validation table and states already exist per screen; fold them into the template shape at story discovery.
-- [ ] Where `SubscriptionBanner` mounts: there is no single shared `/dashboard/**` layout (`docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § 1), so each section layout must render it, or a shared layout must be introduced.
+- [x] `SubscriptionBanner` mounts once in `shells/dashboard/components/DashboardShell.tsx`, the one component every section layout renders (decided, M26-S32).
 - [ ] Not drawn, specified in the dev-notes ("Specified but not drawn"): US banner and Plano warning when the billing address is missing, US Plano preview total with tax label, a revoked Pix Automático authorization, the annual Plano / Cobranças / past-due states, receipts ("Recibo" link), and the billing emails (templates, not screens). Also not drawn: per-tab loading and fetch-error states for Cobranças, Dados and Plano (only the page-level `01f`/`01g` exist); `409 BILLING_PLAN_ALREADY_CONFIRMED` on "Confirmar plano"; payment-link failure on "Pagar agora" (`BILLING_CHARGE_NOT_PAYABLE`, `BILLING_PROVIDER_UNAVAILABLE`); and the interim "contact Ikaro" message for discarding a never-paid trial before M27 ships (`canDiscard` false).
 - [x] Plan-change HTTP statuses are decided and shipped (`packages/types/src/error-codes.ts`): `422` for `BILLING_FEATURE_DEPENDENCY_UNMET`, `BILLING_FEATURE_HAS_DEPENDENTS`, `BILLING_PLAN_EMPTY` and `BILLING_NO_PRICE_FOR_COUNTRY`; `409` for `BILLING_FEATURE_IN_USE`, `BILLING_PLAN_CHANGE_NOT_ALLOWED` and `BILLING_PLAN_ALREADY_CONFIRMED`.
 - [ ] Removing `BOOKING` must also count M24 class-session bookings, enrolments and waitlists in the in-use guard once M24 ships (UC-136 A11).
