@@ -330,7 +330,7 @@ The existing customer login in `app/[slug]/login/page.tsx` (which uses `${NEXT_P
 
 ## `/internal/` routes are pre-auth only
 
-Backend `/internal/` routes bypass `RequestInterceptor` entirely and exist for exactly one purpose: auth-flow calls made **before** a JWT exists — OAuth callbacks (`handleStaffLogin`, `findOrCreate`, `link-google`). If the BFF can reach the endpoint with actor headers already available (`X-Actor-ID`/`X-Actor-Type`/`X-Actor-Role`, via `buildBackendHeaders(req)`), the endpoint is not internal — it belongs on the regular authenticated controller, reading the actor from `RequestContext` instead of a URL/query param. A BFF method whose only use of `@CurrentUser()` is to build an `/internal/` URL is the signal the endpoint is misplaced (see `docs/ANTI_PATTERNS.md`'s `@CurrentUser()`/`/internal/` row).
+Backend `/internal/` routes bypass `RequestInterceptor` entirely and exist for callers that have **no actor**: auth-flow calls made before a JWT exists (OAuth callbacks such as `handleStaffLogin`, `findOrCreate`, `link-google`; the public signup and tenant provisioning) and non-user callers (provider webhooks, operator and dev tooling), guarded by `InternalApiGuard`. If the BFF can reach the endpoint with actor headers already available (`X-Actor-ID`/`X-Actor-Type`/`X-Actor-Role`, via `buildBackendHeaders(req)`), the endpoint is not internal — it belongs on the regular authenticated controller, reading the actor from `RequestContext` instead of a URL/query param. A BFF method whose only use of `@CurrentUser()` is to build an `/internal/` URL is the signal the endpoint is misplaced (see `docs/ANTI_PATTERNS.md`'s `@CurrentUser()`/`/internal/` row).
 
 ---
 

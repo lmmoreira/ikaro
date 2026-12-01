@@ -39,7 +39,7 @@ Run:
 bash scripts/pre-pr.sh
 ```
 
-This covers: checks 1, 5, 6, 7, 11, 12, 14, 15, 17, 18, 22–27; W1; WEB-1/WEB-4/WEB-5/WEB-6/WEB-7; BE-2–BE-5/BE-7 (changed files only). Check 16 (`.skip()`/`.only()` in tests) was retired (TD37-S15) — now enforced full-codebase via ESLint (`jest/no-disabled-tests`/`jest/no-focused-tests`, `vitest/no-disabled-tests`/`vitest/no-focused-tests`) as part of `pnpm lint`, not this script. E2E-1/E2E-2/E2E-3 were likewise retired (TD37-S23) — now enforced via ESLint (`apps/web/eslint.config.js`'s `no-restricted-syntax` E2E-1/E2E-2/E2E-3 selectors) within each rule's configured scope (E2E-1: `apps/web/e2e/**/*.spec.ts`; E2E-2/E2E-3: `apps/web/**/*.tsx`, excluding `*.spec.tsx`) as part of `pnpm lint`, not this script.
+This covers (the script's own header is the source of truth): checks 1, 5, 6, 7, 11, 12, 14, 15, 17, 18, 22–28 (28: a new entity must be registered in `integration-global-setup.ts`); W1; WEB-1/WEB-4/WEB-5/WEB-6/WEB-7; BE-2–BE-5/BE-7 (changed files only; BE-4, builders for new entities, events and commands, still runs here, while `/bad-smell-audit` no longer runs it). Check 16 (`.skip()`/`.only()` in tests) was retired (TD37-S15) — now enforced full-codebase via ESLint (`jest/no-disabled-tests`/`jest/no-focused-tests`, `vitest/no-disabled-tests`/`vitest/no-focused-tests`) as part of `pnpm lint`, not this script. E2E-1/E2E-2/E2E-3 were likewise retired (TD37-S23) — now enforced via ESLint (`apps/web/eslint.config.js`'s `no-restricted-syntax` E2E-1/E2E-2/E2E-3 selectors) within each rule's configured scope (E2E-1: `apps/web/e2e/**/*.spec.ts`; E2E-2/E2E-3: `apps/web/**/*.tsx`, excluding `*.spec.tsx`) as part of `pnpm lint`, not this script.
 
 If the script exits with issues, fix them and re-run. Do not proceed to Step 2 with script failures outstanding.
 
@@ -77,98 +77,51 @@ Only `✔ no dependency violations found` lines = clean. An `error no-circular` 
 
 ---
 
-## Step 3a — Agent checks (changed files)
+## Step 3a — Agent checks (diff-triggered, loaded on demand)
 
-Read the changed files once, then run all checks below. Script results from Step 1 are not repeated here.
+List the changed files once (`git diff --name-only origin/main...HEAD`), then **load `docs/ANTI_PATTERNS.md` (the full table; CLAUDE.md §8 relies on this step to load it) and `docs/DEFINITION_OF_DONE.md`**. Run only the rows the diff triggers and record every other row as "n/a" in the final summary. When a row fires, **read the cited section** instead of working from its one line here: each rule's full explanation lives in exactly one canonical doc, and a line below is only the trigger and the way to check it. Script results from Step 1 are not repeated here.
 
-### 2. Multi-aggregate writes wrapped in ITransactionManager.run()
-Read each changed use-case file (`*.use-case.ts`). If it calls `save()` on two or more different repositories, verify all saves are inside a `txManager.run(async () => { … })` call.
+**Already enforced before this step, so not re-checked by hand.** The chain pushes before `/pre-pr`, and the pre-push hook runs `pnpm lint` and `pnpm architecture-check`. What each one covers, by the rule id `pnpm architecture-check` prints, so the limit of the claim is visible: `transactional-save`: a repository `save()` in a use case (`contexts/*/application/*.use-case.ts`, receiver typed `*Repository`) outside an `ITransactionManager.run()` callback, and nothing else; `aggregate-primitive-vo`: a property of an aggregate whose name is in its closed registry (`aggregateValueObjectRegistry` in `architecture-policy.json`: `email`, `phone`, `address`, `slug`, `color`, the money fields, `startTime`/`endTime`, `date`, `timezone`) typed as a primitive and not the shared VO, and not getter return types; `error-prototype-chain`: a class that extends `Error` directly and declares a constructor without `Object.setPrototypeOf(this, new.target.prototype)` (a subclass of a base domain error inherits it); `lock-catalog-coverage`: every locking port method's name appears somewhere in `docs/LOCK_CATALOG.md`, and nothing about the entry's content, order or test; `unsafe-use-existing` and `reverse-di-alias` (with script check 24): the `useExisting` anti-pattern. What these do not cover is checked in the rows and sections below. If code changed since the last push, `pnpm architecture-check` re-runs all of them.
 
-### 2a. Transaction ownership and external I/O
-For changed repository ports, verify none exposes `runInTransaction(...)` or `EntityManager`. For changed `txManager.run(...)` callbacks, verify they contain only database work: no event-bus publish, HTTP/client call, storage call, or other cross-service network I/O. A durable-work relay must claim/lease in a short transaction, do I/O outside it, then mark or release in a second short transaction.
+### Triggered checks
 
-### 3. Every new REST endpoint has a .http request block
-For every new `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` route in changed controller files, verify a corresponding block exists in `apps/backend/http/<context>/<resource>.http` (backend) or `apps/bff/http/<module>/<resource>.http` (BFF), covering the happy path and at least the main error cases.
-
-### 4. Every public controller and service method has an explicit return type
-Check changed `*.controller.ts` and `*.service.ts` files for public methods missing `: Promise<...>` or `: Type` return annotations.
-
-### 8. @Global() modules have an explanatory comment
-For each `@Global()` in changed `*.module.ts` files, verify a nearby comment explains why it is global and where it is imported.
-
-### 10. Aggregate fields use VO types; getters return the VO
-Read changed `*.aggregate.ts` files. Props interfaces must use VO types — not `string`/`number` — for: `email` → `Email`, `phone` → `PhoneNumber`, `slug` → `Slug`, `timezone` → `Timezone`, `color`/`primary_color`/`accent_color` → `HexColor`, `open`/`close`/`opens_at`/`closes_at` → `TimeOfDay`. Getter return types must match the VO.
-
-### 13. Static routes declared before dynamic routes
-Read changed controller files. All `@Get('literal-path')` decorators must appear before any `@Get(':param')` decorators within each controller class.
-
-### 19. PATCH body schemas with all-optional fields use `.default({})`
-For every new `@Patch` route in changed controllers, find the Zod body schema. If all fields are optional, verify it ends with `.default({})`. Without it, `ZodValidationPipe` rejects `undefined` with 400 — unit tests pass but component and integration tests fail silently.
-
-### 20. Integration test setup steps only call implemented endpoints
-For every new block in `*.integration.spec.ts`, verify all routes used as setup steps (i.e., pre-`it()` state setup) have a corresponding `@Get/@Post/@Patch/@Delete` decorator in the controller. A missing endpoint returns 404 and silently corrupts the setup chain.
-
-### 21. All new `<Image fill>` components have a `sizes` prop
-For every changed `.tsx` in `apps/web/`, verify every `<Image` with `fill` also has a `sizes` prop (e.g. `sizes="100vw"` for full-width, `sizes="(min-width: 640px) 50vw, 100vw"` for half-column).
+| If the diff contains… | Verify | Rule lives at |
+|---|---|---|
+| a new route (`@Get/@Post/@Put/@Patch/@Delete`) in a `*.controller.ts` | a request block exists in `apps/backend/http/<context>/<resource>.http` (backend) or `apps/bff/http/<module>/<resource>.http` (BFF), covering the happy path and the main error cases | `docs/CODE_STANDARDS.md` § Controller rules |
+| any changed `*.controller.ts` (a reordered decorator counts, not only a new route) | every literal `@Get('path')` is declared before any `@Get(':param')` in the class | `docs/ANTI_PATTERNS.md` (dynamic route before a static one) |
+| a new `@Patch` | if the Zod body schema is all-optional it ends with `.default({})`: without it `ZodValidationPipe` rejects `undefined` with a 400 that unit tests do not see | `docs/CI_TRAPS.md` § Integration test runtime failures |
+| a changed `*.controller.ts` or `*.service.ts` (backend, BFF) | public methods have an explicit return type (`: Promise<…>` or `: Type`); only web has an ESLint rule for it | no canonical home yet |
+| a changed controller or use case | the controller calls use cases with `.catch(mapXxxError)`, never `try/catch` with a rethrown `HttpException`; a use case never `throw new HttpException` (script check 22 covers the use-case half) | `docs/CODE_STANDARDS.md` § Domain error contract (mandatory) |
+| a changed `*.use-case.ts` that raises domain events | the use case never flushes them itself (no `clearDomainEvents()`, no publishing of pending events): the aggregate's repository drains them into the outbox as the last step of `save()`, inside the same transaction | `docs/ENGINEERING_RULES_BACKEND.md` § Aggregate domain events → outbox |
+| a changed `*.handler.ts` or `*.listener.ts` | the DTO passed to the use case carries `event.correlationId`, never `uuidv7()` or a new id: handlers pass correlation ids through, they never originate them | `docs/ENGINEERING_RULES_BACKEND.md` § Event Handlers |
+| a `@Global()` in a `*.module.ts` | a nearby comment says why it is global and where it is imported (the `exports:` pairing is CI-enforced) | no canonical home yet |
+| a `*.module.ts` whose controllers or services inject `RequestContext` | `RequestModule` is in `imports:`: it is not `@Global()` | `docs/CODE_STANDARDS.md` § `/internal` routes and RequestContext |
+| a changed `*.aggregate.ts` | props typed as a shared VO wherever the concept has one (`docs/VALUE_OBJECTS_REFERENCE.md`), including fields the registry does not name, and each getter returns the VO, not a primitive | `docs/ENGINEERING_RULES_SHARED.md` § Option A — aggregate props typed as VOs (mandatory) |
+| a changed repository port, or a changed `txManager.run(…)` callback | no port exposes `runInTransaction(...)` or an `EntityManager`; the callback holds only database work: no event publish, HTTP or client call, storage call or other cross-service network I/O (the `transactional-io` detector knows only the side-effect methods registered with it, so a new one is checked here and registered there); a repository `save()` in a job, service or handler (the detector reads use cases only) is inside `txManager.run()` too; a durable-work relay claims or leases in a short transaction, does its I/O outside, then marks or releases in a second | `docs/ENGINEERING_RULES_BACKEND.md` § Transactions |
+| a new `import … from 'typeorm'` or `'@nestjs/typeorm'` (even `import type`) in a file that is not an entity, a migration, a module or a `typeorm-*.repository.ts` | it is a finding: ESLint bans the persistence APIs by name only (`Repository`, `EntityManager`, `DataSource`, `QueryRunner`, the query builders), so another symbol passes lint. A helper that only builds SQL returns plain strings and parameters instead | `docs/ENGINEERING_RULES_BACKEND.md` § Layering inside `application/` |
+| a new `@Controller('/internal/…')` or an `/internal/` path in a changed controller | the caller has no actor: either before a JWT exists (OAuth callback, public signup, tenant provisioning) or a non-user caller (provider webhook, operator or dev tooling), guarded by `InternalApiGuard`. If the BFF can send `X-Actor-*` headers for it (`buildBackendHeaders(req)`) it is misplaced: move it to the authenticated controller | `docs/ENGINEERING_RULES_BACKEND.md` § `/internal/` routes are pre-auth only |
+| a new block in a `*.integration.spec.ts` | every route used as a setup step (before the `it()`) has a decorator in the controller: a missing one returns 404 and silently corrupts the setup chain | `docs/CI_TRAPS.md` § Integration test runtime failures |
+| a function that duplicates a shared helper | no inline `deepMerge` (use `apps/backend/src/shared/utils/deep-merge.ts`), and no body that re-implements trimming, digit-stripping or format conversion a shared VO or util already has | `docs/REPOSITORY_STRUCTURE.md` § Shared folder (`apps/backend/src/shared/`) |
+| a response or request field that refers to a stored object (an image or document path: `tenants/…`, `tmp/…`, `*ImageUrl`, `*Path`) | the response carries a full URL from `IStorageService.getPublicUrl`, resolved at the response boundary; requests take the path. In `apps/web/` no code joins a host to a path for saved data (ESLint `IMAGE_BASE_URL_SELECTOR` blocks only `NEXT_PUBLIC_HOTSITE_IMAGE_BASE_URL`; a hardcoded host or a second variable is not caught) | `docs/API_CONTRACTS.md` § Stored objects in responses and requests |
+| a changed `.tsx` in `apps/web/` with `<Image fill>` | it also has a `sizes` prop (`"100vw"` full width, `"(min-width: 640px) 50vw, 100vw"` half column); no ESLint rule enforces it | `docs/ANTI_PATTERNS.md` (`<Image fill>` without `sizes`) |
+| a changed file in `apps/web/` that fetches | `bffServerFetch` is never in a `'use client'` file; `bffClient` is never in a Server Component (`page.tsx`, `layout.tsx`, or any file without `'use client'`); no raw `fetch()` builds a BFF route URL outside `apps/web/shared/lib/api/` and `features/*/api/` | `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer |
+| a file the script flagged for `--ba-*` (check 27) | the variable is not coming from a hotsite component imported into the dashboard; a file under `shells/dashboard/` or a dashboard/account tree of a feature is a defect (rewrite with Tailwind and shadcn); `features/customer` is allowed only for the three tenant-branded customer files | `docs/ENGINEERING_RULES_FRONTEND.md` § The `--ba-*` exception |
+| a file the script flagged for `dangerouslySetInnerHTML` (WEB-1) | the value passed to `__html` is sanitized (`DOMPurify.sanitize()` or equivalent) before use | `docs/ENGINEERING_RULES_SHARED.md` § Controller, Route, and Shared-UI Boundaries |
+| a changed component in `apps/web/features/**/components`, `apps/web/shells/**/components` or `apps/web/shared/components` | every field of a component's props `interface` or `type` is `readonly` (Sonar S6759) | `docs/ENGINEERING_RULES_SHARED.md` § Controller, Route, and Shared-UI Boundaries |
 
 ### Design quality (the questions `/story-discovery` §4o2 asked)
 For every new class, module or helper in the diff, check without waiting for a reviewer: infrastructure (a cache, a client, I/O) sits behind a port provided through DI and no concrete adapter is created with `new` at module scope or held in module-level mutable state; the same call, decorator or helper does not exist twice across the two apps or the diff (extract it into `packages/*` when both need it); nothing is exported without a consumer. A **new** component with no port, or a duplicate, is a finding to fix before the PR opens, not after. A new BFF guard, interceptor or cache that calls the backend to decide something the backend already decides (entitlement, suspension, status) is also a finding: remove it and annotate the backend route (`docs/BFF_ARCHITECTURE.md` § Purpose, `docs/ANTI_PATTERNS.md`).
 
-### mapXxxError catch chain
-For changed `*.controller.ts` files (backend + BFF), verify use-case calls use `.catch(mapXxxError)` — never `try/catch` with a rethrown `HttpException` inside the controller. For changed `*.use-case.ts` files, verify they never `throw new HttpException` directly (HTTP concerns live at the controller layer only via the error mapper).
-
-### correlationId from event — never generated
-For changed event handler files (`*.handler.ts`, `*.listener.ts`), verify the DTO passed to the use case uses `event.correlationId` — not `uuidv7()` or any newly generated UUID. Handlers pass through, never originate correlation IDs.
-
-### A new job's home, a changed selector's order, a new persistence import
-These three each failed a PR after a green local run (M26-S05), and `/pre-pr` is where they are cheapest to catch:
+### A new job's home and a changed selector's order
+These each failed a PR after a green local run (M26-S05), and `/pre-pr` is where they are cheapest to catch:
 - A class that loops over many rows and calls use cases is a job: it lives in `application/jobs/` as `*.job.ts` and no `*.use-case.ts` imports another use case (`pnpm dep-cruise` fails on it; `docs/ENGINEERING_RULES_BACKEND.md` § Layering inside `application/`).
 - A changed `ORDER BY` or keyset on a job selector is written in the column order of the index that serves it, and its integration spec `EXPLAIN`s the exact SQL (`docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little).
-- A new `import … from 'typeorm'` (even `import type`) outside a `typeorm-*.repository.ts` adapter or another reviewed path in `architecture-policy.json` § `raw-persistence-api` is a finding: a helper that only builds SQL returns plain strings and parameters instead.
 
 ### Cron jobs and cron-published Commands (`*.job.ts`, `domain/commands/*.command.ts`)
 For every changed or new job under `application/jobs/`, verify against `docs/ENGINEERING_RULES_BACKEND.md` § Adding a cron-published event (items 1–11): a per-tenant job loops over tenants only through `TenantJobRunner` (`WindowedTenantJob` is the Booking-local convenience over it for the reminder jobs; a job such as `AvailabilityAlertSweepJob` may call the runner directly) with `REMINDER_WINDOW`/`ALERT_SWEEP_WINDOW` from `tenant-local-window.helpers.ts` (no copied `WINDOW_START`/`WINDOW_END`, no `catch` that only logs, no loop that aborts on the first tenant's error); no `await` inside a `for` loop (use `mapSequentially`), including the publish loop inside `txManager.run()`; reads happen before `txManager.run()`; every Command extends `Command` with a deterministic `dedupKey`; and a new Command with a consumer has its `pubsub-catalog.json` entry regenerated and the story's post-merge Foundation-apply step named. A new Command's payload follows item 11 (booking-side: the contact, like booking events; customer-record-based: ids only).
 
 ### New or changed lock → lock catalog and concurrent test
-For changed files, grep for `lockTenantDay|lockTenantStaff|lockResources|lockService|lockCustomerAlerts|findByIdForUpdate|FOR UPDATE|pessimistic_write|pg_advisory`. If the diff adds one or moves where one is taken, verify the same diff updates `docs/LOCK_CATALOG.md` (§ 3, § 4, § 3.1), that the lock is acquired in the § 2 order, and that a concurrent integration test names it. A lock test that passes with the lock removed is not coverage (`docs/ENGINEERING_RULES_TESTING.md` concurrency rules).
-
-### Object.setPrototypeOf in domain error constructors
-For changed files that define a class extending `Error` (or a base domain error), verify the constructor contains `Object.setPrototypeOf(this, new.target.prototype)` immediately after `super()`. Without it, `instanceof` checks fail silently and every `mapXxxError` branch falls through to 500.
-
-### clearDomainEvents() called AFTER txManager.run()
-For changed use-case files, if domain events are flushed (`clearDomainEvents()` or publishing), verify the flush happens **after** the `txManager.run(async () => { … })` block closes — never inside the transaction callback.
-
-### useExisting adapter token — agent reasoning
-The script (check 24) catches the pattern syntactically. Read flagged `*.module.ts` files to confirm context: `{ provide: TOKEN, useExisting: Adapter }` alongside a standalone `Adapter` in `providers` is the anti-pattern. If the token is the *only* registration and `useExisting` points to a different, unrelated class, it may be intentional — confirm with the surrounding module design. A token-to-token alias, `{ provide: TOKEN, useExisting: OTHER_TOKEN }` where the target is an upper-case Symbol token and not a class (`TRIGGER_BUS` and `PUSHABLE_EVENT_BUS` alias `EVENT_BUS_TRANSPORT`), is not the anti-pattern, and the script no longer flags it (nor a comment line that merely mentions the pattern).
-
-### --ba-* CSS variables in dashboard/account (changed files)
-The script (check 27) flags occurrences; its allowlist excludes the three tenant-branded customer files (see `docs/ENGINEERING_RULES_FRONTEND.md` § The `--ba-*` exception), and any other `features/customer` file is a defect. For each flagged file, read it and confirm the `--ba-` variable isn't coming from a legitimate hotsite component accidentally imported into dashboard. If the file itself is under `apps/web/components/dashboard/` or `apps/web/components/account/`, it is a defect — rewrite using Tailwind + shadcn.
-
-### /internal/ routes used for authenticated endpoints
-For any new `@Controller('/internal/...')` or new paths containing `/internal/` in changed controller files, verify the endpoint is pre-auth only (OAuth callback before a JWT exists: `handleStaffLogin`, `findOrCreate`, `link-google`). If the BFF can include actor headers, the endpoint must not be `/internal/` — move it to the authenticated controller.
-
-### bffServerFetch / bffClient transport mismatch
-For changed `apps/web/` files:
-- `bffServerFetch` in a file marked `'use client'` → **FAIL**
-- `bffClient` in a Server Component (`page.tsx`, `layout.tsx`, or any file without `'use client'`) → **FAIL**
-- Raw `fetch()` building a BFF route URL outside `lib/api/<name>.ts` → **FAIL**
-
-### Stored objects resolved on the backend
-For changed backend `*.use-case.ts` / `*.mapper.ts` / controller result mapping and BFF mappers: a response field that refers to a stored object (an image or document path: `tenants/…`, `tmp/…`, a `*ImageUrl` / `*Path` field built from a stored value) must be a full URL from `IStorageService.getPublicUrl`, resolved at the response boundary, never the raw stored path — and requests take the path. For changed `apps/web/` files, no code may join a host to a path for saved data (ESLint `IMAGE_BASE_URL_SELECTOR` blocks reading `NEXT_PUBLIC_HOTSITE_IMAGE_BASE_URL`; a hardcoded host or a second variable is not caught by it). `docs/API_CONTRACTS.md` § Stored objects in responses and requests.
-
-### RequestModule imported explicitly
-For changed `*.module.ts` files whose controllers or services inject `RequestContext`, verify `RequestModule` appears in the `imports:` array. `RequestModule` is not `@Global()` — every consuming module must import it explicitly.
-
-### WEB-1. Verify dangerouslySetInnerHTML sanitization
-If the script flagged any `dangerouslySetInnerHTML` occurrence, read those files and verify the value passed to `__html` is sanitized (e.g. `DOMPurify.sanitize()`) before use. Raw, un-sanitized input is an XSS vulnerability.
-
-### WEB-2. Non-readonly props in changed React components (S6759)
-For changed `*.tsx` files in `apps/web/components/`, find `interface` or `type` declarations used as component props. Report any field not marked `readonly`. Every field in a component props interface must be `readonly`.
-
-### BE-6. No utility functions duplicated outside src/shared/utils/
-Check changed files for:
-- `deepMerge` implemented inline instead of imported from `src/shared/utils/deep-merge`
-- Function bodies that re-implement string trimming, digit-stripping, or format conversion already in a shared VO or util
+For changed files, grep for `lockTenantDay|lockTenantStaff|lockResources|lockService|lockCustomerAlerts|findByIdForUpdate|FOR UPDATE|pessimistic_write|pg_advisory`. If the diff adds one or moves where one is taken, verify the lock is acquired in the order `docs/LOCK_CATALOG.md` (§ 2) gives and that a concurrent integration test names it (`lock-catalog-coverage` only checks that the method's name appears in the catalog, so an acquisition that is added or moved still needs its § 3 entry, § 4 sequence and § 3.1 test updated by hand, and the catalog's order and business case reread against the change). A lock test that passes with the lock removed is not coverage (`docs/ENGINEERING_RULES_TESTING.md` concurrency rules).
 
 ### Every new source file has its own unit spec, and the changed files are measured one by one
 For every file the diff adds under `apps/backend/src/contexts/*/{domain,application,infrastructure}/`, `apps/bff/src/features/**` or `packages/*/src/` (not a port, a module, a `*.types.ts`/`*.dto.ts`, a builder or an in-memory fake), a sibling `<name>.spec.ts` must exist. An integration spec, or the spec of a use case that calls the file, does not replace it: pure helpers, row mappers and SQL-result mappers are exactly what those hide. Then measure the changed files, not the suite: run `pnpm --filter @ikaro/backend exec jest <spec paths> --selectProjects unit --coverage --collectCoverageFrom='<path relative to src>' --coverageReporters=text > <scratchpad>/cov.log 2>&1` (the jest `rootDir` is `src`, so a glob starting `apps/...` matches nothing and prints 0%; send the output to a file because the app logs bury the table) and the same with `pnpm --filter @ikaro/bff` for BFF files. A file under about 80% lines, or an exported function no unit test runs, is a finding to fix before the PR opens. (M26-S14: a pure helper had no spec, a SQL-result mapper sat at 25% and a row-mapper function never ran in a unit test, a tiebreak branch and a BFF mapping were uncovered; SonarCloud's gate is differential and the integration specs ran all of it, and three review rounds did not notice. The user did.)
@@ -177,6 +130,27 @@ For every file the diff adds under `apps/backend/src/contexts/*/{domain,applicat
 Re-read the story's `Resolved during story-discovery` block (its pattern, decisions, locked file list, named test plan and non-goals; older stories may call these "Decisions already made" or "Locked at `/story-discovery`") and its "Files to create/modify" list, and compare each against the diff. A decision not implemented as written, a listed file that is missing or moved, or a listed artifact (a builder, a helper, a doc, a test) that was dropped is a **deviation**. Do not open the PR with one unannounced: tell the user in the same message what the story said, what shipped and why, and when it is deliberate update the story text in the PR's own commit. A reviewer must never be the first to find one. (M23-S44: the story specified a builder and a round-trip test, the implementation shipped only the parser, and Codex raised it as a Critical in round 1.)
 
 Do the same for the story's `Acceptance criteria — technical` bullets: each one names a spec, test or command that proves it, found in the diff or in CI. A bullet that holds only by construction ("imports nothing from X", "exempt", "not blocked") needs a test that pins it, and the pin must run through the new mechanism itself: existing specs that run without the new guard, decorator or gate and stay green prove nothing about an "exempt" or "not blocked" line, so it needs its own named test in the new spec (M25-S18a: the guard's exempt-tenant guarantee was argued from unchanged specs and cost a review round). A bullet with none is a deviation to fix or announce, not something to leave for `/mark-done` to find after the merge (TD57-S01: an action-pane line saying `shared/` imports nothing from `@/shells` had no test, and neither the PR review nor CI noticed).
+
+--- A story with no `Resolved during story-discovery` block (an older one, or one that skipped discovery) has no locked decisions to diff: say so in the summary and rely on its acceptance criteria and the use case.
+
+### Acceptance criteria and use-case flows: all of them, before the PR opens
+
+The checks above prove the code is well made; this one proves it is **complete**. `/mark-done` audits the same things after the merge, and a gap found there costs a follow-up PR, so find it now. Read the story's `Acceptance criteria — product` **and** `— technical` lists and the use case it cites (`docs/USE_CASES.md`), then build one table, one row per item:
+
+- every **product** bullet: the code path (`file:line`) or test that delivers the behavior, including each error and edge case it names (the exact status, message and copy, not "an error");
+- every **technical** bullet: the spec, test or command that proves it (the paragraph above on bullets that hold only by construction applies);
+- the use case's **main flow and every alternative flow the story's scope includes**: the test or code path for each. An alternative flow or edge case that is in the use case but in no AC line is exactly what a user finds later: either implemented and tested now, or named in "Deviations" below as out of scope with the reason;
+- the story's **non-goals**: confirm none was built.
+
+A row with no evidence is fixed now, or announced as a deviation: never left for a reviewer or `/mark-done` to find. This table goes into the PR body (Final step), where `/pr-review` and `/mark-done` read it.
+
+### Definition of Done: the rows this diff triggers
+
+Walk `docs/DEFINITION_OF_DONE.md`: its checklist, and the table "Which checks a story's diff triggers" (`/mark-done` Step 4 runs the same table after the merge). For each item the diff triggers, record the evidence or "n/a: <why>"; the ones that most often reach review unchecked are a changed algorithm or event not reflected in `docs/BUSINESS_LOGIC_REFERENCE.md`, a migration without its `docs/DATABASE_SCHEMA.md` table and `integration-global-setup.ts` registration, a flipped journey `GAP` status, sibling Create/Edit files that drifted apart, and a getter derived from aggregate state with no test that runs every transition touching its inputs. A check that can only run after the merge (a Pub/Sub IAM binding, a live cloud state) is listed as "post-merge: `/mark-done`", not skipped.
+
+### Read your own diff
+
+Read `git diff origin/main...HEAD` once end to end as a reviewer would: leftover debug code, commented-out code, a `TODO` with no TD behind it, an unrelated edit, a file outside the story's locked list, a secret or token (Gitleaks gates the repo, and it is public). Anything unexplained is removed or explained in the PR body.
 
 ---
 
@@ -190,7 +164,7 @@ apps/bff/ changed      →  /bad-smell-audit bff --pr
 apps/web/ changed      →  /bad-smell-audit web --pr
 ```
 
-The `--pr` flag scopes the audit to files changed in this branch only. BE-4 is retired entirely (mechanized by `pnpm architecture-check`, TD37-S07) and no longer runs in either mode. Use `/bad-smell-audit backend` (no flag) for a full codebase audit on demand.
+The `--pr` flag scopes the audit to files changed in this branch only. BE-4 is retired from both `/bad-smell-audit` modes (mechanized by `pnpm architecture-check`, TD37-S07); the script's own diff-scoped BE-4 (Step 1) still runs. Use `/bad-smell-audit backend` (no flag) for a full codebase audit on demand.
 
 Wait for all invocations to complete before continuing. Any FAIL from bad-smell-audit blocks Step 4.
 
@@ -250,7 +224,9 @@ Emit the full summary:
 Step 0   pre-flight          ✅
 Step 1   script              ✅  0 issues
 Step 2   type-check + lint   ✅  clean
-Step 3a  agent checks        ✅  clean
+Step 3a  agent checks        ✅  clean  (triggered rows only, the rest n/a)
+Step 3a  AC + UC flows        ✅  N of N evidenced (table in the PR body)
+Step 3a  Definition of Done   ✅  rows triggered: <list> / n/a
 Step 3b  bad-smell-audit     ✅  clean (backend + web)
 Step 4   integration tests   ✅  X suites, Y tests
 
@@ -268,9 +244,23 @@ gh pr create --title "feat(<context>): <description> (<story-id>)" --repo lmmore
 ## Story
 <story-id>
 
+## Acceptance criteria evidence
+| Acceptance criterion (product and technical) | Evidence: `file:line`, test, or command |
+|---|---|
+| <criterion> | <evidence> |
+
+Use case flows: <UC-0NN main flow and each alternative flow in scope, each with its test or path; anything out of scope named with the reason>
+
+## Deviations from the story
+<none, or: what the story said, what shipped and why>
+
 ## Test plan
-- [ ] Unit tests pass
-- [ ] Type-check clean
+- Type-check, lint, unit: <result>
+- Integration: <related N of M, ran related | ran all>: <result>
+- E2E: <result, or "none: covered by <where>">
+
+## Not verified
+<what could not be checked here and why (for example a live check that can only run after the merge), or "none">
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
