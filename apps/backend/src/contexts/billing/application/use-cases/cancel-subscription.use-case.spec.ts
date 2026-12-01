@@ -178,7 +178,8 @@ describe('CancelSubscriptionUseCase (UC-133)', () => {
       const subscription = new SubscriptionBuilder()
         .withStatus('PAST_DUE')
         .withTrialEndsAt(null)
-        .withCurrentPeriod(new Date('2026-02-01T03:00:00Z'), localDateEndUTC('2026-02-28', ZONE))
+        // A paid period that still runs: only the PAST_DUE rule makes this cancel immediate.
+        .withCurrentPeriod(new Date('2026-03-01T03:00:00Z'), MARCH_END)
         .build();
       await h.seedTenant(subscription);
       const overdue = await h.seedCharge(subscription, {
@@ -233,6 +234,40 @@ describe('CancelSubscriptionUseCase (UC-133)', () => {
     });
   });
 
+  describe('a payment the provider step finds changes the committed state, and the answer follows it', () => {
+    const unpaidTrialWithInvoicePaidAtProvider = async () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('TRIALING')
+        .withTrialEndsAt(new Date('2026-03-20T03:00:00Z'))
+        .withNextDueDate('2026-04-20')
+        .build();
+      await h.seedTenant(subscription);
+      const first = await h.seedCharge(subscription, {
+        period: ['2026-03-20', '2026-04-19'],
+        dueDate: '2026-03-20',
+      });
+      h.provider.simulatePayment(first.providerChargeId!, 'PIX');
+      return subscription;
+    };
+
+    it('an unpaid trial whose first invoice was paid at the provider: the payment undid the immediate suspension, so the cancel is asked again and scheduled at the paid end', async () => {
+      const subscription = await unpaidTrialWithInvoicePaidAtProvider();
+
+      const result = await cancel(subscription);
+
+      expect(result).toEqual({ cancelAt: localDateEndUTC('2026-04-19', ZONE).toISOString() });
+      const now = await stored(subscription);
+      expect([now.status, now.cancelAt]).toEqual(['ACTIVE', localDateEndUTC('2026-04-19', ZONE)]);
+    });
+
+    it('a failed read after the payment does not fail a cancel that is committed: the decided answer stands', async () => {
+      const subscription = await unpaidTrialWithInvoicePaidAtProvider();
+      jest.spyOn(h.subscriptions, 'findFreshByTenantId').mockRejectedValue(new Error('db blip'));
+
+      await expect(cancel(subscription)).resolves.toEqual({ status: 'SUSPENDED', cancelAt: null });
+    });
+  });
+
   describe('a trial whose first invoice is paid keeps access to the end of that paid period', () => {
     it('schedules the cancel at the first period end, not at the trial end, and the trial still ends as usual', async () => {
       const subscription = new SubscriptionBuilder()
@@ -259,18 +294,26 @@ describe('CancelSubscriptionUseCase (UC-133)', () => {
   });
 
   describe('the charge lock (B-C1) after the subscription lock', () => {
-    it('locks every charge it closes in one batched, tenant-scoped call', async () => {
+    it('locks every charge it closes in one batched, tenant-scoped call and cancels all of them', async () => {
       const subscription = active();
       await h.seedTenant(subscription);
-      const next = await h.seedCharge(subscription, {
+      const april = await h.seedCharge(subscription, {
         period: ['2026-04-01', '2026-04-30'],
         dueDate: '2026-04-01',
+      });
+      const may = await h.seedCharge(subscription, {
+        period: ['2026-05-01', '2026-05-31'],
+        dueDate: '2026-05-01',
       });
       const lock = jest.spyOn(h.charges, 'findByIdsForUpdate');
 
       await cancel(subscription);
 
-      expect(lock).toHaveBeenCalledWith(subscription.tenantId, [next.id]);
+      expect(lock).toHaveBeenCalledTimes(1);
+      expect(lock.mock.calls[0]![0]).toBe(subscription.tenantId);
+      expect([...lock.mock.calls[0]![1]].sort()).toEqual([april.id, may.id].sort());
+      expect((await charge(subscription, april.id)).status).toBe('CANCELED');
+      expect((await charge(subscription, may.id)).status).toBe('CANCELED');
     });
 
     it('a charge that became PAID between the read and the lock is not cancelled and does not fail the cancel', async () => {

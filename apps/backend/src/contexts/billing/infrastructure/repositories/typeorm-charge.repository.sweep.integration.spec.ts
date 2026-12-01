@@ -244,6 +244,11 @@ describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () 
       const latest = await repo.findLatestPaidPeriodEnd(t.tenantId, t.subscriptionId);
 
       expect(latest?.value).toBe('2026-03-31');
+      // The tenant filter holds on its own: another tenant's lookup of this very subscription id
+      // finds nothing (a lookup keyed by the subscription id alone would answer 2026-03-31).
+      await expect(
+        repo.findLatestPaidPeriodEnd(other.tenantId, t.subscriptionId),
+      ).resolves.toBeNull();
     });
 
     it('answers null when nothing was paid', async () => {

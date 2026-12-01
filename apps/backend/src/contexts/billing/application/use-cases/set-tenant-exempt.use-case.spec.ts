@@ -43,6 +43,10 @@ describe('SetTenantExemptUseCase', () => {
       platform,
       { appEnv: 'local', platformOwnerSlug: OWNER_SLUG },
       charges,
+      // The use case calls only `execute` on this service, and this spec asserts that call; the real
+      // service needs a provider registry and four repositories that nothing here reads (its own
+      // behaviour is covered by provider-charge-cancellation.service.spec.ts and the cancel and
+      // reactivate integration spec), so the double carries just that one method.
       { execute: cancelAtProvider } as unknown as ProviderChargeCancellationService,
     );
   });

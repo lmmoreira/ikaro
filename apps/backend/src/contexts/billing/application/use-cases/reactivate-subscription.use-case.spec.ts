@@ -287,11 +287,33 @@ describe('ReactivateSubscriptionUseCase (UC-134)', () => {
     });
   });
 
+  describe('a scheduled cancel whose date has passed, before the sweep suspends it', () => {
+    it('is refused with CANCELLATION_DUE and changes nothing: no cancel undone, no due date moved, no charge', async () => {
+      h.clock.setTo(new Date('2026-04-01T03:00:00Z'));
+      const subscription = scheduledCancel();
+      await h.seedTenant(subscription);
+
+      const refusal = await reactivate(subscription).catch((err: unknown) => err);
+      expect(refusal).toBeInstanceOf(ReactivateNotAllowedError);
+      expect(refusal).toMatchObject({ reason: 'CANCELLATION_DUE' });
+
+      const now = await stored(subscription);
+      expect([now.cancelAt, now.nextDueDate?.value]).toEqual([MARCH_END, '2026-05-01']);
+      expect(published()).toEqual([]);
+      expect(await h.charges.findOpenByTenant(subscription.tenantId)).toEqual([]);
+    });
+  });
+
   describe('the charge lock (B-C1) after the subscription lock', () => {
-    it('locks every open charge in one batched, tenant-scoped call', async () => {
+    it('locks every open charge in one batched, tenant-scoped call and cancels all of them', async () => {
       const subscription = suspended('NON_PAYMENT');
       await h.seedTenant(subscription);
-      const stale = await h.seedCharge(subscription, {
+      const february = await h.seedCharge(subscription, {
+        period: ['2026-02-01', '2026-02-28'],
+        dueDate: '2026-02-01',
+        status: 'OVERDUE',
+      });
+      const march = await h.seedCharge(subscription, {
         period: ['2026-03-01', '2026-03-31'],
         dueDate: '2026-03-01',
         status: 'OVERDUE',
@@ -300,7 +322,11 @@ describe('ReactivateSubscriptionUseCase (UC-134)', () => {
 
       await reactivate(subscription);
 
-      expect(lock).toHaveBeenCalledWith(subscription.tenantId, [stale.id]);
+      expect(lock).toHaveBeenCalledTimes(1);
+      expect(lock.mock.calls[0]![0]).toBe(subscription.tenantId);
+      expect([...lock.mock.calls[0]![1]].sort()).toEqual([february.id, march.id].sort());
+      expect((await charge(subscription, february.id)).status).toBe('CANCELED');
+      expect((await charge(subscription, march.id)).status).toBe('CANCELED');
     });
 
     it('a charge that became PAID between the read and the lock is left alone and does not fail the reactivate', async () => {
@@ -333,18 +359,42 @@ describe('ReactivateSubscriptionUseCase (UC-134)', () => {
     const answer = (creation: string, paid = false) =>
       jest.spyOn(h.reissue, 'execute').mockResolvedValueOnce({ paid, creation: creation as never });
 
-    it.each(['CANCELED', 'EXEMPT'])(
-      '%s: the charge was closed meanwhile (a plan save re-issued it): the answer is the charge open now, not an error',
-      async (creation) => {
-        const subscription = suspended('NON_PAYMENT');
-        await h.seedTenant(subscription);
-        answer(creation);
+    // What happens between the commit and the provider call: the charge the use case inserted is
+    // closed by someone else, and the provider step then answers about the closed charge.
+    const closedMeanwhile = async (subscription: Subscription, replace: boolean) => {
+      const original = (await openRecovery(subscription))!;
+      original.cancelLocally();
+      await h.charges.save(original);
+      if (!replace) return { original, replacement: null };
+      const replacement = await h.recoveryPlanner.planReplacing(subscription, h.clock.now());
+      await h.charges.save(replacement);
+      return { original, replacement };
+    };
 
-        const result = await reactivate(subscription);
+    it('CANCELED: a plan save re-issued the charge meanwhile: the answer is the replacement, not an error', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      let replacementId: string | null = null;
+      jest.spyOn(h.reissue, 'execute').mockImplementationOnce(async () => {
+        replacementId = (await closedMeanwhile(subscription, true)).replacement!.id;
+        return { paid: false, creation: 'CANCELED' };
+      });
 
-        expect(result.openCharge).toMatchObject({ kind: 'RECOVERY' });
-      },
-    );
+      const result = await reactivate(subscription);
+
+      expect(result.openCharge?.id).toBe(replacementId);
+    });
+
+    it('EXEMPT: the tenant was exempted meanwhile and the charge closed: no charge is handed over, no error', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.seedTenant(subscription);
+      jest.spyOn(h.reissue, 'execute').mockImplementationOnce(async () => {
+        await closedMeanwhile(subscription, false);
+        return { paid: false, creation: 'EXEMPT' };
+      });
+
+      await expect(reactivate(subscription)).resolves.toEqual({ cancelAt: null, openCharge: null });
+    });
 
     it('HELD: the billing identity went missing meanwhile → BILLING_ADDRESS_REQUIRED', async () => {
       const subscription = suspended('NON_PAYMENT');

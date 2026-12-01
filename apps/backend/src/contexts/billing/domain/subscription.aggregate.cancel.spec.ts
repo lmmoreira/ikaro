@@ -148,7 +148,7 @@ describe('Subscription — cancel and reactivate (UC-133, UC-134)', () => {
         'RECOVERY',
       ],
     ])('%s → %s', (_label, build, path) => {
-      expect(build().build().reactivationPath()).toBe(path);
+      expect(build().build().reactivationPath(NOW)).toBe(path);
     });
 
     it.each<[string, () => SubscriptionBuilder, string]>([
@@ -170,8 +170,47 @@ describe('Subscription — cancel and reactivate (UC-133, UC-134)', () => {
     ])('refuses %s', (_label, build, reason) => {
       const subscription = build().build();
 
-      expect(() => subscription.reactivationPath()).toThrow(ReactivateNotAllowedError);
-      expect(() => subscription.reactivationPath()).toThrow(expect.objectContaining({ reason }));
+      expect(() => subscription.reactivationPath(NOW)).toThrow(ReactivateNotAllowedError);
+      expect(() => subscription.reactivationPath(NOW)).toThrow(expect.objectContaining({ reason }));
+    });
+
+    describe('a scheduled cancel whose date has passed', () => {
+      const scheduled = (status: SubscriptionStatus) =>
+        new SubscriptionBuilder().withStatus(status).withCancelAt(CANCEL_AT).build();
+      const justBefore = new Date(CANCEL_AT.getTime() - 1);
+
+      it.each<SubscriptionStatus>(['ACTIVE', 'PAST_DUE', 'TRIALING'])(
+        'a %s subscription is refused at cancelAt, the same boundary as the sweep',
+        (status) => {
+          const subscription = scheduled(status);
+
+          expect(() => subscription.reactivationPath(CANCEL_AT)).toThrow(
+            expect.objectContaining({ reason: 'CANCELLATION_DUE' }),
+          );
+          expect(() => subscription.reactivationPath(CANCEL_AT)).toThrow(ReactivateNotAllowedError);
+        },
+      );
+
+      it('is still undoable one millisecond before cancelAt', () => {
+        expect(scheduled('ACTIVE').reactivationPath(justBefore)).toBe('CLEAR_CANCEL');
+      });
+
+      it('stays refused long after cancelAt, until the sweep suspends it', () => {
+        const later = new Date(CANCEL_AT.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+        expect(() => scheduled('ACTIVE').reactivationPath(later)).toThrow(
+          expect.objectContaining({ reason: 'CANCELLATION_DUE' }),
+        );
+      });
+
+      it('is the recovery path once the sweep has suspended it (CANCELED, old cancelAt stored)', () => {
+        const suspended = new SubscriptionBuilder()
+          .withSuspension('CANCELED', CANCEL_AT)
+          .withCancelAt(CANCEL_AT)
+          .build();
+
+        expect(suspended.reactivationPath(CANCEL_AT)).toBe('RECOVERY');
+      });
     });
   });
 

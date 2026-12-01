@@ -66,7 +66,14 @@ export class CancelSubscriptionUseCase {
     private readonly cancellation: ProviderChargeCancellationService,
   ) {}
 
-  async execute(input: CancelSubscriptionUseCaseInput): Promise<CancelSubscriptionUseCaseResult> {
+  execute(input: CancelSubscriptionUseCaseInput): Promise<CancelSubscriptionUseCaseResult> {
+    return this.cancel(input, true);
+  }
+
+  private async cancel(
+    input: CancelSubscriptionUseCaseInput,
+    mayAskAgain: boolean,
+  ): Promise<CancelSubscriptionUseCaseResult> {
     const { tenantId, correlationId } = input;
     const outcome = await this.cancelLocked(input);
     if (outcome.providerCancelIds.length === 0) return outcome.result;
@@ -80,20 +87,27 @@ export class CancelSubscriptionUseCase {
         );
         return null;
       });
-    // An invoice the provider says was just paid is the payment: it moved `cancelAt` to the end of
-    // what was paid, so the answer is the committed date, not the one decided before the call.
+    // An invoice the provider says was just paid is the payment, and applying it changed the stored
+    // state: the answer is the committed one, not the one decided before the call.
     return provider !== null && provider.paid > 0
-      ? this.committedAnswer(tenantId, outcome.result)
+      ? this.committedAnswer(input, outcome.result, mayAskAgain)
       : outcome.result;
   }
 
+  // The cancel is committed, so a failed read is no reason to fail the request: the decided answer
+  // stands. A payment can also have undone the cancel itself (an unpaid trial's first invoice paid
+  // at the provider reactivates the subscription the cancel had just suspended): the paid period is
+  // known now, so the manager's cancel is asked once more against the committed state.
   private async committedAnswer(
-    tenantId: string,
+    input: CancelSubscriptionUseCaseInput,
     decided: CancelSubscriptionUseCaseResult,
+    mayAskAgain: boolean,
   ): Promise<CancelSubscriptionUseCaseResult> {
-    if (decided.cancelAt === null) return decided;
-    const fresh = await this.subscriptions.findFreshByTenantId(tenantId);
-    return fresh?.cancelAt ? { cancelAt: fresh.cancelAt.toISOString() } : decided;
+    const fresh = await this.subscriptions.findFreshByTenantId(input.tenantId).catch(() => null);
+    if (fresh === null) return decided;
+    if (fresh.status === 'SUSPENDED') return { status: 'SUSPENDED', cancelAt: null };
+    if (fresh.cancelAt !== null) return { cancelAt: fresh.cancelAt.toISOString() };
+    return mayAskAgain ? this.cancel(input, false) : decided;
   }
 
   // The saves stay inline in this callback (the `transactional-save` rule).

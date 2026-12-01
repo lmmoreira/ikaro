@@ -663,8 +663,11 @@ export class Subscription extends AggregateRoot {
    * What the manager's reactivate does here (UC-134): `CLEAR_CANCEL` for a scheduled cancel,
    * `RECOVERY` for a payment suspension (`NON_PAYMENT`, `PAYMENT_REVERSED`, `CANCELED`). An
    * `OPERATOR` suspension is lifted only by the operator, and anything else has nothing to reactivate.
+   * A scheduled cancel whose `cancelAt` has passed is no longer undoable (the paid period is over and
+   * the sweep suspends it next): refused, so the manager pays the recovery charge instead of getting
+   * the grace for free. Same boundary as `isCancelDue`, the sweep's own.
    */
-  reactivationPath(): 'CLEAR_CANCEL' | 'RECOVERY' {
+  reactivationPath(now: Date): 'CLEAR_CANCEL' | 'RECOVERY' {
     if (this._exempt) throw new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE');
     if (this._status === 'SUSPENDED') {
       if (this._suspensionReason === 'OPERATOR') {
@@ -672,6 +675,7 @@ export class Subscription extends AggregateRoot {
       }
       return 'RECOVERY';
     }
+    if (this.isCancelDue(now)) throw new ReactivateNotAllowedError('CANCELLATION_DUE');
     if (this.cancelScheduled) return 'CLEAR_CANCEL';
     throw new ReactivateNotAllowedError('NOTHING_TO_REACTIVATE');
   }

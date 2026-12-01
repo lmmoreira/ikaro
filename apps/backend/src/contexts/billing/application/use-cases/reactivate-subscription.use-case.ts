@@ -66,7 +66,8 @@ const HANDED_OVER: ReadonlySet<ProviderChargeCreationResult> = new Set([
 /**
  * UC-134: the manager reactivates. `reactivationPath()` decides under B-R1:
  *
- * - **A scheduled cancel** (within the paid period): `clearCancel`. The cancelled period's charge
+ * - **A scheduled cancel** (within the paid period; once `cancelAt` has passed it is refused with
+ *   `CANCELLATION_DUE` until the sweep suspends it): `clearCancel`. The cancelled period's charge
  *   is not rebuilt here: the due date moves back to its start when no live charge holds it, and
  *   `PeriodChargeIssuer` issues it after commit (prices, the address hold, the issue lead and the
  *   provider creation are its rules). No event, no email.
@@ -120,7 +121,7 @@ export class ReactivateSubscriptionUseCase {
   private reactivateLocked(input: ReactivateSubscriptionUseCaseInput): Promise<Reactivation> {
     return this.txManager.run(async () => {
       const subscription = await loadSubscriptionForUpdate(this.subscriptions, input.tenantId);
-      if (subscription.reactivationPath() === 'CLEAR_CANCEL') {
+      if (subscription.reactivationPath(this.clock.now()) === 'CLEAR_CANCEL') {
         const issuePeriod = await this.clearCancel(subscription);
         await this.subscriptions.save(subscription);
         return { cancelChargeIds: [], recoveryChargeId: null, issuePeriod };

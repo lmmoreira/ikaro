@@ -29,12 +29,15 @@ export class CancelNotAllowedError extends BillingDomainError implements DomainE
 }
 
 /** Why a reactivate is refused (UC-134). `PURGED` arrives with M27, which owns the purge. */
-export type ReactivateNotAllowedReason = 'OPERATOR_SUSPENSION' | 'NOTHING_TO_REACTIVATE';
+export type ReactivateNotAllowedReason =
+  'OPERATOR_SUSPENSION' | 'NOTHING_TO_REACTIVATE' | 'CANCELLATION_DUE';
 
 /**
  * The manager's reactivate has nothing to do or is not theirs to do: an `OPERATOR` suspension is
- * lifted only by the operator, and a subscription that is neither cancelling nor suspended has
- * nothing to reactivate (UC-134). Distinct from `UnsuspendNotAllowedError`, the operator route's. `409`.
+ * lifted only by the operator, a subscription that is neither cancelling nor suspended has nothing
+ * to reactivate, and a cancellation whose date has passed can no longer be undone: the paid period is
+ * over, so the manager reactivates once the sweep has suspended it, through the recovery charge
+ * (UC-134). Distinct from `UnsuspendNotAllowedError`, the operator route's. `409`.
  */
 export class ReactivateNotAllowedError extends BillingDomainError implements DomainErrorShape {
   readonly code = BillingErrorCode.REACTIVATE_NOT_ALLOWED;

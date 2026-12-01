@@ -56,6 +56,9 @@ describe('InternalBillingOperatorController', () => {
           platformOwnerSlug: null,
         },
         new InMemoryChargeRepository(),
+        // These routes never reach the provider step (no charge exists in this spec), and the real
+        // service needs a registry and four repositories, so a one-method double stands in; the
+        // exempt hook's provider call is asserted in set-tenant-exempt.use-case.spec.ts.
         { execute: jest.fn() } as unknown as ProviderChargeCancellationService,
       ),
       new ListTenantBillingStatusUseCase(subscriptions, new InMemoryChargeRepository(), clock),

@@ -75,7 +75,9 @@ export class ProviderChargeCancellationService {
 
   async execute(input: CancelProviderChargesCommand): Promise<CancelProviderChargesResult> {
     const result = { cancelled: 0, paid: 0, leftFlagged: 0, skipped: 0 };
-    const subscription = await this.subscriptions.findByTenantId(input.tenantId);
+    // Read past the access cache: `exempt` decides whether a paid fact carries a billing email, and
+    // an exemption committed a moment ago (the operator's hook calls this service) must be seen.
+    const subscription = await this.subscriptions.findFreshByTenantId(input.tenantId);
     if (subscription === null) return { ...result, skipped: input.chargeIds.length };
     const outcomes = await mapSequentially(input.chargeIds, (chargeId) =>
       this.cancelOne(subscription, chargeId, input).catch((err: unknown): CancelOutcome => {
