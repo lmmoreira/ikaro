@@ -103,7 +103,33 @@ export interface SummaryParts {
   readonly openCharge: Charge | null;
   readonly firstChargePaid: boolean;
   readonly addressRequired: boolean;
+  /** Where a cancel made now takes effect (`readCancelAt`), read only while a cancel is possible. */
+  readonly cancelEffectiveAt: Date | null;
   readonly now: Date;
+  /** `now` as a calendar day in the subscription's own zone. */
+  readonly today: CalendarDate;
+}
+
+type PageFacts = Pick<
+  BillingSummaryReadyResponse,
+  'suspendedAt' | 'hasEverPaid' | 'nextInvoiceIssuesAt' | 'canCancel' | 'cancelEffectiveAt'
+>;
+
+/**
+ * What the manager page reads to word the suspension, the retention, the next invoice and the
+ * cancel (M26-S40). Every decision is the aggregate's (or `readCancelAt`'s); this only maps them.
+ */
+function toPageFacts(subscription: Subscription, parts: SummaryParts): PageFacts {
+  return {
+    suspendedAt: iso(subscription.suspendedAt),
+    hasEverPaid: subscription.hasEverPaid,
+    nextInvoiceIssuesAt: subscription.nextInvoiceIssueDate(parts.today, {
+      openInvoice: parts.openCharge !== null,
+      firstInvoicePaid: parts.firstChargePaid,
+    }),
+    canCancel: subscription.canCancel,
+    cancelEffectiveAt: iso(parts.cancelEffectiveAt),
+  };
 }
 
 /**
@@ -132,6 +158,7 @@ export function toReadySummary(
     suspendsAt: iso(subscription.suspendsAt),
     cancelAt: iso(subscription.cancelAt),
     purgeAt: iso(subscription.purgeAt),
+    ...toPageFacts(subscription, parts),
     planConfirmationRequired: subscription.planConfirmationRequired,
     planConfirmationFallbackAt: subscription.planConfirmationFallbackDate,
     canDiscard: false,

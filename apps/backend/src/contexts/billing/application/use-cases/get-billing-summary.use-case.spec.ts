@@ -13,6 +13,7 @@ import { InMemoryChargeRepository } from '../../../../test/repositories/billing/
 import { InMemoryFeaturePriceRepository } from '../../../../test/repositories/billing/in-memory-feature-price.repository';
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
 import { testAddress } from '../../../../test/utils/address-helpers';
+import { localDateEndUTC } from '../../../../shared/utils/calendar-date';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import type { FeatureTier } from '../../domain/feature-price.aggregate';
 import type { Subscription } from '../../domain/subscription.aggregate';
@@ -499,6 +500,145 @@ describe('GetBillingSummaryUseCase', () => {
 
     it('is true for a tenant with no billing account row', async () => {
       expect((await readyOf(activeSubscription().build())).addressRequired).toBe(true);
+    });
+  });
+
+  describe('the fields of the manager page (M26-S40)', () => {
+    const endOf = (day: string) => localDateEndUTC(day, 'America/Sao_Paulo');
+    const paidPeriod = (subscription: Subscription, from: string, to: string) =>
+      new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .withPeriod(from, to)
+        .withDueDate(from)
+        .withPaid('PIX', new Date('2026-11-01T12:00:00Z'))
+        .build();
+    // The clock is 2026-11-12 12:00 in São Paulo.
+    const runningTo = (periodEnd: string) =>
+      activeSubscription().withCurrentPeriod(new Date('2026-11-01T03:00:00Z'), endOf(periodEnd));
+
+    it('answers suspendedAt and hasEverPaid for a suspended tenant, who cannot cancel', async () => {
+      const suspendedAt = new Date('2026-11-01T12:00:00Z');
+
+      const summary = await readyOf(
+        new SubscriptionBuilder()
+          .withSuspension('NON_PAYMENT', suspendedAt)
+          .withHasEverPaid(true)
+          .build(),
+      );
+
+      expect(summary).toMatchObject({
+        suspendedAt: suspendedAt.toISOString(),
+        hasEverPaid: true,
+        canCancel: false,
+        cancelEffectiveAt: null,
+      });
+    });
+
+    describe('cancelEffectiveAt (the same rule as the cancel)', () => {
+      it.each<[string, () => Promise<{ subscription: Subscription; expected: Date | null }>]>([
+        [
+          'an active tenant with its current period paid: the period end',
+          async () => ({
+            subscription: runningTo('2026-11-30').build(),
+            expected: endOf('2026-11-30'),
+          }),
+        ],
+        [
+          'the next period already paid: its end, not the current one',
+          async () => {
+            const subscription = runningTo('2026-11-30').build();
+            await charges.save(paidPeriod(subscription, '2026-12-01', '2026-12-31'));
+            return { subscription, expected: endOf('2026-12-31') };
+          },
+        ],
+        [
+          'a paid recovery month: the period end, older paid charges must not win',
+          async () => {
+            const subscription = runningTo('2026-12-04').build();
+            await charges.save(paidPeriod(subscription, '2026-10-01', '2026-10-31'));
+            return { subscription, expected: endOf('2026-12-04') };
+          },
+        ],
+        [
+          'a trial whose first invoice is paid: that first period end',
+          async () => {
+            const subscription = new SubscriptionBuilder()
+              .withStatus('TRIALING')
+              .withTrialEndsAt(new Date('2026-11-20T03:00:00Z'))
+              .withNextDueDate('2026-12-20')
+              .build();
+            await charges.save(paidPeriod(subscription, '2026-11-20', '2026-12-19'));
+            return { subscription, expected: endOf('2026-12-19') };
+          },
+        ],
+        [
+          'an unpaid trial: immediate (null)',
+          async () => ({
+            subscription: new SubscriptionBuilder()
+              .withStatus('TRIALING')
+              .withTrialEndsAt(new Date('2026-11-20T03:00:00Z'))
+              .withNextDueDate('2026-12-20')
+              .build(),
+            expected: null,
+          }),
+        ],
+        [
+          'PAST_DUE: immediate (null), even with a period still running',
+          async () => ({
+            subscription: runningTo('2026-11-30').withStatus('PAST_DUE').build(),
+            expected: null,
+          }),
+        ],
+        [
+          'a paid period that already ended: immediate (null)',
+          async () => ({ subscription: runningTo('2026-11-05').build(), expected: null }),
+        ],
+        [
+          'a paid period of an earlier lifecycle is ignored',
+          async () => {
+            const subscription = new SubscriptionBuilder()
+              .withStatus('TRIALING')
+              .withTrialEndsAt(new Date('2026-11-24T03:00:00Z'))
+              .withNextDueDate('2026-12-24')
+              .build();
+            await charges.save(paidPeriod(subscription, '2026-11-01', '2026-11-30'));
+            return { subscription, expected: null };
+          },
+        ],
+      ])('%s', async (_label, setup) => {
+        const { subscription, expected } = await setup();
+
+        const summary = await readyOf(subscription);
+
+        expect(summary.canCancel).toBe(true);
+        expect(summary.cancelEffectiveAt).toBe(expected?.toISOString() ?? null);
+      });
+    });
+
+    // Negative guarantee: where no cancel is possible the paid-period read is never made, so the
+    // page's polling pays nothing for it.
+    it.each<[string, () => Subscription]>([
+      [
+        'a suspended tenant',
+        () =>
+          new SubscriptionBuilder()
+            .withSuspension('NON_PAYMENT', new Date('2026-11-01T12:00:00Z'))
+            .build(),
+      ],
+      ['an exempt tenant', () => activeSubscription().withExempt(true).build()],
+      [
+        'a tenant that already cancelled',
+        () => runningTo('2026-11-30').withCancelAt(endOf('2026-11-30')).build(),
+      ],
+    ])('makes no paid-period read for %s and answers canCancel false', async (_label, build) => {
+      const read = jest.spyOn(charges, 'findLatestPaidPeriodEnd');
+
+      const summary = await readyOf(build());
+
+      expect(read).not.toHaveBeenCalled();
+      expect(summary.canCancel).toBe(false);
+      expect(summary.cancelEffectiveAt).toBeNull();
     });
   });
 

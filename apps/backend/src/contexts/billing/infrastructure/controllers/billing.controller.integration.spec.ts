@@ -199,6 +199,91 @@ describe('BillingController (integration)', () => {
       expect(body.addressRequired).toBe(true);
     });
 
+    describe('the fields of the manager page (M26-S40)', () => {
+      // Fixed far-future dates: nothing here depends on today's date.
+      const paidFuturePeriod = (b: ChargeEntityBuilder) =>
+        b.withPeriod('2099-02-01', '2099-02-28').withStatus('PAID').withPaidAt(new Date());
+      const END_OF_FEBRUARY_2099 = '2099-03-01T02:59:59.999Z'; // 2099-02-28 23:59:59.999 in São Paulo
+
+      it('answers suspendedAt and hasEverPaid for a suspended tenant, who cannot cancel, and null for a running one', async () => {
+        const suspendedAt = new Date(Date.now() - DAY_MS);
+        const suspended = await seedTenant((b) =>
+          b.withSuspension('NON_PAYMENT', suspendedAt).withTrialEndsAt(null).withHasEverPaid(true),
+        );
+        const running = await seedTenant((b) => b.withStatus('ACTIVE').withTrialEndsAt(null));
+
+        const { body } = await get('/billing/summary', suspended.tenantId).expect(200);
+        const { body: runningBody } = await get('/billing/summary', running.tenantId).expect(200);
+
+        expect(body).toMatchObject({
+          suspendedAt: suspendedAt.toISOString(),
+          hasEverPaid: true,
+          canCancel: false,
+          cancelEffectiveAt: null,
+        });
+        expect(runningBody).toMatchObject({ suspendedAt: null, hasEverPaid: false });
+      });
+
+      it('keeps hasEverPaid true for a re-trial after an exemption: the flag survives the cycle', async () => {
+        const { tenantId } = await seedTenant((b) =>
+          b.withStatus('TRIALING').withExempt(false).withHasEverPaid(true),
+        );
+
+        expect((await get('/billing/summary', tenantId).expect(200)).body.hasEverPaid).toBe(true);
+      });
+
+      it('answers the end of a paid next period as cancelEffectiveAt, and canCancel true', async () => {
+        const { tenantId, subscriptionId } = await seedTenant((b) =>
+          b.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate('2099-03-01'),
+        );
+        await seedCharge(tenantId, subscriptionId!, paidFuturePeriod);
+
+        const { body } = await get('/billing/summary', tenantId).expect(200);
+
+        expect(body).toMatchObject({ canCancel: true, cancelEffectiveAt: END_OF_FEBRUARY_2099 });
+      });
+
+      it('answers nextInvoiceIssuesAt for a confirmed trial and for an active tenant with nothing open, and null once an invoice is open', async () => {
+        const trial = await seedTenant((b) =>
+          b
+            .withStatus('TRIALING')
+            .withTrialEndsAt(new Date('2099-01-20T03:00:00.000Z'))
+            .withNextDueDate('2099-01-20')
+            .withPlanConfirmedAt(new Date()),
+        );
+        const active = await seedTenant((b) =>
+          b.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate('2099-01-20'),
+        );
+        const withOpenInvoice = await seedTenant((b) =>
+          b.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate('2099-01-20'),
+        );
+        await seedCharge(withOpenInvoice.tenantId, withOpenInvoice.subscriptionId!, (b) => b);
+
+        const read = async (tenantId: string) =>
+          (await get('/billing/summary', tenantId).expect(200)).body.nextInvoiceIssuesAt;
+
+        expect(await read(trial.tenantId)).toBe('2099-01-10');
+        expect(await read(active.tenantId)).toBe('2099-01-10');
+        expect(await read(withOpenInvoice.tenantId)).toBeNull();
+      });
+
+      it('never lets one tenant’s paid future period change another tenant’s cancelEffectiveAt', async () => {
+        const a = await seedTenant((b) =>
+          b.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate('2099-03-01'),
+        );
+        const b = await seedTenant((x) =>
+          x.withStatus('ACTIVE').withTrialEndsAt(null).withNextDueDate('2099-03-01'),
+        );
+        await seedCharge(b.tenantId, b.subscriptionId!, paidFuturePeriod);
+
+        const summaryA = (await get('/billing/summary', a.tenantId).expect(200)).body;
+        const summaryB = (await get('/billing/summary', b.tenantId).expect(200)).body;
+
+        expect(summaryA.cancelEffectiveAt).toBeNull();
+        expect(summaryB.cancelEffectiveAt).toBe(END_OF_FEBRUARY_2099);
+      });
+    });
+
     it('never returns another tenant’s subscription or open charge', async () => {
       const a = await seedTenant((b) => b.withStatus('ACTIVE').withTrialEndsAt(null));
       const b = await seedTenant((x) => x.withStatus('PAST_DUE').withTrialEndsAt(null));

@@ -275,7 +275,9 @@ describe('toReadySummary', () => {
     openCharge: null,
     firstChargePaid: false,
     addressRequired: false,
+    cancelEffectiveAt: null,
     now: NOW,
+    today: date('2026-06-10'),
     ...overrides,
   });
 
@@ -340,6 +342,90 @@ describe('toReadySummary', () => {
     );
 
     expect(summary.trialEndsAt).toBe(trialEnd.toISOString());
+  });
+
+  describe('the fields of the manager page (M26-S40)', () => {
+    const SUSPENDED_AT = new Date('2026-06-01T12:00:00Z');
+
+    it('answers suspendedAt as an instant while suspended, null exactly when purgeAt is', () => {
+      const suspended = toReadySummary(
+        new SubscriptionBuilder().withSuspension('NON_PAYMENT', SUSPENDED_AT).build(),
+        parts(),
+      );
+      const running = toReadySummary(
+        new SubscriptionBuilder().withStatus('ACTIVE').build(),
+        parts(),
+      );
+
+      expect(suspended.suspendedAt).toBe(SUSPENDED_AT.toISOString());
+      expect(suspended.purgeAt).not.toBeNull();
+      expect(running.suspendedAt).toBeNull();
+      expect(running.purgeAt).toBeNull();
+    });
+
+    it.each([
+      ['a never-paid suspended subscription', false],
+      ['a previously paid one (also after an exemption cycle)', true],
+    ])('answers hasEverPaid for %s', (_label, hasEverPaid) => {
+      const summary = toReadySummary(
+        new SubscriptionBuilder()
+          .withSuspension('NON_PAYMENT', SUSPENDED_AT)
+          .withHasEverPaid(hasEverPaid)
+          .build(),
+        parts(),
+      );
+
+      expect(summary.hasEverPaid).toBe(hasEverPaid);
+    });
+
+    it('passes canCancel from the aggregate and cancelEffectiveAt as an instant', () => {
+      const cancelEffectiveAt = new Date('2026-06-30T02:59:59.999Z');
+
+      const cancellable = toReadySummary(
+        new SubscriptionBuilder().withStatus('ACTIVE').build(),
+        parts({ cancelEffectiveAt }),
+      );
+      const suspended = toReadySummary(
+        new SubscriptionBuilder().withSuspension('NON_PAYMENT', SUSPENDED_AT).build(),
+        parts(),
+      );
+
+      expect(cancellable.canCancel).toBe(true);
+      expect(cancellable.cancelEffectiveAt).toBe(cancelEffectiveAt.toISOString());
+      expect(suspended.canCancel).toBe(false);
+      expect(suspended.cancelEffectiveAt).toBeNull();
+    });
+
+    describe('nextInvoiceIssuesAt', () => {
+      // Due 06-25 minus the 10-day lead: the invoice is generated on 06-15, after "today" 06-10.
+      const active = () =>
+        new SubscriptionBuilder().withStatus('ACTIVE').withNextDueDate('2026-06-25').build();
+
+      it('is the day the next invoice is generated when nothing is open', () => {
+        expect(toReadySummary(active(), parts()).nextInvoiceIssuesAt).toBe('2026-06-15');
+      });
+
+      it('is null while an invoice is open: the page shows that one, not a date', () => {
+        const open = new ChargeBuilder().build();
+
+        expect(
+          toReadySummary(active(), parts({ openCharge: open })).nextInvoiceIssuesAt,
+        ).toBeNull();
+      });
+
+      it('is null for a trial whose first invoice is paid', () => {
+        const trial = new SubscriptionBuilder()
+          .withStatus('TRIALING')
+          .withNextDueDate('2026-06-25')
+          .withPlanConfirmedAt(new Date('2026-06-01T12:00:00Z'))
+          .build();
+
+        expect(toReadySummary(trial, parts()).nextInvoiceIssuesAt).toBe('2026-06-15');
+        expect(
+          toReadySummary(trial, parts({ firstChargePaid: true })).nextInvoiceIssuesAt,
+        ).toBeNull();
+      });
+    });
   });
 });
 

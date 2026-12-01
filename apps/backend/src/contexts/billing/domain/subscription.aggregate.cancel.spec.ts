@@ -98,6 +98,53 @@ describe('Subscription — cancel and reactivate (UC-133, UC-134)', () => {
     });
   });
 
+  describe('canCancel (M26-S40: the billing page decides its button from the aggregate)', () => {
+    const rows: ReadonlyArray<[string, () => SubscriptionBuilder, boolean]> = [
+      ['a trial', () => new SubscriptionBuilder().withStatus('TRIALING'), true],
+      ['an active subscription', () => new SubscriptionBuilder().withStatus('ACTIVE'), true],
+      [
+        'a PAST_DUE subscription (an immediate cancel)',
+        () => new SubscriptionBuilder().withStatus('PAST_DUE'),
+        true,
+      ],
+      ['an exempt subscription', () => new SubscriptionBuilder().withExempt(true), false],
+      [
+        'a payment suspension',
+        () => new SubscriptionBuilder().withSuspension('NON_PAYMENT', NOW),
+        false,
+      ],
+      [
+        'an operator suspension',
+        () => new SubscriptionBuilder().withSuspension('OPERATOR', NOW),
+        false,
+      ],
+      [
+        'a cancel already scheduled',
+        () => new SubscriptionBuilder().withStatus('ACTIVE').withCancelAt(CANCEL_AT),
+        false,
+      ],
+    ];
+
+    it.each(rows)('is %s → %s', (_label, build, expected) => {
+      expect(build().build().canCancel).toBe(expected);
+    });
+
+    // The flag and the refusal are one rule: this fails if either is edited alone.
+    it.each(rows)('agrees with assertCancellable for %s', (_label, build) => {
+      const subscription = build().build();
+      const refused = (() => {
+        try {
+          subscription.assertCancellable();
+          return false;
+        } catch {
+          return true;
+        }
+      })();
+
+      expect(subscription.canCancel).toBe(!refused);
+    });
+  });
+
   describe('cancelledPeriodStart and cancelScheduled', () => {
     it('is the first day after the paid period, in the subscription zone', () => {
       const subscription = new SubscriptionBuilder()

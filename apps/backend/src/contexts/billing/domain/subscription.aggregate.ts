@@ -11,7 +11,7 @@ import {
   localDateStartUTC,
   utcDateToLocalDate,
 } from '../../../shared/utils/calendar-date';
-import { CHARGE_ISSUE_LEAD_DAYS, PLAN_CONFIRM_FALLBACK_DAYS } from './billing-constants';
+import { PLAN_CONFIRM_FALLBACK_DAYS } from './billing-constants';
 import {
   ExemptProtectedError,
   GraceNotAllowedError,
@@ -32,7 +32,13 @@ import { SubscriptionReactivated } from './events/subscription-reactivated.event
 import { SubscriptionSuspended } from './events/subscription-suspended.event';
 import { defaultSelection, type SelectionEntry, validateSelection } from './plan-selection';
 import { SubscriptionItem } from './subscription-item';
-import { type IssuedPeriodWindow, issuedPeriodWindow } from './subscription-issue-window';
+import {
+  type IssuedPeriodWindow,
+  issuedPeriodWindow,
+  issueDateFor,
+  issueLeadDays,
+  type NextInvoiceFacts,
+} from './subscription-issue-window';
 import {
   applySelectionTimeline,
   assertNoOverlap,
@@ -701,9 +707,20 @@ export class Subscription extends AggregateRoot {
 
   /** UC-133's refusals, checked before anything is read: exempt, suspended, already cancelling. */
   assertCancellable(): void {
-    if (this._exempt) throw new CancelNotAllowedError('EXEMPT');
-    if (this._status === 'SUSPENDED') throw new CancelNotAllowedError('SUSPENDED');
-    if (this._cancelAt !== null) throw new AlreadyCancellingError();
+    const refusal = this.cancelRefusal();
+    if (refusal === 'CANCELLING') throw new AlreadyCancellingError();
+    if (refusal !== null) throw new CancelNotAllowedError(refusal);
+  }
+
+  /** Whether a cancel is possible now (the billing page's button): exactly when `assertCancellable` does not throw. */
+  get canCancel(): boolean {
+    return this.cancelRefusal() === null;
+  }
+
+  private cancelRefusal(): 'EXEMPT' | 'SUSPENDED' | 'CANCELLING' | null {
+    if (this._exempt) return 'EXEMPT';
+    if (this._status === 'SUSPENDED') return 'SUSPENDED';
+    return this._cancelAt === null ? null : 'CANCELLING';
   }
 
   private raiseCancelled(
@@ -1098,10 +1115,29 @@ export class Subscription extends AggregateRoot {
     if (this._exempt || this._nextDueDate === null) return false;
     if (this._status !== 'TRIALING' && this._status !== 'ACTIVE') return false;
     const unconfirmedTrial = this._status === 'TRIALING' && this._planConfirmedAt === null;
-    const leadDays = unconfirmedTrial ? PLAN_CONFIRM_FALLBACK_DAYS : CHARGE_ISSUE_LEAD_DAYS;
+    const leadDays = issueLeadDays(unconfirmedTrial);
     if (this._nextDueDate.value > addDaysUTC(today.value, leadDays)) return false;
     if (this._cancelAt === null) return true;
     return localDateStartUTC(this._nextDueDate.value, this.timezone.value) < this._cancelAt;
+  }
+
+  /**
+   * The tenant-local day the issue job next generates an invoice, for the billing page (M26-S40):
+   * `next_due_date` minus the issue lead of `isDueForIssue`. `null` when there is nothing to
+   * announce: exempt, `PAST_DUE`, `SUSPENDED`, no due date, a scheduled cancel (no invoice is
+   * promised), an unconfirmed trial plan (its day is `planConfirmationFallbackDate`), an invoice
+   * already open, a trial whose first invoice is paid, and when that day is today or already past
+   * (it is being issued, or is held for a missing address). The charge facts are the caller's.
+   */
+  nextInvoiceIssueDate(today: CalendarDate, facts: NextInvoiceFacts): string | null {
+    if (this._exempt || this._nextDueDate === null || this._cancelAt !== null) return null;
+    if (this._status !== 'TRIALING' && this._status !== 'ACTIVE') return null;
+    if (facts.openInvoice) return null;
+    if (this._status === 'TRIALING' && (this._planConfirmedAt === null || facts.firstInvoicePaid)) {
+      return null;
+    }
+    const issueOn = issueDateFor(this._nextDueDate, issueLeadDays(false));
+    return issueOn > today.value ? issueOn : null;
   }
 
   /**
