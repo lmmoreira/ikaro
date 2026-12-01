@@ -176,7 +176,7 @@ report() {
       ;;
     FAILED)
       echo "note: ${reviewer} ended or never started for an unrecognised reason${detail:+: ${detail}}"
-      echo "action: fallback for this round AND tell the user in the same turn, quoting the log tail below"
+      echo "action: retry once (clean up, then re-dispatch the same round with the cause in --extra-file); if it ends FAILED again, fall back for this round AND tell the user in the same turn, quoting the log tail below"
       if [ -s "$log" ]; then
         echo "--- tail of ${log} ---"
         tail -n 12 "$log" | redact

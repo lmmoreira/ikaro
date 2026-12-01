@@ -97,7 +97,7 @@ List the changed files once (`git diff --name-only origin/main...HEAD`), then **
 | a `@Global()` in a `*.module.ts` | a nearby comment says why it is global and where it is imported (the `exports:` pairing is CI-enforced) | no canonical home yet |
 | a `*.module.ts` whose controllers or services inject `RequestContext` | `RequestModule` is in `imports:`: it is not `@Global()` | `docs/CODE_STANDARDS.md` § `/internal` routes and RequestContext |
 | a changed `*.aggregate.ts` | props typed as a shared VO wherever the concept has one (`docs/VALUE_OBJECTS_REFERENCE.md`), including fields the registry does not name, and each getter returns the VO, not a primitive | `docs/ENGINEERING_RULES_SHARED.md` § Option A — aggregate props typed as VOs (mandatory) |
-| a changed repository port, or a changed `txManager.run(…)` callback | no port exposes `runInTransaction(...)` or an `EntityManager`; the callback holds only database work: no event publish, HTTP or client call, storage call or other cross-service network I/O (the `transactional-io` detector knows only the side-effect methods registered with it, so a new one is checked here and registered there); a repository `save()` in a job, service or handler (the detector reads use cases only) is inside `txManager.run()` too; a durable-work relay claims or leases in a short transaction, does its I/O outside, then marks or releases in a second | `docs/ENGINEERING_RULES_BACKEND.md` § Transactions |
+| a changed repository port, a changed `txManager.run(…)` callback, or a changed job, service or handler that calls a repository `save()` | no port exposes `runInTransaction(...)` or an `EntityManager`; the callback holds only database work: no event publish, HTTP or client call, storage call or other cross-service network I/O (the `transactional-io` detector knows only the side-effect methods registered with it, so a new one is checked here and registered there); a repository `save()` in a job, service or handler (the detector reads use cases only) is inside `txManager.run()` too; a durable-work relay claims or leases in a short transaction, does its I/O outside, then marks or releases in a second | `docs/ENGINEERING_RULES_BACKEND.md` § Transactions |
 | a new `import … from 'typeorm'` or `'@nestjs/typeorm'` (even `import type`) in a file that is not an entity, a migration, a module or a `typeorm-*.repository.ts` | it is a finding: ESLint bans the persistence APIs by name only (`Repository`, `EntityManager`, `DataSource`, `QueryRunner`, the query builders), so another symbol passes lint. A helper that only builds SQL returns plain strings and parameters instead | `docs/ENGINEERING_RULES_BACKEND.md` § Layering inside `application/` |
 | a new `@Controller('/internal/…')` or an `/internal/` path in a changed controller | the caller has no actor: either before a JWT exists (OAuth callback, public signup, tenant provisioning) or a non-user caller (provider webhook, operator or dev tooling), guarded by `InternalApiGuard`. If the BFF can send `X-Actor-*` headers for it (`buildBackendHeaders(req)`) it is misplaced: move it to the authenticated controller | `docs/ENGINEERING_RULES_BACKEND.md` § `/internal/` routes are pre-auth only |
 | a new block in a `*.integration.spec.ts` | every route used as a setup step (before the `it()`) has a decorator in the controller: a missing one returns 404 and silently corrupts the setup chain | `docs/CI_TRAPS.md` § Integration test runtime failures |
@@ -168,7 +168,7 @@ apps/web/ changed      →  /bad-smell-audit web --pr
 
 The `--pr` flag scopes the audit to files changed in this branch only. BE-4 is retired from both `/bad-smell-audit` modes (mechanized by `pnpm architecture-check`, TD37-S07); the script's own diff-scoped BE-4 (Step 1) still runs. Use `/bad-smell-audit backend` (no flag) for a full codebase audit on demand.
 
-Wait for all invocations to complete before continuing. The audit reports findings per check and a total issue count (it never says "FAIL"): **a total above 0 blocks Step 4**. Fix every finding, then re-run the audit for that layer.
+Wait for all invocations to complete before continuing. The audit reports findings per check and a total issue count (it never says "FAIL"): **a total above 0 blocks Step 4**. Fix every finding, then re-run the audit for that layer. The audit's **Advisory** block (design and performance: a call per item in a loop, an unbounded collection read, a new filter with no index, a mutation that leaves another feature's data stale) is not in that total and never blocks: fix what is cheap to fix, and list each one you leave, with the reason, under "Advisory findings" in the PR body.
 
 ---
 
@@ -263,6 +263,9 @@ Use case flows: <UC-0NN main flow and each alternative flow in scope, each with 
 
 ## Not verified
 <what could not be checked here and why (for example a live check that can only run after the merge), or "none">
+
+## Advisory findings
+<each advisory design or performance finding from the audit that was not fixed, with the reason, or "none">
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF

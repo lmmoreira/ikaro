@@ -35,7 +35,8 @@ git diff origin/main...HEAD --name-only | grep "^apps/web/"
 2. Pass this file list to the Explore agent as its explicit scope — the agent greps and reads **only those files**, not the full directory tree.
 3. **BE-4 is retired** — full-codebase missing-builder coverage (entities, events, commands, primary-key `uuidv7()` defaults, and the test-data-harness registration map) is now enforced mechanically by `pnpm architecture-check`'s `test-builder-coverage`, `entity-builder-pk-uuidv7-default`, and `test-harness-registration` detectors (TD37-S07) — no LLM audit step needed for it, in `--pr` mode or otherwise. `scripts/pre-pr.sh`'s own diff-scoped BE-4 check (Step 1, check 28) is unrelated and still runs — it's a fast, already-mechanical, PR-diff-only check, not the audit-prompt version being retired here.
 4. **BE-1 is also retired** — full-codebase, aggregate-props-typed-as-primitive-when-a-VO-exists coverage is now enforced mechanically by `pnpm architecture-check`'s `aggregate-primitive-vo` detector, against the closed, reviewed registry in `packages/architecture-check/architecture-policy.json`'s `aggregateValueObjectRegistry` (TD37-S09) — no LLM audit step needed for it, in `--pr` mode or otherwise.
-5. **WEB-3, WEB-8, WEB-9 and BFF-4 are CI-enforced too** (ESLint selectors, ESLint `raw-fetch-web`, the `ikaro-types-drift` detector and dependency-cruiser): do not hand them to the agents. All other checks (BE-2, BE-3, BE-5, BE-6, BE-7, BFF-1–3, BFF-5, WEB-1, WEB-2, WEB-4–7, WEB-10, WEB-11) run normally but scoped to the changed file list.
+5. **The advisory design and performance checks (BE-8 to BE-10, WEB-12) also run in `--pr` mode,** scoped to the changed files, and are reported apart from the blocking findings.
+6. **WEB-8, WEB-9 and BFF-4 are CI-enforced too** (ESLint `raw-fetch-web`, the `ikaro-types-drift` detector and dependency-cruiser): do not hand them to the agents. WEB-3 is enforced for the direct-return forms only, so the agents check just its nested residual. All other checks (BE-2, BE-3, BE-5, BE-6, BE-7, BFF-1–3, BFF-5, WEB-1, WEB-2, WEB-3 residual, WEB-4–7, WEB-10, WEB-11) run normally but scoped to the changed file list.
 
 If the `git diff` for a layer returns zero files, skip that layer entirely and report `(no changed files in this layer)`.
 
@@ -47,9 +48,9 @@ Spawn three Explore agents in parallel, one per layer. Give each agent the full 
 
 | Agent | Scope | Checks to pass |
 |---|---|---|
-| Backend | `apps/backend/src/` (full) or changed files list (--pr) | Backend checks section (BE-1 through BE-7; BE-1 and BE-4 retired — see PR mode note above) |
+| Backend | `apps/backend/src/` (full) or changed files list (--pr) | Backend checks section (BE-1 through BE-7; BE-1 and BE-4 retired — see PR mode note above) and the advisory BE-8 to BE-10 |
 | BFF | `apps/bff/src/` (full) or changed files list (--pr) | BFF checks section (BFF-1 through BFF-5; BFF-4 is CI-enforced, skip it) |
-| Web | `apps/web/` (full) or changed files list (--pr) | Web checks section (WEB-1 through WEB-11; WEB-3, WEB-8 and WEB-9 are CI-enforced, skip them) |
+| Web | `apps/web/` (full) or changed files list (--pr) | Web checks section (WEB-1 through WEB-11; WEB-8 and WEB-9 are CI-enforced, skip them; WEB-3 only for the nested residual its section names) and the advisory WEB-12 |
 
 If `$ARGUMENTS` restricts to a single layer or a specific context path, spawn only the relevant agent.
 
@@ -160,8 +161,7 @@ For `*.tsx` files under `apps/web/features/*/components/`, `apps/web/shells/*/co
 
 ### WEB-3. CSS custom property type assertions
 
-**CI-enforced, skip it here.** The `no-restricted-syntax` selectors in `apps/web/eslint.config.js` flag an `as React.CSSProperties` on a returned value (the correct type is `React.CSSProperties & Record<`--ba-${string}`, string>`), and `pnpm lint` runs at push. Kept as the definition of the rule, not a check to perform by hand.
-
+**Mostly CI-enforced; only the residual is checked here.** The `no-restricted-syntax` selectors in `apps/web/eslint.config.js` flag an `as React.CSSProperties` (or a bare `as CSSProperties`) that is a **direct** child of a `return` or of an arrow function's expression body, including the chained `as unknown as React.CSSProperties`; `pnpm lint` runs at push (the correct type is `React.CSSProperties & Record<`--ba-${string}`, string>`). The selectors do **not** match the assertion when it sits deeper in the returned expression, so check only that: grep the changed files for `as React.CSSProperties` / `as CSSProperties` inside a conditional arm, an object or an array that is returned, where the function produces custom-property keys (keys starting with `--`). Verified 2026-12: a probe with a direct return and a chained `as unknown as` was flagged, a ternary arm was not.
 
 ### WEB-4. Component spec files missing `// @vitest-environment jsdom`
 
@@ -209,6 +209,44 @@ Grep `apps/web/` for `--ba-` references (`var(--ba-*)`, or a CSS-in-JS/style-obj
 An actor-scoped view of another domain's aggregate (e.g. a Customer reading/mutating their own Booking or Loyalty data) belongs in the *owning* domain's slice (`features/booking/`, `features/loyalty/`), never the actor's slice (`features/customer/`) — CLAUDE.md §11. TD31 Story 11 found and fixed exactly this drift once already.
 
 Grep `apps/web/features/customer/` for exported functions/components with "Booking" or "Loyalty" in the name (case-insensitive). Read each match: a genuine violation is Booking/Loyalty *domain* logic (fetching, cancelling, redeeming, formatting booking/loyalty data) — not a reference to the Customer aggregate's own identity fields that happens to mention a booking count or similar. Report violations with the correct target slice (`features/booking/` or `features/loyalty/`) and note whether an equivalent already exists there (rename/move) or needs to be created (new file, scoped export name like `cancelBookingAsCustomer`).
+
+---
+
+## Advisory checks — design and performance (never block)
+
+Judgement checks over the same file scope as the checks above (the full layer, or the changed files with `--pr`), run by the same layer agents and reported in their own **Advisory** block. **They are not counted in the total issue count and never block `/pre-pr`.** The audit adds no rule of its own here: each check names the canonical rule that already states it, and a finding quotes that rule. Read the code before flagging, and honour each check's "not a finding" clause: these need reading, not grep, and their precision on this codebase has not been measured yet (they stay advisory until they have been replayed on merged PRs).
+
+### BE-8. A repository, port, storage or HTTP call per item inside a loop
+
+Scope: changed `*.use-case.ts`, `*.job.ts`, `*.handler.ts`, repository adapters and BFF controllers or mappers. Look for a `for`, `for…of`, `while`, `.map`, `.forEach` or `Promise.all(items.map(...))` whose body awaits a repository, port, `BackendHttpService` or storage call, so the number of round trips grows with the input.
+
+Not a finding: a loop over a small fixed set (a handful of literals); the per-tenant loop of a job that goes through `TenantJobRunner` (by design); a loop over one keyset page that is already bounded; a retry loop.
+
+Canonical: `docs/AGENT_PATTERNS.md` § 27 (fan-out in keyset pages, one chunk per page, constant memory); `docs/ENGINEERING_RULES_BACKEND.md` § A batch "which of these (resource, window) pairs is taken" check must probe the index once per window; the `docs/ANTI_PATTERNS.md` row on a "does a matching row exist for each of these N windows" query (12 s for 6000 windows on 70k rows). The BFF form of the same smell is BFF-1's fan-out bullet. Fix pattern: one batched read, a single query for the whole set, or keyset pages.
+
+### BE-9. A collection read with no bound
+
+Scope: a new or changed repository method or endpoint that returns a collection on a request path (`find(`, `getMany`, a `SELECT` with no `LIMIT`). It must be bounded by a `limit` that the endpoint's own section of `docs/API_CONTRACTS.md` states with its default and maximum (for example `GET /bookings`: default 25, max 100), by keyset paging for a job, or by a documented domain bound.
+
+Not a finding: a read by a unique id; a set the docs bound by a small constant (the lead-form question catalog, 20 questions by 10 options); a job page. Do not flag the *shape* of the pagination (three shapes are recorded as known debt in `docs/API_CONTRACTS.md` § 4); flag only a missing bound.
+
+Canonical: `docs/API_CONTRACTS.md` § 4 (pagination) and the resource's own section; `docs/DOMAIN_MODEL.md` (Charge: "one per period forever = unbounded", so it is not a child of `Subscription` and is paginated by `(tenant_id, due_date DESC)`): an aggregate child collection that grows forever is never loaded as a child.
+
+### BE-10. A cross-tenant selector or a new index without the canonical shape
+
+Scope, only these three shapes, each straight from the rules below: (a) a query with **no `tenant_id` in its `WHERE`** (a cron selector, a retention purge) whose filter column has no standalone index in the migrations and `docs/DATABASE_SCHEMA.md`, because an existing `(tenant_id, X)` composite cannot be seeked without `tenant_id`; (b) an index in a new migration whose first column is not `tenant_id` and that is not documented as a standalone job index; (c) a new job selector with no integration spec that `EXPLAIN`s its exact SQL.
+
+Not a finding: a **tenant-scoped** read (`tenant_id = $1` in the `WHERE`) that ends in `LIMIT` or is served by an existing `(tenant_id, …)` index prefix, with the residual filter applied to that one tenant's rows: that is the normal shape and it is not flagged just because a filter column has no index of its own; a statement that is exported or named so its integration spec can `EXPLAIN` it (the check's own rule is met); a lookup by primary key; a table the schema doc describes as tiny or bounded. (Replayed on three merged PRs before this wording: the first draft flagged two tenant-scoped, `LIMIT`-ed, `EXPLAIN`-tested guard reads as "no index on the filter column", 0 of 2 real, so it was narrowed to the shapes above.)
+
+Rules it applies: `tenant_id` first in every composite index (CLAUDE.md §2 item 1); a cross-tenant, unscoped system job needs its own standalone index matching its filter column (CLAUDE.md §7; `docs/ENGINEERING_RULES_TESTING.md` § Standalone index for a cross-tenant system job); the job selector's integration spec `EXPLAIN`s the exact SQL (`docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little about a small test table). `/pre-pr` Step 3a keeps its own `ORDER BY` and keyset row for jobs.
+
+### WEB-12. A mutation that changes another feature's displayed data invalidates only its own key
+
+Scope: a changed React Query mutation hook (`useMutation`, `onSuccess`) whose server change alters counts or lists another feature shows (a badge, a worklist) while it invalidates only its own query-key prefix.
+
+Not a finding: a mutation that affects only its own feature's data.
+
+Canonical: the `docs/ANTI_PATTERNS.md` row on a React Query mutation that "only invalidates its own key"; `docs/ENGINEERING_RULES_FRONTEND.md` § A mutation that changes server state owned by another feature must invalidate that feature's query keys.
 
 ---
 
@@ -288,8 +326,22 @@ Grep `apps/web/features/customer/` for exported functions/components with "Booki
 #### WEB-11. Actor-scoped domain logic misplaced in the actor's own slice
 (none found)
 
+### Advisory (design and performance; not counted, never blocking)
+
+#### BE-8. Call per item inside a loop
+(none found)
+
+#### BE-9. Collection read with no bound
+(none found)
+
+#### BE-10. Cross-tenant selector or index without the canonical shape
+(none found)
+
+#### WEB-12. Mutation invalidates only its own query key
+(none found)
+
 ---
-Total issues: N (BE: X · BFF: Y · WEB: Z)
+Total issues: N (BE: X · BFF: Y · WEB: Z) · Advisory (not counted): M
 ```
 
 If a category has no findings, print `(none found)`.
