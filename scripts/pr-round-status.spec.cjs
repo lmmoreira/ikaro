@@ -244,7 +244,7 @@ test('does not treat a review signed by someone else as the Codex review', () =>
   const done = [row('ESLint', 'pass'), row(GATE, 'pass')];
   const since = '2026-01-01T00:00:00Z';
 
-  // No Codex report exists, so the script must keep waiting; the short timeout ends the run.
+  // No Codex report exists, so the script must keep waiting; the fake `gh` ends the run after STOP_POLLS polls.
   const result = run(
     [done],
     {},
