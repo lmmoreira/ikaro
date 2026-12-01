@@ -12,6 +12,12 @@ const script = process.env.PR_ROUND_STATUS_SCRIPT || path.resolve(__dirname, 'pr
 // check-runs endpoint returns `opts.checkRuns` — the first 30 unless filtered with `check_name`,
 // like GitHub's — and every other `gh api` call an empty list) and a fake
 // `curl` (SonarCloud: no open issues). `jq` is the real one.
+//
+// A test that proves "this input must NOT end the wait" sets `opts.stopAfterPolls`: on that poll
+// the fake `gh` terminates the script itself, so the run ends deterministically after exactly
+// that many polls. Killing it from outside on a wall-clock timeout instead leaves the script's
+// children (`sleep`, the fake `gh`, `jq`) writing into the temp dir while it is removed, which
+// failed the cleanup with ENOTEMPTY on a slow CI runner.
 function run(snapshots, env = {}, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-round-status-'));
   snapshots.forEach((rows, index) => {
@@ -46,6 +52,7 @@ function run(snapshots, env = {}, opts = {}) {
     `#!/usr/bin/env bash
 if [ "$1" = "pr" ] && [ "$2" = "checks" ]; then
   n=$(($(cat "${dir}/count") + 1)); echo "$n" > "${dir}/count"
+  [ "$n" -ne "${opts.stopAfterPolls || 0}" ] || kill -TERM "$(cat "${dir}/script.pid")"
   f="${dir}/poll-$n.txt"; [ -f "$f" ] || f="${dir}/poll-${snapshots.length}.txt"
   cat "$f"; exit 0
 fi
@@ -88,22 +95,48 @@ n=$(($(cat "${dir}/pgrep-count") + 1)); echo "$n" > "${dir}/pgrep-count"
     fs.writeFileSync(path.join(dir, 'pr-491-codex-review-spec.log'), opts.codexLog);
   }
 
-  const result = spawnSync('bash', [script, '491', ...(opts.extraArgs || [])], {
-    env: {
-      ...process.env,
-      PATH: `${dir}:${process.env.PATH}`,
-      POLL_INTERVAL: '0',
-      STABLE_POLLS: '3',
-      CODEX_LOG_DIR: dir,
-      ...env,
+  // `exec` keeps the pid, so script.pid is the script's own, which the fake `gh` may signal.
+  const result = spawnSync(
+    'bash',
+    [
+      '-c',
+      'echo $$ > "$1"; shift; exec bash "$@"',
+      'bash',
+      path.join(dir, 'script.pid'),
+      script,
+      '491',
+      ...(opts.extraArgs || []),
+    ],
+    {
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        POLL_INTERVAL: '0',
+        STABLE_POLLS: '3',
+        CODEX_LOG_DIR: dir,
+        ...env,
+      },
+      encoding: 'utf8',
+      // A safety net only: a healthy run ends on its own or through `stopAfterPolls`.
+      timeout: 20000,
     },
-    encoding: 'utf8',
-    timeout: opts.timeout || 20000,
-  });
+  );
   const polls = Number(fs.readFileSync(path.join(dir, 'count'), 'utf8'));
   const pgrepCalls = Number(fs.readFileSync(path.join(dir, 'pgrep-count'), 'utf8'));
   fs.rmSync(dir, { recursive: true, force: true });
   return { ...result, polls, pgrepCalls };
+}
+
+// Polls a "must keep waiting" test lets the script make before the fake `gh` ends it: more than
+// STABLE_POLLS (3), so a script that wrongly settled would already have exited by then.
+const STOP_POLLS = 6;
+
+// The script was still polling when the fake `gh` terminated it: it neither exited by itself nor
+// hit the safety timeout.
+function assertStillWaiting(result, message) {
+  assert.equal(result.error, undefined, 'the safety timeout must not be what ended the run');
+  assert.equal(result.signal, 'SIGTERM', message);
+  assert.equal(result.polls, STOP_POLLS, message);
 }
 
 const row = (name, bucket) => [name, bucket, '10s', `https://example.test/${name}`];
@@ -211,13 +244,13 @@ test('does not treat a review signed by someone else as the Codex review', () =>
   const done = [row('ESLint', 'pass'), row(GATE, 'pass')];
   const since = '2026-01-01T00:00:00Z';
 
-  // No Codex report exists, so the script must keep waiting; the short timeout ends the run.
+  // No Codex report exists, so the script must keep waiting; the fake `gh` ends the run after STOP_POLLS polls.
   const result = run(
     [done],
     {},
     {
       extraArgs: ['--wait-codex', '--since', since],
-      timeout: 3000,
+      stopAfterPolls: STOP_POLLS,
       comments: [
         {
           createdAt: '2026-01-01T00:05:00Z',
@@ -227,7 +260,7 @@ test('does not treat a review signed by someone else as the Codex review', () =>
     },
   );
 
-  assert.equal(result.error && result.error.code, 'ETIMEDOUT');
+  assertStillWaiting(result, 'a review signed by someone else must not end the wait');
   assert.doesNotMatch(result.stdout || '', /Codex review:/);
 });
 
@@ -302,15 +335,11 @@ test('CODEX_LIVENESS_CHECK=0 restores waiting indefinitely, for a Codex this hos
     {
       extraArgs: ['--wait-codex', '--since', '2026-01-01T00:00:00Z'],
       codexAliveCalls: 0,
-      timeout: 2000,
+      stopAfterPolls: STOP_POLLS,
     },
   );
 
-  assert.equal(
-    result.error && result.error.code,
-    'ETIMEDOUT',
-    'still polling when the timeout hit',
-  );
+  assertStillWaiting(result, 'still polling when the run was stopped');
   assert.equal(result.pgrepCalls, 0, 'the process is never probed');
 });
 
@@ -366,11 +395,11 @@ test('keeps waiting while the CodeRabbit check run is still in progress', () => 
       extraArgs: ['--wait-coderabbit', '--since', '2026-01-01T00:00:00Z'],
       comments: BOOKKEEPING_ACKS,
       checkRuns: [codeRabbitRun({ status: 'in_progress', conclusion: null })],
-      timeout: 1500,
+      stopAfterPolls: STOP_POLLS,
     },
   );
 
-  assert.equal(result.status, null, 'an unfinished CodeRabbit run must not end the wait');
+  assertStillWaiting(result, 'an unfinished CodeRabbit run must not end the wait');
 });
 
 test('ignores a CodeRabbit check run that started before this round', () => {
@@ -383,11 +412,11 @@ test('ignores a CodeRabbit check run that started before this round', () => {
       extraArgs: ['--wait-coderabbit', '--since', '2026-01-01T00:00:00Z'],
       comments: BOOKKEEPING_ACKS,
       checkRuns: [codeRabbitRun({ started_at: '2025-12-31T23:00:00Z' })],
-      timeout: 1500,
+      stopAfterPolls: STOP_POLLS,
     },
   );
 
-  assert.equal(result.status, null, "an earlier round's finished run must not end this one");
+  assertStillWaiting(result, "an earlier round's finished run must not end this one");
 });
 
 test('finds the CodeRabbit check run on a head that carries more runs than one page holds', () => {
