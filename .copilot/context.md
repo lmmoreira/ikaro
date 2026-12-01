@@ -287,13 +287,13 @@ Full list (narrower single-incident precedents included) in `docs/ANTI_PATTERNS.
 **Before the first story of a new milestone:** offer to run `/docs-audit M0X` first.
 
 ### Step 0 — Run story discovery (BEFORE any code)
-Run `/story-discovery M0X-SYY` — wait for READY verdict before proceeding. Never skip for any story or TD. Discovery is the one deep, front-loaded decision point: it locks in the architectural pattern, a concrete test/e2e coverage plan and every business-rule ambiguity with the user (`story-discovery.md` § Pattern & test-strategy lock-in), rewrites the story's own spec, commits + pushes that update, and sets up the worktree or branch. Its READY verdict is the single authorization for everything through Step 9 (§0).
+Run `/story-discovery M0X-SYY` — wait for READY verdict before proceeding. Never skip for any story or TD. Discovery is the one deep, front-loaded decision point: it locks in the architectural pattern, a concrete test/e2e coverage plan and every business-rule ambiguity with the user (`story-discovery.md` § Pattern & test-strategy lock-in), has an independent reviewer check its draft (`/external-review`), writes the contract (`Resolved during story-discovery`) into the story's own spec, commits + pushes that update, and sets up the worktree or branch. Its READY verdict is the single authorization for everything through Step 9 (§0).
 
 ### Steps 1–2 — Branch and implement: `/implement-story`
 Never code on `main`. Discovery ends by invoking `/implement-story` (`.claude/commands/implement-story.md`), which verifies the branch, runs the worktree hygiene checks (shallow clone, gitignored env files), implements per the story spec and the pattern and test plan locked in discovery, self-verifies, commits, pushes and hands off to `/pre-pr`.
 
 ### Steps 3–9 — Autonomous chain (no per-step confirmation)
-Once implementation is self-verified locally (type-check, lint, tests all clean), the rest runs without asking again: commit (stage specific files, never `git add -A`; **Codex adds `Co-Authored-By: Codex <noreply@openai.com>` explicitly — not optional**) → push (§0: detached, `ci:fast` runs) → `/pre-pr` (script, agent checks, bad-smell-audit, integration tests; fix and re-run until zero issues) → `gh pr create` only after it clears → `/pr-land` (CI, SonarCloud and bot-review loop, Codex re-dispatched only for each code-changing round). Mechanics live in `/implement-story`, `/pre-pr` and `/pr-land`.
+Once implementation is self-verified locally (type-check, lint, tests all clean), the rest runs without asking again: commit (stage specific files, never `git add -A`; **Codex adds `Co-Authored-By: Codex <noreply@openai.com>` explicitly — not optional**) → push (§0: detached, `ci:fast` runs) → `/pre-pr` (script, agent checks, bad-smell-audit, integration tests; fix and re-run until zero issues) → `gh pr create` only after it clears → `/pr-land` (CI, SonarCloud and bot-review loop, Codex re-dispatched only for each code-changing round).
 
 **Infra-touching stories — live-verification gate:** if this story touches Terraform, IAM, Pub/Sub, or CI/CD, run the concrete live check the change implies (a module referenced by a real `module` block, an IAM grant that actually resolves, a real `terraform plan -refresh-only`) **before** presenting the PR as ready for the human merge review — see §7's Cross-layer deployment invariants for why. A failed or un-runnable check is its own stuck condition (one only runnable after the merge goes to the merge ask: `/pr-land`).
 
@@ -308,9 +308,8 @@ Once implementation is self-verified locally (type-check, lint, tests all clean)
 When stuck, stop and describe the specific blocker — don't keep iterating to force a green check, and don't silently drop the finding either.
 
 ### Step 10 — Ask user before merging
-This is now the primary point where implementation-time surprises get caught, not a formality — treat it as a substantive read of the actual diff.
 
-**Before asking, confirm mergeability directly** — a green Codex/CI/SonarCloud-issues read is not sufficient on its own. Run `gh pr view <PR-number> --repo lmmoreira/ikaro --json mergeStateStatus,mergeable` and only ask once `mergeStateStatus` is `CLEAN` (`/pr-land` runs this check before reporting merge-ready). → `docs/CI_TRAPS.md` § A green Codex/CI/SonarCloud-issues read is not sufficient proof a PR can merge
+Treat the merge review as a substantive read of the actual diff. **Before asking, confirm mergeability directly** — a green Codex/CI/SonarCloud-issues read is not sufficient on its own. Run `gh pr view <PR-number> --repo lmmoreira/ikaro --json mergeStateStatus,mergeable` and only ask once `mergeStateStatus` is `CLEAN` (`/pr-land` runs this check before reporting merge-ready). → `docs/CI_TRAPS.md` § A green Codex/CI/SonarCloud-issues read is not sufficient proof a PR can merge
 
 Ask: *"All checks are green on PR #N — happy to merge?"* Then:
 `gh pr merge <PR-number> --repo lmmoreira/ikaro --squash --delete-branch && git checkout main && git pull origin main && git branch -D <branch-name>`
