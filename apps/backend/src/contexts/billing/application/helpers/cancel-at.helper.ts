@@ -24,8 +24,6 @@ export function resolveCancelAt(
   }
   if (subscription.currentPeriodEnd !== null) ends.push(subscription.currentPeriodEnd);
   if (ends.length === 0) return null;
-  const paidThrough = ends.reduce((latest, end) =>
-    end.getTime() > latest.getTime() ? end : latest,
-  );
-  return paidThrough.getTime() > now.getTime() ? paidThrough : null;
+  const paidThrough = Math.max(...ends.map((end) => end.getTime()));
+  return paidThrough > now.getTime() ? new Date(paidThrough) : null;
 }

@@ -136,8 +136,8 @@ export class InMemoryChargeRepository implements IChargeRepository {
           c.periodEnd !== null,
       )
       .map((c) => c.periodEnd!.value)
-      .sort();
-    const latest = ends[ends.length - 1];
+      .sort((a, b) => a.localeCompare(b));
+    const latest = ends.at(-1);
     return latest === undefined ? null : CalendarDate.reconstitute(latest);
   }
 
