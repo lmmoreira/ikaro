@@ -258,7 +258,7 @@ Full checklist (coverage, migration pre-production exception, stale-reference sw
 
 ## 8. Anti-Patterns (BLOCK MERGE)
 
-Full list (narrower single-incident precedents included) in `docs/ANTI_PATTERNS.md` (auto-loaded by `/pre-pr`). The 11 below are the highest-severity/most-universal — architecturally broad, likely to be hit *while writing code*, before `/pre-pr` loads the full list.
+Full list (narrower single-incident precedents included) in `docs/ANTI_PATTERNS.md` (`/pre-pr` greps it). The 11 below are the highest-severity/most-universal — architecturally broad, likely to be hit *while writing code*, before `/pre-pr` loads the full list.
 
 | Pattern | Fix |
 |---|---|
@@ -373,7 +373,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Drafting or parsing any story (TD or milestone) | `docs/STORY_SCHEMA.md` — canonical field set; `/create-td`, `/create-story`, `/discovery-to-milestone`, `/story-discovery`, `/run-batch` all reference it, none restate it |
 | Anything not listed above (infra setup, data retention, business context, cost) | `pnpm --filter @ikaro/architecture-check docs-for --file <path>` (or `--tag <tag>`) lists the docs for a file or tag; read a doc's `When to load` line before the rest |
 
-**Anti-patterns reference:** `docs/ANTI_PATTERNS.md` — full table; loaded automatically by `/pre-pr`.
+**Anti-patterns reference:** `docs/ANTI_PATTERNS.md` — full table; `/pre-pr` greps it by diff.
 **Never load:** `archive/` (superseded) · `plan/*_DEVELOPER.md` (written for humans, not agents).
 
 **Drafting a new milestone:** Consolidate into the single canonical `plan/M0X-<NAME>.md` before any story starts. Sequence backend/BFF-only stories in an early wave before any frontend story that depends on them.
