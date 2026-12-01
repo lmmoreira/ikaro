@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER
 **Goal:** See what the tenant pays Ikaro and why, pay an open charge in one click, keep the billing identity valid, choose the plan for the next paid period, cancel or reactivate — all self-service, without contacting Ikaro
 **UCs covered:** UC-117 (billing page), UC-118 (billing identity), UC-119 (pay an open charge), UC-130 (trial banner and first charge), UC-133 (cancel), UC-134 (reactivate), UC-136 (change plan), UC-125 (locked features: upsell to the Plano tab); deferred: UC-141 (discard a never-paid tenant, slice G), UC-135 (Pix Automático), UC-143 (automatic card collection, slice F2), UC-144 (billing cycle, slice H), UC-145 (annual add-on, slice H)
-**Status:** Manager web screens planned in M26 (S27–S32) and not yet shipped; the BFF/backend half is shipped (`GET /v1/billing/access` since M25-S13; M26-S14–S20: summary, charges, identity GET/PUT, plan GET, `plan/preview`, `PUT plan`, `plan/confirm`, `charges/:id/payment-link`, `payment-return`, `cancel`, `reactivate`). The cancel and reactivate pages (S31) are not shipped. (S22–S26 are the self-signup stories, not manager screens.) Every billing screen is a ❓ GAP until its web story ships; the locked-feature screens (`03`, `03b`) and the interim manager suspended notice shipped earlier, in M25-S29, without the buy actions M26 adds.
+**Status:** Manager web screens: the page shell, the Resumo and Cobranças tabs shipped in M26-S27; the payment, plan, identity, cancel and banner screens follow in M26-S28 to S32; the BFF/backend half is shipped (`GET /v1/billing/access` since M25-S13; M26-S14–S20: summary, charges, identity GET/PUT, plan GET, `plan/preview`, `PUT plan`, `plan/confirm`, `charges/:id/payment-link`, `payment-return`, `cancel`, `reactivate`). The cancel and reactivate pages (S31) are not shipped. (S22–S26 are the self-signup stories, not manager screens.) Every billing screen is a ❓ GAP until its web story ships; the locked-feature screens (`03`, `03b`) and the interim manager suspended notice shipped earlier, in M25-S29, without the buy actions M26 adds.
 
 > Promoted from `docs/discovery/tenant-billing/` via `/discovery-to-milestone`. The permanent *why* (research, decisions, operating model) stays in `docs/discovery/tenant-billing/tenant-billing.md`. The prototype is **illustrative**: prices, dates, tier names and the Ikaro URL are invented (fictional tenants Lavacar BeloAuto — BR — and Sunrise Auto Spa — US). Where a screen and the docs differ, the docs win. The other billing screens — locked features and the suspended experience of staff, customers and the public hotsite (UC-120–UC-125), the self-signup flow (UC-127–UC-131) and the discard / purge screens (UC-132, UC-141, UC-142) — are promoted with their own journeys: locked features (`03`, `03b`) and the discard page (`10`) are in this folder; the staff, customer, public-hotsite and signup screens are in `staff/prototypes/login`, `customer/prototypes/minha-conta`, `guest/prototypes/unpublished-hotsite` and `guest/prototypes/ikaro-trial`.
 >
@@ -17,12 +17,12 @@ flowchart TD
     classDef deferred stroke:#888,stroke-dasharray: 2 4,fill:#eee
 
     Banner["❓ GAP: SubscriptionBanner on every dashboard page<br/>trial / past due / address missing (UC-130)"]:::gap -->|"Confirmar plano / Pagar agora"| Billing
-    Nav(["❓ GAP: Sidebar: Assinatura (manager only) — no nav item yet (M26-S27)"]):::gap --> Billing
+    Nav(["Sidebar: Assinatura (manager only), built M26-S27"]) --> Billing
     Locked["locked feature — Configurações Chatbot / direct URL (03, 03b), built M25-S29 without the CTA<br/>settings preserved (UC-125)"] -.->|"Contratar este recurso (M26)"| Plan
-    Billing["❓ GAP: /dashboard/billing<br/>Assinatura — tabs: Resumo · Plano · Cobranças · Dados · Automática (UC-117)"]:::gap
+    Billing["/dashboard/billing<br/>Assinatura — tabs: Resumo · Plano · Cobranças · Dados · Automática (UC-117); shell, Resumo and Cobranças built M26-S27"]
 
     Billing -->|"Pagar agora (UC-119)"| Hosted(("Provider-hosted payment page"))
-    Hosted -->|"returns: payment-return, polls ~60 s"| Pending["Resumo — pagamento recebido, reativando… (01i)"]
+    Hosted -->|"returns: payment-return, polls ~60 s"| Pending["Resumo — aguardando a confirmação do pagamento (01i)"]
     Pending -->|"webhook / refresh confirms"| Billing
     Pending -->|"polling window ends (5 s for ~60 s), still unconfirmed"| Failed["Resumo — 'ainda processando' + Tentar pagar novamente + atualizar manualmente (01o is folded into this state, M26-S28)"]
     Failed -->|"Tentar pagar novamente"| Hosted
@@ -63,11 +63,11 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard/billing` (tabs, `?tab=`) | `BillingPage`, `BillingTabs`, `BillingSummaryTab` (Resumo), `BillingPlanTab` (Plano; `PlanFeatureRow`, `PlanTierSelect`), `BillingChargesTab` (Cobranças), `BillingIdentityTab` (Dados de cobrança; `BillingIdentityForm`), `BillingActionPane`; `CobrancaAutomaticaTab` (deferred preview). Names follow the `dev-notes.md` File map and `plan/M26` § M26-S27, which win over the prototype-era `ResumoTab`/`PlanoTab`/`CobrancasTab`/`DadosCobrancaTab` | M26-S27 (shell, Resumo, Cobranças), S28 (Pagar agora), S29 (Dados), S30 (Plano); Cobrança automática is a deferred preview | ❓ GAP |
+| `/dashboard/billing` (tabs, `?tab=`) | `BillingPage`, `BillingTabs`, `BillingSummaryTab` (Resumo), `BillingPlanTab` (Plano; `PlanFeatureRow`, `PlanTierSelect`), `BillingChargesTab` (Cobranças), `BillingIdentityTab` (Dados de cobrança; `BillingIdentityForm`), `BillingActionPane`; `CobrancaAutomaticaTab` (deferred preview). Names follow the `dev-notes.md` File map and `plan/M26` § M26-S27, which win over the prototype-era `ResumoTab`/`PlanoTab`/`CobrancasTab`/`DadosCobrancaTab` | M26-S27 (shell, Resumo, Cobranças), S28 (Pagar agora), S29 (Dados), S30 (Plano); Cobrança automática is a deferred preview ✅ Built in M26-S27: shell, Resumo, Cobranças. Pagar agora (S28), Dados (S29), Plano (S30): ❓ GAP |
 | `/dashboard/billing/cancel` — cancel confirmation (a separate page: `app/dashboard/billing/cancel/page.tsx`; S27 hides `BottomNav` there and the suspended-redirect helper skips it) | `CancelSubscriptionPage`, `CancelOutcome`, `ReactivateAction` (prototype name `CancelSubscriptionConfirm`) | M26-S31 | ❓ GAP |
 | A feature the tenant has not bought (its settings section, or its route opened by URL) | `FeatureGate` locked state (settings section) and `LockedFeaturePage` (route opened by URL) (HTTP 200 with the explanation; the API answers `BILLING_FEATURE_NOT_ENTITLED`, 403, M25-S16; the "Contratar este recurso" action is added by M26) | M25-S29 | ✅ Done |
 | Every `/dashboard/**` page | `SubscriptionBanner` (manager-only; trial, past due, address missing) | M26-S32 | ❓ GAP |
-| `dashboard-nav.ts` (`DASHBOARD_NAV`) | One manager-only "Assinatura" entry; `Sidebar`/`MoreSheet` render it with no edit, no bottom tab | M26-S27 | ❓ GAP |
+| `dashboard-nav.ts` (`DASHBOARD_NAV`) | One manager-only "Assinatura" entry; `Sidebar`/`MoreSheet` render it with no edit, no bottom tab | M26-S27 ✅ Done (M26-S27) |
 
 ## BFF calls in this flow
 
@@ -92,8 +92,8 @@ Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-
 
 | Files | Screens | UC | Status |
 |---|---|---|---|
-| `01-billing-active`, `01b`–`01e`, `01h`, `01k`, `01l`, `01m`, `01n`, `01r`, `01s` | Resumo by state: ACTIVE (with the open invoice, `01-billing-active`; with nothing open, the common case, `01s`), trial (not confirmed, `01b`; confirmed with the first invoice not issued yet, `01r`), past due, suspended (non-payment / cancelled / payment reversed / by Ikaro), trial with the first invoice issued, price-change notice, exempt | UC-117, UC-119, UC-130, UC-134 | ❓ GAP |
-| `01f`, `01g`, `01i`, `01j`, `01o` | Loading, load error, payment received (reactivating), link expired, payment not confirmed (`01o`: not a distinct state — M26-S28 folds it into the "ainda processando" state after the polling window) | UC-117, UC-119 | ❓ GAP |
+| `01-billing-active`, `01b`–`01e`, `01h`, `01k`, `01l`, `01m`, `01n`, `01r`, `01s` | Resumo by state: ACTIVE (with the open invoice, `01-billing-active`; with nothing open, the common case, `01s`), trial (not confirmed, `01b`; confirmed with the first invoice not issued yet, `01r`), past due, suspended (non-payment / cancelled / payment reversed / by Ikaro), trial with the first invoice issued, price-change notice, exempt | UC-117, UC-119, UC-130, UC-134 ✅ Built (M26-S27): every Resumo layout; the Pagar agora and Reativar buttons are S28 and S31 |
+| `01f`, `01g`, `01i`, `01j`, `01o` | Loading, load error, payment received (reactivating), link expired, payment not confirmed (`01o`: not a distinct state — M26-S28 folds it into the "ainda processando" state after the polling window) | UC-117, UC-119 ✅ Built (M26-S27): loading, error and the pending and expired layouts; the buttons and the polling are S28 |
 | `02`, `02b`, `02c`, `02d`, `02e`, `02f` | Dados de cobrança: BR, validation errors, US, saved, US / BR address required | UC-118 | ❓ GAP |
 | `03`, `03b` | Locked feature: Configurações → Chatbot not contracted (padlocked nav entries, "Contratar este recurso" → `08`), and a locked route opened by URL (built without the buy actions; M26 adds them) | UC-125 | ✅ Done (M25-S29) |
 | `04`, `04b` | Agenda with the trial banner / the past-due banner | UC-130 | ❓ GAP |

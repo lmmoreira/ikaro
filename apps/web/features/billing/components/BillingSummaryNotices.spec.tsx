@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderWithIntl } from '@/test-utils';
+import { createBillingFormatters } from '../model/billing-format';
+import { buildBillingView } from '../model/billing-view-model';
+import { makeBillingSummary, makeOpenCharge } from '../test/billing-test-data';
+import { BillingSummaryNotices } from './BillingSummaryNotices';
+
+const f = createBillingFormatters({
+  locale: 'pt-BR',
+  dateFormat: 'DD/MM/YYYY',
+  currency: 'BRL',
+  timezone: 'America/Sao_Paulo',
+});
+const NOW = new Date('2026-11-23T15:00:00.000Z');
+
+function renderNotices(
+  overrides: Parameters<typeof makeBillingSummary>[0] = {},
+  options?: Parameters<typeof renderWithIntl>[1],
+) {
+  const summary = makeBillingSummary(overrides);
+  return renderWithIntl(
+    <BillingSummaryNotices summary={summary} view={buildBillingView(summary)} f={f} now={NOW} />,
+    options,
+  );
+}
+
+describe('BillingSummaryNotices', () => {
+  it('draws nothing for an exempt account (the page draws its own notice)', () => {
+    const { container } = renderNotices({ exempt: true, openCharge: makeOpenCharge() });
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('draws only the next-invoice line for an active account with nothing open', () => {
+    renderNotices();
+
+    expect(screen.getByTestId('billing-notice-next-invoice')).toHaveTextContent(
+      'A próxima cobrança será gerada em 31/10/2026.',
+    );
+    expect(screen.queryByTestId('billing-notice-trial')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('billing-notice-past-due')).not.toBeInTheDocument();
+  });
+
+  it('draws no next-invoice line while a charge is open', () => {
+    renderNotices({ openCharge: makeOpenCharge() });
+
+    expect(screen.queryByTestId('billing-notice-next-invoice')).not.toBeInTheDocument();
+  });
+
+  it('counts the trial days in the subscription zone and says "hoje" on the last day', () => {
+    const { unmount } = renderNotices({
+      status: 'TRIALING',
+      trialEndsAt: '2026-12-01T03:00:00.000Z',
+    });
+    expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent(
+      'Faltam 8 dias do seu teste gratuito',
+    );
+    unmount();
+
+    renderNotices({ status: 'TRIALING', trialEndsAt: '2026-11-23T20:00:00.000Z' });
+    expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent('Seu teste termina hoje');
+  });
+
+  // A trial is still TRIALING for up to 24 hours after its end (3 business days with a pending
+  // boleto): the countdown must say it ended, never "Falta -1 dia".
+  it.each(['2026-11-22T20:00:00.000Z', '2026-11-20T20:00:00.000Z'])(
+    'says the trial has ended, never a negative count, for an end of %s',
+    (trialEndsAt) => {
+      renderNotices({ status: 'TRIALING', trialEndsAt });
+
+      const notice = screen.getByTestId('billing-notice-trial');
+      expect(notice).toHaveTextContent('Seu teste terminou');
+      expect(notice.textContent).not.toMatch(/-\d|Falta|Faltam/);
+    },
+  );
+
+  it('uses the singular for one day left', () => {
+    renderNotices({ status: 'TRIALING', trialEndsAt: '2026-11-24T20:00:00.000Z' });
+
+    expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent(
+      'Falta 1 dia do seu teste gratuito',
+    );
+  });
+
+  it('asks to confirm the plan and states the automatic-invoice date', () => {
+    renderNotices({
+      status: 'TRIALING',
+      trialEndsAt: '2026-12-01T03:00:00.000Z',
+      planConfirmationRequired: true,
+      planConfirmationFallbackAt: '2026-11-27',
+    });
+
+    expect(screen.getByTestId('billing-notice-confirm-plan')).toHaveTextContent(
+      'Se o plano não for confirmado até 27/11/2026',
+    );
+  });
+
+  // The flag stays true after the automatic invoice is issued: the invoice is what is on the page then.
+  it('drops the confirmation prompt once an invoice is open, though the plan is still unconfirmed', () => {
+    renderNotices({
+      status: 'TRIALING',
+      trialEndsAt: '2026-12-01T03:00:00.000Z',
+      planConfirmationRequired: true,
+      planConfirmationFallbackAt: '2026-11-01',
+      firstChargePaid: false,
+      openCharge: makeOpenCharge(),
+    });
+
+    expect(screen.queryByTestId('billing-notice-confirm-plan')).not.toBeInTheDocument();
+    expect(screen.getByTestId('billing-notice-first-charge')).toBeInTheDocument();
+  });
+
+  it('says when the first charge is generated for a confirmed plan, and not again in the footer', () => {
+    renderNotices({
+      status: 'TRIALING',
+      hasEverPaid: false,
+      firstChargePaid: false,
+      trialEndsAt: '2026-12-01T03:00:00.000Z',
+      nextInvoiceIssuesAt: '2026-11-21',
+    });
+
+    expect(screen.getByTestId('billing-notice-plan-confirmed')).toHaveTextContent(
+      'A primeira cobrança, de R$ 245,00, será gerada em 21/11/2026',
+    );
+    expect(screen.queryByTestId('billing-notice-next-invoice')).not.toBeInTheDocument();
+  });
+
+  it('shows no confirmation prompt once the plan is confirmed', () => {
+    renderNotices({ status: 'TRIALING', trialEndsAt: '2026-12-01T03:00:00.000Z' });
+
+    expect(screen.queryByTestId('billing-notice-confirm-plan')).not.toBeInTheDocument();
+  });
+
+  it('is in English too', () => {
+    renderNotices(
+      { status: 'TRIALING', trialEndsAt: '2026-12-01T03:00:00.000Z' },
+      { locale: 'en' },
+    );
+
+    expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent(
+      '8 days left in your free trial',
+    );
+  });
+
+  it('shows the past-due countdown, never negative once the suspension date has passed', () => {
+    renderNotices({
+      status: 'PAST_DUE',
+      suspendsAt: '2026-11-20T03:00:00.000Z',
+      openCharge: makeOpenCharge({ status: 'OVERDUE' }),
+    });
+
+    expect(screen.getByTestId('billing-notice-past-due')).toHaveTextContent(
+      'a conta será suspensa hoje',
+    );
+  });
+
+  it('says "Cancelada em" for a canceled suspension and "Suspensa em" for the others', () => {
+    const when = { suspendedAt: '2026-11-02T03:00:00.000Z' };
+    const { unmount } = renderNotices({
+      status: 'SUSPENDED',
+      suspensionReason: 'CANCELED',
+      ...when,
+    });
+    expect(screen.getByTestId('billing-notice-suspended')).toHaveTextContent(
+      'Cancelada em 02/11/2026.',
+    );
+    unmount();
+
+    renderNotices({ status: 'SUSPENDED', suspensionReason: 'NON_PAYMENT', ...when });
+    expect(screen.getByTestId('billing-notice-suspended')).toHaveTextContent(
+      'Suspensa em 02/11/2026.',
+    );
+  });
+
+  it('shows the retention only for a suspended account that has a clean-up date', () => {
+    const { unmount } = renderNotices({ status: 'SUSPENDED', suspensionReason: 'OPERATOR' });
+    expect(screen.queryByTestId('billing-retention')).not.toBeInTheDocument();
+    unmount();
+
+    renderNotices({
+      status: 'SUSPENDED',
+      suspensionReason: 'OPERATOR',
+      purgeAt: '2027-02-01T03:00:00.000Z',
+      hasEverPaid: false,
+    });
+    expect(screen.getByTestId('billing-retention')).toHaveTextContent(
+      'pelo menos 90 dias; depois dessa data (a partir de 01/02/2027)',
+    );
+  });
+
+  it('never says the money arrived: the pending notice only says it is waiting', () => {
+    renderNotices({ openCharge: makeOpenCharge(), paymentConfirmationPending: true });
+
+    const notice = screen.getByTestId('billing-notice-pending');
+    expect(notice).toHaveTextContent('Aguardando a confirmação do pagamento');
+    expect(notice.textContent).not.toMatch(/recebido|received/i);
+  });
+});

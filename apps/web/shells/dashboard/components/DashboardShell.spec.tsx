@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DashboardShell } from './DashboardShell';
 
-vi.mock('./Sidebar', () => ({ Sidebar: () => <aside data-testid="sidebar" /> }));
+vi.mock('./Sidebar', () => ({
+  Sidebar: ({ nav }: { nav: { operational: boolean } }) => (
+    <aside data-testid="sidebar" data-operational={String(nav.operational)} />
+  ),
+}));
 vi.mock('./Topbar', () => ({ Topbar: () => <header data-testid="topbar" /> }));
 vi.mock('./BottomNav', () => ({
   BottomNav: ({ onOpenSheet }: { onOpenSheet: () => void }) => (
@@ -41,6 +45,23 @@ describe('DashboardShell', () => {
     );
 
     expect(screen.getByText('Conteúdo da página')).toBeInTheDocument();
+  });
+
+  it('resolves the nav as operational unless the shell says the tenant is suspended', () => {
+    const { rerender } = render(
+      <DashboardShell {...DEFAULT_PROPS} role={MANAGER}>
+        <div />
+      </DashboardShell>,
+    );
+    expect(screen.getByTestId('sidebar')).toHaveAttribute('data-operational', 'true');
+
+    rerender(
+      <DashboardShell {...DEFAULT_PROPS} role={MANAGER} operational={false}>
+        <div />
+      </DashboardShell>,
+    );
+
+    expect(screen.getByTestId('sidebar')).toHaveAttribute('data-operational', 'false');
   });
 
   it('renders Sidebar and Topbar', () => {

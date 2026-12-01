@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { utcDateFromISO } from './calendar-day';
 import {
+  formatCalendarMonthYear,
   formatDate,
   formatCalendarDateLong,
   formatDateLong,
@@ -143,5 +145,38 @@ describe('formatMonthYearRange', () => {
     expect(formatMonthYearRange(d('2026-12-28'), d('2027-01-10'), 'en')).toBe(
       'December 2026 – January 2027',
     );
+  });
+});
+
+describe('formatCalendarMonthYear (a calendar day, read in UTC)', () => {
+  const originalTz = process.env.TZ;
+  afterEach(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  // Both sides of UTC: São Paulo (-3) pushed a UTC-midnight `2026-11-01` back to October with the
+  // local-month formatter, and +9 pushes a late date forward.
+  it.each([
+    ['America/Sao_Paulo', '2026-01-01', 'Janeiro 2026'],
+    ['America/Sao_Paulo', '2026-11-01', 'Novembro 2026'],
+    ['America/Sao_Paulo', '2026-12-31', 'Dezembro 2026'],
+    ['Asia/Tokyo', '2026-01-01', 'Janeiro 2026'],
+    ['Asia/Tokyo', '2026-11-01', 'Novembro 2026'],
+    ['Asia/Tokyo', '2026-12-31', 'Dezembro 2026'],
+  ])('labels %s %s as %s', (tz, day, expected) => {
+    process.env.TZ = tz;
+    expect(formatCalendarMonthYear(utcDateFromISO(day), 'pt-BR')).toBe(expected);
+  });
+
+  it('formats in English', () => {
+    expect(formatCalendarMonthYear(utcDateFromISO('2026-10-10'), 'en')).toBe('October 2026');
+  });
+
+  it('is right where the local-month formatter is wrong in a negative-offset runtime', () => {
+    process.env.TZ = 'America/Sao_Paulo';
+    const firstOfNovember = utcDateFromISO('2026-11-01');
+    expect(formatMonthYear(firstOfNovember, 'pt-BR')).toBe('Outubro 2026');
+    expect(formatCalendarMonthYear(firstOfNovember, 'pt-BR')).toBe('Novembro 2026');
   });
 });

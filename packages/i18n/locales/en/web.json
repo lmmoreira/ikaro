@@ -2894,7 +2894,8 @@
       "hotsite": "Hotsite",
       "managerOnly": "Manager only",
       "more": "More",
-      "moreOptions": "More options"
+      "moreOptions": "More options",
+      "billing": "Subscription"
     },
     "sidebar": {
       "roleManager": "Manager",
@@ -3129,6 +3130,181 @@
           "body": "This account is suspended. Talk to your manager.",
           "signOut": "Sign out"
         }
+      },
+      "page": {
+        "heading": "Subscription",
+        "loading": "Loading subscription",
+        "loadErrorTitle": "We could not load your subscription",
+        "loadErrorBody": "We had a problem fetching the data. Check your connection and try again. If it keeps happening, talk to us.",
+        "retry": "Try again",
+        "provisioningTitle": "We are preparing your account",
+        "provisioningBody": "Your subscription is still being created. This usually takes a few moments."
+      },
+      "tabs": {
+        "ariaLabel": "Subscription sections",
+        "resumo": "Summary",
+        "plano": "Plan",
+        "cobrancas": "Charges",
+        "dados": "Billing details",
+        "automatica": "Automatic billing",
+        "dadosShort": "Details",
+        "automaticaShort": "Automatic",
+        "dirty": "Unsaved changes",
+        "planoSoon": "Choosing your plan is coming soon.",
+        "dadosSoon": "Billing details are coming soon."
+      },
+      "status": {
+        "TRIAL": "Trial",
+        "ACTIVE": "Active",
+        "PAST_DUE": "Past due",
+        "SUSPENDED": "Suspended",
+        "CANCELING": "Canceling",
+        "EXEMPT": "Exempt"
+      },
+      "actions": {
+        "confirmPlan": "Confirm plan",
+        "viewPlan": "View plan",
+        "talkToUs": "Talk to us",
+        "cancel": "Cancel subscription"
+      },
+      "exempt": {
+        "title": "Account exempt from billing",
+        "body": "This account is not charged."
+      },
+      "autoBilling": {
+        "title": "Automatic billing",
+        "soon": "Coming soon",
+        "body": "Automatic billing is not available yet. For now, you pay each charge through its payment link."
+      },
+      "summary": {
+        "situation": "Status",
+        "monthlyValue": "Monthly amount",
+        "nextDue": "Next due date",
+        "trialEnd": "Trial ends",
+        "pastDueSince": "Past due since",
+        "suspendedAt": "Suspended on",
+        "accessUntil": "Access until",
+        "autoBilling": "Automatic billing",
+        "autoBillingSoon": "Coming soon",
+        "trialCountdown": "{days, plural, =0 {Your trial ends today} one {# day left in your free trial} other {# days left in your free trial}}",
+        "trialNoCard": "We do not ask for a card to try it.",
+        "confirmPlanTitle": "Confirm your plan so we can generate the first charge",
+        "confirmPlanBody": "If the plan is not confirmed by {date}, we issue the charge with the default plan (every feature) and email you.",
+        "firstChargeTitle": "About the first charge",
+        "firstChargeBody": "The first charge, {amount}, is due at the end of the trial ({date}). If it is not paid, the account is suspended 24 hours later. If you already came back from the payment page and the payment is pending (boleto), the suspension waits up to 3 business days.",
+        "pastDueTitle": "{days, plural, =0 {Payment past due — the account will be suspended today} one {Payment past due — # day until suspension} other {Payment past due — # days until suspension}}",
+        "pastDueBody": "We send email reminders 1, 3, 7 and 12 days after the due date. Access stays complete until the suspension.",
+        "suspendedTitle": {
+          "NON_PAYMENT": "Account suspended for non-payment",
+          "CANCELED": "Account suspended after cancellation",
+          "PAYMENT_REVERSED": "Account suspended: payment reversed",
+          "OPERATOR": "Account suspended by Ikaro"
+        },
+        "suspendedBody": {
+          "NON_PAYMENT": "Pay 1 month to reactivate the account. This is the only page available while it is suspended.",
+          "CANCELED": "Reactivate the subscription to use the dashboard again. This is the only page available while it is suspended.",
+          "PAYMENT_REVERSED": "The last payment was reversed or disputed. Pay 1 month to reactivate the account.",
+          "OPERATOR": "The suspension was made by our team and only it can lift it. Talk to us."
+        },
+        "suspendedOn": "Suspended on {date}.",
+        "retention": "Your data is kept for at least {days} days; after that date (from {date}) it may be erased.",
+        "canceling": "Canceled — access until {date}",
+        "cancelingBody": "You can reactivate the subscription before that date without paying anything.",
+        "chargeTitle": {
+          "PERIOD": "Open charge",
+          "OVERDUE": "Overdue charge",
+          "RECOVERY": "Pay 1 month to reactivate"
+        },
+        "chargeAmount": "Amount",
+        "chargeDue": "Due date",
+        "chargeRecoveryNote": "One month of subscription, charged to reactivate the account.",
+        "reactivationQuote": "One month: {amount} (charged on reactivation)",
+        "linkExpiredTitle": "The payment link expired",
+        "linkExpiredBody": "Generate a new link to pay this charge.",
+        "linkPreparing": "We are preparing the payment link.",
+        "pendingTitle": "Waiting for payment confirmation",
+        "pendingBody": "You are back from the payment page. As soon as the payment provider confirms, we update your subscription.",
+        "pendingSuspended": "Your account is reactivated as soon as the payment is confirmed.",
+        "pendingBoleto": "Boleto payments can take a few business days to be confirmed.",
+        "planTitle": "Your plan",
+        "planTotal": "Monthly total",
+        "priceUnavailable": "price unavailable",
+        "priceChangeFrom": "{amount} from {date}",
+        "priceChangeTitle": "Price change notice",
+        "priceChangeBody": "The price of {feature} goes from {current} to {next} from {date}.",
+        "nextInvoice": "The next charge will be generated on {date}.",
+        "discardInterim": "To discard this trial, talk to us.",
+        "chargeStatus": "Status",
+        "trialEnded": "Your trial has ended",
+        "trialConfirmedTitle": "Plan confirmed",
+        "trialConfirmedBody": "The first charge, {amount}, will be generated on {date} and sent by email. There is nothing to pay until then. You can still adjust the plan on the Plan tab.",
+        "canceledOn": "Canceled on {date}.",
+        "canceledAt": "Canceled on"
+      },
+      "features": {
+        "HOTSITE": "Hotsite",
+        "BOOKING": "Booking",
+        "LOYALTY": "Loyalty",
+        "CHATBOT": "Chatbot",
+        "LEAD_FORM": "Contact form"
+      },
+      "tiers": {
+        "STANDARD": "Standard",
+        "BASIC": "Basic",
+        "PLUS": "Plus"
+      },
+      "charges": {
+        "title": "Charge history",
+        "subtitle": "Every charge of the subscription.",
+        "columns": {
+          "due": "Due date",
+          "reference": "Reference",
+          "amount": "Amount",
+          "status": "Status"
+        },
+        "referencePeriod": "Subscription — {month}",
+        "referenceRecovery": "Reactivation — one month",
+        "sub": {
+          "PAID": "Paid on {date} · {method}",
+          "PAID_NO_METHOD": "Paid on {date}",
+          "REFUNDED": "Refund recorded",
+          "CHARGEBACK": "Disputed with the bank",
+          "PENDING": "Waiting for payment",
+          "OVERDUE": "Past due",
+          "FAILED": "The payment was not completed",
+          "CANCELED": "Charge canceled"
+        },
+        "methods": {
+          "PIX": "Pix",
+          "BOLETO": "Boleto",
+          "CARD": "Card"
+        },
+        "statuses": {
+          "PENDING": "Pending",
+          "PAID": "Paid",
+          "OVERDUE": "Overdue",
+          "FAILED": "Failed",
+          "CANCELED": "Canceled",
+          "REFUNDED": "Refunded",
+          "CHARGEBACK": "Chargeback"
+        },
+        "receipt": "Receipt",
+        "pager": "{from}–{to} of {total} charges",
+        "pagerLabel": "Charge history pagination",
+        "previous": "Previous",
+        "next": "Next",
+        "footnote": "Refunds and disputes are handled by the payment provider; this list only shows the status of each charge.",
+        "empty": {
+          "AWAITING_CONFIRMATION": "No charges yet. The first one appears here after you confirm the plan.",
+          "SCHEDULED": "No charges yet. The first one will be generated on {date}.",
+          "NONE": "No charges yet."
+        },
+        "loadErrorTitle": "We could not load the charges",
+        "loadErrorBody": "Try again in a moment.",
+        "readOnlyHint": "This tab is read-only."
+      },
+      "cancel": {
+        "pageTitle": "Cancel subscription"
       }
     }
   }

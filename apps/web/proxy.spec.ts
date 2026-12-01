@@ -162,6 +162,44 @@ describe('proxy', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
+  // The billing page and its cancel page (M26-S27): the manager's, never staff's.
+  it.each(['/dashboard/billing', '/dashboard/billing?tab=cobrancas', '/dashboard/billing/cancel'])(
+    'redirects a STAFF token away from %s (manager-only)',
+    async (path) => {
+      const response = await proxy(makeRequest(path, validStaffToken));
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard');
+    },
+  );
+
+  it.each(['/dashboard/billing', '/dashboard/billing/cancel'])(
+    'passes through %s with a valid MANAGER token',
+    async (path) => {
+      const response = await proxy(makeRequest(path, validManagerToken));
+
+      expect(response.status).not.toBe(307);
+      expect(response.headers.get('location')).toBeNull();
+    },
+  );
+
+  it.each(['/dashboard/billing', '/dashboard/billing/cancel'])(
+    'keeps a CUSTOMER token out of %s',
+    async (path) => {
+      const response = await proxy(makeRequest(path, customerToken));
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).not.toContain('/dashboard/billing');
+    },
+  );
+
+  it('sends a request with no token on /dashboard/billing to the login page', async () => {
+    const response = await proxy(makeRequest('/dashboard/billing'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toContain('/dashboard/login');
+  });
+
   it('passes through /dashboard/resources with a valid MANAGER token', async () => {
     const response = await proxy(makeRequest('/dashboard/resources', validManagerToken));
 

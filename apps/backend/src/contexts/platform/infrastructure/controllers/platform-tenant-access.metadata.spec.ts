@@ -65,7 +65,7 @@ const MAPPING: ControllerMapping[] = [
     // Mixed features: annotated per route, never at class level.
     controller: TenantSettingsController,
     routes: {
-      getSettings: { feature: 'HOTSITE', policy: 'DEFAULT_DENY' },
+      getSettings: { feature: 'HOTSITE', policy: 'MANAGER_BILLING' },
       updateSettings: { feature: 'HOTSITE', policy: 'DEFAULT_DENY' },
       getCapStatus: { feature: 'CHATBOT', policy: 'DEFAULT_DENY' },
     },
@@ -110,7 +110,9 @@ describe('Platform routes — tenant access mapping (M25-S17)', () => {
     }
   });
 
-  it('keeps the manifest the only Platform route a suspended tenant can still reach', () => {
+  // The manifest (public) and the settings read (manager only, MANAGER_BILLING: the billing page's
+  // shell reads the tenant's own formatting, M26-S27). Adding a third route here is a decision.
+  it('keeps the manifest and the manager settings read the only Platform routes a suspended tenant can still reach', () => {
     const reachable = rows.filter(
       (row) =>
         row.requirement.policy !== 'DEFAULT_DENY' && row.requirement.policy !== 'PUBLIC_NONE',
@@ -118,6 +120,7 @@ describe('Platform routes — tenant access mapping (M25-S17)', () => {
 
     expect(reachable.map((row) => `${row.controller}.${row.handler}`)).toEqual([
       'HotsiteController.getManifest',
+      'TenantSettingsController.getSettings',
     ]);
   });
 });

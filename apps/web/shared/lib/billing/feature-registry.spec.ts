@@ -76,6 +76,16 @@ describe('feature registry', () => {
     expect(isRouteLocked('/dashboard/suspended', ['LOYALTY'])).toBe(false);
   });
 
+  // The billing page sells the features, so no feature can lock it, and a suspended manager (who
+  // holds none) must still reach it.
+  it('leaves the billing page and its subpaths ungated, whatever the tenant holds', () => {
+    expect(UNGATED_ROUTES).toContain('/dashboard/billing');
+    for (const path of ['/dashboard/billing', '/dashboard/billing/cancel']) {
+      expect(featureForPath(path)).toBeNull();
+      expect(isRouteLocked(path, [...ALL_FEATURES])).toBe(false);
+    }
+  });
+
   it('reports a feature locked only when it is in the locked list', () => {
     expect(isFeatureLocked('LOYALTY', ['LOYALTY'])).toBe(true);
     expect(isFeatureLocked('LOYALTY', ['CHATBOT'])).toBe(false);

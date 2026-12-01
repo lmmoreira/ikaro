@@ -32,6 +32,7 @@ vi.mock('next-intl', () => ({
       'nav.team': 'Equipe',
       'nav.settings': 'Configurações',
       'nav.hotsite': 'Hotsite',
+      'nav.billing': 'Assinatura',
       'nav.managerOnly': 'Somente Gerente',
       'sidebar.signOut': 'Sair',
     };
@@ -63,6 +64,10 @@ describe('MoreSheet', () => {
     expect(screen.getByText('Equipe')).toBeInTheDocument();
     expect(screen.getByText('Configurações')).toBeInTheDocument();
     expect(screen.getByText('Hotsite')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Assinatura/ })).toHaveAttribute(
+      'href',
+      '/dashboard/billing',
+    );
     expect(screen.queryByText('Leads')).not.toBeInTheDocument();
   });
 
@@ -100,6 +105,7 @@ describe('MoreSheet', () => {
     expect(screen.queryByText('Equipe')).not.toBeInTheDocument();
     expect(screen.queryByText('Configurações')).not.toBeInTheDocument();
     expect(screen.queryByText('Hotsite')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assinatura')).not.toBeInTheDocument();
     expect(screen.queryByText('Somente Gerente')).not.toBeInTheDocument();
   });
 

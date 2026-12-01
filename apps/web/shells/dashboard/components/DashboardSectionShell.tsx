@@ -40,6 +40,7 @@ export function DashboardSectionShell({
               role={shell.role}
               leadFormEnabled={shell.leadFormEnabled}
               lockedFeatures={shell.lockedFeatures}
+              operational={shell.operational}
             >
               <FeatureGate feature={shell.routeFeature} lockedFeatures={shell.lockedFeatures}>
                 {children}

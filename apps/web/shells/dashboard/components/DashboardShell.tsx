@@ -16,6 +16,9 @@ interface DashboardShellProps {
   readonly role: 'STAFF' | 'MANAGER';
   readonly leadFormEnabled: boolean;
   readonly lockedFeatures: readonly FeatureKey[];
+  // False while the tenant is suspended (M26-S32 disables the other nav entries from it). Optional so
+  // a layout that does not pass it keeps rendering as an operational tenant.
+  readonly operational?: boolean;
   readonly topbarAction?: React.ReactNode;
 }
 
@@ -27,13 +30,19 @@ export function DashboardShell({
   role,
   leadFormEnabled,
   lockedFeatures,
+  operational = true,
   topbarAction,
 }: DashboardShellProps): React.JSX.Element {
   const [sheetOpen, setSheetOpen] = useState(false);
   // The navigation is resolved once for the three views of it (sidebar, bottom bar, sheet), so they
   // can never disagree about an item: which are shown, locked or hidden (Leads has all three states)
   // and whether the "Mais" sheet exists.
-  const nav = resolveDashboardNav({ role, lockedFeatures, toggles: { leadForm: leadFormEnabled } });
+  const nav = resolveDashboardNav({
+    role,
+    lockedFeatures,
+    toggles: { leadForm: leadFormEnabled },
+    operational,
+  });
 
   return (
     <div className="flex min-h-screen">

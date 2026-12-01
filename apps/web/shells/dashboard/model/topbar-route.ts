@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { isBillingCancelRoute } from './billing-route';
 import { isBookingCreateRoute, matchBookingDetailRoute } from './booking-route';
 import { isResourceCreateRoute, matchResourceRoute } from './resource-route';
 import {
@@ -24,6 +25,7 @@ export const PAGE_TITLE_KEYS: ReadonlyArray<[string, string]> = [
   ['/dashboard/hotsite', 'nav.hotsite'],
   ['/dashboard/resources', 'nav.resources'],
   ['/dashboard/scheduling-exceptions', 'nav.schedulingExceptions'],
+  ['/dashboard/billing', 'nav.billing'],
 ];
 
 export interface TopbarRouteState {
@@ -211,6 +213,17 @@ function resolveRecurringScheduleTitleAndBackLink(
   };
 }
 
+// The cancel confirmation of the subscription (M26-S31): a drill-down of the billing page. The billing
+// page itself is a top-level page (title from PAGE_TITLE_KEYS, no back link).
+function resolveBillingTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLink | null {
+  if (!isBillingCancelRoute(ctx.pathname)) return null;
+  return {
+    pageTitle: ctx.dashboardT('billing.cancel.pageTitle'),
+    backHref: '/dashboard/billing',
+    backLabel: ctx.dashboardT('nav.billing'),
+  };
+}
+
 function resolveSectionTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLink | null {
   return (
     resolveRecurringScheduleTitleAndBackLink(ctx) ??
@@ -219,7 +232,8 @@ function resolveSectionTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLi
     resolveServiceTitleAndBackLink(ctx) ??
     resolveTeamTitleAndBackLink(ctx) ??
     resolveResourceTitleAndBackLink(ctx) ??
-    resolveSchedulingExceptionTitleAndBackLink(ctx)
+    resolveSchedulingExceptionTitleAndBackLink(ctx) ??
+    resolveBillingTitleAndBackLink(ctx)
   );
 }
 

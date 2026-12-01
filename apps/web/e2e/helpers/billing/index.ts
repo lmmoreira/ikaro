@@ -17,6 +17,7 @@ export {
   seedBooking,
   seedService,
   seedStaffOfBothTenants,
+  seedStaffOfTenant,
   signInManager,
   waitForLoyaltyEntry,
 } from './tenant-seed';

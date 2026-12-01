@@ -291,6 +291,68 @@ describe('loadDashboardShellContext — billing access (M25-S29)', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
+  // M26-S27: the billing page is the one page a suspended manager works in, so the loader must
+  // return a context there. The settings read is admitted for a suspended manager on the backend
+  // (`MANAGER_BILLING`), so there is no fail-soft branch: it is the same read as for any other page.
+  describe('a suspended manager on the billing page', () => {
+    beforeEach(() => {
+      vi.mocked(fetchTenantAccess).mockResolvedValue({
+        ok: true,
+        access: { operational: false, features: [] },
+      });
+    });
+
+    it.each(['/dashboard/billing', '/dashboard/billing/cancel'])(
+      'returns the shell context on %s: no redirect, the real settings read, no lead-form read',
+      async (pathname) => {
+        headerValues.pathname = pathname;
+
+        const context = await loadDashboardShellContext('token', managerPayload);
+
+        expect(redirect).not.toHaveBeenCalled();
+        expect(fetchTenantSettings).toHaveBeenCalledWith('token');
+        expect(fetchLeadFormStatus).not.toHaveBeenCalled();
+        expect(context.formatting.currency).toBe(tenantSettings.settings.localization.currency);
+        expect(context.operational).toBe(false);
+        expect(context.role).toBe('MANAGER');
+      },
+    );
+
+    it('still redirects the same manager from every other dashboard page', async () => {
+      headerValues.pathname = '/dashboard/bookings';
+
+      await expect(loadDashboardShellContext('token', managerPayload)).rejects.toMatchObject({
+        url: '/dashboard/suspended',
+      });
+    });
+
+    it('still redirects a suspended staff member from the billing page', async () => {
+      headerValues.pathname = '/dashboard/billing';
+
+      await expect(loadDashboardShellContext('token', staffPayload)).rejects.toMatchObject({
+        url: '/dashboard/suspended',
+      });
+    });
+
+    it('does not hide a real settings failure: it still throws', async () => {
+      headerValues.pathname = '/dashboard/billing';
+      vi.mocked(fetchTenantSettings).mockRejectedValue(
+        new Error('Failed to fetch tenant settings (500)'),
+      );
+
+      await expect(loadDashboardShellContext('token', managerPayload)).rejects.toThrow(/\(500\)/);
+    });
+  });
+
+  it('is operational for an entitled tenant and when the access read failed', async () => {
+    const entitled = await loadDashboardShellContext('token', managerPayload);
+    vi.mocked(fetchTenantAccess).mockResolvedValue({ ok: false });
+    const failedRead = await loadDashboardShellContext('token', managerPayload);
+
+    expect(entitled.operational).toBe(true);
+    expect(failedRead.operational).toBe(true);
+  });
+
   it('fails open on a failed access read: nothing locked, no redirect', async () => {
     vi.mocked(fetchTenantAccess).mockResolvedValue({ ok: false });
 

@@ -103,6 +103,7 @@ describe('resolveDashboardNav: where each item appears', () => {
       '/dashboard/team',
       '/dashboard/settings',
       '/dashboard/hotsite',
+      '/dashboard/billing',
     ];
     const asManager = resolve('MANAGER');
     const asStaff = resolve('STAFF', true);
@@ -131,6 +132,49 @@ describe('resolveDashboardNav: where each item appears', () => {
 
     expect(ids['/dashboard/leads']).toBe('sidebar-nav-leads');
     expect(ids['/dashboard/resources']).toBe('sidebar-nav-resources');
+    expect(ids['/dashboard/billing']).toBe('sidebar-nav-billing');
+  });
+});
+
+describe('resolveDashboardNav: the Assinatura entry (M26-S27)', () => {
+  it('is a manager-only entry in the sidebar and the sheet, with no bottom tab', () => {
+    const entry = DASHBOARD_NAV.find((item) => item.href === '/dashboard/billing');
+
+    expect(entry?.roles).toEqual(['MANAGER']);
+    expect(entry?.surfaces).toEqual({ sidebar: true, bottomTab: false, sheet: true });
+    expect(hrefs(resolve('MANAGER').bottomTabs)).not.toContain('/dashboard/billing');
+  });
+
+  it('is never shown to staff on any surface, whatever the toggles and locks', () => {
+    for (const locked of LOCK_SETS) {
+      for (const leadForm of [false, true]) {
+        const nav = resolve('STAFF', leadForm, locked);
+        const all = [...nav.sidebarMain, ...nav.sidebarManager, ...nav.bottomTabs];
+        const sheet = [...nav.sheetMain, ...nav.sheetManager];
+
+        expect(hrefs([...all, ...sheet])).not.toContain('/dashboard/billing');
+      }
+    }
+  });
+
+  it('is never locked: no feature owns the route, so a suspended manager can still open it', () => {
+    for (const locked of LOCK_SETS) {
+      const entry = resolve('MANAGER', true, locked).sidebarManager.find(
+        (item) => item.href === '/dashboard/billing',
+      );
+
+      expect(entry?.locked).toBe(false);
+    }
+    expect(featureForPath('/dashboard/billing')).toBeNull();
+  });
+});
+
+describe('resolveDashboardNav: the operational flag', () => {
+  it('defaults to true and carries a suspended tenant through', () => {
+    const base = { role: 'MANAGER', lockedFeatures: [], toggles: { leadForm: false } } as const;
+
+    expect(resolveDashboardNav(base).operational).toBe(true);
+    expect(resolveDashboardNav({ ...base, operational: false }).operational).toBe(false);
   });
 });
 

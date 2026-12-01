@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBillingSummary } from '../test/billing-test-data';
+import { billingSummaryKey, useBillingSummary } from './useBillingSummary';
+
+const getBillingSummary = vi.hoisted(() => vi.fn());
+vi.mock('@/features/billing/api/billing', () => ({ getBillingSummary }));
+
+const useTenant = vi.hoisted(() => vi.fn());
+vi.mock('@/providers/tenant-provider', () => ({ useTenant }));
+
+function setup(): { client: QueryClient; wrapper: React.FC<{ children: React.ReactNode }> } {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client }, children);
+  return { client, wrapper };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useTenant.mockReturnValue({ tenantId: 't-1', tenantSlug: 'lavacar', role: 'MANAGER' });
+});
+
+describe('billingSummaryKey', () => {
+  it('is the shared key of the billing area', () => {
+    expect(billingSummaryKey('t-1')).toEqual(['billing', 'summary', 't-1']);
+  });
+});
+
+describe('useBillingSummary', () => {
+  it('stores the answer under the shared key of the current tenant', async () => {
+    const summary = makeBillingSummary();
+    getBillingSummary.mockResolvedValue(summary);
+    const { client, wrapper } = setup();
+
+    const { result } = renderHook(() => useBillingSummary(), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(client.getQueryData(['billing', 'summary', 't-1'])).toEqual(summary);
+  });
+
+  it('starts from the server read without fetching again at once', () => {
+    const summary = makeBillingSummary();
+    getBillingSummary.mockResolvedValue(summary);
+    const { client, wrapper } = setup();
+
+    const { result } = renderHook(() => useBillingSummary(summary), { wrapper });
+
+    expect(result.current.data).toEqual(summary);
+    expect(client.getQueryState(['billing', 'summary', 't-1'])?.status).toBe('success');
+    expect(getBillingSummary).not.toHaveBeenCalled();
+  });
+
+  // The tenant is in the key, so a tenant switch never renders the previous tenant's summary.
+  it('shows no stale data after the tenant changes', async () => {
+    const first = makeBillingSummary({ status: 'PAST_DUE' });
+    const second = makeBillingSummary({ status: 'ACTIVE' });
+    getBillingSummary.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    const { wrapper } = setup();
+
+    const { result, rerender } = renderHook(() => useBillingSummary(), { wrapper });
+    await waitFor(() => expect(result.current.data).toEqual(first));
+
+    useTenant.mockReturnValue({ tenantId: 't-2', tenantSlug: 'outro', role: 'MANAGER' });
+    rerender();
+
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(result.current.data).toEqual(second));
+  });
+
+  it('reports a failed read as an error, not as data', async () => {
+    getBillingSummary.mockRejectedValue(new Error('boom'));
+    const { wrapper } = setup();
+
+    const { result } = renderHook(() => useBillingSummary(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+  });
+});

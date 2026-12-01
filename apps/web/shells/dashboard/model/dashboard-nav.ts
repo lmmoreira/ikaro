@@ -2,6 +2,7 @@ import {
   Boxes,
   Calendar,
   Clock,
+  CreditCard,
   FileText,
   Globe,
   Settings,
@@ -39,7 +40,8 @@ type DashboardNavLabelKey =
   | 'nav.resources'
   | 'nav.team'
   | 'nav.settings'
-  | 'nav.hotsite';
+  | 'nav.hotsite'
+  | 'nav.billing';
 
 interface DashboardNavEntry {
   readonly href: string;
@@ -137,6 +139,17 @@ export const DASHBOARD_NAV: readonly DashboardNavEntry[] = [
     roles: MANAGER_ONLY,
     surfaces: { sidebar: true, bottomTab: false, sheet: true },
   },
+  // The subscription page (M26-S27). Manager only, and deliberately ungated in `UNGATED_ROUTES`: it
+  // is the one page a suspended manager still reaches.
+  {
+    href: '/dashboard/billing',
+    labelKey: 'nav.billing',
+    Icon: CreditCard,
+    group: 'manager',
+    roles: MANAGER_ONLY,
+    surfaces: { sidebar: true, bottomTab: false, sheet: true },
+    testId: 'sidebar-nav-billing',
+  },
 ];
 
 export interface ResolvedDashboardNavItem extends DashboardNavEntry {
@@ -154,6 +167,9 @@ export interface DashboardNav {
   // Whether the "Mais" button and the sheet exist for this caller: a manager always has items in
   // it, staff only when a toggled module's item is shown (or locked).
   readonly hasSheet: boolean;
+  // False while the tenant is suspended. The disabled entries themselves are M26-S32's; the flag
+  // travels with the resolved nav so that story reads it from the one place.
+  readonly operational: boolean;
 }
 
 interface ResolveInput {
@@ -161,13 +177,20 @@ interface ResolveInput {
   // The features the tenant does not hold.
   readonly lockedFeatures: readonly FeatureKey[];
   readonly toggles: DashboardNavToggles;
+  // Defaults to `true` (a failed access read fails open).
+  readonly operational?: boolean;
 }
 
 // What each surface draws for this caller. An item is shown to a role it is meant for. A toggled item
 // has three states: shown (entitled and switched on), hidden (entitled, switched off) and locked
 // (not entitled, shown with a padlock whatever the switch says). The feature always comes from the
 // route registry (`ROUTE_FEATURES`), so nothing here names one.
-export function resolveDashboardNav({ role, lockedFeatures, toggles }: ResolveInput): DashboardNav {
+export function resolveDashboardNav({
+  role,
+  lockedFeatures,
+  toggles,
+  operational = true,
+}: ResolveInput): DashboardNav {
   const visible = DASHBOARD_NAV.filter((entry) => entry.roles.includes(role))
     .map((entry): ResolvedDashboardNavItem => ({
       ...entry,
@@ -188,5 +211,6 @@ export function resolveDashboardNav({ role, lockedFeatures, toggles }: ResolveIn
     sheetMain,
     sheetManager: on('sheet', 'manager'),
     hasSheet: role === 'MANAGER' || sheetMain.length > 0,
+    operational,
   };
 }

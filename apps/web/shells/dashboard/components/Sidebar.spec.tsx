@@ -34,6 +34,7 @@ vi.mock('next-intl', () => ({
       'nav.resources': 'Recursos',
       'nav.team': 'Equipe',
       'nav.settings': 'Configurações',
+      'nav.billing': 'Assinatura',
       'nav.hotsite': 'Hotsite',
       'nav.managerOnly': 'Somente Gerente',
       'sidebar.roleManager': 'Gerente',
@@ -154,6 +155,23 @@ describe('Sidebar', () => {
     expect(screen.getByText('Somente Gerente')).toBeInTheDocument();
   });
 
+  it('shows the Assinatura entry to a MANAGER, linking to the billing page, even for a suspended tenant', () => {
+    render(
+      <Sidebar
+        tenantName="Lavacar BH"
+        tenantSlug="lavacar-bh"
+        userName="Carlos"
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={['HOTSITE', 'BOOKING', 'LOYALTY', 'CHATBOT', 'LEAD_FORM']}
+      />,
+    );
+
+    const entry = screen.getByTestId('sidebar-nav-billing');
+    expect(entry).toHaveTextContent('Assinatura');
+    expect(entry).toHaveAttribute('href', '/dashboard/billing');
+  });
+
   it('hides the manager-only section for STAFF role', () => {
     render(
       <Sidebar
@@ -168,6 +186,8 @@ describe('Sidebar', () => {
 
     expect(screen.queryByText('Recursos')).not.toBeInTheDocument();
     expect(screen.queryByText('Equipe')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assinatura')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sidebar-nav-billing')).not.toBeInTheDocument();
     expect(screen.queryByText('Somente Gerente')).not.toBeInTheDocument();
   });
 
