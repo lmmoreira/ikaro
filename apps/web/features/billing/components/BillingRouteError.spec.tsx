@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
-import BillingRouteError from './error';
+import { BillingRouteError } from './BillingRouteError';
 
 describe('BillingRouteError', () => {
   it('shows the load error with a retry that resets the route', async () => {

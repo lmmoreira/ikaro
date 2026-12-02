@@ -1,5 +1,5 @@
 import { getAccessToken } from '@/features/auth/get-access-token';
-import { fetchBillingSummary } from '@/features/billing/api/billing.server';
+import { fetchBillingSummary, initialSummaryOf } from '@/features/billing/api/billing.server';
 import { BillingPage } from '@/features/billing/components/BillingPage';
 import { getTalkToUsHref } from '@/features/billing/utils/talk-to-us';
 
@@ -10,10 +10,5 @@ export default async function BillingRoute(): Promise<React.JSX.Element> {
   const token = await getAccessToken();
   const read = await fetchBillingSummary(token);
 
-  return (
-    <BillingPage
-      initialSummary={read.ok ? read.summary : undefined}
-      talkToUsHref={getTalkToUsHref()}
-    />
-  );
+  return <BillingPage initialSummary={initialSummaryOf(read)} talkToUsHref={getTalkToUsHref()} />;
 }

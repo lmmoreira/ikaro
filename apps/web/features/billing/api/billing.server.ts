@@ -21,3 +21,10 @@ export async function fetchBillingSummary(token: string): Promise<BillingSummary
     return FAILED;
   }
 }
+
+// What the page hands the client as its first answer: the summary of a good read, nothing for a failed
+// one, so the page then reads it itself and shows its retry (a failed read never throws out of the
+// route).
+export function initialSummaryOf(read: BillingSummaryRead): BillingSummaryResponse | undefined {
+  return read.ok ? read.summary : undefined;
+}
