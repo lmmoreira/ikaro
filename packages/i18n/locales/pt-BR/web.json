@@ -2894,7 +2894,8 @@
       "hotsite": "Hotsite",
       "managerOnly": "Somente Gerente",
       "more": "Mais",
-      "moreOptions": "Mais opções"
+      "moreOptions": "Mais opções",
+      "billing": "Assinatura"
     },
     "sidebar": {
       "roleManager": "Gerente",
@@ -3129,6 +3130,185 @@
           "body": "Esta conta está suspensa. Fale com o gerente.",
           "signOut": "Sair"
         }
+      },
+      "page": {
+        "heading": "Assinatura",
+        "loading": "Carregando assinatura",
+        "loadErrorTitle": "Não foi possível carregar sua assinatura",
+        "loadErrorBody": "Tivemos um problema ao buscar os dados. Verifique sua conexão e tente novamente. Se continuar, fale com a gente.",
+        "retry": "Tentar novamente",
+        "provisioningTitle": "Estamos preparando sua conta",
+        "provisioningBody": "Sua assinatura ainda está sendo criada. Isso costuma levar poucos instantes.",
+        "refreshErrorTitle": "Não foi possível atualizar a assinatura",
+        "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. Tente novamente em instantes."
+      },
+      "tabs": {
+        "ariaLabel": "Seções da assinatura",
+        "resumo": "Resumo",
+        "plano": "Plano",
+        "cobrancas": "Cobranças",
+        "dados": "Dados de cobrança",
+        "automatica": "Cobrança automática",
+        "dadosShort": "Dados",
+        "automaticaShort": "Automática",
+        "dirty": "Alterações não salvas",
+        "planoSoon": "A escolha do plano chega em breve.",
+        "dadosSoon": "Os dados de cobrança chegam em breve."
+      },
+      "status": {
+        "TRIAL": "Em teste",
+        "ACTIVE": "Ativa",
+        "PAST_DUE": "Em atraso",
+        "SUSPENDED": "Suspensa",
+        "CANCELING": "Cancelando",
+        "EXEMPT": "Isenta"
+      },
+      "actions": {
+        "confirmPlan": "Confirmar plano",
+        "viewPlan": "Ver plano",
+        "talkToUs": "Falar com a gente",
+        "cancel": "Cancelar assinatura"
+      },
+      "exempt": {
+        "title": "Conta isenta de cobrança",
+        "body": "Esta conta não gera cobranças."
+      },
+      "autoBilling": {
+        "title": "Cobrança automática",
+        "soon": "Em breve",
+        "body": "A cobrança automática ainda não está disponível. Por enquanto, o pagamento é feito pelo link de cada cobrança."
+      },
+      "summary": {
+        "situation": "Situação",
+        "monthlyValue": "Valor mensal",
+        "nextDue": "Próximo vencimento",
+        "trialEnd": "Fim do teste",
+        "pastDueSince": "Em atraso desde",
+        "suspendedAt": "Suspensa em",
+        "accessUntil": "Acesso até",
+        "autoBilling": "Cobrança automática",
+        "autoBillingSoon": "Em breve",
+        "trialCountdown": "{days, plural, =0 {Seu teste termina hoje} one {Falta # dia do seu teste gratuito} other {Faltam # dias do seu teste gratuito}}",
+        "trialNoCard": "Não pedimos cartão para testar.",
+        "confirmPlanTitle": "Confirme seu plano para gerarmos a primeira cobrança",
+        "confirmPlanBody": "Se o plano não for confirmado até {date}, emitimos a cobrança com o plano padrão (todos os recursos) e avisamos você por e-mail.",
+        "firstChargeTitle": "Sobre a primeira cobrança",
+        "firstChargeBody": "A primeira cobrança, de {amount}, vence no fim do teste ({date}). Se ela não for paga, a conta é suspensa 24 horas depois. Se você já voltou da página de pagamento e o pagamento está pendente (boleto), a suspensão espera até 3 dias úteis.",
+        "pastDueTitle": "{days, plural, =0 {Pagamento em atraso — a conta será suspensa hoje} one {Pagamento em atraso — falta # dia para a suspensão} other {Pagamento em atraso — faltam # dias para a suspensão}}",
+        "pastDueBody": "Enviamos lembretes por e-mail 1, 3, 7 e 12 dias após o vencimento. O acesso continua completo até a suspensão.",
+        "suspendedTitle": {
+          "NON_PAYMENT": "Conta suspensa por falta de pagamento",
+          "CANCELED": "Conta suspensa por cancelamento",
+          "PAYMENT_REVERSED": "Conta suspensa: pagamento estornado",
+          "OPERATOR": "Conta suspensa pela Ikaro"
+        },
+        "suspendedBody": {
+          "NON_PAYMENT": "Pague 1 mês para reativar a conta. Esta é a única página disponível enquanto ela estiver suspensa.",
+          "CANCELED": "Reative a assinatura para voltar a usar o painel. Esta é a única página disponível enquanto ela estiver suspensa.",
+          "PAYMENT_REVERSED": "O último pagamento foi estornado ou contestado. Pague 1 mês para reativar a conta.",
+          "OPERATOR": "A suspensão foi feita pela nossa equipe e só pode ser retirada por ela. Fale com a gente."
+        },
+        "suspendedOn": "Suspensa em {date}.",
+        "retention": "Seus dados são mantidos por pelo menos {days} dias; depois dessa data (a partir de {date}) podem ser apagados.",
+        "canceling": "Cancelada — acesso até {date}",
+        "cancelingBody": "Você pode reativar a assinatura antes dessa data, sem pagar nada.",
+        "chargeTitle": {
+          "PERIOD": "Cobrança em aberto",
+          "OVERDUE": "Cobrança em atraso",
+          "RECOVERY": "Pague 1 mês para reativar"
+        },
+        "chargeAmount": "Valor",
+        "chargeDue": "Vencimento",
+        "chargeRecoveryNote": "Um mês de assinatura, cobrado para reativar a conta.",
+        "reactivationQuote": "Um mês: {amount} (cobrado ao reativar)",
+        "linkExpiredTitle": "O link de pagamento expirou",
+        "linkExpiredBody": "Gere um novo link para pagar esta cobrança.",
+        "linkPreparing": "Estamos preparando o link de pagamento.",
+        "pendingTitle": "Aguardando a confirmação do pagamento",
+        "pendingBody": "Você voltou da página de pagamento. Assim que o provedor de pagamento confirmar, atualizamos sua assinatura.",
+        "pendingSuspended": "Sua conta volta a funcionar assim que o pagamento for confirmado.",
+        "pendingBoleto": "Boleto pode levar alguns dias úteis para ser confirmado.",
+        "planTitle": "Seu plano",
+        "planTotal": "Total mensal",
+        "priceUnavailable": "preço indisponível",
+        "priceChangeFrom": "{amount} a partir de {date}",
+        "priceChangeTitle": "Aviso de reajuste",
+        "priceChangeBody": "O valor de {feature} passa de {current} para {next} a partir de {date}.",
+        "nextInvoice": "A próxima cobrança será gerada em {date}.",
+        "discardInterim": "Para descartar este teste, fale com a gente.",
+        "chargeStatus": "Situação",
+        "trialEnded": "Seu teste terminou",
+        "trialConfirmedTitle": "Plano confirmado",
+        "trialConfirmedBody": "A primeira cobrança, de {amount}, será gerada em {date} e enviada por e-mail. Até lá não há nada para pagar. Você ainda pode ajustar o plano na aba Plano.",
+        "canceledOn": "Cancelada em {date}.",
+        "canceledAt": "Cancelada em"
+      },
+      "features": {
+        "HOTSITE": "Hotsite",
+        "BOOKING": "Agendamento",
+        "LOYALTY": "Fidelidade",
+        "CHATBOT": "Chatbot",
+        "LEAD_FORM": "Formulário de contato"
+      },
+      "tiers": {
+        "STANDARD": "Padrão",
+        "BASIC": "Básico",
+        "PLUS": "Plus"
+      },
+      "charges": {
+        "title": "Histórico de cobranças",
+        "subtitle": "Todas as cobranças da assinatura.",
+        "columns": {
+          "due": "Vencimento",
+          "reference": "Referência",
+          "amount": "Valor",
+          "status": "Situação"
+        },
+        "referencePeriod": "Assinatura — {month}",
+        "referenceRecovery": "Reativação — um mês",
+        "sub": {
+          "PAID": "Pago em {date} · {method}",
+          "PAID_NO_METHOD": "Pago em {date}",
+          "REFUNDED": "Reembolso registrado",
+          "CHARGEBACK": "Contestada pelo banco",
+          "PENDING": "Aguardando pagamento",
+          "OVERDUE": "Em atraso",
+          "FAILED": "O pagamento não foi concluído",
+          "CANCELED": "Cobrança cancelada"
+        },
+        "methods": {
+          "PIX": "Pix",
+          "BOLETO": "Boleto",
+          "CARD": "Cartão"
+        },
+        "statuses": {
+          "PENDING": "Pendente",
+          "PAID": "Pago",
+          "OVERDUE": "Vencida",
+          "FAILED": "Falhou",
+          "CANCELED": "Cancelada",
+          "REFUNDED": "Reembolsada",
+          "CHARGEBACK": "Chargeback"
+        },
+        "receipt": "Recibo",
+        "pager": "{from}–{to} de {total} cobranças",
+        "pagerLabel": "Paginação do histórico de cobranças",
+        "previous": "Anterior",
+        "next": "Próxima",
+        "footnote": "Reembolsos e contestações são tratados pelo provedor de pagamento; esta lista só mostra a situação de cada cobrança.",
+        "empty": {
+          "AWAITING_CONFIRMATION": "Nenhuma cobrança ainda. A primeira aparece aqui depois que você confirmar o plano.",
+          "SCHEDULED": "Nenhuma cobrança ainda. A primeira será gerada em {date}.",
+          "NONE": "Nenhuma cobrança ainda."
+        },
+        "loadErrorTitle": "Não foi possível carregar as cobranças",
+        "loadErrorBody": "Tente novamente em instantes.",
+        "readOnlyHint": "Esta aba é só leitura.",
+        "refreshErrorTitle": "Não foi possível atualizar as cobranças",
+        "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. Tente novamente em instantes."
+      },
+      "cancel": {
+        "pageTitle": "Cancelar assinatura"
       }
     }
   }

@@ -36,9 +36,12 @@ export class TenantSettingsController {
     private readonly tenantContext: RequestContext,
   ) {}
 
+  // Read-only and manager-only while suspended: the billing page's shell reads the tenant's own
+  // formatting (currency symbol, time format) like every other dashboard page, so a suspended
+  // manager must be able to open it. `PATCH` below stays denied (M26-S27).
   @Get('settings')
   @RequiresFeature('HOTSITE')
-  @SuspensionAccess('DEFAULT_DENY')
+  @SuspensionAccess('MANAGER_BILLING')
   @HttpCode(HttpStatus.OK)
   @UseGuards(StaffOrManagerRoleGuard)
   async getSettings(): Promise<GetTenantSettingsResult> {

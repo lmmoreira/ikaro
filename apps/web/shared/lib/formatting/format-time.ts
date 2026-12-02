@@ -65,6 +65,14 @@ export function formatMonthYear(date: Date, locale: string): string {
   return `${formatMonthName(date, locale)} ${date.getFullYear()}`;
 }
 
+// Month and year of a calendar day (a `DATE` such as a charge's `periodStart`), read in UTC. Feed it
+// `utcDateFromISO(day)`: `formatMonthYear` reads the runtime's local month, which shows "Outubro" for
+// `2026-11-01` in São Paulo and renders differently on a UTC server than in the browser.
+export function formatCalendarMonthYear(date: Date, locale: string): string {
+  const month = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
+  return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${date.getUTCFullYear()}`;
+}
+
 // Label for a visible period: "Outubro 2026", "Outubro – Novembro 2026" or
 // "Dezembro 2026 – Janeiro 2027" depending on how many months/years it spans.
 export function formatMonthYearRange(start: Date, end: Date, locale: string): string {

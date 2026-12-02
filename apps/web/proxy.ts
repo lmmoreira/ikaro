@@ -14,6 +14,7 @@ const MANAGER_ONLY_ROUTES = [
   '/dashboard/hotsite',
   '/dashboard/resources',
   '/dashboard/scheduling-exceptions',
+  '/dashboard/billing',
 ];
 
 function isManagerOnlyRoute(pathname: string): boolean {

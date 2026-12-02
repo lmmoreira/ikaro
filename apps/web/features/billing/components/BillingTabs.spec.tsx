@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { QueryClientProvider } from '@tanstack/react-query';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React from 'react';
+import { makeBillingQueryClient } from '../test/billing-query-client';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithIntl } from '@/test-utils';
+import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data';
+import { BillingTabs } from './BillingTabs';
+
+const getBillingCharges = vi.hoisted(() => vi.fn());
+vi.mock('@/features/billing/api/billing', () => ({ getBillingCharges }));
+vi.mock('@/providers/tenant-provider', () => ({
+  useTenant: () => ({ tenantId: 't-1', tenantSlug: 'lavacar', role: 'MANAGER' }),
+}));
+
+const search = vi.hoisted(() => ({ value: '' }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(search.value),
+}));
+
+function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
+  const [client] = React.useState(() => makeBillingQueryClient());
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+function renderTabs(summary = makeBillingSummary(), query = '') {
+  search.value = query;
+  // A new element each time: React skips an update for the same element object, and the mocked
+  // search params are not state.
+  const ui = () => <BillingTabs summary={summary} talkToUsHref="/ikaro/booking" />;
+  const result = renderWithIntl(ui(), { contextWrapper: Providers });
+  return {
+    ...result,
+    reopen(nextQuery: string) {
+      search.value = nextQuery;
+      result.rerender(ui());
+    },
+  };
+}
+
+// The tab is written with the native History API (no server round trip): the spec watches it.
+const replaceState = vi.spyOn(window.history, 'replaceState');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  search.value = '';
+  getBillingCharges.mockResolvedValue({
+    items: [makeBillingCharge()],
+    pagination: { limit: 5, offset: 0, total: 1, hasMore: false },
+  });
+});
+
+describe('BillingTabs', () => {
+  it('renders the five tabs and opens the Resumo by default', () => {
+    renderTabs();
+
+    const names = screen.getAllByRole('tab').map((tab) => tab.textContent);
+    expect(names).toEqual([
+      'Resumo',
+      'Plano',
+      'Cobranças',
+      'Dados de cobrança' + 'Dados',
+      'Cobrança automática' + 'Automática',
+    ]);
+    expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByTestId('billing-tab-resumo')).toBeVisible();
+  });
+
+  it('falls back to the Resumo for an unknown ?tab= value', () => {
+    renderTabs(makeBillingSummary(), 'tab=nope');
+
+    expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
+  });
+
+  it.each([
+    ['plano', 'Plano', 'A escolha do plano chega em breve.'],
+    ['dados', 'Dados de cobrança', 'Os dados de cobrança chegam em breve.'],
+  ])('deep-links ?tab=%s to its placeholder', (value, name, text) => {
+    renderTabs(makeBillingSummary(), `tab=${value}`);
+
+    expect(screen.getByRole('tab', { name })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByTestId(`billing-tab-${value}`)).toBeVisible();
+    expect(screen.getByTestId(`billing-tab-${value}`)).toHaveTextContent(text);
+  });
+
+  it('shows Cobrança automática as "Em breve" with no button', () => {
+    renderTabs(makeBillingSummary(), 'tab=automatica');
+
+    expect(screen.getByTestId('billing-auto-soon')).toHaveTextContent('Em breve');
+    expect(screen.getByTestId('billing-auto-soon')).toBeVisible();
+  });
+
+  it('writes ?tab= with the History API when a tab is chosen, never through the router', async () => {
+    renderTabs();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Cobranças' }));
+
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=cobrancas');
+  });
+
+  it('goes back to the bare path for the Resumo', async () => {
+    renderTabs(makeBillingSummary(), 'tab=plano');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Resumo' }));
+
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing');
+  });
+
+  it('keeps every panel mounted: only the selected one is visible', () => {
+    renderTabs();
+
+    expect(screen.getByTestId('billing-tab-cobrancas')).toBeInTheDocument();
+    expect(screen.getByTestId('billing-tab-cobrancas')).not.toBeVisible();
+    expect(screen.getByTestId('billing-auto-soon')).not.toBeVisible();
+    expect(screen.getByTestId('billing-tab-resumo')).toBeVisible();
+  });
+
+  it('reads the history only once the Cobranças tab has been opened', async () => {
+    const view = renderTabs();
+    expect(getBillingCharges).not.toHaveBeenCalled();
+
+    view.reopen('tab=cobrancas');
+
+    expect(await screen.findByTestId('billing-charges-table')).toBeVisible();
+    expect(getBillingCharges).toHaveBeenCalledOnce();
+
+    view.reopen('');
+    expect(screen.getByTestId('billing-charges-table')).not.toBeVisible();
+    expect(getBillingCharges).toHaveBeenCalledOnce();
+  });
+
+  it('swaps the action pane with the tab: Resumo buttons, then the read-only hint', async () => {
+    const view = renderTabs();
+    const pane = () => within(screen.getByTestId('action-pane-desktop'));
+    expect(pane().getByRole('button', { name: 'Ver plano' })).toBeInTheDocument();
+
+    view.reopen('tab=cobrancas');
+
+    expect(await screen.findByTestId('billing-pane-hint')).toHaveTextContent(
+      'Esta aba é só leitura.',
+    );
+    expect(pane().queryByRole('button', { name: 'Ver plano' })).not.toBeInTheDocument();
+  });
+
+  it('opens the Plano tab from the Resumo "Ver plano" button', async () => {
+    renderTabs();
+
+    await userEvent.click(
+      within(screen.getByTestId('action-pane-desktop')).getByRole('button', { name: 'Ver plano' }),
+    );
+
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=plano');
+  });
+
+  it('shows the exempt notice above every tab and no action at all', () => {
+    const view = renderTabs(makeBillingSummary({ exempt: true, canCancel: false, items: [] }));
+    expect(screen.getByTestId('billing-exempt-notice')).toBeVisible();
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+
+    view.reopen('tab=cobrancas');
+    expect(screen.getByTestId('billing-exempt-notice')).toBeVisible();
+  });
+});

@@ -100,6 +100,10 @@ describe('BottomNav', () => {
       'the staff new-recurrence pattern page (its fixed action bar owns the bottom edge)',
       '/dashboard/bookings/recurring/new',
     ],
+    [
+      'the billing cancel confirmation page (its action bar owns the bottom edge)',
+      '/dashboard/billing/cancel',
+    ],
   ])('hides itself on %s', (_label, pathname) => {
     vi.mocked(usePathname).mockReturnValue(pathname);
     const { container } = render(
@@ -141,6 +145,7 @@ describe('BottomNav', () => {
   it.each([
     ['the settings page', '/dashboard/settings'],
     ['the hotsite editor page', '/dashboard/hotsite'],
+    ['the billing page, whatever its tab', '/dashboard/billing'],
   ])(
     'still renders on %s (own action bar sits above it, not hidden behind it)',
     (_label, pathname) => {

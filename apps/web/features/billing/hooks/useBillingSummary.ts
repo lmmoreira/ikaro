@@ -1,0 +1,25 @@
+import { useQuery } from '@tanstack/react-query';
+import { getBillingSummary } from '@/features/billing/api/billing';
+import { useTenant } from '@/providers/tenant-provider';
+
+// The one summary key of the billing area (Wave-4 rule 1): the Resumo, the tabs and the dashboard
+// banner (S32) read it, and every billing mutation (pay, identity, plan, cancel, reactivate)
+// invalidates it. The tenant comes from `useTenant()`, so a tenant switch never shows stale data.
+export function billingSummaryKey(tenantId: string): readonly ['billing', 'summary', string] {
+  return ['billing', 'summary', tenantId];
+}
+
+// The client query is the only source of the summary: the page does not read it on the server, so
+// there is no second answer to reconcile with the cache. Billing state changes outside the page (a
+// payment, a suspension) and UC-113 A3 says the page's own reads are never cached, so the answer is
+// never fresh: `staleTime: 0` overrides the app-wide 30 s default and a revisit reads it again on
+// mount and on window focus. The earlier answer stays on screen meanwhile, and a failed read keeps it
+// and sets `isError`, which the page reports.
+export function useBillingSummary() {
+  const { tenantId } = useTenant();
+  return useQuery({
+    queryKey: billingSummaryKey(tenantId),
+    queryFn: getBillingSummary,
+    staleTime: 0,
+  });
+}

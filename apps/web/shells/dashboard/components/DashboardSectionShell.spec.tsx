@@ -30,12 +30,14 @@ vi.mock('./DashboardShell', () => ({
     role,
     leadFormEnabled,
     lockedFeatures,
+    operational,
     children,
   }: {
     readonly tenantName: string;
     readonly role: string;
     readonly leadFormEnabled: boolean;
     readonly lockedFeatures: readonly string[];
+    readonly operational: boolean;
     readonly children: React.ReactNode;
   }) => (
     <div
@@ -44,6 +46,7 @@ vi.mock('./DashboardShell', () => ({
       data-role={role}
       data-lead-form-enabled={String(leadFormEnabled)}
       data-nav-locked-features={lockedFeatures.join(',')}
+      data-operational={String(operational)}
     >
       {children}
     </div>
@@ -59,6 +62,7 @@ function buildShell(overrides?: Partial<DashboardShellContext>): DashboardShellC
     role: 'MANAGER',
     locale: 'pt-BR',
     messages: {},
+    operational: true,
     formatting: {
       locale: 'pt-BR',
       currency: 'BRL',
@@ -96,6 +100,16 @@ describe('DashboardSectionShell', () => {
     const shell = screen.getByTestId('dashboard-shell');
     expect(shell).toHaveAttribute('data-tenant-name', 'Lavacar BH');
     expect(shell).toHaveAttribute('data-role', 'STAFF');
+  });
+
+  it('forwards the operational state of the tenant from the shell context', () => {
+    render(
+      <DashboardSectionShell shell={buildShell({ operational: false })}>
+        <p>Conteúdo</p>
+      </DashboardSectionShell>,
+    );
+
+    expect(screen.getByTestId('dashboard-shell')).toHaveAttribute('data-operational', 'false');
   });
 
   it('forwards leadFormEnabled from the shell context', () => {

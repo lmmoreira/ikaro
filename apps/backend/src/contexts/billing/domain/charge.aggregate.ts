@@ -223,7 +223,7 @@ export class Charge extends AggregateRoot {
 
   /**
    * The manager came back from the hosted page and the charge is still open: the one signal behind
-   * "pagamento recebido, reativando…" (UC-119). The summary and `payment-return` both read it.
+   * "aguardando a confirmação do pagamento" (UC-119). The summary and `payment-return` both read it.
    */
   get paymentConfirmationPending(): boolean {
     return this.open && this._paymentReturnSeenAt !== null;

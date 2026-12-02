@@ -125,6 +125,15 @@ export async function joinTenants(
 
 // A staff member of both tenants (the same Google account linked in each), so the staff picker lists
 // two establishments. `first` and `second` are the tenants' own managers' pages.
+// A STAFF member of one tenant, invited by its manager and linked to a Google account so the staff
+// can sign in. The email is unique per call.
+export async function seedStaffOfTenant(manager: Page, tenant: ProvisionedTenant): Promise<string> {
+  const email = uniqueTestEmail('billing-staff');
+  await inviteStaff(manager, { email, firstName: 'Equipe', lastName: 'E2E', role: 'STAFF' });
+  await linkStaffGoogleAccount(email, tenant.slug);
+  return email;
+}
+
 export async function seedStaffOfBothTenants(
   firstManager: Page,
   first: ProvisionedTenant,

@@ -32,12 +32,15 @@ export const ROUTE_FEATURES: ReadonlyArray<readonly [prefix: string, feature: Fe
   ['/dashboard/settings', 'HOTSITE'],
 ];
 
-// Routes no feature owns: the entry redirect and the two pages that sit outside the sectioned
-// shell. The registry spec fails on a dashboard page that is neither here nor in ROUTE_FEATURES.
+// Routes no feature owns: the entry redirect, the two pages that sit outside the sectioned shell, and
+// the billing page (M26-S27), which sells the features and so can never be locked by one: it is the
+// page a suspended manager still reaches (the backend counterpart is `@NoFeatureGate`). The registry
+// spec fails on a dashboard page that is neither here nor in ROUTE_FEATURES.
 export const UNGATED_ROUTES: readonly string[] = [
   '/dashboard',
   '/dashboard/login',
   '/dashboard/suspended',
+  '/dashboard/billing',
 ];
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

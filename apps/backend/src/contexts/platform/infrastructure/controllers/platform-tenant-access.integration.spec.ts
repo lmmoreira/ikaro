@@ -23,7 +23,7 @@ const TENANT_B = 'a5f0c1d2-0000-4000-8000-0000000000b2';
 const SOME_ID = 'a5f0c1d2-0000-4000-8000-0000000000c3';
 
 type Method = 'get' | 'post' | 'patch';
-type Role = 'MANAGER' | 'STAFF';
+type Role = 'MANAGER' | 'STAFF' | 'CUSTOMER';
 
 interface PlatformRoute {
   method: Method;
@@ -32,6 +32,14 @@ interface PlatformRoute {
   role?: Role;
   feature: FeatureKey;
 }
+
+// The one route a suspended manager may still read (`MANAGER_BILLING`, M26-S27): the billing page's
+// shell reads the tenant settings. It stays in `ROUTES` for the entitlement matrix and leaves only
+// the suspended-denial list.
+const SETTINGS_READ: Pick<PlatformRoute, 'method' | 'path'> = {
+  method: 'get',
+  path: '/tenants/settings',
+};
 
 // Every in-scope backend Platform route. A request the guard refuses never reaches a pipe or a use
 // case, so the denial matrix needs no valid body.
@@ -187,13 +195,51 @@ describe('Platform routes — tenant access (integration)', () => {
   });
 
   describe('a suspended tenant', () => {
-    it.each(ROUTES)('refuses $method $path with BILLING_TENANT_SUSPENDED', async (route) => {
+    it.each(
+      ROUTES.filter((r) => !(r.method === SETTINGS_READ.method && r.path === SETTINGS_READ.path)),
+    )('refuses $method $path with BILLING_TENANT_SUSPENDED', async (route) => {
       access.seedSuspended(TENANT_A);
 
       const res = await call(route, TENANT_A);
 
       expect(res.status).toBe(403);
       expect(res.body).toMatchObject({ code: BillingErrorCode.TENANT_SUSPENDED });
+    });
+
+    describe('the tenant settings read (MANAGER_BILLING)', () => {
+      it('admits a MANAGER with no entitled feature and returns its own tenant without Ikaro-only overrides', async () => {
+        access.seedSuspended(TENANT_A);
+
+        const res = await call({ ...SETTINGS_READ, role: 'MANAGER' }, TENANT_A);
+
+        expect(res.status).toBe(200);
+        expect(res.body.tenantId).toBe(TENANT_A);
+        expect(Object.keys(res.body.settings.chatbot)).toEqual(['knowledgeText']);
+      });
+
+      it.each<Role | undefined>(['STAFF', 'CUSTOMER', undefined])(
+        'refuses the %s caller with BILLING_TENANT_SUSPENDED',
+        async (role) => {
+          access.seedSuspended(TENANT_A);
+
+          const res = await call({ ...SETTINGS_READ, role }, TENANT_A);
+
+          expect(res.status).toBe(403);
+          expect(res.body).toMatchObject({ code: BillingErrorCode.TENANT_SUSPENDED });
+        },
+      );
+
+      it('still refuses the save: PATCH stays denied for a suspended MANAGER', async () => {
+        access.seedSuspended(TENANT_A);
+
+        const res = await call(
+          { method: 'patch', path: '/tenants/settings', role: 'MANAGER' },
+          TENANT_A,
+        );
+
+        expect(res.status).toBe(403);
+        expect(res.body).toMatchObject({ code: BillingErrorCode.TENANT_SUSPENDED });
+      });
     });
 
     it('still answers the manifest with 200 and its branding (never a typed denial)', async () => {
@@ -366,21 +412,16 @@ describe('Platform routes — tenant access (integration)', () => {
   });
 
   describe('tenant isolation', () => {
+    // A route that stays denied while suspended: the settings read is admitted for a manager (M26-S27).
     it("denies only the suspended caller's own tenant", async () => {
       access.seedSuspended(TENANT_A);
+      const route = { method: 'get', path: '/tenants/hotsite/templates', role: 'MANAGER' } as const;
 
-      const own = await call(
-        { method: 'get', path: '/tenants/settings', role: 'MANAGER' },
-        TENANT_A,
-      );
-      const other = await call(
-        { method: 'get', path: '/tenants/settings', role: 'MANAGER' },
-        TENANT_B,
-      );
+      const own = await call(route, TENANT_A);
+      const other = await call(route, TENANT_B);
 
       expect(own.status).toBe(403);
       expect(other.status).toBe(200);
-      expect(other.body.tenantId).toBe(TENANT_B);
     });
   });
 });

@@ -1,0 +1,169 @@
+import type {
+  BillingOpenChargeDto,
+  BillingSuspensionReason,
+  BillingSummaryReadyResponse,
+} from '@ikaro/types';
+
+// The pure mapping from the summary to what the Resumo draws (UC-117). Every state of the page is a
+// row of the tables below, so a new summary field or state changes this file and its table-driven
+// spec, not a component. No string lives here: the web translates the keys.
+
+export type BillingStateKey =
+  | 'TRIAL_UNCONFIRMED'
+  | 'TRIAL_CONFIRMED'
+  | 'TRIAL_INVOICE_OPEN'
+  | 'ACTIVE_OPEN'
+  | 'ACTIVE_NOTHING_OPEN'
+  | 'ACTIVE_CANCELING'
+  | 'PAST_DUE'
+  | 'SUSPENDED_NON_PAYMENT'
+  | 'SUSPENDED_CANCELED'
+  | 'SUSPENDED_PAYMENT_REVERSED'
+  | 'SUSPENDED_OPERATOR'
+  | 'EXEMPT';
+
+export type BillingBadgeKey =
+  'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELING' | 'EXEMPT';
+
+// What an open charge's link allows. `hasPaymentLink` is the backend's answer at its own clock (a
+// stored link that has not expired); the web never compares dates. A link with an expiry date that
+// the backend no longer counts is EXPIRED; a charge with no link at all (still being created at the
+// provider) is PREPARING, and its button is disabled (S28).
+export type ChargeLinkState = 'READY' | 'EXPIRED' | 'PREPARING';
+
+// The single filled button of the Resumo. S27 mounts `CONFIRM_PLAN` (it only switches tab); S28 mounts
+// the three payment kinds and S31 `REACTIVATE`.
+export type BillingPrimaryKind =
+  'CONFIRM_PLAN' | 'PAY' | 'GENERATE_LINK' | 'PREPARING' | 'REACTIVATE';
+
+export type BillingChargesEmpty = 'AWAITING_CONFIRMATION' | 'SCHEDULED' | 'NONE';
+
+export interface BillingRetention {
+  // The retention promise before M27: at least this many days, from the earliest clean-up date.
+  readonly days: 90 | 180;
+  readonly earliestAt: string;
+}
+
+export interface BillingView {
+  readonly state: BillingStateKey;
+  readonly badge: BillingBadgeKey;
+  readonly primary: BillingPrimaryKind | null;
+  readonly linkState: ChargeLinkState | null;
+  readonly paymentPending: boolean;
+  readonly showViewPlan: boolean;
+  readonly showCancel: boolean;
+  readonly discardInterim: boolean;
+  readonly retention: BillingRetention | null;
+  readonly chargesEmpty: BillingChargesEmpty;
+}
+
+const SUSPENDED_STATE: Readonly<Record<BillingSuspensionReason, BillingStateKey>> = {
+  NON_PAYMENT: 'SUSPENDED_NON_PAYMENT',
+  CANCELED: 'SUSPENDED_CANCELED',
+  PAYMENT_REVERSED: 'SUSPENDED_PAYMENT_REVERSED',
+  OPERATOR: 'SUSPENDED_OPERATOR',
+};
+
+const LINK_PRIMARY: Readonly<Record<ChargeLinkState, BillingPrimaryKind>> = {
+  READY: 'PAY',
+  EXPIRED: 'GENERATE_LINK',
+  PREPARING: 'PREPARING',
+};
+
+const BADGE_BY_STATE: Readonly<Record<BillingStateKey, BillingBadgeKey>> = {
+  TRIAL_UNCONFIRMED: 'TRIAL',
+  TRIAL_CONFIRMED: 'TRIAL',
+  TRIAL_INVOICE_OPEN: 'TRIAL',
+  ACTIVE_OPEN: 'ACTIVE',
+  ACTIVE_NOTHING_OPEN: 'ACTIVE',
+  ACTIVE_CANCELING: 'CANCELING',
+  PAST_DUE: 'PAST_DUE',
+  SUSPENDED_NON_PAYMENT: 'SUSPENDED',
+  SUSPENDED_CANCELED: 'SUSPENDED',
+  SUSPENDED_PAYMENT_REVERSED: 'SUSPENDED',
+  SUSPENDED_OPERATOR: 'SUSPENDED',
+  EXEMPT: 'EXEMPT',
+};
+
+type Summary = BillingSummaryReadyResponse;
+
+export function chargeLinkState(
+  charge: Pick<BillingOpenChargeDto, 'hasPaymentLink' | 'paymentLinkExpiresAt'>,
+): ChargeLinkState {
+  if (charge.hasPaymentLink) return 'READY';
+  return charge.paymentLinkExpiresAt === null ? 'PREPARING' : 'EXPIRED';
+}
+
+function trialState(summary: Summary): BillingStateKey {
+  if (summary.planConfirmationRequired) return 'TRIAL_UNCONFIRMED';
+  return summary.openCharge ? 'TRIAL_INVOICE_OPEN' : 'TRIAL_CONFIRMED';
+}
+
+function activeState(summary: Summary): BillingStateKey {
+  if (summary.cancelAt !== null) return 'ACTIVE_CANCELING';
+  return summary.openCharge ? 'ACTIVE_OPEN' : 'ACTIVE_NOTHING_OPEN';
+}
+
+export function resolveBillingState(summary: Summary): BillingStateKey {
+  if (summary.exempt) return 'EXEMPT';
+  switch (summary.status) {
+    case 'TRIALING':
+      return trialState(summary);
+    case 'ACTIVE':
+      return activeState(summary);
+    case 'PAST_DUE':
+      return 'PAST_DUE';
+    default:
+      return SUSPENDED_STATE[summary.suspensionReason ?? 'NON_PAYMENT'];
+  }
+}
+
+// Which filled button the state offers, in the order the rules apply. An exempt tenant and an
+// operator suspension have nothing to press (only Ikaro lifts the latter); a payment already
+// returned from shows no button while it is confirmed; a scheduled cancel offers the undo before any
+// open charge; an open charge offers its link action; a canceled suspension with no charge yet
+// offers reactivation; an unconfirmed trial with nothing open asks to confirm the plan.
+function primaryKind(summary: Summary, state: BillingStateKey): BillingPrimaryKind | null {
+  const { openCharge } = summary;
+  if (state === 'EXEMPT' || state === 'SUSPENDED_OPERATOR') return null;
+  if (openCharge && summary.paymentConfirmationPending) return null;
+  if (state === 'ACTIVE_CANCELING') return 'REACTIVATE';
+  if (openCharge) return LINK_PRIMARY[chargeLinkState(openCharge)];
+  if (state === 'SUSPENDED_CANCELED') return 'REACTIVATE';
+  return state === 'TRIAL_UNCONFIRMED' ? 'CONFIRM_PLAN' : null;
+}
+
+function retentionOf(summary: Summary): BillingRetention | null {
+  if (summary.status !== 'SUSPENDED' || summary.purgeAt === null) return null;
+  return { days: summary.hasEverPaid ? 180 : 90, earliestAt: summary.purgeAt };
+}
+
+function chargesEmptyOf(summary: Summary): BillingChargesEmpty {
+  if (summary.planConfirmationRequired) return 'AWAITING_CONFIRMATION';
+  return summary.nextInvoiceIssuesAt === null ? 'NONE' : 'SCHEDULED';
+}
+
+// `canDiscard` is `false` until M27 (UC-141), so a never-paid trial or suspended account gets the
+// interim "talk to us" line instead of the button.
+function discardInterimOf(summary: Summary): boolean {
+  const never = !summary.hasEverPaid && !summary.exempt;
+  return never && !summary.canDiscard && ['TRIALING', 'SUSPENDED'].includes(summary.status);
+}
+
+export function buildBillingView(summary: Summary): BillingView {
+  const state = resolveBillingState(summary);
+  const primary = primaryKind(summary, state);
+  return {
+    state,
+    badge: BADGE_BY_STATE[state],
+    primary,
+    linkState: summary.openCharge ? chargeLinkState(summary.openCharge) : null,
+    paymentPending: summary.paymentConfirmationPending && summary.openCharge !== null,
+    // An exempt tenant has no plan to open, and an unconfirmed trial's primary already leads there.
+    showViewPlan: state !== 'EXEMPT' && primary !== 'CONFIRM_PLAN',
+    showCancel: summary.canCancel,
+    discardInterim: discardInterimOf(summary),
+    retention: retentionOf(summary),
+    chargesEmpty: chargesEmptyOf(summary),
+  };
+}

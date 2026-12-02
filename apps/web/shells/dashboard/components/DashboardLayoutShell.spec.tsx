@@ -32,6 +32,7 @@ vi.mock('./DashboardShell', () => ({
     role: dashboardRole,
     leadFormEnabled,
     lockedFeatures,
+    operational,
     topbarAction,
     children,
   }: {
@@ -40,6 +41,7 @@ vi.mock('./DashboardShell', () => ({
     readonly role: string;
     readonly leadFormEnabled: boolean;
     readonly lockedFeatures: readonly string[];
+    readonly operational: boolean;
     readonly topbarAction: React.ReactNode;
     readonly children: React.ReactNode;
   }) => (
@@ -50,6 +52,7 @@ vi.mock('./DashboardShell', () => ({
       data-role={dashboardRole}
       data-lead-form-enabled={String(leadFormEnabled)}
       data-nav-locked-features={lockedFeatures.join(',')}
+      data-operational={String(operational)}
     >
       <div data-testid="topbar-action-slot">{topbarAction}</div>
       {children}
@@ -70,6 +73,7 @@ const SHELL: DashboardShellContext = {
   role: 'MANAGER',
   locale: 'pt-BR',
   messages: {},
+  operational: true,
   formatting: {
     locale: 'pt-BR',
     currency: 'BRL',
@@ -105,6 +109,16 @@ describe('DashboardLayoutShell', () => {
     expect(dashboardShell).toHaveAttribute('data-tenant-name', 'Lavacar BH');
     expect(dashboardShell).toHaveAttribute('data-user-name', 'Ana Pereira');
     expect(dashboardShell).toHaveAttribute('data-role', 'MANAGER');
+  });
+
+  it('forwards the operational state of the tenant to DashboardShell', () => {
+    render(
+      <DashboardLayoutShell shell={{ ...SHELL, operational: false }}>
+        <p>children</p>
+      </DashboardLayoutShell>,
+    );
+
+    expect(screen.getByTestId('dashboard-shell')).toHaveAttribute('data-operational', 'false');
   });
 
   it('forwards leadFormEnabled from shell to DashboardShell', () => {

@@ -7,39 +7,83 @@ const OPERATIONAL: TenantAccess = { operational: true, features: ['HOTSITE'] };
 
 describe('resolveSuspendedRedirect', () => {
   it('sends a user of a suspended tenant from a protected route to the notice', () => {
-    expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname: '/dashboard/bookings' })).toBe(
-      '/dashboard/suspended',
-    );
+    expect(
+      resolveSuspendedRedirect({
+        access: SUSPENDED,
+        pathname: '/dashboard/bookings',
+        role: 'MANAGER',
+      }),
+    ).toBe('/dashboard/suspended');
   });
 
-  it.each(['/dashboard/settings', '/dashboard/loyalty/abc', '/dashboard/scheduling-exceptions'])(
-    'redirects from %s',
-    (pathname) => {
-      expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname })).toBe(
-        '/dashboard/suspended',
-      );
+  it.each(['MANAGER', 'STAFF'] as const)(
+    'redirects a %s from the other dashboard routes',
+    (role) => {
+      for (const pathname of [
+        '/dashboard/settings',
+        '/dashboard/loyalty/abc',
+        '/dashboard/scheduling-exceptions',
+      ]) {
+        expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname, role })).toBe(
+          '/dashboard/suspended',
+        );
+      }
     },
   );
 
   it.each(['/dashboard/suspended', '/dashboard/login', '/dashboard/login/'])(
     'does not redirect from %s, so it cannot loop',
     (pathname) => {
-      expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname })).toBeNull();
+      expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname, role: 'MANAGER' })).toBeNull();
     },
   );
 
+  // The loop guard of the billing page (M26-S27): the one place a suspended manager works.
+  it.each(['/dashboard/billing', '/dashboard/billing/', '/dashboard/billing/cancel'])(
+    'does not redirect a suspended MANAGER away from %s',
+    (pathname) => {
+      expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname, role: 'MANAGER' })).toBeNull();
+    },
+  );
+
+  it('still redirects STAFF from the billing page: the guard is for the manager only', () => {
+    expect(
+      resolveSuspendedRedirect({
+        access: SUSPENDED,
+        pathname: '/dashboard/billing',
+        role: 'STAFF',
+      }),
+    ).toBe('/dashboard/suspended');
+  });
+
+  it('matches whole path segments, so a look-alike route is still redirected', () => {
+    expect(
+      resolveSuspendedRedirect({
+        access: SUSPENDED,
+        pathname: '/dashboard/billingreports',
+        role: 'MANAGER',
+      }),
+    ).toBe('/dashboard/suspended');
+  });
+
   it('does not redirect an operational tenant', () => {
     expect(
-      resolveSuspendedRedirect({ access: OPERATIONAL, pathname: '/dashboard/bookings' }),
+      resolveSuspendedRedirect({
+        access: OPERATIONAL,
+        pathname: '/dashboard/bookings',
+        role: 'STAFF',
+      }),
     ).toBeNull();
   });
 
   it('does not redirect when the access read failed (fail open)', () => {
-    expect(resolveSuspendedRedirect({ access: null, pathname: '/dashboard/bookings' })).toBeNull();
+    expect(
+      resolveSuspendedRedirect({ access: null, pathname: '/dashboard/bookings', role: 'MANAGER' }),
+    ).toBeNull();
   });
 
   it('still redirects when the pathname is unknown (no x-pathname header)', () => {
-    expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname: '' })).toBe(
+    expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname: '', role: 'MANAGER' })).toBe(
       '/dashboard/suspended',
     );
   });
