@@ -155,6 +155,9 @@ describe('TypeOrmStaffRepository', () => {
   });
 
   describe('findByTenantAndEmailForUpdate', () => {
+    // A partial EntityManager: `findOne` is the only member the method under test calls, as the
+    // countActiveManagersByTenant test above passes only `query`; a full double of the manager has no
+    // cheap form. The cast is repeated in the two tests below for that reason.
     it('refuses to run outside a transaction, where the row lock would be silently void', async () => {
       await expect(repo.findByTenantAndEmailForUpdate('tenant-1', 'a@b.com')).rejects.toThrow(
         'must be called inside an active transaction',

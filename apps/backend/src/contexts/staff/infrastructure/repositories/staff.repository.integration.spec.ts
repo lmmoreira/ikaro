@@ -16,9 +16,19 @@ import { TypeOrmStaffRepository } from './typeorm-staff.repository';
 // and the link's save, which no real timing can be relied on to do.
 class GatedStaffRepository extends TypeOrmStaffRepository {
   gate: Promise<void> = Promise.resolve();
+  // Settles once findById has read the row and holds it, so a test starts the resend only after the
+  // link really has its (soon stale) copy.
+  readonly rowRead: Promise<void>;
+  private signalRowRead!: () => void;
+
+  constructor(...args: ConstructorParameters<typeof TypeOrmStaffRepository>) {
+    super(...args);
+    this.rowRead = new Promise<void>((resolve) => (this.signalRowRead = resolve));
+  }
 
   override async findById(id: string, tenantId: string): Promise<Staff | null> {
     const staff = await super.findById(id, tenantId);
+    this.signalRowRead();
     await this.gate;
     return staff;
   }
@@ -290,9 +300,16 @@ describe('TypeOrmStaffRepository (integration)', () => {
         await repo.save(staff);
       });
       await holderLocked;
-      const resending = resend.execute({ tenantId, email: EMAIL, correlationId: 'corr-r7-1' });
-      await waitForBlockedRowLock(dataSource, 'StaffEntity');
-      releaseHolder();
+      let resending!: ReturnType<ResendFirstManagerInvitationUseCase['execute']>;
+      try {
+        resending = resend.execute({ tenantId, email: EMAIL, correlationId: 'corr-r7-1' });
+        await waitForBlockedRowLock(dataSource, 'StaffEntity');
+      } finally {
+        // Release the held transaction whether or not the wait succeeded, so a failed assertion
+        // cannot leave an open transaction that blocks the data source's teardown.
+        releaseHolder();
+        await Promise.allSettled([holder, resending]);
+      }
       await holder;
       const result = await resending;
 
@@ -321,8 +338,14 @@ describe('TypeOrmStaffRepository (integration)', () => {
         email: EMAIL,
         name: 'Dona Silva',
       });
-      const resent = await resend.execute({ tenantId, email: EMAIL, correlationId: 'corr-r7-2' });
-      openGate();
+      let resent!: Awaited<ReturnType<ResendFirstManagerInvitationUseCase['execute']>>;
+      try {
+        await gatedRepo.rowRead; // the ordering this test names: the link read first
+        resent = await resend.execute({ tenantId, email: EMAIL, correlationId: 'corr-r7-2' });
+      } finally {
+        openGate();
+        await Promise.allSettled([linking]);
+      }
       await linking;
 
       expect(resent).toEqual({ sent: true, ready: true });

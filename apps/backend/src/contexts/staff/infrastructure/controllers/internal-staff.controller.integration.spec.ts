@@ -360,6 +360,13 @@ describe('InternalStaffController (integration) — auth-flow endpoints', () => 
 
   describe('POST /internal/staff/resend-first-manager-invitation (UC-127 A10)', () => {
     const TENANT = '10000000-0000-4000-8000-000000000081';
+
+    // A fixed tenant id is shared with every other spec of the run (one Postgres container): the row
+    // this describe saves is removed when it ends.
+    afterAll(async () => {
+      await ds.getRepository(StaffEntity).delete({ tenantId: TENANT });
+    });
+
     const resend = (body: object) =>
       request(app.getHttpServer())
         .post('/internal/staff/resend-first-manager-invitation')

@@ -347,6 +347,8 @@ describe('SignupPublicController (component)', () => {
         .set('Cookie', resendCookie());
 
       expect(signedIn.body).toEqual({ sent: false, ready: true });
+      // supertest types every header as a string; `set-cookie` is an array at runtime (as in the
+      // signup POST test above), and no typed accessor for it exists on the response.
       expect((signedIn.headers['set-cookie'] as unknown as string[]).join('\n')).toMatch(
         /signup_resend=;/,
       );

@@ -2289,7 +2289,7 @@ Docs (flip the "planned" text in the implementation PR; the throttle number was 
   - [ ] ordering 1: a transaction holding the row links Google and commits while the resend waits (`wait-for-blocked-row-lock.ts`); the resend answers `{ sent: false, ready: true }` and `google_oauth_id` and `name` keep the linked values
   - [ ] ordering 2: the link use case has read the row, the resend then completes (event raised once), and the link saves afterwards: the final row is linked and no event is lost or duplicated
 - Tenant isolation: [ ] the unit, integration and BFF scenarios above — the resend targets only the tenant named by the caller's credential; a credential for tenant A never re-sends tenant B's invitation
-- E2E: none — there is no web page before S33 and no existing E2E walks this route; the real throttle is observed once on staging and recorded in the PR body (the guard is skipped under `APP_ENV=local`)
+- E2E: none — there is no web page before S33 and no existing E2E walks this route; the real throttle can only be observed once on staging **after the merge** (staging deploys only from pushes to `main`, `deploy-staging.yml`; the guard is skipped under `APP_ENV=local`, so no local or CI test can): 11 unauthenticated `POST`s to `/v1/public/signup/resend` through the web gateway, the 11th answering `429 SIGNUP_RATE_LIMITED` with `Retry-After` (the throttler guard runs second, before the credential check, `apps/bff/src/app.module.ts`); `/mark-done` posts the result as a PR comment
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 

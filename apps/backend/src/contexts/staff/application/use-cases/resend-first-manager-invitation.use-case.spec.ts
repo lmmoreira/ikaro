@@ -58,13 +58,19 @@ describe('ResendFirstManagerInvitationUseCase', () => {
     expect(saved!.googleOAuthId).toBeNull();
   });
 
-  it('reads the row under the row lock and saves inside the transaction', async () => {
+  it('reads the row under the row lock, and the event is drained while the transaction is open', async () => {
     await repo.save(pendingFirstManager());
+    const drainedInsideTransaction: boolean[] = [];
+    eventBus.onPublish = () => {
+      drainedInsideTransaction.push(txManager.isInTransaction);
+    };
 
     await useCase.execute(input());
 
     expect(repo.lockedReadCount).toBe(1);
-    expect(txManager.runCallCount).toBe(1);
+    // save() drains the aggregate's StaffInvited into the outbox: it must happen inside txManager.run,
+    // or the event could be published for a row that never committed.
+    expect(drainedInsideTransaction).toEqual([true]);
   });
 
   it('answers { sent: false, ready: false } and raises nothing when the first manager row does not exist yet', async () => {

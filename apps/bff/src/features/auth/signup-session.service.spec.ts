@@ -178,6 +178,8 @@ describe('SignupSessionService', () => {
     it('is cleared by name with the options it was set with minus maxAge, and the session cookie is left alone', () => {
       const res = resMock();
 
+      // `resMock()` is the partial Response this file's other tests pass the same way: the service
+      // only calls `cookie()` / `clearCookie()`, and Express's Response has no cheap full double.
       service.clearResendCredential(res as unknown as Response);
 
       expect(res.clearCookie).toHaveBeenCalledTimes(1);
