@@ -1,6 +1,4 @@
-import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BillingSummaryResponse } from '@ikaro/types';
+import { useQuery } from '@tanstack/react-query';
 import { getBillingSummary } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
 
@@ -11,37 +9,15 @@ export function billingSummaryKey(tenantId: string): readonly ['billing', 'summa
   return ['billing', 'summary', tenantId];
 }
 
-// The server read of the page is fresh for this long: without it the query would refetch the same
-// answer the moment the page mounts. A payment is picked up by the polling (S28) and every billing
-// mutation invalidates the key, so the window never hides a change the manager made.
-const SUMMARY_STALE_MS = 30_000;
-
-// `initialData` is the server read of the page (absent when it failed: the query then fetches and
-// the page shows its retry).
-export function useBillingSummary(initialData?: BillingSummaryResponse) {
+// The client query is the only source of the summary: the page does not read it on the server, so
+// there is no second answer to reconcile with the cache. A revisit shows the earlier answer while the
+// default `staleTime` of 0 reads it again on mount (and on window focus), and a failed read keeps the
+// earlier answer and sets `isError`, which the page reports. Billing state changes outside the page (a
+// payment, a suspension), so it is never treated as fresh for a window.
+export function useBillingSummary() {
   const { tenantId } = useTenant();
-  const queryClient = useQueryClient();
-
-  // `initialData` only seeds a query that does not exist yet. The query client outlives a client
-  // navigation, so a revisit inside the stale window finds the earlier answer and would keep showing
-  // it although the server has just read a newer one (a payment, a suspension). A server answer that
-  // arrives with a render replaces the cached one; a client update made later (polling, a mutation)
-  // is not undone, because the effect runs only when the server hands over a new answer.
-  // When the server read failed (no `initialData`) but an earlier answer is cached, that answer is not
-  // known to be current: it is refetched now, and the page says so if that fails too.
-  useEffect(() => {
-    const queryKey = billingSummaryKey(tenantId);
-    if (initialData !== undefined) {
-      queryClient.setQueryData(queryKey, initialData);
-    } else if (queryClient.getQueryData(queryKey) !== undefined) {
-      void queryClient.invalidateQueries({ queryKey });
-    }
-  }, [initialData, queryClient, tenantId]);
-
   return useQuery({
     queryKey: billingSummaryKey(tenantId),
     queryFn: getBillingSummary,
-    initialData,
-    staleTime: SUMMARY_STALE_MS,
   });
 }

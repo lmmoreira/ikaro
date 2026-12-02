@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBillingSummary } from '../test/billing-test-data';
@@ -42,95 +42,42 @@ describe('useBillingSummary', () => {
     expect(client.getQueryData(['billing', 'summary', 't-1'])).toEqual(summary);
   });
 
-  it('starts from the server read without fetching again at once', () => {
-    const summary = makeBillingSummary();
-    getBillingSummary.mockResolvedValue(summary);
-    const { client, wrapper } = setup();
-
-    const { result } = renderHook(() => useBillingSummary(summary), { wrapper });
-
-    expect(result.current.data).toEqual(summary);
-    expect(client.getQueryState(['billing', 'summary', 't-1'])?.status).toBe('success');
-    expect(getBillingSummary).not.toHaveBeenCalled();
-  });
-
-  // The query client outlives a client navigation: a revisit inside the stale window finds the earlier
-  // answer, and the fresher server read of the page must replace it (`initialData` alone is ignored).
-  it('replaces a cached answer with the fresher server read of the page', async () => {
+  // The client is the only source and the answer is never treated as fresh: a revisit shows the earlier
+  // answer and reads it again on mount (billing state changes outside the page).
+  it('reads again on a revisit and replaces the cached answer', async () => {
     const earlier = makeBillingSummary({ status: 'PAST_DUE' });
-    const fresher = makeBillingSummary({ status: 'ACTIVE' });
-    const { client, wrapper } = setup();
-    client.setQueryData(['billing', 'summary', 't-1'], earlier);
-
-    const { result } = renderHook(() => useBillingSummary(fresher), { wrapper });
-
-    await waitFor(() => expect(result.current.data).toEqual(fresher));
-    expect(getBillingSummary).not.toHaveBeenCalled();
-  });
-
-  it('does not undo a client update when the server hands over the same answer again', async () => {
-    const server = makeBillingSummary({ status: 'PAST_DUE' });
-    const polled = makeBillingSummary({ status: 'ACTIVE' });
-    const { client, wrapper } = setup();
-    const { result, rerender } = renderHook(() => useBillingSummary(server), { wrapper });
-
-    act(() => client.setQueryData(['billing', 'summary', 't-1'], polled));
-    rerender();
-
-    expect(result.current.data).toEqual(polled);
-  });
-
-  it('takes a new server answer over a client update made before it', async () => {
-    const first = makeBillingSummary({ status: 'PAST_DUE' });
-    const polled = makeBillingSummary({ status: 'TRIALING' });
-    const next = makeBillingSummary({ status: 'ACTIVE' });
-    const { client, wrapper } = setup();
-    const { result, rerender } = renderHook(
-      ({ server }: { server: ReturnType<typeof makeBillingSummary> }) => useBillingSummary(server),
-      { wrapper, initialProps: { server: first } },
-    );
-    act(() => client.setQueryData(['billing', 'summary', 't-1'], polled));
-
-    rerender({ server: next });
-
-    await waitFor(() => expect(result.current.data).toEqual(next));
-  });
-
-  // The server read failed (no `initialData`) while an earlier answer is cached: that answer is not
-  // known to be current, so it is read again rather than trusted for the stale window.
-  it('refetches a cached answer when the server read failed', async () => {
-    const earlier = makeBillingSummary({ status: 'ACTIVE' });
-    const current = makeBillingSummary({ status: 'SUSPENDED', suspensionReason: 'OPERATOR' });
+    const current = makeBillingSummary({ status: 'ACTIVE' });
     getBillingSummary.mockResolvedValue(current);
     const { client, wrapper } = setup();
     client.setQueryData(['billing', 'summary', 't-1'], earlier);
 
-    const { result } = renderHook(() => useBillingSummary(undefined), { wrapper });
+    const { result } = renderHook(() => useBillingSummary(), { wrapper });
 
+    expect(result.current.data).toEqual(earlier);
     await waitFor(() => expect(result.current.data).toEqual(current));
     expect(getBillingSummary).toHaveBeenCalledOnce();
   });
 
-  it('keeps the cached answer but reports the error when that refetch fails too', async () => {
+  it('keeps the cached answer and reports the error when the read fails', async () => {
     const earlier = makeBillingSummary({ status: 'ACTIVE' });
     getBillingSummary.mockRejectedValue(new Error('down'));
     const { client, wrapper } = setup();
     client.setQueryData(['billing', 'summary', 't-1'], earlier);
 
-    const { result } = renderHook(() => useBillingSummary(undefined), { wrapper });
+    const { result } = renderHook(() => useBillingSummary(), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toEqual(earlier);
   });
 
-  it('does not refetch when there is nothing cached and nothing from the server yet', async () => {
-    getBillingSummary.mockResolvedValue(makeBillingSummary());
+  it('reports a failed first read as an error with no data', async () => {
+    getBillingSummary.mockRejectedValue(new Error('boom'));
     const { wrapper } = setup();
 
-    const { result } = renderHook(() => useBillingSummary(undefined), { wrapper });
+    const { result } = renderHook(() => useBillingSummary(), { wrapper });
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(getBillingSummary).toHaveBeenCalledOnce();
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
   });
 
   // The tenant is in the key, so a tenant switch never renders the previous tenant's summary.
@@ -148,15 +95,5 @@ describe('useBillingSummary', () => {
 
     expect(result.current.data).toBeUndefined();
     await waitFor(() => expect(result.current.data).toEqual(second));
-  });
-
-  it('reports a failed read as an error, not as data', async () => {
-    getBillingSummary.mockRejectedValue(new Error('boom'));
-    const { wrapper } = setup();
-
-    const { result } = renderHook(() => useBillingSummary(), { wrapper });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.data).toBeUndefined();
   });
 });

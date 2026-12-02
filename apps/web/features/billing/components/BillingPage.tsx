@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { BillingSummaryResponse } from '@ikaro/types';
+import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { useTenant } from '@/providers/tenant-provider';
@@ -14,8 +14,7 @@ import { BillingStatusBadge } from './BillingStatusBadge';
 import { BillingTabs } from './BillingTabs';
 
 interface BillingPageProps {
-  // The server read of the page; absent when it failed, and the page then reads and shows its retry.
-  readonly initialSummary?: BillingSummaryResponse;
+  // The owner tenant's booking page, or `null` while its slug is not configured (S33).
   readonly talkToUsHref: string | null;
 }
 
@@ -42,38 +41,59 @@ function BillingLoadError({
   );
 }
 
-function BillingPageContent({ initialSummary, talkToUsHref }: BillingPageProps): React.JSX.Element {
+// A failed refresh keeps the last reading on screen, which may be out of date: say so, with a retry.
+// It applies to every cached answer, the provisioning one included.
+function BillingRefreshError({ onRetry }: Readonly<{ onRetry: () => void }>): React.JSX.Element {
   const t = useTranslations('dashboard.billing.page');
-  const query = useBillingSummary(initialSummary);
-  const summary = query.data;
-
-  if (summary === undefined) {
-    if (query.isError) {
-      return <BillingLoadError onRetry={() => void query.refetch()} talkToUsHref={talkToUsHref} />;
-    }
-    return <BillingSkeleton />;
-  }
-  if (summary.provisioning) return <BillingProvisioning onRetry={() => void query.refetch()} />;
-  // A failed refresh keeps the last reading on screen (it may be out of date): say so, with a retry.
-  const refreshFailed = query.isError;
-
   return (
-    <div className="space-y-4">
-      {refreshFailed && (
-        <FeedbackMessage
-          title={t('refreshErrorTitle')}
-          onRetry={() => void query.refetch()}
-          retryLabel={t('retry')}
-          testId="billing-refresh-error"
-        >
-          {t('refreshErrorBody')}
-        </FeedbackMessage>
-      )}
+    <FeedbackMessage
+      title={t('refreshErrorTitle')}
+      onRetry={onRetry}
+      retryLabel={t('retry')}
+      testId="billing-refresh-error"
+    >
+      {t('refreshErrorBody')}
+    </FeedbackMessage>
+  );
+}
+
+function BillingReadyPage({
+  summary,
+  talkToUsHref,
+}: Readonly<{
+  summary: BillingSummaryReadyResponse;
+  talkToUsHref: string | null;
+}>): React.JSX.Element {
+  const t = useTranslations('dashboard.billing.page');
+  return (
+    <>
       <div className="flex items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900">{t('heading')}</h1>
         <BillingStatusBadge badge={buildBillingView(summary).badge} />
       </div>
       <BillingTabs summary={summary} talkToUsHref={talkToUsHref} />
+    </>
+  );
+}
+
+function BillingPageContent({ talkToUsHref }: BillingPageProps): React.JSX.Element {
+  const query = useBillingSummary();
+  const summary = query.data;
+  const retry = () => void query.refetch();
+
+  if (summary === undefined) {
+    if (query.isError) return <BillingLoadError onRetry={retry} talkToUsHref={talkToUsHref} />;
+    return <BillingSkeleton />;
+  }
+
+  return (
+    <div className="space-y-4">
+      {query.isError && <BillingRefreshError onRetry={retry} />}
+      {summary.provisioning ? (
+        <BillingProvisioning onRetry={retry} />
+      ) : (
+        <BillingReadyPage summary={summary} talkToUsHref={talkToUsHref} />
+      )}
     </div>
   );
 }
