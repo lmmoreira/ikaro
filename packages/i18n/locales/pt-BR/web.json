@@ -3138,7 +3138,9 @@
         "loadErrorBody": "Tivemos um problema ao buscar os dados. Verifique sua conexão e tente novamente. Se continuar, fale com a gente.",
         "retry": "Tentar novamente",
         "provisioningTitle": "Estamos preparando sua conta",
-        "provisioningBody": "Sua assinatura ainda está sendo criada. Isso costuma levar poucos instantes."
+        "provisioningBody": "Sua assinatura ainda está sendo criada. Isso costuma levar poucos instantes.",
+        "refreshErrorTitle": "Não foi possível atualizar a assinatura",
+        "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. Tente novamente em instantes."
       },
       "tabs": {
         "ariaLabel": "Seções da assinatura",

@@ -27,9 +27,14 @@ export function useBillingSummary(initialData?: BillingSummaryResponse) {
   // it although the server has just read a newer one (a payment, a suspension). A server answer that
   // arrives with a render replaces the cached one; a client update made later (polling, a mutation)
   // is not undone, because the effect runs only when the server hands over a new answer.
+  // When the server read failed (no `initialData`) but an earlier answer is cached, that answer is not
+  // known to be current: it is refetched now, and the page says so if that fails too.
   useEffect(() => {
+    const queryKey = billingSummaryKey(tenantId);
     if (initialData !== undefined) {
-      queryClient.setQueryData(billingSummaryKey(tenantId), initialData);
+      queryClient.setQueryData(queryKey, initialData);
+    } else if (queryClient.getQueryData(queryKey) !== undefined) {
+      void queryClient.invalidateQueries({ queryKey });
     }
   }, [initialData, queryClient, tenantId]);
 

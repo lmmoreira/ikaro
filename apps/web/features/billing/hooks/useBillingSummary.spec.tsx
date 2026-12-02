@@ -96,6 +96,43 @@ describe('useBillingSummary', () => {
     await waitFor(() => expect(result.current.data).toEqual(next));
   });
 
+  // The server read failed (no `initialData`) while an earlier answer is cached: that answer is not
+  // known to be current, so it is read again rather than trusted for the stale window.
+  it('refetches a cached answer when the server read failed', async () => {
+    const earlier = makeBillingSummary({ status: 'ACTIVE' });
+    const current = makeBillingSummary({ status: 'SUSPENDED', suspensionReason: 'OPERATOR' });
+    getBillingSummary.mockResolvedValue(current);
+    const { client, wrapper } = setup();
+    client.setQueryData(['billing', 'summary', 't-1'], earlier);
+
+    const { result } = renderHook(() => useBillingSummary(undefined), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toEqual(current));
+    expect(getBillingSummary).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the cached answer but reports the error when that refetch fails too', async () => {
+    const earlier = makeBillingSummary({ status: 'ACTIVE' });
+    getBillingSummary.mockRejectedValue(new Error('down'));
+    const { client, wrapper } = setup();
+    client.setQueryData(['billing', 'summary', 't-1'], earlier);
+
+    const { result } = renderHook(() => useBillingSummary(undefined), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toEqual(earlier);
+  });
+
+  it('does not refetch when there is nothing cached and nothing from the server yet', async () => {
+    getBillingSummary.mockResolvedValue(makeBillingSummary());
+    const { wrapper } = setup();
+
+    const { result } = renderHook(() => useBillingSummary(undefined), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(getBillingSummary).toHaveBeenCalledOnce();
+  });
+
   // The tenant is in the key, so a tenant switch never renders the previous tenant's summary.
   it('shows no stale data after the tenant changes', async () => {
     const first = makeBillingSummary({ status: 'PAST_DUE' });

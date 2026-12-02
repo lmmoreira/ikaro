@@ -54,9 +54,21 @@ function BillingPageContent({ initialSummary, talkToUsHref }: BillingPageProps):
     return <BillingSkeleton />;
   }
   if (summary.provisioning) return <BillingProvisioning onRetry={() => void query.refetch()} />;
+  // A failed refresh keeps the last reading on screen (it may be out of date): say so, with a retry.
+  const refreshFailed = query.isError;
 
   return (
     <div className="space-y-4">
+      {refreshFailed && (
+        <FeedbackMessage
+          title={t('refreshErrorTitle')}
+          onRetry={() => void query.refetch()}
+          retryLabel={t('retry')}
+          testId="billing-refresh-error"
+        >
+          {t('refreshErrorBody')}
+        </FeedbackMessage>
+      )}
       <div className="flex items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900">{t('heading')}</h1>
         <BillingStatusBadge badge={buildBillingView(summary).badge} />

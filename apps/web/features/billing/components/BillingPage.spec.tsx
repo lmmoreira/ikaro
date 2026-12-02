@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,9 +30,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
 }));
 
+// A spec that needs an earlier answer in the cache puts its client here before it renders.
+let seededClient: QueryClient | null = null;
+
 function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
   const [client] = React.useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    () => seededClient ?? new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
@@ -42,6 +45,7 @@ function renderPage(props: React.ComponentProps<typeof BillingPage>) {
 }
 
 beforeEach(() => {
+  seededClient = null;
   vi.clearAllMocks();
   tenant.value = { tenantId: 't-1', tenantSlug: 'lavacar', role: 'MANAGER' };
 });
@@ -99,6 +103,41 @@ describe('BillingPage', () => {
     await waitFor(() =>
       expect(screen.getByTestId('billing-status-badge')).toHaveTextContent('Em atraso'),
     );
+  });
+
+  // A revisit whose server read failed while an earlier answer is cached: the last reading stays, with
+  // a message that the refresh failed and a retry, never the old status as if it were current.
+  it('keeps the last reading and says the refresh failed, with a retry that recovers', async () => {
+    seededClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    seededClient.setQueryData(
+      ['billing', 'summary', 't-1'],
+      makeBillingSummary({ status: 'ACTIVE' }),
+    );
+    getBillingSummary.mockRejectedValueOnce(new Error('down'));
+    renderPage({ talkToUsHref: null });
+
+    expect(await screen.findByTestId('billing-refresh-error')).toHaveTextContent(
+      'Não foi possível atualizar a assinatura',
+    );
+    expect(screen.getByTestId('billing-status-badge')).toHaveTextContent('Ativa');
+
+    getBillingSummary.mockResolvedValue(makeBillingSummary({ status: 'PAST_DUE' }));
+    await userEvent.click(
+      within(screen.getByTestId('billing-refresh-error')).getByRole('button', {
+        name: 'Tentar novamente',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('billing-status-badge')).toHaveTextContent('Em atraso'),
+    );
+    expect(screen.queryByTestId('billing-refresh-error')).not.toBeInTheDocument();
+  });
+
+  it('shows no refresh error while the server read is good', () => {
+    renderPage({ initialSummary: makeBillingSummary(), talkToUsHref: null });
+
+    expect(screen.queryByTestId('billing-refresh-error')).not.toBeInTheDocument();
   });
 
   it('shows "preparando sua conta" with a retry for the provisioning window, never the error', async () => {

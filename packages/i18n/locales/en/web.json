@@ -3138,7 +3138,9 @@
         "loadErrorBody": "We had a problem fetching the data. Check your connection and try again. If it keeps happening, talk to us.",
         "retry": "Try again",
         "provisioningTitle": "We are preparing your account",
-        "provisioningBody": "Your subscription is still being created. This usually takes a few moments."
+        "provisioningBody": "Your subscription is still being created. This usually takes a few moments.",
+        "refreshErrorTitle": "We could not refresh your subscription",
+        "refreshErrorBody": "We are showing the last reading, which may be out of date. Try again in a moment."
       },
       "tabs": {
         "ariaLabel": "Subscription sections",
