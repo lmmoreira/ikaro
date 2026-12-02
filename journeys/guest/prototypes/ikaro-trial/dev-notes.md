@@ -35,7 +35,7 @@
 - **`03` and `03b` draw a Turnstile widget on the Google step.** Prototype debt, kept as is: Turnstile is verified only on the final `POST /v1/public/signup/tenant` (M26-S33 rule R9), so the widget belongs to the form step (`04`), and the `03b` "verification failed" state is the failure state of that widget (`400 SIGNUP_TURNSTILE_FAILED`).
 - **The annual toggle (Mensal | Anual) is drawn on `02`/`02b` but deferred to slice H / post-launch.** M26-S33 is BR monthly only and renders no toggle.
 - **The US variant (`02b`, `04g`) is not offered by M26-S33**: Brasil only until M28 (a documented non-goal).
-- **The 60 s "Reenviar e-mail" cooldown on `05` is a UI-only cosmetic cooldown**; the enforced limit is a plain burst throttle, set in M26-S25 (Screen 5).
+- **The 60 s "Reenviar e-mail" cooldown on `05` is a UI-only cosmetic cooldown**; the enforced limit is a plain burst throttle of 10 per minute per IP, set in M26-S25 (Screen 5).
 - **Links "Termos de Uso" / "Política de Privacidade" are `href="#"`** in `04`–`04g` until M26-S33 wires them to `/ikaro-trial/termos` and `/ikaro-trial/privacidade`.
 - **Not drawn:** the `SIGNUP_TRIAL_NOT_AVAILABLE` 409 other than via the `03c` card. There is no "signup closed" screen: Ikaro closes signup by disabling the `TRIAL_SIGNUP_CTA` module in its hotsite configuration (M26-S24 discovery).
 
@@ -129,7 +129,7 @@ POST /v1/public/signup/resend   (@Public, no body)
   Response 200: { sent: boolean, ready: boolean }
   401 without a valid credential (generic, no enumeration); 429 SIGNUP_RATE_LIMITED + Retry-After
 ```
-Enforced limit: a plain burst throttle (best-effort per BFF instance, the number is set in M26-S25). `{ sent: false, ready: false }` means the first-manager row does not exist yet (the page keeps waiting); `{ sent: false, ready: true }` means the manager already linked Google (no email sent).
+Enforced limit: a plain burst throttle (best-effort per BFF instance, 10 per minute per IP, M26-S25). `{ sent: false, ready: false }` means the first-manager row does not exist yet (the page keeps waiting); `{ sent: false, ready: true }` means the manager already linked Google (no email sent).
 **Copy:** "Sua conta foi criada" / "Enviamos as instruções de acesso para {email}. Abra o e-mail para entrar e começar seu teste de 14 dias." / "Não encontrou o e-mail? Verifique a caixa de spam ou fale com a gente."
 **Mobile:** single column; primary login link not full width on desktop.
 
@@ -140,5 +140,5 @@ Enforced limit: a plain burst throttle (best-effort per BFF instance, the number
 - **Signup.** The language field was removed from `04*`; language derives from the country. The country selector offers only "Brasil" by default with the hint "Define a moeda, o fuso padrão e o idioma"; "Estados Unidos" appears only in `04g`, a documented non-goal until M28. Error `SIGNUP_TRIAL_NOT_AVAILABLE` reuses the `03c` card.
 - **BR tax ID at signup.** `04*` now has a required "CPF ou CNPJ da empresa" field for BR (check digits validated; error `SIGNUP_TAX_ID_INVALID`/`SIGNUP_TAX_ID_REQUIRED`; screen 04c shows the invalid case). It is saved to the billing account and is editable but not blankable on the Dados tab for BR tenants.
 - **New `04g-signup-us-selected`** (UC-127 A7): US selected, CPF/CNPJ hidden, note that the full address is collected in the dashboard before the first charge; not reachable until M28 (documented non-goal).
-- **Signup details.** `05` has a rate-limited "Reenviar e-mail" (60 s cosmetic cooldown; enforced by a plain burst throttle, M26-S25) and "Já confirmou? Entrar com Google"; `03c` offers "Entrar na conta existente" or discarding the unpaid trial; `04*` offers only "Brasil" (US only in `04g`, a non-goal until M28) with the hint "Define a moeda, o fuso padrão e o idioma"; `02b` is in Portuguese before the country is picked and says so.
+- **Signup details.** `05` has a rate-limited "Reenviar e-mail" (60 s cosmetic cooldown; enforced by a plain burst throttle of 10 per minute per IP, M26-S25) and "Já confirmou? Entrar com Google"; `03c` offers "Entrar na conta existente" or discarding the unpaid trial; `04*` offers only "Brasil" (US only in `04g`, a non-goal until M28) with the hint "Define a moeda, o fuso padrão e o idioma"; `02b` is in Portuguese before the country is picked and says so.
 - **Price tables (`02`, `02b`).** Same toggle (slice H / post-launch; not built by M26-S33); the header becomes "Preço anual", amounts switch to "/ano" with "equivale a .../mês" (the US page keeps its existing Portuguese UI copy).
