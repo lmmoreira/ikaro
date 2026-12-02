@@ -3,9 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { makeBillingQueryClient } from '../test/billing-query-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithIntl } from '@/test-utils';
+import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data';
 import { BillingTabs } from './BillingTabs';
 
@@ -21,7 +20,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
-  const [client] = React.useState(() => makeBillingQueryClient());
+  const [client] = React.useState(() => makeTestQueryClient());
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 

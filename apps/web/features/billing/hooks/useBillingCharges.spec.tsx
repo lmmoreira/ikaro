@@ -2,7 +2,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
-import { makeBillingQueryClient } from '../test/billing-query-client';
+import { makeTestQueryClient } from '@/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBillingCharge } from '../test/billing-test-data';
 import { BILLING_CHARGES_PAGE_SIZE, useBillingCharges } from './useBillingCharges';
@@ -14,7 +14,7 @@ vi.mock('@/providers/tenant-provider', () => ({
 }));
 
 function wrapper({ children }: { readonly children: React.ReactNode }) {
-  const client = makeBillingQueryClient();
+  const client = makeTestQueryClient();
   return React.createElement(QueryClientProvider, { client }, children);
 }
 
@@ -35,7 +35,7 @@ beforeEach(() => {
 describe('useBillingCharges', () => {
   // The production client is stale after 30 s; the hook overrides it (UC-113 A3).
   it('reads a page again even when it was stored a moment ago', async () => {
-    const client = makeBillingQueryClient();
+    const client = makeTestQueryClient();
     client.setQueryData(['billing', 'charges', 't-1', { limit: 5, offset: 0 }], page(0));
     const wrapperOf = ({ children }: { readonly children: React.ReactNode }) =>
       React.createElement(QueryClientProvider, { client }, children);

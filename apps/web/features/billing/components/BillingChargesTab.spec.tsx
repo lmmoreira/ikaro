@@ -3,10 +3,9 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { makeBillingQueryClient } from '../test/billing-query-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BillingChargeHistoryItemDto, BillingChargesResponse } from '@ikaro/types';
-import { renderWithIntl } from '@/test-utils';
+import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data';
 import { BillingChargesTab } from './BillingChargesTab';
 
@@ -20,7 +19,7 @@ vi.mock('@/providers/tenant-provider', () => ({
 let seededClient: QueryClient | null = null;
 
 function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
-  const [client] = React.useState(() => seededClient ?? makeBillingQueryClient());
+  const [client] = React.useState(() => seededClient ?? makeTestQueryClient());
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -42,7 +41,7 @@ function renderTab(summary = makeBillingSummary(), { enabled = true, locale = 'p
 const FIRST_PAGE_KEY = ['billing', 'charges', 't-1', { limit: 5, offset: 0 }];
 
 function seedFirstPage(response: BillingChargesResponse) {
-  seededClient = makeBillingQueryClient();
+  seededClient = makeTestQueryClient();
   seededClient.setQueryData(FIRST_PAGE_KEY, response);
 }
 

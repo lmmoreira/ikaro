@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { QueryClient } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { AbstractIntlMessages } from 'next-intl';
 import ptBRMessages from '@ikaro/i18n/locales/pt-BR/web.json';
 import enMessages from '@ikaro/i18n/locales/en/web.json';
 import { FormattingProvider } from '@/providers/formatting-provider';
+import { QUERY_DEFAULT_OPTIONS } from '@/providers/query-provider';
 import type { DateFormat } from '@ikaro/i18n';
 import type { CustomerFeatureKey, HotsiteAddressSpec, HotsiteServiceResponse } from '@ikaro/types';
 import { CustomerTenantAccessProvider } from '@/features/customer/components/customer-tenant-access-context';
@@ -15,6 +17,16 @@ import {
 } from '@/features/booking/components/dashboard/floating-filter-dock-context';
 import type { FloatingFilterCorner } from '@/features/booking/model/floating-filter-corner';
 import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feedback-message';
+
+// The query client of a spec: the app's own defaults (`QUERY_DEFAULT_OPTIONS`, a 30 s `staleTime`),
+// except that a failed read does not retry, so a spec sees the error at once. A spec never builds a
+// `QueryClient` by hand: a bare one has `staleTime: 0`, so a hook that relies on or overrides a client
+// default passes every spec and behaves differently in the app (docs/ENGINEERING_RULES_TESTING.md).
+export function makeTestQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: { queries: { ...QUERY_DEFAULT_OPTIONS.queries, retry: false } },
+  });
+}
 
 // getPublicEnv() reads window.__PUBLIC_ENV__ in any jsdom (client-simulated) spec, never
 // process.env — mirrors what the root layout's PublicEnvScript injects into real pages (TD29).

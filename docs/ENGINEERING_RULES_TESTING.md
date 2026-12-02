@@ -126,6 +126,10 @@ Vitest transpiles and never type-checks, so a spec with a type error (a `querySe
 
 
 
+### A spec takes its `QueryClient` from `makeTestQueryClient()`, never `new QueryClient(...)`
+
+The app's `QueryProvider` sets `staleTime: 30_000` and `retry: 1` (`QUERY_DEFAULT_OPTIONS`, exported from `providers/query-provider.tsx`). A client built by hand in a spec has React Query's own `staleTime: 0`, so a hook that relies on a default or overrides it passes every spec and behaves differently in the app: M26-S27's billing hooks assumed a revisit always re-reads, their specs used a bare client, and in the app a revisit inside 30 s made no request (found only in review). `makeTestQueryClient()` in `apps/web/test-utils.tsx` is that same configuration with only `retry: false` changed. A hook that sets or depends on a client default (`staleTime`, `gcTime`, refetch behaviour) also needs a spec that seeds the cache with an answer stored a moment ago and expects, or does not expect, a fetch; remove the override once to confirm that spec fails.
+
 ### A spec that reads the real clock must not assert one fixed "earliest" time
 
 A spec that lets the code under test read the real clock and then asserts an exact earliest start (`'14:00'`) passes most of the week and fails when it is run inside the window it describes, for example on a Monday between 14:00 and 15:00 local, when that day's earlier slot has already gone. Pass the clock in (`sweep(now)`), or assert the property the test is about (the start lies inside the 14:00–16:00 window) instead of one slot. A failing unit spec blocks the pre-push hook for everyone who pushes in that hour (`match-availability-alerts.use-case.spec.ts`, M23-S21).
