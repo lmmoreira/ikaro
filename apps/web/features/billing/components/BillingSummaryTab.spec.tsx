@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { renderWithIntl } from '@/test-utils';
 import { useBillingTabActions } from '../model/billing-tab-action';
@@ -44,6 +44,35 @@ function paneLabels(): string[] {
     (element) => element.textContent ?? '',
   );
 }
+
+// A page left open across a date change keeps counting from the day it was opened unless the clock moves.
+describe('BillingSummaryTab clock', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('moves the trial countdown on when the page stays open across midnight', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T15:00:00.000Z'));
+    renderWithIntl(
+      <Harness
+        summary={makeBillingSummary({
+          status: 'TRIALING',
+          trialEndsAt: '2026-12-03T20:00:00.000Z',
+        })}
+      />,
+    );
+    expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent(
+      'Faltam 3 dias do seu teste gratuito',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    });
+
+    expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent(
+      'Faltam 2 dias do seu teste gratuito',
+    );
+  });
+});
 
 describe('BillingSummaryTab action pane per state', () => {
   it.each([

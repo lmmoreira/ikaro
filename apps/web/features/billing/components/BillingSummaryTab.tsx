@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { useBillingFormatters } from '../hooks/useBillingFormatters';
+import { useNow } from '../hooks/useNow';
 import { buildSummaryButtons } from '../model/billing-summary-actions';
 import {
   useRegisterTabAction,
@@ -34,7 +35,7 @@ export function BillingSummaryTab({
   const t = useTranslations('dashboard.billing.actions');
   const view = useMemo(() => buildBillingView(summary), [summary]);
   const f = useBillingFormatters(summary.currency, summary.timezone);
-  const [now] = useState(() => new Date());
+  const now = useNow();
 
   const confirmPlan = t('confirmPlan');
   const viewPlan = t('viewPlan');
