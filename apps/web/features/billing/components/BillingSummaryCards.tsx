@@ -9,6 +9,7 @@ import { SectionCard } from '@/shared/components/ui/section-card';
 import type { BillingFormatters } from '../model/billing-format';
 import type { BillingStateKey, BillingView } from '../model/billing-view-model';
 import type { BillingTab } from '../model/billing-tabs';
+import { useFeatureLabel } from '../hooks/useFeatureLabel';
 import { ChargeStatusBadge } from './BillingStatusBadge';
 
 interface CardProps {
@@ -135,13 +136,13 @@ function ItemRow({
   f: BillingFormatters;
 }>): React.JSX.Element {
   const t = useTranslations('dashboard.billing');
-  const tier = item.tier === 'STANDARD' ? '' : ` · ${t(`tiers.${item.tier}`)}`;
+  const featureLabel = useFeatureLabel();
   return (
     <li
       className="flex items-baseline justify-between gap-4 text-sm"
       data-testid="billing-plan-item"
     >
-      <span className="text-gray-900">{`${t(`features.${item.featureKey}`)}${tier}`}</span>
+      <span className="text-gray-900">{featureLabel(item.featureKey, item.tier, 'row')}</span>
       <span className="text-right text-gray-700">
         {item.unitPriceMinor === null ? (
           t('summary.priceUnavailable')

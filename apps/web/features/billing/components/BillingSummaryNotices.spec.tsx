@@ -190,6 +190,39 @@ describe('BillingSummaryNotices', () => {
     );
   });
 
+  // An operator can announce more than one price: the notice lists each, not the first only.
+  it('lists every announced price change in one notice', () => {
+    renderNotices({
+      upcomingPriceChanges: [
+        {
+          featureKey: 'CHATBOT',
+          tier: 'BASIC',
+          currentAmountMinor: 3900,
+          newAmountMinor: 4900,
+          effectiveFrom: '2026-12-10',
+        },
+        {
+          featureKey: 'BOOKING',
+          tier: 'STANDARD',
+          currentAmountMinor: 10900,
+          newAmountMinor: 11900,
+          effectiveFrom: '2027-01-10',
+        },
+      ],
+    });
+
+    const notice = screen.getByTestId('billing-notice-price-change');
+    expect(notice).toHaveTextContent('Chatbot (Básico) passa de R$ 39,00 para R$ 49,00');
+    expect(notice).toHaveTextContent('Agendamento passa de R$ 109,00 para R$ 119,00');
+    expect(notice).toHaveTextContent('10/01/2027');
+  });
+
+  it('shows no price-change notice when nothing is announced', () => {
+    renderNotices({ upcomingPriceChanges: [] });
+
+    expect(screen.queryByTestId('billing-notice-price-change')).not.toBeInTheDocument();
+  });
+
   it('never says the money arrived: the pending notice only says it is waiting', () => {
     renderNotices({ openCharge: makeOpenCharge(), paymentConfirmationPending: true });
 

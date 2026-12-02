@@ -1,5 +1,3 @@
 'use client';
 
-import { BillingRouteError } from '@/features/billing/components/BillingRouteError';
-
-export default BillingRouteError;
+export { BillingRouteError as default } from '@/features/billing/components/BillingRouteError';

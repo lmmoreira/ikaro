@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { Notice } from '@/shared/components/ui/notice';
+import { useFeatureLabel } from '../hooks/useFeatureLabel';
 import type { BillingFormatters } from '../model/billing-format';
 import type { BillingView } from '../model/billing-view-model';
 
@@ -182,23 +183,23 @@ function StateNotices(props: NoticeProps) {
   return null;
 }
 
+// Every announced change is listed: an operator can announce more than one feature's price.
 function PriceChangeNotice({ summary, f }: Pick<NoticeProps, 'summary' | 'f'>) {
-  const t = useTranslations('dashboard.billing');
-  const change = summary.upcomingPriceChanges[0];
-  if (change === undefined) return null;
-  const tier = change.tier === 'STANDARD' ? '' : ` (${t(`tiers.${change.tier}`)})`;
+  const t = useTranslations('dashboard.billing.summary');
+  const featureLabel = useFeatureLabel();
+  if (summary.upcomingPriceChanges.length === 0) return null;
   return (
-    <Notice
-      variant="info"
-      title={t('summary.priceChangeTitle')}
-      testId="billing-notice-price-change"
-    >
-      {t('summary.priceChangeBody', {
-        feature: `${t(`features.${change.featureKey}`)}${tier}`,
-        current: f.money(change.currentAmountMinor),
-        next: f.money(change.newAmountMinor),
-        date: f.day(change.effectiveFrom),
-      })}
+    <Notice variant="info" title={t('priceChangeTitle')} testId="billing-notice-price-change">
+      {summary.upcomingPriceChanges.map((change) => (
+        <p key={`${change.featureKey}-${change.tier}-${change.effectiveFrom}`}>
+          {t('priceChangeBody', {
+            feature: featureLabel(change.featureKey, change.tier, 'sentence'),
+            current: f.money(change.currentAmountMinor),
+            next: f.money(change.newAmountMinor),
+            date: f.day(change.effectiveFrom),
+          })}
+        </p>
+      ))}
     </Notice>
   );
 }

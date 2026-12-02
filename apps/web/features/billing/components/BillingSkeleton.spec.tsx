@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
 import { BillingSkeleton } from './BillingSkeleton';
@@ -10,7 +10,8 @@ describe('BillingSkeleton', () => {
 
     const skeleton = screen.getByTestId('billing-skeleton');
     expect(skeleton).toHaveAttribute('aria-busy', 'true');
-    expect(skeleton).toHaveAttribute('aria-label', 'Carregando assinatura');
+    expect(within(skeleton).getByText('Carregando assinatura')).toHaveClass('sr-only');
+    expect(skeleton).not.toHaveAttribute('role');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
@@ -18,9 +19,6 @@ describe('BillingSkeleton', () => {
   it('is labelled in English too', () => {
     renderWithIntl(<BillingSkeleton />, { locale: 'en' });
 
-    expect(screen.getByTestId('billing-skeleton')).toHaveAttribute(
-      'aria-label',
-      'Loading subscription',
-    );
+    expect(screen.getByText('Loading subscription')).toHaveClass('sr-only');
   });
 });
