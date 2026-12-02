@@ -76,11 +76,11 @@ describe('BillingSummaryTab clock', () => {
 
 describe('BillingSummaryTab action pane per state', () => {
   it.each([
-    ['active', {}, ['Ver plano', 'Falar com a gente', 'Cancelar assinatura']],
+    ['active', {}, ['Ver plano', 'Falar com a gente']],
     [
       'trial, plan not confirmed',
       { status: 'TRIALING' as const, planConfirmationRequired: true, hasEverPaid: false },
-      ['Confirmar plano', 'Falar com a gente', 'Cancelar assinatura'],
+      ['Confirmar plano', 'Falar com a gente'],
     ],
     [
       'suspended, non-payment',
@@ -112,7 +112,7 @@ describe('BillingSummaryTab action pane per state', () => {
   it('is in English too', () => {
     renderWithIntl(<Harness summary={makeBillingSummary()} />, { locale: 'en' });
 
-    expect(paneLabels()).toEqual(['View plan', 'Talk to us', 'Cancel subscription']);
+    expect(paneLabels()).toEqual(['View plan', 'Talk to us']);
   });
 });
 

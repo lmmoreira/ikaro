@@ -6,9 +6,6 @@ export type BillingTab = (typeof BILLING_TABS)[number];
 
 export const DEFAULT_BILLING_TAB: BillingTab = 'resumo';
 
-// The cancel confirmation page (S31): a separate page, never a tab.
-export const BILLING_CANCEL_PATH = '/dashboard/billing/cancel';
-
 // An unknown or missing value falls back to the Resumo, never an error: a stale link must still land
 // on the page.
 export function parseBillingTab(value: string | null | undefined): BillingTab {

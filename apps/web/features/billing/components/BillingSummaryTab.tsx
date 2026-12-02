@@ -40,11 +40,10 @@ export function BillingSummaryTab({
   const confirmPlan = t('confirmPlan');
   const viewPlan = t('viewPlan');
   const talkToUs = t('talkToUs');
-  const cancel = t('cancel');
   const action = useMemo<BillingTabAction>(
     () => ({
       buttons: buildSummaryButtons(view, {
-        labels: { confirmPlan, viewPlan, talkToUs, cancel },
+        labels: { confirmPlan, viewPlan, talkToUs },
         onSelectTab,
         talkToUsHref,
       }),
@@ -52,7 +51,7 @@ export function BillingSummaryTab({
       feedback: null,
       dirty: false,
     }),
-    [view, confirmPlan, viewPlan, talkToUs, cancel, onSelectTab, talkToUsHref],
+    [view, confirmPlan, viewPlan, talkToUs, onSelectTab, talkToUsHref],
   );
   useRegisterTabAction(onActionChange, action);
 

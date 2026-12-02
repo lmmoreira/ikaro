@@ -8,7 +8,6 @@ const labels: SummaryActionLabels = {
   confirmPlan: 'Confirmar plano',
   viewPlan: 'Ver plano',
   talkToUs: 'Falar com a gente',
-  cancel: 'Cancelar assinatura',
 };
 
 const TALK = '/ikaro/booking';
@@ -27,13 +26,13 @@ function buttonsFor(
 const labelsOf = (buttons: ReturnType<typeof buttonsFor>) => buttons.map((b) => b.label);
 
 describe('buildSummaryButtons', () => {
-  // One row per state: the order is always primary, Ver plano, Falar com a gente, destructives.
+  // One row per state: the order is always primary, Ver plano, Falar com a gente.
   it.each([
-    ['active, nothing open', {}, ['Ver plano', 'Falar com a gente', 'Cancelar assinatura']],
+    ['active, nothing open', {}, ['Ver plano', 'Falar com a gente']],
     [
       'trial, plan not confirmed',
       { status: 'TRIALING' as const, planConfirmationRequired: true, hasEverPaid: false },
-      ['Confirmar plano', 'Falar com a gente', 'Cancelar assinatura'],
+      ['Confirmar plano', 'Falar com a gente'],
     ],
     [
       'trial, plan not confirmed, invoice already issued: Ver plano returns, the primary is S28',
@@ -42,20 +41,16 @@ describe('buildSummaryButtons', () => {
         planConfirmationRequired: true,
         openCharge: makeOpenCharge(),
       },
-      ['Ver plano', 'Falar com a gente', 'Cancelar assinatura'],
+      ['Ver plano', 'Falar com a gente'],
     ],
-    [
-      'trial, plan confirmed',
-      { status: 'TRIALING' as const },
-      ['Ver plano', 'Falar com a gente', 'Cancelar assinatura'],
-    ],
+    ['trial, plan confirmed', { status: 'TRIALING' as const }, ['Ver plano', 'Falar com a gente']],
     [
       'past due',
       { status: 'PAST_DUE' as const, openCharge: makeOpenCharge({ status: 'OVERDUE' }) },
-      ['Ver plano', 'Falar com a gente', 'Cancelar assinatura'],
+      ['Ver plano', 'Falar com a gente'],
     ],
     [
-      'suspended: no cancel (canCancel is false)',
+      'suspended, non-payment',
       { status: 'SUSPENDED' as const, canCancel: false, suspensionReason: 'NON_PAYMENT' as const },
       ['Ver plano', 'Falar com a gente'],
     ],
@@ -65,7 +60,7 @@ describe('buildSummaryButtons', () => {
       ['Ver plano', 'Falar com a gente'],
     ],
     [
-      'cancel already scheduled: no cancel button',
+      'cancel already scheduled',
       { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false },
       ['Ver plano', 'Falar com a gente'],
     ],
@@ -75,16 +70,16 @@ describe('buildSummaryButtons', () => {
   });
 
   it('hides "Falar com a gente" without an owner slug', () => {
-    expect(labelsOf(buttonsFor({}, null))).toEqual(['Ver plano', 'Cancelar assinatura']);
+    expect(labelsOf(buttonsFor({}, null))).toEqual(['Ver plano']);
   });
 
-  it('draws the cancel button red and the rest outlined, the primary filled', () => {
+  it('draws the primary filled and the rest outlined', () => {
     const buttons = buttonsFor({ status: 'TRIALING', planConfirmationRequired: true });
 
-    expect(buttons.map((b) => b.variant)).toEqual(['default', 'outline', 'destructive-outline']);
+    expect(buttons.map((b) => b.variant)).toEqual(['default', 'outline']);
   });
 
-  it('opens the Plano tab from "Confirmar plano" and "Ver plano", and links the other two', () => {
+  it('opens the Plano tab from "Confirmar plano" and "Ver plano", and links "Falar com a gente"', () => {
     const onSelectTab = vi.fn();
     const trial = makeBillingSummary({ status: 'TRIALING', planConfirmationRequired: true });
     const [confirm] = buildSummaryButtons(buildBillingView(trial), {
@@ -105,7 +100,20 @@ describe('buildSummaryButtons', () => {
     expect(onSelectTab).toHaveBeenNthCalledWith(1, 'plano');
     expect(onSelectTab).toHaveBeenNthCalledWith(2, 'plano');
     expect(active[1]?.href).toBe(TALK);
-    expect(active[2]?.href).toBe('/dashboard/billing/cancel');
+  });
+
+  // Its page is built by S31, which adds the button with it: a link to a page that does not exist
+  // yet is a 404 for the manager, so an account that can cancel still gets no cancel button here.
+  it('never mounts "Cancelar assinatura" while the cancel page is not built, even when a cancel is possible', () => {
+    const cancellable = [{}, { status: 'TRIALING' as const }, { status: 'PAST_DUE' as const }];
+    for (const summary of cancellable) {
+      expect(buildBillingView(makeBillingSummary({ ...summary, canCancel: true })).showCancel).toBe(
+        true,
+      );
+      const buttons = buttonsFor({ ...summary, canCancel: true });
+      expect(labelsOf(buttons)).not.toContain('Cancelar assinatura');
+      expect(buttons.some((b) => b.href?.includes('/cancel'))).toBe(false);
+    }
   });
 
   it('never mounts the payment or reactivation buttons (S28 and S31 register them)', () => {

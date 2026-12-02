@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BILLING_CANCEL_PATH,
-  BILLING_TABS,
-  DEFAULT_BILLING_TAB,
-  billingTabHref,
-  parseBillingTab,
-} from './billing-tabs';
+import { BILLING_TABS, DEFAULT_BILLING_TAB, billingTabHref, parseBillingTab } from './billing-tabs';
 
 describe('parseBillingTab', () => {
   it.each(BILLING_TABS)('accepts the %s tab', (tab) => {
@@ -36,12 +30,5 @@ describe('billingTabHref', () => {
 
       expect(parseBillingTab(query)).toBe(tab);
     }
-  });
-});
-
-describe('BILLING_CANCEL_PATH', () => {
-  it('is a page under the billing page, never a tab', () => {
-    expect(BILLING_CANCEL_PATH).toBe('/dashboard/billing/cancel');
-    expect(BILLING_TABS).not.toContain('cancel');
   });
 });

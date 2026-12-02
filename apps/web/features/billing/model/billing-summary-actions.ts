@@ -1,12 +1,11 @@
 import type { BillingPaneButton } from './billing-tab-action';
-import { BILLING_CANCEL_PATH, type BillingTab } from './billing-tabs';
+import type { BillingTab } from './billing-tabs';
 import type { BillingView } from './billing-view-model';
 
 export interface SummaryActionLabels {
   readonly confirmPlan: string;
   readonly viewPlan: string;
   readonly talkToUs: string;
-  readonly cancel: string;
 }
 
 interface SummaryActionContext {
@@ -18,12 +17,13 @@ interface SummaryActionContext {
 
 // The buttons of the Resumo pane, in the one order every state uses (owner decision 2026-12-01,
 // `journeys/manager/billing.md` § Action pane pattern): the filled primary, then the outlined
-// "Ver plano" and "Falar com a gente", then the outlined red "Cancelar assinatura". Every action is a
-// button, none is a loose link, and no label carries an arrow.
+// "Ver plano" and "Falar com a gente". Every action is a button, none is a loose link, and no label
+// carries an arrow.
 //
 // Only the primary this story owns is mounted here: "Confirmar plano" opens the Plano tab. The
-// payment buttons (`PAY`, `GENERATE_LINK`, `PREPARING`) are S28's and "Reativar assinatura" is S31's;
-// they register the same way, so no dead or disabled button ships in between.
+// payment buttons (`PAY`, `GENERATE_LINK`, `PREPARING`) are S28's, and S31 adds "Reativar assinatura"
+// and the outlined red "Cancelar assinatura" (`view.showCancel`) together with the cancel page they
+// open; they register the same way, so no dead or disabled button ships in between.
 export function buildSummaryButtons(
   view: BillingView,
   { labels, onSelectTab, talkToUsHref }: SummaryActionContext,
@@ -54,14 +54,6 @@ export function buildSummaryButtons(
       label: labels.talkToUs,
       variant: 'outline',
       href: talkToUsHref,
-    });
-  }
-  if (view.showCancel) {
-    buttons.push({
-      key: 'cancel',
-      label: labels.cancel,
-      variant: 'destructive-outline',
-      href: BILLING_CANCEL_PATH,
     });
   }
   return buttons;
