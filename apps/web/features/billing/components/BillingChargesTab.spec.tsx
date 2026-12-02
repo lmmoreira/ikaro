@@ -77,6 +77,26 @@ describe('BillingChargesTab', () => {
     }
   });
 
+  // Below `md` the header row is hidden (a hidden header leaves the accessibility tree): every cell must
+  // carry its column name as screen-reader-only text, hidden again from `md` where the header applies.
+  it("names each cell's column for a screen reader below md, and hides that label from md up", async () => {
+    getBillingCharges.mockResolvedValue(page([makeBillingCharge()]));
+    renderTab();
+
+    const row = (await screen.findAllByTestId('billing-charge-row'))[0]!;
+    const labels = Array.from(row.querySelectorAll('td > span.sr-only'));
+    expect(labels.map((label) => label.textContent)).toEqual([
+      'Vencimento: ',
+      'Referência: ',
+      'Valor: ',
+      'Situação: ',
+    ]);
+    for (const label of labels) expect(label).toHaveClass('md:hidden');
+    expect(screen.getByTestId('billing-charges-table').querySelector('thead')).toHaveClass(
+      'md:table-header-group',
+    );
+  });
+
   it('labels the reference month of the first of a month correctly (no local-zone shift)', async () => {
     getBillingCharges.mockResolvedValue(page([makeBillingCharge({ periodStart: '2026-11-01' })]));
     renderTab();

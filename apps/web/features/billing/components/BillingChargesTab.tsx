@@ -75,6 +75,13 @@ function ChargeReference({
   );
 }
 
+// Below `md` the rows are cards and the header row is hidden, which also removes it from the
+// accessibility tree: each cell then carries its column name as screen-reader-only text. From `md`
+// up the real `<th>` cells name the columns and these labels are hidden again.
+function ColumnLabel({ children }: Readonly<{ children: string }>): React.JSX.Element {
+  return <span className="sr-only md:hidden">{children}: </span>;
+}
+
 function ChargesTable({
   items,
   f,
@@ -105,12 +112,20 @@ function ChargesTable({
             className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3 md:table-row"
             data-testid="billing-charge-row"
           >
-            <td className="font-medium text-gray-900 md:py-3 md:pr-4">{f.day(charge.dueDate)}</td>
+            <td className="font-medium text-gray-900 md:py-3 md:pr-4">
+              <ColumnLabel>{t('due')}</ColumnLabel>
+              {f.day(charge.dueDate)}
+            </td>
             <td className="order-last w-full md:order-none md:table-cell md:w-auto md:py-3 md:pr-4">
+              <ColumnLabel>{t('reference')}</ColumnLabel>
               <ChargeReference charge={charge} f={f} />
             </td>
-            <td className="text-right text-gray-900 md:py-3">{f.money(charge.amountMinor)}</td>
+            <td className="text-right text-gray-900 md:py-3">
+              <ColumnLabel>{t('amount')}</ColumnLabel>
+              {f.money(charge.amountMinor)}
+            </td>
             <td className="text-right md:py-3">
+              <ColumnLabel>{t('status')}</ColumnLabel>
               <ChargeStatusBadge status={charge.status} />
             </td>
           </tr>
