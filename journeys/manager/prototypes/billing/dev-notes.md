@@ -12,7 +12,7 @@ All paths are new files under `apps/web` unless the Action says modify; each com
 
 | apps/web path | Status | Action (story) |
 |---|---|---|
-| `app/dashboard/billing/page.tsx`, `loading.tsx`, `error.tsx` | EXISTS | Created, thin routes, plus `layout.tsx` (M26-S27) |
+| `app/dashboard/billing/page.tsx`, `error.tsx` | EXISTS | Created, thin routes, plus `layout.tsx` (M26-S27); no `loading.tsx`, the page draws its own skeleton |
 | `app/dashboard/billing/cancel/page.tsx` | GAP | Create, thin (M26-S31) |
 | `app/dashboard/suspended/page.tsx` | EXISTS | Created (M25-S29) with the manager notice (`ManagerSuspendedNotice`); the staff variant (`StaffSuspendedNotice`, M25-S31a) is rendered by the role branch of the same page, so both variants exist |
 | `features/billing/api/billing.ts` | EXISTS | Created (M26-S27); modify in S28, S29, S30, S31 |
