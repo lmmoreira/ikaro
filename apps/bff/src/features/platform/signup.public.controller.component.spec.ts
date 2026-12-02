@@ -260,4 +260,119 @@ describe('SignupPublicController (component)', () => {
       expect(Reflect.getMetadata(`${THROTTLER_TTL}default`, handler)).toBe(60_000);
     });
   });
+
+  // The resend credential, signed the way SignupSessionService signs it.
+  function resendCookie(overrides: Record<string, unknown> = {}): string {
+    const token = jwtService.sign(
+      { typ: 'signup-resend', tenantId: 'tenant-1', email: 'dona@gmail.com', ...overrides },
+      { audience: 'signup-resend', expiresIn: '30m' },
+    );
+    return `signup_resend=${token}`;
+  }
+
+  describe('POST /v1/public/signup/resend', () => {
+    it('answers 401 without the credential, and calls no backend', async () => {
+      const res = await request(app.getHttpServer()).post('/v1/public/signup/resend');
+
+      expect(res.status).toBe(401);
+      expect(res.body.code).toBe('AUTH_UNAUTHORIZED');
+      expect(backendHttpService.postWithoutTenant).not.toHaveBeenCalled();
+    });
+
+    it('answers the same 401 for a signup session cookie, or a session JWT, in the resend slot', async () => {
+      const sessionToken = jwtService.sign(
+        { typ: 'signup-session', email: 'dona@gmail.com', name: 'Dona', googleSub: 'sub-123' },
+        { audience: 'signup-session', expiresIn: '30m' },
+      );
+      const tenantJwt = jwtService.sign({ sub: 'staff-1', tenantId: 't-1', role: 'MANAGER' });
+
+      for (const token of [sessionToken, tenantJwt]) {
+        const res = await request(app.getHttpServer())
+          .post('/v1/public/signup/resend')
+          .set('Cookie', `signup_resend=${token}`);
+
+        expect(res.status).toBe(401);
+        expect(res.body.code).toBe('AUTH_UNAUTHORIZED');
+      }
+      expect(backendHttpService.postWithoutTenant).not.toHaveBeenCalled();
+    });
+
+    it('answers 200 with exactly { sent, ready } even when the backend returns more, and never caches', async () => {
+      backendHttpService.postWithoutTenant.mockResolvedValueOnce({
+        sent: true,
+        ready: true,
+        tenantId: 'tenant-1',
+        staffId: 'staff-1',
+        email: 'dona@gmail.com',
+      });
+
+      const res = await request(app.getHttpServer())
+        .post('/v1/public/signup/resend')
+        .set('Cookie', resendCookie());
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ sent: true, ready: true });
+      expect(Object.keys(res.body).sort()).toEqual(['ready', 'sent']);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(backendHttpService.postWithoutTenant).toHaveBeenCalledWith(
+        '/internal/staff/resend-first-manager-invitation',
+        { tenantId: 'tenant-1', email: 'dona@gmail.com' },
+      );
+    });
+
+    it('takes the target from the credential even when the request names another tenant', async () => {
+      backendHttpService.postWithoutTenant.mockResolvedValueOnce({ sent: true, ready: true });
+
+      await request(app.getHttpServer())
+        .post('/v1/public/signup/resend?tenantId=tenant-B&email=victim@gmail.com')
+        .set('Cookie', resendCookie())
+        .send({ tenantId: 'tenant-B', email: 'victim@gmail.com' });
+
+      expect(backendHttpService.postWithoutTenant.mock.calls[0][1]).toEqual({
+        tenantId: 'tenant-1',
+        email: 'dona@gmail.com',
+      });
+    });
+
+    it('clears the resend cookie once the manager has signed in, and keeps it while they have not', async () => {
+      backendHttpService.postWithoutTenant
+        .mockResolvedValueOnce({ sent: false, ready: true })
+        .mockResolvedValueOnce({ sent: false, ready: false });
+
+      const signedIn = await request(app.getHttpServer())
+        .post('/v1/public/signup/resend')
+        .set('Cookie', resendCookie());
+      const waiting = await request(app.getHttpServer())
+        .post('/v1/public/signup/resend')
+        .set('Cookie', resendCookie());
+
+      expect(signedIn.body).toEqual({ sent: false, ready: true });
+      expect((signedIn.headers['set-cookie'] as unknown as string[]).join('\n')).toMatch(
+        /signup_resend=;/,
+      );
+      expect(waiting.body).toEqual({ sent: false, ready: false });
+      expect(waiting.headers['set-cookie']).toBeUndefined();
+    });
+
+    it('passes a backend failure through instead of answering { sent: false }', async () => {
+      backendHttpService.postWithoutTenant.mockRejectedValueOnce(
+        new HttpException({ title: 'Service Unavailable', status: 503 }, 503),
+      );
+
+      const res = await request(app.getHttpServer())
+        .post('/v1/public/signup/resend')
+        .set('Cookie', resendCookie());
+
+      expect(res.status).toBe(503);
+    });
+
+    // AppThrottlerGuard skips every environment but staging and production, so a request loop
+    // cannot reach a 429 here; the declaration is what is pinned (observed once on staging).
+    it('declares the 10 per minute burst throttle', () => {
+      const handler = SignupPublicController.prototype.resendInvitation;
+
+      expect(Reflect.getMetadata(`${THROTTLER_LIMIT}default`, handler)).toBe(10);
+      expect(Reflect.getMetadata(`${THROTTLER_TTL}default`, handler)).toBe(60_000);
+    });
+  });
 });

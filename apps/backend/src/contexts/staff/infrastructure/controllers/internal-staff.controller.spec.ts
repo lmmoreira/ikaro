@@ -1,10 +1,11 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus, RequestMethod } from '@nestjs/common';
 import { StaffBuilder } from '../../../../test/builders/staff';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import { LinkGoogleAccountUseCase } from '../../application/use-cases/link-google-account.use-case';
 import { GetStaffByEmailUseCase } from '../../application/use-cases/get-staff-by-email.use-case';
 import { GetStaffByOAuthIdUseCase } from '../../application/use-cases/get-staff-by-oauth-id.use-case';
+import { ResendFirstManagerInvitationUseCase } from '../../application/use-cases/resend-first-manager-invitation.use-case';
 import { InternalStaffController } from './internal-staff.controller';
 
 describe('InternalStaffController', () => {
@@ -17,6 +18,7 @@ describe('InternalStaffController', () => {
       new GetStaffByOAuthIdUseCase(repo),
       new GetStaffByEmailUseCase(repo),
       new LinkGoogleAccountUseCase(repo, new InMemoryTransactionManager()),
+      new ResendFirstManagerInvitationUseCase(repo, new InMemoryTransactionManager()),
     );
   });
 
@@ -181,6 +183,53 @@ describe('InternalStaffController', () => {
       expect(result.staffId).toBe(staff.id);
       expect(result.role).toBe('MANAGER');
       expect(result.tenantId).toBe('10000000-0000-4000-8000-000000000001');
+    });
+  });
+
+  describe('resendFirstManager()', () => {
+    const TENANT = '10000000-0000-4000-8000-000000000001';
+
+    it('delegates the tenant, the email and the correlation id to the use case and returns its answer', async () => {
+      await repo.save(
+        new StaffBuilder()
+          .withTenantId(TENANT)
+          .withEmail('dona@lavacar.com.br')
+          .asProvisionedFirstManager()
+          .build(),
+      );
+
+      const result = await controller.resendFirstManager(
+        { tenantId: TENANT, email: 'dona@lavacar.com.br' },
+        'corr-resend-controller',
+      );
+
+      expect(result).toEqual({ sent: true, ready: true });
+    });
+
+    it('answers { sent: false, ready: false } for an absent row instead of a 404', async () => {
+      const result = await controller.resendFirstManager(
+        { tenantId: TENANT, email: 'nobody@lavacar.com.br' },
+        'corr-resend-controller',
+      );
+
+      expect(result).toEqual({ sent: false, ready: false });
+    });
+
+    it('maps an invalid email to a 400 through mapStaffError', async () => {
+      const err = await controller
+        .resendFirstManager({ tenantId: TENANT, email: 'not-an-email' }, 'corr-resend-controller')
+        .catch((e: unknown) => e);
+
+      expect(err).toBeInstanceOf(HttpException);
+      expect((err as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    });
+
+    it('is a POST that answers 200, not 201: it creates nothing', () => {
+      const handler = InternalStaffController.prototype.resendFirstManager;
+
+      expect(Reflect.getMetadata('path', handler)).toBe('resend-first-manager-invitation');
+      expect(Reflect.getMetadata('method', handler)).toBe(RequestMethod.POST);
+      expect(Reflect.getMetadata('__httpCode__', handler)).toBe(HttpStatus.OK);
     });
   });
 });

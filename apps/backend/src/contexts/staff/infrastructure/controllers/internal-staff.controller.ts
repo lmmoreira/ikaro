@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   CanonicalParseUUIDPipe,
   NoFeatureGate,
@@ -12,6 +22,10 @@ import {
   LinkGoogleAccountSchema,
 } from '../../application/dtos/link-google-account.dto';
 import {
+  ResendFirstManagerInvitationDto,
+  ResendFirstManagerInvitationSchema,
+} from '../../application/dtos/resend-first-manager-invitation.dto';
+import {
   LinkGoogleAccountUseCase,
   LinkGoogleAccountUseCaseResult,
 } from '../../application/use-cases/link-google-account.use-case';
@@ -23,6 +37,10 @@ import {
   GetStaffByOAuthIdUseCase,
   GetStaffByOAuthIdUseCaseResult,
 } from '../../application/use-cases/get-staff-by-oauth-id.use-case';
+import {
+  ResendFirstManagerInvitationUseCase,
+  ResendFirstManagerInvitationUseCaseResult,
+} from '../../application/use-cases/resend-first-manager-invitation.use-case';
 import { mapStaffError } from '../http/staff-error.mapper';
 
 // Auth-flow endpoints only — called by BFF during OAuth callback.
@@ -35,6 +53,7 @@ export class InternalStaffController {
     private readonly getStaffByOAuthId: GetStaffByOAuthIdUseCase,
     private readonly getStaffByEmail: GetStaffByEmailUseCase,
     private readonly linkGoogleAccount: LinkGoogleAccountUseCase,
+    private readonly resendFirstManagerInvitation: ResendFirstManagerInvitationUseCase,
   ) {}
 
   @Get('by-oauth')
@@ -76,5 +95,19 @@ export class InternalStaffController {
     @Body(new ZodValidationPipe(LinkGoogleAccountSchema)) dto: LinkGoogleAccountDto,
   ): Promise<LinkGoogleAccountUseCaseResult> {
     return this.linkGoogleAccount.execute(staffId, dto).catch(mapStaffError);
+  }
+
+  // UC-127 A10: the BFF calls it with the tenant and email of the signed resend credential, never
+  // with client values. Answers 200 even when nothing was raised (`sent: false`); the answer says why.
+  @Post('resend-first-manager-invitation')
+  @HttpCode(HttpStatus.OK)
+  resendFirstManager(
+    @Body(new ZodValidationPipe(ResendFirstManagerInvitationSchema))
+    dto: ResendFirstManagerInvitationDto,
+    @Headers('x-correlation-id') correlationId: string,
+  ): Promise<ResendFirstManagerInvitationUseCaseResult> {
+    return this.resendFirstManagerInvitation
+      .execute({ tenantId: dto.tenantId, email: dto.email, correlationId })
+      .catch(mapStaffError);
   }
 }

@@ -357,4 +357,52 @@ describe('InternalStaffController (integration) — auth-flow endpoints', () => 
       expect(body.status).toBe(404);
     });
   });
+
+  describe('POST /internal/staff/resend-first-manager-invitation (UC-127 A10)', () => {
+    const TENANT = '10000000-0000-4000-8000-000000000081';
+    const resend = (body: object) =>
+      request(app.getHttpServer())
+        .post('/internal/staff/resend-first-manager-invitation')
+        .set('X-Internal-Key', INTERNAL_KEY)
+        .send(body);
+
+    it('returns 401 without the internal key', async () => {
+      await request(app.getHttpServer())
+        .post('/internal/staff/resend-first-manager-invitation')
+        .send({ tenantId: TENANT, email: 'dona@lavacar.com.br' })
+        .expect(401);
+    });
+
+    it('returns 200 { sent: true, ready: true } for a pending first manager', async () => {
+      const entity = new StaffEntityBuilder()
+        .withTenantId(TENANT)
+        .withEmail('dona-resend@lavacar.com.br')
+        .withRole('MANAGER')
+        .withIsActive(true)
+        .build();
+      await ds.getRepository(StaffEntity).save(entity);
+
+      const { body } = await resend({
+        tenantId: TENANT,
+        email: 'dona-resend@lavacar.com.br',
+      }).expect(200);
+
+      expect(body).toEqual({ sent: true, ready: true });
+    });
+
+    it('returns 200 { sent: false, ready: false } for an absent row, not a 404', async () => {
+      const { body } = await resend({
+        tenantId: TENANT,
+        email: 'nobody-resend@lavacar.com.br',
+      }).expect(200);
+
+      expect(body).toEqual({ sent: false, ready: false });
+    });
+
+    it('returns 400 for a tenantId that is not a UUID or an email that is malformed', async () => {
+      await resend({ tenantId: 'not-a-uuid', email: 'dona@lavacar.com.br' }).expect(400);
+      await resend({ tenantId: TENANT, email: 'not-an-email' }).expect(400);
+      await resend({ tenantId: TENANT }).expect(400);
+    });
+  });
 });

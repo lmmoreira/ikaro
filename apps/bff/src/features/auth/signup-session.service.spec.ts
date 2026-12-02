@@ -174,5 +174,19 @@ describe('SignupSessionService', () => {
         { tenantId: 't-1', email: SESSION.email },
       );
     });
+
+    it('is cleared by name with the options it was set with minus maxAge, and the session cookie is left alone', () => {
+      const res = resMock();
+
+      service.clearResendCredential(res as unknown as Response);
+
+      expect(res.clearCookie).toHaveBeenCalledTimes(1);
+      expect(res.clearCookie).toHaveBeenCalledWith(SIGNUP_RESEND_COOKIE_NAME, {
+        ...SIGNUP_COOKIE_OPTIONS,
+        maxAge: undefined,
+      });
+      expect(res.clearCookie.mock.calls[0][0]).not.toBe(SIGNUP_SESSION_COOKIE_NAME);
+      expect(res.cookie).not.toHaveBeenCalled();
+    });
   });
 });

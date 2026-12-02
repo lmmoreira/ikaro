@@ -34,6 +34,15 @@ export class InMemoryStaffRepository implements IStaffRepository {
     return null;
   }
 
+  // State-based replacement for a call-count assertion: a use case that must read under the row
+  // lock is checked by this counter (the real lock is proved by the repository integration spec).
+  lockedReadCount = 0;
+
+  async findByTenantAndEmailForUpdate(tenantId: string, email: string): Promise<Staff | null> {
+    this.lockedReadCount++;
+    return this.findByTenantAndEmail(tenantId, email);
+  }
+
   async findAllByEmail(email: string): Promise<Staff[]> {
     return Array.from(this.store.values()).filter((s) => s.email.address === email);
   }

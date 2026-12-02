@@ -93,6 +93,11 @@ export class SignupSessionService {
     res.cookie(SIGNUP_RESEND_COOKIE_NAME, token, SIGNUP_COOKIE_OPTIONS);
   }
 
+  /** Drops the credential once the first manager has signed in: there is nothing left to resend. */
+  clearResendCredential(res: Response): void {
+    res.clearCookie(SIGNUP_RESEND_COOKIE_NAME, { ...SIGNUP_COOKIE_OPTIONS, maxAge: undefined });
+  }
+
   readResendCredential(req: Request): SignupResendCredential | null {
     const claims = this.verify(readCookie(req, SIGNUP_RESEND_COOKIE_NAME), RESEND_AUDIENCE);
     const parsed = ResendClaimsSchema.safeParse(claims);

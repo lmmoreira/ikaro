@@ -1,5 +1,5 @@
 # BFF — Public signup (no JWT)
-# UC-127, UC-128: the slug check, the session read and the signup POST behind /ikaro-trial.
+# UC-127, UC-128: the slug check, the session read, the signup POST and the resend behind /ikaro-trial.
 #
 # Prerequisites:
 #   1. pnpm infra:up
@@ -91,3 +91,23 @@ Content-Type: application/json
   "acceptedTermsVersion": "2026-11",
   "turnstileToken": "XXXX.DUMMY.TOKEN.XXXX"
 }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# RESEND THE FIRST-MANAGER INVITATION (UC-127 A10)
+# Authenticated by the signup_resend cookie the signup POST above set (the REST Client keeps it);
+# no body. Without a valid one: a single generic 401. 10 per minute per IP in staging and
+# production only.
+#   { "sent": true,  "ready": true }   the invitation was re-raised
+#   { "sent": false, "ready": false }  the first-manager row does not exist yet (keep waiting)
+#   { "sent": false, "ready": true }   the manager already signed in; the cookie is cleared
+# `sent` does not prove an email left the system (no template yet: Notification skips it).
+# ─────────────────────────────────────────────────────────────────────────────
+
+### Send the invitation again
+POST {{bffUrl}}/v1/public/signup/resend
+X-Web-Internal-Key: {{webInternalKey}}
+
+### An invalid credential → 401 AUTH_UNAUTHORIZED, the same answer as no cookie at all
+POST {{bffUrl}}/v1/public/signup/resend
+X-Web-Internal-Key: {{webInternalKey}}
+Cookie: signup_resend=not-a-valid-credential

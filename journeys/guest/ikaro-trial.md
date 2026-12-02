@@ -3,7 +3,7 @@
 **Actor(s):** GUEST (any visitor; no account yet)
 **Goal:** A business owner opens Ikaro's own hotsite, reads what the platform offers and what it costs, signs in with Google, creates a tenant in a few fields and is told to check their email — without a human on Ikaro's side
 **UCs covered:** UC-127 (visitor signs up for a trial), UC-128 (public prices and slug check); the call to action that starts the flow is configured by UC-131 (`manager/hotsite.md`); the optional first-run checklist after the first login is UC-129 (`manager/onboarding.md`)
-**Status:** the BFF and backend half is built in M26 (S22 slug check, S23 prices, S24 signup session and tenant routes); still planned: S25 resend, S26 `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (no `TRIAL_SIGNUP_CTA` module type exists in code yet), S33 public pages and Terms/Privacy hosting, S34 hotsite CTA
+**Status:** the BFF and backend half is built in M26 (S22 slug check, S23 prices, S24 signup session and tenant routes, S25 resend); still planned: S26 `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (no `TRIAL_SIGNUP_CTA` module type exists in code yet), S33 public pages and Terms/Privacy hosting, S34 hotsite CTA
 
 > Self-signup is the **default** way to create a tenant; the operator route (UC-024) is the exception path for exempt and partner tenants. The pages are served at `/ikaro-trial` and are **branded as the Ikaro tenant** (they take the platform-owner tenant's hotsite branding), so the prototype uses the shared hotsite look. They do not depend on the owner hotsite being published (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § The `/ikaro-trial` pages). This journey ends at the account-created page; what happens after the invitation email is `staff/login.md`.
 

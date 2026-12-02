@@ -39,6 +39,18 @@ export class TypeOrmStaffRepository implements IStaffRepository {
     return entity ? this.toDomain(entity) : null;
   }
 
+  async findByTenantAndEmailForUpdate(tenantId: string, email: string): Promise<Staff | null> {
+    const manager = getActiveEntityManager();
+    if (!manager) {
+      throw new Error('findByTenantAndEmailForUpdate must be called inside an active transaction');
+    }
+    const entity = await manager.findOne(StaffEntity, {
+      where: { tenantId, email },
+      lock: { mode: 'pessimistic_write' },
+    });
+    return entity ? this.toDomain(entity) : null;
+  }
+
   async findAllByEmail(email: string): Promise<Staff[]> {
     const entities = await this.repo.find({ where: { email } });
     return entities.map((e) => this.toDomain(e));
