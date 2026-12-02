@@ -250,7 +250,7 @@ describe('TypeOrmStaffRepository (integration)', () => {
       const manager = new StaffBuilder()
         .withTenantId(tenantId)
         .withEmail(EMAIL)
-        .asProvisionedFirstManager()
+        .withProvisionedFirstManager()
         .build();
       await repo.save(manager);
       return { tenantId, staffId: manager.id };

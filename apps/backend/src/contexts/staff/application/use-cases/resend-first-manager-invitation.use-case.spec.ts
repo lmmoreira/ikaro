@@ -25,7 +25,11 @@ describe('ResendFirstManagerInvitationUseCase', () => {
   let useCase: ResendFirstManagerInvitationUseCase;
 
   const pendingFirstManager = (tenantId = TENANT_A) =>
-    new StaffBuilder().withTenantId(tenantId).withEmail(EMAIL).asProvisionedFirstManager().build();
+    new StaffBuilder()
+      .withTenantId(tenantId)
+      .withEmail(EMAIL)
+      .withProvisionedFirstManager()
+      .build();
 
   beforeEach(() => {
     eventBus = new InMemoryEventBus();

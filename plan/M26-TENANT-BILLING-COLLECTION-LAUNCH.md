@@ -2229,13 +2229,14 @@ Backend (Staff):
 - `apps/backend/src/contexts/staff/application/dtos/resend-first-manager-invitation.dto.ts` (new — Zod `{ tenantId: uuid, email }`, sibling `link-google-account.dto.ts`)
 - `apps/backend/src/contexts/staff/application/use-cases/resend-first-manager-invitation.use-case.ts` and `.spec.ts` (new — `ResendFirstManagerInvitationUseCaseInput` / `…Result`)
 - `apps/backend/src/contexts/staff/application/ports/staff-repository.port.ts` (modify — `findByTenantAndEmailForUpdate(tenantId, email)`)
-- `apps/backend/src/contexts/staff/infrastructure/repositories/typeorm-staff.repository.ts` and `staff.repository.integration.spec.ts` (modify — the locking read; throws outside a transaction, as R6; the concurrency specs)
+- `apps/backend/src/contexts/staff/infrastructure/repositories/typeorm-staff.repository.ts`, `typeorm-staff.repository.spec.ts` (the unit spec of the locking read) and `staff.repository.integration.spec.ts` (modify — the locking read; throws outside a transaction, as R6; the concurrency specs)
 - `apps/backend/src/test/repositories/staff/in-memory-staff.repository.ts` (modify — twin of the new port method)
 - `apps/backend/src/contexts/staff/staff.module.ts` (modify — provider line)
 - `apps/backend/src/contexts/staff/infrastructure/controllers/internal-staff.controller.ts`, `internal-staff.controller.spec.ts`, `internal-staff.controller.integration.spec.ts` (modify — the route; the constructor gains a fourth use case, so both specs change)
 - `apps/backend/src/contexts/staff/application/use-cases/resend-first-manager-invitation.integration.spec.ts` (new — the Notification-wired end-to-end scenarios; built on `createNotificationIntegrationApp`)
+- `apps/backend/src/shared/guards/cross-cutting-tenant-access.metadata.spec.ts` (modify — pins the route count of the internal controllers: 36 → 37, and `InternalStaffController` minimum 3 → 4; it also proves the new route inherits `NoFeatureGate` and `ANY_AUTHENTICATED`)
 - `apps/backend/src/contexts/staff/infrastructure/http/staff-error.mapper.ts` (verify-only — no new domain error)
-- `apps/backend/src/test/builders/staff/staff.builder.ts` (modify — `withoutName()`; the default name is non-null)
+- `apps/backend/src/test/builders/staff/staff.builder.ts` (modify — `withProvisionedFirstManager()`: builds the first manager through `Staff.inviteFromProvisioning` (name `null`, role MANAGER, invited by the system); the default name is non-null, and `scripts/pre-pr.sh` BE-7 wants a `withX()` setter for every field)
 - `apps/backend/http/staff/internal-staff.http` (modify)
 
 BFF and shared:

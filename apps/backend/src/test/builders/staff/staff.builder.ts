@@ -32,7 +32,7 @@ export class StaffBuilder {
   }
 
   // The shape the first manager has after tenant provisioning: invited by the system, no name yet.
-  asProvisionedFirstManager(): this {
+  withProvisionedFirstManager(): this {
     this.provisionedFirstManager = true;
     return this;
   }

@@ -194,7 +194,7 @@ describe('InternalStaffController', () => {
         new StaffBuilder()
           .withTenantId(TENANT)
           .withEmail('dona@lavacar.com.br')
-          .asProvisionedFirstManager()
+          .withProvisionedFirstManager()
           .build(),
       );
 
