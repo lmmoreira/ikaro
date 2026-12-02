@@ -2285,7 +2285,7 @@ Docs (flip the "planned" text in the implementation PR; the throttle number was 
   - [ ] a linked manager (linked through `POST /internal/staff/:id/link-google`) gets `{ sent: false, ready: true }` and no mail
   - [ ] tenant isolation end to end: pending first managers with the same email in tenants A and B; a resend for A sends one mail naming tenant A and none for B
   - [ ] persisted event (`useRealOutbox: true`): a resend writes exactly one `StaffInvited` outbox row for the right tenant and staff; the absent and linked cases write none
-- Integration — concurrency (`staff.repository.integration.spec.ts`, own tenant, mutation-checked: removing `FOR UPDATE` makes both fail):
+- Integration — concurrency (`staff.repository.integration.spec.ts`, own tenant; ordering 1 is mutation-checked: removing `FOR UPDATE` makes it fail with "no transaction ever blocked on the row lock"; ordering 2 is an outcome test that pins the other interleaving and passes either way, by design):
   - [ ] ordering 1: a transaction holding the row links Google and commits while the resend waits (`wait-for-blocked-row-lock.ts`); the resend answers `{ sent: false, ready: true }` and `google_oauth_id` and `name` keep the linked values
   - [ ] ordering 2: the link use case has read the row, the resend then completes (event raised once), and the link saves afterwards: the final row is linked and no event is lost or duplicated
 - Tenant isolation: [ ] the unit, integration and BFF scenarios above — the resend targets only the tenant named by the caller's credential; a credential for tenant A never re-sends tenant B's invitation
