@@ -9,7 +9,8 @@ interface NoticeProps {
   readonly summary: BillingSummaryReadyResponse;
   readonly view: BillingView;
   readonly f: BillingFormatters;
-  // Read once per mount by the tab, so a notice never changes under the reader.
+  // The tab's `useNow()`: it moves on every minute and when the page becomes visible again, so a
+  // countdown follows a date change on a page left open, and a notice reads the same `now` per render.
   readonly now: Date;
 }
 
