@@ -18,10 +18,11 @@ const NOW = new Date('2026-11-23T15:00:00.000Z');
 function renderNotices(
   overrides: Parameters<typeof makeBillingSummary>[0] = {},
   options?: Parameters<typeof renderWithIntl>[1],
+  now: Date = NOW,
 ) {
   const summary = makeBillingSummary(overrides);
   return renderWithIntl(
-    <BillingSummaryNotices summary={summary} view={buildBillingView(summary)} f={f} now={NOW} />,
+    <BillingSummaryNotices summary={summary} view={buildBillingView(summary)} f={f} now={now} />,
     options,
   );
 }
@@ -75,6 +76,44 @@ describe('BillingSummaryNotices', () => {
       expect(notice.textContent).not.toMatch(/-\d|Falta|Faltam/);
     },
   );
+
+  // `trialEndsAt` is the tenant-local midnight that closes the trial (here 2026-11-24T00:00 in São
+  // Paulo) and the backend counts the trial as ended from that instant, so the web decides on the
+  // instant, not on the calendar date: on the local day of that midnight the trial is over, not
+  // "termina hoje".
+  describe('at the real midnight that closes the trial', () => {
+    const END = '2026-11-24T03:00:00.000Z';
+
+    it('still counts down one millisecond before the end', () => {
+      renderNotices(
+        { status: 'TRIALING', trialEndsAt: END },
+        undefined,
+        new Date('2026-11-24T02:59:59.999Z'),
+      );
+
+      expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent(
+        'Falta 1 dia do seu teste gratuito',
+      );
+    });
+
+    it('says the trial ended exactly at the end instant', () => {
+      renderNotices({ status: 'TRIALING', trialEndsAt: END }, undefined, new Date(END));
+
+      expect(screen.getByTestId('billing-notice-trial')).toHaveTextContent('Seu teste terminou');
+    });
+
+    it('says the trial ended for the whole local day of the end, never "termina hoje"', () => {
+      renderNotices(
+        { status: 'TRIALING', trialEndsAt: END },
+        undefined,
+        new Date('2026-11-24T15:00:00.000Z'),
+      );
+
+      const notice = screen.getByTestId('billing-notice-trial');
+      expect(notice).toHaveTextContent('Seu teste terminou');
+      expect(notice).not.toHaveTextContent('termina hoje');
+    });
+  });
 
   it('uses the singular for one day left', () => {
     renderNotices({ status: 'TRIALING', trialEndsAt: '2026-11-24T20:00:00.000Z' });

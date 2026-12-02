@@ -49,15 +49,18 @@ function ChargeLinkNotices({ summary, view }: Pick<NoticeProps, 'summary' | 'vie
   return null;
 }
 
-// The days left of the trial. A trial past its end (still `TRIALING` for up to 24 hours, or 3 business
-// days while a boleto is pending) says it has ended, never a negative count.
+// The days left of the trial. The trial ends at an instant (`trialEndsAt` is the tenant-local midnight
+// that closes it, and the backend's `hasTrialEnded` flips when that instant is reached), so it is
+// compared as an instant before any calendar-day count: a trial past its end (still `TRIALING` for up
+// to 24 hours, or 3 business days while a boleto is pending) says it has ended for the whole local day
+// of that midnight, never "termina hoje" and never a negative count.
 function TrialCountdown({ summary, f, now }: Pick<NoticeProps, 'summary' | 'f' | 'now'>) {
   const t = useTranslations('dashboard.billing.summary');
   if (summary.trialEndsAt === null) return null;
-  const days = f.daysUntil(summary.trialEndsAt, now);
-  if (days < 0) {
+  if (now.getTime() >= new Date(summary.trialEndsAt).getTime()) {
     return <Notice variant="warning" title={t('trialEnded')} testId="billing-notice-trial" />;
   }
+  const days = f.daysUntil(summary.trialEndsAt, now);
   return (
     <Notice variant="info" title={t('trialCountdown', { days })} testId="billing-notice-trial">
       {t('trialNoCard')}
