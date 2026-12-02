@@ -13,6 +13,12 @@ interface NoticeProps {
   readonly now: Date;
 }
 
+// A payment lifts a suspension for non-payment, a reversal and a cancel; an operator suspension is
+// lifted only by the operator, so the line "your account works again once paid" is not drawn for it.
+function paymentLiftsSuspension(summary: BillingSummaryReadyResponse): boolean {
+  return summary.status === 'SUSPENDED' && summary.suspensionReason !== 'OPERATOR';
+}
+
 // The payment the manager already made and the state of the open charge's link. S28 adds the buttons
 // and the polling: this draws the layout (prototypes 01i and 01j).
 function ChargeLinkNotices({ summary, view }: Pick<NoticeProps, 'summary' | 'view'>) {
@@ -21,7 +27,7 @@ function ChargeLinkNotices({ summary, view }: Pick<NoticeProps, 'summary' | 'vie
     return (
       <Notice variant="info" title={t('pendingTitle')} testId="billing-notice-pending">
         <p>{t('pendingBody')}</p>
-        {summary.status === 'SUSPENDED' && <p>{t('pendingSuspended')}</p>}
+        {paymentLiftsSuspension(summary) && <p>{t('pendingSuspended')}</p>}
         <p>{t('pendingBoleto')}</p>
       </Notice>
     );

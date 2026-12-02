@@ -223,6 +223,20 @@ describe('BillingSummaryNotices', () => {
     expect(screen.queryByTestId('billing-notice-price-change')).not.toBeInTheDocument();
   });
 
+  it('does not promise reactivation on payment for an operator suspension', () => {
+    renderNotices({
+      status: 'SUSPENDED',
+      suspensionReason: 'OPERATOR',
+      canCancel: false,
+      openCharge: makeOpenCharge({ kind: 'RECOVERY' }),
+      paymentConfirmationPending: true,
+    });
+
+    const notice = screen.getByTestId('billing-notice-pending');
+    expect(notice).toHaveTextContent('Aguardando a confirmação do pagamento');
+    expect(notice).not.toHaveTextContent('volta a funcionar');
+  });
+
   it('never says the money arrived: the pending notice only says it is waiting', () => {
     renderNotices({ openCharge: makeOpenCharge(), paymentConfirmationPending: true });
 

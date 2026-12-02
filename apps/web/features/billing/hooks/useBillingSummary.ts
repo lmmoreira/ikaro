@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BillingSummaryResponse } from '@ikaro/types';
 import { getBillingSummary } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
@@ -19,6 +20,19 @@ const SUMMARY_STALE_MS = 30_000;
 // the page shows its retry).
 export function useBillingSummary(initialData?: BillingSummaryResponse) {
   const { tenantId } = useTenant();
+  const queryClient = useQueryClient();
+
+  // `initialData` only seeds a query that does not exist yet. The query client outlives a client
+  // navigation, so a revisit inside the stale window finds the earlier answer and would keep showing
+  // it although the server has just read a newer one (a payment, a suspension). A server answer that
+  // arrives with a render replaces the cached one; a client update made later (polling, a mutation)
+  // is not undone, because the effect runs only when the server hands over a new answer.
+  useEffect(() => {
+    if (initialData !== undefined) {
+      queryClient.setQueryData(billingSummaryKey(tenantId), initialData);
+    }
+  }, [initialData, queryClient, tenantId]);
+
   return useQuery({
     queryKey: billingSummaryKey(tenantId),
     queryFn: getBillingSummary,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBillingSummary } from '../test/billing-test-data';
@@ -52,6 +52,48 @@ describe('useBillingSummary', () => {
     expect(result.current.data).toEqual(summary);
     expect(client.getQueryState(['billing', 'summary', 't-1'])?.status).toBe('success');
     expect(getBillingSummary).not.toHaveBeenCalled();
+  });
+
+  // The query client outlives a client navigation: a revisit inside the stale window finds the earlier
+  // answer, and the fresher server read of the page must replace it (`initialData` alone is ignored).
+  it('replaces a cached answer with the fresher server read of the page', async () => {
+    const earlier = makeBillingSummary({ status: 'PAST_DUE' });
+    const fresher = makeBillingSummary({ status: 'ACTIVE' });
+    const { client, wrapper } = setup();
+    client.setQueryData(['billing', 'summary', 't-1'], earlier);
+
+    const { result } = renderHook(() => useBillingSummary(fresher), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toEqual(fresher));
+    expect(getBillingSummary).not.toHaveBeenCalled();
+  });
+
+  it('does not undo a client update when the server hands over the same answer again', async () => {
+    const server = makeBillingSummary({ status: 'PAST_DUE' });
+    const polled = makeBillingSummary({ status: 'ACTIVE' });
+    const { client, wrapper } = setup();
+    const { result, rerender } = renderHook(() => useBillingSummary(server), { wrapper });
+
+    act(() => client.setQueryData(['billing', 'summary', 't-1'], polled));
+    rerender();
+
+    expect(result.current.data).toEqual(polled);
+  });
+
+  it('takes a new server answer over a client update made before it', async () => {
+    const first = makeBillingSummary({ status: 'PAST_DUE' });
+    const polled = makeBillingSummary({ status: 'TRIALING' });
+    const next = makeBillingSummary({ status: 'ACTIVE' });
+    const { client, wrapper } = setup();
+    const { result, rerender } = renderHook(
+      ({ server }: { server: ReturnType<typeof makeBillingSummary> }) => useBillingSummary(server),
+      { wrapper, initialProps: { server: first } },
+    );
+    act(() => client.setQueryData(['billing', 'summary', 't-1'], polled));
+
+    rerender({ server: next });
+
+    await waitFor(() => expect(result.current.data).toEqual(next));
   });
 
   // The tenant is in the key, so a tenant switch never renders the previous tenant's summary.
