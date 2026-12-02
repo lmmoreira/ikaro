@@ -2,7 +2,7 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
-import { makeBillingQueryClient } from '../test/billing-query-client';
+import { makeTestQueryClient } from '@/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBillingSummary } from '../test/billing-test-data';
 import { billingSummaryKey, useBillingSummary } from './useBillingSummary';
@@ -14,7 +14,7 @@ const useTenant = vi.hoisted(() => vi.fn());
 vi.mock('@/providers/tenant-provider', () => ({ useTenant }));
 
 function setup(): { client: QueryClient; wrapper: React.FC<{ children: React.ReactNode }> } {
-  const client = makeBillingQueryClient();
+  const client = makeTestQueryClient();
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
   return { client, wrapper };
