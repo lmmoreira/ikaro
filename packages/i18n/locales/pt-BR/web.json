@@ -3303,7 +3303,9 @@
         },
         "loadErrorTitle": "Não foi possível carregar as cobranças",
         "loadErrorBody": "Tente novamente em instantes.",
-        "readOnlyHint": "Esta aba é só leitura."
+        "readOnlyHint": "Esta aba é só leitura.",
+        "refreshErrorTitle": "Não foi possível atualizar as cobranças",
+        "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. Tente novamente em instantes."
       },
       "cancel": {
         "pageTitle": "Cancelar assinatura"

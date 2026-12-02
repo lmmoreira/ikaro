@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { makeBillingQueryClient } from '../test/billing-query-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BillingChargeHistoryItemDto, BillingChargesResponse } from '@ikaro/types';
 import { renderWithIntl } from '@/test-utils';
@@ -15,10 +16,11 @@ vi.mock('@/providers/tenant-provider', () => ({
   useTenant: () => ({ tenantId: 't-1', tenantSlug: 'lavacar', role: 'MANAGER' }),
 }));
 
+// A spec that needs an earlier answer in the cache puts its client here before it renders.
+let seededClient: QueryClient | null = null;
+
 function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
-  const [client] = React.useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  );
+  const [client] = React.useState(() => seededClient ?? makeBillingQueryClient());
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -37,11 +39,59 @@ function renderTab(summary = makeBillingSummary(), { enabled = true, locale = 'p
   );
 }
 
+const FIRST_PAGE_KEY = ['billing', 'charges', 't-1', { limit: 5, offset: 0 }];
+
+function seedFirstPage(response: BillingChargesResponse) {
+  seededClient = makeBillingQueryClient();
+  seededClient.setQueryData(FIRST_PAGE_KEY, response);
+}
+
 beforeEach(() => {
+  seededClient = null;
   vi.clearAllMocks();
 });
 
 describe('BillingChargesTab', () => {
+  // UC-113 A3: the page's own reads are never cached. The client has the production 30 s default, and a
+  // history read a moment ago is still read again when the tab mounts.
+  it('reads the history again on a visit even when it was read a moment ago', async () => {
+    seedFirstPage(page([makeBillingCharge({ id: 'c-old' })]));
+    getBillingCharges.mockResolvedValue(page([makeBillingCharge({ id: 'c-new' })]));
+    renderTab();
+
+    await waitFor(() => expect(getBillingCharges).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getAllByTestId('billing-charge-row')).toHaveLength(1));
+  });
+
+  // A failed refresh of a cached history keeps the rows and says so; a good retry replaces both.
+  it('keeps the cached rows and says the refresh failed, with a retry that recovers', async () => {
+    seedFirstPage(page([makeBillingCharge({ id: 'c-old' })]));
+    getBillingCharges.mockRejectedValueOnce(new Error('down'));
+    renderTab();
+
+    const message = await screen.findByTestId('billing-charges-refresh-error');
+    expect(message).toHaveTextContent('Não foi possível atualizar as cobranças');
+    expect(screen.getAllByTestId('billing-charge-row')).toHaveLength(1);
+    expect(screen.queryByTestId('billing-charges-error')).not.toBeInTheDocument();
+
+    getBillingCharges.mockResolvedValue(
+      page([makeBillingCharge({ id: 'c-1' }), makeBillingCharge({ id: 'c-2' })]),
+    );
+    await userEvent.click(within(message).getByRole('button', { name: 'Tentar novamente' }));
+
+    await waitFor(() => expect(screen.getAllByTestId('billing-charge-row')).toHaveLength(2));
+    expect(screen.queryByTestId('billing-charges-refresh-error')).not.toBeInTheDocument();
+  });
+
+  it('shows no refresh error while the reads are good', async () => {
+    getBillingCharges.mockResolvedValue(page([makeBillingCharge()]));
+    renderTab();
+
+    await screen.findAllByTestId('billing-charge-row');
+
+    expect(screen.queryByTestId('billing-charges-refresh-error')).not.toBeInTheDocument();
+  });
+
   it('shows a skeleton before the tab is opened and does not fetch', () => {
     renderTab(makeBillingSummary(), { enabled: false });
 

@@ -10,14 +10,16 @@ export function billingSummaryKey(tenantId: string): readonly ['billing', 'summa
 }
 
 // The client query is the only source of the summary: the page does not read it on the server, so
-// there is no second answer to reconcile with the cache. A revisit shows the earlier answer while the
-// default `staleTime` of 0 reads it again on mount (and on window focus), and a failed read keeps the
-// earlier answer and sets `isError`, which the page reports. Billing state changes outside the page (a
-// payment, a suspension), so it is never treated as fresh for a window.
+// there is no second answer to reconcile with the cache. Billing state changes outside the page (a
+// payment, a suspension) and UC-113 A3 says the page's own reads are never cached, so the answer is
+// never fresh: `staleTime: 0` overrides the app-wide 30 s default and a revisit reads it again on
+// mount and on window focus. The earlier answer stays on screen meanwhile, and a failed read keeps it
+// and sets `isError`, which the page reports.
 export function useBillingSummary() {
   const { tenantId } = useTenant();
   return useQuery({
     queryKey: billingSummaryKey(tenantId),
     queryFn: getBillingSummary,
+    staleTime: 0,
   });
 }

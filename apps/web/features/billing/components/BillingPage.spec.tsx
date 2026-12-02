@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { makeBillingQueryClient } from '../test/billing-query-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
 import { makeBillingSummary } from '../test/billing-test-data';
@@ -34,9 +35,7 @@ vi.mock('next/navigation', () => ({
 let seededClient: QueryClient | null = null;
 
 function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
-  const [client] = React.useState(
-    () => seededClient ?? new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  );
+  const [client] = React.useState(() => seededClient ?? makeBillingQueryClient());
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -48,7 +47,7 @@ function renderPage(talkToUsHref: string | null = null, locale = 'pt-BR') {
 }
 
 function seed(answer: unknown) {
-  seededClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  seededClient = makeBillingQueryClient();
   seededClient.setQueryData(['billing', 'summary', 't-1'], answer);
 }
 

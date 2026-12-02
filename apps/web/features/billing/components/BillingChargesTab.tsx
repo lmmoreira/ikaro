@@ -201,6 +201,23 @@ function EmptyCharges({
   );
 }
 
+// A failed refresh keeps the rows on screen, which may be out of date: say so, with a retry, the way
+// the Resumo does, so a new charge or a receipt is not hidden by a silent network failure.
+function ChargesRefreshError({ onRetry }: Readonly<{ onRetry: () => void }>): React.JSX.Element {
+  const t = useTranslations('dashboard.billing.charges');
+  const tPage = useTranslations('dashboard.billing.page');
+  return (
+    <FeedbackMessage
+      title={t('refreshErrorTitle')}
+      onRetry={onRetry}
+      retryLabel={tPage('retry')}
+      testId="billing-charges-refresh-error"
+    >
+      {t('refreshErrorBody')}
+    </FeedbackMessage>
+  );
+}
+
 // The history (UC-117): every charge, newest first, five to a page. Read-only: a payment is made
 // from the Resumo, and refunds and disputes are handled at the payment provider.
 export function BillingChargesTab({
@@ -258,6 +275,9 @@ export function BillingChargesTab({
     <div data-testid="billing-tab-cobrancas">
       <SectionCard title={t('title')} size="compact">
         <p className="text-sm text-gray-600">{t('subtitle')}</p>
+        {query.isError && data !== undefined && (
+          <ChargesRefreshError onRetry={() => void query.refetch()} />
+        )}
         {body}
       </SectionCard>
     </div>

@@ -3303,7 +3303,9 @@
         },
         "loadErrorTitle": "We could not load the charges",
         "loadErrorBody": "Try again in a moment.",
-        "readOnlyHint": "This tab is read-only."
+        "readOnlyHint": "This tab is read-only.",
+        "refreshErrorTitle": "We could not refresh the charges",
+        "refreshErrorBody": "We are showing the last reading, which may be out of date. Try again in a moment."
       },
       "cancel": {
         "pageTitle": "Cancel subscription"
