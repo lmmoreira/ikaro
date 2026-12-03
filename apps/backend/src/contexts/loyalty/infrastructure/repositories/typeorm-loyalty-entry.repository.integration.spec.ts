@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { type ExplainedPlan, explainPlan } from '../../../../test/utils/explain-plan';
 import {
   BalanceExpiryLogEntityBuilder,
   LoyaltyEntryBuilder,
@@ -276,22 +277,13 @@ describe('TypeOrmLoyaltyEntryRepository (integration)', () => {
 
   // The cross-tenant reads filter on expires_at alone, so they can only seek the standalone index
   // (every other index leads with tenant_id). enable_seqscan = off makes the planner take any usable
-  // index, which turns "an index exists for this predicate" into an assertion on the plan.
+  // index, which turns "an index exists for this predicate" into an assertion on the plan. On the
+  // statistics of a near-empty table (an autovacuum ANALYZE, TD73) a full primary-key scan with a
+  // filter costs the same, so plain index scans are off too: only a bitmap scan needs an index
+  // condition, and `expires_at` is the one index that has one.
   describe('IDX_loyalty_entries_expires_at', () => {
-    async function explain(sql: string, params: unknown[]): Promise<string> {
-      const queryRunner = dataSource.createQueryRunner();
-      try {
-        await queryRunner.query('SET enable_seqscan = off');
-        const rows = (await queryRunner.query(`EXPLAIN ${sql}`, params)) as Record<
-          string,
-          string
-        >[];
-        return rows.map((row) => row['QUERY PLAN']).join('\n');
-      } finally {
-        await queryRunner.query('RESET enable_seqscan');
-        await queryRunner.release();
-      }
-    }
+    const explain = (sql: string, params: unknown[]): Promise<ExplainedPlan> =>
+      explainPlan(dataSource, sql, params, { planner: { indexscan: 'off' } });
 
     it('serves the sweep read (expires_at <= :to with NOT EXISTS) without a sequential scan', async () => {
       const plan = await explain(
@@ -301,7 +293,7 @@ describe('TypeOrmLoyaltyEntryRepository (integration)', () => {
         [new Date('2031-06-01T02:00:00.000Z'), new Date('2031-05-30T02:00:00.000Z')],
       );
 
-      expect(plan).toContain('IDX_loyalty_entries_expires_at');
+      expect(plan).toUseIndex('IDX_loyalty_entries_expires_at');
     });
 
     it('serves the warning window read (expires_at between two instants)', async () => {
@@ -310,7 +302,7 @@ describe('TypeOrmLoyaltyEntryRepository (integration)', () => {
         [new Date('2032-01-01T00:00:00.000Z'), new Date('2032-01-08T00:00:00.000Z')],
       );
 
-      expect(plan).toContain('IDX_loyalty_entries_expires_at');
+      expect(plan).toUseIndex('IDX_loyalty_entries_expires_at');
     });
   });
 });

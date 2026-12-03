@@ -3,6 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { ProviderEventBuilder } from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { ProviderEventEntity } from '../entities/provider-event.entity';
 import {
   DELETE_OLDER_THAN_BATCH_SQL,
@@ -192,16 +193,9 @@ describe('TypeOrmProviderEventRepository (integration)', () => {
     });
 
     it('reads the batch through the received_at index', async () => {
-      const plan = await dataSource.transaction(async (manager) => {
-        await manager.query('SET LOCAL enable_seqscan = off');
-        const rows = (await manager.query(`EXPLAIN ${DELETE_OLDER_THAN_BATCH_SQL}`, [
-          cutoff,
-          1000,
-        ])) as Array<{ 'QUERY PLAN': string }>;
-        return rows.map((row) => row['QUERY PLAN']).join('\n');
-      });
+      const plan = await explainPlan(dataSource, DELETE_OLDER_THAN_BATCH_SQL, [cutoff, 1000]);
 
-      expect(plan).toContain('IDX_billing_provider_events_received_at');
+      expect(plan).toUseIndex('IDX_billing_provider_events_received_at');
     });
   });
 });

@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { FutureCommitmentExceptionBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { FutureCommitmentExceptionEntity } from '../entities/future-commitment-exception.entity';
@@ -268,25 +269,22 @@ describe('TypeOrmFutureCommitmentExceptionRepository (integration)', () => {
     // index EXISTS for the exact predicate the repository issues.
     it('is answered from an index, not a sequential scan', async () => {
       await save(new FutureCommitmentExceptionBuilder().withTenantId(TENANT_A).build());
-      const runner = dataSource.createQueryRunner();
-      await runner.connect();
-      try {
-        await runner.startTransaction();
-        await runner.query('SET LOCAL enable_seqscan = off');
-        const plan = (await runner.query(
-          `EXPLAIN SELECT affected_id FROM booking.future_commitment_exceptions
-            WHERE tenant_id = $1 AND status = 'OPEN' AND affected_type = 'BOOKING'
-              AND affected_id = ANY($2::uuid[])`,
-          [TENANT_A, [uuidv7(), uuidv7()]],
-        )) as { 'QUERY PLAN': string }[];
-        await runner.rollbackTransaction();
+      const plan = await explainPlan(
+        dataSource,
+        `SELECT affected_id FROM booking.future_commitment_exceptions
+          WHERE tenant_id = $1 AND status = 'OPEN' AND affected_type = 'BOOKING'
+            AND affected_id = ANY($2::uuid[])`,
+        [TENANT_A, [uuidv7(), uuidv7()]],
+      );
 
-        const text = plan.map((row) => row['QUERY PLAN']).join('\n');
-        expect(text).not.toContain('Seq Scan');
-        expect(text).toMatch(/IDX_booking_fce_tenant_affected|UQ_booking_fce_open_impact/);
-      } finally {
-        await runner.release();
-      }
+      expect(plan).toHaveNoSeqScan();
+      expect(plan).toHavePlanNode(
+        'IDX_booking_fce_tenant_affected or UQ_booking_fce_open_impact',
+        (node) =>
+          ['IDX_booking_fce_tenant_affected', 'UQ_booking_fce_open_impact'].includes(
+            node['Index Name'] ?? '',
+          ),
+      );
     });
   });
 
@@ -311,23 +309,17 @@ describe('TypeOrmFutureCommitmentExceptionRepository (integration)', () => {
     // test table would otherwise (rightly) be scanned: the point is that a usable index EXISTS.
     it('is answered from the partial index over the OPEN rows', async () => {
       await save(new FutureCommitmentExceptionBuilder().withTenantId(TENANT_A).build());
-      const runner = dataSource.createQueryRunner();
-      await runner.connect();
-      try {
-        await runner.startTransaction();
-        await runner.query('SET LOCAL enable_seqscan = off');
-        const plan = (await runner.query(
-          'EXPLAIN SELECT COUNT(1) FROM booking.future_commitment_exceptions WHERE tenant_id = $1 AND status = $2',
-          [TENANT_A, 'OPEN'],
-        )) as { 'QUERY PLAN': string }[];
-        await runner.rollbackTransaction();
+      const plan = await explainPlan(
+        dataSource,
+        'SELECT COUNT(1) FROM booking.future_commitment_exceptions WHERE tenant_id = $1 AND status = $2',
+        [TENANT_A, 'OPEN'],
+      );
 
-        const text = plan.map((row) => row['QUERY PLAN']).join('\n');
-        expect(text).toContain('Index Only Scan');
-        expect(text).toContain('UQ_booking_fce_open_impact');
-      } finally {
-        await runner.release();
-      }
+      expect(plan).toHavePlanNode(
+        'an Index Only Scan',
+        (node) => node['Node Type'] === 'Index Only Scan',
+      );
+      expect(plan).toUseIndex('UQ_booking_fce_open_impact');
     });
   });
 

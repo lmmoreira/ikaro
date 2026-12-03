@@ -10,6 +10,7 @@ import {
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { GetBookingFeatureRemovalImpactUseCase } from '../../application/use-cases/get-booking-feature-removal-impact.use-case';
 import { TenantSettings } from '../../../platform/domain/value-objects/tenant-settings.vo';
 import { BookingStatus } from '../../domain/booking.aggregate';
@@ -278,29 +279,18 @@ describe('TypeOrmFeatureRemovalBlockersRepository (integration)', () => {
     });
 
     it('starts from a tenant_id index condition (EXPLAIN with sequential scans disabled)', async () => {
-      const runner = dataSource.createQueryRunner();
-      await runner.connect();
-      try {
-        await runner.query('BEGIN');
-        await runner.query('SET LOCAL enable_seqscan = off');
-        const rows: Array<{ 'QUERY PLAN': unknown }> = await runner.query(
-          `EXPLAIN (FORMAT JSON) ${FEATURE_REMOVAL_BOOKING_BLOCKERS_SQL}`,
-          [
-            tenantA,
-            ['PENDING', 'INFO_REQUESTED', 'APPROVED'],
-            BOUNDARY,
-            ['PENDING_APPROVAL', 'ACTIVE'],
-            EFFECTIVE_DATE,
-            10,
-          ],
-        );
-        await runner.query('ROLLBACK');
+      const plan = await explainPlan(dataSource, FEATURE_REMOVAL_BOOKING_BLOCKERS_SQL, [
+        tenantA,
+        ['PENDING', 'INFO_REQUESTED', 'APPROVED'],
+        BOUNDARY,
+        ['PENDING_APPROVAL', 'ACTIVE'],
+        EFFECTIVE_DATE,
+        10,
+      ]);
 
-        const plan = JSON.stringify(rows[0]['QUERY PLAN']);
-        expect(plan).toMatch(/"Index Cond":"\([^"]*tenant_id[^"]*\)/);
-      } finally {
-        await runner.release();
-      }
+      expect(plan).toHavePlanNode('an Index Cond that names tenant_id', (node) =>
+        /^\([^"]*tenant_id/.test(node['Index Cond'] ?? ''),
+      );
     });
   });
 
@@ -343,23 +333,16 @@ describe('TypeOrmFeatureRemovalBlockersRepository (integration)', () => {
     });
 
     it('starts from a tenant_id index condition (EXPLAIN with sequential scans disabled)', async () => {
-      const runner = dataSource.createQueryRunner();
-      await runner.connect();
-      try {
-        await runner.query('BEGIN');
-        await runner.query('SET LOCAL enable_seqscan = off');
-        const rows: Array<{ 'QUERY PLAN': unknown }> = await runner.query(
-          `EXPLAIN (FORMAT JSON) ${FEATURE_REMOVAL_SCHEDULE_BLOCKERS_SQL}`,
-          [tenantA, ['PENDING_APPROVAL', 'ACTIVE'], EFFECTIVE_DATE, 10],
-        );
-        await runner.query('ROLLBACK');
+      const plan = await explainPlan(dataSource, FEATURE_REMOVAL_SCHEDULE_BLOCKERS_SQL, [
+        tenantA,
+        ['PENDING_APPROVAL', 'ACTIVE'],
+        EFFECTIVE_DATE,
+        10,
+      ]);
 
-        expect(JSON.stringify(rows[0]['QUERY PLAN'])).toMatch(
-          /"Index Cond":"\([^"]*tenant_id[^"]*\)/,
-        );
-      } finally {
-        await runner.release();
-      }
+      expect(plan).toHavePlanNode('an Index Cond that names tenant_id', (node) =>
+        /^\([^"]*tenant_id/.test(node['Index Cond'] ?? ''),
+      );
     });
 
     it("never counts another tenant's schedules (tenant isolation)", async () => {

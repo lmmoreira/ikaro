@@ -5,23 +5,13 @@ import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/build
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { type ExplainedPlan, explainPlan } from '../../../../test/utils/explain-plan';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import type { Charge } from '../../domain/charge.aggregate';
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { buildOverdueCandidatesQuery } from './typeorm-charge.job-queries';
 import { TypeOrmChargeRepository } from './typeorm-charge.repository';
-
-interface PlanNode {
-  'Node Type': string;
-  'Index Name'?: string;
-  Plans?: PlanNode[];
-}
-
-const collectNodes = (node: PlanNode): PlanNode[] => [
-  node,
-  ...(node.Plans ?? []).flatMap(collectNodes),
-];
 
 describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () => {
   let dataSource: DataSource;
@@ -50,28 +40,12 @@ describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () 
 
   // See typeorm-charge.repository.queries.integration.spec.ts: the plan is made in a rolled-back
   // transaction with sequential scans off, and a competing partial index is taken away by name.
-  const indexesUsed = async (
+  const explain = (
     query: SelectQueryBuilder<ChargeEntity>,
     withoutIndexes: readonly string[] = [],
-  ): Promise<string[]> => {
+  ): Promise<ExplainedPlan> => {
     const [sql, parameters] = query.getQueryAndParameters();
-    const runner = dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-    try {
-      await runner.query('SET LOCAL enable_seqscan = off');
-      for (const index of withoutIndexes) await runner.query(`DROP INDEX "billing"."${index}"`);
-      const [{ 'QUERY PLAN': plan }] = await runner.query(
-        `EXPLAIN (FORMAT JSON) ${sql}`,
-        parameters,
-      );
-      return collectNodes(plan[0].Plan as PlanNode)
-        .map((node) => node['Index Name'])
-        .filter((name): name is string => name !== undefined);
-    } finally {
-      await runner.rollbackTransaction();
-      await runner.release();
-    }
+    return explainPlan(dataSource, sql, parameters, { withoutIndexes });
   };
 
   beforeAll(async () => {
@@ -178,13 +152,13 @@ describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () 
       const t = await newTenant();
       await seed(t, (b) => b.withDueDate('2026-03-01').withProviderReady('ASAAS', 'pay_x'));
 
-      const used = await indexesUsed(
+      const plan = await explain(
         buildOverdueCandidatesQuery(dataSource.getRepository(ChargeEntity), '2026-03-10', 10),
         // Both partial indexes are (status, due_date); a near-empty table ties them.
         ['IDX_billing_charges_cancel_pending'],
       );
 
-      expect(used).toContain('IDX_billing_charges_open');
+      expect(plan).toUseIndex('IDX_billing_charges_open');
     });
   });
 

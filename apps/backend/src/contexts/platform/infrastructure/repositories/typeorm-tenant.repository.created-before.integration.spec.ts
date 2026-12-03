@@ -2,22 +2,13 @@ import { DataSource } from 'typeorm';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { TenantBuilder } from '../../../../test/builders/platform';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { ListTenantsCreatedBeforeUseCase } from '../../application/use-cases/list-tenants-created-before.use-case';
 import { TenantEntity } from '../entities/tenant.entity';
 import { buildTenantsCreatedBeforeQuery } from './typeorm-tenant.age-query';
 import { CachingTenantRepository } from './caching-tenant.repository';
 import { TypeOrmTenantRepository } from './typeorm-tenant.repository';
 import { InMemoryCachePort } from '../../../../test/infrastructure/in-memory-cache.port';
-
-interface PlanNode {
-  'Node Type': string;
-  'Index Name'?: string;
-  Plans?: PlanNode[];
-}
-const collectNodes = (node: PlanNode): PlanNode[] => [
-  node,
-  ...(node.Plans ?? []).flatMap(collectNodes),
-];
 
 // The listing selects across every tenant in the (shared) database, so this spec seeds its own
 // tenants in a window of the year 2001, long before any other suite's rows, and asks only for that
@@ -117,23 +108,10 @@ describe('TypeOrmTenantRepository.findCreatedBefore (integration, UC-140)', () =
       10,
       { createdAt: at(10), id: '00000000-0000-7000-8000-000000000000' },
     ).getQueryAndParameters();
-    const runner = ds.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-    try {
-      // A near-empty table makes the planner's choice meaningless, so sequential scans are off for
-      // this transaction (rolled back): the plan must then name the index.
-      await runner.query('SET LOCAL enable_seqscan = off');
-      const [{ 'QUERY PLAN': plan }] = await runner.query(
-        `EXPLAIN (FORMAT JSON) ${sql}`,
-        parameters,
-      );
-      const nodes = collectNodes(plan[0].Plan as PlanNode);
+    // A near-empty table makes the planner's choice meaningless, so sequential scans are off for
+    // the plan: it must then name the index.
+    const plan = await explainPlan(ds, sql, parameters);
 
-      expect(nodes.map((node) => node['Index Name'])).toContain('IDX_platform_tenants_created_at');
-    } finally {
-      await runner.rollbackTransaction();
-      await runner.release();
-    }
+    expect(plan).toUseIndex('IDX_platform_tenants_created_at');
   });
 });

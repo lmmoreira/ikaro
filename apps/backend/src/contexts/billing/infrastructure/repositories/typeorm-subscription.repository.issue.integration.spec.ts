@@ -3,19 +3,9 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { type ExplainedPlan, explainPlan } from '../../../../test/utils/explain-plan';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmSubscriptionRepository } from './typeorm-subscription.repository';
-
-interface PlanNode {
-  'Node Type': string;
-  'Relation Name'?: string;
-  'Index Name'?: string;
-  Plans?: PlanNode[];
-}
-
-function collectNodes(node: PlanNode): PlanNode[] {
-  return [node, ...(node.Plans ?? []).flatMap(collectNodes)];
-}
 
 describe('TypeOrmSubscriptionRepository.findDueForIssueForJob (integration, UC-113)', () => {
   let dataSource: DataSource;
@@ -39,26 +29,12 @@ describe('TypeOrmSubscriptionRepository.findDueForIssueForJob (integration, UC-1
     return tenantId;
   };
 
-  // Plans the exact SQL the repository runs, with sequential scans disabled for the transaction so
-  // a near-empty test table cannot make the planner's choice meaningless.
-  const explain = async (dueOnOrBefore: string, limit: number): Promise<PlanNode[]> => {
+  // Plans the exact SQL the repository runs (sequential scans off, see `explainPlan`).
+  const explain = (dueOnOrBefore: string, limit: number): Promise<ExplainedPlan> => {
     const [sql, parameters] = repo
       .buildDueForIssueQuery(dueOnOrBefore, limit)
       .getQueryAndParameters();
-    const runner = dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-    try {
-      await runner.query('SET LOCAL enable_seqscan = off');
-      const [{ 'QUERY PLAN': plan }] = await runner.query(
-        `EXPLAIN (FORMAT JSON) ${sql}`,
-        parameters,
-      );
-      return collectNodes(plan[0].Plan as PlanNode);
-    } finally {
-      await runner.rollbackTransaction();
-      await runner.release();
-    }
+    return explainPlan(dataSource, sql, parameters);
   };
 
   beforeAll(async () => {
@@ -136,13 +112,13 @@ describe('TypeOrmSubscriptionRepository.findDueForIssueForJob (integration, UC-1
   it('is served by the standalone partial index on next_due_date, not a sequential scan', async () => {
     await seed('ACTIVE', '2026-03-12');
 
-    const nodes = await explain('2026-03-21', 500);
+    const plan = await explain('2026-03-21', 500);
 
-    const scans = nodes.filter((node) => node['Relation Name'] === 'subscriptions');
-    expect(scans.length).toBeGreaterThan(0);
-    expect(scans.some((node) => node['Index Name'] === 'IDX_billing_subscriptions_issuing')).toBe(
-      true,
+    expect(plan).toHavePlanNode(
+      'a scan of subscriptions',
+      (n) => n['Relation Name'] === 'subscriptions',
     );
-    expect(scans.some((node) => node['Node Type'] === 'Seq Scan')).toBe(false);
+    expect(plan).toUseIndex('IDX_billing_subscriptions_issuing', { relation: 'subscriptions' });
+    expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
   });
 });

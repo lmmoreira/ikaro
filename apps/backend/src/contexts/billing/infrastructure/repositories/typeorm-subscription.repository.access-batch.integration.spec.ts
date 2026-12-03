@@ -5,21 +5,15 @@ import {
   SubscriptionItemEntityBuilder,
 } from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import {
+  type ExplainOptions,
+  type ExplainedPlan,
+  explainPlan,
+} from '../../../../test/utils/explain-plan';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmSubscriptionRepository } from './typeorm-subscription.repository';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
-
-interface PlanNode {
-  'Node Type': string;
-  'Relation Name'?: string;
-  'Index Name'?: string;
-  Plans?: PlanNode[];
-}
-
-function collectNodes(node: PlanNode): PlanNode[] {
-  return [node, ...(node.Plans ?? []).flatMap(collectNodes)];
-}
 
 describe('TypeOrmSubscriptionRepository access batch reads (integration)', () => {
   let dataSource: DataSource;
@@ -61,24 +55,13 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
     }
   };
 
-  // Plans the exact SQL the repository runs, with sequential scans disabled for the transaction so
-  // a near-empty test table cannot make the planner's choice meaningless.
-  const explain = async (query: SelectQueryBuilder<SubscriptionEntity>): Promise<PlanNode[]> => {
+  // Plans the exact SQL the repository runs (sequential scans off, see `explainPlan`).
+  const explain = (
+    query: SelectQueryBuilder<SubscriptionEntity>,
+    options?: ExplainOptions,
+  ): Promise<ExplainedPlan> => {
     const [sql, parameters] = query.getQueryAndParameters();
-    const runner = dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-    try {
-      await runner.query('SET LOCAL enable_seqscan = off');
-      const [{ 'QUERY PLAN': plan }] = await runner.query(
-        `EXPLAIN (FORMAT JSON) ${sql}`,
-        parameters,
-      );
-      return collectNodes(plan[0].Plan as PlanNode);
-    } finally {
-      await runner.rollbackTransaction();
-      await runner.release();
-    }
+    return explainPlan(dataSource, sql, parameters, options);
   };
 
   beforeAll(async () => {
@@ -124,16 +107,18 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
     it('is served by the partial index on suspended_at, not a sequential scan', async () => {
       await seed(newTenant(), 'SUSPENDED');
 
-      const nodes = await explain(repo.buildSuspendedIdsQuery());
+      // The status index also serves `status = 'SUSPENDED'` but needs a sort; statistics gathered
+      // before the suspended row exists make the two tie (TD73), so the sort is taken off.
+      const plan = await explain(repo.buildSuspendedIdsQuery(), { planner: { sort: 'off' } });
 
-      const subscriptionScans = nodes.filter((node) => node['Relation Name'] === 'subscriptions');
-      expect(subscriptionScans.length).toBeGreaterThan(0);
-      expect(
-        subscriptionScans.some(
-          (node) => node['Index Name'] === 'IDX_billing_subscriptions_suspended_at',
-        ),
-      ).toBe(true);
-      expect(subscriptionScans.some((node) => node['Node Type'] === 'Seq Scan')).toBe(false);
+      expect(plan).toHavePlanNode(
+        'a scan of subscriptions',
+        (n) => n['Relation Name'] === 'subscriptions',
+      );
+      expect(plan).toUseIndex('IDX_billing_subscriptions_suspended_at', {
+        relation: 'subscriptions',
+      });
+      expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
     });
   });
 
@@ -191,11 +176,13 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
     it('does not sequentially scan subscription_items (it probes the (tenant_id, subscription_id) index)', async () => {
       await seed(newTenant(), 'ACTIVE', ['HOTSITE']);
 
-      const nodes = await explain(repo.buildNotEntitledQuery('LEAD_FORM', NOW));
+      const plan = await explain(repo.buildNotEntitledQuery('LEAD_FORM', NOW));
 
-      const itemScans = nodes.filter((node) => node['Relation Name'] === 'subscription_items');
-      expect(itemScans.length).toBeGreaterThan(0);
-      expect(itemScans.some((node) => node['Node Type'] === 'Seq Scan')).toBe(false);
+      expect(plan).toHavePlanNode(
+        'a scan of subscription_items',
+        (n) => n['Relation Name'] === 'subscription_items',
+      );
+      expect(plan).toHaveNoSeqScan({ relation: 'subscription_items' });
     });
   });
 });
