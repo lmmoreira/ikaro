@@ -156,6 +156,57 @@ export default {
     expect(result.findings).toEqual([]);
   });
 
+  it.each([
+    ['a function call', 'makeProjects()'],
+    ['an imported value', 'importedProjects'],
+    ['a conditional', "process.env.CI ? ['<rootDir>/a'] : makeProjects()"],
+  ])('fails closed on a `projects` value that is %s', (_name, value) => {
+    const result = scan({
+      'packages/types/jest.config.ts': `${IMPORT}import { importedProjects } from './projects';
+export default {
+  cacheDirectory: jestCacheDirectory('types'),
+  projects: ${value},
+};
+`,
+    });
+
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        file: 'packages/types/jest.config.ts',
+        message: expect.stringContaining('not a statically readable array'),
+      }),
+    ]);
+  });
+
+  it('fails closed on a spread entry inside `projects`', () => {
+    const result = scan({
+      'packages/types/jest.config.ts': `${IMPORT}export default {
+  cacheDirectory: jestCacheDirectory('types'),
+  projects: [...extraProjects],
+};
+`,
+    });
+
+    expect(result.findings).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('not a statically readable') }),
+    ]);
+  });
+
+  it('reads a `projects` array held in a same-file const', () => {
+    const result = scan({
+      'packages/types/jest.config.ts': `${IMPORT}const cacheDirectory = jestCacheDirectory('types');
+const projects = [{ displayName: 'a', cacheDirectory }, { displayName: 'b' }];
+export default { cacheDirectory, projects };
+`,
+    });
+
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('The "b" project sets no cacheDirectory'),
+      }),
+    ]);
+  });
+
   it('reports a config that sets the helper call but does not import it', () => {
     const result = scan({
       'packages/types/jest.config.ts': `export default { cacheDirectory: jestCacheDirectory('types') };\n`,

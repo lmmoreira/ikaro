@@ -109,20 +109,24 @@ function checkConfigFile(
     findings.push(report(config, `The config does not import ${HELPER} from ${HELPER_MODULE}`));
   }
 
+  // A `projects` value this check cannot read (`makeProjects()`, an imported value, a spread) could
+  // hold inline projects with no cacheDirectory, so it fails closed instead of passing silently.
   const projects = config.getProperty('projects');
-  if (projects && Node.isPropertyAssignment(projects)) {
-    const array = resolveExpression(projects.getInitializer());
-    if (Node.isArrayLiteralExpression(array)) {
-      for (const element of array.getElements()) {
-        if (Node.isStringLiteral(element)) continue;
-        const project = asObject(element);
-        if (!project) {
-          findings.push(report(element, 'A `projects` entry is not a statically readable object'));
-          continue;
-        }
-        const finding = checkCacheDirectory(project, projectLabel(project), report);
-        if (finding) findings.push(finding);
+  if (projects) {
+    const array = resolveExpression(propertyValue(projects));
+    if (!array || !Node.isArrayLiteralExpression(array)) {
+      findings.push(report(projects, 'The `projects` value is not a statically readable array'));
+      return findings;
+    }
+    for (const element of array.getElements()) {
+      if (Node.isStringLiteral(element)) continue;
+      const project = asObject(element);
+      if (!project) {
+        findings.push(report(element, 'A `projects` entry is not a statically readable object'));
+        continue;
       }
+      const finding = checkCacheDirectory(project, projectLabel(project), report);
+      if (finding) findings.push(finding);
     }
   }
   return findings;
@@ -135,13 +139,15 @@ function checkCacheDirectory(
 ): Finding | undefined {
   const property = object.getProperty('cacheDirectory');
   if (!property) return report(object, `${label} sets no cacheDirectory`);
-  const value = Node.isShorthandPropertyAssignment(property)
-    ? property.getNameNode()
-    : Node.isPropertyAssignment(property)
-      ? property.getInitializer()
-      : undefined;
-  if (value && isHelperCall(resolveExpression(value))) return undefined;
+  if (isHelperCall(resolveExpression(propertyValue(property)))) return undefined;
   return report(property, `${label} sets cacheDirectory to something other than ${HELPER}(...)`);
+}
+
+// The value of `key: value` or of a shorthand `key` (which stands for the same-named const).
+function propertyValue(property: Node): Expression | undefined {
+  if (Node.isShorthandPropertyAssignment(property)) return property.getNameNode();
+  if (Node.isPropertyAssignment(property)) return property.getInitializer();
+  return undefined;
 }
 
 function projectLabel(project: ObjectLiteralExpression): string {
