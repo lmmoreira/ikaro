@@ -2312,7 +2312,7 @@ Docs (flip the "planned" text in the implementation PR; the throttle number was 
 
 ---
 
-### M26-S26 — `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (UC-131)
+### M26-S26 — `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (UC-131) ✅ Done
 
 **Agent:** `backend-ts + bff-ts`
 **Complexity:** M
