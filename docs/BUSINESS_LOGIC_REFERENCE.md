@@ -708,6 +708,7 @@ flowchart TD
 | SEO (`title`, `description`, `ogImageUrl`) | the draft, entirely | a definition carries no SEO |
 | Module order, `enabled`, variants, `presentation`, copy, images | the template | the draft's layout is replaced, not merged |
 | `LEAD_FORM` and `CHATBOT` `data` **and** `enabled` | the draft when it has the module | operational availability is the tenant's; with no such module in the draft the template's own default is used. The module's `presentation` stays the template's |
+| `TRIAL_SIGNUP_CTA` (platform-owner tenant only) | the draft, only when the tenant is the platform owner and the draft has the module | a template never carries it: a template source holding it is rejected for every tenant (validated alone with the owner flag forced to false). The owner's own module keeps its `data`, `enabled` and `presentation` and is appended at the end; for any other tenant it is never kept, so a forged draft gains nothing (the draft comes from the request body) |
 | `GALLERY.images` | the draft when it has any | the template still supplies the module's layout, title and `enabled`; with none, the template's sample images are used |
 | `TESTIMONIALS.items` | the draft when it has any | with none, the template's sample testimonials are used and `appliedSampleTestimonials` is `true` |
 | Services, booking model/policy/intake/resources, address, contacts, staff | untouched | they never live in the manifest; the `SERVICE_LIST`/`CONTACT` modules only hold display settings |

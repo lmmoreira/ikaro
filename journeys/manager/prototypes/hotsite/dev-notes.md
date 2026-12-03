@@ -140,8 +140,8 @@ Fields and validation:
 | `subtitle` | optional, max 200 chars (`TrialSignupCtaModuleData.subtitle`) | "A descrição pode ter no máximo 200 caracteres." |
 | `ctaLabel` | required, 1-30 chars | "Informe o texto do botão." / "O texto do botão pode ter no máximo 30 caracteres." |
 | `variant` | `centered` \| `left-aligned`, default `centered` | — |
-| `presentation.surface` | `primary` \| `secondary` \| `background` \| `custom` (+ `customColor`), default `primary` (section-level presentation, not module data) | — |
-| `enabled` | boolean, default true | — |
+| `presentation.surface` | `background` \| `secondary` \| `primary` \| `custom` (+ `customColor`); unset = "Automático", which the S34 component renders as a primary-colour band, as drawn. Section-level presentation, not module data; surface only (no width, height, padding, overlay or image), edited through the shared "Aparência da seção" | — |
+| `enabled` | not a field of this panel: it is the module's row switch in the Layout tab, as for every module | — |
 
 Button target is fixed to `/ikaro-trial` (not editable). Edits go to the draft; publishing is the existing hotsite publish flow.
 States: default (this file); validation (`01h`); submitting = "Aplicar" disabled with spinner label "Aplicando…"; submission error = inline red banner "Não foi possível aplicar as alterações. Tente novamente." above the form; success = returns to the editor with the existing inline confirmation.

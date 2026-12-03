@@ -139,8 +139,8 @@ Templates é o primeiro comando do editor visual (abre a galeria no inspetor) e 
 > **Planejado, ainda não construído** (marco Billing planejado, UC-131). Nada do fluxo entregue acima muda: o editor continua com os doze módulos entregues. Esta seção descreve apenas o **13º tipo de módulo**, que existe só para o tenant dono da plataforma (`PLATFORM_OWNER_TENANT_SLUG`) e que os demais tenants nunca veem.
 
 - **O que é:** um bloco de chamada para ação no hotsite da própria Ikaro — título, texto opcional e um botão que sempre abre a página pública `/ikaro-trial` (`guest/ikaro-trial.md`). O módulo não tem formulário e não é um recurso vendido (sem preço, sem direito de uso).
-- **Painel de configuração (`01g`):** segue o padrão dos painéis de módulo (`ModuleConfigPanelProps`): "Título" (1–80), "Descrição" (opcional, até 200), "Texto do botão" (1–30), alinhamento (centralizado ou à esquerda), "Fundo da seção" e "Exibir esta seção". O destino do botão é fixo e não editável. Os erros de validação estão em `01h`.
+- **Painel de configuração (`01g`):** segue o padrão dos painéis de módulo (`ModuleConfigPanelProps`): "Título" (1–80), "Descrição" (opcional, até 200), "Texto do botão" (1–30), alinhamento (centralizado ou à esquerda) e a "Aparência da seção" compartilhada (só o fundo da seção, como o rodapé). Não há botão de exibir/ocultar no painel: ligar e desligar o módulo é a chave da linha na aba Layout, como em todo módulo. O destino do botão é fixo e não editável. Os erros de validação estão em `01h`.
 - **Quem vê:** o editor só oferece o módulo ao tenant dono da plataforma — ele pergunta ao backend se o tenant é o dono, sem comparar o slug no cliente — e a API rejeita o módulo em qualquer outro tenant. Templates nunca trazem o módulo.
 - **Contrato e regras:** `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA; fluxo do gerente em `docs/USE_CASES.md` UC-131.
-- **Em aberto:** como o editor consulta o backend sobre o tenant dono (decidido na discovery da story).
+- **Como o editor sabe:** o backend devolve `isPlatformOwner` no `GET`/`PATCH /v1/tenants/hotsite` (M26-S26); a linha do módulo e o painel real chegam na M26-S34.
 

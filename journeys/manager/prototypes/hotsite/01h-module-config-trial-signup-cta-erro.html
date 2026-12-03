@@ -18,13 +18,6 @@
     .pill-options { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .pill-option { padding: 0.5rem 0.875rem; border-radius: 9999px; border: 1.5px solid var(--ba-secondary); background: white; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
     .pill-option.selected { background: var(--ba-primary); color: white; border-color: var(--ba-primary); }
-    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 0.875rem 1rem; border-radius: var(--ba-radius); background: var(--ba-secondary); margin-bottom: 1.25rem; }
-    .toggle-label { font-size: 0.9375rem; font-weight: 600; color: var(--ba-text); }
-    .toggle-sub { font-size: 0.8125rem; opacity: 0.55; margin-top: 0.125rem; }
-    .toggle-switch { width: 2.75rem; height: 1.5rem; border-radius: 9999px; background: #d1d5db; position: relative; cursor: pointer; flex-shrink: 0; border: none; padding: 0; }
-    .toggle-switch.on { background: var(--ba-primary); }
-    .toggle-knob { position: absolute; top: 2px; left: 2px; width: 1.25rem; height: 1.25rem; border-radius: 9999px; background: white; transition: transform 0.15s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
-    .toggle-switch.on .toggle-knob { transform: translateX(1.25rem); }
     .form-actions { position: fixed; bottom: 3.75rem; left: 0; right: 0; z-index: 20; background: white; border-top: 1px solid var(--ba-secondary); padding: 0.75rem 1rem; box-shadow: 0 -2px 8px rgba(0,0,0,.06); display: flex; gap: 0.75rem; }
     .form-actions .btn-primary { flex: 1; text-align: center; padding: 0.875rem; }
     .form-actions .btn-secondary { flex: 0 0 auto; padding: 0.875rem 1.25rem; }
@@ -118,22 +111,18 @@
           </div>
         </div>
 
-        <div class="form-group">
+        <details class="form-group" style="border:1px solid #e5e7eb;border-radius:var(--ba-radius);padding:1rem;">
+          <summary style="cursor:pointer;font-size:0.9375rem;font-weight:600;color:var(--ba-text);">Aparência da seção</summary>
+          <p class="form-hint" style="margin:0.75rem 0;">Opcional. Deixe tudo em Automático para manter o visual padrão do site.</p>
           <label class="form-label">Fundo da seção</label>
           <div class="pill-options">
-            <button type="button" class="pill-option selected" onclick="selectPill(this)">Cor primária</button>
+            <button type="button" class="pill-option selected" onclick="selectPill(this)">Automático</button>
+            <button type="button" class="pill-option" onclick="selectPill(this)">Fundo da página</button>
             <button type="button" class="pill-option" onclick="selectPill(this)">Cor secundária</button>
-            <button type="button" class="pill-option" onclick="selectPill(this)">Sem fundo</button>
+            <button type="button" class="pill-option" onclick="selectPill(this)">Cor primária</button>
+            <button type="button" class="pill-option" onclick="selectPill(this)">Cor personalizada</button>
           </div>
-        </div>
-
-        <div class="toggle-row">
-          <div>
-            <div class="toggle-label">Exibir esta seção no hotsite</div>
-            <div class="toggle-sub">Desligada, a chamada some do site público sem perder a configuração.</div>
-          </div>
-          <button type="button" class="toggle-switch on" onclick="this.classList.toggle('on')" aria-label="Exibir esta seção no hotsite"><span class="toggle-knob"></span></button>
-        </div>
+        </details>
 
         <div class="form-actions">
           <a href="01-hotsite-editor.html" class="btn-secondary">Cancelar</a>
