@@ -52,6 +52,8 @@
 # appeared (the reviewer died without posting — see CODEX_GONE_POLLS below). The other
 # is 4: every pending check belongs to a workflow run that already completed (a reviewdog
 # job that failed to post its result), so it can never finish — see STUCK_POLLS below.
+# The last is 5: no CI check ran at all (the list stayed empty), which is not a pass — a PR that
+# conflicts with main runs no workflow.
 # Polls every 30s with no total timeout (same blocking design as the script it replaces);
 # Ctrl-C to abort.
 #
@@ -383,6 +385,13 @@ fi
 CI_PASSED=$(printf '%s\n' "$CI_OUTPUT" | grep -c $'\tpass\t' || true)
 CI_FAILED=$(printf '%s\n' "$CI_OUTPUT" | grep -c $'\tfail\t' || true)
 CI_TOTAL=$((CI_PASSED + CI_FAILED))
+
+# No check at all is not a green CI: a PR that conflicts with main (DIRTY/CONFLICTING) runs no
+# workflow, so the loop above settles on an empty list and "no failure" would read as success.
+if [ "$CI_TOTAL" -eq 0 ]; then
+  echo "❌ No CI check ran on PR #${PR_NUMBER} — nothing passed, nothing failed. Read mergeStateStatus (gh pr view ${PR_NUMBER} --repo ${REPO} --json mergeStateStatus,mergeable): DIRTY/CONFLICTING means the PR conflicts with main and GitHub runs no CI; merge origin/main, push, and start the round again."
+  exit 5
+fi
 
 if [ "$CI_FAILED" -eq 0 ]; then
   echo "✅ All ${CI_PASSED} CI checks passed on PR #${PR_NUMBER}."

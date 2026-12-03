@@ -27,6 +27,11 @@ function run(snapshots, env = {}, opts = {}) {
     );
   });
   fs.writeFileSync(path.join(dir, 'count'), '0');
+  // The script waits 60s when no check has shown up yet; a test that starts from an empty list
+  // asks for a `sleep` that returns at once.
+  if (opts.fakeSleep) {
+    fs.writeFileSync(path.join(dir, 'sleep'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 });
+  }
   fs.writeFileSync(
     path.join(dir, 'comments.json'),
     JSON.stringify({
@@ -440,6 +445,15 @@ test('finds the CodeRabbit check run on a head that carries more runs than one p
 });
 
 const ghost = (name) => [name, 'pending', '10s', `https://github.com/lmmoreira/ikaro/runs/555`];
+
+test('exits 5, not green, when no CI check ran at all (a PR that conflicts with main runs none)', () => {
+  const result = run([[]], {}, { fakeSleep: true });
+
+  assert.equal(result.status, 5);
+  assert.doesNotMatch(result.stdout, /CI checks passed/);
+  assert.match(result.stdout, /No CI check ran/);
+  assert.match(result.stdout, /mergeStateStatus/);
+});
 
 test('gives up with exit code 4 when the only pending check is a ghost of a completed workflow run — PR #712 regression', () => {
   const rows = [row('ESLint', 'pass'), ghost('actionlint')];
