@@ -1,49 +1,19 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expectScannedTargets, expectZeroTargets } from '../testing/fixtures';
-import { checkJestCacheDirectory, type JestCacheDirectoryException } from './jest-cache-directory';
+import {
+  checkJestCacheDirectory,
+  type JestCacheDirectoryException,
+  type ResolvedJestProject,
+  type ShowConfigRunner,
+} from './jest-cache-directory';
 
-const roots: string[] = [];
+const { jestCacheRoot, jestCacheDirectory } = jest.requireActual<{
+  jestCacheRoot: () => string;
+  jestCacheDirectory: (name: string) => string;
+}>('../../../../scripts/jest-cache-directory.cjs');
 
-const IMPORT = "import { jestCacheDirectory } from '../../scripts/jest-cache-directory.cjs';\n";
-
-const WITH_HELPER = `import type { Config } from 'jest';
-${IMPORT}
-const config: Config = {
-  rootDir: 'src',
-  cacheDirectory: jestCacheDirectory('types'),
-};
-
-export default config;
-`;
-
-// The backend shape: a same-file const reused by the top level and every inline project.
-const WITH_CONST_AND_PROJECTS = `import type { Config } from 'jest';
-${IMPORT}
-const cacheDirectory = jestCacheDirectory('backend');
-
-const config: Config = {
-  rootDir: 'src',
-  cacheDirectory,
-  projects: [
-    { displayName: 'unit', cacheDirectory },
-    { displayName: 'integration', cacheDirectory: jestCacheDirectory('backend') },
-    '<rootDir>/other',
-  ],
-};
-
-export default config;
-`;
-
-const NO_CACHE_DIRECTORY = `import type { Config } from 'jest';
-
-const config: Config = {
-  rootDir: 'src',
-};
-
-export default config;
-`;
+const REPO_ROOT = resolve(__dirname, '../../../..');
+const OUTSIDE = '/tmp/jest_1x2y3z';
 
 const exception: JestCacheDirectoryException = {
   path: 'apps/legacy/jest.config.ts',
@@ -52,249 +22,130 @@ const exception: JestCacheDirectoryException = {
   reviewBy: '2027-06-01',
 };
 
-function scan(files: Record<string, string>, exceptions: JestCacheDirectoryException[] = []) {
-  const root = mkdtempSync(join(tmpdir(), 'jest-cache-directory-'));
-  roots.push(root);
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), content);
-  }
-  return checkJestCacheDirectory(root, Object.keys(files), exceptions);
+// A fake `jest --showConfig`: the effective projects each config resolves to.
+function runnerFor(byFile: Record<string, ResolvedJestProject[] | Error>): ShowConfigRunner {
+  return (_rootDir, file) => {
+    const result = byFile[file];
+    if (!result) throw new Error(`no fixture for ${file}`);
+    if (result instanceof Error) throw result;
+    return result;
+  };
 }
 
-afterEach(() => {
-  while (roots.length) rmSync(roots.pop() as string, { recursive: true, force: true });
+const ok = (name: string): ResolvedJestProject => ({
+  name: '#1',
+  cacheDirectory: jestCacheDirectory(name),
 });
 
+function scan(
+  byFile: Record<string, ResolvedJestProject[] | Error>,
+  exceptions: JestCacheDirectoryException[] = [],
+) {
+  return checkJestCacheDirectory('/repo', Object.keys(byFile), exceptions, runnerFor(byFile));
+}
+
 describe('checkJestCacheDirectory', () => {
-  it('passes a config that calls the helper inline', () => {
-    const result = scan({ 'packages/types/jest.config.ts': WITH_HELPER });
+  it('passes a config whose project resolves under the helper base', () => {
+    const result = scan({ 'packages/types/jest.config.ts': [ok('types')] });
 
     expect(result.findings).toEqual([]);
     expectScannedTargets(result, 1);
   });
 
-  it('passes the backend shape: a same-file const used at the top and in every inline project', () => {
-    const result = scan({ 'apps/backend/jest.config.ts': WITH_CONST_AND_PROJECTS });
+  it('passes every project of a multi-project config when each resolves under the base', () => {
+    const result = scan({
+      'apps/backend/jest.config.ts': [
+        { name: '"unit"', cacheDirectory: jestCacheDirectory('backend') },
+        { name: '"integration"', cacheDirectory: jestCacheDirectory('backend') },
+      ],
+    });
 
     expect(result.findings).toEqual([]);
   });
 
-  it('reports a config with no cacheDirectory, naming the file, the line and the helper', () => {
-    const result = scan({ 'packages/types/jest.config.ts': NO_CACHE_DIRECTORY });
+  it.each([
+    ['Jest default under os.tmpdir()', OUTSIDE],
+    ['a hand-built path', '/home/leonardo/.cache/jest'],
+    ['a sibling of the base that shares its prefix', `${jestCacheRoot()}-other/jest/types`],
+    ['the base itself, not a package folder under jest/', join(jestCacheRoot(), 'jest-x')],
+    ['an empty path', ''],
+  ])('reports a config that resolves to %s, naming the file, project and path', (_name, path) => {
+    const result = scan({
+      'packages/types/jest.config.ts': [{ name: '#1', cacheDirectory: path }],
+    });
 
     expect(result.findings).toEqual([
       expect.objectContaining({
         rule: 'jest-cache-directory',
         file: 'packages/types/jest.config.ts',
-        line: 3,
-        message: expect.stringContaining('jestCacheDirectory'),
+        line: 1,
+        message: expect.stringContaining('The #1 project resolves cacheDirectory to'),
       }),
     ]);
-    expect(result.findings[0].message).toContain('sets no cacheDirectory');
+    expect(result.findings[0].message).toContain('jestCacheDirectory');
   });
 
-  it.each([
-    ['a /tmp literal', "'/tmp/jest-cache'"],
-    ['os.tmpdir()', "require('node:os').tmpdir()"],
-    ['process.env.TMPDIR', "process.env.TMPDIR + '/jest'"],
-    ['process.env.X', 'process.env.JEST_CACHE'],
-    ['a hand-built path', '`${process.env.HOME}/.cache/jest`'],
-  ])('reports %s instead of the helper', (_name, value) => {
+  it('reports only the project that resolves outside the base while its sibling passes', () => {
     const result = scan({
-      'packages/types/jest.config.ts': WITH_HELPER.replace("jestCacheDirectory('types')", value),
+      'apps/backend/jest.config.ts': [
+        { name: '"unit"', cacheDirectory: jestCacheDirectory('backend') },
+        { name: '"integration"', cacheDirectory: OUTSIDE },
+      ],
     });
 
     expect(result.findings).toEqual([
       expect.objectContaining({
-        file: 'packages/types/jest.config.ts',
-        message: expect.stringContaining('something other than jestCacheDirectory(...)'),
+        message: expect.stringContaining('The "integration" project resolves cacheDirectory'),
       }),
     ]);
   });
 
-  it('reports a const that is not initialised by the helper', () => {
+  it('fails closed when Jest cannot resolve the config', () => {
     const result = scan({
-      'packages/types/jest.config.ts': `${IMPORT}const cacheDirectory = '/tmp/x';
-export default { cacheDirectory };
-`,
-    });
-
-    expect(result.findings).toHaveLength(1);
-  });
-
-  it('reports an inline project without cacheDirectory while a sibling that has it passes', () => {
-    const result = scan({
-      'apps/backend/jest.config.ts': `${IMPORT}const cacheDirectory = jestCacheDirectory('backend');
-export default {
-  cacheDirectory,
-  projects: [
-    { displayName: 'unit', cacheDirectory },
-    { displayName: 'integration' },
-  ],
-};
-`,
+      'packages/types/jest.config.ts': new Error('Command failed: jest --showConfig\nboom'),
     });
 
     expect(result.findings).toEqual([
       expect.objectContaining({
-        file: 'apps/backend/jest.config.ts',
-        message: expect.stringContaining('The "integration" project sets no cacheDirectory'),
+        message: expect.stringContaining('Jest could not resolve this config (Command failed'),
       }),
     ]);
   });
 
-  it('does not treat a string `projects` entry as an inline project', () => {
-    const result = scan({
-      'packages/types/jest.config.ts': `${IMPORT}export default {
-  cacheDirectory: jestCacheDirectory('types'),
-  projects: ['<rootDir>/a', '<rootDir>/b'],
-};
-`,
-    });
-
-    expect(result.findings).toEqual([]);
-  });
-
-  it.each([
-    ['a function call', 'makeProjects()'],
-    ['an imported value', 'importedProjects'],
-    ['a conditional', "process.env.CI ? ['<rootDir>/a'] : makeProjects()"],
-  ])('fails closed on a `projects` value that is %s', (_name, value) => {
-    const result = scan({
-      'packages/types/jest.config.ts': `${IMPORT}import { importedProjects } from './projects';
-export default {
-  cacheDirectory: jestCacheDirectory('types'),
-  projects: ${value},
-};
-`,
-    });
+  it('fails closed when Jest resolves no project', () => {
+    const result = scan({ 'packages/types/jest.config.ts': [] });
 
     expect(result.findings).toEqual([
       expect.objectContaining({
-        file: 'packages/types/jest.config.ts',
-        message: expect.stringContaining('not a statically readable array'),
+        message: expect.stringContaining('Jest resolved no project from this config'),
       }),
-    ]);
-  });
-
-  it('fails closed on a spread entry inside `projects`', () => {
-    const result = scan({
-      'packages/types/jest.config.ts': `${IMPORT}export default {
-  cacheDirectory: jestCacheDirectory('types'),
-  projects: [...extraProjects],
-};
-`,
-    });
-
-    expect(result.findings).toEqual([
-      expect.objectContaining({ message: expect.stringContaining('not a statically readable') }),
-    ]);
-  });
-
-  it('fails closed on a spread in the config object that could override cacheDirectory or projects', () => {
-    const result = scan({
-      'packages/types/jest.config.ts': `${IMPORT}export default {
-  cacheDirectory: jestCacheDirectory('types'),
-  ...overrides,
-};
-`,
-    });
-
-    expect(result.findings).toEqual([
-      expect.objectContaining({
-        message: expect.stringContaining('The config spreads another object'),
-      }),
-    ]);
-  });
-
-  it('fails closed on a spread in an inline project object', () => {
-    const result = scan({
-      'apps/backend/jest.config.ts': `${IMPORT}const cacheDirectory = jestCacheDirectory('backend');
-export default {
-  cacheDirectory,
-  projects: [{ displayName: 'unit', cacheDirectory, ...shared }],
-};
-`,
-    });
-
-    expect(result.findings).toEqual([
-      expect.objectContaining({
-        message: expect.stringContaining('The "unit" project spreads another object'),
-      }),
-    ]);
-  });
-
-  it('reads a `projects` array held in a same-file const', () => {
-    const result = scan({
-      'packages/types/jest.config.ts': `${IMPORT}const cacheDirectory = jestCacheDirectory('types');
-const projects = [{ displayName: 'a', cacheDirectory }, { displayName: 'b' }];
-export default { cacheDirectory, projects };
-`,
-    });
-
-    expect(result.findings).toEqual([
-      expect.objectContaining({
-        message: expect.stringContaining('The "b" project sets no cacheDirectory'),
-      }),
-    ]);
-  });
-
-  it('reports a config that sets the helper call but does not import it', () => {
-    const result = scan({
-      'packages/types/jest.config.ts': `export default { cacheDirectory: jestCacheDirectory('types') };\n`,
-    });
-
-    expect(result.findings).toEqual([
-      expect.objectContaining({ message: expect.stringContaining('does not import') }),
-    ]);
-  });
-
-  it('accepts a CommonJS config that requires the helper', () => {
-    const result = scan({
-      'packages/a/jest.config.cjs': `const { jestCacheDirectory } = require('../../scripts/jest-cache-directory.cjs');
-module.exports = { cacheDirectory: jestCacheDirectory('a') };
-`,
-    });
-
-    expect(result.findings).toEqual([]);
-    expectScannedTargets(result, 1);
-  });
-
-  it('reports a config whose export is not a readable object', () => {
-    const result = scan({
-      'packages/types/jest.config.ts': `${IMPORT}export default makeConfig();\n`,
-    });
-
-    expect(result.findings).toEqual([
-      expect.objectContaining({ message: expect.stringContaining('statically readable') }),
     ]);
   });
 
   it('ignores a Jest config under node_modules', () => {
     const result = scan({
-      'packages/types/jest.config.ts': WITH_HELPER,
-      'node_modules/x/jest.config.js': NO_CACHE_DIRECTORY,
+      'packages/types/jest.config.ts': [ok('types')],
+      'node_modules/x/jest.config.js': [{ name: '#1', cacheDirectory: OUTSIDE }],
     });
 
     expect(result.findings).toEqual([]);
     expectScannedTargets(result, 1);
   });
 
-  it('passes a config with a policy exception that names a rationale, owner and review date', () => {
-    const result = scan({ 'apps/legacy/jest.config.ts': NO_CACHE_DIRECTORY }, [exception]);
+  it('skips a config with a policy exception that names a rationale, owner and review date', () => {
+    const result = scan(
+      { 'apps/legacy/jest.config.ts': [{ name: '#1', cacheDirectory: OUTSIDE }] },
+      [exception],
+    );
 
     expect(result.findings).toEqual([]);
     expectScannedTargets(result, 1);
   });
 
   it('rejects an exception missing a field or naming a wildcard', () => {
-    const missing = scan({ 'apps/legacy/jest.config.ts': NO_CACHE_DIRECTORY }, [
-      { ...exception, rationale: '' },
-    ]);
-    const wildcard = scan({ 'apps/legacy/jest.config.ts': NO_CACHE_DIRECTORY }, [
-      { ...exception, path: 'apps/*/jest.config.ts' },
-    ]);
+    const legacy = { 'apps/legacy/jest.config.ts': [ok('legacy')] };
+    const missing = scan(legacy, [{ ...exception, rationale: '' }]);
+    const wildcard = scan(legacy, [{ ...exception, path: 'apps/*/jest.config.ts' }]);
 
     expect(missing.findings).toEqual(
       expect.arrayContaining([
@@ -309,7 +160,7 @@ module.exports = { cacheDirectory: jestCacheDirectory('a') };
   });
 
   it('reports an exception that matches no Jest config', () => {
-    const result = scan({ 'packages/types/jest.config.ts': WITH_HELPER }, [exception]);
+    const result = scan({ 'packages/types/jest.config.ts': [ok('types')] }, [exception]);
 
     expect(result.findings).toEqual([
       expect.objectContaining({ message: expect.stringContaining('matches no Jest config') }),
@@ -317,6 +168,15 @@ module.exports = { cacheDirectory: jestCacheDirectory('a') };
   });
 
   it('reports zero scanned targets when no Jest config exists, so the CLI fails the run', () => {
-    expectZeroTargets(scan({ 'packages/types/src/a.ts': 'export {};' }));
+    expectZeroTargets(checkJestCacheDirectory('/repo', ['packages/types/src/a.ts'], []));
+  });
+
+  // The default runner, against real Jest and a real config of this repository: whatever way a
+  // config is written, this is the value Jest would use.
+  it('resolves a real repository config through jest --showConfig', () => {
+    const result = checkJestCacheDirectory(REPO_ROOT, ['packages/types/jest.config.ts'], []);
+
+    expect(result.findings).toEqual([]);
+    expectScannedTargets(result, 1);
   });
 });

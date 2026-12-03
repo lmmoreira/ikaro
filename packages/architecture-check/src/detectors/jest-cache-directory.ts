@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { Node, Project, SyntaxKind, type Expression, type ObjectLiteralExpression } from 'ts-morph';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve, sep } from 'node:path';
 import type { Finding, ScanResult } from '../model';
 
 const RULE = 'jest-cache-directory';
@@ -17,16 +17,25 @@ export interface JestCacheDirectoryException {
   reviewBy: string;
 }
 
-// Every Jest config, and every inline project of a config, must set `cacheDirectory` to a call of
-// the shared helper (or to a same-file const initialised by one). A config that sets nothing falls
-// back to Jest's default under `os.tmpdir()`, and so does one that builds its own path: the point of
-// requiring the helper rather than only forbidding `/tmp` is that a hand-written path through a
-// variable would pass a forbidden-pattern check and still land on tmpfs. The configs sit outside
-// every tsconfig `include`, so they are read from the repository's file list, not a ts-morph project.
+/** One Jest project of a config as Jest itself resolves it. */
+export interface ResolvedJestProject {
+  name: string;
+  cacheDirectory: string;
+}
+
+/** Resolves the effective projects of the Jest config at `file` (relative to `rootDir`). Throws when it cannot. */
+export type ShowConfigRunner = (rootDir: string, file: string) => ResolvedJestProject[];
+
+// Every Jest config, and every project inside it, must resolve to a `cacheDirectory` under the
+// shared helper's base. The check asks Jest what it resolves (`jest --showConfig`) instead of reading
+// the config's source: a spread, a computed key, a reassigned variable or a mutated object all end in
+// the effective value, so no way of writing the config can pass this check while Jest still caches
+// under `os.tmpdir()`, a RAM-backed tmpfs on the development host.
 export function checkJestCacheDirectory(
   rootDir: string,
   files: string[],
   exceptions: JestCacheDirectoryException[],
+  runShowConfig: ShowConfigRunner = showConfigWithJest,
 ): ScanResult {
   const findings: Finding[] = [...validateExceptions(exceptions)];
   const configs = files.filter(
@@ -45,19 +54,51 @@ export function checkJestCacheDirectory(
     }
   }
 
-  const project = new Project({ useInMemoryFileSystem: true });
+  const allowedRoot = join(loadHelper().jestCacheRoot(), 'jest') + sep;
   for (const file of configs) {
     if (excepted.has(file)) continue;
-    const sourceFile = project.createSourceFile(
-      file,
-      readFileSync(resolve(rootDir, file), 'utf8'),
-      {
-        overwrite: true,
-      },
-    );
-    findings.push(...checkConfigFile(file, sourceFile));
+    findings.push(...checkConfigFile(rootDir, file, allowedRoot, runShowConfig));
   }
   return { rule: RULE, scannedTargets: configs.length, findings };
+}
+
+function checkConfigFile(
+  rootDir: string,
+  file: string,
+  allowedRoot: string,
+  runShowConfig: ShowConfigRunner,
+): Finding[] {
+  const report = (message: string): Finding => ({
+    rule: RULE,
+    file,
+    line: 1,
+    message: `${message}: ${REMEDIATION}.`,
+  });
+
+  let projects: ResolvedJestProject[];
+  try {
+    projects = runShowConfig(rootDir, file);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    return [
+      report(`Jest could not resolve this config (${reason}), so its cacheDirectory is unknown`),
+    ];
+  }
+  if (projects.length === 0) {
+    return [report('Jest resolved no project from this config, so its cacheDirectory is unknown')];
+  }
+
+  const findings: Finding[] = [];
+  for (const project of projects) {
+    if (!(resolve(project.cacheDirectory) + sep).startsWith(allowedRoot)) {
+      findings.push(
+        report(
+          `The ${project.name} project resolves cacheDirectory to "${project.cacheDirectory}", outside ${allowedRoot}`,
+        ),
+      );
+    }
+  }
+  return findings;
 }
 
 function validateExceptions(exceptions: JestCacheDirectoryException[]): Finding[] {
@@ -85,157 +126,25 @@ function validateExceptions(exceptions: JestCacheDirectoryException[]): Finding[
   return findings;
 }
 
-function checkConfigFile(
-  file: string,
-  sourceFile: ReturnType<Project['createSourceFile']>,
-): Finding[] {
-  const report = (node: Node | undefined, message: string): Finding => ({
-    rule: RULE,
-    file,
-    line: node ? node.getStartLineNumber() : 1,
-    message: `${message}: ${REMEDIATION}.`,
+// The helper is the single definition of the allowed base, so the check reads it instead of copying
+// the rule. It lives at the repository root, a fixed distance from this file.
+function loadHelper(): { jestCacheRoot: () => string } {
+  return createRequire(__filename)(resolve(__dirname, '../../../../', HELPER_MODULE));
+}
+
+// `jest --showConfig` prints the resolved config of every project as JSON.
+function showConfigWithJest(rootDir: string, file: string): ResolvedJestProject[] {
+  const output = execFileSync('pnpm', ['exec', 'jest', '--showConfig'], {
+    cwd: join(rootDir, dirname(file)),
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
-
-  const config = exportedConfigObject(sourceFile);
-  if (!config) {
-    return [report(undefined, 'The exported Jest config is not a statically readable object')];
-  }
-
-  const findings: Finding[] = [];
-  const own = checkCacheDirectory(config, 'The config', report);
-  if (own) findings.push(own);
-  // A call to a local function of the same name would pass the check above, so the import counts.
-  else if (!hasHelperImport(sourceFile)) {
-    findings.push(report(config, `The config does not import ${HELPER} from ${HELPER_MODULE}`));
-  }
-
-  // A `projects` value this check cannot read (`makeProjects()`, an imported value, a spread) could
-  // hold inline projects with no cacheDirectory, so it fails closed instead of passing silently.
-  const projects = config.getProperty('projects');
-  if (projects) {
-    const array = resolveExpression(propertyValue(projects));
-    if (!array || !Node.isArrayLiteralExpression(array)) {
-      findings.push(report(projects, 'The `projects` value is not a statically readable array'));
-      return findings;
-    }
-    for (const element of array.getElements()) {
-      if (Node.isStringLiteral(element)) continue;
-      const project = asObject(element);
-      if (!project) {
-        findings.push(report(element, 'A `projects` entry is not a statically readable object'));
-        continue;
-      }
-      const finding = checkCacheDirectory(project, projectLabel(project), report);
-      if (finding) findings.push(finding);
-    }
-  }
-  return findings;
-}
-
-function checkCacheDirectory(
-  object: ObjectLiteralExpression,
-  label: string,
-  report: (node: Node | undefined, message: string) => Finding,
-): Finding | undefined {
-  // A spread can carry (or replace) `cacheDirectory` and `projects` after the named property, so the
-  // properties this check reads would not be the effective ones: fail closed instead.
-  const spread = object.getProperties().find((candidate) => Node.isSpreadAssignment(candidate));
-  if (spread) {
-    return report(spread, `${label} spreads another object, which can override cacheDirectory`);
-  }
-  const property = object.getProperty('cacheDirectory');
-  if (!property) return report(object, `${label} sets no cacheDirectory`);
-  if (isHelperCall(resolveExpression(propertyValue(property)))) return undefined;
-  return report(property, `${label} sets cacheDirectory to something other than ${HELPER}(...)`);
-}
-
-// The value of `key: value` or of a shorthand `key` (which stands for the same-named const).
-function propertyValue(property: Node): Expression | undefined {
-  if (Node.isShorthandPropertyAssignment(property)) return property.getNameNode();
-  if (Node.isPropertyAssignment(property)) return property.getInitializer();
-  return undefined;
-}
-
-function projectLabel(project: ObjectLiteralExpression): string {
-  const name = project.getProperty('displayName');
-  if (name && Node.isPropertyAssignment(name)) {
-    const initializer = name.getInitializer();
-    if (initializer && Node.isStringLiteral(initializer)) {
-      return `The "${initializer.getLiteralValue()}" project`;
-    }
-  }
-  return 'A `projects` entry';
-}
-
-function isHelperCall(expression: Expression | undefined): boolean {
-  return (
-    !!expression &&
-    Node.isCallExpression(expression) &&
-    expression.getExpression().getText() === HELPER
-  );
-}
-
-function hasHelperImport(sourceFile: ReturnType<Project['createSourceFile']>): boolean {
-  const imported = sourceFile
-    .getImportDeclarations()
-    .some(
-      (declaration) =>
-        declaration.getModuleSpecifierValue().endsWith(HELPER_MODULE) &&
-        declaration.getNamedImports().some((named) => named.getName() === HELPER),
-    );
-  if (imported) return true;
-  // CommonJS: `const { jestCacheDirectory } = require('.../scripts/jest-cache-directory.cjs')`.
-  return sourceFile
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .some(
-      (call) =>
-        call.getExpression().getText() === 'require' &&
-        (call.getArguments()[0]?.getText() ?? '').includes(HELPER_MODULE),
-    );
-}
-
-// Strips `as X` / `satisfies X` / parentheses and follows a same-file identifier to its initializer.
-function resolveExpression(expression: Expression | undefined): Expression | undefined {
-  let current: Node | undefined = expression;
-  for (let hops = 0; current && hops < 8; hops += 1) {
-    if (
-      Node.isAsExpression(current) ||
-      Node.isSatisfiesExpression(current) ||
-      Node.isParenthesizedExpression(current) ||
-      Node.isNonNullExpression(current)
-    ) {
-      current = current.getExpression();
-    } else if (Node.isIdentifier(current)) {
-      const declaration = current.getSourceFile().getVariableDeclaration(current.getText());
-      current = declaration?.getInitializer();
-    } else {
-      return current as Expression;
-    }
-  }
-  return undefined;
-}
-
-function asObject(expression: Expression | undefined): ObjectLiteralExpression | undefined {
-  const resolved = resolveExpression(expression);
-  return resolved && Node.isObjectLiteralExpression(resolved) ? resolved : undefined;
-}
-
-// `export default X`, `export default { ... }`, `module.exports = X`.
-function exportedConfigObject(
-  sourceFile: ReturnType<Project['createSourceFile']>,
-): ObjectLiteralExpression | undefined {
-  const assignment = sourceFile.getExportAssignment((candidate) => !candidate.isExportEquals());
-  if (assignment) return asObject(assignment.getExpression());
-  for (const statement of sourceFile.getStatements()) {
-    if (!Node.isExpressionStatement(statement)) continue;
-    const expression = statement.getExpression();
-    if (
-      Node.isBinaryExpression(expression) &&
-      expression.getOperatorToken().getText() === '=' &&
-      expression.getLeft().getText() === 'module.exports'
-    ) {
-      return asObject(expression.getRight());
-    }
-  }
-  return undefined;
+  const parsed = JSON.parse(output) as {
+    configs?: Array<{ displayName?: { name?: string }; cacheDirectory?: string }>;
+  };
+  return (parsed.configs ?? []).map((config, index) => ({
+    name: config.displayName?.name ? `"${config.displayName.name}"` : `#${index + 1}`,
+    cacheDirectory: config.cacheDirectory ?? '',
+  }));
 }
