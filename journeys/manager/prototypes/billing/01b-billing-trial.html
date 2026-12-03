@@ -124,7 +124,7 @@
     FOCUS:     ResumoTab + TrialNotice (GAP)
     BFF CALL:  GET /v1/billing/summary ; GET /v1/billing/charges?limit=5&offset=0 (tab Cobranças, lazy) ; GET /v1/billing/identity (tab Dados, lazy) ; POST /v1/billing/charges/:id/payment-link (Pagar agora)
     Estado: TRIALING, 14 dias, todos os recursos, sem cartão. Chatbot no plano BASIC durante o teste. A primeira cobrança ainda NÃO foi gerada (o gerente não confirmou o plano): o botão primário é "Confirmar plano" (leva à aba Plano); aba Cobranças mostra o vazio "Nenhuma cobrança ainda".
-    ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary buttons ("Ver plano", "Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.
+    ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary button ("Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.
     Single primary action on this tab: "Confirmar plano" (sem cobrança em aberto ainda). Botões secundários: Falar com a gente; destrutivos (contorno vermelho): Cancelar assinatura, Descartar este teste.
   -->
 

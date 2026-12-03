@@ -124,7 +124,7 @@
     FOCUS:     ResumoTab + TrialNotice (GAP)
     BFF CALL:  GET /v1/billing/summary ; GET /v1/billing/charges?limit=5&offset=0 (tab Cobranças, lazy) ; GET /v1/billing/identity (tab Dados, lazy) ; POST /v1/billing/charges/:id/payment-link (Pagar agora)
     Estado: ISENTA (exempt): todos os recursos, nunca cobrada. Sem ações. (herdado do trial: NÃO há botão primário; aba Cobranças mostra o vazio "Nenhuma cobrança ainda".
-    ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary buttons ("Ver plano", "Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.
+    ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary button ("Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.
     EXEMPT state (UC-117 A7): summary.exempt = true. Every tab shows the same grey notice; no primary action, no cancel link, no payment or plan editing. Reached by Ikaro's own tenant and any operator-exempted tenant.
   -->
 

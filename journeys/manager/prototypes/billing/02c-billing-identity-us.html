@@ -126,7 +126,7 @@
     FOCUS:     DadosCobrancaTab -> BillingIdentityForm (GAP; reaproveita Input/Label de apps/web/shared/components/ui)
     BFF CALL:  GET /v1/billing/identity (pré-preenche ao abrir a aba) ; PUT /v1/billing/identity (Salvar alterações)
     Estado: Tenant US (aqui "Sunrise Auto Spa", ilustrativo; título/topbar seguem o tenant logado): sem CNPJ/CPF e sem seletor de tipo; identificação fiscal de texto livre; país fixo US. Página em INGLÊS (idioma do tenant US): rótulos de endereço = CountrySpec.address de US (Street, Number, Apt, Suite, etc., City, State, ZIP Code 90210, regex ^\d{5}(-\d{4})?$; sem Bairro, sem consulta de CEP); "Tax ID (EIN)" texto livre (entrada de CountrySpec de tax ID = GAP). O shell do dashboard (sidebar/bottom nav) também seria localizado em produção; aqui só a página e o título.
-    ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary buttons ("Ver plano", "Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.
+    ACTION PANE: like ServiceEditPage — desktop (>=1024px) sticky .detail-aside card (22rem) with the current tab's single primary button (label/href swap in showTab via updateAside), secondary button ("Falar com a gente"), hint and the outlined red button "Cancelar assinatura" (no arrows); below 1024px the aside is hidden and the bottom .form-actions row is the single primary.
     Single primary action on this tab: "Salvar alterações" (+ secundário "Cancelar" que reverte; ambos em .form-actions, como no editor de serviço). Nenhum outro botão na aba.
   -->
 
