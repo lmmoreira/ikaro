@@ -1,4 +1,5 @@
 import type { Config } from 'jest';
+import { jestCacheDirectory } from '../../scripts/jest-cache-directory.cjs';
 
 // Typed explicitly so the tuple ['ts-jest', options] satisfies [string, unknown]
 // at both the project and top-level config sites (needed for globalSetup transform).
@@ -32,8 +33,14 @@ const typedTransform: NonNullable<Config['transform']> = {
 // storage stays on `teeny-request` ^9), drop this project and run everything without the flag.
 const REAL_STORAGE_SPEC = '[^/]*gcs[^/]*\\.integration\\.spec\\.ts$';
 
+// Jest reads `cacheDirectory` per project as well as at the top, so every inline project below
+// sets it too: a project without it falls back to `<os.tmpdir()>/jest_<uid>`, a RAM-backed tmpfs
+// on the development host (TD70).
+const cacheDirectory = jestCacheDirectory('backend');
+
 const config: Config = {
   rootDir: 'src',
+  cacheDirectory,
   testTimeout: 60000,
   // Top-level transform enables ts-jest for globalSetup/globalTeardown TypeScript files
   transform: perFileTransform,
@@ -65,6 +72,7 @@ const config: Config = {
   projects: [
     {
       displayName: 'unit',
+      cacheDirectory,
       moduleFileExtensions: ['js', 'json', 'ts'],
       rootDir: 'src',
       testRegex: '.*\\.spec\\.ts$',
@@ -74,6 +82,7 @@ const config: Config = {
     },
     {
       displayName: 'integration',
+      cacheDirectory,
       moduleFileExtensions: ['js', 'json', 'ts'],
       rootDir: 'src',
       testRegex: '.*\\.integration\\.spec\\.ts$',
@@ -96,6 +105,7 @@ const config: Config = {
       // shares the global setup of `integration` (the same module path, so Jest runs it once when
       // both projects are selected, as `pnpm test` does).
       displayName: 'integration-gcs',
+      cacheDirectory,
       moduleFileExtensions: ['js', 'json', 'ts'],
       rootDir: 'src',
       testRegex: REAL_STORAGE_SPEC,

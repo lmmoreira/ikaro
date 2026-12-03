@@ -1,7 +1,9 @@
 import type { Config } from 'jest';
+import { jestCacheDirectory } from '../../scripts/jest-cache-directory.cjs';
 
 const config: Config = {
   rootDir: '.',
+  cacheDirectory: jestCacheDirectory('hotsite-templates'),
   testEnvironment: 'node',
   testRegex: '(src|scripts)/.*\\.spec\\.ts$',
   moduleFileExtensions: ['js', 'json', 'ts'],

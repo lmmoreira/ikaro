@@ -367,6 +367,7 @@ An acceptance criterion such as "negative, fractional, zero and empty input are 
 - **`error-mapper-coverage`, `shared-vo-error-mapper-coverage`, `error-prototype-chain`:** every domain error maps to an HTTP status, and `instanceof` stays safe.
 - **`aggregate-primitive-vo`:** shared value objects replace primitive aggregate fields.
 - **`test-harness-registration`:** the integration test-data harness stays in sync with entities and migrations.
+- **`jest-cache-directory`:** every Jest config and every project in it resolves (`jest --showConfig`) to a `cacheDirectory` under the base of `jestCacheDirectory('<package>')` in `scripts/jest-cache-directory.cjs`, so no Jest cache falls back to a RAM-backed `/tmp`. → `docs/ENGINEERING_RULES_TESTING.md` § Where the Jest cache lives
 - **`tenant-access-route-metadata`:** every backend route declares its entitlement and suspension policy.
 - **`event-handler-suspension-declaration`:** every `eventBus.subscribe()` passes a literal `{ skipWhenSuspended }`: `true` on a handler that sends something outbound, `false` on audit-log, state-sync and Billing handlers.
 - **`transactional-save`, `transactional-io`:** in `contexts/*/application/**/*.use-case.ts`, every repository `save()` is textually inside the `txManager.run()` callback; and no call to a port registered in the policy's `ExternalSideEffectPort` registry (the cross-service I/O ports) runs inside it. Network I/O through a port not in that registry is not caught by this detector (`docs/ENGINEERING_RULES_BACKEND.md` § Transactions).

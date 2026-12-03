@@ -17,6 +17,7 @@ import {
   checkErrorMapperCoverage,
   checkGlobalModuleExportPairing,
   checkIkaroTypesDrift,
+  checkJestCacheDirectory,
   checkLockCatalogCoverage,
   checkNoJestFnForRepositoryOrPortMocks,
   checkOccupancyReleaseChokePoint,
@@ -45,6 +46,7 @@ import {
   type ErrorMapperException,
   type ExternalSideEffectPort,
   type IkaroTypesDriftException,
+  type JestCacheDirectoryException,
   type TenantAccessRoutePolicy,
   type TestDataHarnessRegistration,
 } from './index';
@@ -64,6 +66,9 @@ const policy = JSON.parse(
     path?: string;
     property?: string;
     name?: string;
+    rationale?: string;
+    owner?: string;
+    reviewBy?: string;
   }>;
   externalSideEffectPorts?: ExternalSideEffectPort[];
   testDataHarnessRegistrations?: TestDataHarnessRegistration[];
@@ -154,6 +159,15 @@ const ikaroTypesDriftExceptions: IkaroTypesDriftException[] = (policy.exceptions
       exception.rule === 'ikaro-types-drift' && Boolean(exception.path) && Boolean(exception.name),
   )
   .map((exception) => ({ path: exception.path, name: exception.name }));
+// Not filtered like the others: an entry missing a field must reach the detector, which rejects it.
+const jestCacheDirectoryExceptions: JestCacheDirectoryException[] = (policy.exceptions ?? [])
+  .filter((exception) => exception.rule === 'jest-cache-directory')
+  .map((exception) => ({
+    path: exception.path ?? '',
+    rationale: exception.rationale ?? '',
+    owner: exception.owner ?? '',
+    reviewBy: exception.reviewBy ?? '',
+  }));
 const closedEnumRegistry = policy.closedEnumRegistry;
 if (!closedEnumRegistry?.length) {
   throw new Error('The architecture policy must register at least one closed-enum registry entry.');
@@ -190,6 +204,7 @@ const results = [
   checkAgentContextFile(root, agentContextPolicy),
   checkDocLinkIntegrity(root, docLinkIntegrity, repositoryFiles),
   checkDocOrientation(root, docOrientation, repositoryFiles),
+  checkJestCacheDirectory(root, repositoryFiles, jestCacheDirectoryExceptions),
   checkTransactionalIo(backend, externalSideEffectPorts),
   checkTransactionalSaves(backend),
   checkErrorMapperCoverage(backend, intentionalErrorMapperGaps),
