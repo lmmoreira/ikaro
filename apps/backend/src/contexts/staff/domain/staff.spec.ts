@@ -232,6 +232,51 @@ describe('Staff', () => {
     });
   });
 
+  describe('resendInvitation()', () => {
+    it('raises one StaffInvited with the call correlationId and changes no prop of a first manager', () => {
+      const staff = Staff.inviteFromProvisioning('tenant-1', 'dona@lavacar.com.br', 'corr-prov');
+      staff.clearDomainEvents();
+      const before = {
+        name: staff.name,
+        role: staff.role,
+        invitedBy: staff.invitedBy,
+        googleOAuthId: staff.googleOAuthId,
+        isActive: staff.isActive,
+        updatedAt: staff.updatedAt,
+      };
+
+      staff.resendInvitation('corr-resend');
+
+      expect(before.name).toBeNull();
+      expect({
+        name: staff.name,
+        role: staff.role,
+        invitedBy: staff.invitedBy,
+        googleOAuthId: staff.googleOAuthId,
+        isActive: staff.isActive,
+        updatedAt: staff.updatedAt,
+      }).toEqual(before);
+      const events = staff.clearDomainEvents();
+      expect(events).toHaveLength(1);
+      const event = events[0] as StaffInvited;
+      expect(event).toBeInstanceOf(StaffInvited);
+      expect(event.tenantId).toBe('tenant-1');
+      expect(event.correlationId).toBe('corr-resend');
+      expect(event.data).toEqual({ staffId: staff.id });
+    });
+
+    it('gives every resend its own eventId, so Notification sends each one', () => {
+      const staff = Staff.inviteFromProvisioning('tenant-1', 'dona@lavacar.com.br', 'corr-prov');
+      staff.clearDomainEvents();
+
+      staff.resendInvitation('corr-1');
+      staff.resendInvitation('corr-2');
+
+      const [first, second] = staff.clearDomainEvents();
+      expect(first.eventId).not.toBe(second.eventId);
+    });
+  });
+
   describe('updateProfile()', () => {
     it('updates name and role without recording a domain event', () => {
       const staff = Staff.invite(

@@ -164,6 +164,16 @@ export class Staff extends AggregateRoot {
     );
   }
 
+  // Re-raises the invitation of a first manager who has not signed in yet (UC-127 A10). Unlike
+  // reinvite() it takes no name, role or inviter and changes no prop: the first manager was
+  // created by inviteFromProvisioning() with name = null, and reinvite() would reject that and
+  // overwrite the role and invitedBy. Whether the row is still pending is the use case's decision.
+  resendInvitation(correlationId: string): void {
+    this.addDomainEvent(
+      new StaffInvited(this.props.tenantId, correlationId, { staffId: this.props.id }),
+    );
+  }
+
   // Admin edits name/role from the team detail screen (UC-030). No domain event —
   // matches Service.update()/linkGoogleAccount()'s precedent: nothing today needs to
   // react to a profile edit. The last-active-manager guard for a MANAGER->STAFF

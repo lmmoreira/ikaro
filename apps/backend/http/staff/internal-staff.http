@@ -4,6 +4,8 @@
 # links the Google account on first login (link-google)
 # UC-025: BFF links Google account to an already-active staff record on first login
 #
+# UC-127 A10: the BFF re-raises the first manager invitation from the account-created page
+#
 # Management endpoints (list, getById, invite, deactivate) have moved to staff.http
 #
 # Prerequisites:
@@ -52,6 +54,63 @@ Content-Type: application/json
   "googleOAuthId": "{{sub}}",
   "email": "gerente@lavacar.com.br",
   "name": "Gerente Silva"
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# HAPPY PATH — resend-first-manager-invitation (UC-127 A10)
+# The BFF calls it with the tenant and email of the signed resend credential.
+# Answers 200 in every case; `sent` = the StaffInvited event was re-raised (it does not prove an
+# email left the system), `ready` = the first-manager row exists.
+#   pending first manager  → { "sent": true,  "ready": true }
+#   no such row yet        → { "sent": false, "ready": false }
+#   Google already linked  → { "sent": false, "ready": true }
+# ─────────────────────────────────────────────────────────────────────────────
+
+###
+
+### Re-raise the invitation of a first manager who has not signed in yet
+POST {{baseUrl}}/internal/staff/resend-first-manager-invitation
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{
+  "tenantId": "{{tenantId}}",
+  "email": "gerente@lavacar.com.br"
+}
+
+###
+
+### No first-manager row for this email in the tenant → 200 { sent: false, ready: false } (never a 404)
+POST {{baseUrl}}/internal/staff/resend-first-manager-invitation
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{
+  "tenantId": "{{tenantId}}",
+  "email": "nobody@lavacar.com.br"
+}
+
+###
+
+### 400 — tenantId is not a UUID
+POST {{baseUrl}}/internal/staff/resend-first-manager-invitation
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{
+  "tenantId": "not-a-uuid",
+  "email": "gerente@lavacar.com.br"
+}
+
+###
+
+### 401 — Missing X-Internal-Key
+POST {{baseUrl}}/internal/staff/resend-first-manager-invitation
+Content-Type: application/json
+
+{
+  "tenantId": "{{tenantId}}",
+  "email": "gerente@lavacar.com.br"
 }
 
 # ─────────────────────────────────────────────────────────────────────────────

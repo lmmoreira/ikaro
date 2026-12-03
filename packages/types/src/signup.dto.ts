@@ -35,3 +35,14 @@ export interface SignupTenantResponse {
   tenantSlug: string;
   nextPath: string;
 }
+
+/**
+ * `POST /v1/public/signup/resend` `200` (UC-127 A10), and the backend's answer behind it. `sent`: the
+ * first-manager invitation was re-raised (it does not prove an email left the system: Notification
+ * acks without sending while the tenant has no invitation template). `ready`: the first-manager
+ * row exists, so the one-click Google sign-in works. Never carries the tenant or the email.
+ */
+export interface SignupResendResponse {
+  sent: boolean;
+  ready: boolean;
+}

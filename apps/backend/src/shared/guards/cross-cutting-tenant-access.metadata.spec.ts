@@ -38,7 +38,7 @@ const MAPPING: ControllerMapping[] = [
   { controller: InternalTenantController, minRoutes: 1 },
   { controller: InternalTenantReadController, minRoutes: 4 },
   { controller: InternalCustomerController, minRoutes: 2 },
-  { controller: InternalStaffController, minRoutes: 3 },
+  { controller: InternalStaffController, minRoutes: 4 },
   { controller: CronBookingController, minRoutes: 2 },
   { controller: CronLoyaltyController, minRoutes: 2 },
   { controller: CronChatbotController, minRoutes: 2 },
@@ -74,8 +74,8 @@ describe('Cross-cutting backend routes — tenant access mapping (M25-S20)', () 
     },
   );
 
-  it('maps the 36 routes of the sixteen controllers', () => {
-    expect(rows).toHaveLength(36);
+  it('maps the 37 routes of the sixteen controllers', () => {
+    expect(rows).toHaveLength(37);
   });
 
   it('keeps the suspended-tenant-ids read explicit on its own handler', () => {

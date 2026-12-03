@@ -69,7 +69,11 @@ export class InMemoryStaffRepository implements IStaffRepository {
     ).length;
   }
 
+  // How many times save() wrote a row, so a use case that must not write one can be told apart.
+  saveCallCount = 0;
+
   async save(staff: Staff): Promise<void> {
+    this.saveCallCount++;
     this.store.set(staff.id, staff);
     await drainDomainEvents(staff, this.outboxPublisher);
   }

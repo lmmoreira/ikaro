@@ -212,7 +212,8 @@ export class UpdateXxxUseCase {
     // 5. No event flush here: for an event-emitting aggregate, repo.save() drains its domain
     //    events into the outbox inside the same transaction (ENGINEERING_RULES_BACKEND.md,
     //    "Aggregate domain events → outbox (repo auto-flush)"). Never inject EVENT_BUS or call
-    //    clearDomainEvents() in a use case.
+    //    clearDomainEvents() in a use case. A method that changes no state publishes through
+    //    IDomainEventPublisher.publishPending(aggregate) instead of a save().
 
     return { id: entity.id /* ... */ };
   }

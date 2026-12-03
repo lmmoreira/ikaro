@@ -11,6 +11,7 @@ import { GetStaffTenantsByIdUseCase } from './application/use-cases/get-staff-te
 import { GetStaffByIdUseCase } from './application/use-cases/get-staff-by-id.use-case';
 import { GetStaffByOAuthIdUseCase } from './application/use-cases/get-staff-by-oauth-id.use-case';
 import { InviteStaffUseCase } from './application/use-cases/invite-staff.use-case';
+import { ResendFirstManagerInvitationUseCase } from './application/use-cases/resend-first-manager-invitation.use-case';
 import { UpdateStaffProfileUseCase } from './application/use-cases/update-staff-profile.use-case';
 import { GetStaffUseCase } from './application/use-cases/get-staff.use-case';
 import { InternalStaffController } from './infrastructure/controllers/internal-staff.controller';
@@ -37,6 +38,7 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
     DeactivateStaffUseCase,
     ActivateStaffUseCase,
     CreateInitialManagerUseCase,
+    ResendFirstManagerInvitationUseCase,
     TenantProvisionedHandler,
     StaffAuditLogHandler,
   ],

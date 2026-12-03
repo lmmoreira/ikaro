@@ -693,10 +693,11 @@ Customer clicks "Cancel"
 ### **Staff Context Events** (Staff Context)
 
 #### **StaffInvited**
-- **Trigger:** Two sources:
+- **Trigger:** Three sources:
   1. MANAGER invites a new team member (UC-028)
   2. M04-S06 `TenantProvisionedHandler` creates the first MANAGER staff during tenant provisioning
-- **State change:** A new `Staff` row is created with `isActive = true` and `googleOAuthId = null` — `googleOAuthId IS NULL` is what marks the invite as pending the first Google OAuth login (`Staff.invite` / `Staff.inviteFromProvisioning`)
+  3. The visitor who just signed up asks for the first manager's invitation again from the account-created page (UC-127 A10, M26-S25): `Staff.resendInvitation()` raises the same event for the pending first manager, with a fresh `eventId`, so Notification sends the email again (consumers dedup by `eventId`, never by `staffId`)
+- **State change:** (a resend, source 3, changes no state) A new `Staff` row is created with `isActive = true` and `googleOAuthId = null` — `googleOAuthId IS NULL` is what marks the invite as pending the first Google OAuth login (`Staff.invite` / `Staff.inviteFromProvisioning`)
 - **Data:**
   ```json
   {

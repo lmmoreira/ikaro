@@ -9,6 +9,7 @@ export class StaffBuilder {
   private name = 'Test User';
   private invitedBy: string | null = null;
   private googleOAuthId: string | null = null;
+  private provisionedFirstManager = false;
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
@@ -30,6 +31,12 @@ export class StaffBuilder {
     return this;
   }
 
+  // The shape the first manager has after tenant provisioning: invited by the system, no name yet.
+  withProvisionedFirstManager(): this {
+    this.provisionedFirstManager = true;
+    return this;
+  }
+
   withInvitedBy(invitedBy: string | null): this {
     this.invitedBy = invitedBy;
     return this;
@@ -41,14 +48,16 @@ export class StaffBuilder {
   }
 
   build(): Staff {
-    const staff = Staff.invite(
-      this.tenantId,
-      this.email,
-      this.role,
-      this.name,
-      this.invitedBy,
-      DEFAULT_CORRELATION,
-    );
+    const staff = this.provisionedFirstManager
+      ? Staff.inviteFromProvisioning(this.tenantId, this.email, DEFAULT_CORRELATION)
+      : Staff.invite(
+          this.tenantId,
+          this.email,
+          this.role,
+          this.name,
+          this.invitedBy,
+          DEFAULT_CORRELATION,
+        );
     staff.clearDomainEvents(); // builders don't produce events in tests
     if (this.googleOAuthId) {
       staff.linkGoogleAccount(this.googleOAuthId, this.name);
