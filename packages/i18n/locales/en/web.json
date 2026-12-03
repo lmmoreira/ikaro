@@ -1333,7 +1333,8 @@
           "CONTACT": "Contact",
           "FOOTER": "Footer",
           "CHATBOT": "Chatbot",
-          "LEAD_FORM": "Lead form"
+          "LEAD_FORM": "Lead form",
+          "TRIAL_SIGNUP_CTA": "Free trial call to action"
         },
         "configShell": {
           "backLabel": "Back",
@@ -1782,6 +1783,10 @@
             "factLabel": "Highlight {position} label",
             "removeFact": "Remove highlight {position}",
             "statementImageHint": "The image comes from “Section appearance” below: add a background image there."
+          },
+          "trialSignupCta": {
+            "unavailableTitle": "Settings coming soon",
+            "unavailableBody": "The settings screen for this call to action is not available yet. The saved module stays on the site and can be turned on or off from the module list."
           },
           "presentation": {
             "title": "Section appearance",

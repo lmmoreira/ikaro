@@ -52,7 +52,8 @@ export type HotsiteModuleType =
   | 'CONTACT'
   | 'FOOTER'
   | 'CHATBOT'
-  | 'LEAD_FORM';
+  | 'LEAD_FORM'
+  | 'TRIAL_SIGNUP_CTA';
 
 // The hotsite modules that need a Billing feature of their own. Every other module type rides on
 // the page's `HOTSITE` feature, so it has no entry. A tenant without the feature gets the module

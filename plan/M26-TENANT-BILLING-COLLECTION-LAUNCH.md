@@ -2356,7 +2356,7 @@ Docs, journeys and plan (docs only):
 
 **Acceptance criteria — technical:**
 - Unit — shared packages:
-  - [ ] Data schema (`hotsite-schemas` spec, `hotsite-module-contract` fixtures): title 0 and 81 rejected, 1 and 80 accepted; subtitle 201 rejected, 200 accepted; `ctaLabel` 0 and 31 rejected, 1 and 30 accepted; an unknown `variant` and a stray `href` rejected (strict); `variant` defaults to `centered`
+  - [ ] Data schema (`hotsite-schemas` spec, `hotsite-module-contract` fixtures): title 0 and 81 rejected, 1 and 80 accepted; subtitle 201 rejected, 200 accepted; `ctaLabel` 0 and 31 rejected, 1 and 30 accepted; an unknown `variant` and a stray `href` rejected (strict); `variant` stays optional (an omitted one stays omitted, the renderer defaults it to `centered`)
   - [ ] Closed-enum parity: `HOTSITE_MODULE_TYPES` and `HotsiteModuleType` carry the same 13 members (`closed-enum-registry`, `ikaro-types-drift`); `hotsite-modules.spec.ts` fails if a canonical type has no schema
   - [ ] `packages/hotsite-templates` `catalogue.spec.ts`: every template lists each type except `OWNER_ONLY_MODULE_TYPES` exactly once, and none carries it
 - Unit — backend domain and application:
@@ -2372,7 +2372,7 @@ Docs, journeys and plan (docs only):
   - [ ] `HotsiteModuleView.spec.tsx`: the type renders nothing; `hotsite-editor-lazy-panels.spec.tsx`: an explicit assertion that `MODULE_CONFIG_PANELS['TRIAL_SIGNUP_CTA']` exists (the spec's loop follows `MODULE_ORDER`, which stays at 12); `TrialSignupCtaConfigPanel.spec.tsx`: the notice renders in both locales
   - [ ] Existing hotsite suites (`HotsiteModuleView`, `module-contract.parity`, `manifest-schema`, `LayoutTab`, `locked-modules`) pass unchanged: a non-owner's Layout list still shows twelve rows
 - Integration (real database; `hotsite-trial-signup-cta.integration.spec.ts`, `update-hotsite-content.use-case.integration.spec.ts`, `apply-hotsite-template.use-case.integration.spec.ts`):
-  - [ ] the owner tenant saves the module through `PATCH /tenants/hotsite`; `GET` returns it with `isPlatformOwner: true`; the public manifest includes it when enabled and omits it when disabled; **entitlement filtering never removes it** (a tenant with no feature still gets it)
+  - [ ] the owner tenant saves the module through `PATCH /tenants/hotsite`; `GET` returns it with `isPlatformOwner: true`; the public manifest carries it with its `enabled` flag (the page renders enabled modules only; the manifest keeps disabled entries); **entitlement filtering never removes it** (a tenant with no feature still gets it)
   - [ ] another tenant's `PATCH` with the module answers `422 PLATFORM_HOTSITE_MODULE_OWNER_ONLY` and leaves its layout unchanged; its `GET` returns `isPlatformOwner: false`
   - [ ] a template apply on the owner's tenant with the module in the draft returns it kept, enabled and disabled alike, and the apply persists nothing (it returns a draft; saving it then round-trips); with no module in the draft nothing is added; a draft forged by a non-owner never gets it back
   - [ ] existing hotsite and template integration suites pass unchanged

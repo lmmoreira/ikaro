@@ -4,6 +4,7 @@ import { mapSharedAddressError } from '../../../../shared/http/address-validatio
 import { mapSharedVoError } from '../../../../shared/http/vo-validation-error.mapper';
 import {
   HotsiteConfigConcurrentModificationError,
+  HotsiteModuleOwnerOnlyError,
   HotsiteNotFoundError,
   HotsiteTemplateNotFoundError,
   LeadFormConfigConcurrentModificationError,
@@ -91,12 +92,13 @@ function mapSignupError(err: unknown): void {
 }
 
 // Every rule the Platform tenant policy refuses with a `422`: the slug rules above, and a change of
-// the business timezone, which is set at signup and never edited (TD61). `422`, not the `409` of an
+// the business timezone, which is set at signup and never edited (TD61), and a hotsite module only
+// the platform-owner tenant may hold (UC-131; the sibling layout errors stay `400`). `422`, not the `409` of an
 // inactive tenant: the request is well formed and the rule refuses it. Returns without throwing for
 // any other error.
 function mapTenantRuleError(err: unknown): void {
   mapSlugError(err);
-  if (err instanceof TenantTimezoneImmutableError) {
+  if (err instanceof TenantTimezoneImmutableError || err instanceof HotsiteModuleOwnerOnlyError) {
     throw throwProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, err.code, err.message, err.field);
   }
 }

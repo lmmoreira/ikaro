@@ -13,6 +13,7 @@ import {
   HotsiteModuleData,
   HotsiteSeo,
 } from '../../domain/hotsite-config.aggregate';
+import { PLATFORM_OWNER_POLICY, PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { ApplyHotsiteTemplateDto } from '../dtos/apply-hotsite-template.dto';
 import { ITenantRepository, TENANT_REPOSITORY } from '../ports/tenant-repository.port';
@@ -44,6 +45,7 @@ export class ApplyHotsiteTemplateUseCase {
     @Inject(STORAGE_SERVICE) private readonly storageService: IStorageService,
     private readonly materializer: HotsiteTemplateMaterializer,
     private readonly imageUrlResolver: HotsiteImageUrlResolver,
+    @Inject(PLATFORM_OWNER_POLICY) private readonly platformOwnerPolicy: PlatformOwnerPolicy,
   ) {}
 
   async execute(
@@ -69,6 +71,7 @@ export class ApplyHotsiteTemplateUseCase {
         seo: { ...DEFAULT_HOTSITE_SEO, ...content.seo },
       },
       maxBookingAdvanceDays: tenant.settings.booking.maxBookingAdvanceDays,
+      isPlatformOwner: this.platformOwnerPolicy.isOwner(tenant.slug.value),
     });
 
     const resolved = this.imageUrlResolver.resolve(

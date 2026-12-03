@@ -21,6 +21,7 @@ import {
   NavigationModuleDataSchema,
   ServiceListModuleDataSchema,
   TestimonialsModuleDataSchema,
+  TrialSignupCtaModuleDataSchema,
 } from './module-schemas';
 import { resolveItemPresentation, resolveItemTints } from './presentation-tokens';
 import type { HotsiteModuleParsed, HotsiteModuleRenderPlanItem } from './render-plan.types';
@@ -57,6 +58,7 @@ const MODULE_SCHEMAS = {
   FOOTER: FooterModuleDataSchema,
   CHATBOT: ChatbotModuleDataSchema,
   LEAD_FORM: LeadFormModuleDataSchema,
+  TRIAL_SIGNUP_CTA: TrialSignupCtaModuleDataSchema,
 } satisfies Record<
   HotsiteModuleType,
   { safeParse(data: unknown): { success: boolean; data?: unknown } }

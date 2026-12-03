@@ -6,7 +6,10 @@ import {
   HotsiteModuleData,
   HotsiteSeo,
 } from '../../domain/hotsite-config.aggregate';
-import { assertValidLayoutStructure } from '../../domain/hotsite-layout.rules';
+import {
+  OWNER_ONLY_MODULE_TYPES,
+  assertValidLayoutStructure,
+} from '../../domain/hotsite-layout.rules';
 import { MaterializedTemplate } from '../ports/template-catalogue.port';
 
 export interface HotsiteTemplateDraft {
@@ -20,6 +23,8 @@ export interface MaterializeHotsiteTemplateInput {
   draft: HotsiteTemplateDraft;
   /** The tenant's `booking.maxBookingAdvanceDays`; a carousel can never show more days than this. */
   maxBookingAdvanceDays: number;
+  /** Whether the tenant is the platform owner (PlatformOwnerPolicy): only then is its own owner-only module kept. */
+  isPlatformOwner: boolean;
 }
 
 export interface MaterializeHotsiteTemplateResult {
@@ -66,11 +71,22 @@ export class HotsiteTemplateMaterializer {
     });
 
     const safeLayout = this.fitToTenant(layout, input.maxBookingAdvanceDays);
-    assertValidLayoutStructure(safeLayout);
+    // The template source is checked alone, as a tenant that is not the owner: a template that
+    // carries an owner-only module is a defect for every tenant, the owner included.
+    assertValidLayoutStructure(safeLayout, { isPlatformOwner: false });
+
+    // The owner's own owner-only module is not part of any template, so it would be dropped with
+    // the rest of the draft's layout. Keep it as it is (data, enabled, presentation), at the end.
+    // The draft is request input, so only the owner's is ever kept.
+    const ownerModules = input.isPlatformOwner
+      ? draft.layout.filter((module) => OWNER_ONLY_MODULE_TYPES.has(module.type))
+      : [];
+    const finalLayout = [...safeLayout, ...ownerModules];
+    assertValidLayoutStructure(finalLayout, { isPlatformOwner: input.isPlatformOwner });
 
     return {
       branding: this.mergeBranding(template, draft),
-      layout: safeLayout,
+      layout: finalLayout,
       seo: draft.seo,
       appliedSampleTestimonials: this.appliedSamples(template, draftByType.get('TESTIMONIALS')),
     };

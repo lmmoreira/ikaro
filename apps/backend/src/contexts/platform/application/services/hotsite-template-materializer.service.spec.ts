@@ -1,4 +1,7 @@
-import { HotsiteNavigationTargetNotEnabledError } from '../../domain/errors/platform-domain.error';
+import {
+  HotsiteModuleOwnerOnlyError,
+  HotsiteNavigationTargetNotEnabledError,
+} from '../../domain/errors/platform-domain.error';
 import {
   DEFAULT_HOTSITE_SEO,
   HotsiteModule,
@@ -52,11 +55,13 @@ function apply(
   d: HotsiteTemplateDraft,
   maxBookingAdvanceDays = 365,
   locale: 'pt-BR' | 'en' = 'pt-BR',
+  isPlatformOwner = false,
 ) {
   return new HotsiteTemplateMaterializer().materialize({
     template: template(templateId, locale),
     draft: d,
     maxBookingAdvanceDays,
+    isPlatformOwner,
   });
 }
 
@@ -159,6 +164,65 @@ describe('HotsiteTemplateMaterializer', () => {
       apply('mimo-pet', d);
 
       expect(JSON.stringify(d)).toBe(before);
+    });
+  });
+
+  describe('TRIAL_SIGNUP_CTA (platform owner only)', () => {
+    const cta = (enabled = true): HotsiteModule => ({
+      type: 'TRIAL_SIGNUP_CTA',
+      enabled,
+      data: { title: 'Teste grátis', ctaLabel: 'Começar' } as HotsiteModuleData,
+      presentation: { surface: 'primary' },
+    });
+    const ownerDraft = (enabled = true): HotsiteTemplateDraft =>
+      draft({ layout: [module('HERO', true, { title: 'Meu hero' }), cta(enabled)] });
+
+    it.each([true, false])(
+      'rejects a template source that carries it, with the owner flag %s',
+      (isPlatformOwner) => {
+        const base = template('casa47');
+        const withCta = { ...base, layout: [...base.layout, cta()] };
+
+        expect(() =>
+          new HotsiteTemplateMaterializer().materialize({
+            template: withCta,
+            draft: draft(),
+            maxBookingAdvanceDays: 365,
+            isPlatformOwner,
+          }),
+        ).toThrow(HotsiteModuleOwnerOnlyError);
+      },
+    );
+
+    it.each([true, false])(
+      "keeps the owner's own module, enabled %s, with its data and presentation, at the end",
+      (enabled) => {
+        const result = apply('casa47', ownerDraft(enabled), 365, 'pt-BR', true);
+
+        expect(result.layout.at(-1)).toEqual(cta(enabled));
+        expect(result.layout.filter((m) => m.type === 'TRIAL_SIGNUP_CTA')).toHaveLength(1);
+      },
+    );
+
+    it('adds nothing for the owner whose draft has no such module', () => {
+      const result = apply('casa47', draft(), 365, 'pt-BR', true);
+
+      expect(result.layout.map((m) => m.type)).not.toContain('TRIAL_SIGNUP_CTA');
+    });
+
+    it('does not keep it for a tenant that is not the owner: the draft is request input', () => {
+      const result = apply('casa47', ownerDraft(), 365, 'pt-BR', false);
+
+      expect(result.layout.map((m) => m.type)).not.toContain('TRIAL_SIGNUP_CTA');
+    });
+
+    it('still follows the template for every other module when the owner module is kept', () => {
+      const withCta = apply('lume-studio', ownerDraft(), 365, 'pt-BR', true).layout.slice(0, -1);
+      const without = apply('lume-studio', draft(), 365, 'pt-BR', true).layout;
+
+      expect(withCta.map((m) => [m.type, m.enabled])).toEqual(
+        without.map((m) => [m.type, m.enabled]),
+      );
     });
   });
 
@@ -325,6 +389,7 @@ describe('HotsiteTemplateMaterializer', () => {
           template: broken,
           draft: draft(),
           maxBookingAdvanceDays: 365,
+          isPlatformOwner: false,
         }),
       ).toThrow();
     });
@@ -341,6 +406,7 @@ describe('HotsiteTemplateMaterializer', () => {
           template: broken,
           draft: draft(),
           maxBookingAdvanceDays: 365,
+          isPlatformOwner: false,
         }),
       ).toThrow(HotsiteNavigationTargetNotEnabledError);
     });

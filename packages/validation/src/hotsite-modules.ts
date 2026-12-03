@@ -7,6 +7,7 @@ import {
   HotsiteModulePresentationSchema,
   NavigationModuleDataSchema,
   ServiceDetailPageSettingsSchema,
+  TrialSignupCtaModuleDataSchema,
 } from '@ikaro/types';
 
 // The canonical, request-boundary schema for every hotsite layout module. It replaces
@@ -14,7 +15,7 @@ import {
 // field-level violation (`layout.0.data.itemAction`) before it ever reaches the aggregate.
 //
 // Two shapes of "closed", deliberately:
-//   - the two newer types (NAVIGATION, CONTENT_BLOCK) use strict objects, defined once in
+//   - the three newer types (NAVIGATION, CONTENT_BLOCK, TRIAL_SIGNUP_CTA) use strict objects, defined once in
 //     @ikaro/types and shared with apps/web (hotsite-schemas.ts): an unknown key
 //     is rejected, because no stored manifest can hold one yet;
 //   - the ten older types use loose objects whose declared keys are fully validated (required
@@ -200,6 +201,7 @@ export const HotsiteModuleSchema = z.discriminatedUnion('type', [
   entry('FOOTER', FooterDataSchema),
   entry('CHATBOT', ChatbotDataSchema),
   entry('LEAD_FORM', LeadFormDataSchema),
+  entry('TRIAL_SIGNUP_CTA', TrialSignupCtaModuleDataSchema),
 ]);
 
 export type HotsiteModuleInput = z.infer<typeof HotsiteModuleSchema>;

@@ -85,6 +85,10 @@ export function HotsiteModuleView({
       );
     case 'LEAD_FORM':
       return <LeadFormModule data={parsed.data} slug={slug} {...section} />;
+    case 'TRIAL_SIGNUP_CTA':
+      // The contract and the owner rule ship first (M26-S26); the component is M26-S34, so an
+      // owner's saved entry renders nothing until then.
+      return null;
     case 'FOOTER':
       return (
         <Footer

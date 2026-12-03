@@ -165,6 +165,21 @@ describe('buildHotsiteModuleRenderPlan', () => {
     expect(plan[0].parsed.type).toBe('ABOUT');
   });
 
+  it('parses an enabled TRIAL_SIGNUP_CTA and drops one with an invalid or unknown-key data', () => {
+    const valid = { variant: 'left-aligned' as const, title: 'Teste grátis', ctaLabel: 'Começar' };
+
+    const plan = buildHotsiteModuleRenderPlan(
+      [
+        makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: valid }),
+        makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: { ...valid, href: '/other' } }),
+      ],
+      false,
+    );
+
+    expect(plan).toHaveLength(1);
+    expect(plan[0].parsed).toEqual({ type: 'TRIAL_SIGNUP_CTA', data: valid });
+  });
+
   it('returns an empty plan when every enabled module is malformed', () => {
     const layout = [
       makeLayoutItem({ type: 'HERO', data: { title: 'no cta' } }),

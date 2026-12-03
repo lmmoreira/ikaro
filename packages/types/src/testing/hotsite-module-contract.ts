@@ -248,6 +248,34 @@ export const HOTSITE_MODULE_CONTRACT_CASES: readonly HotsiteModuleContractCase[]
   reject('LEAD_FORM', 'missing ctaLabel', { title: 'T' }),
   reject('LEAD_FORM', 'unknown bgStyle', { title: 'T', ctaLabel: 'Go', bgStyle: 'zzz' }),
 
+  // TRIAL_SIGNUP_CTA — strict (a stray key, `href` included, is rejected: the target is fixed)
+  accept('TRIAL_SIGNUP_CTA', 'minimal', { title: 'T', ctaLabel: 'Go' }),
+  accept('TRIAL_SIGNUP_CTA', 'left-aligned with subtitle', {
+    variant: 'left-aligned',
+    title: text(80),
+    subtitle: text(200),
+    ctaLabel: text(30),
+  }),
+  reject('TRIAL_SIGNUP_CTA', 'empty title', { title: '', ctaLabel: 'Go' }),
+  reject('TRIAL_SIGNUP_CTA', 'title over 80', { title: text(81), ctaLabel: 'Go' }),
+  reject('TRIAL_SIGNUP_CTA', 'subtitle over 200', {
+    title: 'T',
+    subtitle: text(201),
+    ctaLabel: 'Go',
+  }),
+  reject('TRIAL_SIGNUP_CTA', 'empty ctaLabel', { title: 'T', ctaLabel: '' }),
+  reject('TRIAL_SIGNUP_CTA', 'ctaLabel over 30', { title: 'T', ctaLabel: text(31) }),
+  reject('TRIAL_SIGNUP_CTA', 'unknown variant', {
+    title: 'T',
+    ctaLabel: 'Go',
+    variant: 'immersive',
+  }),
+  reject('TRIAL_SIGNUP_CTA', 'a configurable link target', {
+    title: 'T',
+    ctaLabel: 'Go',
+    href: '/x',
+  }),
+
   // CONTENT_BLOCK — new type, closed variant union, every variant strict
   accept('CONTENT_BLOCK', 'trust-grid', {
     ...block,

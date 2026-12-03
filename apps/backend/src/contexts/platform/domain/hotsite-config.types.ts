@@ -4,6 +4,7 @@ import type {
   NavigationModuleData,
   ServiceDetailPageSettings,
   ServiceListItemAction,
+  TrialSignupCtaModuleData,
 } from '@ikaro/types';
 import type { HotsiteModuleType } from '@ikaro/validation';
 import { HexColor } from '../../../shared/value-objects/hex-color.vo';
@@ -32,6 +33,7 @@ export type {
   NavigationModuleData,
   ServiceDetailPageSettings,
   ServiceListItemAction,
+  TrialSignupCtaModuleData,
 };
 
 // Shared by HeroModuleData/BookingCtaModuleData's backgroundImagePosition, contentPositionX, and
@@ -199,7 +201,8 @@ export type HotsiteModuleData =
   | ContactModuleData
   | FooterModuleData
   | ChatbotModuleData
-  | LeadFormModuleData;
+  | LeadFormModuleData
+  | TrialSignupCtaModuleData;
 
 export interface HotsiteModule {
   type: HotsiteModuleType;
@@ -295,4 +298,6 @@ export type ReconstituteInput = Omit<HotsiteConfigProps, 'branding' | 'seo'> & {
 
 export interface LayoutValidationContext {
   maxBookingAdvanceDays: number;
+  /** Whether the saving tenant is the platform-owner tenant (PlatformOwnerPolicy). Required, no default: a caller that forgets it fails `tsc`. */
+  isPlatformOwner: boolean;
 }

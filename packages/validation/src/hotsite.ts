@@ -121,6 +121,7 @@ export const HOTSITE_MODULE_TYPES = [
   'FOOTER',
   'CHATBOT',
   'LEAD_FORM',
+  'TRIAL_SIGNUP_CTA',
 ] as const;
 
 export type HotsiteModuleType = (typeof HOTSITE_MODULE_TYPES)[number];

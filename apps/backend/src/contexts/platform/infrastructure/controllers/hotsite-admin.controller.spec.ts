@@ -7,6 +7,7 @@ import { HotsiteConfigBuilder } from '../../../../test/builders/platform';
 import { InMemoryHotsiteConfigRepository } from '../../../../test/repositories/platform/in-memory-hotsite-config.repository';
 import { InMemoryLeadFormConfigRepository } from '../../../../test/repositories/platform/in-memory-lead-form-config.repository';
 import { InMemoryTenantRepository } from '../../../../test/repositories/platform/in-memory-tenant.repository';
+import { PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { FeatureBookingPhotoUseCase } from '../../application/use-cases/feature-booking-photo.use-case';
@@ -59,6 +60,8 @@ describe('HotsiteAdminController', () => {
         updatedAt: now,
       }),
     );
+    // 'ikaro' is not this spec's tenant ('tenant-a'): the field must be present and false for it.
+    const ownerPolicy = new PlatformOwnerPolicy('ikaro');
     const ctx = new RequestContextBuilder().withTenantId(TENANT_A).build();
     const txManager = new InMemoryTransactionManager();
     const imagePathsService = new HotsiteImagePathsService();
@@ -70,7 +73,7 @@ describe('HotsiteAdminController', () => {
 
     controller = new HotsiteAdminController(
       ctx,
-      new GetHotsiteContentUseCase(hotsiteContentReader),
+      new GetHotsiteContentUseCase(hotsiteContentReader, tenantRepo, ownerPolicy),
       new UpdateHotsiteContentUseCase(
         repo,
         leadFormConfigRepo,
@@ -84,6 +87,7 @@ describe('HotsiteAdminController', () => {
         ),
         new HotsiteImageUrlResolver(),
         storageService,
+        ownerPolicy,
       ),
       new PublishHotsiteUseCase(repo, tenantRepo, frontendRevalidation, txManager),
       new UnpublishHotsiteUseCase(repo, tenantRepo, frontendRevalidation, txManager),
@@ -98,6 +102,7 @@ describe('HotsiteAdminController', () => {
         storageService,
         new HotsiteTemplateMaterializer(),
         new HotsiteImageUrlResolver(),
+        ownerPolicy,
       ),
     );
   });
@@ -113,6 +118,12 @@ describe('HotsiteAdminController', () => {
       expect(result.layout).toEqual(config.layout);
       expect(result.seo).toEqual(config.seo);
       expect(result.isPublished).toBe(config.isPublished);
+    });
+
+    it('returns isPlatformOwner, false for a tenant that is not the platform owner', async () => {
+      await repo.save(new HotsiteConfigBuilder().withTenantId(TENANT_A).buildWithContent());
+
+      expect((await controller.getContent()).isPlatformOwner).toBe(false);
     });
 
     it('maps HotsiteNotFoundError to 404 when no config exists for the tenant', async () => {
@@ -131,6 +142,14 @@ describe('HotsiteAdminController', () => {
       const result = await controller.updateContent({ branding: { primaryColor: '#FF5733' } });
 
       expect(result.branding.primaryColor).toBe('#FF5733');
+    });
+
+    it('returns isPlatformOwner as the read does, false for a tenant that is not the owner', async () => {
+      await repo.save(new HotsiteConfigBuilder().withTenantId(TENANT_A).buildWithContent());
+
+      const result = await controller.updateContent({ branding: { primaryColor: '#FF5733' } });
+
+      expect(result.isPlatformOwner).toBe(false);
     });
 
     it('maps HotsiteNotFoundError to 404 when no config exists for the tenant', async () => {

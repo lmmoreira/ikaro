@@ -16,6 +16,7 @@ import {
   HotsiteSeo,
 } from '../../domain/hotsite-config.aggregate';
 import { LeadFormConfig } from '../../domain/lead-form-config.aggregate';
+import { PLATFORM_OWNER_POLICY, PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { HotsiteImagePromotionService } from '../services/hotsite-image-promotion.service';
@@ -37,6 +38,8 @@ export interface UpdateHotsiteContentUseCaseResult {
   layout: HotsiteModule[];
   seo: HotsiteSeo;
   isPublished: boolean;
+  /** Whether the saving tenant is the platform owner: the editor offers TRIAL_SIGNUP_CTA only then. */
+  isPlatformOwner: boolean;
 }
 
 /**
@@ -61,6 +64,7 @@ export class UpdateHotsiteContentUseCase {
     private readonly imagePromotionService: HotsiteImagePromotionService,
     private readonly imageUrlResolver: HotsiteImageUrlResolver,
     @Inject(STORAGE_SERVICE) private readonly storageService: IStorageService,
+    @Inject(PLATFORM_OWNER_POLICY) private readonly platformOwnerPolicy: PlatformOwnerPolicy,
   ) {}
 
   async execute(dto: UpdateHotsiteContentUseCaseInput): Promise<UpdateHotsiteContentUseCaseResult> {
@@ -91,6 +95,7 @@ export class UpdateHotsiteContentUseCase {
 
     const leadFormConfig = await this.resolveLeadFormConfig(tenantId, audienceMode, questions);
 
+    let isPlatformOwner = false;
     await this.txManager.run(async () => {
       // Locked and re-read here, not before the transaction — carouselDays vs.
       // maxBookingAdvanceDays is a cross-aggregate invariant (Tenant vs. HotsiteConfig). Reading
@@ -100,8 +105,10 @@ export class UpdateHotsiteContentUseCase {
       const tenant = await this.tenantRepo.findByIdForUpdate(tenantId);
       if (!tenant) throw new TenantNotFoundError(tenantId);
 
+      isPlatformOwner = this.platformOwnerPolicy.isOwner(tenant.slug.value);
       config.updateContent(branding, layout, seo, {
         maxBookingAdvanceDays: tenant.settings.booking.maxBookingAdvanceDays,
+        isPlatformOwner,
       });
 
       await this.hotsiteConfigRepo.save(config);
@@ -111,7 +118,7 @@ export class UpdateHotsiteContentUseCase {
       );
     });
 
-    return this.buildResult(config);
+    return this.buildResult(config, isPlatformOwner);
   }
 
   // Symmetric with GetHotsiteContentUseCase/HotsiteContentReader.readResolved: stored fields
@@ -122,7 +129,10 @@ export class UpdateHotsiteContentUseCase {
   // which local dev's `.env` does but staging's Terraform-provisioned base URL deliberately
   // does not (host-only, to allow a future custom-domain/CDN swap) — so the reopened editor
   // silently shows a broken image after any Publish in staging/prod.
-  private buildResult(config: HotsiteConfig): UpdateHotsiteContentUseCaseResult {
+  private buildResult(
+    config: HotsiteConfig,
+    isPlatformOwner: boolean,
+  ): UpdateHotsiteContentUseCaseResult {
     const resolved = this.imageUrlResolver.resolve(
       config.branding,
       config.layout,
@@ -135,6 +145,7 @@ export class UpdateHotsiteContentUseCase {
       layout: resolved.layout,
       seo: resolved.seo,
       isPublished: config.isPublished,
+      isPlatformOwner,
     };
   }
 

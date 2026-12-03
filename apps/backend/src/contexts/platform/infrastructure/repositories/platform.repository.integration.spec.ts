@@ -172,7 +172,7 @@ describe('Platform repositories (integration)', () => {
         description: 'Agende sua lavagem rápido e fácil.',
         ogImageUrl: '',
       },
-      { maxBookingAdvanceDays: 90 },
+      { maxBookingAdvanceDays: 90, isPlatformOwner: false },
     );
     await hotsiteRepo.save(config);
 
@@ -254,13 +254,13 @@ describe('Platform repositories (integration)', () => {
       { ...DEFAULT_HOTSITE_BRANDING, primaryColor: '#111111' },
       [],
       { title: null, description: null, ogImageUrl: '' },
-      { maxBookingAdvanceDays: 90 },
+      { maxBookingAdvanceDays: 90, isPlatformOwner: false },
     );
     copyB!.updateContent(
       { ...DEFAULT_HOTSITE_BRANDING, primaryColor: '#222222' },
       [],
       { title: null, description: null, ogImageUrl: '' },
-      { maxBookingAdvanceDays: 90 },
+      { maxBookingAdvanceDays: 90, isPlatformOwner: false },
     );
 
     await hotsiteRepo.save(copyA!);
