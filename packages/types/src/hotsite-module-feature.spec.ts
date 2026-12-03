@@ -19,6 +19,8 @@ describe('HOTSITE_MODULE_FEATURE', () => {
     'CONTENT_BLOCK',
     'CONTACT',
     'FOOTER',
+    // A call to action for Ikaro's own signup, not a billable feature (UC-131): no price, no entitlement.
+    'TRIAL_SIGNUP_CTA',
   ])('leaves %s ungated: it rides on the page HOTSITE feature', (type) => {
     expect(HOTSITE_MODULE_FEATURE[type]).toBeUndefined();
   });

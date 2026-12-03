@@ -28,7 +28,6 @@ export class HotsiteConfigBuilder {
   private tenantId = DEFAULT_TENANT_ID;
   private seo: HotsiteSeo = DEFAULT_HOTSITE_SEO;
   private maxBookingAdvanceDays = DEFAULT_MAX_BOOKING_ADVANCE_DAYS;
-  private isPlatformOwner = false;
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
@@ -45,12 +44,6 @@ export class HotsiteConfigBuilder {
     return this;
   }
 
-  /** Builds the content as the platform-owner tenant, the only one that may hold an owner-only module. */
-  withPlatformOwner(isPlatformOwner = true): this {
-    this.isPlatformOwner = isPlatformOwner;
-    return this;
-  }
-
   build(): HotsiteConfig {
     return HotsiteConfig.create(this.tenantId);
   }
@@ -62,7 +55,8 @@ export class HotsiteConfigBuilder {
     const config = HotsiteConfig.create(this.tenantId);
     config.updateContent(branding, layout, this.seo, {
       maxBookingAdvanceDays: this.maxBookingAdvanceDays,
-      isPlatformOwner: this.isPlatformOwner,
+      // The default test tenant is an ordinary one: owner-only modules are covered by their own specs.
+      isPlatformOwner: false,
     });
     return config;
   }
