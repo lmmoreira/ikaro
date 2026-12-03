@@ -17,6 +17,7 @@ const CHARGE = '10000000-0000-4000-8000-000000000001';
 const URL = 'https://pay.example.com/i/abc';
 const MARKER_KEY = 'billing.payReturn:t-1';
 const SUMMARY_KEY = ['billing', 'summary', 't-1'];
+const CHARGES_KEY = ['billing', 'charges', 't-1'];
 
 const assign = vi.fn();
 let client: QueryClient;
@@ -82,6 +83,7 @@ describe('usePayCharge', () => {
     act(() => result.current.pay(CHARGE));
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: SUMMARY_KEY }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: CHARGES_KEY });
   });
 
   it.each([

@@ -4,7 +4,7 @@ import { createPaymentLink } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
 import { payFailureOf, type PayFailure } from '../model/billing-pay-outcome';
 import { rememberPaymentStarted } from '../utils/payment-return-marker';
-import { billingSummaryKey } from './useBillingSummary';
+import { invalidateBillingReads } from './useBillingSummary';
 
 export interface PayFailureState {
   // The charge the failed call was for: a failure belongs to that charge, not to whatever is open later.
@@ -30,7 +30,7 @@ export function usePayCharge() {
       rememberPaymentStarted(tenantId, chargeId);
       globalThis.location.assign(link.paymentUrl);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: billingSummaryKey(tenantId) }),
+    onSettled: () => invalidateBillingReads(queryClient, tenantId),
   });
 
   // Stable between renders: the Resumo registers it inside its pane descriptor, and a new object on

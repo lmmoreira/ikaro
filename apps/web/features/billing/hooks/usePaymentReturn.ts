@@ -4,7 +4,7 @@ import { reportPaymentReturn } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
 import { NO_PAYMENT_RETURN, type PaymentReturn } from '../model/billing-payment-wait';
 import { consumePaymentReturn } from '../utils/payment-return-marker';
-import { billingSummaryKey } from './useBillingSummary';
+import { invalidateBillingReads } from './useBillingSummary';
 
 // The return from the provider's hosted page (UC-119): reports it once for the charge and then reads
 // the summary again. The marker and the address parameters are consumed **before** the call, so a
@@ -28,7 +28,7 @@ export function usePaymentReturn(): PaymentReturn {
         // Nothing to undo: the summary read below decides what the page shows.
       }
       setState({ chargeId, settledAt: Date.now() });
-      await queryClient.invalidateQueries({ queryKey: billingSummaryKey(tenantId) });
+      await invalidateBillingReads(queryClient, tenantId);
     };
     void report();
   }, [tenantId, queryClient]);

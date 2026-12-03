@@ -16,6 +16,7 @@ vi.mock('@/providers/tenant-provider', () => ({
 const CHARGE = '10000000-0000-4000-8000-000000000001';
 const MARKER_KEY = 'billing.payReturn:t-1';
 const SUMMARY_KEY = ['billing', 'summary', 't-1'];
+const CHARGES_KEY = ['billing', 'charges', 't-1'];
 
 let client: QueryClient;
 
@@ -52,6 +53,7 @@ describe('usePaymentReturn', () => {
     expect(reportPaymentReturn).toHaveBeenCalledOnce();
     expect(reportPaymentReturn.mock.calls[0]?.[0]).toBe(CHARGE);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: SUMMARY_KEY });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: CHARGES_KEY });
     expect(globalThis.location.search).toBe('');
   });
 

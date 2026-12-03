@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { getBillingSummary } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
 
@@ -29,4 +29,18 @@ export function billingSummaryQueryOptions(tenantId: string) {
 export function useBillingSummary() {
   const { tenantId } = useTenant();
   return useQuery(billingSummaryQueryOptions(tenantId));
+}
+
+// What every billing mutation (pay, identity, plan, cancel, reactivate) refreshes: the summary the
+// Resumo and the tabs read, and the charge history of the Cobranças tab. A payment changes both (the
+// charge becomes PAID and gains its receipt), and a history cached by an earlier visit would keep
+// showing it open. The history key is a prefix: it covers every page.
+export function invalidateBillingReads(
+  queryClient: QueryClient,
+  tenantId: string,
+): Promise<unknown> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: billingSummaryKey(tenantId) }),
+    queryClient.invalidateQueries({ queryKey: ['billing', 'charges', tenantId] }),
+  ]);
 }
