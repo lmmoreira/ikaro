@@ -2492,7 +2492,7 @@ Build the manager's "Assinatura" page (`/dashboard/billing`): one page, five tab
 
 ---
 
-### M26-S41 — Billing page chrome: the title and the status badge live in the topbar, not in the page body (UC-117)
+### M26-S41 — Billing page chrome: the title and the status badge live in the topbar, not in the page body (UC-117) ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** S
@@ -2707,7 +2707,7 @@ Cancel is a **separate confirmation page** reached from the Resumo's outlined re
 **Files to create/modify:**
 - `apps/web/app/dashboard/billing/cancel/page.tsx` (new — thin)
 - `apps/web/features/billing/components/CancelSubscriptionPage.tsx`, `CancelOutcome.tsx`, `ReactivateAction.tsx` (+ `.spec.tsx` each) (new)
-- `apps/web/features/billing/components/BillingSummaryTab.tsx`, `BillingStatusBadge.tsx` (+ specs) (modify — mounts `ReactivateAction` and the scheduled-cancel state `06b`/badge "Cancelando"; the cancel button: S27 ships none, so S31 adds "Cancelar assinatura" to `model/billing-summary-actions.ts` (`view.showCancel`, outlined red, `href` the cancel page) and its label to the tab, together with the page)
+- `apps/web/features/billing/components/BillingSummaryTab.tsx` (+ spec) (modify — mounts `ReactivateAction` and the scheduled-cancel state `06b`; the "Cancelando" badge is the topbar's, already mapped by M26-S41 (`TopbarBillingBadge.tsx`), so no badge file changes here; the cancel button: S27 ships none, so S31 adds "Cancelar assinatura" to `model/billing-summary-actions.ts` (`view.showCancel`, outlined red, `href` the cancel page) and its label to the tab, together with the page)
 - `apps/web/shared/lib/billing/feature-registry.ts` (+ spec) (modify — `/dashboard/billing/cancel` as an ungated route; M25-S29's spec asserts every dashboard page is mapped)
 - `apps/web/features/billing/hooks/useCancelSubscription.ts`, `useReactivateSubscription.ts` (+ specs) (new)
 - `apps/web/features/billing/api/billing.ts` (+ spec) (modify)
