@@ -7,7 +7,7 @@
 - **Context**: every Jest config (`apps/backend`, `apps/bff`, nine `packages/*`), `scripts/`, `packages/architecture-check`, root and app `package.json` scripts, and the docs and skill text that tell people to clear `/tmp/jest_rs`
 - **Created**: 2026-12-02
 - **Discovered**: M26-S27 (PR #874), 2026-12-02. The pre-push hook's backend unit run ended with 748 of 749 suites passed (9,051 tests) and one `Test suite failed to run` for `signal=SIGTERM`; earlier the same day the Claude Code harness stopped a background `git push` for low memory. With no test or app process running, `/tmp` held 2.7 GB.
-- **State**: Open — two independent stories, each begins with `/story-discovery`. Story 0 first (it defines the cache base directory Story 1 reuses).
+- **State**: Story 0 ✅ Done (PR #879, merged 2026-12-03). Story 1 remains open and begins with `/story-discovery`; it reuses the cache base directory Story 0 defined.
 - **Related**: `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (three rows describe the symptom and prescribe `rm -rf /tmp/jest_rs`), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY` (the suite's own heap and CI cost; this TD is about where the caches live, not how much a suite retains), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit
 
 ## Problem
@@ -42,7 +42,7 @@ Rejected, with reasons:
 
 ## Stories
 
-### Story 0 — Explicit disk-backed `cacheDirectory` in every Jest config, with a guard and the docs
+### Story 0 — Explicit disk-backed `cacheDirectory` in every Jest config, with a guard and the docs ✅ Done
 
 **Agent:** devops
 **Complexity:** M
