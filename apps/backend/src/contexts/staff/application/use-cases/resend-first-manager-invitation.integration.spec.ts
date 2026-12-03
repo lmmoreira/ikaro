@@ -7,6 +7,15 @@ import { InMemoryNotificationDispatcher } from '../../../../test/infrastructure/
 import { createNotificationIntegrationApp } from '../../../../test/utils/notification-integration-app';
 import { TEST_REGISTRATION_ID } from '../../../../test/utils/test-registration-id';
 import { ResourceEntity } from '../../../booking/infrastructure/entities/resource.entity';
+import {
+  NOTIFICATION_PLATFORM_PORT,
+  INotificationPlatformPort,
+} from '../../../notification/application/ports/notification-platform.port';
+import {
+  INotificationTemplateRepository,
+  NOTIFICATION_TEMPLATE_REPOSITORY,
+} from '../../../notification/application/ports/notification-template-repository.port';
+import { SeedDefaultTemplatesUseCase } from '../../../notification/application/use-cases/seed-default-templates/seed-default-templates.use-case';
 import { NotificationTemplateKey } from '../../../notification/domain/notification-template-key.enum';
 import { NotificationLogEntity } from '../../../notification/infrastructure/entities/notification-log.entity';
 import { NotificationTemplateEntity } from '../../../notification/infrastructure/entities/notification-template.entity';
@@ -32,6 +41,9 @@ describe('Story: the first manager invitation can be sent again (integration)', 
   let dispatcher: InMemoryNotificationDispatcher;
   let tenantA: ProvisionedTenant;
   let tenantB: ProvisionedTenant;
+  // While true the template seeding that reacts to TenantProvisioned does nothing, so a tenant can be
+  // provisioned with no STAFF_INVITATION template: the race the resend recovers from.
+  let seedingPaused = false;
 
   async function provisionTenant(label: string): Promise<ProvisionedTenant> {
     const stamp = `${label}-${Date.now()}`;
@@ -85,6 +97,20 @@ describe('Story: the first manager invitation can be sent again (integration)', 
       dispatcher,
       // Provisioning also drives Booking's TenantProvisioned handler, which reads booking.resources.
       extraEntities: [ResourceEntity],
+      configure: (builder) =>
+        builder.overrideProvider(SeedDefaultTemplatesUseCase).useFactory({
+          factory: (
+            templateRepo: INotificationTemplateRepository,
+            platformPort: INotificationPlatformPort,
+          ) => {
+            const real = new SeedDefaultTemplatesUseCase(templateRepo, platformPort);
+            return {
+              execute: (input: { tenantId: string }) =>
+                seedingPaused ? Promise.resolve({ seeded: 0 }) : real.execute(input),
+            };
+          },
+          inject: [NOTIFICATION_TEMPLATE_REPOSITORY, NOTIFICATION_PLATFORM_PORT],
+        }),
       withRequestInterceptor: true,
       useRealOutbox: true,
     }));
@@ -134,32 +160,32 @@ describe('Story: the first manager invitation can be sent again (integration)', 
     expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
   });
 
-  it('is the recovery for a first email that was dropped: no template, no email; once seeded, exactly one', async () => {
-    const templates = await invitationTemplates(tenantA.tenantId);
-    expect(templates.length).toBeGreaterThan(0);
-    const logsBefore = await logCount(tenantA.tenantId);
-    await ds.getRepository(NotificationTemplateEntity).delete({
-      tenantId: tenantA.tenantId,
-      triggerEvent: NotificationTemplateKey.STAFF_INVITATION,
-    });
-
+  it('is the recovery for a first email dropped at provisioning: no template then, no mail; once seeded, a resend sends exactly one', async () => {
+    // The tenant is provisioned while seeding is paused, so the provisioning StaffInvited reaches a
+    // Notification that has no STAFF_INVITATION template yet and skips it ("No template found").
+    seedingPaused = true;
+    let dropped!: ProvisionedTenant;
     try {
-      // The event is raised (sent: true), Notification skips it: no template for the tenant yet.
-      const dropped = await resend(tenantA.tenantId).expect(200);
-      expect(dropped.body).toEqual({ sent: true, ready: true });
-      expect(dispatcher.dispatched).toHaveLength(0);
-      expect(await logCount(tenantA.tenantId)).toBe(logsBefore);
+      dropped = await provisionTenant('dropped');
     } finally {
-      await ds.getRepository(NotificationTemplateEntity).save(templates);
+      seedingPaused = false;
     }
+    expect(await invitationTemplates(dropped.tenantId)).toHaveLength(0);
+    expect(dispatcher.dispatched.filter((m) => m.tenantId === dropped.tenantId)).toHaveLength(0);
+    expect(await logCount(dropped.tenantId)).toBe(0);
 
-    const recovered = await resend(tenantA.tenantId).expect(200);
+    // The seed catches up, then the visitor asks for the email again.
+    await app.get(SeedDefaultTemplatesUseCase).execute({ tenantId: dropped.tenantId });
+    expect((await invitationTemplates(dropped.tenantId)).length).toBeGreaterThan(0);
+    const recovered = await resend(dropped.tenantId).expect(200);
 
     expect(recovered.body).toEqual({ sent: true, ready: true });
-    expect(
-      dispatcher.dispatched.filter((m) => m.notificationType === 'staff-invitation'),
-    ).toHaveLength(1);
-    expect(await logCount(tenantA.tenantId)).toBe(logsBefore + 1);
+    const mails = dispatcher.dispatched.filter(
+      (m) => m.tenantId === dropped.tenantId && m.notificationType === 'staff-invitation',
+    );
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toBe(MANAGER_EMAIL);
+    expect(await logCount(dropped.tenantId)).toBe(1);
   });
 
   it('answers { sent: false, ready: true } and sends nothing once the manager linked their Google account', async () => {
