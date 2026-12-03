@@ -166,6 +166,7 @@
   "PLATFORM_HOTSITE_NAVIGATION_NOT_FIRST": "The navigation must always be the first module of the site.",
   "PLATFORM_HOTSITE_NAVIGATION_TARGET_NOT_ENABLED": "Every navigation link must point to an enabled section of the site.",
   "PLATFORM_HOTSITE_MODULE_DUPLICATE": "Each module type can appear only once on the site.",
+  "PLATFORM_HOTSITE_MODULE_OWNER_ONLY": "This module can only be used by the platform owner tenant.",
   "PLATFORM_HOTSITE_PRESENTATION_NOT_ALLOWED": "This module doesn't accept section presentation settings.",
   "PLATFORM_HOTSITE_PRESENTATION_BACKGROUND_NOT_ALLOWED": "This module already has its own background image and cannot take another one in the section presentation.",
   "PLATFORM_HOTSITE_SEO_TITLE_TOO_LONG": "The SEO title is too long.",

@@ -52,6 +52,7 @@ import { GetTenantsUseCase } from './application/use-cases/get-tenants.use-case'
 import { ListHotsiteTemplatesUseCase } from './application/use-cases/list-hotsite-templates.use-case';
 import { ListPublishedHotsitesUseCase } from './application/use-cases/list-published-hotsites.use-case';
 import { CheckSlugAvailabilityUseCase } from './application/use-cases/check-slug-availability.use-case';
+import { PLATFORM_OWNER_POLICY, PlatformOwnerPolicy } from './domain/platform-owner.policy';
 import { SLUG_POLICY, SlugPolicy } from './domain/slug-policy';
 import { ProvisionTenantUseCase } from './application/use-cases/provision-tenant.use-case';
 import { TenantProvisioningService } from './application/services/tenant-provisioning.service';
@@ -179,6 +180,13 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
       provide: SLUG_POLICY,
       useFactory: (config: IApplicationConfig) =>
         new SlugPolicy(config.getOptional('PLATFORM_OWNER_TENANT_SLUG')),
+      inject: [APPLICATION_CONFIG],
+    },
+    {
+      // Same single input as SLUG_POLICY; unset means nobody is the owner (UC-131).
+      provide: PLATFORM_OWNER_POLICY,
+      useFactory: (config: IApplicationConfig) =>
+        new PlatformOwnerPolicy(config.getOptional('PLATFORM_OWNER_TENANT_SLUG')),
       inject: [APPLICATION_CONFIG],
     },
     HotsiteContentReader,

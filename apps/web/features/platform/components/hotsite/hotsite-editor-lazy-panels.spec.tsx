@@ -13,6 +13,11 @@ describe('hotsite-editor-lazy-panels', () => {
     }
   });
 
+  // The loop above follows MODULE_ORDER, which does not list the owner-only type: assert it directly.
+  it('has a config panel entry for TRIAL_SIGNUP_CTA, the owner-only type outside MODULE_ORDER', () => {
+    expect(MODULE_CONFIG_PANELS.TRIAL_SIGNUP_CTA).toBeDefined();
+  });
+
   it('exports a lazy-loaded HotsitePreview', () => {
     expect(HotsitePreview).toBeDefined();
   });

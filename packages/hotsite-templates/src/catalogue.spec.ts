@@ -17,6 +17,14 @@ import { TEMPLATE_LOCALES } from './types';
 const IDENTITY = { brandName: 'Marca Exemplo', tagline: 'Slogan de exemplo' };
 const LayoutSchema = z.array(HotsiteModuleSchema);
 
+// Module types a template never carries: only the platform-owner tenant may hold them, and a
+// template can be applied to any tenant (docs/HOTSITE_DYNAMIC_ARCHITECTURE.md § 12. Template
+// Catalogue). The owner's own module survives an apply in the materializer, not through a template.
+const OWNER_ONLY_MODULE_TYPES: readonly string[] = ['TRIAL_SIGNUP_CTA'];
+const TEMPLATE_MODULE_TYPES = HOTSITE_MODULE_TYPES.filter(
+  (type) => !OWNER_ONLY_MODULE_TYPES.includes(type),
+);
+
 describe('template catalogue', () => {
   it('lists exactly the ids in the shared HOTSITE_TEMPLATE_IDS tuple, in the same order', () => {
     expect([...CATALOGUE_TEMPLATE_IDS]).toEqual([...HOTSITE_TEMPLATE_IDS]);
@@ -40,10 +48,15 @@ describe('template catalogue', () => {
   describe.each(CATALOGUE_TEMPLATE_IDS)('%s', (id) => {
     const definition = getTemplateDefinition(id);
 
-    it('lists all twelve module types exactly once, NAVIGATION first', () => {
+    it('lists every module type except the owner-only ones exactly once, NAVIGATION first', () => {
       const types = definition.layout.map((module) => module.type);
-      expect([...types].sort()).toEqual([...HOTSITE_MODULE_TYPES].sort());
+      expect([...types].sort()).toEqual([...TEMPLATE_MODULE_TYPES].sort());
       expect(types[0]).toBe('NAVIGATION');
+    });
+
+    it('never carries an owner-only module type', () => {
+      const types: string[] = definition.layout.map((module) => module.type);
+      for (const ownerOnly of OWNER_ONLY_MODULE_TYPES) expect(types).not.toContain(ownerOnly);
     });
 
     it('carries every presentation field a hotsite branding requires', () => {

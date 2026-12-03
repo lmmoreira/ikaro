@@ -56,6 +56,12 @@ export const MODULE_CONFIG_PANELS: Record<
     () => import('./modules/LeadFormConfigPanel').then((m) => m.LeadFormConfigPanel),
     { ssr: false },
   ),
+  // A stub that says the settings are not available yet (M26-S26): the real panel is M26-S34, which
+  // replaces this entry. A CTA the owner saved through the API shows its row and opens this notice.
+  TRIAL_SIGNUP_CTA: dynamic(
+    () => import('./modules/TrialSignupCtaConfigPanel').then((m) => m.TrialSignupCtaConfigPanel),
+    { ssr: false },
+  ),
 };
 
 // Lazy-loaded for the same reason as the module config panels above: the M12 public hotsite

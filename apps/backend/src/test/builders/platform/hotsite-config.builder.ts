@@ -55,6 +55,8 @@ export class HotsiteConfigBuilder {
     const config = HotsiteConfig.create(this.tenantId);
     config.updateContent(branding, layout, this.seo, {
       maxBookingAdvanceDays: this.maxBookingAdvanceDays,
+      // The default test tenant is an ordinary one: owner-only modules are covered by their own specs.
+      isPlatformOwner: false,
     });
     return config;
   }

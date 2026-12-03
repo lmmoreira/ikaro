@@ -87,6 +87,11 @@ describe('PRESENTATION_SUPPORT', () => {
     expect(PRESENTATION_SUPPORT.CHATBOT).toBeUndefined();
   });
 
+  // Mirrors the backend allow-list: the owner's call to action has no image, width or height to set.
+  it('lets TRIAL_SIGNUP_CTA pick its surface only, like the footer', () => {
+    expect(PRESENTATION_SUPPORT.TRIAL_SIGNUP_CTA).toBe('surface');
+  });
+
   it('lets a FOOTER pick its surface only', () => {
     expect(PRESENTATION_SUPPORT.FOOTER).toBe('surface');
   });

@@ -158,6 +158,7 @@ describe('CachingHotsiteConfigRepository', () => {
     const disabled: HotsiteModule = { ...LEAD_FORM_ENABLED, enabled: false };
     config.updateContent(config.branding, [disabled], config.seo, {
       maxBookingAdvanceDays: 90,
+      isPlatformOwner: false,
     });
     await inner.save(config);
     const stillCached = await repo.isModuleEnabled(TENANT_ID, 'LEAD_FORM');

@@ -5,6 +5,7 @@ import { InMemoryStorageService } from '../../../../test/infrastructure/in-memor
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { TenantBuilder } from '../../../../test/builders/platform';
 import { HotsiteConfig } from '../../domain/hotsite-config.aggregate';
+import { PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { HotsiteImagePromotionService } from '../services/hotsite-image-promotion.service';
@@ -74,6 +75,7 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
       ),
       new HotsiteImageUrlResolver(),
       new InMemoryStorageService(),
+      new PlatformOwnerPolicy(null),
     );
 
     await useCase.execute({
@@ -116,6 +118,7 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
       ),
       new HotsiteImageUrlResolver(),
       new InMemoryStorageService(),
+      new PlatformOwnerPolicy(null),
     );
 
     await expect(
@@ -161,6 +164,7 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
       ),
       new HotsiteImageUrlResolver(),
       new InMemoryStorageService(),
+      new PlatformOwnerPolicy(null),
     );
 
     await useCase.execute({

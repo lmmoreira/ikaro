@@ -188,6 +188,17 @@ export interface LeadFormModuleData {
   bgStyle?: 'primary' | 'background';
 }
 
+// A call to action on the platform owner's own hotsite only (UC-131, docs/HOTSITE_DYNAMIC_ARCHITECTURE.md
+// § TRIAL_SIGNUP_CTA). Same vocabulary as BookingCtaModuleData; the link target is fixed to
+// /ikaro-trial and is deliberately not a field. The section background is the section-level
+// `presentation.surface`, not module data.
+export interface TrialSignupCtaModuleData {
+  variant?: 'centered' | 'left-aligned';
+  title: string;
+  subtitle?: string;
+  ctaLabel: string;
+}
+
 // ─── NAVIGATION and CONTENT_BLOCK modules ─────────────────────────────
 
 // Same-page section anchors (#service-list, #gallery, …) plus `home`, the hotsite's root page —

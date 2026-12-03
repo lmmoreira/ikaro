@@ -4,6 +4,7 @@ import {
   HotsiteCtaTargetSchema,
   NavigationModuleDataSchema,
   ServiceDetailPageSettingsSchema,
+  TrialSignupCtaModuleDataSchema,
 } from '@ikaro/types';
 import type {
   AboutModuleData,
@@ -169,9 +170,9 @@ export const LeadFormModuleDataSchema = z.object({
   bgStyle: z.enum(['primary', 'background']).optional(),
 }) satisfies z.ZodType<LeadFormModuleData>;
 
-// NAVIGATION and CONTENT_BLOCK are strict shapes defined once in @ikaro/types (hotsite-schemas.ts),
-// shared with @ikaro/validation; they are re-exported here for the page model.
-export { ContentBlockModuleDataSchema, NavigationModuleDataSchema };
+// NAVIGATION, CONTENT_BLOCK and TRIAL_SIGNUP_CTA are strict shapes defined once in @ikaro/types
+// (hotsite-schemas.ts), shared with @ikaro/validation; they are re-exported here for the page model.
+export { ContentBlockModuleDataSchema, NavigationModuleDataSchema, TrialSignupCtaModuleDataSchema };
 
 const MODULE_DATA_SCHEMAS: Partial<Record<HotsiteModuleType, z.ZodType>> = {
   NAVIGATION: NavigationModuleDataSchema,
@@ -186,6 +187,7 @@ const MODULE_DATA_SCHEMAS: Partial<Record<HotsiteModuleType, z.ZodType>> = {
   FOOTER: FooterModuleDataSchema,
   CHATBOT: ChatbotModuleDataSchema,
   LEAD_FORM: LeadFormModuleDataSchema,
+  TRIAL_SIGNUP_CTA: TrialSignupCtaModuleDataSchema,
 };
 
 // Module types without a registered schema render unvalidated until their story (M12-S05+) adds one.

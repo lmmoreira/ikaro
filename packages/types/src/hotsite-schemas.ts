@@ -5,6 +5,7 @@ import type {
   HotsiteModulePresentation,
   NavigationModuleData,
   ServiceDetailPageSettings,
+  TrialSignupCtaModuleData,
 } from './hotsite';
 
 // The closed hotsite shapes that exist exactly once for every app: NAVIGATION, CONTENT_BLOCK, a
@@ -59,6 +60,15 @@ export const NavigationModuleDataSchema = z.strictObject({
     })
     .optional(),
 }) satisfies z.ZodType<NavigationModuleData>;
+
+// Strict, so a stray `href` is rejected: the link target is fixed to /ikaro-trial. `variant` is
+// optional; the renderer defaults it to `centered`.
+export const TrialSignupCtaModuleDataSchema = z.strictObject({
+  variant: z.enum(['centered', 'left-aligned']).optional(),
+  title: z.string().min(1).max(80),
+  subtitle: z.string().max(200).optional(),
+  ctaLabel: z.string().min(1).max(30),
+}) satisfies z.ZodType<TrialSignupCtaModuleData>;
 
 const contentBlockCommon = {
   align: z.enum(['left', 'center', 'right']).optional(),

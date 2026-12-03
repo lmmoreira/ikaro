@@ -1,6 +1,7 @@
 import { HotsiteConfigBuilder } from '../../../test/builders/platform';
 import {
   HotsiteCarouselDaysExceedsMaxAdvanceError,
+  HotsiteModuleOwnerOnlyError,
   HotsiteNavigationNotFirstError,
   HotsiteNavigationTargetNotEnabledError,
   PlatformDomainError,
@@ -32,7 +33,11 @@ const VALID_LAYOUT: HotsiteModule[] = [
   },
 ];
 
-const CTX = { maxBookingAdvanceDays: 90 };
+const CTX = { maxBookingAdvanceDays: 90, isPlatformOwner: false };
+
+const CTA_LAYOUT: HotsiteModule[] = [
+  { type: 'TRIAL_SIGNUP_CTA', enabled: true, data: { title: 'T', ctaLabel: 'Go' } },
+];
 
 describe('HotsiteConfig', () => {
   describe('create()', () => {
@@ -438,12 +443,26 @@ describe('HotsiteConfig', () => {
         ];
       }
 
+      it('passes the owner flag to the layout rule: TRIAL_SIGNUP_CTA is saved by the owner and refused for any other tenant', () => {
+        const config = new HotsiteConfigBuilder().build();
+        const asOwner = { ...CTX, isPlatformOwner: true };
+
+        expect(() =>
+          config.updateContent(DEFAULT_HOTSITE_BRANDING, CTA_LAYOUT, DEFAULT_HOTSITE_SEO, CTX),
+        ).toThrow(HotsiteModuleOwnerOnlyError);
+        expect(() =>
+          config.updateContent(DEFAULT_HOTSITE_BRANDING, CTA_LAYOUT, DEFAULT_HOTSITE_SEO, asOwner),
+        ).not.toThrow();
+        expect(config.layout.map((module) => module.type)).toEqual(['TRIAL_SIGNUP_CTA']);
+      });
+
       it('throws HotsiteCarouselDaysExceedsMaxAdvanceError when carouselDays exceeds maxBookingAdvanceDays', () => {
         const config = new HotsiteConfigBuilder().build();
         const layout = layoutWithCarouselDays(91);
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).toThrow(HotsiteCarouselDaysExceedsMaxAdvanceError);
       });
@@ -454,6 +473,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -464,6 +484,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -485,6 +506,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -506,6 +528,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).toThrow(HotsiteCarouselDaysExceedsMaxAdvanceError);
       });
@@ -528,6 +551,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -553,6 +577,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -578,6 +603,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -599,6 +625,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -629,6 +656,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -655,6 +683,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });
@@ -678,6 +707,7 @@ describe('HotsiteConfig', () => {
         expect(() =>
           config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
             maxBookingAdvanceDays: 90,
+            isPlatformOwner: false,
           }),
         ).not.toThrow();
       });

@@ -33,7 +33,8 @@ vi.mock('./Footer', () => ({ Footer: marker('footer') }));
 vi.mock('./ChatbotWidget', () => ({ ChatbotWidget: marker('chatbot') }));
 
 // Every canonical module type and the marker it must render. NAVIGATION is page chrome and renders
-// nothing here. A type missing from this table fails the coverage test below.
+// nothing here, and neither does TRIAL_SIGNUP_CTA until its component ships (M26-S34). A type
+// missing from this table fails the coverage test below.
 const EXPECTED: Readonly<Record<HotsiteModuleType, string | null>> = {
   NAVIGATION: null,
   HERO: 'hero',
@@ -47,7 +48,11 @@ const EXPECTED: Readonly<Record<HotsiteModuleType, string | null>> = {
   FOOTER: 'footer',
   CHATBOT: 'chatbot',
   LEAD_FORM: 'lead-form',
+  TRIAL_SIGNUP_CTA: null,
 };
+
+// Not in MODULE_ORDER: only the platform-owner tenant's editor offers it (owner-aware in M26-S34).
+const OWNER_ONLY_TYPES: readonly HotsiteModuleType[] = ['TRIAL_SIGNUP_CTA'];
 
 const baseProps: Omit<HotsiteModuleViewProps, 'item'> = {
   slug: 'lavacar-bh',
@@ -64,7 +69,7 @@ function item(parsed: unknown, extra: Partial<HotsiteModuleRenderPlanItem> = {})
 
 describe('HotsiteModuleView', () => {
   it('handles every canonical hotsite module type (the public page and the preview share this)', () => {
-    expect(Object.keys(EXPECTED).sort()).toEqual([...MODULE_ORDER].sort());
+    expect(Object.keys(EXPECTED).sort()).toEqual([...MODULE_ORDER, ...OWNER_ONLY_TYPES].sort());
   });
 
   it.each(Object.entries(EXPECTED))('renders %s as %s', (type, testId) => {

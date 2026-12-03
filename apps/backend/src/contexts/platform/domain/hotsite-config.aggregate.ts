@@ -254,7 +254,7 @@ export class HotsiteConfig extends AggregateRoot {
         throw new HotsiteModuleTypeInvalidError(module.type);
       }
     }
-    assertValidLayoutStructure(layout);
+    assertValidLayoutStructure(layout, ctx);
     for (const module of layout) {
       MODULE_DATA_VALIDATORS[module.type]?.(module.data, ctx);
     }
