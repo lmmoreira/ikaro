@@ -157,6 +157,17 @@ describe('TRIAL_SIGNUP_CTA module (integration, UC-131)', () => {
     expect((await adminGet(OTHER).expect(200)).body.layout).toEqual(before);
   });
 
+  it("tenant isolation: another tenant's rejected attempt leaves the owner's row untouched", async () => {
+    await adminPatch(OWNER, [HERO, cta(true)]).expect(200);
+    const ownerBefore = (await adminGet(OWNER).expect(200)).body;
+
+    await adminPatch(OTHER, [HERO, cta(true)]).expect(422);
+
+    const ownerAfter = (await adminGet(OWNER).expect(200)).body;
+    expect(ownerAfter.layout).toEqual(ownerBefore.layout);
+    expect(ownerAfter.updatedAt).toEqual(ownerBefore.updatedAt);
+  });
+
   it('rejects a disabled entry for another tenant too', async () => {
     const { body } = await adminPatch(OTHER, [HERO, cta(false)]).expect(422);
 

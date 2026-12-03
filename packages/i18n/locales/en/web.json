@@ -1786,7 +1786,7 @@
           },
           "trialSignupCta": {
             "unavailableTitle": "Settings coming soon",
-            "unavailableBody": "The settings screen for this call to action is not available yet. The saved module stays on the site and can be turned on or off from the module list."
+            "unavailableBody": "The settings screen for this call to action is not available yet. The saved module stays saved but is not shown on the site yet. It can be turned on or off from the module list."
           },
           "presentation": {
             "title": "Section appearance",

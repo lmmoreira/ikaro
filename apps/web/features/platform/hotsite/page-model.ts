@@ -98,7 +98,13 @@ export function shouldSkipDivider(
 // NAVIGATION is page chrome, consumed by the top bar through resolveHotsiteNavigation(); it is not
 // a section, so it never becomes a plan item, never takes part in alternation, and never shifts
 // the "first section has no divider" rule.
-const NON_SECTION_TYPES: ReadonlySet<HotsiteModuleType> = new Set(['NAVIGATION']);
+// TRIAL_SIGNUP_CTA is listed until its component ships (M26-S34): HotsiteModuleView renders nothing
+// for it, and a plan item that renders nothing would still take an alternation slot and add a stray
+// divider. M26-S34 removes it here and decides whether it alternates.
+const NON_SECTION_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
+  'NAVIGATION',
+  'TRIAL_SIGNUP_CTA',
+]);
 
 // A plan item whose component actually draws a section. Gallery and Testimonials render nothing for
 // valid but empty data (no images, no items), so a link to them would point at an anchor that does

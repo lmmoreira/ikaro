@@ -165,19 +165,37 @@ describe('buildHotsiteModuleRenderPlan', () => {
     expect(plan[0].parsed.type).toBe('ABOUT');
   });
 
-  it('parses an enabled TRIAL_SIGNUP_CTA and drops one with an invalid or unknown-key data', () => {
-    const valid = { variant: 'left-aligned' as const, title: 'Teste grátis', ctaLabel: 'Começar' };
+  // It renders nothing until M26-S34, so it must neither take an alternation slot nor add a divider.
+  it('keeps an enabled TRIAL_SIGNUP_CTA out of the plan, so it shifts neither the alternation nor the dividers', () => {
+    const about = { title: 'Sobre nós', body: 'Conteúdo válido', imagePosition: 'left' as const };
+    const contact = {
+      showAddress: true,
+      showPhone: true,
+      showWhatsapp: false,
+      showEmail: false,
+      showMap: false,
+    };
+    const cta = { title: 'Teste grátis', ctaLabel: 'Começar' };
 
-    const plan = buildHotsiteModuleRenderPlan(
+    const withCta = buildHotsiteModuleRenderPlan(
       [
-        makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: valid }),
-        makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: { ...valid, href: '/other' } }),
+        makeLayoutItem({ type: 'ABOUT', data: about }),
+        makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: cta }),
+        makeLayoutItem({ type: 'CONTACT', data: contact }),
       ],
-      false,
+      true,
+    );
+    const without = buildHotsiteModuleRenderPlan(
+      [
+        makeLayoutItem({ type: 'ABOUT', data: about }),
+        makeLayoutItem({ type: 'CONTACT', data: contact }),
+      ],
+      true,
     );
 
-    expect(plan).toHaveLength(1);
-    expect(plan[0].parsed).toEqual({ type: 'TRIAL_SIGNUP_CTA', data: valid });
+    expect(withCta.map((item) => item.parsed.type)).toEqual(['ABOUT', 'CONTACT']);
+    expect(withCta.map((item) => item.bgVariant)).toEqual(without.map((item) => item.bgVariant));
+    expect(withCta[1].bgVariant).toBe('alt');
   });
 
   it('returns an empty plan when every enabled module is malformed', () => {

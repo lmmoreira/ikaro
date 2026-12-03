@@ -1786,7 +1786,7 @@
           },
           "trialSignupCta": {
             "unavailableTitle": "Configuração disponível em breve",
-            "unavailableBody": "A tela de configuração desta chamada ainda não foi liberada. O módulo salvo continua no site e pode ser ligado ou desligado na lista de módulos."
+            "unavailableBody": "A tela de configuração desta chamada ainda não foi liberada. O módulo salvo continua guardado, mas ainda não aparece no site. Ele pode ser ligado ou desligado na lista de módulos."
           },
           "presentation": {
             "title": "Aparência da seção",
