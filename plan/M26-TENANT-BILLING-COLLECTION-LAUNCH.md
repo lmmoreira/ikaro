@@ -2203,7 +2203,7 @@ Anyone can start a free trial. **Session (Google step).** The visitor signs in w
 
 ---
 
-### M26-S25 — Signup resend (UC-127 A10)
+### M26-S25 — Signup resend (UC-127 A10) ✅ Done
 
 **Agent:** `bff-ts + backend-ts`
 **Complexity:** S
