@@ -1,5 +1,7 @@
 import { HttpException, HttpStatus, RequestMethod } from '@nestjs/common';
 import { StaffBuilder } from '../../../../test/builders/staff';
+import { InMemoryDomainEventPublisher } from '../../../../test/infrastructure/in-memory-domain-event-publisher';
+import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import { LinkGoogleAccountUseCase } from '../../application/use-cases/link-google-account.use-case';
@@ -18,7 +20,11 @@ describe('InternalStaffController', () => {
       new GetStaffByOAuthIdUseCase(repo),
       new GetStaffByEmailUseCase(repo),
       new LinkGoogleAccountUseCase(repo, new InMemoryTransactionManager()),
-      new ResendFirstManagerInvitationUseCase(repo, new InMemoryTransactionManager()),
+      new ResendFirstManagerInvitationUseCase(
+        repo,
+        new InMemoryTransactionManager(),
+        new InMemoryDomainEventPublisher(new InMemoryEventBus()),
+      ),
     );
   });
 

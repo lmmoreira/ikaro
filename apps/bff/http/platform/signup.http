@@ -99,7 +99,7 @@ Content-Type: application/json
 # production only.
 #   { "sent": true,  "ready": true }   the invitation was re-raised
 #   { "sent": false, "ready": false }  the first-manager row does not exist yet (keep waiting)
-#   { "sent": false, "ready": true }   the manager already signed in; the cookie is cleared
+#   { "sent": false, "ready": true }   the manager already signed in; nothing is sent
 # `sent` does not prove an email left the system (no template yet: Notification skips it).
 # ─────────────────────────────────────────────────────────────────────────────
 

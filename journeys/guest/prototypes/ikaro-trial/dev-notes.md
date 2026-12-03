@@ -129,7 +129,7 @@ POST /v1/public/signup/resend   (@Public, no body)
   Response 200: { sent: boolean, ready: boolean }
   401 without a valid credential (generic, no enumeration); 429 SIGNUP_RATE_LIMITED + Retry-After
 ```
-Enforced limit: a plain burst throttle (best-effort per BFF instance, 10 per minute per IP, M26-S25). `{ sent: false, ready: false }` means the first-manager row does not exist yet (the page keeps waiting); `{ sent: false, ready: true }` means the manager already linked Google (no email sent). `sent: true` means the invitation was raised again, not that an email left the system (Notification skips it while the tenant has no invitation template). On `{ sent: false, ready: true }` the BFF also clears the resend credential, so a further call answers `401`: the page then shows only the "Entrar com Google" block.
+Enforced limit: a plain burst throttle (best-effort per BFF instance, 10 per minute per IP, M26-S25). `{ sent: false, ready: false }` means the first-manager row does not exist yet (the page keeps waiting); `{ sent: false, ready: true }` means the manager already linked Google (no email sent). `sent: true` means the invitation was raised again, not that an email left the system (Notification skips it while the tenant has no invitation template). The BFF does not clear the resend credential when the manager has signed in (it expires with its 30 minutes); a further call answers `{ sent: false, ready: true }` and sends nothing.
 **Copy:** "Sua conta foi criada" / "Enviamos as instruções de acesso para {email}. Abra o e-mail para entrar e começar seu teste de 14 dias." / "Não encontrou o e-mail? Verifique a caixa de spam ou fale com a gente."
 **Mobile:** single column; primary login link not full width on desktop.
 

@@ -52,17 +52,17 @@ function reqWithSession(signupSessions: SignupSessionService): Request {
 }
 
 // Test doubles of the two Express objects the resend route touches. Express's Request and Response
-// have no cheap double, and the controller only reads `headers` and calls `cookie()` and
-// `clearCookie()`, so each helper holds the one cast (the same shape as the doubles above and in
+// have no cheap double, and the session service only calls `cookie()` while the controller only
+// reads `headers`, so each helper holds the one cast (the same shape as the doubles above and in
 // the createTenant tests) instead of every call site repeating it.
 function requestWithCookie(cookie: string, extra: Record<string, unknown> = {}): Request {
   return { headers: { cookie }, ...extra } as unknown as Request;
 }
 
-type ResponseMock = Response & { cookie: jest.Mock; clearCookie: jest.Mock };
+type ResponseMock = Response & { cookie: jest.Mock };
 
 function responseMock(): ResponseMock {
-  return { cookie: jest.fn(), clearCookie: jest.fn() } as unknown as ResponseMock;
+  return { cookie: jest.fn() } as unknown as ResponseMock;
 }
 
 function resendCredentialToken(
@@ -259,19 +259,14 @@ describe('SignupPublicController', () => {
     it('asks the backend with the credential tenant and email and answers { sent, ready }', async () => {
       const { controller, postWithoutTenant, signupSessions } = build();
       postWithoutTenant.mockResolvedValue({ sent: true, ready: true });
-      const res = responseMock();
 
-      const result = await controller.resendInvitation(
-        reqWithResendCredential(signupSessions),
-        res,
-      );
+      const result = await controller.resendInvitation(reqWithResendCredential(signupSessions));
 
       expect(result).toEqual({ sent: true, ready: true });
       expect(postWithoutTenant).toHaveBeenCalledWith(
         '/internal/staff/resend-first-manager-invitation',
         { tenantId: 'tenant-1', email: 'dona@gmail.com' },
       );
-      expect(res.clearCookie).not.toHaveBeenCalled();
     });
 
     // Tenant isolation: the target is the credential's, whatever the request carries.
@@ -288,7 +283,7 @@ describe('SignupPublicController', () => {
       );
       req.headers['x-tenant-id'] = 'tenant-B';
 
-      await controller.resendInvitation(req, responseMock());
+      await controller.resendInvitation(req);
 
       expect(postWithoutTenant).toHaveBeenCalledTimes(1);
       expect(postWithoutTenant.mock.calls[0][1]).toEqual({
@@ -307,10 +302,7 @@ describe('SignupPublicController', () => {
         email: 'dona@gmail.com',
       });
 
-      const result = await controller.resendInvitation(
-        reqWithResendCredential(signupSessions),
-        responseMock(),
-      );
+      const result = await controller.resendInvitation(reqWithResendCredential(signupSessions));
 
       expect(Object.keys(result).sort()).toEqual(['ready', 'sent']);
     });
@@ -318,7 +310,7 @@ describe('SignupPublicController', () => {
     it('answers one generic 401 for a missing credential, before any backend call', async () => {
       const { controller, postWithoutTenant } = build();
 
-      await expect(controller.resendInvitation(NO_COOKIE, responseMock())).rejects.toMatchObject({
+      await expect(controller.resendInvitation(NO_COOKIE)).rejects.toMatchObject({
         status: 401,
       });
       expect(postWithoutTenant).not.toHaveBeenCalled();
@@ -339,7 +331,7 @@ describe('SignupPublicController', () => {
       for (const req of [NO_COOKIE, wrongAudience, tampered]) {
         errors.push(
           await controller
-            .resendInvitation(req, responseMock())
+            .resendInvitation(req)
             .then(() => {
               throw new Error('expected a 401');
             })
@@ -354,40 +346,22 @@ describe('SignupPublicController', () => {
       expect(postWithoutTenant).not.toHaveBeenCalled();
     });
 
-    it('clears the credential once the manager has signed in ({ sent: false, ready: true })', async () => {
+    it('answers { sent: false, ready: true } for a manager who already signed in, and sets no cookie', async () => {
       const { controller, postWithoutTenant, signupSessions } = build();
       postWithoutTenant.mockResolvedValue({ sent: false, ready: true });
-      const res = responseMock();
 
-      const result = await controller.resendInvitation(
-        reqWithResendCredential(signupSessions),
-        res,
-      );
+      const result = await controller.resendInvitation(reqWithResendCredential(signupSessions));
 
       expect(result).toEqual({ sent: false, ready: true });
-      expect(res.clearCookie).toHaveBeenCalledTimes(1);
-      expect(res.clearCookie.mock.calls[0][0]).toBe(SIGNUP_RESEND_COOKIE_NAME);
-    });
-
-    it('keeps the credential while the first manager does not exist yet ({ sent: false, ready: false })', async () => {
-      const { controller, postWithoutTenant, signupSessions } = build();
-      postWithoutTenant.mockResolvedValue({ sent: false, ready: false });
-      const res = responseMock();
-
-      await controller.resendInvitation(reqWithResendCredential(signupSessions), res);
-
-      expect(res.clearCookie).not.toHaveBeenCalled();
     });
 
     it('propagates a backend failure instead of guessing { sent: false }', async () => {
       const { controller, postWithoutTenant, signupSessions } = build();
       postWithoutTenant.mockRejectedValue(new Error('backend down'));
-      const res = responseMock();
 
       await expect(
-        controller.resendInvitation(reqWithResendCredential(signupSessions), res),
+        controller.resendInvitation(reqWithResendCredential(signupSessions)),
       ).rejects.toThrow('backend down');
-      expect(res.clearCookie).not.toHaveBeenCalled();
     });
 
     it('is public, 200, never cached, throttled at 10 per minute and answers SIGNUP_RATE_LIMITED', () => {

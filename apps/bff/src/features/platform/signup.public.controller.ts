@@ -122,24 +122,21 @@ export class SignupPublicController {
   // so the route cannot be aimed at another tenant or used to probe whether an email belongs to one;
   // without a valid credential every failure is the same generic 401. 10 per minute per IP, the
   // signup POST's tier, on the in-memory throttler (best-effort, per instance, skipped outside
-  // staging and production). `ready` without `sent` means the manager already signed in: the
-  // credential has done its job and is dropped.
+  // staging and production). The credential is not cleared when the manager has signed in: it
+  // expires with its 30 minutes, and a later call answers `{ sent: false, ready: true }` and sends
+  // nothing.
   @Post('resend')
   @Public()
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ThrottleErrorCode(SignupErrorCode.RATE_LIMITED)
   @Header('Cache-Control', 'no-store')
-  async resendInvitation(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<SignupResendResponse> {
+  async resendInvitation(@Req() req: Request): Promise<SignupResendResponse> {
     const credential = this.requireResendCredential(req);
     const { sent, ready } = await this.backendHttp.postWithoutTenant<SignupResendResponse>(
       '/internal/staff/resend-first-manager-invitation',
       { tenantId: credential.tenantId, email: credential.email },
     );
-    if (ready && !sent) this.signupSessions.clearResendCredential(res);
     // Projected, not passed through: the response carries these two fields and nothing else.
     return { sent, ready };
   }

@@ -334,26 +334,16 @@ describe('SignupPublicController (component)', () => {
       });
     });
 
-    it('clears the resend cookie once the manager has signed in, and keeps it while they have not', async () => {
-      backendHttpService.postWithoutTenant
-        .mockResolvedValueOnce({ sent: false, ready: true })
-        .mockResolvedValueOnce({ sent: false, ready: false });
+    it('answers { sent: false, ready: true } for a manager who already signed in, without touching the cookie', async () => {
+      backendHttpService.postWithoutTenant.mockResolvedValueOnce({ sent: false, ready: true });
 
-      const signedIn = await request(app.getHttpServer())
-        .post('/v1/public/signup/resend')
-        .set('Cookie', resendCookie());
-      const waiting = await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .post('/v1/public/signup/resend')
         .set('Cookie', resendCookie());
 
-      expect(signedIn.body).toEqual({ sent: false, ready: true });
-      // supertest types every header as a string; `set-cookie` is an array at runtime (as in the
-      // signup POST test above), and no typed accessor for it exists on the response.
-      expect((signedIn.headers['set-cookie'] as unknown as string[]).join('\n')).toMatch(
-        /signup_resend=;/,
-      );
-      expect(waiting.body).toEqual({ sent: false, ready: false });
-      expect(waiting.headers['set-cookie']).toBeUndefined();
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ sent: false, ready: true });
+      expect(res.headers['set-cookie']).toBeUndefined();
     });
 
     it('passes a backend failure through instead of answering { sent: false }', async () => {

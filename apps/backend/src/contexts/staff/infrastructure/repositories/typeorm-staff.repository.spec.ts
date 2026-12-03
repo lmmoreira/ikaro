@@ -154,49 +154,6 @@ describe('TypeOrmStaffRepository', () => {
     expect(ormRepo.count).not.toHaveBeenCalled();
   });
 
-  describe('findByTenantAndEmailForUpdate', () => {
-    // A partial EntityManager: `findOne` is the only member the method under test calls, as the
-    // countActiveManagersByTenant test above passes only `query`; a full double of the manager has no
-    // cheap form. The cast is repeated in the two tests below for that reason.
-    it('refuses to run outside a transaction, where the row lock would be silently void', async () => {
-      await expect(repo.findByTenantAndEmailForUpdate('tenant-1', 'a@b.com')).rejects.toThrow(
-        'must be called inside an active transaction',
-      );
-      expect(ormRepo.findOne).not.toHaveBeenCalled();
-    });
-
-    it('reads the one row through the transaction manager with a pessimistic write lock', async () => {
-      const entity = new StaffEntityBuilder()
-        .withTenantId('tenant-1')
-        .withEmail('dona@lavacar.com.br')
-        .withRole('MANAGER')
-        .build();
-      const findOne = jest.fn().mockResolvedValue(entity);
-
-      const result = await runWithEntityManager({ findOne } as unknown as EntityManager, () =>
-        repo.findByTenantAndEmailForUpdate('tenant-1', 'dona@lavacar.com.br'),
-      );
-
-      expect(result).toBeInstanceOf(Staff);
-      expect(result!.email.address).toBe('dona@lavacar.com.br');
-      expect(findOne).toHaveBeenCalledWith(StaffEntity, {
-        where: { tenantId: 'tenant-1', email: 'dona@lavacar.com.br' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      expect(ormRepo.findOne).not.toHaveBeenCalled();
-    });
-
-    it('returns null when the row does not exist', async () => {
-      const findOne = jest.fn().mockResolvedValue(null);
-
-      const result = await runWithEntityManager({ findOne } as unknown as EntityManager, () =>
-        repo.findByTenantAndEmailForUpdate('tenant-1', 'nobody@lavacar.com.br'),
-      );
-
-      expect(result).toBeNull();
-    });
-  });
-
   it('save maps domain to entity and calls repo.save with string email', async () => {
     ormRepo.save.mockResolvedValue(new StaffEntityBuilder().build());
     const staff = Staff.invite(

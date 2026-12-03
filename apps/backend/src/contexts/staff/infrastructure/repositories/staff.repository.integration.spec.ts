@@ -1,50 +1,20 @@
 import { DataSource } from 'typeorm';
-import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { StaffBuilder } from '../../../../test/builders/staff/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { waitForBlockedRowLock } from '../../../../test/utils/wait-for-blocked-row-lock';
-import { LinkGoogleAccountUseCase } from '../../application/use-cases/link-google-account.use-case';
-import { ResendFirstManagerInvitationUseCase } from '../../application/use-cases/resend-first-manager-invitation.use-case';
-import { Staff } from '../../domain/staff.aggregate';
 import { StaffEntity } from '../entities/staff.entity';
 import { TypeOrmStaffRepository } from './typeorm-staff.repository';
-
-// A link use case whose read of the row can be held: the resend then runs between the link's read
-// and the link's save, which no real timing can be relied on to do.
-class GatedStaffRepository extends TypeOrmStaffRepository {
-  gate: Promise<void> = Promise.resolve();
-  // Settles once findById has read the row and holds it, so a test starts the resend only after the
-  // link really has its (soon stale) copy.
-  readonly rowRead: Promise<void>;
-  private signalRowRead!: () => void;
-
-  constructor(...args: ConstructorParameters<typeof TypeOrmStaffRepository>) {
-    super(...args);
-    this.rowRead = new Promise<void>((resolve) => (this.signalRowRead = resolve));
-  }
-
-  override async findById(id: string, tenantId: string): Promise<Staff | null> {
-    const staff = await super.findById(id, tenantId);
-    this.signalRowRead();
-    await this.gate;
-    return staff;
-  }
-}
 
 describe('TypeOrmStaffRepository (integration)', () => {
   let dataSource: DataSource;
   let repo: TypeOrmStaffRepository;
-  let eventBus: InMemoryEventBus;
-  let txManager: TypeOrmTransactionManager;
 
   beforeAll(async () => {
     dataSource = await createTestDataSource();
-    eventBus = new InMemoryEventBus();
-    txManager = new TypeOrmTransactionManager(dataSource);
-    repo = new TypeOrmStaffRepository(dataSource.getRepository(StaffEntity), eventBus);
+    repo = new TypeOrmStaffRepository(
+      dataSource.getRepository(StaffEntity),
+      new InMemoryEventBus(),
+    );
   });
 
   afterAll(async () => {
@@ -247,112 +217,5 @@ describe('TypeOrmStaffRepository (integration)', () => {
 
     const count = await repo.countActiveManagersByTenant(tenantId);
     expect(count).toBe(1);
-  });
-
-  // R7 (docs/LOCK_CATALOG.md): the resend rewrites the whole row from its own read, so it reads the
-  // row under FOR UPDATE. A first manager who signs in at the same moment must keep the link.
-  describe('findByTenantAndEmailForUpdate (R7) against the first manager linking Google', () => {
-    const EMAIL = 'dona@lavacar-r7.com.br';
-    const SUB = 'google-sub-r7';
-
-    const pendingFirstManager = async (): Promise<{ tenantId: string; staffId: string }> => {
-      const tenantId = uuidv7();
-      const manager = new StaffBuilder()
-        .withTenantId(tenantId)
-        .withEmail(EMAIL)
-        .withProvisionedFirstManager()
-        .build();
-      await repo.save(manager);
-      return { tenantId, staffId: manager.id };
-    };
-
-    const invitationsOf = (staffId: string) =>
-      eventBus.published.filter(
-        (event) =>
-          event.eventName === 'StaffInvited' &&
-          (event.data as { staffId?: string }).staffId === staffId,
-      );
-
-    it('refuses to run outside a transaction', async () => {
-      await expect(repo.findByTenantAndEmailForUpdate(uuidv7(), EMAIL)).rejects.toThrow(
-        'active transaction',
-      );
-    });
-
-    it('a resend that arrives while the link holds the row waits, then sees the link and writes nothing', async () => {
-      const { tenantId, staffId } = await pendingFirstManager();
-      const resend = new ResendFirstManagerInvitationUseCase(repo, txManager);
-      let holderHasLock!: () => void;
-      const holderLocked = new Promise<void>((resolve) => (holderHasLock = resolve));
-      let releaseHolder!: () => void;
-      const holderReleased = new Promise<void>((resolve) => (releaseHolder = resolve));
-
-      // The link, holding the row with plain SQL so this test does not lean on the method it proves.
-      const holder = txManager.run(async () => {
-        await getActiveEntityManager()!.query(
-          'SELECT id FROM staff.staff WHERE tenant_id = $1 AND email = $2 FOR UPDATE',
-          [tenantId, EMAIL],
-        );
-        holderHasLock();
-        await holderReleased;
-        const staff = (await repo.findByTenantAndEmail(tenantId, EMAIL))!;
-        staff.linkGoogleAccount(SUB, 'Dona Silva');
-        await repo.save(staff);
-      });
-      await holderLocked;
-      let resending!: ReturnType<ResendFirstManagerInvitationUseCase['execute']>;
-      try {
-        resending = resend.execute({ tenantId, email: EMAIL, correlationId: 'corr-r7-1' });
-        await waitForBlockedRowLock(dataSource, 'StaffEntity');
-      } finally {
-        // Release the held transaction whether or not the wait succeeded, so a failed assertion
-        // cannot leave an open transaction that blocks the data source's teardown.
-        releaseHolder();
-        await Promise.allSettled([holder, resending]);
-      }
-      await holder;
-      const result = await resending;
-
-      expect(result).toEqual({ sent: false, ready: true });
-      const row = await dataSource.getRepository(StaffEntity).findOneByOrFail({ id: staffId });
-      expect(row.googleOAuthId).toBe(SUB);
-      expect(row.name).toBe('Dona Silva');
-      expect(invitationsOf(staffId).filter((e) => e.correlationId === 'corr-r7-1')).toHaveLength(0);
-    });
-
-    it('a link that read the row before the resend completes still lands, and the invitation is raised once', async () => {
-      const { tenantId, staffId } = await pendingFirstManager();
-      const resend = new ResendFirstManagerInvitationUseCase(repo, txManager);
-      const gatedRepo = new GatedStaffRepository(
-        dataSource.getRepository(StaffEntity),
-        new InMemoryEventBus(),
-      );
-      let openGate!: () => void;
-      gatedRepo.gate = new Promise<void>((resolve) => (openGate = resolve));
-      const link = new LinkGoogleAccountUseCase(gatedRepo, txManager);
-
-      // The link has read the pending row (googleOAuthId null) and waits; the resend runs to its end.
-      const linking = link.execute(staffId, {
-        tenantId,
-        googleOAuthId: SUB,
-        email: EMAIL,
-        name: 'Dona Silva',
-      });
-      let resent!: Awaited<ReturnType<ResendFirstManagerInvitationUseCase['execute']>>;
-      try {
-        await gatedRepo.rowRead; // the ordering this test names: the link read first
-        resent = await resend.execute({ tenantId, email: EMAIL, correlationId: 'corr-r7-2' });
-      } finally {
-        openGate();
-        await Promise.allSettled([linking]);
-      }
-      await linking;
-
-      expect(resent).toEqual({ sent: true, ready: true });
-      const row = await dataSource.getRepository(StaffEntity).findOneByOrFail({ id: staffId });
-      expect(row.googleOAuthId).toBe(SUB);
-      expect(row.name).toBe('Dona Silva');
-      expect(invitationsOf(staffId).filter((e) => e.correlationId === 'corr-r7-2')).toHaveLength(1);
-    });
   });
 });

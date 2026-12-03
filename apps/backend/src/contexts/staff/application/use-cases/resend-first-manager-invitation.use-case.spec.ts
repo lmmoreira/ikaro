@@ -1,4 +1,5 @@
 import { StaffBuilder } from '../../../../test/builders/staff';
+import { InMemoryDomainEventPublisher } from '../../../../test/infrastructure/in-memory-domain-event-publisher';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
@@ -22,6 +23,7 @@ describe('ResendFirstManagerInvitationUseCase', () => {
   let repo: InMemoryStaffRepository;
   let eventBus: InMemoryEventBus;
   let txManager: InMemoryTransactionManager;
+  let eventPublisher: InMemoryDomainEventPublisher;
   let useCase: ResendFirstManagerInvitationUseCase;
 
   const pendingFirstManager = (tenantId = TENANT_A) =>
@@ -35,7 +37,8 @@ describe('ResendFirstManagerInvitationUseCase', () => {
     eventBus = new InMemoryEventBus();
     repo = new InMemoryStaffRepository(eventBus);
     txManager = new InMemoryTransactionManager();
-    useCase = new ResendFirstManagerInvitationUseCase(repo, txManager);
+    eventPublisher = new InMemoryDomainEventPublisher(eventBus);
+    useCase = new ResendFirstManagerInvitationUseCase(repo, txManager, eventPublisher);
   });
 
   it('re-raises StaffInvited for a pending first manager and keeps name and role untouched', async () => {
@@ -58,8 +61,9 @@ describe('ResendFirstManagerInvitationUseCase', () => {
     expect(saved!.googleOAuthId).toBeNull();
   });
 
-  it('reads the row under the row lock, and the event is drained while the transaction is open', async () => {
+  it('publishes the event without writing the row, while the transaction is open', async () => {
     await repo.save(pendingFirstManager());
+    const savesBefore = repo.saveCallCount;
     const drainedInsideTransaction: boolean[] = [];
     eventBus.onPublish = () => {
       drainedInsideTransaction.push(txManager.isInTransaction);
@@ -67,9 +71,11 @@ describe('ResendFirstManagerInvitationUseCase', () => {
 
     await useCase.execute(input());
 
-    expect(repo.lockedReadCount).toBe(1);
-    // save() drains the aggregate's StaffInvited into the outbox: it must happen inside txManager.run,
-    // or the event could be published for a row that never committed.
+    // The aggregate changes nothing, so no row is written (a save() would rewrite it from this read);
+    // the event leaves through the shared event publisher, inside txManager.run so the outbox row and
+    // the relay's after-commit dispatch belong to one transaction.
+    expect(repo.saveCallCount).toBe(savesBefore);
+    expect(eventPublisher.publishPendingCallCount).toBe(1);
     expect(drainedInsideTransaction).toEqual([true]);
   });
 
@@ -155,6 +161,6 @@ describe('ResendFirstManagerInvitationUseCase', () => {
     await expect(useCase.execute(input({ email: 'not-an-email' }))).rejects.toThrow(
       EmailValidationError,
     );
-    expect(repo.lockedReadCount).toBe(0);
+    expect(eventPublisher.publishPendingCallCount).toBe(0);
   });
 });
