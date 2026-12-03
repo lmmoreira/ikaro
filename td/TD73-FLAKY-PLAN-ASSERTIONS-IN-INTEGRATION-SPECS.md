@@ -7,7 +7,7 @@
 - **Context**: `apps/backend` integration specs that assert on a query plan (thirteen specs under `contexts/{billing,booking,loyalty,platform}/infrastructure/repositories/`), `src/test/utils/`, `docs/ENGINEERING_RULES_TESTING.md`
 - **Created**: 2026-12-03
 - **Discovered**: PR #879, run 47156774715, job "Backend Integration Tests" (a doc-only head): one test failed (Jest lists it twice, in the suite output and in its end-of-run summary) and passed on the job's rerun.
-- **State**: Open — single story, discovered and READY (2026-12-03); implementation next. The cause is proven (below); no investigation story is needed.
+- **State**: ✅ Done — implemented and merged via PR #881 (2026-12-03). The cause is proven (below).
 - **Related**: `docs/ENGINEERING_RULES_TESTING.md` § An `EXPLAIN` assertion that passes locally proves little about a small test table (the documented class, M26-S05), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the same job's memory and time), `docs/CI_TRAPS.md` § Integration test runtime failures
 
 ## Problem
@@ -35,7 +35,7 @@ Not a CI retry artefact: the backend integration path has no retry (`scripts/int
 
 ## Stories
 
-### Story 0 — One plan-assertion helper: known ties removed, the whole plan shown on failure 🔴
+### Story 0 — One plan-assertion helper: known ties removed, the whole plan shown on failure 🔴 ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** L (thirteen specs, about 25 assertions, one helper, one doc section)
