@@ -42,6 +42,10 @@ Migrations follow expand/contract (repo rule): the previous code version already
 
 ## Staging
 
+### Reach the staging web gateway
+
+The only public staging entry is `ikaro-web`; both BFF and backend are internal-only, so any public route (`/v1/public/...`) is reached through it. Its `*.run.app` URL is a per-project hash and the deploy logs do not print it. Read it with `gcloud run services describe ikaro-web --region southamerica-east1 --project ikaro-staging --format='value(status.url)'`. A session whose `gcloud` answers `Reauthentication failed` cannot fix it non-interactively: the user runs `! gcloud auth login` in the prompt.
+
 ### Provision a tenant
 
 Tenant provisioning is an operator-only operation and must run from the IAP-connected relay VM. The backend uses internal ingress, so a laptop, raw public `curl`, and `gcloud run services proxy` are not valid access paths.
