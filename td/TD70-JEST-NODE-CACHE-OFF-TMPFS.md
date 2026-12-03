@@ -7,7 +7,7 @@
 - **Context**: every Jest config (`apps/backend`, `apps/bff`, nine `packages/*`), `scripts/`, `packages/architecture-check`, root and app `package.json` scripts, and the docs and skill text that tell people to clear `/tmp/jest_rs`
 - **Created**: 2026-12-02
 - **Discovered**: M26-S27 (PR #874), 2026-12-02. The pre-push hook's backend unit run ended with 748 of 749 suites passed (9,051 tests) and one `Test suite failed to run` for `signal=SIGTERM`; earlier the same day the Claude Code harness stopped a background `git push` for low memory. With no test or app process running, `/tmp` held 2.7 GB.
-- **State**: Story 0 ✅ Done (PR #879, merged 2026-12-03). Story 1 remains open and begins with `/story-discovery`; it reuses the cache base directory Story 0 defined.
+- **State**: Story 0 ✅ Done (PR #879, merged 2026-12-03). Story 1 is discovered (2026-12-03) and READY to implement: Node's compile cache is not relocated or disabled in the scripts; `/mark-done` clears it (see Story 1 for the measurements behind that decision).
 - **Related**: `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (three rows describe the symptom and prescribe `rm -rf /tmp/jest_rs`), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY` (the suite's own heap and CI cost; this TD is about where the caches live, not how much a suite retains), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit
 
 ## Problem
@@ -29,7 +29,7 @@ The recorded history is the same shape three times: M26-S22 (a failed hook with 
 
 Put each cache on disk under the per-user cache directory, **`${XDG_CACHE_HOME:-$HOME/.cache}/ikaro/`**, by setting the location **explicitly in the repo** (so every contributor, every worktree and every agent gets it, with no profile edit), and add a guard so a new Jest config cannot fall back to `os.tmpdir()`.
 
-- One cache per tool under that base (`ikaro/jest/<package>`, `ikaro/node-compile`), shared by every worktree of the checkout. Jest keys its transform cache on file contents and config, and its haste map on the root, so worktrees at different paths do not collide, and a new worktree starts warm instead of rebuilding about 1.9 GB.
+- One cache per tool under that base (`ikaro/jest/<package>`; Node's compile cache is not relocated, `/mark-done` clears it: Story 1), shared by every worktree of the checkout. Jest keys its transform cache on file contents and config, and its haste map on the root, so worktrees at different paths do not collide, and a new worktree starts warm instead of rebuilding about 1.9 GB.
 - The location comes from one helper, not from eleven copies of a path.
 - The guard is an `architecture-check` detector (the repo's mechanism for "a rule contributors forget"), not a doc line.
 
@@ -39,6 +39,8 @@ Rejected, with reasons:
 - **Symlinks from `/tmp` (the 2026-12-02 stopgap).** Lost at reboot, and defeated by the documented `rm -rf /tmp/jest_rs`.
 - **`node_modules/.cache/jest` per checkout.** Standard for tool caches, but every worktree (the repo uses one per story) would build and keep its own multi-GB copy and start cold.
 - **Shrinking the problem (fewer workers, more shards, "check the machine" before each run).** That is the current workaround; it treats a memory symptom and leaves 1.9 GB resident.
+- **For Node's compile cache: `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CACHE=1` on the 29 `tsc` scripts.** Measured at Story 1 discovery (2026-12-03): `tsc` is only about 4 of the 18 MB a lint plus type-check cycle writes; eslint, prettier, jest, vitest and `pnpm` itself all write to the default folder too, so this covers about 22% of the writes and the story's own "unchanged" criterion would still fail for lint.
+- **For Node's compile cache: the same prefix on every script that starts a Node tool (about 100 scripts).** The most complete fix available in the repo, but `pnpm` writes 2 MB before any script runs, so the cache can never be "absent", and it is large repeated machinery for a cache of about 20 MB per checkout path on a tmpfs that is 12% used.
 
 ## Stories
 
@@ -114,41 +116,74 @@ Give every Jest config an explicit `cacheDirectory` on disk and make that unforg
 - **Independent review:** Codex via `/external-review`, 1 round, VERDICT: CHANGES_REQUESTED (critical=0, important=5, minor=1), all accepted and reflected above; no second round (the rework followed the reviewer's own suggestions; no design the reviewer had not seen). No disagreements.
 - **Not verified at discovery (checked at implementation, 2026-12-03):** `pnpm dep-cruise` accepts the `require('../../scripts/…')` from the configs (clean); `pnpm knip` is report-only in CI and flags none of the new files; `--showConfig` prints a `cacheDirectory` under `~/.cache/ikaro/jest/<package>` for all 11 configs (the backend for each of its 3 projects). Still not verified: whether `apps/web` Vitest writes under `/tmp`; the earlyoom log (unreadable by this user).
 
-### Story 1 — Move or disable Node's compile cache for `tsc`
+### Story 1 — Clear Node's compile cache at `/mark-done` (no script change)
 
 **Agent:** devops
 **Complexity:** S
-**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` (the section Story 0 adds), `docs/CODE_STANDARDS.md`
-**Dependencies:** Story 0 (it defines the `ikaro` cache base directory this story reuses)
-**Pattern:** plain composition: one environment setting in the entry points that run `tsc`, no new abstraction.
+**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` § Where the Jest cache lives (the section the new one sits beside), `docs/CI_TRAPS.md` (the Playwright row that mentions `/tmp/node-compile-cache`), `.claude/commands/mark-done.md` (step 8a), `docs/CODE_STANDARDS.md`
+**Dependencies:** Story 0 (Done)
+**Pattern:** none: one shell step in a command file, no abstraction. Force: a cache keyed by file path grows once per checkout and its entries die with the worktree, so the right moment to clear it is the one that removes the worktree.
 
 **Description:**
-`typescript` (5.9.3 and 6.0.3, `lib/tsc.js` and `tsserver.js`) calls `module.enableCompileCache()`; with `NODE_COMPILE_CACHE` unset Node uses `<os.tmpdir()>/node-compile-cache` (487 MB on 2026-12-02, one `v<node>-<arch>-<hash>-<uid>` folder per Node and TypeScript build). The repo sets nothing, so every `pnpm type-check`, `pnpm lint` (typed rules) and `pnpm ci:fast` grows a RAM-backed cache.
+`typescript`, `eslint`, `prettier`, `jest`, `vitest` and `pnpm` itself call `module.enableCompileCache()`, so with `NODE_COMPILE_CACHE` unset every one of them writes to `<os.tmpdir()>/node-compile-cache` (measured 2026-12-03 with a fresh `TMPDIR`: eslint 9.7 MB, prettier 4.0 MB, `tsc` 3.9 MB, jest 2.6 MB, vitest 2.6 MB, `pnpm --version` 2.0 MB; one checkout's `pnpm lint` plus `pnpm type-check` wrote 18 MB, 2,189 files). Entries are keyed by file path as well as content (the same file at another path adds an entry), so the cache grows once per worktree and the entries of a removed worktree are dead weight: 582 MB on this host on 2026-12-03.
 
-Decide with a measurement, not by taste:
+The story as first written (set `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CACHE=1` on the `tsc` scripts) cannot meet its own "unchanged" criterion: it covers about 22% of the writes, and no package script can stop `pnpm`'s own 2 MB. Whole `pnpm type-check` took 50.3 s and 53.2 s with the cache disabled and 48.9 s and 51.0 s with it warm, so timing is not a reason either way (the host was not quiet: another session ran Vitest). Decided with the owner (2026-12-03): leave every script as it is and clear the cache when a story is marked done. This is mitigation, not elimination: it bounds what accumulates between two `/mark-done` runs and nothing more.
 
-1. **Measure** `pnpm type-check` (three apps), cold and warm, for each of three settings: the default (cache in tmpfs), `NODE_COMPILE_CACHE=<base>/node-compile` (cache on disk), `NODE_DISABLE_COMPILE_CACHE=1` (no cache). Record wall time and the cache size after each, on a quiet host (`free -m` before; nothing else running).
-2. **Choose.** If the on-disk cache is within about 10% of the default warm time, set `NODE_COMPILE_CACHE` to `<base>/node-compile` where the type-check and lint entry points run (the root and per-app `package.json` scripts that invoke `tsc`; read the real script names before editing, do not assume them). If the cache saves under a few seconds, set `NODE_DISABLE_COMPILE_CACHE=1` there instead and delete the idea of a cache. Either way the setting lives in the repo, not in a profile.
-3. **Resolve the base** from Story 0's helper logic (the same `XDG_CACHE_HOME` rule) rather than repeating it in shell; if a script cannot call the helper, document the one line it uses.
-4. **Document** the choice and the measured numbers in the section Story 0 adds to `docs/ENGINEERING_RULES_TESTING.md`.
+1. **New step 8b in `.claude/commands/mark-done.md`**, right after step 8a, run for every story (a worktree story or a direct-branch story) and after 8a whether or not 8a removed anything. A failure of the step is reported, never fatal. No ask (same authorization as 8a). The command, with fixed roots, a name filter and an allowed-root check (the first draft derived the path from `os.tmpdir()` and a safety check rightly flagged a variable-derived `rm -rf`):
+   ```bash
+   U="$(id -u)"; : "${U:?}"
+   for d in /tmp/node-compile-cache "${HOME:?}/.cache/node-compile-cache"; do
+     case "$(realpath -e "$d" 2>/dev/null)" in
+       /tmp/*|"${HOME:?}"/.cache/*) rm -rf "${d:?}"/v*-"${U:?}" ;;
+       *) echo "skip $d (missing, or points outside /tmp and ~/.cache)" ;;
+     esac
+   done
+   ```
+   It removes only folders named `v*-<your uid>` (Node's shape: `v24.21.0-x64-964aae3f-1000`) under those two roots; a root that is a symlink into `~/.cache` is followed (the 2026-12-02 stopgap), a root that points anywhere else is skipped, a matching child symlink is removed without touching its target, the Jest cache (`~/.cache/ikaro/jest`) is never reachable, and an empty `U` or `HOME` aborts the shell before `rm` runs. `realpath -e` is GNU coreutils (the host is Linux).
+2. **Docs.** A new section `## Node's compile cache` in `docs/ENGINEERING_RULES_TESTING.md`, right after § Where the Jest cache lives: who writes the cache (the table above), that entries are path-keyed so growth is per checkout, why the scripts are not changed (the numbers above, and that `pnpm` writes before any script runs), the clear command (the same lines as step 8b) with the manual fallback "run it when `df -h /tmp` passes 60%", the narrow concurrency observation (see the verification run), and the Linux-only note. `docs/CI_TRAPS.md` line 121's second half (delete `/tmp/node-compile-cache`) points at that section instead of repeating a bare `rm`.
+3. **Mirror.** `bash scripts/codex-skill.sh` regenerates `.agents/skills/mark-done/SKILL.md`. All `.claude/commands/*.md` files were byte-identical to their mirrors at discovery, so the diff must contain only `mark-done`; check `git status` after (the script also rewrites the vendored skill folders).
 
 **Backend HTTP surface:** none.
 **BFF endpoint spec:** none.
-**New migration / i18n keys / env vars / feature flags:** the environment variable `NODE_COMPILE_CACHE` (a standard Node variable, set by the repo's scripts only) or `NODE_DISABLE_COMPILE_CACHE`; no new application variable.
+**New migration / i18n keys / env vars / feature flags:** none. No `package.json`, helper or detector changes.
 
-**Files to create/modify:**
-- the root `package.json` and the per-app `package.json` scripts that run `tsc` or typed lint (modify: read the real script names first; do not edit one that does not call `tsc`)
-- `docs/ENGINEERING_RULES_TESTING.md` (modify: the measured numbers and the decision)
+**Files to create/modify (locked at discovery, 2026-12-03):**
+- `.claude/commands/mark-done.md` (modify: new step 8b between 8a, line ~103, and step 9)
+- `.agents/skills/mark-done/SKILL.md` (modify: regenerated with `bash scripts/codex-skill.sh`; nothing else under `.agents/skills/` may change)
+- `docs/ENGINEERING_RULES_TESTING.md` (modify: new section `## Node's compile cache` after § Where the Jest cache lives, before § An integration test seeding fixtures)
+- `docs/CI_TRAPS.md` (modify: the Playwright row at line 121)
+- `td/TD70-JEST-NODE-CACHE-OFF-TMPFS.md` (modify: this story's heading and State line at `/mark-done`)
+- verify-only, not edited: the 13 `package.json` files that run `tsc` (29 scripts), root `package.json`, `.githooks/pre-push`, `.github/workflows/*.yml` and `scripts/*.sh` (none calls `tsc` directly; CI and the hook go through the pnpm scripts), `scripts/jest-cache-directory.cjs` (the compile-cache command does not use it), `scripts/codex-skill.sh`
 
 **Acceptance criteria — product:**
-- [ ] Running type-check and lint locally leaves `/tmp/node-compile-cache` absent or unchanged in size (record `du -sm` before and after in the PR body).
-- [ ] The type-check wall time with the chosen setting is within the measured tolerance; the numbers of all three settings are in the PR body.
+- [ ] After `/mark-done`, `/tmp/node-compile-cache` and `~/.cache/node-compile-cache` hold no `v*-<your uid>` folder (`du -sm` before and after in the PR body), and the Jest cache (`~/.cache/ikaro/jest`) is untouched.
+- [ ] The docs state what accumulates between two `/mark-done` runs (18 MB for one lint plus type-check cycle in one checkout path, measured 2026-12-03) and the manual fallback (`df -h /tmp` above 60%), so a long-running or interrupted story has a documented remedy.
+- [ ] No live doc says the repo's scripts set, move or disable the compile cache, and `docs/CI_TRAPS.md` line 121 points at the new section.
 
 **Acceptance criteria — technical:**
-- Unit: none: configuration of existing scripts only (no new logic to unit-test); if Story 1 adds a script helper, it gets its own spec.
+- Unit: none: a step in a command file and docs (nothing to unit-test); the verification run below is the proof.
 - Integration: n/a.
 - Tenant isolation: n/a.
-- E2E: none: covered by the verification run (`pnpm type-check`, `pnpm lint`, `pnpm ci:fast` green locally and in CI).
-- [ ] `pnpm type-check`, `pnpm lint` and `pnpm architecture-check` clean; CI green with the same scripts (the runner's home directory is writable).
-- [ ] Coverage ≥80% on changed code (no changed code expected)
+- E2E: none.
+- Verification run (commands and results in the PR body), against a scratch tree with the two roots replaced, using the same `case` structure as step 8b:
+  - [ ] own-uid `v*-<uid>` folders are removed; a `v*-99999` folder (another user) and a non-matching sibling (a Jest-shaped folder) are kept
+  - [ ] a `/tmp` root that is a symlink into `~/.cache` is followed (contents cleared, the link stays)
+  - [ ] a root that is a symlink pointing outside `/tmp` and `~/.cache` is skipped and its target is intact
+  - [ ] a matching child symlink is removed and its target is intact
+  - [ ] both roots absent, and an existing but empty root, exit 0
+  - [ ] an empty `U` or `HOME` aborts before any `rm` (nothing deleted)
+  - [ ] concurrent use: `tsc` (four at once), eslint, jest, prettier and `pnpm` run to exit 0 while the cache folder is deleted repeatedly (observed with Node v24.21.0, `typescript` 5.9.3 and 6.0.3; the docs say exactly this and no more: a failed cache flush only re-warms, and other Node or tool versions are not covered)
+  - [ ] the step run once for real on this host: `du -sm ~/.cache/node-compile-cache` before and after (about 455 MB cleared through the stopgap symlink)
+  - [ ] `git status` after `bash scripts/codex-skill.sh` shows only `.agents/skills/mark-done/SKILL.md` besides the edited docs
+- [ ] `pnpm architecture-check` clean (including `doc-link-integrity` for the new section's pointers) and `pnpm prettier --check .` clean.
+- [ ] Live CI check: none beyond the PR's own `PR — Quality Gates` run (no workflow, script or `.github/` file changes); its prettier and `architecture-check` jobs are green.
+- [ ] Coverage ≥80% on changed code (no changed code)
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-03):**
+- **Pattern:** none: plain composition (one shell step) — force: a path-keyed cache grows once per checkout and its entries die with the worktree, so it is cleared where the worktree is removed.
+- **Decisions:** 1. Design → clear the compile cache at `/mark-done`, no script edits (decided by: user, 2026-12-03; evidence: eslint, prettier, jest, vitest and `pnpm` all write the default folder, `pnpm` writes 2 MB before any script runs, entries are path-keyed, whole `pnpm type-check` is about 2 s faster warm: 50.3/53.2 s disabled vs 48.9/51.0 s warm). 2. The story's two original criteria are replaced: "type-check and lint leave `/tmp/node-compile-cache` unchanged" (unreachable, see above) and the three-way timing comparison (not needed; the numbers above are indicative, the host was busy) (decided by: user, 2026-12-03). 3. Command shape → fixed literal roots, `v*-<uid>` name filter, allowed-root check with `realpath -e`, `${X:?}` guards (decided by: user, 2026-12-03, after a safety check flagged the first `os.tmpdir()`-derived draft and the owner asked to narrow it). 4. Step 8b runs for every story, after 8a regardless of its result, failure reported not fatal (author default; reviewer's open point answered). 5. The Jest cache is never cleared by this step (evidence: `docs/CI_TRAPS.md` line 386, another session may be running Jest). 6. The stopgap symlink `/tmp/node-compile-cache` → `~/.cache/node-compile-cache` stays; the first real run clears its contents, and the owner can delete the link by hand. 7. No detector and no spec for the `tsc` scripts (nothing is changed there).
+- **Design review:** no new component: one shell step in a command file and one docs section. Likely next changes: a new Node tool needs nothing (the step clears by folder shape); a changed `TMPDIR` default needs the roots in the step edited (1 file plus its mirror).
+- **Out of scope / Non-goals:** relocating or disabling the cache in scripts; a detector; Vitest or Playwright caches other than the compile cache; the CI runners; clearing the Jest cache; macOS support for `realpath -e`; the owner's auto-memory notes about clearing the cache before local E2E.
+- **Independent review:** Codex via `/external-review`, 2 rounds. Round 1: CHANGES_REQUESTED (critical=0, important=3, minor=1): the timing evidence was not from a quiet host, lint and `ci:fast` were missing from the verification, unconditional shared cleanup was unscoped; all accepted and reflected (the decision moved off timing, scope narrowed to own-uid folders, per-tool writers measured). Round 2: BLOCKED_NEEDS_DECISION (critical=0, important=3, minor=1): the "unchanged" criterion had no replacement, symlink shapes and the trigger were unspecified, concurrency evidence covered only `tsc`; the owner decided the design, and the rest is in the story above (replacement criteria, tested symlink shapes, trigger, eslint/jest/prettier/pnpm tested under deletion). The review's point that "no complete fix exists in the repo" was too broad is accepted: the claim is limited to package scripts. No disagreement left open.
+- **Not verified:** whether the 582 MB came only from already-removed worktrees; behavior on macOS or with other Node, `typescript` or tool versions; concurrent deletion for tools other than the five tested; the earlyoom log (unreadable by this user); whether `bash scripts/codex-skill.sh` leaves the vendored skill folders byte-identical (check `git status` at implementation).
