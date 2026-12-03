@@ -158,7 +158,7 @@ The story as first written (set `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CA
 - verify-only, not edited: the 13 `package.json` files that run `tsc` (29 scripts), root `package.json`, `.githooks/pre-push`, `.github/workflows/*.yml` and `scripts/*.sh` (none calls `tsc` directly; CI and the hook go through the pnpm scripts), `scripts/jest-cache-directory.cjs` (the compile-cache command does not use it), `scripts/codex-skill.sh`
 
 **Acceptance criteria — product:**
-- [ ] After `/mark-done`, `/tmp/node-compile-cache` and `~/.cache/node-compile-cache` hold no `v*-<your uid>` folder (`du -sm` before and after in the PR body), and the Jest cache (`~/.cache/ikaro/jest`) is untouched.
+- [ ] After `/mark-done`, `/tmp/node-compile-cache` and `~/.cache/node-compile-cache` hold no cache file of yours (the files directly inside `v*-<your uid>` folders; the emptied folder shells stay, a few bytes that Node reuses; `du -sm` before and after in the PR body), and the Jest cache (`~/.cache/ikaro/jest`) is untouched.
 - [ ] The docs state what accumulates between two `/mark-done` runs (18 MB for one lint plus type-check cycle in one checkout path, measured 2026-12-03) and the manual fallback (`df -h /tmp` above 60%), so a long-running or interrupted story has a documented remedy.
 - [ ] No live doc says the repo's scripts set, move or disable the compile cache, and `docs/CI_TRAPS.md` line 121 points at the new section.
 
@@ -168,7 +168,7 @@ The story as first written (set `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CA
 - Tenant isolation: n/a.
 - E2E: none.
 - Verification run (commands and results in the PR body), against a scratch tree with the two roots replaced, using the same `case` structure as step 8b:
-  - [ ] own-uid `v*-<uid>` folders are removed; a `v*-99999` folder (another user) and a non-matching sibling (a Jest-shaped folder) are kept
+  - [ ] the cache files directly inside own-uid `v*-<uid>` folders are deleted and the emptied folder shell stays; the files of a `v*-99999` folder (another user) and a non-matching sibling (a Jest-shaped folder) are kept
   - [ ] a `/tmp` root that is a symlink to `~/.cache/node-compile-cache` is followed (contents cleared, the link stays)
   - [ ] a root that is a symlink to any other folder is skipped and its target is intact, each tried with a real deletion in the scratch tree: a folder outside `/tmp` and `~/.cache`, an unrelated folder under `/tmp`, and a copy of the Jest cache folder holding a matching `v*-<uid>` child
   - [ ] a matching child symlink is left alone and its target is intact
@@ -176,7 +176,7 @@ The story as first written (set `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CA
   - [ ] both roots absent, and an existing but empty root, exit 0
   - [ ] an empty `U` or `HOME` aborts before any `rm` (nothing deleted)
   - [ ] concurrent use: `tsc` (four at once), eslint, jest, prettier and `pnpm` run to exit 0 while the cache folder is deleted repeatedly (observed with Node v24.21.0, `typescript` 5.9.3 and 6.0.3; the docs say exactly this and no more: a failed cache flush only re-warms, and other Node or tool versions are not covered)
-  - [ ] the step run once for real on this host: `du -sm ~/.cache/node-compile-cache` before and after (about 455 MB cleared through the stopgap symlink)
+  - [ ] the shipped step run once for real on this host over cache entries a real `tsc` run just wrote through the stopgap symlink: `du -sm ~/.cache/node-compile-cache` before and after, and `ls -l /tmp/node-compile-cache` still shows the link
   - [ ] `git status` after `bash scripts/codex-skill.sh` shows only `.agents/skills/mark-done/SKILL.md` besides the edited docs
 - [ ] `pnpm architecture-check` clean (including `doc-link-integrity` for the new section's pointers) and `pnpm prettier --check .` clean.
 - [ ] Live CI check: none beyond the PR's own `PR — Quality Gates` run (no workflow, script or `.github/` file changes); its prettier and `architecture-check` jobs are green.
