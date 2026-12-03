@@ -3,7 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { Charge } from '../../domain/charge.aggregate';
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
@@ -135,6 +135,6 @@ describe('TypeOrmChargeRepository.summarizeForOperator (integration)', () => {
     await seed(t, (b) => b);
     const plan = await explainPlan(dataSource, OPERATOR_CHARGE_SUMMARY_SQL, [[t.tenantId]]);
 
-    expectIndexUsed(plan, 'IDX_billing_charges_history');
+    expect(plan).toUseIndex('IDX_billing_charges_history');
   });
 });

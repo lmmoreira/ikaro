@@ -2,12 +2,7 @@ import { DataSource } from 'typeorm';
 import { FutureCommitmentExceptionBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import {
-  expectIndexUsed,
-  expectNoSeqScan,
-  expectPlanNode,
-  explainPlan,
-} from '../../../../test/utils/explain-plan';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { FutureCommitmentExceptionEntity } from '../entities/future-commitment-exception.entity';
@@ -282,9 +277,8 @@ describe('TypeOrmFutureCommitmentExceptionRepository (integration)', () => {
         [TENANT_A, [uuidv7(), uuidv7()]],
       );
 
-      expectNoSeqScan(plan);
-      expectPlanNode(
-        plan,
+      expect(plan).toHaveNoSeqScan();
+      expect(plan).toHavePlanNode(
         'IDX_booking_fce_tenant_affected or UQ_booking_fce_open_impact',
         (node) =>
           ['IDX_booking_fce_tenant_affected', 'UQ_booking_fce_open_impact'].includes(
@@ -321,8 +315,11 @@ describe('TypeOrmFutureCommitmentExceptionRepository (integration)', () => {
         [TENANT_A, 'OPEN'],
       );
 
-      expectPlanNode(plan, 'an Index Only Scan', (node) => node['Node Type'] === 'Index Only Scan');
-      expectIndexUsed(plan, 'UQ_booking_fce_open_impact');
+      expect(plan).toHavePlanNode(
+        'an Index Only Scan',
+        (node) => node['Node Type'] === 'Index Only Scan',
+      );
+      expect(plan).toUseIndex('UQ_booking_fce_open_impact');
     });
   });
 

@@ -33,8 +33,18 @@ export interface ExplainOptions {
   readonly prepare?: (runner: QueryRunner) => Promise<void>;
 }
 
-function flatten(node: PlanNode): PlanNode[] {
-  return [node, ...(node.Plans ?? []).flatMap(flatten)];
+const BITMAP_PARENTS = new Set(['Bitmap Heap Scan', 'BitmapAnd', 'BitmapOr']);
+
+/**
+ * A `Bitmap Heap Scan` names the relation and its child `Bitmap Index Scan` names the index, so a
+ * child without a relation of its own takes the one of the bitmap scan above it. Without this a
+ * relation-scoped check would never see the index of a bitmap plan.
+ */
+function flatten(node: PlanNode, inheritedRelation?: string): PlanNode[] {
+  const relation = node['Relation Name'] ?? inheritedRelation;
+  const self = relation && !node['Relation Name'] ? { ...node, 'Relation Name': relation } : node;
+  const passDown = BITMAP_PARENTS.has(node['Node Type']) ? relation : undefined;
+  return [self, ...(node.Plans ?? []).flatMap((child) => flatten(child, passDown))];
 }
 
 /**
@@ -50,16 +60,17 @@ export async function explainPlan(
   options: ExplainOptions = {},
 ): Promise<ExplainedPlan> {
   const runner = dataSource.createQueryRunner();
-  await runner.connect();
-  await runner.startTransaction();
   try {
+    await runner.connect();
+    await runner.startTransaction();
     await options.prepare?.(runner);
     await runner.query('SET LOCAL enable_seqscan = off');
     if (options.planner?.sort === 'off') await runner.query('SET LOCAL enable_sort = off');
     if (options.planner?.indexscan === 'off')
       await runner.query('SET LOCAL enable_indexscan = off');
-    for (const index of options.withoutIndexes ?? []) {
-      await runner.query(`DROP INDEX "billing"."${index}"`);
+    if (options.withoutIndexes?.length) {
+      const names = options.withoutIndexes.map((index) => `"billing"."${index}"`).join(', ');
+      await runner.query(`DROP INDEX ${names}`);
     }
     const rows: Array<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }> = await runner.query(
       `EXPLAIN (FORMAT JSON) ${sql}`,
@@ -69,56 +80,67 @@ export async function explainPlan(
     return { nodes: flatten(root), json: JSON.stringify(root) };
   } finally {
     try {
-      await runner.rollbackTransaction();
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
     } finally {
       await runner.release();
     }
   }
 }
 
-function fail(message: string, plan: ExplainedPlan): never {
-  throw new Error(`${message}\nPlan: ${plan.json}`);
-}
-
 const inRelation = (plan: ExplainedPlan, relation?: string): PlanNode[] =>
   relation ? plan.nodes.filter((node) => node['Relation Name'] === relation) : plan.nodes;
 
-/** Passes when an index scan node (a bitmap scan names its index on a child node) uses `indexName`. */
-export function expectIndexUsed(
-  plan: ExplainedPlan,
-  indexName: string,
-  options: { readonly relation?: string } = {},
-): void {
-  const nodes = inRelation(plan, options.relation);
-  if (!nodes.some((node) => node['Index Name'] === indexName)) {
-    fail(`expected index ${indexName} to be used${relationNote(options.relation)}`, plan);
-  }
-}
+const relationNote = (relation?: string): string => (relation ? ` on ${relation}` : '');
 
-/** Passes when no `Seq Scan` node exists (in `relation` when one is given). */
-export function expectNoSeqScan(
+const verdict = (
+  pass: boolean,
+  expectation: string,
   plan: ExplainedPlan,
-  options: { readonly relation?: string } = {},
-): void {
-  if (inRelation(plan, options.relation).some((node) => node['Node Type'] === 'Seq Scan')) {
-    fail(`expected no Seq Scan${relationNote(options.relation)}`, plan);
-  }
-}
-
-/** For a check the two helpers above cannot say (an `Index Cond`, an `Index Only Scan`). */
-export function expectPlanNode(
-  plan: ExplainedPlan,
-  description: string,
-  predicate: (node: PlanNode) => boolean,
-): void {
-  if (!plan.nodes.some(predicate)) fail(`expected a plan node: ${description}`, plan);
-}
+): jest.CustomMatcherResult => ({
+  pass,
+  message: () => `${pass ? 'did not expect' : 'expected'} ${expectation}\nPlan: ${plan.json}`,
+});
 
 /** The names of every index the plan reads, for a spec that asserts on several at once. */
 export function indexNamesOf(plan: ExplainedPlan): string[] {
   return plan.nodes.flatMap((node) => (node['Index Name'] ? [node['Index Name']] : []));
 }
 
-function relationNote(relation?: string): string {
-  return relation ? ` on ${relation}` : '';
+interface RelationOption {
+  readonly relation?: string;
+}
+
+// The assertions are `expect` matchers so a plan assertion reads like every other one and a test
+// that only checks a plan still counts as having an assertion (SonarCloud S2699). Importing this
+// module registers them; a failure always prints the whole plan.
+expect.extend({
+  /** Passes when an index scan node (a bitmap scan names its index on a child node) uses `indexName`. */
+  toUseIndex(plan: ExplainedPlan, indexName: string, options: RelationOption = {}) {
+    const used = inRelation(plan, options.relation).some(
+      (node) => node['Index Name'] === indexName,
+    );
+    return verdict(used, `index ${indexName} to be used${relationNote(options.relation)}`, plan);
+  },
+  /** Passes when no `Seq Scan` node exists (in `relation` when one is given). */
+  toHaveNoSeqScan(plan: ExplainedPlan, options: RelationOption = {}) {
+    const none = !inRelation(plan, options.relation).some(
+      (node) => node['Node Type'] === 'Seq Scan',
+    );
+    return verdict(none, `no Seq Scan${relationNote(options.relation)}`, plan);
+  },
+  /** For a check the two matchers above cannot say (an `Index Cond`, an `Index Only Scan`). */
+  toHavePlanNode(plan: ExplainedPlan, description: string, predicate: (node: PlanNode) => boolean) {
+    return verdict(plan.nodes.some(predicate), `a plan node: ${description}`, plan);
+  },
+});
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- the only way to add matchers to jest's `Matchers`
+  namespace jest {
+    interface Matchers<R> {
+      toUseIndex(indexName: string, options?: RelationOption): R;
+      toHaveNoSeqScan(options?: RelationOption): R;
+      toHavePlanNode(description: string, predicate: (node: PlanNode) => boolean): R;
+    }
+  }
 }

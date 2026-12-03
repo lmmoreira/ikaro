@@ -5,11 +5,7 @@ import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/build
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import {
-  type ExplainedPlan,
-  expectIndexUsed,
-  explainPlan,
-} from '../../../../test/utils/explain-plan';
+import { type ExplainedPlan, explainPlan } from '../../../../test/utils/explain-plan';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import type { Charge } from '../../domain/charge.aggregate';
 import { ChargeEntity } from '../entities/charge.entity';
@@ -162,7 +158,7 @@ describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () 
         ['IDX_billing_charges_cancel_pending'],
       );
 
-      expectIndexUsed(plan, 'IDX_billing_charges_open');
+      expect(plan).toUseIndex('IDX_billing_charges_open');
     });
   });
 

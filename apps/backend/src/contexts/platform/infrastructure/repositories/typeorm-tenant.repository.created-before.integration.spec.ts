@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { TenantBuilder } from '../../../../test/builders/platform';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { ListTenantsCreatedBeforeUseCase } from '../../application/use-cases/list-tenants-created-before.use-case';
 import { TenantEntity } from '../entities/tenant.entity';
 import { buildTenantsCreatedBeforeQuery } from './typeorm-tenant.age-query';
@@ -112,6 +112,6 @@ describe('TypeOrmTenantRepository.findCreatedBefore (integration, UC-140)', () =
     // the plan: it must then name the index.
     const plan = await explainPlan(ds, sql, parameters);
 
-    expectIndexUsed(plan, 'IDX_platform_tenants_created_at');
+    expect(plan).toUseIndex('IDX_platform_tenants_created_at');
   });
 });

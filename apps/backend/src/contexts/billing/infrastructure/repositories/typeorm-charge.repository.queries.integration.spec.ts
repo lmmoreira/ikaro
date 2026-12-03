@@ -10,7 +10,6 @@ import { createTestDataSource } from '../../../../test/test-datasource';
 import {
   type ExplainOptions,
   type ExplainedPlan,
-  expectIndexUsed,
   explainPlan,
 } from '../../../../test/utils/explain-plan';
 import { PROVIDER_CREATION_LEASE_MINUTES } from '../../domain/billing-constants';
@@ -438,23 +437,19 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
       const manager: EntityManager = dataSource.manager;
       const chargeRepo = dataSource.getRepository(ChargeEntity);
 
-      expectIndexUsed(
+      expect(
         await explain(buildPageQuery(manager, t.tenantId, { limit: 10, offset: 0 })),
-        'IDX_billing_charges_history',
-      );
-      expectIndexUsed(
+      ).toUseIndex('IDX_billing_charges_history');
+      expect(
         await explain(buildPendingCreationQuery(chargeRepo, new Date(), 10), [
           'IDX_billing_charges_open',
         ]),
-        'IDX_billing_charges_creation_retry',
-      );
-      expectIndexUsed(
-        await explain(buildOpenDueQuery(chargeRepo, '2026-12-31', 10)),
+      ).toUseIndex('IDX_billing_charges_creation_retry');
+      expect(await explain(buildOpenDueQuery(chargeRepo, '2026-12-31', 10))).toUseIndex(
         'IDX_billing_charges_open',
       );
-      expectIndexUsed(await explain(buildOpenQuery(chargeRepo, 10)), 'IDX_billing_charges_open');
-      expectIndexUsed(
-        await explain(buildProviderCancelPendingQuery(chargeRepo, 10)),
+      expect(await explain(buildOpenQuery(chargeRepo, 10))).toUseIndex('IDX_billing_charges_open');
+      expect(await explain(buildProviderCancelPendingQuery(chargeRepo, 10))).toUseIndex(
         'IDX_billing_charges_cancel_pending',
       );
     });
@@ -465,20 +460,17 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
       const chargeRepo = dataSource.getRepository(ChargeEntity);
       const after = { tenantId: t.tenantId, id: uuidv7(), dueDate: '2026-01-01' };
 
-      expectIndexUsed(
-        await explain(buildOpenDueQuery(chargeRepo, '2026-12-31', 10, after)),
+      expect(await explain(buildOpenDueQuery(chargeRepo, '2026-12-31', 10, after))).toUseIndex(
         'IDX_billing_charges_open',
       );
-      expectIndexUsed(
-        await explain(buildOpenQuery(chargeRepo, 10, after)),
+      expect(await explain(buildOpenQuery(chargeRepo, 10, after))).toUseIndex(
         'IDX_billing_charges_open',
       );
       // The dunning reminders' due-date window (M26-S09), same standalone index.
-      expectIndexUsed(
+      expect(
         await explain(buildOpenDueBetweenQuery(chargeRepo, '2026-12-01', '2026-12-31', 10, after)),
-        'IDX_billing_charges_open',
-      );
-      expectIndexUsed(
+      ).toUseIndex('IDX_billing_charges_open');
+      expect(
         await explain(
           buildOpenRecoveryQuery(chargeRepo, 10, {
             tenantId: t.tenantId,
@@ -487,14 +479,12 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
           }),
           ['IDX_billing_charges_open'],
         ),
-        'UQ_billing_charges_open_recovery',
-      );
-      expectIndexUsed(
+      ).toUseIndex('UQ_billing_charges_open_recovery');
+      expect(
         await explain(buildRecentlyPaidQuery(chargeRepo, new Date(0), 10), [
           'IDX_billing_charges_open',
         ]),
-        'IDX_billing_charges_paid_recent',
-      );
+      ).toUseIndex('IDX_billing_charges_paid_recent');
       // The trial index narrows the subscriptions, the charge's own unique index finds each one's
       // open charge: neither side is a scan of the whole table.
       // On the statistics of a near-empty table (an autovacuum ANALYZE after other specs' rows,
@@ -507,8 +497,8 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
         ['IDX_billing_charges_open', 'IDX_billing_charges_history'],
         { indexscan: 'off' },
       );
-      expectIndexUsed(trialPlan, 'IDX_billing_subscriptions_trial_ends_at');
-      expectIndexUsed(trialPlan, 'UQ_billing_charges_period');
+      expect(trialPlan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
+      expect(trialPlan).toUseIndex('UQ_billing_charges_period');
     });
   });
 });

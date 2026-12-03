@@ -8,7 +8,7 @@ import {
   SubscriptionEntityBuilder,
 } from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { SignupRegistrationNotAvailableError } from '../../domain/errors/billing-domain.error';
 import { BillingAccountEntity } from '../entities/billing-account.entity';
 import { SignupRegistrationEntity } from '../entities/signup-registration.entity';
@@ -280,7 +280,7 @@ describe('TypeOrmSignupRegistrationRepository (integration)', () => {
         { planner: { indexscan: 'off' } },
       );
 
-      expectIndexUsed(plan, 'IDX_billing_billing_accounts_tax_id');
+      expect(plan).toUseIndex('IDX_billing_billing_accounts_tax_id');
     });
   });
 

@@ -8,9 +8,6 @@ import { createTestDataSource } from '../../../../test/test-datasource';
 import {
   type ExplainOptions,
   type ExplainedPlan,
-  expectIndexUsed,
-  expectNoSeqScan,
-  expectPlanNode,
   explainPlan,
 } from '../../../../test/utils/explain-plan';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
@@ -114,15 +111,14 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
       // before the suspended row exists make the two tie (TD73), so the sort is taken off.
       const plan = await explain(repo.buildSuspendedIdsQuery(), { planner: { sort: 'off' } });
 
-      expectPlanNode(
-        plan,
+      expect(plan).toHavePlanNode(
         'a scan of subscriptions',
         (n) => n['Relation Name'] === 'subscriptions',
       );
-      expectIndexUsed(plan, 'IDX_billing_subscriptions_suspended_at', {
+      expect(plan).toUseIndex('IDX_billing_subscriptions_suspended_at', {
         relation: 'subscriptions',
       });
-      expectNoSeqScan(plan, { relation: 'subscriptions' });
+      expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
     });
   });
 
@@ -182,12 +178,11 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
 
       const plan = await explain(repo.buildNotEntitledQuery('LEAD_FORM', NOW));
 
-      expectPlanNode(
-        plan,
+      expect(plan).toHavePlanNode(
         'a scan of subscription_items',
         (n) => n['Relation Name'] === 'subscription_items',
       );
-      expectNoSeqScan(plan, { relation: 'subscription_items' });
+      expect(plan).toHaveNoSeqScan({ relation: 'subscription_items' });
     });
   });
 });

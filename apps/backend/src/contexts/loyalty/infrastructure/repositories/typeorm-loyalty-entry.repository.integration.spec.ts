@@ -1,11 +1,7 @@
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import {
-  type ExplainedPlan,
-  expectIndexUsed,
-  explainPlan,
-} from '../../../../test/utils/explain-plan';
+import { type ExplainedPlan, explainPlan } from '../../../../test/utils/explain-plan';
 import {
   BalanceExpiryLogEntityBuilder,
   LoyaltyEntryBuilder,
@@ -297,7 +293,7 @@ describe('TypeOrmLoyaltyEntryRepository (integration)', () => {
         [new Date('2031-06-01T02:00:00.000Z'), new Date('2031-05-30T02:00:00.000Z')],
       );
 
-      expectIndexUsed(plan, 'IDX_loyalty_entries_expires_at');
+      expect(plan).toUseIndex('IDX_loyalty_entries_expires_at');
     });
 
     it('serves the warning window read (expires_at between two instants)', async () => {
@@ -306,7 +302,7 @@ describe('TypeOrmLoyaltyEntryRepository (integration)', () => {
         [new Date('2032-01-01T00:00:00.000Z'), new Date('2032-01-08T00:00:00.000Z')],
       );
 
-      expectIndexUsed(plan, 'IDX_loyalty_entries_expires_at');
+      expect(plan).toUseIndex('IDX_loyalty_entries_expires_at');
     });
   });
 });

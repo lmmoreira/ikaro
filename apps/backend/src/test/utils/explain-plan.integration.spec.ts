@@ -1,6 +1,6 @@
 import type { DataSource, QueryRunner } from 'typeorm';
 import { createTestDataSource } from '../test-datasource';
-import { expectIndexUsed, explainPlan } from './explain-plan';
+import { explainPlan } from './explain-plan';
 
 // The tie behind TD73: statistics gathered while the table holds only other statuses make a sort
 // of the one `SUSPENDED` row look free, so the status index plus a sort costs the same as the
@@ -49,7 +49,7 @@ describe('explainPlan', () => {
         prepare: staleStatistics(otherRows),
       });
 
-      expectIndexUsed(plan, 'plan_probe_suspended');
+      expect(plan).toUseIndex('plan_probe_suspended');
     },
   );
 
@@ -59,7 +59,7 @@ describe('explainPlan', () => {
       prepare: staleStatistics(otherRows),
     });
 
-    expectIndexUsed(plan, 'plan_probe_suspended');
+    expect(plan).toUseIndex('plan_probe_suspended');
   });
 
   it('rolls back what prepare created and leaves no setting behind when EXPLAIN fails', async () => {

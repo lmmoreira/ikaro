@@ -3,12 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import {
-  type ExplainedPlan,
-  expectIndexUsed,
-  expectNoSeqScan,
-  explainPlan,
-} from '../../../../test/utils/explain-plan';
+import { type ExplainedPlan, explainPlan } from '../../../../test/utils/explain-plan';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmSubscriptionRepository } from './typeorm-subscription.repository';
 import {
@@ -108,8 +103,8 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
         buildTrialEndedQuery(dataSource.getRepository(SubscriptionEntity), NOW, 500),
       );
 
-      expectIndexUsed(plan, 'IDX_billing_subscriptions_trial_ends_at');
-      expectNoSeqScan(plan);
+      expect(plan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
+      expect(plan).toHaveNoSeqScan();
     });
   });
 
@@ -165,8 +160,8 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
         buildTrialEndingQuery(dataSource.getRepository(SubscriptionEntity), from, to, 500),
       );
 
-      expectIndexUsed(plan, 'IDX_billing_subscriptions_trial_ends_at');
-      expectNoSeqScan(plan);
+      expect(plan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
+      expect(plan).toHaveNoSeqScan();
     });
   });
 
@@ -208,8 +203,8 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
         buildGraceExpiredQuery(dataSource.getRepository(SubscriptionEntity), NOW, 500),
       );
 
-      expectIndexUsed(plan, 'IDX_billing_subscriptions_status_past_due_since');
-      expectNoSeqScan(plan);
+      expect(plan).toUseIndex('IDX_billing_subscriptions_status_past_due_since');
+      expect(plan).toHaveNoSeqScan();
     });
   });
 
@@ -248,8 +243,8 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
         ['IDX_billing_subscriptions_reminders', 'IDX_billing_subscriptions_status_past_due_since'],
       );
 
-      expectIndexUsed(plan, 'IDX_billing_subscriptions_cancel_at');
-      expectNoSeqScan(plan);
+      expect(plan).toUseIndex('IDX_billing_subscriptions_cancel_at');
+      expect(plan).toHaveNoSeqScan();
     });
   });
 

@@ -10,7 +10,7 @@ import {
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import { expectPlanNode, explainPlan } from '../../../../test/utils/explain-plan';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { GetBookingFeatureRemovalImpactUseCase } from '../../application/use-cases/get-booking-feature-removal-impact.use-case';
 import { TenantSettings } from '../../../platform/domain/value-objects/tenant-settings.vo';
 import { BookingStatus } from '../../domain/booking.aggregate';
@@ -288,7 +288,7 @@ describe('TypeOrmFeatureRemovalBlockersRepository (integration)', () => {
         10,
       ]);
 
-      expectPlanNode(plan, 'an Index Cond that names tenant_id', (node) =>
+      expect(plan).toHavePlanNode('an Index Cond that names tenant_id', (node) =>
         /^\([^"]*tenant_id/.test(node['Index Cond'] ?? ''),
       );
     });
@@ -340,7 +340,7 @@ describe('TypeOrmFeatureRemovalBlockersRepository (integration)', () => {
         10,
       ]);
 
-      expectPlanNode(plan, 'an Index Cond that names tenant_id', (node) =>
+      expect(plan).toHavePlanNode('an Index Cond that names tenant_id', (node) =>
         /^\([^"]*tenant_id/.test(node['Index Cond'] ?? ''),
       );
     });

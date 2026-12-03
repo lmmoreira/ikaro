@@ -3,7 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import {
   AMBIGUOUS_CREATION_WAIT_CAP_HOURS,
   PROVIDER_CREATION_LEASE_MINUTES,
@@ -156,7 +156,7 @@ describe('TypeOrmChargeRepository ambiguous creation (integration)', () => {
       // A near-empty test table would let the planner pick a sequential scan whatever the index.
       const plan = await explainPlan(dataSource, sql, parameters);
 
-      expectIndexUsed(plan, 'IDX_billing_charges_ambiguous_creation');
+      expect(plan).toUseIndex('IDX_billing_charges_ambiguous_creation');
     });
   });
 

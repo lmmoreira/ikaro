@@ -3,13 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import {
-  type ExplainedPlan,
-  expectIndexUsed,
-  expectNoSeqScan,
-  expectPlanNode,
-  explainPlan,
-} from '../../../../test/utils/explain-plan';
+import { type ExplainedPlan, explainPlan } from '../../../../test/utils/explain-plan';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmSubscriptionRepository } from './typeorm-subscription.repository';
 
@@ -120,8 +114,11 @@ describe('TypeOrmSubscriptionRepository.findDueForIssueForJob (integration, UC-1
 
     const plan = await explain('2026-03-21', 500);
 
-    expectPlanNode(plan, 'a scan of subscriptions', (n) => n['Relation Name'] === 'subscriptions');
-    expectIndexUsed(plan, 'IDX_billing_subscriptions_issuing', { relation: 'subscriptions' });
-    expectNoSeqScan(plan, { relation: 'subscriptions' });
+    expect(plan).toHavePlanNode(
+      'a scan of subscriptions',
+      (n) => n['Relation Name'] === 'subscriptions',
+    );
+    expect(plan).toUseIndex('IDX_billing_subscriptions_issuing', { relation: 'subscriptions' });
+    expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
   });
 });

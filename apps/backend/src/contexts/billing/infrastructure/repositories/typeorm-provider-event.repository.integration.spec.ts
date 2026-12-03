@@ -3,7 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { ProviderEventBuilder } from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
-import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { ProviderEventEntity } from '../entities/provider-event.entity';
 import {
   DELETE_OLDER_THAN_BATCH_SQL,
@@ -195,7 +195,7 @@ describe('TypeOrmProviderEventRepository (integration)', () => {
     it('reads the batch through the received_at index', async () => {
       const plan = await explainPlan(dataSource, DELETE_OLDER_THAN_BATCH_SQL, [cutoff, 1000]);
 
-      expectIndexUsed(plan, 'IDX_billing_provider_events_received_at');
+      expect(plan).toUseIndex('IDX_billing_provider_events_received_at');
     });
   });
 });
