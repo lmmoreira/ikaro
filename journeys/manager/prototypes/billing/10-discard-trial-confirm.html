@@ -8,7 +8,7 @@
   <style>
     .bill-layout { display:block; }
     .bill-aside { margin-top:1.25rem; }
-    @media (min-width:1024px) { .bill-layout { display:grid; grid-template-columns:minmax(0,1fr) 20rem; gap:1.5rem; align-items:start; } .bill-aside { position:sticky; top:1.5rem; margin-top:0; } .topbar-user-name { display:inline !important; } }
+    @media (min-width:1024px) { .bill-layout { display:grid; grid-template-columns:minmax(0,1fr) 20rem; gap:1.5rem; align-items:start; } .bill-aside { position:sticky; top:1.5rem; margin-top:0; } }
     .detail-layout { display:block; } .detail-aside { display:none; }
     @media (min-width:1024px) { .detail-layout { display:grid; grid-template-columns:minmax(0,1fr) 22rem; gap:1.5rem; align-items:start; } .detail-aside { display:block; position:sticky; top:1.5rem; } .form-actions { display:none !important; } }
     .sidebar-nav-item.disabled, .bottom-nav-item.disabled { opacity:0.4; pointer-events:none; cursor:not-allowed; }
@@ -90,8 +90,7 @@
     <a href="01b-billing-trial.html" style="display:flex;align-items:center;gap:0.375rem;color:var(--ba-text);text-decoration:none;font-size:0.9375rem;font-weight:500;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg><span style="font-weight:600;">Assinatura</span></a>
     <h1 class="topbar-page-title">Descartar este teste</h1>
     <div style="margin-left:auto;display:flex;align-items:center;gap:0.75rem;">
-      <a href="../../../shared/staff-login.html" class="auth-avatar" title="Sair">AP</a>
-      <span class="topbar-user-name" style="display:none;font-size:0.875rem;font-weight:500;color:var(--ba-text);">Ana Pereira</span>
+      <a href="../../../shared/staff-login.html" class="topbar-avatar" title="Sair">AP</a>
       <span class="topbar-date">Hoje, 26 de outubro de 2026</span>
     </div>
   </div>
