@@ -8,6 +8,7 @@ import {
   SubscriptionEntityBuilder,
 } from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
 import { SignupRegistrationNotAvailableError } from '../../domain/errors/billing-domain.error';
 import { BillingAccountEntity } from '../entities/billing-account.entity';
 import { SignupRegistrationEntity } from '../entities/signup-registration.entity';
@@ -266,23 +267,20 @@ describe('TypeOrmSignupRegistrationRepository (integration)', () => {
     });
 
     it('reads IDX_billing_billing_accounts_tax_id for the account half', async () => {
-      const plan: Array<Record<string, string>> = await dataSource.transaction(async (manager) => {
-        await manager.query('SET LOCAL enable_seqscan = off');
-        // Plain index scans off too: on the statistics of a near-empty table the planner can walk
-        // the tenant unique index and filter on `tax_id`; only a bitmap scan needs an index
-        // condition, so the partial `tax_id` index is the one that can serve the predicate.
-        await manager.query('SET LOCAL enable_indexscan = off');
-        return manager.query(
-          `EXPLAIN SELECT 1
-             FROM billing.billing_accounts a
-             JOIN billing.subscriptions s ON s.tenant_id = a.tenant_id
-            WHERE a.tax_id = $1 AND s.has_ever_paid = false`,
-          [cpf],
-        );
-      });
+      // Plain index scans off too: on the statistics of a near-empty table the planner can walk
+      // the tenant unique index and filter on `tax_id`; only a bitmap scan needs an index
+      // condition, so the partial `tax_id` index is the one that can serve the predicate.
+      const plan = await explainPlan(
+        dataSource,
+        `SELECT 1
+           FROM billing.billing_accounts a
+           JOIN billing.subscriptions s ON s.tenant_id = a.tenant_id
+          WHERE a.tax_id = $1 AND s.has_ever_paid = false`,
+        [cpf],
+        { planner: { indexscan: 'off' } },
+      );
 
-      const text = plan.map((row) => row['QUERY PLAN']).join('\n');
-      expect(text).toContain('IDX_billing_billing_accounts_tax_id');
+      expectIndexUsed(plan, 'IDX_billing_billing_accounts_tax_id');
     });
   });
 

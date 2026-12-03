@@ -3,22 +3,12 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
 import { Charge } from '../../domain/charge.aggregate';
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { OPERATOR_CHARGE_SUMMARY_SQL } from './typeorm-charge.operator-summary';
 import { TypeOrmChargeRepository } from './typeorm-charge.repository';
-
-interface PlanNode {
-  'Node Type': string;
-  'Index Name'?: string;
-  Plans?: PlanNode[];
-}
-
-const collectNodes = (node: PlanNode): PlanNode[] => [
-  node,
-  ...(node.Plans ?? []).flatMap(collectNodes),
-];
 
 describe('TypeOrmChargeRepository.summarizeForOperator (integration)', () => {
   let dataSource: DataSource;
@@ -143,23 +133,8 @@ describe('TypeOrmChargeRepository.summarizeForOperator (integration)', () => {
   it('serves all three facts from IDX_billing_charges_history (EXPLAIN asserted)', async () => {
     const t = await newTenant();
     await seed(t, (b) => b);
-    const runner = dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-    try {
-      await runner.query('SET LOCAL enable_seqscan = off');
-      const [{ 'QUERY PLAN': plan }] = await runner.query(
-        `EXPLAIN (FORMAT JSON) ${OPERATOR_CHARGE_SUMMARY_SQL}`,
-        [[t.tenantId]],
-      );
-      const indexes = collectNodes(plan[0].Plan as PlanNode)
-        .map((node) => node['Index Name'])
-        .filter((name): name is string => name !== undefined);
+    const plan = await explainPlan(dataSource, OPERATOR_CHARGE_SUMMARY_SQL, [[t.tenantId]]);
 
-      expect(indexes).toContain('IDX_billing_charges_history');
-    } finally {
-      await runner.rollbackTransaction();
-      await runner.release();
-    }
+    expectIndexUsed(plan, 'IDX_billing_charges_history');
   });
 });

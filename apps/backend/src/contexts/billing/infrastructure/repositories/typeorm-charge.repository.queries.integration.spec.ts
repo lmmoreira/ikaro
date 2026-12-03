@@ -7,6 +7,12 @@ import {
 } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import {
+  type ExplainOptions,
+  type ExplainedPlan,
+  expectIndexUsed,
+  explainPlan,
+} from '../../../../test/utils/explain-plan';
 import { PROVIDER_CREATION_LEASE_MINUTES } from '../../domain/billing-constants';
 import { Charge } from '../../domain/charge.aggregate';
 import { ChargeEntity } from '../entities/charge.entity';
@@ -23,17 +29,6 @@ import {
   buildRecentlyPaidQuery,
 } from './typeorm-charge.reconcile-queries';
 import { TypeOrmChargeRepository } from './typeorm-charge.repository';
-
-interface PlanNode {
-  'Node Type': string;
-  'Index Name'?: string;
-  Plans?: PlanNode[];
-}
-
-const collectNodes = (node: PlanNode): PlanNode[] => [
-  node,
-  ...(node.Plans ?? []).flatMap(collectNodes),
-];
 
 const MINUTE = 60_000;
 
@@ -68,28 +63,13 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
   // `ANALYZE` after other specs' inserts and deletes), so a caller names the competitors to take
   // away: the plan is made in a transaction that is rolled back, and Postgres DDL is transactional.
   // The query is then served by the named index or by no index at all, whatever the statistics say.
-  const indexesUsed = async (
+  const explain = (
     query: SelectQueryBuilder<ChargeEntity>,
     withoutIndexes: readonly string[] = [],
-  ): Promise<string[]> => {
+    planner?: ExplainOptions['planner'],
+  ): Promise<ExplainedPlan> => {
     const [sql, parameters] = query.getQueryAndParameters();
-    const runner = dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-    try {
-      await runner.query('SET LOCAL enable_seqscan = off');
-      for (const index of withoutIndexes) await runner.query(`DROP INDEX "billing"."${index}"`);
-      const [{ 'QUERY PLAN': plan }] = await runner.query(
-        `EXPLAIN (FORMAT JSON) ${sql}`,
-        parameters,
-      );
-      return collectNodes(plan[0].Plan as PlanNode)
-        .map((node) => node['Index Name'])
-        .filter((name): name is string => name !== undefined);
-    } finally {
-      await runner.rollbackTransaction();
-      await runner.release();
-    }
+    return explainPlan(dataSource, sql, parameters, { withoutIndexes, planner });
   };
 
   const attemptsInDb = async (chargeId: string): Promise<number> => {
@@ -458,21 +438,23 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
       const manager: EntityManager = dataSource.manager;
       const chargeRepo = dataSource.getRepository(ChargeEntity);
 
-      expect(
-        await indexesUsed(buildPageQuery(manager, t.tenantId, { limit: 10, offset: 0 })),
-      ).toContain('IDX_billing_charges_history');
-      expect(
-        await indexesUsed(buildPendingCreationQuery(chargeRepo, new Date(), 10), [
+      expectIndexUsed(
+        await explain(buildPageQuery(manager, t.tenantId, { limit: 10, offset: 0 })),
+        'IDX_billing_charges_history',
+      );
+      expectIndexUsed(
+        await explain(buildPendingCreationQuery(chargeRepo, new Date(), 10), [
           'IDX_billing_charges_open',
         ]),
-      ).toContain('IDX_billing_charges_creation_retry');
-      expect(await indexesUsed(buildOpenDueQuery(chargeRepo, '2026-12-31', 10))).toContain(
+        'IDX_billing_charges_creation_retry',
+      );
+      expectIndexUsed(
+        await explain(buildOpenDueQuery(chargeRepo, '2026-12-31', 10)),
         'IDX_billing_charges_open',
       );
-      expect(await indexesUsed(buildOpenQuery(chargeRepo, 10))).toContain(
-        'IDX_billing_charges_open',
-      );
-      expect(await indexesUsed(buildProviderCancelPendingQuery(chargeRepo, 10))).toContain(
+      expectIndexUsed(await explain(buildOpenQuery(chargeRepo, 10)), 'IDX_billing_charges_open');
+      expectIndexUsed(
+        await explain(buildProviderCancelPendingQuery(chargeRepo, 10)),
         'IDX_billing_charges_cancel_pending',
       );
     });
@@ -483,20 +465,21 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
       const chargeRepo = dataSource.getRepository(ChargeEntity);
       const after = { tenantId: t.tenantId, id: uuidv7(), dueDate: '2026-01-01' };
 
-      expect(await indexesUsed(buildOpenDueQuery(chargeRepo, '2026-12-31', 10, after))).toContain(
+      expectIndexUsed(
+        await explain(buildOpenDueQuery(chargeRepo, '2026-12-31', 10, after)),
         'IDX_billing_charges_open',
       );
-      expect(await indexesUsed(buildOpenQuery(chargeRepo, 10, after))).toContain(
+      expectIndexUsed(
+        await explain(buildOpenQuery(chargeRepo, 10, after)),
         'IDX_billing_charges_open',
       );
       // The dunning reminders' due-date window (M26-S09), same standalone index.
-      expect(
-        await indexesUsed(
-          buildOpenDueBetweenQuery(chargeRepo, '2026-12-01', '2026-12-31', 10, after),
-        ),
-      ).toContain('IDX_billing_charges_open');
-      expect(
-        await indexesUsed(
+      expectIndexUsed(
+        await explain(buildOpenDueBetweenQuery(chargeRepo, '2026-12-01', '2026-12-31', 10, after)),
+        'IDX_billing_charges_open',
+      );
+      expectIndexUsed(
+        await explain(
           buildOpenRecoveryQuery(chargeRepo, 10, {
             tenantId: t.tenantId,
             id: uuidv7(),
@@ -504,20 +487,28 @@ describe('TypeOrmChargeRepository queries, claim and isolation (integration)', (
           }),
           ['IDX_billing_charges_open'],
         ),
-      ).toContain('UQ_billing_charges_open_recovery');
-      expect(
-        await indexesUsed(buildRecentlyPaidQuery(chargeRepo, new Date(0), 10), [
+        'UQ_billing_charges_open_recovery',
+      );
+      expectIndexUsed(
+        await explain(buildRecentlyPaidQuery(chargeRepo, new Date(0), 10), [
           'IDX_billing_charges_open',
         ]),
-      ).toContain('IDX_billing_charges_paid_recent');
+        'IDX_billing_charges_paid_recent',
+      );
       // The trial index narrows the subscriptions, the charge's own unique index finds each one's
       // open charge: neither side is a scan of the whole table.
-      const trialPlan = await indexesUsed(
+      // On the statistics of a near-empty table (an autovacuum ANALYZE after other specs' rows,
+      // TD73) the subscription side costs the same through its tenant unique index and through the
+      // trial index, which no cost setting separates and a constraint index cannot be dropped. With
+      // plain index scans off only a bitmap scan can use an index condition, so the trial index is
+      // the one path that serves the `trial_ends_at` predicate.
+      const trialPlan = await explain(
         buildOpenTrialChargesQuery(chargeRepo, new Date('2030-01-01T00:00:00Z'), 10, after),
         ['IDX_billing_charges_open', 'IDX_billing_charges_history'],
+        { indexscan: 'off' },
       );
-      expect(trialPlan).toContain('IDX_billing_subscriptions_trial_ends_at');
-      expect(trialPlan).toContain('UQ_billing_charges_period');
+      expectIndexUsed(trialPlan, 'IDX_billing_subscriptions_trial_ends_at');
+      expectIndexUsed(trialPlan, 'UQ_billing_charges_period');
     });
   });
 });

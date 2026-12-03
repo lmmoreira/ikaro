@@ -3,6 +3,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { expectIndexUsed, explainPlan } from '../../../../test/utils/explain-plan';
 import {
   AMBIGUOUS_CREATION_WAIT_CAP_HOURS,
   PROVIDER_CREATION_LEASE_MINUTES,
@@ -17,15 +18,6 @@ const MINUTE = 60_000;
 const NOW = new Date('2026-03-10T15:00:00Z');
 const ago = (minutes: number): Date => new Date(NOW.getTime() - minutes * MINUTE);
 const LEASE_OVER = new Date(NOW.getTime() - PROVIDER_CREATION_LEASE_MINUTES * MINUTE);
-
-interface PlanNode {
-  'Index Name'?: string;
-  Plans?: PlanNode[];
-}
-const indexNames = (node: PlanNode): string[] => [
-  ...(node['Index Name'] ? [node['Index Name']] : []),
-  ...(node.Plans ?? []).flatMap(indexNames),
-];
 
 // TD64: the cross-tenant selector of cancelled charges whose provider creation never completed, its
 // partial index, and the replacement's wait clause, against Postgres.
@@ -161,24 +153,10 @@ describe('TypeOrmChargeRepository ambiguous creation (integration)', () => {
         { tenantId: t.tenantId, id: uuidv7(), lastAttemptAt: ago(300) },
       );
       const [sql, parameters] = query.getQueryAndParameters();
-      const runner = dataSource.createQueryRunner();
-      await runner.connect();
-      await runner.startTransaction();
-      try {
-        // A near-empty test table would let the planner pick a sequential scan whatever the index.
-        await runner.query('SET LOCAL enable_seqscan = off');
-        const [{ 'QUERY PLAN': plan }] = await runner.query(
-          `EXPLAIN (FORMAT JSON) ${sql}`,
-          parameters,
-        );
+      // A near-empty test table would let the planner pick a sequential scan whatever the index.
+      const plan = await explainPlan(dataSource, sql, parameters);
 
-        expect(indexNames(plan[0].Plan as PlanNode)).toContain(
-          'IDX_billing_charges_ambiguous_creation',
-        );
-      } finally {
-        await runner.rollbackTransaction();
-        await runner.release();
-      }
+      expectIndexUsed(plan, 'IDX_billing_charges_ambiguous_creation');
     });
   });
 
