@@ -9,7 +9,12 @@ import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data
 import { BillingTabs } from './BillingTabs';
 
 const getBillingCharges = vi.hoisted(() => vi.fn());
-vi.mock('@/features/billing/api/billing', () => ({ getBillingCharges }));
+vi.mock('@/features/billing/api/billing', () => ({
+  getBillingCharges,
+  getBillingSummary: vi.fn(),
+  createPaymentLink: vi.fn(),
+  reportPaymentReturn: vi.fn(),
+}));
 vi.mock('@/providers/tenant-provider', () => ({
   useTenant: () => ({ tenantId: 't-1', tenantSlug: 'lavacar', role: 'MANAGER' }),
 }));
@@ -133,21 +138,36 @@ describe('BillingTabs', () => {
   it('swaps the action pane with the tab: Resumo buttons, then the read-only hint', async () => {
     const view = renderTabs();
     const pane = () => within(screen.getByTestId('action-pane-desktop'));
-    expect(pane().getByRole('button', { name: 'Ver plano' })).toBeInTheDocument();
+    expect(pane().getByRole('link', { name: 'Falar com a gente' })).toBeInTheDocument();
 
     view.reopen('tab=cobrancas');
 
     expect(await screen.findByTestId('billing-pane-hint')).toHaveTextContent(
       'Esta aba é só leitura.',
     );
-    expect(pane().queryByRole('button', { name: 'Ver plano' })).not.toBeInTheDocument();
+    expect(pane().queryByRole('link', { name: 'Falar com a gente' })).not.toBeInTheDocument();
   });
 
-  it('opens the Plano tab from the Resumo "Ver plano" button', async () => {
-    renderTabs();
+  it('has no "Ver plano" button on the Resumo, in any state (named: the tab bar is the way)', () => {
+    const states = [
+      makeBillingSummary(),
+      makeBillingSummary({ status: 'TRIALING', planConfirmationRequired: true }),
+      makeBillingSummary({ status: 'PAST_DUE' }),
+    ];
+    for (const summary of states) {
+      const view = renderTabs(summary);
+      expect(screen.queryByRole('button', { name: 'Ver plano' })).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it('opens the Plano tab from the unconfirmed trial "Confirmar plano" button', async () => {
+    renderTabs(makeBillingSummary({ status: 'TRIALING', planConfirmationRequired: true }));
 
     await userEvent.click(
-      within(screen.getByTestId('action-pane-desktop')).getByRole('button', { name: 'Ver plano' }),
+      within(screen.getByTestId('action-pane-desktop')).getByRole('button', {
+        name: 'Confirmar plano',
+      }),
     );
 
     expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=plano');

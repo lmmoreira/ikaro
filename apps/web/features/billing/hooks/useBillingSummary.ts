@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getBillingSummary } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
 
@@ -15,11 +15,18 @@ export function billingSummaryKey(tenantId: string): readonly ['billing', 'summa
 // never fresh: `staleTime: 0` overrides the app-wide 30 s default and a revisit reads it again on
 // mount and on window focus. The earlier answer stays on screen meanwhile, and a failed read keeps it
 // and sets `isError`, which the page reports.
-export function useBillingSummary() {
-  const { tenantId } = useTenant();
-  return useQuery({
+//
+// The options are shared so that a second observer of the same query (the payment polling of the
+// Resumo) reads exactly what the page reads, with the same key and function.
+export function billingSummaryQueryOptions(tenantId: string) {
+  return queryOptions({
     queryKey: billingSummaryKey(tenantId),
     queryFn: getBillingSummary,
     staleTime: 0,
   });
+}
+
+export function useBillingSummary() {
+  const { tenantId } = useTenant();
+  return useQuery(billingSummaryQueryOptions(tenantId));
 }

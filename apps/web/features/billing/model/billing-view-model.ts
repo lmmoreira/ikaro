@@ -31,10 +31,11 @@ export type BillingBadgeKey =
 // provider) is PREPARING, and its button is disabled (S28).
 export type ChargeLinkState = 'READY' | 'EXPIRED' | 'PREPARING';
 
-// The single filled button of the Resumo. S27 mounts `CONFIRM_PLAN` (it only switches tab); S28 mounts
-// the three payment kinds and S31 `REACTIVATE`.
+// The single filled button of the Resumo. `CONFIRM_PLAN` only switches tab; `PAY`, `GENERATE_LINK` and
+// `RETRY` all open the provider's hosted page (the same call, UC-119 A1); `PREPARING` is the disabled
+// button of a charge whose link is still being created; `REACTIVATE` is S31's.
 export type BillingPrimaryKind =
-  'CONFIRM_PLAN' | 'PAY' | 'GENERATE_LINK' | 'PREPARING' | 'REACTIVATE';
+  'CONFIRM_PLAN' | 'PAY' | 'GENERATE_LINK' | 'RETRY' | 'PREPARING' | 'REACTIVATE';
 
 export type BillingChargesEmpty = 'AWAITING_CONFIRMATION' | 'SCHEDULED' | 'NONE';
 
@@ -44,13 +45,27 @@ export interface BillingRetention {
   readonly earliestAt: string;
 }
 
+// What the page itself knows about a payment in progress, which the summary cannot say: the manager
+// returned from the hosted page and no read since has answered (`confirming`), and the window that
+// waits for the confirmation is over (`windowEnded`). Both are about the open charge only.
+export interface BillingPaymentFlow {
+  readonly confirming: boolean;
+  readonly windowEnded: boolean;
+}
+
+const NO_PAYMENT_FLOW: BillingPaymentFlow = { confirming: false, windowEnded: false };
+
 export interface BillingView {
   readonly state: BillingStateKey;
   readonly badge: BillingBadgeKey;
   readonly primary: BillingPrimaryKind | null;
   readonly linkState: ChargeLinkState | null;
   readonly paymentPending: boolean;
-  readonly showViewPlan: boolean;
+  // The wait is over and the charge is still not paid: the page stopped reading on its own.
+  readonly paymentWindowEnded: boolean;
+  // "Atualizar agora": only once the page stopped reading by itself, for a payment that is still
+  // pending or a link that is still being created.
+  readonly showRefresh: boolean;
   readonly showCancel: boolean;
   readonly discardInterim: boolean;
   readonly retention: BillingRetention | null;
@@ -118,15 +133,24 @@ export function resolveBillingState(summary: Summary): BillingStateKey {
   }
 }
 
+function isPaymentPending(summary: Summary, flow: BillingPaymentFlow): boolean {
+  return summary.openCharge !== null && (summary.paymentConfirmationPending || flow.confirming);
+}
+
 // Which filled button the state offers, in the order the rules apply. An exempt tenant and an
 // operator suspension have nothing to press (only Ikaro lifts the latter); a payment already
-// returned from shows no button while it is confirmed; a scheduled cancel offers the undo before any
-// open charge; an open charge offers its link action; a canceled suspension with no charge yet
-// offers reactivation; an unconfirmed trial with nothing open asks to confirm the plan.
-function primaryKind(summary: Summary, state: BillingStateKey): BillingPrimaryKind | null {
+// returned from shows no button while it is confirmed, and "Tentar pagar novamente" once the wait is
+// over; a scheduled cancel offers the undo before any open charge; an open charge offers its link
+// action; a canceled suspension with no charge yet offers reactivation; an unconfirmed trial with
+// nothing open asks to confirm the plan.
+function primaryKind(
+  summary: Summary,
+  state: BillingStateKey,
+  flow: BillingPaymentFlow,
+): BillingPrimaryKind | null {
   const { openCharge } = summary;
   if (state === 'EXEMPT' || state === 'SUSPENDED_OPERATOR') return null;
-  if (openCharge && summary.paymentConfirmationPending) return null;
+  if (openCharge && isPaymentPending(summary, flow)) return flow.windowEnded ? 'RETRY' : null;
   if (state === 'ACTIVE_CANCELING') return 'REACTIVATE';
   if (openCharge) return LINK_PRIMARY[chargeLinkState(openCharge)];
   if (state === 'SUSPENDED_CANCELED') return 'REACTIVATE';
@@ -150,17 +174,22 @@ function discardInterimOf(summary: Summary): boolean {
   return never && !summary.canDiscard && ['TRIALING', 'SUSPENDED'].includes(summary.status);
 }
 
-export function buildBillingView(summary: Summary): BillingView {
+export function buildBillingView(
+  summary: Summary,
+  flow: BillingPaymentFlow = NO_PAYMENT_FLOW,
+): BillingView {
   const state = resolveBillingState(summary);
-  const primary = primaryKind(summary, state);
+  const linkState = summary.openCharge ? chargeLinkState(summary.openCharge) : null;
+  const paymentPending = isPaymentPending(summary, flow);
   return {
     state,
     badge: BADGE_BY_STATE[state],
-    primary,
-    linkState: summary.openCharge ? chargeLinkState(summary.openCharge) : null,
-    paymentPending: summary.paymentConfirmationPending && summary.openCharge !== null,
-    // An exempt tenant has no plan to open, and an unconfirmed trial's primary already leads there.
-    showViewPlan: state !== 'EXEMPT' && primary !== 'CONFIRM_PLAN',
+    primary: primaryKind(summary, state, flow),
+    linkState,
+    paymentPending,
+    paymentWindowEnded: paymentPending && flow.windowEnded,
+    showRefresh:
+      flow.windowEnded && state !== 'EXEMPT' && (paymentPending || linkState === 'PREPARING'),
     showCancel: summary.canCancel,
     discardInterim: discardInterimOf(summary),
     retention: retentionOf(summary),

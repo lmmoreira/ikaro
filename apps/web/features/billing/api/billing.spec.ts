@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { bffClient } from '@/shared/lib/api/bff-client';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data';
-import { getBillingCharges, getBillingSummary } from './billing';
+import {
+  createPaymentLink,
+  getBillingCharges,
+  getBillingSummary,
+  reportPaymentReturn,
+} from './billing';
 
 const mock = new MockAdapter(bffClient);
 
@@ -42,5 +47,48 @@ describe('getBillingCharges', () => {
 
     await expect(getBillingCharges({ limit: 5, offset: 5 })).resolves.toEqual(page);
     expect(mock.history.get[0]?.params).toEqual({ limit: 5, offset: 5 });
+  });
+});
+
+describe('createPaymentLink', () => {
+  it('posts to the charge payment-link route with no body', async () => {
+    const link = { status: 'PENDING', paymentUrl: 'https://pay.example/c1', expiresAt: null };
+    mock.onPost('/billing/charges/c-1/payment-link').reply(200, link);
+
+    await expect(createPaymentLink('c-1')).resolves.toEqual(link);
+    expect(mock.history.post[0]?.data).toBeUndefined();
+  });
+
+  it('answers an already-paid charge as data, not as an error', async () => {
+    const paid = { status: 'PAID', paymentUrl: null, expiresAt: null };
+    mock.onPost('/billing/charges/c-1/payment-link').reply(200, paid);
+
+    await expect(createPaymentLink('c-1')).resolves.toEqual(paid);
+  });
+
+  it('url-encodes the charge id', async () => {
+    mock.onPost('/billing/charges/a%2Fb/payment-link').reply(200, {});
+
+    await createPaymentLink('a/b');
+
+    expect(mock.history.post[0]?.url).toBe('/billing/charges/a%2Fb/payment-link');
+  });
+
+  it('rejects with an ApiError carrying the problem body', async () => {
+    mock
+      .onPost('/billing/charges/c-1/payment-link')
+      .reply(409, { code: 'BILLING_CHARGE_NOT_PAYABLE' });
+
+    await expect(createPaymentLink('c-1')).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('reportPaymentReturn', () => {
+  it('posts to the charge payment-return route with no body', async () => {
+    const answer = { status: 'PENDING', paymentConfirmationPending: true };
+    mock.onPost('/billing/charges/c-1/payment-return').reply(200, answer);
+
+    await expect(reportPaymentReturn('c-1')).resolves.toEqual(answer);
+    expect(mock.history.post[0]?.data).toBeUndefined();
   });
 });

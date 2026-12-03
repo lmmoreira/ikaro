@@ -1,16 +1,33 @@
 // @vitest-environment jsdom
-import { act, screen, within } from '@testing-library/react';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useMemo } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useMemo, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
-import { renderWithIntl } from '@/test-utils';
+import { ApiError } from '@/shared/lib/api/errors';
+import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { useBillingTabActions } from '../model/billing-tab-action';
 import { makeBillingSummary, makeOpenCharge } from '../test/billing-test-data';
 import { BillingActionPane } from './BillingActionPane';
 import { BillingSummaryTab } from './BillingSummaryTab';
 
+const api = vi.hoisted(() => ({
+  createPaymentLink: vi.fn(),
+  reportPaymentReturn: vi.fn(),
+  getBillingSummary: vi.fn(),
+}));
+vi.mock('@/features/billing/api/billing', () => api);
+vi.mock('@/providers/tenant-provider', () => ({
+  useTenant: () => ({ tenantId: 't-1', tenantSlug: 'lavacar', role: 'MANAGER' }),
+}));
+
 const TALK = '/ikaro/booking';
+const CHARGE_ID = makeOpenCharge().id;
+const SUMMARY_KEY = ['billing', 'summary', 't-1'];
+
+// The query client of the tab under test, so a spec can seed or watch it.
+let client: QueryClient;
 
 // The tab with the real host and pane, the way BillingTabs wires them.
 function Harness({
@@ -22,11 +39,16 @@ function Harness({
   onSelectTab?: (tab: string) => void;
   talkToUsHref?: string | null;
 }>): React.JSX.Element {
+  const [queryClient] = useState(() => {
+    client = makeTestQueryClient();
+    client.setQueryData(SUMMARY_KEY, summary);
+    return client;
+  });
   const { actions, changeHandlers } = useBillingTabActions();
   // Stable across renders, like BillingTabs' `useCallback`: an unstable one re-registers forever.
   const fallbackSelect = useMemo(() => vi.fn(), []);
   return (
-    <>
+    <QueryClientProvider client={queryClient}>
       <BillingSummaryTab
         summary={summary}
         onSelectTab={onSelectTab ?? fallbackSelect}
@@ -34,9 +56,16 @@ function Harness({
         talkToUsHref={talkToUsHref}
       />
       <BillingActionPane action={actions.resumo ?? null} />
-    </>
+    </QueryClientProvider>
   );
 }
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  globalThis.sessionStorage.clear();
+  globalThis.history.replaceState(null, '', '/dashboard/billing');
+  api.getBillingSummary.mockResolvedValue(makeBillingSummary());
+});
 
 function paneLabels(): string[] {
   return Array.from(
@@ -76,16 +105,21 @@ describe('BillingSummaryTab clock', () => {
 
 describe('BillingSummaryTab action pane per state', () => {
   it.each([
-    ['active', {}, ['Ver plano', 'Falar com a gente']],
+    ['active, nothing open', {}, ['Falar com a gente']],
     [
       'trial, plan not confirmed',
       { status: 'TRIALING' as const, planConfirmationRequired: true, hasEverPaid: false },
       ['Confirmar plano', 'Falar com a gente'],
     ],
     [
-      'suspended, non-payment',
+      'suspended, non-payment, nothing open',
       { status: 'SUSPENDED' as const, suspensionReason: 'NON_PAYMENT' as const, canCancel: false },
-      ['Ver plano', 'Falar com a gente'],
+      ['Falar com a gente'],
+    ],
+    [
+      'an open charge with a live link',
+      { openCharge: makeOpenCharge() },
+      ['Pagar agora', 'Falar com a gente'],
     ],
     ['exempt', { exempt: true, canCancel: false }, []],
   ])('%s', (_name, summary, expected) => {
@@ -98,21 +132,286 @@ describe('BillingSummaryTab action pane per state', () => {
     }
   });
 
-  it('switches to the Plano tab from "Ver plano"', async () => {
-    const onSelectTab = vi.fn();
-    renderWithIntl(<Harness summary={makeBillingSummary()} onSelectTab={onSelectTab} />);
+  it('is in English too', () => {
+    renderWithIntl(<Harness summary={makeBillingSummary({ openCharge: makeOpenCharge() })} />, {
+      locale: 'en',
+    });
 
-    await userEvent.click(
-      within(screen.getByTestId('action-pane-desktop')).getByRole('button', { name: 'Ver plano' }),
-    );
+    expect(paneLabels()).toEqual(['Pay now', 'Talk to us']);
+  });
+});
 
-    expect(onSelectTab).toHaveBeenCalledWith('plano');
+const STATIC_LOCATION = { ...globalThis.location };
+const URL_OF_THE_PROVIDER = 'https://pay.example.com/i/abc';
+const assign = vi.fn();
+
+function paneButton(name: string): HTMLElement {
+  return within(screen.getByTestId('action-pane-desktop')).getByRole('button', { name });
+}
+
+describe('BillingSummaryTab paying (UC-119)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('location', { ...STATIC_LOCATION, assign });
+    api.createPaymentLink.mockResolvedValue({
+      status: 'PENDING',
+      paymentUrl: URL_OF_THE_PROVIDER,
+      expiresAt: null,
+    });
   });
 
-  it('is in English too', () => {
-    renderWithIntl(<Harness summary={makeBillingSummary()} />, { locale: 'en' });
+  afterEach(() => vi.unstubAllGlobals());
 
-    expect(paneLabels()).toEqual(['View plan', 'Talk to us']);
+  it('opens the hosted page of the open charge from "Pagar agora"', async () => {
+    renderWithIntl(<Harness summary={makeBillingSummary({ openCharge: makeOpenCharge() })} />);
+
+    await userEvent.click(paneButton('Pagar agora'));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(URL_OF_THE_PROVIDER));
+    expect(api.createPaymentLink).toHaveBeenCalledOnce();
+    expect(api.createPaymentLink.mock.calls[0]?.[0]).toBe(CHARGE_ID);
+  });
+
+  it.each([
+    ['past due (01c)', { status: 'PAST_DUE' as const }, { status: 'OVERDUE' as const }],
+    [
+      'suspended for non-payment (01d)',
+      { status: 'SUSPENDED' as const, suspensionReason: 'NON_PAYMENT' as const, canCancel: false },
+      { kind: 'RECOVERY' as const },
+    ],
+    [
+      'suspended, payment reversed (01m)',
+      { status: 'SUSPENDED' as const, suspensionReason: 'PAYMENT_REVERSED' as const },
+      { kind: 'RECOVERY' as const },
+    ],
+  ])('pays the open charge of %s with its own id', async (_name, summary, charge) => {
+    const openCharge = makeOpenCharge({ id: '10000000-0000-4000-8000-0000000000aa', ...charge });
+    renderWithIntl(<Harness summary={makeBillingSummary({ ...summary, openCharge })} />);
+
+    await userEvent.click(paneButton('Pagar agora'));
+
+    await waitFor(() => expect(api.createPaymentLink).toHaveBeenCalledOnce());
+    expect(api.createPaymentLink.mock.calls[0]?.[0]).toBe(openCharge.id);
+  });
+
+  it('regenerates an expired link with the same call, from "Gerar novo link" (01j)', async () => {
+    renderWithIntl(
+      <Harness
+        summary={makeBillingSummary({ openCharge: makeOpenCharge({ hasPaymentLink: false }) })}
+      />,
+    );
+
+    await userEvent.click(paneButton('Gerar novo link'));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(URL_OF_THE_PROVIDER));
+    expect(screen.getByTestId('billing-notice-link-expired')).toBeInTheDocument();
+  });
+
+  it('refreshes to the paid state without leaving the page when the charge was paid meanwhile', async () => {
+    api.createPaymentLink.mockResolvedValue({ status: 'PAID', paymentUrl: null, expiresAt: null });
+    renderWithIntl(<Harness summary={makeBillingSummary({ openCharge: makeOpenCharge() })} />);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await userEvent.click(paneButton('Pagar agora'));
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: SUMMARY_KEY }));
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('billing-pay-feedback')).not.toBeInTheDocument();
+  });
+
+  it('draws a link still being created as a disabled button that makes no call (named)', async () => {
+    renderWithIntl(
+      <Harness
+        summary={makeBillingSummary({
+          openCharge: makeOpenCharge({ hasPaymentLink: false, paymentLinkExpiresAt: null }),
+        })}
+      />,
+    );
+
+    const button = paneButton('Preparando o link…');
+    await userEvent.click(button);
+
+    expect(button).toBeDisabled();
+    expect(api.createPaymentLink).not.toHaveBeenCalled();
+    expect(screen.getByTestId('billing-notice-link-preparing')).toHaveTextContent('preparando');
+  });
+
+  it('says it could not open the page and keeps the button enabled when the provider is unavailable', async () => {
+    api.createPaymentLink.mockRejectedValue(
+      new ApiError(503, 'x', { code: 'BILLING_PROVIDER_UNAVAILABLE' }),
+    );
+    renderWithIntl(<Harness summary={makeBillingSummary({ openCharge: makeOpenCharge() })} />);
+
+    await userEvent.click(paneButton('Pagar agora'));
+
+    const [message] = await screen.findAllByTestId('billing-pay-feedback');
+    expect(message).toHaveTextContent('Não foi possível abrir a página de pagamento');
+    expect(message).toHaveTextContent('O provedor de pagamento está indisponível');
+    expect(paneButton('Pagar agora')).toBeEnabled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('explains a charge that can no longer be paid and reads the summary again', async () => {
+    api.createPaymentLink.mockRejectedValue(
+      new ApiError(409, 'x', { code: 'BILLING_CHARGE_NOT_PAYABLE' }),
+    );
+    renderWithIntl(<Harness summary={makeBillingSummary({ openCharge: makeOpenCharge() })} />);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await userEvent.click(paneButton('Pagar agora'));
+
+    const [message] = await screen.findAllByTestId('billing-pay-feedback');
+    expect(message).toHaveTextContent('Esta cobrança não pode mais ser paga');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: SUMMARY_KEY });
+  });
+
+  it('sends the manager to the Dados tab when the billing address is missing', async () => {
+    api.createPaymentLink.mockRejectedValue(
+      new ApiError(422, 'x', { code: 'BILLING_ADDRESS_REQUIRED' }),
+    );
+    const onSelectTab = vi.fn();
+    renderWithIntl(
+      <Harness
+        summary={makeBillingSummary({ openCharge: makeOpenCharge() })}
+        onSelectTab={onSelectTab}
+      />,
+    );
+
+    await userEvent.click(paneButton('Pagar agora'));
+    const pane = within(screen.getByTestId('action-pane-desktop'));
+    await userEvent.click(await pane.findByRole('button', { name: 'Dados de cobrança' }));
+
+    const [message] = screen.getAllByTestId('billing-pay-feedback');
+    expect(message).toHaveTextContent('Informe o endereço de cobrança');
+    expect(onSelectTab).toHaveBeenCalledWith('dados');
+  });
+
+  it('does not show a failure for a charge that is no longer the open one', async () => {
+    api.createPaymentLink.mockRejectedValue(new ApiError(500, 'x'));
+    const view = renderWithIntl(
+      <Harness summary={makeBillingSummary({ openCharge: makeOpenCharge() })} />,
+    );
+    await userEvent.click(paneButton('Pagar agora'));
+    await screen.findAllByTestId('billing-pay-feedback');
+
+    view.rerender(
+      <Harness
+        summary={makeBillingSummary({
+          openCharge: makeOpenCharge({ id: '10000000-0000-4000-8000-0000000000bb' }),
+        })}
+      />,
+    );
+
+    expect(screen.queryByTestId('billing-pay-feedback')).not.toBeInTheDocument();
+  });
+});
+
+describe('BillingSummaryTab waiting for the confirmation (UC-117 A3)', () => {
+  const WAITING = makeBillingSummary({
+    openCharge: makeOpenCharge(),
+    paymentConfirmationPending: true,
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('shows the pending notice and its hint with no payment button while the page waits (01i)', () => {
+    renderWithIntl(<Harness summary={WAITING} />);
+
+    expect(screen.getByTestId('billing-notice-pending')).toHaveTextContent(
+      'Aguardando a confirmação do pagamento',
+    );
+    expect(paneLabels()).toEqual(['Falar com a gente']);
+    expect(screen.getAllByTestId('billing-pane-hint')[0]).toHaveTextContent(
+      'Aguardando a confirmação do pagamento.',
+    );
+    expect(screen.queryByTestId('billing-notice-still-processing')).not.toBeInTheDocument();
+  });
+
+  it('ends in the calm "ainda estamos confirmando" notice with the retry and the refresh (01o)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getBillingSummary.mockResolvedValue(WAITING);
+    renderWithIntl(<Harness summary={WAITING} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(screen.getByTestId('billing-notice-still-processing')).toHaveTextContent(
+      'Ainda estamos confirmando o pagamento',
+    );
+    expect(screen.queryByTestId('billing-notice-pending')).not.toBeInTheDocument();
+    expect(paneLabels()).toEqual([
+      'Tentar pagar novamente',
+      'Atualizar agora',
+      'Falar com a gente',
+    ]);
+  });
+
+  it('refreshes from "Atualizar agora" once the wait is over', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getBillingSummary.mockResolvedValue(WAITING);
+    renderWithIntl(<Harness summary={WAITING} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    api.getBillingSummary.mockClear();
+
+    await act(async () => paneButton('Atualizar agora').click());
+
+    expect(api.getBillingSummary).toHaveBeenCalledOnce();
+  });
+
+  it('reports the return once and shows no "Pagar agora" while it is answered (named)', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    api.reportPaymentReturn.mockReturnValue(new Promise((resolve) => (release = resolve)));
+    globalThis.history.replaceState(
+      null,
+      '',
+      `/dashboard/billing?payment=return&charge=${CHARGE_ID}`,
+    );
+    const stale = makeBillingSummary({ openCharge: makeOpenCharge() });
+    const view = renderWithIntl(<Harness summary={stale} />);
+
+    expect(screen.getByTestId('billing-notice-pending')).toBeInTheDocument();
+    expect(paneLabels()).toEqual(['Falar com a gente']);
+    await waitFor(() => expect(api.reportPaymentReturn).toHaveBeenCalledOnce());
+    expect(api.reportPaymentReturn.mock.calls[0]?.[0]).toBe(CHARGE_ID);
+    expect(globalThis.location.search).toBe('');
+
+    // The call is answered; until the fresh summary reaches the page the cached one (no pending flag)
+    // must not bring "Pagar agora" back.
+    let answer: (value: unknown) => void = () => undefined;
+    api.getBillingSummary.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await act(async () => release({ status: 'PENDING', paymentConfirmationPending: true }));
+    expect(paneLabels()).not.toContain('Pagar agora');
+
+    // The fresh summary says the payment is pending: the page keeps waiting.
+    await act(async () => answer(WAITING));
+    view.rerender(<Harness summary={WAITING} />);
+    expect(screen.getByTestId('billing-notice-pending')).toBeInTheDocument();
+    expect(paneLabels()).toEqual(['Falar com a gente']);
+  });
+
+  it('draws no polling or pending state for an exempt account', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderWithIntl(
+      <Harness
+        summary={makeBillingSummary({
+          exempt: true,
+          canCancel: false,
+          items: [],
+          totalMinor: 0,
+          openCharge: makeOpenCharge(),
+          paymentConfirmationPending: true,
+        })}
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(api.getBillingSummary).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
   });
 });
 

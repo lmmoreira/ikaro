@@ -20,10 +20,23 @@ function paymentLiftsSuspension(summary: BillingSummaryReadyResponse): boolean {
   return summary.status === 'SUSPENDED' && summary.suspensionReason !== 'OPERATOR';
 }
 
-// The payment the manager already made and the state of the open charge's link. S28 adds the buttons
-// and the polling: this draws the layout (prototypes 01i and 01j).
+// The payment the manager already made and the state of the open charge's link (prototypes 01i, 01j and
+// 01o). Once the page stopped waiting for the confirmation it says it is still processing, in the same
+// calm tone: the API has no failure signal, so a payment that did not go through looks the same.
 function ChargeLinkNotices({ summary, view }: Pick<NoticeProps, 'summary' | 'view'>) {
   const t = useTranslations('dashboard.billing.summary');
+  const tPay = useTranslations('dashboard.billing.pay');
+  if (view.paymentWindowEnded) {
+    return (
+      <Notice
+        variant="info"
+        title={tPay('stillProcessingTitle')}
+        testId="billing-notice-still-processing"
+      >
+        {tPay('stillProcessingBody')}
+      </Notice>
+    );
+  }
   if (view.paymentPending) {
     return (
       <Notice variant="info" title={t('pendingTitle')} testId="billing-notice-pending">

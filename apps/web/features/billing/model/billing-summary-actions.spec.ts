@@ -1,105 +1,234 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { makeBillingSummary, makeOpenCharge } from '../test/billing-test-data';
-import { buildSummaryButtons, type SummaryActionLabels } from './billing-summary-actions';
-import { buildBillingView } from './billing-view-model';
+import {
+  buildSummaryButtons,
+  summaryHintKey,
+  type SummaryActionLabels,
+} from './billing-summary-actions';
+import type { BillingTab } from './billing-tabs';
+import { buildBillingView, type BillingPaymentFlow } from './billing-view-model';
 
 const labels: SummaryActionLabels = {
   confirmPlan: 'Confirmar plano',
-  viewPlan: 'Ver plano',
   talkToUs: 'Falar com a gente',
+  pay: 'Pagar agora',
+  generateLink: 'Gerar novo link',
+  retry: 'Tentar pagar novamente',
+  preparing: 'Preparando o link…',
+  refresh: 'Atualizar agora',
+  identity: 'Dados de cobrança',
 };
 
 const TALK = '/ikaro/booking';
+const POLLING: BillingPaymentFlow = { confirming: false, windowEnded: false };
+const ENDED: BillingPaymentFlow = { confirming: false, windowEnded: true };
 
-function buttonsFor(
-  summary: Partial<BillingSummaryReadyResponse>,
-  talkToUsHref: string | null = TALK,
-) {
-  return buildSummaryButtons(buildBillingView(makeBillingSummary(summary)), {
+interface Options {
+  readonly talkToUsHref?: string | null;
+  readonly flow?: BillingPaymentFlow;
+  readonly offerIdentity?: boolean;
+  readonly onPay?: () => void;
+  readonly onRefresh?: () => void;
+  readonly onSelectTab?: (tab: BillingTab) => void;
+  readonly payPending?: boolean;
+}
+
+function buttonsFor(summary: Partial<BillingSummaryReadyResponse>, options: Options = {}) {
+  return buildSummaryButtons(buildBillingView(makeBillingSummary(summary), options.flow), {
     labels,
-    onSelectTab: vi.fn(),
-    talkToUsHref,
+    onSelectTab: options.onSelectTab ?? vi.fn(),
+    talkToUsHref: options.talkToUsHref === undefined ? TALK : options.talkToUsHref,
+    onPay: options.onPay ?? vi.fn(),
+    payPending: options.payPending ?? false,
+    onRefresh: options.onRefresh ?? vi.fn(),
+    refreshing: false,
+    offerIdentity: options.offerIdentity ?? false,
   });
 }
 
 const labelsOf = (buttons: ReturnType<typeof buttonsFor>) => buttons.map((b) => b.label);
 
+const OPEN = { openCharge: makeOpenCharge() };
+const WAITING = { openCharge: makeOpenCharge(), paymentConfirmationPending: true };
+const NO_LINK = { openCharge: makeOpenCharge({ hasPaymentLink: false }) };
+const PREPARING = {
+  openCharge: makeOpenCharge({ hasPaymentLink: false, paymentLinkExpiresAt: null }),
+};
+
 describe('buildSummaryButtons', () => {
-  // One row per state: the order is always primary, Ver plano, Falar com a gente.
+  // One row per state: the order is always primary, "Atualizar agora", then "Falar com a gente".
   it.each([
-    ['active, nothing open', {}, ['Ver plano', 'Falar com a gente']],
+    ['active, nothing open', {}, undefined, ['Falar com a gente']],
     [
       'trial, plan not confirmed',
       { status: 'TRIALING' as const, planConfirmationRequired: true, hasEverPaid: false },
+      undefined,
       ['Confirmar plano', 'Falar com a gente'],
     ],
+    ['trial, plan confirmed', { status: 'TRIALING' as const }, undefined, ['Falar com a gente']],
     [
-      'trial, plan not confirmed, invoice already issued: Ver plano returns, the primary is S28',
-      {
-        status: 'TRIALING' as const,
-        planConfirmationRequired: true,
-        openCharge: makeOpenCharge(),
-      },
-      ['Ver plano', 'Falar com a gente'],
+      'an open charge with a live link (01, 01c, 01d, 01m)',
+      OPEN,
+      undefined,
+      ['Pagar agora', 'Falar com a gente'],
     ],
-    ['trial, plan confirmed', { status: 'TRIALING' as const }, ['Ver plano', 'Falar com a gente']],
+    [
+      'an open charge whose link expired (01j)',
+      NO_LINK,
+      undefined,
+      ['Gerar novo link', 'Falar com a gente'],
+    ],
     [
       'past due',
       { status: 'PAST_DUE' as const, openCharge: makeOpenCharge({ status: 'OVERDUE' }) },
-      ['Ver plano', 'Falar com a gente'],
+      undefined,
+      ['Pagar agora', 'Falar com a gente'],
     ],
     [
-      'suspended, non-payment',
-      { status: 'SUSPENDED' as const, canCancel: false, suspensionReason: 'NON_PAYMENT' as const },
-      ['Ver plano', 'Falar com a gente'],
+      'suspended, non-payment, with the recovery charge',
+      {
+        status: 'SUSPENDED' as const,
+        canCancel: false,
+        suspensionReason: 'NON_PAYMENT' as const,
+        openCharge: makeOpenCharge({ kind: 'RECOVERY' }),
+      },
+      undefined,
+      ['Pagar agora', 'Falar com a gente'],
     ],
     [
-      'suspended by Ikaro',
-      { status: 'SUSPENDED' as const, canCancel: false, suspensionReason: 'OPERATOR' as const },
-      ['Ver plano', 'Falar com a gente'],
+      'suspended by Ikaro: nothing to press',
+      {
+        status: 'SUSPENDED' as const,
+        canCancel: false,
+        suspensionReason: 'OPERATOR' as const,
+        ...OPEN,
+      },
+      undefined,
+      ['Falar com a gente'],
     ],
     [
       'cancel already scheduled',
       { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false },
-      ['Ver plano', 'Falar com a gente'],
+      undefined,
+      ['Falar com a gente'],
     ],
-    ['exempt: no action at all', { exempt: true, canCancel: false }, []],
-  ])('%s', (_name, summary, expected) => {
-    expect(labelsOf(buttonsFor(summary))).toEqual(expected);
+    ['exempt: no action at all', { exempt: true, canCancel: false }, undefined, []],
+    [
+      'a link still being created: the disabled button only',
+      PREPARING,
+      undefined,
+      ['Preparando o link…', 'Falar com a gente'],
+    ],
+    [
+      'waiting for the confirmation, polling: no button of its own',
+      WAITING,
+      POLLING,
+      ['Falar com a gente'],
+    ],
+    [
+      'waiting, the wait is over (01o)',
+      WAITING,
+      ENDED,
+      ['Tentar pagar novamente', 'Atualizar agora', 'Falar com a gente'],
+    ],
+    [
+      'a link still being created, the wait is over',
+      PREPARING,
+      ENDED,
+      ['Preparando o link…', 'Atualizar agora', 'Falar com a gente'],
+    ],
+  ])('%s', (_name, summary, flow, expected) => {
+    expect(labelsOf(buttonsFor(summary, { flow }))).toEqual(expected);
+  });
+
+  it('has no "Ver plano" in any state (named: the Plano tab is one click away)', () => {
+    const states = [
+      {},
+      OPEN,
+      NO_LINK,
+      WAITING,
+      PREPARING,
+      { status: 'TRIALING' as const },
+      { status: 'TRIALING' as const, planConfirmationRequired: true },
+      { status: 'PAST_DUE' as const },
+      { status: 'SUSPENDED' as const, suspensionReason: 'NON_PAYMENT' as const },
+    ];
+    for (const summary of states) {
+      for (const flow of [POLLING, ENDED]) {
+        expect(labelsOf(buttonsFor(summary, { flow }))).not.toContain('Ver plano');
+      }
+    }
+  });
+
+  it('shows "Atualizar agora" only after the wait, never while it runs or with nothing pending (named)', () => {
+    expect(labelsOf(buttonsFor(WAITING, { flow: POLLING }))).not.toContain('Atualizar agora');
+    expect(labelsOf(buttonsFor(OPEN, { flow: ENDED }))).not.toContain('Atualizar agora');
+    expect(labelsOf(buttonsFor({}, { flow: ENDED }))).not.toContain('Atualizar agora');
   });
 
   it('hides "Falar com a gente" without an owner slug', () => {
-    expect(labelsOf(buttonsFor({}, null))).toEqual(['Ver plano']);
+    expect(labelsOf(buttonsFor({}, { talkToUsHref: null }))).toEqual([]);
+    expect(labelsOf(buttonsFor(OPEN, { talkToUsHref: null }))).toEqual(['Pagar agora']);
   });
 
   it('draws the primary filled and the rest outlined', () => {
-    const buttons = buttonsFor({ status: 'TRIALING', planConfirmationRequired: true });
+    const buttons = buttonsFor(WAITING, { flow: ENDED });
 
-    expect(buttons.map((b) => b.variant)).toEqual(['default', 'outline']);
+    expect(buttons.map((b) => b.variant)).toEqual(['default', 'outline', 'outline']);
   });
 
-  it('opens the Plano tab from "Confirmar plano" and "Ver plano", and links "Falar com a gente"', () => {
+  it('opens the hosted page from the three payment buttons, and the Plano tab from "Confirmar plano"', () => {
+    const onPay = vi.fn();
     const onSelectTab = vi.fn();
-    const trial = makeBillingSummary({ status: 'TRIALING', planConfirmationRequired: true });
-    const [confirm] = buildSummaryButtons(buildBillingView(trial), {
-      labels,
-      onSelectTab,
-      talkToUsHref: TALK,
-    });
-    const active = buildSummaryButtons(buildBillingView(makeBillingSummary()), {
-      labels,
-      onSelectTab,
-      talkToUsHref: TALK,
-    });
 
-    confirm?.onClick?.();
-    active[0]?.onClick?.();
+    for (const [summary, flow] of [
+      [OPEN, POLLING],
+      [NO_LINK, POLLING],
+      [WAITING, ENDED],
+    ] as const) {
+      buttonsFor(summary, { flow, onPay, onSelectTab })[0]?.onClick?.();
+    }
+    const trial = { status: 'TRIALING' as const, planConfirmationRequired: true };
+    buttonsFor(trial, { onSelectTab })[0]?.onClick?.();
 
-    expect(onSelectTab).toHaveBeenCalledTimes(2);
-    expect(onSelectTab).toHaveBeenNthCalledWith(1, 'plano');
-    expect(onSelectTab).toHaveBeenNthCalledWith(2, 'plano');
-    expect(active[1]?.href).toBe(TALK);
+    expect(onPay).toHaveBeenCalledTimes(3);
+    expect(onSelectTab).toHaveBeenCalledOnce();
+    expect(onSelectTab).toHaveBeenCalledWith('plano');
+  });
+
+  it('marks the payment primary as pending while its call runs', () => {
+    const [primary] = buttonsFor(OPEN, { payPending: true });
+
+    expect(primary?.pending).toBe(true);
+  });
+
+  it('disables the button of a link still being created and gives it no action (named)', () => {
+    const [primary] = buttonsFor(PREPARING);
+
+    expect(primary?.disabled).toBe(true);
+    expect(primary?.onClick).toBeUndefined();
+  });
+
+  it('refreshes from "Atualizar agora" and links "Falar com a gente"', () => {
+    const onRefresh = vi.fn();
+    const buttons = buttonsFor(WAITING, { flow: ENDED, onRefresh });
+
+    buttons.find((b) => b.key === 'refresh')?.onClick?.();
+
+    expect(onRefresh).toHaveBeenCalledOnce();
+    expect(buttons.at(-1)?.href).toBe(TALK);
+  });
+
+  it('offers the Dados tab only after a refusal that asked for the billing address', () => {
+    const onSelectTab = vi.fn();
+
+    expect(labelsOf(buttonsFor(OPEN))).not.toContain('Dados de cobrança');
+    const buttons = buttonsFor(OPEN, { offerIdentity: true, onSelectTab });
+    buttons.find((b) => b.key === 'identity')?.onClick?.();
+
+    expect(labelsOf(buttons)).toEqual(['Pagar agora', 'Dados de cobrança', 'Falar com a gente']);
+    expect(onSelectTab).toHaveBeenCalledWith('dados');
   });
 
   // Its page is built by S31, which adds the button with it: a link to a page that does not exist
@@ -116,15 +245,12 @@ describe('buildSummaryButtons', () => {
     }
   });
 
-  it('never mounts the payment or reactivation buttons (S28 and S31 register them)', () => {
+  it('never mounts the reactivation button (S31 registers it)', () => {
     const states = [
-      { openCharge: makeOpenCharge() },
-      { openCharge: makeOpenCharge({ hasPaymentLink: false }) },
       { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false },
       { status: 'SUSPENDED' as const, suspensionReason: 'CANCELED' as const, canCancel: false },
     ];
     for (const summary of states) {
-      expect(labelsOf(buttonsFor(summary))).not.toContain('Pagar agora');
       expect(labelsOf(buttonsFor(summary))).not.toContain('Reativar assinatura');
     }
   });
@@ -132,12 +258,33 @@ describe('buildSummaryButtons', () => {
   it('has no label with an arrow and no loose text link (every entry is a button)', () => {
     const all = [
       ...buttonsFor({ status: 'TRIALING', planConfirmationRequired: true }),
-      ...buttonsFor({}),
+      ...buttonsFor(WAITING, { flow: ENDED, offerIdentity: true }),
+      ...buttonsFor(OPEN),
     ];
 
     for (const button of all) {
       expect(button.label).not.toMatch(/[→←↗↘»«]|->|<-/);
       expect(['default', 'outline', 'destructive-outline']).toContain(button.variant);
     }
+  });
+});
+
+describe('summaryHintKey', () => {
+  it.each([
+    ['a live link', OPEN, POLLING, 'PAY'],
+    ['an expired link', NO_LINK, POLLING, 'GENERATE_LINK'],
+    ['the wait is over', WAITING, ENDED, 'RETRY'],
+    ['waiting for the confirmation', WAITING, POLLING, 'PENDING'],
+    ['nothing open', {}, POLLING, null],
+    ['a link still being created', PREPARING, POLLING, null],
+    ['an exempt tenant', { exempt: true, canCancel: false, ...WAITING }, POLLING, null],
+    [
+      'an operator suspension',
+      { status: 'SUSPENDED' as const, suspensionReason: 'OPERATOR' as const, ...OPEN },
+      POLLING,
+      null,
+    ],
+  ])('%s', (_name, summary, flow, expected) => {
+    expect(summaryHintKey(buildBillingView(makeBillingSummary(summary), flow))).toBe(expected);
   });
 });

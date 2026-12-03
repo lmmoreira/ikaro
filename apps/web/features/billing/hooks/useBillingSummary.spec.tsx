@@ -5,7 +5,11 @@ import React from 'react';
 import { makeTestQueryClient } from '@/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBillingSummary } from '../test/billing-test-data';
-import { billingSummaryKey, useBillingSummary } from './useBillingSummary';
+import {
+  billingSummaryKey,
+  billingSummaryQueryOptions,
+  useBillingSummary,
+} from './useBillingSummary';
 
 const getBillingSummary = vi.hoisted(() => vi.fn());
 vi.mock('@/features/billing/api/billing', () => ({ getBillingSummary }));
@@ -28,6 +32,15 @@ beforeEach(() => {
 describe('billingSummaryKey', () => {
   it('is the shared key of the billing area', () => {
     expect(billingSummaryKey('t-1')).toEqual(['billing', 'summary', 't-1']);
+  });
+});
+
+describe('billingSummaryQueryOptions', () => {
+  it('is the shared key with a query that is never fresh', () => {
+    const options = billingSummaryQueryOptions('t-1');
+
+    expect(options.queryKey).toEqual(['billing', 'summary', 't-1']);
+    expect(options.staleTime).toBe(0);
   });
 });
 
