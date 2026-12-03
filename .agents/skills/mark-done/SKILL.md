@@ -108,13 +108,14 @@ Argument: `$ARGUMENTS` — the story ID to mark done: a milestone story (`M03-S0
    ```
    Either way, verify the removal actually took with `git worktree list` — don't trust a success/error message alone (`ExitWorktree` can report it couldn't verify worktree state, e.g. after a branch rename mid-session; re-invoke with `discard_changes: true` once you've independently confirmed via `git status`/`git log origin/main..HEAD` that nothing is lost). `ExitWorktree` counts every branch commit as "discarded" when the PR was squash-merged (the commits are not ancestors of `main`); confirm instead that `git diff origin/main HEAD` shows nothing of this branch's own work and `git status` is clean, then re-invoke with `discard_changes: true`. If the main checkout reports a diverging `main` after the worktree is gone, check `git rev-parse --is-shallow-repository` first and `git fetch --unshallow origin`: a shallow clone fakes divergence.
 
-8b. **Clear Node's compile cache — every story, a worktree one or a direct-branch one, after 8a whether or not it removed anything; no need to ask** (TD70-S01). Node's compile cache lives in the RAM-backed `/tmp` and its entries are keyed by file path, so every checkout leaves its own and a removed worktree's entries are dead weight. Run it from the main checkout; it removes only folders named `v*-<your uid>` inside one of two exact folders, and it deletes through the resolved path, so a root that is a symlink is followed only when it resolves to exactly `/tmp/node-compile-cache` or `~/.cache/node-compile-cache` (the stopgap `/tmp/node-compile-cache` → `~/.cache/node-compile-cache` is the usual case) and any other target, the Jest cache (`~/.cache/ikaro/jest`) included, is skipped:
+8b. **Clear Node's compile cache — every story, a worktree one or a direct-branch one, after 8a whether or not it removed anything; no need to ask** (TD70-S01). Node's compile cache lives in the RAM-backed `/tmp` and its entries are keyed by file path, so every checkout leaves its own and a removed worktree's entries are dead weight. Run it from the main checkout; it deletes only the plain files directly inside folders named `v*-<your uid>` (Node's cache entries; a cache folder is flat, so nothing recurses into a subfolder and there is no `rm -rf`), within one of two exact folders and through the resolved path, so a root that is a symlink is followed only when it resolves to exactly `/tmp/node-compile-cache` or `~/.cache/node-compile-cache` (the stopgap `/tmp/node-compile-cache` → `~/.cache/node-compile-cache` is the usual case) and any other target, the Jest cache (`~/.cache/ikaro/jest`) included, is skipped; the emptied `v…` folders stay:
    ```bash
    U="$(id -u)"; : "${U:?}"
    for d in /tmp/node-compile-cache "${HOME:?}/.cache/node-compile-cache"; do
      r="$(realpath -e "$d" 2>/dev/null)"
      case "$r" in
-       /tmp/node-compile-cache|"${HOME:?}"/.cache/node-compile-cache) rm -rf "${r:?}"/v*-"${U:?}" ;;
+       /tmp/node-compile-cache|"${HOME:?}"/.cache/node-compile-cache)
+         find "${r:?}" -mindepth 2 -maxdepth 2 -type f -path "${r}/v*-${U}/*" -delete ;;
        *) echo "skip $d (missing, or not one of the two compile-cache folders)" ;;
      esac
    done
