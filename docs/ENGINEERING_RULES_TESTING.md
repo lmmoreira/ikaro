@@ -202,14 +202,15 @@ The ceiling lives in `test`, `test:integration:main` and `test:integration:gcs`,
 ```bash
 U="$(id -u)"; : "${U:?}"
 for d in /tmp/node-compile-cache "${HOME:?}/.cache/node-compile-cache"; do
-  case "$(realpath -e "$d" 2>/dev/null)" in
-    /tmp/*|"${HOME:?}"/.cache/*) rm -rf "${d:?}"/v*-"${U:?}" ;;
-    *) echo "skip $d (missing, or points outside /tmp and ~/.cache)" ;;
+  r="$(realpath -e "$d" 2>/dev/null)"
+  case "$r" in
+    /tmp/node-compile-cache|"${HOME:?}"/.cache/node-compile-cache) rm -rf "${r:?}"/v*-"${U:?}" ;;
+    *) echo "skip $d (missing, or not one of the two compile-cache folders)" ;;
   esac
 done
 ```
 
-It removes only folders named like `v24.21.0-x64-964aae3f-1000` (`v*-<your uid>`), so another user's folders stay. A root that is a symlink into `~/.cache` is followed (its contents are cleared and the link stays), a root that points anywhere else is skipped, a matching child symlink is removed without touching its target, and an empty `U` or `HOME` aborts the shell before `rm` runs. It cannot reach the Jest cache (`~/.cache/ikaro/jest`), which another session may be using. `realpath -e` is GNU coreutils: the host is Linux. A contributor who exports `TMPDIR` elsewhere moves Node's default folder there, and the command does not look at it.
+It removes only folders named like `v24.21.0-x64-964aae3f-1000` (`v*-<your uid>`), so another user's folders stay, and it deletes through the resolved path, not the name it was given. A root that is a symlink is followed only when it resolves to exactly `/tmp/node-compile-cache` or `~/.cache/node-compile-cache` (the usual case is `/tmp/node-compile-cache` → `~/.cache/node-compile-cache`: the contents are cleared and the link stays); a root that resolves anywhere else, a folder under `/tmp` or `~/.cache` included, is skipped. A matching child symlink is removed without touching its target, and an empty `U` or `HOME` aborts the shell before `rm` runs. It cannot reach the Jest cache (`~/.cache/ikaro/jest`, which another session may be using) because that path is not one of the two folders, unless `XDG_CACHE_HOME` is set to a folder inside the compile cache itself, which is the contributor's choice to avoid (the same limit as § Where the Jest cache lives). `realpath -e` is GNU coreutils: the host is Linux. A contributor who exports `TMPDIR` elsewhere moves Node's default folder there, and the command does not look at it.
 
 **What was observed about tools running while it is cleared.** Four parallel `tsc` runs, and eslint, jest, prettier and `pnpm` each, ran to exit 0 while the folder was deleted repeatedly (Node v24.21.0, `typescript` 5.9.3 and 6.0.3); a failed cache write only means the next run starts cold. Other Node or tool versions were not tested.
 

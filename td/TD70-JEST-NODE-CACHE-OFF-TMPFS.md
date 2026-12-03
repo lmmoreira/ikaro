@@ -133,13 +133,14 @@ The story as first written (set `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CA
    ```bash
    U="$(id -u)"; : "${U:?}"
    for d in /tmp/node-compile-cache "${HOME:?}/.cache/node-compile-cache"; do
-     case "$(realpath -e "$d" 2>/dev/null)" in
-       /tmp/*|"${HOME:?}"/.cache/*) rm -rf "${d:?}"/v*-"${U:?}" ;;
-       *) echo "skip $d (missing, or points outside /tmp and ~/.cache)" ;;
+     r="$(realpath -e "$d" 2>/dev/null)"
+     case "$r" in
+       /tmp/node-compile-cache|"${HOME:?}"/.cache/node-compile-cache) rm -rf "${r:?}"/v*-"${U:?}" ;;
+       *) echo "skip $d (missing, or not one of the two compile-cache folders)" ;;
      esac
    done
    ```
-   It removes only folders named `v*-<your uid>` (Node's shape: `v24.21.0-x64-964aae3f-1000`) under those two roots; a root that is a symlink into `~/.cache` is followed (the 2026-12-02 stopgap), a root that points anywhere else is skipped, a matching child symlink is removed without touching its target, the Jest cache (`~/.cache/ikaro/jest`) is never reachable, and an empty `U` or `HOME` aborts the shell before `rm` runs. `realpath -e` is GNU coreutils (the host is Linux).
+   It removes only folders named `v*-<your uid>` (Node's shape: `v24.21.0-x64-964aae3f-1000`) inside one of two exact folders, and deletes through the resolved path; a root that is a symlink is followed only when it resolves to exactly one of those two folders (the 2026-12-02 stopgap `/tmp/node-compile-cache` → `~/.cache/node-compile-cache`), any other target is skipped (a symlink to the Jest cache or to an unrelated folder under `/tmp` or `~/.cache` included), a matching child symlink is removed without touching its target, the Jest cache (`~/.cache/ikaro/jest`) is not reachable, and an empty `U` or `HOME` aborts the shell before `rm` runs. (Tightened at PR review, 2026-12-03: the first version accepted any resolved folder under `/tmp` or `~/.cache`, which a symlink to the Jest cache would have passed; the narrowing is the owner's own "narrow it further" instruction applied to the check, not a new decision.) `realpath -e` is GNU coreutils (the host is Linux).
 2. **Docs.** A new section `## Node's compile cache` in `docs/ENGINEERING_RULES_TESTING.md`, right after § Where the Jest cache lives: who writes the cache (the table above), that entries are path-keyed so growth is per checkout, why the scripts are not changed (the numbers above, and that `pnpm` writes before any script runs), the clear command (the same lines as step 8b) with the manual fallback "run it when `df -h /tmp` passes 60%", the narrow concurrency observation (see the verification run), and the Linux-only note. `docs/CI_TRAPS.md` line 121's second half (delete `/tmp/node-compile-cache`) points at that section instead of repeating a bare `rm`.
 3. **Mirror.** `bash scripts/codex-skill.sh` regenerates `.agents/skills/mark-done/SKILL.md`. All `.claude/commands/*.md` files were byte-identical to their mirrors at discovery, so the diff must contain only `mark-done`; check `git status` after (the script also rewrites the vendored skill folders).
 
@@ -167,8 +168,8 @@ The story as first written (set `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CA
 - E2E: none.
 - Verification run (commands and results in the PR body), against a scratch tree with the two roots replaced, using the same `case` structure as step 8b:
   - [ ] own-uid `v*-<uid>` folders are removed; a `v*-99999` folder (another user) and a non-matching sibling (a Jest-shaped folder) are kept
-  - [ ] a `/tmp` root that is a symlink into `~/.cache` is followed (contents cleared, the link stays)
-  - [ ] a root that is a symlink pointing outside `/tmp` and `~/.cache` is skipped and its target is intact
+  - [ ] a `/tmp` root that is a symlink to `~/.cache/node-compile-cache` is followed (contents cleared, the link stays)
+  - [ ] a root that is a symlink to any other folder is skipped and its target is intact, each tried with a real deletion in the scratch tree: a folder outside `/tmp` and `~/.cache`, an unrelated folder under `/tmp`, and a copy of the Jest cache folder holding a matching `v*-<uid>` child
   - [ ] a matching child symlink is removed and its target is intact
   - [ ] both roots absent, and an existing but empty root, exit 0
   - [ ] an empty `U` or `HOME` aborts before any `rm` (nothing deleted)
