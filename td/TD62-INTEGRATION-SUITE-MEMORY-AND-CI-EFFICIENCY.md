@@ -78,7 +78,7 @@ Story 1 and Story 2 were independent once Story 0 landed. Story 1 removed most o
 
 **Agent:** `backend-ts + devops`
 **Complexity:** M
-**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md` (the earlyoom, `/tmp/jest_rs` and local-shard rows), `docs/STORY_SCHEMA.md`
+**Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit, `docs/TESTING_STRATEGY.md`, `docs/CI_TRAPS.md` (the earlyoom and local-shard rows), `docs/STORY_SCHEMA.md`
 **Dependencies:** none (foundation)
 **Pattern:** Plain composition: a reporting script and CI flags over the existing job; no named design pattern applies, and no test code is changed.
 
@@ -133,7 +133,7 @@ Fix the documentation drift the investigation proves: the container-reuse statem
 **Discovery decisions (TD62-S0, 2026-11-28):**
 - **Pattern:** plain composition; no named pattern applies.
 - **Heap source:** Jest 30.5.2's `--json` output carries no `memoryUsage` (only the console reporter prints it), so per-suite heap and duration come from `integration-heap-reporter.cjs`; `--json --outputFile` stays for totals and test names.
-- **Local investigation:** the integration suite may be run locally, one process at a time, as four sequential shards at 4096 MB (`docs/CI_TRAPS.md`), after clearing `/tmp/jest_rs`; stop any container this story starts.
+- **Local investigation:** the integration suite may be run locally, one process at a time, as four sequential shards at 4096 MB (`docs/CI_TRAPS.md`); stop any container this story starts.
 - **Findings in two passes:** the local analysis first; the CI baseline and peak heap as a follow-up commit on the PR branch once the PR's own run is green.
 - **Item 5 stays read-only and bounded:** the three named files get a measured saving estimate; the other specs get counts only, gathered by a subagent that returns numbers, not file contents.
 
@@ -152,7 +152,7 @@ Story 0 ranked the levers with numbers (`## Findings`). This story **measures ea
 
 **Adoption bar.** A lever is adopted when it cuts the single-process **suite time by at least 10%** (the median of three cold A/B runs) **or the peak heap by at least 10%** (a single run is enough when the gain dwarfs the spread: heap repeated within 1 to 4.5% across the lever 1 runs and within 7 to 10% across the lever 0 runs (raw values in the Findings), against gains of about 32%). The gain is counted **net of any fixed cost the lever adds** (lever 0's split adds about 13 s per run) and **as the marginal gain on top of the levers already adopted** (a warm Jest cache already skips type-checking, so lever 1 is judged after lever 2's data). Time is noisy here: two equivalent shard runs took 91 s and 84 s, the first run of a series was slower than the next two by 4 to 41% in 8 of the 10 time series listed below (the two with-flag series show none), and the CI job ranged 8m46s to 10m55s. A time gain is therefore only believed when the median of three clears the bar and the raw runs agree; a heap gain repeated within 1 to 10% and is the sturdier signal.
 
-**Measurement protocol.** The host is quiet (no other Jest, Codex or push hook; `pgrep -af "jest|git push|codex"`); `/tmp/jest_rs` is cleared before every cold run; A and B alternate (ABAB), three pairs, the median is the figure and every raw number is recorded in the Findings; the four-shard recipe at 4096 MB (`docs/CI_TRAPS.md`) is used locally, with `test:integration:report`'s reporter for per-suite figures. The PR's own CI run confirms the result; it does not decide it.
+**Measurement protocol.** The host is quiet (no other Jest, Codex or push hook; `pgrep -af "jest|git push|codex"`); the Jest cache is cleared before every cold run (the command is in `docs/ENGINEERING_RULES_TESTING.md` § Where the Jest cache lives); A and B alternate (ABAB), three pairs, the median is the figure and every raw number is recorded in the Findings; the four-shard recipe at 4096 MB (`docs/CI_TRAPS.md`) is used locally, with `test:integration:report`'s reporter for per-suite figures. The PR's own CI run confirms the result; it does not decide it.
 
 **Levers (locked at discovery, 2026-11-28).** In this order of work:
 

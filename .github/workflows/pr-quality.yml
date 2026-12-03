@@ -47,6 +47,9 @@ jobs:
       # The reviewer-dispatch script (Codex first, Claude fallback) that /pre-pr, /pr-land and
       # /story-discovery call; its spec runs it against fake CLIs, so no network or login is needed.
       - run: pnpm external-review:test
+      # The helper every Jest config calls for its cache directory (TD70); the architecture-check
+      # step above fails a config that does not call it, this one pins what it returns.
+      - run: pnpm jest-cache-directory:test
 
   dependency-cruise:
     name: Dependency graph validation

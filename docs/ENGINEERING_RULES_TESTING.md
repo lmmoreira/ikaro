@@ -173,6 +173,18 @@ When a story adds integration suites, read the Budget line of the last green run
 
 The ceiling lives in `test`, `test:integration:main` and `test:integration:gcs`, because the report runs the two invocations through their own scripts. Retention is described in the TD's Story 0 findings.
 
+## Where the Jest cache lives
+
+**Every Jest config keeps its cache on disk, under `${XDG_CACHE_HOME}/ikaro/jest/<package>` (an absolute `XDG_CACHE_HOME`, otherwise `~/.cache/ikaro/jest/<package>`), and gets that path from one helper: `jestCacheDirectory('<package>')` in `scripts/jest-cache-directory.cjs`.** A new Jest config calls it for the top level and for every inline `projects` entry; the `jest-cache-directory` detector in `pnpm architecture-check` fails a config that does not (a missing `cacheDirectory`, a `/tmp` literal, `os.tmpdir()`, `process.env.X` or a hand-built path all fail). A deliberate exception goes in `packages/architecture-check/architecture-policy.json` with an exact path, rationale, owner and review date.
+
+**Why.** Jest's default is `<os.tmpdir()>/jest_<uid>`, `/tmp/jest_rs` for uid 1000. On the development host `/tmp` is a RAM-backed tmpfs, so that cache (1.86 GB measured on 2026-12-02) counts against RAM and swap whether or not a process runs. The host also runs `earlyoom`, which SIGTERMs a `node`/`jest` process when available RAM is under 5% **and** free swap is under 50%; with the cache parked in tmpfs one more spike during the pre-push hook crossed that line. It killed a pre-push run in three stories (M26-S22, M26-S18b, M26-S27: every test green, a worker `signal=SIGTERM`). Moving the cache to disk removes the standing 1.9 GB; it does not change how much a suite retains (`td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md`).
+
+**The guarantee, exactly.** The helper never reads `os.tmpdir()` or `TMPDIR`, so exporting `TMPDIR` cannot send a cache back to tmpfs. A relative or empty `XDG_CACHE_HOME` is ignored (the home default is used). It cannot know what backs a path: an absolute `XDG_CACHE_HOME` that points into tmpfs is the contributor's choice to avoid. All worktrees of a checkout share one cache; Jest keys its transform cache on file contents and config and its haste map on the root, so they do not collide and a new worktree starts warm.
+
+**Clearing it** (no Jest running): `rm -rf "$(node -p "require('./scripts/jest-cache-directory.cjs').jestCacheRoot()")/jest"`. Use that, not `${XDG_CACHE_HOME:-$HOME/.cache}`, which differs from the helper for a relative `XDG_CACHE_HOME`. `rm -rf /tmp/jest_rs` clears nothing any more.
+
+**How to check one.** `npx jest --showConfig` inside the package prints a `cacheDirectory` per project (the backend prints three, `unit`, `integration` and `integration-gcs`); each is under `ikaro/jest/<package>`.
+
 ## An integration test seeding fixtures under fixed/hardcoded tenant UUIDs needs symmetric, complete setup/teardown — every spec file of a Jest invocation shares one Postgres container
 
 **Every integration spec file of a Jest invocation shares one Postgres container** (`globalSetup` starts it once per invocation and `--maxWorkers=1` runs the files one after another; `test:integration` is two invocations, the `integration` and `integration-gcs` projects, each with its own containers), so rows a spec leaves behind are still there for every spec file that runs after it, and fixture tenants with fixed UUIDs collide across files. A test seeding fixtures under fixed tenant UUIDs whose `afterAll` doesn't delete every child table, in FK-safe order, for every fixture tenant, can crash mid-cleanup and leave orphaned rows that a *later* spec file's `beforeAll` builds on top of.
