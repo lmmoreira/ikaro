@@ -6,11 +6,12 @@ import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { useTenant } from '@/providers/tenant-provider';
+import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
 import { useBillingSummary } from '../hooks/useBillingSummary';
+import { useBillingTopbarStatus } from '../hooks/useBillingTopbarStatus';
 import { buildBillingView } from '../model/billing-view-model';
 import { BillingProvisioning } from './BillingProvisioning';
 import { BillingSkeleton } from './BillingSkeleton';
-import { BillingStatusBadge } from './BillingStatusBadge';
 import { BillingTabs } from './BillingTabs';
 
 interface BillingPageProps {
@@ -64,16 +65,11 @@ function BillingReadyPage({
   summary: BillingSummaryReadyResponse;
   talkToUsHref: string | null;
 }>): React.JSX.Element {
-  const t = useTranslations('dashboard.billing.page');
-  return (
-    <>
-      <div className="flex items-center gap-3">
-        <h1 className="text-xl font-bold text-gray-900">{t('heading')}</h1>
-        <BillingStatusBadge badge={buildBillingView(summary).badge} />
-      </div>
-      <BillingTabs summary={summary} talkToUsHref={talkToUsHref} />
-    </>
-  );
+  // The title is the topbar's and so is the status badge (like the service pages): the body starts
+  // with the tab bar. The setter is passed in because a hook may not import the shell's context.
+  const topbarStatus = useDashboardTopbarStatus();
+  useBillingTopbarStatus(buildBillingView(summary).badge, topbarStatus?.setBillingStatus);
+  return <BillingTabs summary={summary} talkToUsHref={talkToUsHref} />;
 }
 
 function BillingPageContent({ talkToUsHref }: BillingPageProps): React.JSX.Element {

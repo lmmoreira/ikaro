@@ -46,7 +46,10 @@ test.describe('billing page smoke', () => {
     await expect(page).toHaveURL(/\/dashboard\/billing$/);
     await expect(page.getByTestId('billing-tab-trigger')).toHaveCount(5);
     await expect(page.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
-    await expect(page.getByTestId('billing-status-badge')).toHaveText('Em teste');
+    // The status badge is the topbar's, like the service pages'; the body starts with the tabs and
+    // carries no title of its own (the one `h1` is the topbar's).
+    await expect(page.locator('header').getByTestId('billing-status-badge')).toHaveText('Em teste');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(0);
     await expect(page.getByTestId('billing-tab-resumo')).toBeVisible();
 
     await page.getByRole('tab', { name: 'Cobrança automática' }).click();
@@ -69,7 +72,7 @@ test.describe('billing page smoke', () => {
     // No redirect: the shell loaded (the settings read is admitted for a suspended manager) and the
     // summary came from the real BFF and backend.
     await expect(page).toHaveURL(/\/dashboard\/billing$/);
-    await expect(page.getByTestId('billing-status-badge')).toHaveText('Suspensa');
+    await expect(page.locator('header').getByTestId('billing-status-badge')).toHaveText('Suspensa');
     await expect(page.getByTestId('billing-notice-suspended')).toContainText(
       'Conta suspensa pela Ikaro',
     );

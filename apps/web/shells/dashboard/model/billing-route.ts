@@ -9,3 +9,11 @@ const BILLING_CANCEL_PATH = '/dashboard/billing/cancel';
 export function isBillingCancelRoute(pathname: string): boolean {
   return pathname === BILLING_CANCEL_PATH || pathname.startsWith(`${BILLING_CANCEL_PATH}/`);
 }
+
+// The billing page itself, the only route whose topbar shows the subscription status badge. The
+// cancel page and any later billing drill-down keep their own topbar.
+const BILLING_PAGE_PATH = '/dashboard/billing';
+
+export function isBillingPageRoute(pathname: string): boolean {
+  return pathname === BILLING_PAGE_PATH || pathname === `${BILLING_PAGE_PATH}/`;
+}

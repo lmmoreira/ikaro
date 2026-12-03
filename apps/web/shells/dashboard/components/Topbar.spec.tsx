@@ -23,8 +23,17 @@ const MESSAGES_BY_NAMESPACE: Record<string, Record<string, string>> = {
     'nav.settings': 'Configurações',
     'nav.hotsite': 'Hotsite',
     'nav.resources': 'Recursos',
+    'nav.billing': 'Assinatura',
     'topbar.todayPrefix': 'Hoje,',
     'topbar.defaultTitle': 'Dashboard',
+  },
+  'dashboard.billing.status': {
+    TRIAL: 'Em teste',
+    ACTIVE: 'Ativa',
+    PAST_DUE: 'Em atraso',
+    SUSPENDED: 'Suspensa',
+    CANCELING: 'Cancelando',
+    EXEMPT: 'Isenta',
   },
   'dashboard.servicesPage': {
     createPageTitle: 'Criar serviço',
@@ -519,6 +528,60 @@ describe('Topbar', () => {
     render(<Topbar tenantName="Lavacar BH" userName="Ana" />);
 
     expect(screen.getByText('L')).toBeInTheDocument();
+  });
+
+  describe('billing status badge', () => {
+    it.each([
+      ['TRIAL', 'Em teste'],
+      ['ACTIVE', 'Ativa'],
+      ['PAST_DUE', 'Em atraso'],
+      ['SUSPENDED', 'Suspensa'],
+      ['CANCELING', 'Cancelando'],
+      ['EXEMPT', 'Isenta'],
+    ] as const)('shows %s on the billing page next to the title', (status, label) => {
+      vi.mocked(usePathname).mockReturnValue('/dashboard/billing');
+      render(
+        <DashboardTopbarStatusProvider initialBillingStatus={status}>
+          <Topbar tenantName="Lavacar BH" userName="Ana" />
+        </DashboardTopbarStatusProvider>,
+      );
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Assinatura');
+      expect(screen.getByTestId('billing-status-badge')).toHaveTextContent(label);
+    });
+
+    it('shows no badge on the cancel page, even with a status set', () => {
+      vi.mocked(usePathname).mockReturnValue('/dashboard/billing/cancel');
+      render(
+        <DashboardTopbarStatusProvider initialBillingStatus="ACTIVE">
+          <Topbar tenantName="Lavacar BH" userName="Ana" />
+        </DashboardTopbarStatusProvider>,
+      );
+
+      expect(screen.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
+    });
+
+    it('shows no badge on another page, even with a status set', () => {
+      vi.mocked(usePathname).mockReturnValue('/dashboard/services');
+      render(
+        <DashboardTopbarStatusProvider initialBillingStatus="ACTIVE">
+          <Topbar tenantName="Lavacar BH" userName="Ana" />
+        </DashboardTopbarStatusProvider>,
+      );
+
+      expect(screen.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
+    });
+
+    it('shows no badge on the billing page while there is no status', () => {
+      vi.mocked(usePathname).mockReturnValue('/dashboard/billing');
+      render(
+        <DashboardTopbarStatusProvider>
+          <Topbar tenantName="Lavacar BH" userName="Ana" />
+        </DashboardTopbarStatusProvider>,
+      );
+
+      expect(screen.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
+    });
   });
 
   it('renders a route-specific action when provided', () => {

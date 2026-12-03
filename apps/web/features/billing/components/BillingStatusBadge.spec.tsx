@@ -3,26 +3,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { BillingChargeStatus } from '@ikaro/types';
 import { renderWithIntl } from '@/test-utils';
-import type { BillingBadgeKey } from '../model/billing-view-model';
-import { BillingStatusBadge, ChargeStatusBadge } from './BillingStatusBadge';
-
-describe('BillingStatusBadge', () => {
-  it.each<[BillingBadgeKey, string, string]>([
-    ['TRIAL', 'Em teste', 'Trial'],
-    ['ACTIVE', 'Ativa', 'Active'],
-    ['PAST_DUE', 'Em atraso', 'Past due'],
-    ['SUSPENDED', 'Suspensa', 'Suspended'],
-    ['CANCELING', 'Cancelando', 'Canceling'],
-    ['EXEMPT', 'Isenta', 'Exempt'],
-  ])('labels %s in both locales', (badge, pt, en) => {
-    const { unmount } = renderWithIntl(<BillingStatusBadge badge={badge} />);
-    expect(screen.getByTestId('billing-status-badge')).toHaveTextContent(pt);
-    unmount();
-
-    renderWithIntl(<BillingStatusBadge badge={badge} />, { locale: 'en' });
-    expect(screen.getByTestId('billing-status-badge')).toHaveTextContent(en);
-  });
-});
+import { ChargeStatusBadge } from './BillingStatusBadge';
 
 describe('ChargeStatusBadge', () => {
   it.each<[BillingChargeStatus, string]>([
