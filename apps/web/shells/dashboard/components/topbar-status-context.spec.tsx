@@ -12,6 +12,13 @@ function Probe(): React.JSX.Element {
       <p>{status?.bookingStatus ?? 'none'}</p>
       <p>{status?.serviceStatus ?? 'none'}</p>
       <p>{status?.staffRoleStatus ?? 'none'}</p>
+      <p data-testid="billing-status">{status?.billingStatus ?? 'billing-none'}</p>
+      <button type="button" onClick={() => status?.setBillingStatus('SUSPENDED')}>
+        billing-set
+      </button>
+      <button type="button" onClick={() => status?.setBillingStatus(null)}>
+        billing-clear
+      </button>
       <p>{status?.backLabelOverride ?? 'back-none'}</p>
       <p>{status?.pageTitleOverride ?? 'title-none'}</p>
       <p>{status?.onBackOverride ? 'onback-set' : 'onback-none'}</p>
@@ -105,6 +112,37 @@ describe('DashboardTopbarStatusProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'staff-role' }));
 
     expect(screen.getByText('MANAGER')).toBeInTheDocument();
+  });
+
+  it('has no billing status by default and seeds it from initialBillingStatus', () => {
+    const { unmount } = render(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+      </DashboardTopbarStatusProvider>,
+    );
+    expect(screen.getByTestId('billing-status')).toHaveTextContent('billing-none');
+    unmount();
+
+    render(
+      <DashboardTopbarStatusProvider initialBillingStatus="PAST_DUE">
+        <Probe />
+      </DashboardTopbarStatusProvider>,
+    );
+    expect(screen.getByTestId('billing-status')).toHaveTextContent('PAST_DUE');
+  });
+
+  it('lets consumers set and clear the billing status', async () => {
+    render(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+      </DashboardTopbarStatusProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'billing-set' }));
+    expect(screen.getByTestId('billing-status')).toHaveTextContent('SUSPENDED');
+
+    await userEvent.click(screen.getByRole('button', { name: 'billing-clear' }));
+    expect(screen.getByTestId('billing-status')).toHaveTextContent('billing-none');
   });
 
   it('lets consumers update the back label and page title overrides', async () => {

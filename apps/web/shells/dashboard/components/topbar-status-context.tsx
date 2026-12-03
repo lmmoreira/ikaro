@@ -5,6 +5,12 @@ import type { BookingStatus, StaffRole } from '@ikaro/types';
 
 export type DashboardServiceStatus = 'ACTIVE' | 'INACTIVE';
 
+// The subscription status the billing page shows in the topbar. Declared here, not imported from
+// `features/billing`, so the shell depends on no feature; the billing hook's listener is typed with
+// it, so a status the billing view-model adds and this union lacks fails to compile.
+export type DashboardBillingStatus =
+  'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELING' | 'EXEMPT';
+
 interface DashboardTopbarStatusContextValue {
   readonly bookingStatus: BookingStatus | null;
   readonly setBookingStatus: (status: BookingStatus | null) => void;
@@ -12,6 +18,8 @@ interface DashboardTopbarStatusContextValue {
   readonly setServiceStatus: (status: DashboardServiceStatus | null) => void;
   readonly staffRoleStatus: StaffRole | null;
   readonly setStaffRoleStatus: (status: StaffRole | null) => void;
+  readonly billingStatus: DashboardBillingStatus | null;
+  readonly setBillingStatus: (status: DashboardBillingStatus | null) => void;
   readonly backHrefOverride: string | null;
   readonly setBackHrefOverride: (href: string | null) => void;
   readonly backLabelOverride: string | null;
@@ -29,6 +37,7 @@ export interface DashboardTopbarStatusProviderProps {
   readonly initialBookingStatus?: BookingStatus | null;
   readonly initialServiceStatus?: DashboardServiceStatus | null;
   readonly initialStaffRoleStatus?: StaffRole | null;
+  readonly initialBillingStatus?: DashboardBillingStatus | null;
   readonly children: React.ReactNode;
 }
 
@@ -38,6 +47,7 @@ export function DashboardTopbarStatusProvider({
   initialBookingStatus = null,
   initialServiceStatus = null,
   initialStaffRoleStatus = null,
+  initialBillingStatus = null,
   children,
 }: DashboardTopbarStatusProviderProps): React.JSX.Element {
   const [bookingStatus, setBookingStatus] = useState<BookingStatus | null>(initialBookingStatus);
@@ -45,6 +55,9 @@ export function DashboardTopbarStatusProvider({
     initialServiceStatus,
   );
   const [staffRoleStatus, setStaffRoleStatus] = useState<StaffRole | null>(initialStaffRoleStatus);
+  const [billingStatus, setBillingStatus] = useState<DashboardBillingStatus | null>(
+    initialBillingStatus,
+  );
   const [backHrefOverride, setBackHrefOverride] = useState<string | null>(null);
   const [backLabelOverride, setBackLabelOverride] = useState<string | null>(null);
   const [pageTitleOverride, setPageTitleOverride] = useState<string | null>(null);
@@ -57,6 +70,8 @@ export function DashboardTopbarStatusProvider({
       setServiceStatus,
       staffRoleStatus,
       setStaffRoleStatus,
+      billingStatus,
+      setBillingStatus,
       backHrefOverride,
       setBackHrefOverride,
       backLabelOverride,
@@ -69,11 +84,13 @@ export function DashboardTopbarStatusProvider({
     [
       backHrefOverride,
       backLabelOverride,
+      billingStatus,
       bookingStatus,
       onBackOverride,
       pageTitleOverride,
       serviceStatus,
       staffRoleStatus,
+      setBillingStatus,
       setBookingStatus,
       setBackHrefOverride,
       setBackLabelOverride,

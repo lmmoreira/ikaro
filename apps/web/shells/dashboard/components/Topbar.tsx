@@ -9,6 +9,7 @@ import { Badge } from '@/shared/components/ui/badge';
 import { cn } from '@/shared/utils/cn';
 import { formatTodayLabel } from '@/shells/dashboard/utils/format-today';
 import { getInitials } from '@/shared/utils/initials';
+import { isBillingPageRoute } from '@/shells/dashboard/model/billing-route';
 import { matchServiceRoute } from '@/shells/dashboard/model/service-route';
 import { matchTeamRoute } from '@/shells/dashboard/model/team-route';
 import { resolveTopbarRouteState } from '@/shells/dashboard/model/topbar-route';
@@ -16,6 +17,7 @@ import {
   BOOKING_STATUS_CLASSES,
   buildBookingStatusLabels,
 } from '@/features/booking/model/booking-status';
+import { TopbarBillingBadge } from './TopbarBillingBadge';
 import { useDashboardTopbarStatus } from './topbar-status-context';
 
 interface TopbarProps {
@@ -137,6 +139,9 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
               ? servicesT('statusActive')
               : servicesT('statusInactive')}
           </Badge>
+        )}
+        {topbarStatus?.billingStatus && isBillingPageRoute(pathname) && (
+          <TopbarBillingBadge status={topbarStatus.billingStatus} />
         )}
         {topbarStatus?.staffRoleStatus &&
           (isTeamInviteRoute || teamRouteMatch?.action === 'edit') && (

@@ -122,6 +122,25 @@ describe('BillingActionPane', () => {
     expect(screen.queryByTestId('action-pane-mobile')).not.toBeInTheDocument();
   });
 
+  // Named negative guarantee: the subscription status is the topbar's; the pane holds only buttons,
+  // a hint and the feedback, whatever a registration carries.
+  it('never draws a status badge or a status label', () => {
+    render(
+      <BillingActionPane
+        action={withPane({
+          buttons: [{ key: 'primary', label: 'Pagar agora', variant: 'default', onClick: vi.fn() }],
+          hint: 'Esta aba é só leitura.',
+        })}
+      />,
+    );
+
+    const desktop = within(screen.getByTestId('action-pane-desktop'));
+    expect(desktop.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
+    for (const label of ['Em teste', 'Ativa', 'Em atraso', 'Suspensa', 'Cancelando', 'Isenta']) {
+      expect(desktop.queryByText(label)).not.toBeInTheDocument();
+    }
+  });
+
   it('shows the save feedback in the pane', () => {
     render(
       <BillingActionPane

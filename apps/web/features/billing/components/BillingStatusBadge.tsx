@@ -1,18 +1,8 @@
 import { useTranslations } from 'next-intl';
 import type { BillingChargeStatus } from '@ikaro/types';
 import { Badge } from '@/shared/components/ui/badge';
-import type { BillingBadgeKey } from '../model/billing-view-model';
 
 type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
-
-const SUBSCRIPTION_VARIANT: Readonly<Record<BillingBadgeKey, BadgeVariant>> = {
-  TRIAL: 'info',
-  ACTIVE: 'success',
-  PAST_DUE: 'warning',
-  SUSPENDED: 'destructive',
-  CANCELING: 'neutral',
-  EXEMPT: 'neutral',
-};
 
 const CHARGE_VARIANT: Readonly<Record<BillingChargeStatus, BadgeVariant>> = {
   PENDING: 'info',
@@ -24,18 +14,8 @@ const CHARGE_VARIANT: Readonly<Record<BillingChargeStatus, BadgeVariant>> = {
   CHARGEBACK: 'destructive',
 };
 
-export function BillingStatusBadge({
-  badge,
-}: Readonly<{ badge: BillingBadgeKey }>): React.JSX.Element {
-  const t = useTranslations('dashboard.billing.status');
-  return (
-    <Badge variant={SUBSCRIPTION_VARIANT[badge]} data-testid="billing-status-badge">
-      {t(badge)}
-    </Badge>
-  );
-}
-
-// The status of one charge in the history and in the open-charge card.
+// The status of one charge in the history and in the open-charge card. The subscription's own status
+// is the topbar badge (`TopbarBillingBadge`), not drawn here.
 export function ChargeStatusBadge({
   status,
 }: Readonly<{ status: BillingChargeStatus }>): React.JSX.Element {

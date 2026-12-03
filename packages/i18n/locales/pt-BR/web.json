@@ -3137,7 +3137,6 @@
         }
       },
       "page": {
-        "heading": "Assinatura",
         "loading": "Carregando assinatura",
         "loadErrorTitle": "Não foi possível carregar sua assinatura",
         "loadErrorBody": "Tivemos um problema ao buscar os dados. Verifique sua conexão e tente novamente. Se continuar, fale com a gente.",
