@@ -112,6 +112,30 @@ describe('BillingPage', () => {
     expect(topbarStatus()).toHaveTextContent(badge);
   });
 
+  // The probe lives beside the page, not inside it, so it outlives the unmount it is checking.
+  it('clears the registered status when the ready page unmounts', async () => {
+    function Toggle(): React.JSX.Element {
+      const [shown, setShown] = React.useState(true);
+      return (
+        <>
+          {shown && <BillingPage talkToUsHref={null} />}
+          <button type="button" onClick={() => setShown(false)}>
+            hide page
+          </button>
+        </>
+      );
+    }
+    getBillingSummary.mockResolvedValue(makeBillingSummary({ status: 'PAST_DUE' }));
+    renderWithIntl(<Toggle />, { locale: 'pt-BR', contextWrapper: Providers });
+    await screen.findByRole('tab', { name: 'Resumo' });
+    expect(topbarStatus()).toHaveTextContent('PAST_DUE');
+
+    await userEvent.click(screen.getByRole('button', { name: 'hide page' }));
+
+    expect(screen.queryByRole('tab', { name: 'Resumo' })).not.toBeInTheDocument();
+    expect(topbarStatus()).toHaveTextContent('none');
+  });
+
   it('shows the load error with a retry that reads again and then shows the page', async () => {
     getBillingSummary.mockRejectedValueOnce(new Error('boom'));
     renderPage('/ikaro/booking');
