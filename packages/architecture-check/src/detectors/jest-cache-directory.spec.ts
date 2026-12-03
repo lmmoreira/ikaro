@@ -192,6 +192,39 @@ export default {
     ]);
   });
 
+  it('fails closed on a spread in the config object that could override cacheDirectory or projects', () => {
+    const result = scan({
+      'packages/types/jest.config.ts': `${IMPORT}export default {
+  cacheDirectory: jestCacheDirectory('types'),
+  ...overrides,
+};
+`,
+    });
+
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('The config spreads another object'),
+      }),
+    ]);
+  });
+
+  it('fails closed on a spread in an inline project object', () => {
+    const result = scan({
+      'apps/backend/jest.config.ts': `${IMPORT}const cacheDirectory = jestCacheDirectory('backend');
+export default {
+  cacheDirectory,
+  projects: [{ displayName: 'unit', cacheDirectory, ...shared }],
+};
+`,
+    });
+
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('The "unit" project spreads another object'),
+      }),
+    ]);
+  });
+
   it('reads a `projects` array held in a same-file const', () => {
     const result = scan({
       'packages/types/jest.config.ts': `${IMPORT}const cacheDirectory = jestCacheDirectory('types');

@@ -137,6 +137,12 @@ function checkCacheDirectory(
   label: string,
   report: (node: Node | undefined, message: string) => Finding,
 ): Finding | undefined {
+  // A spread can carry (or replace) `cacheDirectory` and `projects` after the named property, so the
+  // properties this check reads would not be the effective ones: fail closed instead.
+  const spread = object.getProperties().find((candidate) => Node.isSpreadAssignment(candidate));
+  if (spread) {
+    return report(spread, `${label} spreads another object, which can override cacheDirectory`);
+  }
   const property = object.getProperty('cacheDirectory');
   if (!property) return report(object, `${label} sets no cacheDirectory`);
   if (isHelperCall(resolveExpression(propertyValue(property)))) return undefined;
