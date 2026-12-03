@@ -32,7 +32,7 @@
   <div class="note">
     <strong>Illustrative only.</strong> Preços, datas, nomes de plano e a URL da Ikaro são inventados. Tokens, o shell do
     dashboard e as páginas do hotsite são os reais de <code>journeys/shared/</code>. Tags:
-    <span class="tag tag-green">green</span> = reutiliza um componente existente, <span class="tag tag-red">red</span> = componente novo (GAP).
+    <span class="tag tag-green">green</span> = reutiliza um componente existente, <span class="tag tag-red">red</span> = componente novo (GAP). Uma tag verde “Built” marca a tela que já foi construída.
     Os recursos bloqueados (03, 03b) e o descarte de teste (10) estão nesta pasta. O editor do hotsite com o módulo de teste está em
     <code>manager/prototypes/hotsite/</code> (01g, 01h), o cadastro público em <code>guest/prototypes/ikaro-trial/</code> e as telas de suspensão em
     <code>staff/prototypes/login/</code>, <code>customer/prototypes/minha-conta/</code> e <code>guest/prototypes/unpublished-hotsite/</code>.
@@ -41,18 +41,18 @@
   <h1 style="font-size:1.25rem;margin-top:1.5rem;">Fluxo principal</h1>
 <h2>Resumo — a página Assinatura por estado</h2>
 <ul>
-  <li><a href="01s-billing-active-no-open-charge.html">Assinatura › Resumo — ACTIVE sem cobrança em aberto (o caso mais comum: a próxima fatura ainda não foi gerada)</a> <span class="tag tag-actor">UC-117</span> <span class="tag tag-red">GAP: BillingPage</span></li>
-  <li><a href="01-billing-active.html">Assinatura › Resumo — ACTIVE (itens, total, cobrança aberta; aba Cobranças com reembolso/chargeback)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-red">GAP: BillingPage</span></li>
-  <li><a href="01r-billing-trial-confirmed.html">Resumo — Em teste, plano confirmado (13 dias): primeira cobrança ainda não gerada, nada a pagar</a> <span class="tag tag-actor">UC-117, UC-130</span> <span class="tag tag-red">GAP: BillingPage (trial)</span></li>
-  <li><a href="01b-billing-trial.html">Resumo — Em teste (9 dias; primeira cobrança só depois de “Confirmar plano”)</a> <span class="tag tag-actor">UC-117, UC-130</span> <span class="tag tag-red">GAP: BillingPage (trial)</span></li>
+  <li><a href="01s-billing-active-no-open-charge.html">Assinatura › Resumo — ACTIVE sem cobrança em aberto (o caso mais comum: a próxima fatura ainda não foi gerada)</a> <span class="tag tag-actor">UC-117</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01-billing-active.html">Assinatura › Resumo — ACTIVE (itens, total, cobrança aberta; aba Cobranças com reembolso/chargeback)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01r-billing-trial-confirmed.html">Resumo — Em teste, plano confirmado (13 dias): primeira cobrança ainda não gerada, nada a pagar</a> <span class="tag tag-actor">UC-117, UC-130</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01b-billing-trial.html">Resumo — Em teste (9 dias; primeira cobrança só depois de “Confirmar plano”)</a> <span class="tag tag-actor">UC-117, UC-130</span> <span class="tag tag-green">Built (M26-S27)</span></li>
   <li><a href="09-plan-confirm-required.html">Plano — teste (8 dias): “Confirme seu plano”, confirmação automática 3 dias antes do fim</a> <span class="tag tag-actor">UC-136, UC-130</span> <span class="tag tag-red">GAP</span></li>
-  <li><a href="01c-billing-past-due.html">Resumo — PAST_DUE (14 dias de carência)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-red">GAP: BillingStatusBanner</span></li>
-  <li><a href="01d-billing-suspended.html">Resumo — SUSPENDED por falta de pagamento (única página acessível)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-red">GAP: redirect de suspensão</span></li>
-  <li><a href="01e-billing-suspended-canceled.html">Resumo — SUSPENDED por cancelamento (Reativar assinatura)</a> <span class="tag tag-actor">UC-134</span> <span class="tag tag-red">GAP</span></li>
-  <li><a href="01m-billing-suspended-payment-reversed.html">Resumo — SUSPENDED por pagamento estornado/contestado (cobrança de reativação, data de exclusão)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-red">GAP</span></li>
-  <li><a href="01n-billing-suspended-operator.html">Resumo — SUSPENDED pela Ikaro (motivo neutro, sem botão de pagamento, só “Falar com a gente”)</a> <span class="tag tag-actor">UC-117</span> <span class="tag tag-red">GAP</span></li>
-  <li><a href="01l-billing-exempt.html">Assinatura — conta isenta de cobrança (exempt)</a> <span class="tag tag-actor">UC-117 A7</span> <span class="tag tag-red">GAP: exempt state</span></li>
-  <li><a href="01k-billing-price-change-notice.html">Resumo — aviso de reajuste (novo valor a partir de 10/12)</a> <span class="tag tag-actor">UC-117</span> <span class="tag tag-red">GAP: PriceChangeNotice</span></li>
+  <li><a href="01c-billing-past-due.html">Resumo — PAST_DUE (14 dias de carência)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-green">Built (M26-S27); banner global: S32</span></li>
+  <li><a href="01d-billing-suspended.html">Resumo — SUSPENDED por falta de pagamento (única página acessível)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01e-billing-suspended-canceled.html">Resumo — SUSPENDED por cancelamento (Reativar assinatura)</a> <span class="tag tag-actor">UC-134</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01m-billing-suspended-payment-reversed.html">Resumo — SUSPENDED por pagamento estornado/contestado (cobrança de reativação, data de exclusão)</a> <span class="tag tag-actor">UC-117, UC-119</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01n-billing-suspended-operator.html">Resumo — SUSPENDED pela Ikaro (motivo neutro, sem botão de pagamento, só “Falar com a gente”)</a> <span class="tag tag-actor">UC-117</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01l-billing-exempt.html">Assinatura — conta isenta de cobrança (exempt)</a> <span class="tag tag-actor">UC-117 A7</span> <span class="tag tag-green">Built (M26-S27)</span></li>
+  <li><a href="01k-billing-price-change-notice.html">Resumo — aviso de reajuste (novo valor a partir de 10/12)</a> <span class="tag tag-actor">UC-117</span> <span class="tag tag-green">Built (M26-S27)</span></li>
 </ul>
 <h2>Dados de cobrança</h2>
 <ul>
@@ -77,8 +77,8 @@
 </ul>
 <h2>Recursos bloqueados (UC-125)</h2>
 <ul>
-  <li><a href="03-locked-feature.html">Configurações com o Chatbot não contratado (cadeados no menu; “Contratar este recurso” leva ao Plano)</a> <span class="tag tag-actor">UC-125</span> <span class="tag tag-red">GAP: FeatureGate (locked state)</span></li>
-  <li><a href="03b-locked-feature-direct-url.html">Rota de recurso bloqueado aberta por URL</a> <span class="tag tag-actor">UC-125</span> <span class="tag tag-red">GAP: LockedFeaturePage</span></li>
+  <li><a href="03-locked-feature.html">Configurações com o Chatbot não contratado (cadeados no menu; “Contratar este recurso” leva ao Plano)</a> <span class="tag tag-actor">UC-125</span> <span class="tag tag-green">Built (M25-S29)</span></li>
+  <li><a href="03b-locked-feature-direct-url.html">Rota de recurso bloqueado aberta por URL</a> <span class="tag tag-actor">UC-125</span> <span class="tag tag-green">Built (M25-S29)</span></li>
 </ul>
 <h2>Dashboard (banners)</h2>
 <ul>
@@ -90,12 +90,12 @@
   <p>Variantes de carregando, erro, vazio, validação, envio e sucesso, e as telas do ciclo anual (slice H).</p>
 <h2>Resumo e pagamento (estados alternativos)</h2>
 <ul>
-  <li><a href="01f-billing-loading.html">Carregando</a> <span class="tag tag-actor">UC-117 A1</span> <span class="tag tag-red">GAP: skeleton</span></li>
+  <li><a href="01f-billing-loading.html">Carregando</a> <span class="tag tag-actor">UC-117 A1</span> <span class="tag tag-green">Built (M26-S27)</span></li>
   <li><a href="01g-billing-load-error.html">Erro ao carregar (tentar novamente)</a> <span class="tag tag-actor">UC-117 A1</span> <span class="tag tag-green">EXISTS: FeedbackMessage</span></li>
-  <li><a href="01h-billing-no-charges.html">Em teste com a primeira cobrança emitida (histórico de pagas vazio)</a> <span class="tag tag-actor">UC-117 A2, UC-130</span> <span class="tag tag-red">GAP</span></li>
-  <li><a href="01i-billing-payment-pending.html">Aguardando a confirmação do pagamento</a> <span class="tag tag-actor">UC-117 A3, UC-119</span> <span class="tag tag-red">GAP</span></li>
-  <li><a href="01o-billing-payment-failed.html">Retorno da página de pagamento com falha: “não conseguimos confirmar o pagamento” + tentar de novo</a> <span class="tag tag-actor">UC-119 A3</span> <span class="tag tag-red">GAP</span></li>
-  <li><a href="01j-billing-payment-link-expired.html">Link de pagamento expirado — gerar novo</a> <span class="tag tag-actor">UC-119 A1</span> <span class="tag tag-red">GAP</span></li>
+  <li><a href="01h-billing-no-charges.html">Em teste com a primeira cobrança emitida (histórico de pagas vazio)</a> <span class="tag tag-actor">UC-117 A2, UC-130</span> <span class="tag tag-green">Built (M26-S27); botões e polling: S28</span></li>
+  <li><a href="01i-billing-payment-pending.html">Aguardando a confirmação do pagamento</a> <span class="tag tag-actor">UC-117 A3, UC-119</span> <span class="tag tag-green">Built (M26-S27); botões e polling: S28</span></li>
+  <li><a href="01o-billing-payment-failed.html">Ainda processando (fim da janela de polling): “Ainda estamos confirmando o pagamento” + atualizar + tentar pagar novamente (não é um estado de falha)</a> <span class="tag tag-actor">UC-119 A3</span> <span class="tag tag-green">Built (M26-S27); botões e polling: S28</span></li>
+  <li><a href="01j-billing-payment-link-expired.html">Link de pagamento expirado — gerar novo</a> <span class="tag tag-actor">UC-119 A1</span> <span class="tag tag-green">Built (M26-S27); botões e polling: S28</span></li>
 </ul>
 <h2>Dados de cobrança (estados alternativos)</h2>
 <ul>
