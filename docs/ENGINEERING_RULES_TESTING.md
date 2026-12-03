@@ -187,6 +187,32 @@ The ceiling lives in `test`, `test:integration:main` and `test:integration:gcs`,
 
 **How to check one.** `npx jest --showConfig` inside the package prints a `cacheDirectory` per project (the backend prints three, `unit`, `integration` and `integration-gcs`); each is under `ikaro/jest/<package>`.
 
+## Node's compile cache
+
+**The repo's scripts do not set, move or disable Node's compile cache; `/mark-done` clears it (step 8b).** With `NODE_COMPILE_CACHE` unset, every Node tool that calls `module.enableCompileCache()` writes to `<os.tmpdir()>/node-compile-cache`, which on the development host is the RAM-backed `/tmp`. The cache is small and regenerable, so the answer is a periodic cleanup, not a relocation. This is mitigation, not elimination: it bounds what accumulates between two `/mark-done` runs.
+
+**Who writes it** (one run each, fresh `TMPDIR`, no cache variable, 2026-12-03, Node v24.21.0): eslint 9.7 MB, prettier 4.0 MB, `tsc` 3.9 MB, jest 2.6 MB, vitest 2.6 MB, and `pnpm --version` alone 2.0 MB. One checkout's `pnpm lint` plus `pnpm type-check` wrote 18 MB (2,189 files).
+
+**Why it grows per checkout.** An entry is keyed by the file's path as well as its content: the same file at another path adds an entry. Every worktree therefore adds its own entries (`typescript.js` alone is about 2.5 MB each) and the entries of a removed worktree are never read again. 582 MB had accumulated on 2026-12-03.
+
+**Why the scripts are not changed.** Setting or disabling the cache on the 29 `tsc` scripts would cover about a fifth of the writes (the rest come from eslint, prettier, jest, vitest and `pnpm`), and `pnpm` writes before any script runs, so no `package.json` edit can make the folder stay empty. Prefixing every script that starts a Node tool is about 100 repeated edits for about 20 MB per checkout on a tmpfs that is mostly free. Speed is not a reason either way: the whole `pnpm type-check` took 50.3 s and 53.2 s with the cache disabled and 48.9 s and 51.0 s with it warm (the host was not quiet).
+
+**Clearing it** (`/mark-done` step 8b runs exactly this after every story; run it by hand when `df -h /tmp` passes 60%):
+
+```bash
+U="$(id -u)"; : "${U:?}"
+for d in /tmp/node-compile-cache "${HOME:?}/.cache/node-compile-cache"; do
+  case "$(realpath -e "$d" 2>/dev/null)" in
+    /tmp/*|"${HOME:?}"/.cache/*) rm -rf "${d:?}"/v*-"${U:?}" ;;
+    *) echo "skip $d (missing, or points outside /tmp and ~/.cache)" ;;
+  esac
+done
+```
+
+It removes only folders named like `v24.21.0-x64-964aae3f-1000` (`v*-<your uid>`), so another user's folders stay. A root that is a symlink into `~/.cache` is followed (its contents are cleared and the link stays), a root that points anywhere else is skipped, a matching child symlink is removed without touching its target, and an empty `U` or `HOME` aborts the shell before `rm` runs. It cannot reach the Jest cache (`~/.cache/ikaro/jest`), which another session may be using. `realpath -e` is GNU coreutils: the host is Linux. A contributor who exports `TMPDIR` elsewhere moves Node's default folder there, and the command does not look at it.
+
+**What was observed about tools running while it is cleared.** Four parallel `tsc` runs, and eslint, jest, prettier and `pnpm` each, ran to exit 0 while the folder was deleted repeatedly (Node v24.21.0, `typescript` 5.9.3 and 6.0.3); a failed cache write only means the next run starts cold. Other Node or tool versions were not tested.
+
 ## An integration test seeding fixtures under fixed/hardcoded tenant UUIDs needs symmetric, complete setup/teardown — every spec file of a Jest invocation shares one Postgres container
 
 **Every integration spec file of a Jest invocation shares one Postgres container** (`globalSetup` starts it once per invocation and `--maxWorkers=1` runs the files one after another; `test:integration` is two invocations, the `integration` and `integration-gcs` projects, each with its own containers), so rows a spec leaves behind are still there for every spec file that runs after it, and fixture tenants with fixed UUIDs collide across files. A test seeding fixtures under fixed tenant UUIDs whose `afterAll` doesn't delete every child table, in FK-safe order, for every fixture tenant, can crash mid-cleanup and leave orphaned rows that a *later* spec file's `beforeAll` builds on top of.
