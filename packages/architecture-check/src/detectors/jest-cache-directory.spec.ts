@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path';
 import { expectScannedTargets, expectZeroTargets } from '../testing/fixtures';
 import {
   checkJestCacheDirectory,
+  showConfigArgs,
   type JestCacheDirectoryException,
   type ResolvedJestProject,
   type ShowConfigRunner,
@@ -169,6 +170,19 @@ describe('checkJestCacheDirectory', () => {
 
   it('reports zero scanned targets when no Jest config exists, so the CLI fails the run', () => {
     expectZeroTargets(checkJestCacheDirectory('/repo', ['packages/types/src/a.ts'], []));
+  });
+
+  it('names the config file explicitly, so two configs in one folder are told apart', () => {
+    expect(showConfigArgs('apps/web/jest.config.ts')).toEqual([
+      'exec',
+      'jest',
+      '--showConfig',
+      '--config',
+      'jest.config.ts',
+    ]);
+    expect(showConfigArgs('apps/web/jest.integration.config.cjs')).not.toEqual(
+      showConfigArgs('apps/web/jest.config.ts'),
+    );
   });
 
   // The default runner, against real Jest and a real config of this repository: whatever way a

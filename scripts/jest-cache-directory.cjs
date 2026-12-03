@@ -11,8 +11,8 @@
 // The base is `XDG_CACHE_HOME` when it is an absolute path, otherwise `~/.cache`. It never reads
 // `os.tmpdir()` or `TMPDIR`, so exporting `TMPDIR` cannot send a cache back to tmpfs. (A contributor
 // who points an absolute `XDG_CACHE_HOME` at tmpfs chose that; the helper cannot tell what backs a
-// path.) The `jest-cache-directory` detector in `packages/architecture-check` fails CI when a Jest
-// config does not call this function, and `docs/ENGINEERING_RULES_TESTING.md` § Where the Jest
+// path.) The `jest-cache-directory` detector in `packages/architecture-check` fails CI when any
+// project of a Jest config resolves a `cacheDirectory` outside this base, and `docs/ENGINEERING_RULES_TESTING.md` § Where the Jest
 // cache lives says how to clear it.
 
 const os = require('node:os');

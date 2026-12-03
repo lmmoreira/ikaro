@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import type { Finding, ScanResult } from '../model';
 
 const RULE = 'jest-cache-directory';
@@ -132,9 +132,14 @@ function loadHelper(): { jestCacheRoot: () => string } {
   return createRequire(__filename)(resolve(__dirname, '../../../../', HELPER_MODULE));
 }
 
+// Names the config explicitly: with two `jest.config.*` files in one folder Jest's own lookup fails.
+export function showConfigArgs(file: string): string[] {
+  return ['exec', 'jest', '--showConfig', '--config', basename(file)];
+}
+
 // `jest --showConfig` prints the resolved config of every project as JSON.
 function showConfigWithJest(rootDir: string, file: string): ResolvedJestProject[] {
-  const output = execFileSync('pnpm', ['exec', 'jest', '--showConfig'], {
+  const output = execFileSync('pnpm', showConfigArgs(file), {
     cwd: join(rootDir, dirname(file)),
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
