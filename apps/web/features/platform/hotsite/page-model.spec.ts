@@ -165,6 +165,39 @@ describe('buildHotsiteModuleRenderPlan', () => {
     expect(plan[0].parsed.type).toBe('ABOUT');
   });
 
+  // It renders nothing until M26-S34, so it must neither take an alternation slot nor add a divider.
+  it('keeps an enabled TRIAL_SIGNUP_CTA out of the plan, so it shifts neither the alternation nor the dividers', () => {
+    const about = { title: 'Sobre nós', body: 'Conteúdo válido', imagePosition: 'left' as const };
+    const contact = {
+      showAddress: true,
+      showPhone: true,
+      showWhatsapp: false,
+      showEmail: false,
+      showMap: false,
+    };
+    const cta = { title: 'Teste grátis', ctaLabel: 'Começar' };
+
+    const withCta = buildHotsiteModuleRenderPlan(
+      [
+        makeLayoutItem({ type: 'ABOUT', data: about }),
+        makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: cta }),
+        makeLayoutItem({ type: 'CONTACT', data: contact }),
+      ],
+      true,
+    );
+    const without = buildHotsiteModuleRenderPlan(
+      [
+        makeLayoutItem({ type: 'ABOUT', data: about }),
+        makeLayoutItem({ type: 'CONTACT', data: contact }),
+      ],
+      true,
+    );
+
+    expect(withCta.map((item) => item.parsed.type)).toEqual(['ABOUT', 'CONTACT']);
+    expect(withCta.map((item) => item.bgVariant)).toEqual(without.map((item) => item.bgVariant));
+    expect(withCta[1].bgVariant).toBe('alt');
+  });
+
   it('returns an empty plan when every enabled module is malformed', () => {
     const layout = [
       makeLayoutItem({ type: 'HERO', data: { title: 'no cta' } }),

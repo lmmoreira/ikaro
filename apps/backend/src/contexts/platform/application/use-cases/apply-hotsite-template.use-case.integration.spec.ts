@@ -13,6 +13,7 @@ import {
   HotsiteModuleData,
 } from '../../domain/hotsite-config.aggregate';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
+import { PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { PackageTemplateCatalogueAdapter } from '../../infrastructure/adapters/package-template-catalogue.adapter';
 import { HotsiteConfigEntity } from '../../infrastructure/entities/hotsite-config.entity';
@@ -62,38 +63,56 @@ describe('ApplyHotsiteTemplateUseCase (integration — real Postgres)', () => {
     await dataSource.destroy();
   });
 
-  beforeEach(() => {
-    storage = new InMemoryStorageService();
+  // The same wiring with a chosen platform-owner slug (null: nobody is the owner).
+  function buildUseCases(ownerSlug: string | null): {
+    apply: ApplyHotsiteTemplateUseCase;
+    update: UpdateHotsiteContentUseCase;
+  } {
     const imagePathsService = new HotsiteImagePathsService();
     const catalogue = new PackageTemplateCatalogueAdapter();
-    apply = new ApplyHotsiteTemplateUseCase(
-      tenantRepo,
-      catalogue,
-      storage,
-      new HotsiteTemplateMaterializer(),
-      new HotsiteImageUrlResolver(),
-    );
-    update = new UpdateHotsiteContentUseCase(
-      hotsiteConfigRepo,
-      new TypeOrmLeadFormConfigRepository(dataSource.getRepository(LeadFormConfigEntity)),
-      tenantRepo,
-      new TypeOrmTransactionManager(dataSource),
-      imagePathsService,
-      new HotsiteImagePromotionService(storage, imagePathsService, catalogue),
-      new HotsiteImageUrlResolver(),
-      storage,
-    );
+    const ownerPolicy = new PlatformOwnerPolicy(ownerSlug);
+    return {
+      apply: new ApplyHotsiteTemplateUseCase(
+        tenantRepo,
+        catalogue,
+        storage,
+        new HotsiteTemplateMaterializer(),
+        new HotsiteImageUrlResolver(),
+        ownerPolicy,
+      ),
+      update: new UpdateHotsiteContentUseCase(
+        hotsiteConfigRepo,
+        new TypeOrmLeadFormConfigRepository(dataSource.getRepository(LeadFormConfigEntity)),
+        tenantRepo,
+        new TypeOrmTransactionManager(dataSource),
+        imagePathsService,
+        new HotsiteImagePromotionService(storage, imagePathsService, catalogue),
+        new HotsiteImageUrlResolver(),
+        storage,
+        ownerPolicy,
+      ),
+    };
+  }
+
+  beforeEach(() => {
+    storage = new InMemoryStorageService();
+    ({ apply, update } = buildUseCases(null));
   });
 
-  async function seedTenant(layout: HotsiteModule[], publish: boolean): Promise<string> {
+  async function seedTenant(
+    layout: HotsiteModule[],
+    publish: boolean,
+    options: { slug?: string; isPlatformOwner?: boolean } = {},
+  ): Promise<string> {
     slugCounter += 1;
     const tenant = new TenantBuilder()
-      .withSlug(`apply-template-${slugCounter}-${Date.now()}`)
+      .withSlug(options.slug ?? `apply-template-${slugCounter}-${Date.now()}`)
       .build();
     await tenantRepo.save(tenant);
     const config = HotsiteConfig.create(tenant.id);
     config.updateContent(DEFAULT_HOTSITE_BRANDING, layout, DEFAULT_HOTSITE_SEO, {
       maxBookingAdvanceDays: 365,
+      isPlatformOwner: options.isPlatformOwner ?? false,
     });
     if (publish) config.publish();
     await hotsiteConfigRepo.save(config);
@@ -205,7 +224,7 @@ describe('ApplyHotsiteTemplateUseCase (integration — real Postgres)', () => {
         mod('GALLERY', true, { images: [{ url: galleryImage, source: 'upload' }] }),
       ],
       DEFAULT_HOTSITE_SEO,
-      { maxBookingAdvanceDays: 365 },
+      { maxBookingAdvanceDays: 365, isPlatformOwner: false },
     );
     await hotsiteConfigRepo.save(config);
     const draft = await hotsiteConfigRepo.findByTenantId(tenant.id);
@@ -228,5 +247,79 @@ describe('ApplyHotsiteTemplateUseCase (integration — real Postgres)', () => {
 
     expect([...storage.deletedPaths].sort()).toEqual([hero, about].sort());
     expect(storage.deletedPaths.some((path) => path.startsWith('shared/'))).toBe(false);
+  });
+
+  describe("the platform owner's TRIAL_SIGNUP_CTA (UC-131)", () => {
+    // Left to infer its literal types: it is both a stored HotsiteModule and a request body module.
+    const ctaModule = (enabled: boolean) => ({
+      type: 'TRIAL_SIGNUP_CTA' as const,
+      enabled,
+      data: { title: 'Teste grátis', ctaLabel: 'Começar' },
+      presentation: { surface: 'primary' as const },
+    });
+
+    it.each([true, false])(
+      'an apply keeps it (enabled %s), the applied draft saves, and the stored layout still holds it',
+      async (enabled) => {
+        const ownerSlug = `apply-owner-${Date.now()}-${enabled}`;
+        const owner = buildUseCases(ownerSlug);
+        const tenantId = await seedTenant([ctaModule(enabled)], false, {
+          slug: ownerSlug,
+          isPlatformOwner: true,
+        });
+        // The draft the manager's editor sends back is the stored layout.
+        const applied = await owner.apply.execute({
+          tenantId,
+          templateId: 'casa47',
+          content: { branding: {}, layout: [ctaModule(enabled)], seo: {} },
+        });
+        expect(applied.content.layout.at(-1)).toMatchObject({
+          type: 'TRIAL_SIGNUP_CTA',
+          enabled,
+          presentation: { surface: 'primary' },
+        });
+        // An apply only returns a draft: nothing is written until the manager saves it.
+        expect(
+          (await hotsiteConfigRepo.findByTenantId(tenantId))?.layout.map((m) => m.type),
+        ).toEqual(['TRIAL_SIGNUP_CTA']);
+
+        await owner.update.execute({
+          tenantId,
+          branding: applied.content.branding,
+          layout: toPaths(applied.content.layout) as UpdateHotsiteContentDto['layout'],
+          seo: applied.content.seo,
+        });
+        const saved = await hotsiteConfigRepo.findByTenantId(tenantId);
+        expect(saved?.layout.at(-1)).toMatchObject({ type: 'TRIAL_SIGNUP_CTA', enabled });
+      },
+    );
+
+    it('a draft with no such module gets none added', async () => {
+      const ownerSlug = `apply-owner-none-${Date.now()}`;
+      const owner = buildUseCases(ownerSlug);
+      const tenantId = await seedTenant([mod('ABOUT', true, { title: 'x', body: 'y' })], false, {
+        slug: ownerSlug,
+      });
+
+      const applied = await owner.apply.execute({
+        tenantId,
+        templateId: 'casa47',
+        content: { branding: {}, layout: [], seo: {} },
+      });
+
+      expect(applied.content.layout.map((m) => m.type)).not.toContain('TRIAL_SIGNUP_CTA');
+    });
+
+    it('a draft forged by a tenant that is not the owner never gets it back', async () => {
+      const tenantId = await seedTenant([mod('ABOUT', true, { title: 'x', body: 'y' })], false);
+
+      const applied = await apply.execute({
+        tenantId,
+        templateId: 'casa47',
+        content: { branding: {}, layout: [ctaModule(true)], seo: {} },
+      });
+
+      expect(applied.content.layout.map((m) => m.type)).not.toContain('TRIAL_SIGNUP_CTA');
+    });
   });
 });

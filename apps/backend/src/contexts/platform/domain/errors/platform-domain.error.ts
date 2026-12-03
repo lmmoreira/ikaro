@@ -213,6 +213,17 @@ export class HotsiteModuleDuplicateError extends PlatformDomainError {
   }
 }
 
+export class HotsiteModuleOwnerOnlyError extends PlatformDomainError {
+  constructor(moduleType: string) {
+    super(
+      `Hotsite module type '${moduleType}' can only be used by the platform owner tenant`,
+      PlatformErrorCode.HOTSITE_MODULE_OWNER_ONLY,
+      'layout',
+    );
+    this.name = 'HotsiteModuleOwnerOnlyError';
+  }
+}
+
 export class HotsitePresentationNotAllowedError extends PlatformDomainError {
   constructor(moduleType: string) {
     super(

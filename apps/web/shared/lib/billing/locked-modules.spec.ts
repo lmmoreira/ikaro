@@ -16,6 +16,14 @@ describe('lockedHotsiteModules', () => {
     });
   });
 
+  // Negative guarantee (UC-131): the owner's call to action is not a billable feature, so no locked
+  // feature, whichever combination, ever locks it.
+  it('never locks TRIAL_SIGNUP_CTA, whatever features are locked', () => {
+    const everyFeature = ['HOTSITE', 'BOOKING', 'LOYALTY', 'CHATBOT', 'LEAD_FORM'] as const;
+
+    expect(lockedHotsiteModules(everyFeature)).not.toHaveProperty('TRIAL_SIGNUP_CTA');
+  });
+
   it('locks only the module whose feature is locked', () => {
     expect(lockedHotsiteModules(['LEAD_FORM'])).toEqual({ LEAD_FORM: 'LEAD_FORM' });
   });

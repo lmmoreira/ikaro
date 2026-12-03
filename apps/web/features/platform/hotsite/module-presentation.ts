@@ -10,7 +10,7 @@ export const PRESENTATION_BUFFER_KEY = 'presentation';
 // What a module's section presentation may carry (mirrors the backend's hotsite-layout.rules.ts:
 // NAVIGATION is page chrome and CHATBOT a floating widget, so neither has a section; a FOOTER may
 // only pick its surface; a module with a background image of its own keeps it, so it takes no
-// second one).
+// second one; TRIAL_SIGNUP_CTA has no image, so it takes the surface only, like the footer).
 export type PresentationSupport = 'surface' | 'section' | 'section-with-background';
 
 export const PRESENTATION_SUPPORT: Readonly<
@@ -26,6 +26,7 @@ export const PRESENTATION_SUPPORT: Readonly<
   CONTACT: 'section-with-background',
   CONTENT_BLOCK: 'section-with-background',
   FOOTER: 'surface',
+  TRIAL_SIGNUP_CTA: 'surface',
 };
 
 export function readPresentation(

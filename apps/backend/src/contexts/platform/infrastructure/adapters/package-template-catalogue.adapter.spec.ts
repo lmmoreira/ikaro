@@ -59,6 +59,7 @@ describe('PackageTemplateCatalogueAdapter', () => {
           DEFAULT_HOTSITE_SEO,
           {
             maxBookingAdvanceDays: 365,
+            isPlatformOwner: false,
           },
         ),
       ).not.toThrow();

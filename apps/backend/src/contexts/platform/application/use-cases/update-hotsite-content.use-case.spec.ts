@@ -8,11 +8,13 @@ import { InMemoryTenantRepository } from '../../../../test/repositories/platform
 import {
   HotsiteCarouselDaysExceedsMaxAdvanceError,
   HotsiteImageNotUploadedError,
+  HotsiteModuleOwnerOnlyError,
   HotsiteNotFoundError,
   PlatformDomainError,
   TenantNotFoundError,
 } from '../../domain/errors/platform-domain.error';
 import { DEFAULT_HOTSITE_BRANDING } from '../../domain/hotsite-config.aggregate';
+import { PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { HotsiteImagePromotionService } from '../services/hotsite-image-promotion.service';
@@ -21,6 +23,14 @@ import { UpdateHotsiteContentUseCase } from './update-hotsite-content.use-case';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
+const OWNER_SLUG = 'ikaro';
+const CTA_LAYOUT = [
+  {
+    type: 'TRIAL_SIGNUP_CTA' as const,
+    enabled: true,
+    data: { title: 'Teste grátis', ctaLabel: 'Começar' },
+  },
+];
 
 describe('UpdateHotsiteContentUseCase', () => {
   let repo: InMemoryHotsiteConfigRepository;
@@ -29,13 +39,9 @@ describe('UpdateHotsiteContentUseCase', () => {
   let storageService: InMemoryStorageService;
   let useCase: UpdateHotsiteContentUseCase;
 
-  beforeEach(async () => {
-    repo = new InMemoryHotsiteConfigRepository();
-    leadFormConfigRepo = new InMemoryLeadFormConfigRepository();
-    tenantRepo = new InMemoryTenantRepository();
-    storageService = new InMemoryStorageService();
+  const buildUseCase = (ownerSlug: string | null): UpdateHotsiteContentUseCase => {
     const imagePathsService = new HotsiteImagePathsService();
-    useCase = new UpdateHotsiteContentUseCase(
+    return new UpdateHotsiteContentUseCase(
       repo,
       leadFormConfigRepo,
       tenantRepo,
@@ -48,8 +54,61 @@ describe('UpdateHotsiteContentUseCase', () => {
       ),
       new HotsiteImageUrlResolver(),
       storageService,
+      new PlatformOwnerPolicy(ownerSlug),
     );
-    await tenantRepo.save(new TenantBuilder().withId(TENANT_A).build());
+  };
+
+  beforeEach(async () => {
+    repo = new InMemoryHotsiteConfigRepository();
+    leadFormConfigRepo = new InMemoryLeadFormConfigRepository();
+    tenantRepo = new InMemoryTenantRepository();
+    storageService = new InMemoryStorageService();
+    useCase = buildUseCase(OWNER_SLUG);
+    await tenantRepo.save(new TenantBuilder().withId(TENANT_A).withSlug('lavacar').build());
+  });
+
+  describe('platform-owner module (UC-131)', () => {
+    it('lets the owner tenant save TRIAL_SIGNUP_CTA and returns isPlatformOwner true', async () => {
+      await tenantRepo.save(new TenantBuilder().withId(TENANT_B).withSlug(OWNER_SLUG).build());
+      await repo.save(new HotsiteConfigBuilder().withTenantId(TENANT_B).buildWithContent());
+
+      const result = await useCase.execute({ tenantId: TENANT_B, layout: CTA_LAYOUT });
+
+      expect(result.isPlatformOwner).toBe(true);
+      expect(result.layout.map((module) => module.type)).toEqual(['TRIAL_SIGNUP_CTA']);
+    });
+
+    it('rejects the module for another tenant and leaves its layout unchanged', async () => {
+      const config = new HotsiteConfigBuilder().withTenantId(TENANT_A).buildWithContent();
+      await repo.save(config);
+      const before = (await repo.findByTenantId(TENANT_A))?.layout;
+
+      await expect(
+        useCase.execute({ tenantId: TENANT_A, layout: CTA_LAYOUT }),
+      ).rejects.toBeInstanceOf(HotsiteModuleOwnerOnlyError);
+
+      expect((await repo.findByTenantId(TENANT_A))?.layout).toEqual(before);
+    });
+
+    it('returns isPlatformOwner false for a tenant that is not the owner', async () => {
+      await repo.save(new HotsiteConfigBuilder().withTenantId(TENANT_A).buildWithContent());
+
+      const result = await useCase.execute({
+        tenantId: TENANT_A,
+        branding: { primaryColor: '#FF5733' },
+      });
+
+      expect(result.isPlatformOwner).toBe(false);
+    });
+
+    it('refuses the module for every tenant when the owner slug is not configured', async () => {
+      await tenantRepo.save(new TenantBuilder().withId(TENANT_B).withSlug(OWNER_SLUG).build());
+      await repo.save(new HotsiteConfigBuilder().withTenantId(TENANT_B).buildWithContent());
+
+      await expect(
+        buildUseCase(null).execute({ tenantId: TENANT_B, layout: CTA_LAYOUT }),
+      ).rejects.toBeInstanceOf(HotsiteModuleOwnerOnlyError);
+    });
   });
 
   it('throws HotsiteNotFoundError when no config exists for the tenant', async () => {

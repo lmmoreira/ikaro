@@ -1,6 +1,7 @@
 import { HOTSITE_LINK_TARGET_MODULE, NAVIGATION_CTA_REQUIRED_MODULE } from '@ikaro/types';
 import {
   HotsiteModuleDuplicateError,
+  HotsiteModuleOwnerOnlyError,
   HotsiteNavigationNotFirstError,
   HotsiteNavigationTargetNotEnabledError,
   HotsitePresentationBackgroundNotAllowedError,
@@ -15,6 +16,12 @@ import { HotsiteModule, HotsiteModuleType, NavigationModuleData } from './hotsit
 // its presentation (docs/ENGINEERING_RULES_SHARED.md § Single source of truth for a validation
 // rule's code) — a condition is reported by exactly one of the two layers, never both.
 
+// Modules only the platform-owner tenant may hold (UC-131). A template never carries one (the
+// catalogue spec excludes them), and the template materializer keeps the owner's own.
+export const OWNER_ONLY_MODULE_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
+  'TRIAL_SIGNUP_CTA',
+]);
+
 // Modules whose section may carry a `presentation` at all. NAVIGATION is page chrome rendered by
 // the top bar, while CHATBOT is a floating widget.
 const PRESENTATION_MODULE_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
@@ -28,6 +35,14 @@ const PRESENTATION_MODULE_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
   'LEAD_FORM',
   'CONTENT_BLOCK',
   'FOOTER',
+  'TRIAL_SIGNUP_CTA',
+]);
+
+// Modules whose presentation is the section surface only: the footer, and the owner's call to
+// action, which has no image, width, height or padding controls to act on.
+const SURFACE_ONLY_PRESENTATION_MODULE_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
+  'FOOTER',
+  'TRIAL_SIGNUP_CTA',
 ]);
 
 // Modules without a background image of their own. HERO, BOOKING_CTA and LEAD_FORM keep their
@@ -47,7 +62,7 @@ function assertModulePresentation(module: HotsiteModule): void {
     throw new HotsitePresentationNotAllowedError(module.type);
   }
   if (
-    module.type === 'FOOTER' &&
+    SURFACE_ONLY_PRESENTATION_MODULE_TYPES.has(module.type) &&
     Object.keys(module.presentation).some((key) => key !== 'surface' && key !== 'customColor')
   ) {
     throw new HotsitePresentationNotAllowedError(module.type);
@@ -84,11 +99,23 @@ function assertNavigationTargetsEnabled(layout: readonly HotsiteModule[]): void 
   }
 }
 
-export function assertValidLayoutStructure(layout: readonly HotsiteModule[]): void {
+export interface LayoutStructureContext {
+  /** Required, no default: a caller that forgets it fails `tsc` (see LayoutValidationContext). */
+  readonly isPlatformOwner: boolean;
+}
+
+export function assertValidLayoutStructure(
+  layout: readonly HotsiteModule[],
+  ctx: LayoutStructureContext,
+): void {
   const seen = new Set<HotsiteModuleType>();
   layout.forEach((module, index) => {
     if (seen.has(module.type)) throw new HotsiteModuleDuplicateError(module.type);
     seen.add(module.type);
+    // Disabled or enabled alike: a stored but hidden entry would still be this tenant's.
+    if (OWNER_ONLY_MODULE_TYPES.has(module.type) && !ctx.isPlatformOwner) {
+      throw new HotsiteModuleOwnerOnlyError(module.type);
+    }
     if (module.type === 'NAVIGATION' && index !== 0) throw new HotsiteNavigationNotFirstError();
     assertModulePresentation(module);
   });

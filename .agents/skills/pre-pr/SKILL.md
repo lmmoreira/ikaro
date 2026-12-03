@@ -182,8 +182,8 @@ Wait for all invocations to complete before continuing. The audit reports findin
 
 ```bash
 cd apps/backend
-npx jest --listTests --selectProjects integration integration-gcs --findRelatedTests <every changed non-spec file under apps/backend/src, relative to apps/backend> | wc -l
-npx jest --listTests --selectProjects integration integration-gcs | wc -l
+npx jest --listTests --selectProjects integration integration-gcs --findRelatedTests <every changed non-spec file under apps/backend/src, relative to apps/backend> | grep -c '\.spec\.ts'
+npx jest --listTests --selectProjects integration integration-gcs | grep -c '\.spec\.ts'   # not `wc -l`: it also counts jest's banner lines (182 against 179 in M26-S26)
 ```
 
 - **Run only the related specs** when the related count is under about 60% of the suite **and** the diff changes no widely imported file. New code in a module few specs boot, or a contained change to one flow, is this case. Run `npx jest --selectProjects integration --maxWorkers=1 --findRelatedTests <files>` with `NODE_OPTIONS="--max-old-space-size=5120"` (flags before the file list, because it consumes everything after it), and the same with `--selectProjects integration-gcs --maxWorkers=1` and `NODE_OPTIONS="--experimental-vm-modules"` when the related list holds a `gcs` spec.

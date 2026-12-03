@@ -5,6 +5,7 @@ import {
   HotsiteTemplateNotFoundError,
   TenantNotFoundError,
 } from '../../domain/errors/platform-domain.error';
+import { PlatformOwnerPolicy } from '../../domain/platform-owner.policy';
 import { TenantSettings } from '../../domain/value-objects/tenant-settings.vo';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
 import { PackageTemplateCatalogueAdapter } from '../../infrastructure/adapters/package-template-catalogue.adapter';
@@ -14,6 +15,16 @@ import { ApplyHotsiteTemplateUseCase } from './apply-hotsite-template.use-case';
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
 const CONTENT = { branding: {}, layout: [], seo: {} };
+const CTA_DRAFT = {
+  ...CONTENT,
+  layout: [
+    {
+      type: 'TRIAL_SIGNUP_CTA' as const,
+      enabled: true,
+      data: { title: 'Teste grátis', ctaLabel: 'Começar' },
+    },
+  ],
+};
 
 function settingsWithLanguage(language: string): TenantSettings {
   return TenantSettings.create(
@@ -26,19 +37,23 @@ describe('ApplyHotsiteTemplateUseCase', () => {
   let storageService: InMemoryStorageService;
   let useCase: ApplyHotsiteTemplateUseCase;
 
+  const buildUseCase = (ownerSlug: string | null): ApplyHotsiteTemplateUseCase =>
+    new ApplyHotsiteTemplateUseCase(
+      tenantRepo,
+      new PackageTemplateCatalogueAdapter(),
+      storageService,
+      new HotsiteTemplateMaterializer(),
+      new HotsiteImageUrlResolver(),
+      new PlatformOwnerPolicy(ownerSlug),
+    );
+
   beforeEach(async () => {
     tenantRepo = new InMemoryTenantRepository();
     storageService = new InMemoryStorageService();
     await tenantRepo.save(
       new TenantBuilder().withId(TENANT_A).withName('Studio Aurora').withSlug('aurora').build(),
     );
-    useCase = new ApplyHotsiteTemplateUseCase(
-      tenantRepo,
-      new PackageTemplateCatalogueAdapter(),
-      storageService,
-      new HotsiteTemplateMaterializer(),
-      new HotsiteImageUrlResolver(),
-    );
+    useCase = buildUseCase('ikaro');
   });
 
   it('returns the applied template id and version', async () => {
@@ -142,6 +157,40 @@ describe('ApplyHotsiteTemplateUseCase', () => {
     await expect(
       useCase.execute({ tenantId: TENANT_A, templateId: 'unknown', content: CONTENT }),
     ).rejects.toThrow(HotsiteTemplateNotFoundError);
+  });
+
+  it("keeps the owner tenant's TRIAL_SIGNUP_CTA when its slug is the platform owner slug", async () => {
+    const result = await buildUseCase('aurora').execute({
+      tenantId: TENANT_A,
+      templateId: 'casa47',
+      content: CTA_DRAFT,
+    });
+
+    expect(result.content.layout.at(-1)).toMatchObject({
+      type: 'TRIAL_SIGNUP_CTA',
+      enabled: true,
+      data: { title: 'Teste grátis', ctaLabel: 'Começar' },
+    });
+  });
+
+  it('does not keep a TRIAL_SIGNUP_CTA sent by a tenant that is not the owner (the draft is request input)', async () => {
+    const result = await useCase.execute({
+      tenantId: TENANT_A,
+      templateId: 'casa47',
+      content: CTA_DRAFT,
+    });
+
+    expect(result.content.layout.map((module) => module.type)).not.toContain('TRIAL_SIGNUP_CTA');
+  });
+
+  it('keeps nothing and adds nothing when the unconfigured owner slug makes nobody the owner', async () => {
+    const result = await buildUseCase(null).execute({
+      tenantId: TENANT_A,
+      templateId: 'casa47',
+      content: CTA_DRAFT,
+    });
+
+    expect(result.content.layout.map((module) => module.type)).not.toContain('TRIAL_SIGNUP_CTA');
   });
 
   it('tenant isolation: a caller whose tenant does not exist gets the tenant not-found error', async () => {

@@ -12,6 +12,7 @@ import type {
   NavigationModuleData,
   ServiceListModuleData,
   TestimonialsModuleData,
+  TrialSignupCtaModuleData,
 } from '@ikaro/types';
 import type { SectionTokens } from './apply-branding';
 import type { SectionTint } from './section-tints';
@@ -31,7 +32,8 @@ export type HotsiteModuleParsed =
   | { readonly type: 'CONTACT'; readonly data: ContactModuleData }
   | { readonly type: 'FOOTER'; readonly data: FooterModuleData }
   | { readonly type: 'CHATBOT'; readonly data: ChatbotModuleData }
-  | { readonly type: 'LEAD_FORM'; readonly data: LeadFormModuleData };
+  | { readonly type: 'LEAD_FORM'; readonly data: LeadFormModuleData }
+  | { readonly type: 'TRIAL_SIGNUP_CTA'; readonly data: TrialSignupCtaModuleData };
 
 export interface HotsiteModuleRenderPlanItem {
   readonly parsed: HotsiteModuleParsed;

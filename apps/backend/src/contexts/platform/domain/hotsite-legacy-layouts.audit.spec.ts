@@ -82,6 +82,7 @@ describe('legacy layout audit', () => {
         expect(() =>
           assertValidLayoutStructure(
             buildTemplateManifest(id, locale, IDENTITY).layout as HotsiteModule[],
+            { isPlatformOwner: false },
           ),
         ).not.toThrow();
       },

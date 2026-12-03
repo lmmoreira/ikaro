@@ -21,6 +21,7 @@ import {
   HotsiteBrandingColorInvalidError,
   HotsiteConfigConcurrentModificationError,
   HotsiteModuleDuplicateError,
+  HotsiteModuleOwnerOnlyError,
   HotsiteNavigationNotFirstError,
   HotsiteNavigationTargetNotEnabledError,
   HotsiteNotFoundError,
@@ -135,6 +136,16 @@ describe('mapPlatformError', () => {
       code: PlatformErrorCode.TENANT_TIMEZONE_IMMUTABLE,
       field: 'settings.businessHours.timezone',
     });
+  });
+
+  it('maps HotsiteModuleOwnerOnlyError to 422 with code and field, while its sibling layout errors stay 400', () => {
+    const err = call(new HotsiteModuleOwnerOnlyError('TRIAL_SIGNUP_CTA'));
+    expect(err.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
+    expect(err.getResponse()).toMatchObject({
+      code: PlatformErrorCode.HOTSITE_MODULE_OWNER_ONLY,
+      field: 'layout',
+    });
+    expect(call(new HotsiteModuleDuplicateError('HERO')).getStatus()).toBe(HttpStatus.BAD_REQUEST);
   });
 
   it('maps TenantNotFoundError to 404 with code', () => {

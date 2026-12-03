@@ -166,6 +166,7 @@
   "PLATFORM_HOTSITE_NAVIGATION_NOT_FIRST": "A navegação deve ser sempre o primeiro módulo do site.",
   "PLATFORM_HOTSITE_NAVIGATION_TARGET_NOT_ENABLED": "Todo link da navegação precisa apontar para uma seção ativa do site.",
   "PLATFORM_HOTSITE_MODULE_DUPLICATE": "Cada tipo de módulo pode aparecer apenas uma vez no site.",
+  "PLATFORM_HOTSITE_MODULE_OWNER_ONLY": "Este módulo só pode ser usado pelo tenant dono da plataforma.",
   "PLATFORM_HOTSITE_PRESENTATION_NOT_ALLOWED": "Este módulo não aceita ajustes de apresentação da seção.",
   "PLATFORM_HOTSITE_PRESENTATION_BACKGROUND_NOT_ALLOWED": "Este módulo já tem imagem de fundo própria e não aceita outra na apresentação da seção.",
   "PLATFORM_HOTSITE_SEO_TITLE_TOO_LONG": "O título de SEO é muito longo.",

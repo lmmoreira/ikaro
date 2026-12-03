@@ -1333,7 +1333,8 @@
           "CONTACT": "Contato",
           "FOOTER": "Rodapé",
           "CHATBOT": "Chatbot",
-          "LEAD_FORM": "Formulário de leads"
+          "LEAD_FORM": "Formulário de leads",
+          "TRIAL_SIGNUP_CTA": "Chamada para teste grátis"
         },
         "configShell": {
           "backLabel": "Voltar",
@@ -1782,6 +1783,10 @@
             "factLabel": "Rótulo do destaque {position}",
             "removeFact": "Remover o destaque {position}",
             "statementImageHint": "A imagem vem de “Aparência da seção”, abaixo: adicione ali uma imagem de fundo."
+          },
+          "trialSignupCta": {
+            "unavailableTitle": "Configuração disponível em breve",
+            "unavailableBody": "A tela de configuração desta chamada ainda não foi liberada. O módulo salvo continua guardado, mas ainda não aparece no site. Ele pode ser ligado ou desligado na lista de módulos."
           },
           "presentation": {
             "title": "Aparência da seção",

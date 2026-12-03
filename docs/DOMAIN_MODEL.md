@@ -1569,7 +1569,7 @@ HotsiteConfig {
 }
 ```
 
-**Layout modules (types):** `NAVIGATION`, `HERO`, `SERVICE_LIST`, `GALLERY`, `TESTIMONIALS`, `BOOKING_CTA`, `ABOUT`, `CONTENT_BLOCK`, `CONTACT`, `FOOTER`, `CHATBOT`, `LEAD_FORM` — twelve shipped, each a singleton; a 13th, `TRIAL_SIGNUP_CTA`, is planned with Billing for the platform-owner tenant only (TD56 added `NAVIGATION` and `CONTENT_BLOCK`; their data and the `presentation` object are in `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` §4).
+**Layout modules (types):** `NAVIGATION`, `HERO`, `SERVICE_LIST`, `GALLERY`, `TESTIMONIALS`, `BOOKING_CTA`, `ABOUT`, `CONTENT_BLOCK`, `CONTACT`, `FOOTER`, `CHATBOT`, `LEAD_FORM` — twelve open to every tenant, each a singleton; a 13th, `TRIAL_SIGNUP_CTA`, only the platform-owner tenant may hold (contract and owner rule built in M26-S26; the component and editor panel are M26-S34) (TD56 added `NAVIGATION` and `CONTENT_BLOCK`; their data and the `presentation` object are in `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` §4).
 
 **Layout invariants (enforced by `updateContent()`, each with its own typed error — `hotsite-layout.rules.ts`):**
 - at most one entry per module type (`PLATFORM_HOTSITE_MODULE_DUPLICATE`);
