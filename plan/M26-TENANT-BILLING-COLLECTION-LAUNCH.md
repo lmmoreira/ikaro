@@ -86,6 +86,7 @@ Until M27 is written, `summary.canDiscard` stays `false` and the `billing-tenant
 | 3 | M26-S25 | Signup resend (UC-127 A10) |
 | 3 | M26-S26 | `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (UC-131) |
 | 4 | M26-S27 | Billing page shell, Resumo and Cobranças tabs (UC-117) |
+| 4 | M26-S41 | Billing page chrome: title and status badge in the topbar (UC-117) |
 | 4 | M26-S28 | "Pagar agora" — payment link, return, polling (UC-119) |
 | 4 | M26-S29 | "Dados de cobrança" tab (UC-118) |
 | 4 | M26-S30 | "Plano" tab and "Confirmar plano" (UC-136) |
@@ -177,6 +178,7 @@ graph TD
   S27 --> S31
   S14 --> S32
   S27 --> S32
+  S27 --> S41
   S30 --> S32
   S22 --> S33
   S23 --> S33
@@ -2487,6 +2489,61 @@ Build the manager's "Assinatura" page (`/dashboard/billing`): one page, five tab
 - **Out of scope / Non-goals:** payment buttons, polling and the return call (S28); Dados (S29); Plano (S30); cancel pages and "Reativar assinatura" (S31); banner, disabled nav and the redirect target (S32); the owner-slug web env and the backing of `getTalkToUsHref()` (S33); US variant (M28); annual (M30); a browser E2E (S35).
 - **Independent review:** Codex, 2 rounds (the smoke spec and decision 11's change were added afterwards, at the user's request, and were not reviewed). Round 1 `BLOCKED_NEEDS_DECISION` (5 Important, 1 Minor; four accepted and applied, the question to the user answered with a new option); round 2 on the user's option `CHANGES_REQUESTED` (2 Important, 1 Minor: this block and the file list reconcile the old fail-soft text, and the integration spec change is corrected to the suspended-denial matrix, not line 307; all accepted and applied here). No third round (ceiling); no point left in dispute.
 - **Not verified:** Radix `forceMount` plus a controlled value in a running app (`BillingTabs.spec.tsx` checks it); that the payment-link expiry is null whenever the URL is null in the TypeORM adapter (verified in the aggregate only); that every summary combination is reachable from the backend (S35's seeds); which status a freshly provisioned tenant starts in (the smoke spec records it after its first local run); a local `next build` route table (not run, needs a yes, no caching claim is made); undocumented consumers of `GET /tenants/settings` beyond the staff and manager shell, the BFF controller and the web fetchers.
+
+---
+
+### M26-S41 — Billing page chrome: the title and the status badge live in the topbar, not in the page body (UC-117)
+
+**Agent:** frontend-ts
+**Complexity:** S
+**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § Staff/Manager Shell (topbar), `docs/ENGINEERING_RULES_FRONTEND.md` § Reuse the repo's UI primitives, `docs/CODE_STANDARDS.md`, `journeys/manager/billing.md`, `journeys/manager/prototypes/billing/dev-notes.md` (Screen 1 and the action-pane paragraph)
+**Dependencies:** M26-S27 (the page it corrects)
+**Pattern:** plain composition — one more status slot in the existing route-scoped `DashboardTopbarStatusProvider`, exactly like `serviceStatus`; no new named pattern applies.
+
+**Discovered:** 2026-12-03, user review of the shipped page against `ServiceEditPage` (flagged on the `01i` prototype).
+**Root cause:** `BillingPage.tsx:70-73` draws an `<h1>` and `BillingStatusBadge` in the page body, above `BillingTabs`, so the tabs and the action pane in its grid start below a title row instead of at the top of the content like every other dashboard detail page. The topbar already shows "Assinatura" (`topbar-route.ts:28`, `nav.billing`), so the title is duplicated, and `topbar-status-context.tsx` and `Topbar.tsx` have no billing slot (they render only booking, service and staff-role badges). The S27 prototypes drew the same title row and an eyebrow plus badge inside the pane; they were corrected on `main` (`d1b2716a8`).
+
+**Description:**
+Make the billing page follow the pattern of the other dashboard detail pages. The page body starts with the tabs, the action pane is the first element of the grid's second column (same top as the tabs), the pane holds only buttons and a hint, and the subscription status badge sits in the dashboard topbar, to the right, before the date and the avatar.
+
+Pre-decided:
+1. `DashboardTopbarStatusProvider` gains `billingStatus: DashboardBillingStatus | null` and its setter, with `DashboardBillingStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELING' | 'EXEMPT'` declared in the context file like `DashboardServiceStatus`, so `shells/` imports nothing from `features/billing`.
+2. A hook `useBillingTopbarStatus(badge | null)` in `features/billing/hooks/` pushes the badge key into the context while the Ready page is mounted and clears it on unmount, the way `useServiceEditSession` pushes `serviceStatus`. It is `null` while loading, on the load error and while `provisioning`, so those states show no badge (as `01f`/`01g`).
+3. `Topbar` renders the badge for `billingStatus` only on exactly `/dashboard/billing` (not on `/dashboard/billing/cancel`, a drill-down with its own title, S31), keeps `data-testid="billing-status-badge"` (the smoke spec reads it), uses the same pill size as the service and booking badges and a colour per key mirroring today's variants (TRIAL info, ACTIVE success, PAST_DUE warning, SUSPENDED destructive, CANCELING and EXEMPT neutral), and takes its label from `dashboard.billing.status.*`.
+4. `BillingReadyPage` drops the `<h1>` row; the unused `dashboard.billing.page.heading` key is removed from both locales. `BillingStatusBadge` (the subscription variant) is deleted with its spec if nothing else references it; `ChargeStatusBadge` stays.
+5. A STAFF or CUSTOMER session still never gets a badge (the page renders nothing for them).
+
+**Open items for `/story-discovery` (found while drafting):** (a) CLAUDE.md §7 says route-scoped chrome visible in the topbar lives in a provider above both shell and page, "never shell-local state or effect-based sync"; `ServiceEditPage` already pushes its status through an effect and the billing summary is client-only (no server value to seed the provider with), so confirm the precedent applies; (b) the topbar's existing badges use their own pill classes, not `ui/badge` variants: confirm mirroring the variants in the topbar over moving the variant map to a shared module (which would make `shells/` import `features/billing`); (c) S28 and S31 do not touch these files, but S31's cancel page must show no badge, which is why the topbar match is the exact route.
+
+**Prototype references:** `journeys/manager/prototypes/billing/01-billing-active.html`, `01c`, `01d`, `01f`, `01g`, `01i` (already corrected: title and badge in the topbar, no row in the body, no badge in the pane); the pattern source is `journeys/staff/prototypes/servicos/03-service-edit.html` (its pane still draws a "Status" badge that the app's `ServiceEditPage` does not; out of scope here).
+**Backend HTTP surface:** none. **BFF endpoint spec:** none.
+**New migration / i18n keys / env vars / feature flags:** one i18n key removed (`dashboard.billing.page.heading`, both locales); no migration, env var or flag.
+
+**Files to create/modify:**
+- `apps/web/shells/dashboard/components/topbar-status-context.tsx` (+ `topbar-status-context.spec.tsx`) (modify)
+- `apps/web/shells/dashboard/components/Topbar.tsx` (+ `Topbar.spec.tsx`) (modify)
+- `apps/web/features/billing/hooks/useBillingTopbarStatus.ts` (+ spec) (new — beside `useBillingSummary.ts`, `useNow.ts`)
+- `apps/web/features/billing/components/BillingPage.tsx` (+ `BillingPage.spec.tsx`) (modify)
+- `apps/web/features/billing/components/BillingStatusBadge.tsx` (+ spec) (modify — delete the subscription variant)
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify)
+- `apps/web/e2e/billing-page-smoke.spec.ts` (modify)
+
+**Acceptance criteria — product:**
+- [ ] The manager sees the status badge in the top bar and no title or badge row above the tabs; the tabs and the action pane start at the same height on desktop, as on the service edit page.
+- [ ] The action pane shows only buttons and a hint, never a badge.
+- [ ] No badge while the page is loading, failed to load or is still provisioning.
+
+**Acceptance criteria — technical:**
+- Unit (Vitest):
+  - [ ] `topbar-status-context.spec.tsx`: set and clear `billingStatus`
+  - [ ] `Topbar.spec.tsx` (table-driven): each of the six keys renders its label with `data-testid="billing-status-badge"` on `/dashboard/billing`; **negative, named:** no badge on `/dashboard/billing/cancel`, none on `/dashboard/services` even with `billingStatus` set, none when it is `null`
+  - [ ] `BillingPage.spec.tsx`: no `<h1>` in the body; the Ready page registers the badge key and clears it on unmount; **negative, named:** `null` while loading, on the load error and for `provisioning`
+  - [ ] `useBillingTopbarStatus.spec.tsx`: pushes on change, clears on unmount, no-op without a provider
+  - [ ] `BillingActionPane.spec.tsx`: **negative, named:** the pane never contains `billing-status-badge`
+- E2E:
+  - [ ] extend `billing-page-smoke.spec.ts`: the badge is inside the topbar (text "Em teste" / "Suspensa" as today); at desktop width the tab list and the action pane top differ by at most 1 px; the STAFF negative (`toHaveCount(0)`) still passes
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
 
 ---
 
