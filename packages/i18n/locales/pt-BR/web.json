@@ -3169,9 +3169,25 @@
       },
       "actions": {
         "confirmPlan": "Confirmar plano",
-        "viewPlan": "Ver plano",
         "talkToUs": "Falar com a gente",
         "cancel": "Cancelar assinatura"
+      },
+      "pay": {
+        "pay": "Pagar agora",
+        "generateLink": "Gerar novo link",
+        "retry": "Tentar pagar novamente",
+        "preparing": "Preparando o link…",
+        "refresh": "Atualizar agora",
+        "identity": "Dados de cobrança",
+        "hint": {
+          "PAY": "Você será levado à página segura de pagamento (cartão, Pix ou boleto).",
+          "GENERATE_LINK": "Gere um novo link para pagar esta cobrança.",
+          "RETRY": "Tentar de novo abre a página segura de pagamento (cartão, Pix ou boleto). Se o pagamento foi iniciado por boleto ou Pix, aguarde a compensação.",
+          "PENDING": "Aguardando a confirmação do pagamento."
+        },
+        "stillProcessingTitle": "Ainda estamos confirmando o pagamento",
+        "stillProcessingBody": "Você voltou da página de pagamento, mas ele ainda não aparece como confirmado. Pix e boleto podem levar de alguns minutos até um dia útil para compensar: atualize em instantes. Se você não chegou a concluir o pagamento, tente de novo.",
+        "failureTitle": "Não foi possível abrir a página de pagamento"
       },
       "exempt": {
         "title": "Conta isenta de cobrança",

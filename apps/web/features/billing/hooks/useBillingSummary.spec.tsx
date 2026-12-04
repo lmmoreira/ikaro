@@ -5,7 +5,12 @@ import React from 'react';
 import { makeTestQueryClient } from '@/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBillingSummary } from '../test/billing-test-data';
-import { billingSummaryKey, useBillingSummary } from './useBillingSummary';
+import {
+  billingSummaryKey,
+  billingSummaryQueryOptions,
+  invalidateBillingReads,
+  useBillingSummary,
+} from './useBillingSummary';
 
 const getBillingSummary = vi.hoisted(() => vi.fn());
 vi.mock('@/features/billing/api/billing', () => ({ getBillingSummary }));
@@ -28,6 +33,33 @@ beforeEach(() => {
 describe('billingSummaryKey', () => {
   it('is the shared key of the billing area', () => {
     expect(billingSummaryKey('t-1')).toEqual(['billing', 'summary', 't-1']);
+  });
+});
+
+describe('billingSummaryQueryOptions', () => {
+  it('is the shared key with a query that is never fresh', () => {
+    const options = billingSummaryQueryOptions('t-1');
+
+    expect(options.queryKey).toEqual(['billing', 'summary', 't-1']);
+    expect(options.staleTime).toBe(0);
+  });
+});
+
+describe('invalidateBillingReads', () => {
+  it('marks the summary and every page of the charge history stale for the tenant, and no other', async () => {
+    const { client } = setup();
+    client.setQueryData(['billing', 'summary', 't-1'], makeBillingSummary());
+    client.setQueryData(['billing', 'charges', 't-1', { limit: 5, offset: 0 }], { items: [] });
+    client.setQueryData(['billing', 'charges', 't-1', { limit: 5, offset: 5 }], { items: [] });
+    client.setQueryData(['billing', 'summary', 't-2'], makeBillingSummary());
+
+    await invalidateBillingReads(client, 't-1');
+
+    const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
+    expect(stale(['billing', 'summary', 't-1'])).toBe(true);
+    expect(stale(['billing', 'charges', 't-1', { limit: 5, offset: 0 }])).toBe(true);
+    expect(stale(['billing', 'charges', 't-1', { limit: 5, offset: 5 }])).toBe(true);
+    expect(stale(['billing', 'summary', 't-2'])).toBe(false);
   });
 });
 

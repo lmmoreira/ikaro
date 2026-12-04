@@ -63,7 +63,7 @@ export function makeOpenCharge(
   overrides: Partial<BillingOpenChargeDto> = {},
 ): BillingOpenChargeDto {
   return {
-    id: 'charge-open',
+    id: '10000000-0000-4000-8000-0000000000c0',
     kind: 'PERIOD',
     dueDate: '2026-11-10',
     subtotalMinor: 24500,

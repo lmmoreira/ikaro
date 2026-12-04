@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { getBillingSummary } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
 
@@ -15,11 +15,32 @@ export function billingSummaryKey(tenantId: string): readonly ['billing', 'summa
 // never fresh: `staleTime: 0` overrides the app-wide 30 s default and a revisit reads it again on
 // mount and on window focus. The earlier answer stays on screen meanwhile, and a failed read keeps it
 // and sets `isError`, which the page reports.
-export function useBillingSummary() {
-  const { tenantId } = useTenant();
-  return useQuery({
+//
+// The options are shared so that a second observer of the same query (the payment polling of the
+// Resumo) reads exactly what the page reads, with the same key and function.
+export function billingSummaryQueryOptions(tenantId: string) {
+  return queryOptions({
     queryKey: billingSummaryKey(tenantId),
     queryFn: getBillingSummary,
     staleTime: 0,
   });
+}
+
+export function useBillingSummary() {
+  const { tenantId } = useTenant();
+  return useQuery(billingSummaryQueryOptions(tenantId));
+}
+
+// What every billing mutation (pay, identity, plan, cancel, reactivate) refreshes: the summary the
+// Resumo and the tabs read, and the charge history of the Cobranças tab. A payment changes both (the
+// charge becomes PAID and gains its receipt), and a history cached by an earlier visit would keep
+// showing it open. The history key is a prefix: it covers every page.
+export function invalidateBillingReads(
+  queryClient: QueryClient,
+  tenantId: string,
+): Promise<unknown> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: billingSummaryKey(tenantId) }),
+    queryClient.invalidateQueries({ queryKey: ['billing', 'charges', tenantId] }),
+  ]);
 }

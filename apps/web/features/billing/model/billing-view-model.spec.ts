@@ -194,29 +194,102 @@ describe('chargeLinkState', () => {
   });
 });
 
-describe('the Ver plano and Cancelar assinatura rules', () => {
-  it('hides Ver plano for an exempt tenant and when the primary already opens the Plano tab', () => {
-    const exempt = buildBillingView(makeBillingSummary({ exempt: true }));
-    const unconfirmed = buildBillingView(
-      makeBillingSummary({ status: 'TRIALING', planConfirmationRequired: true }),
-    );
-
-    expect(exempt.showViewPlan).toBe(false);
-    expect(unconfirmed.showViewPlan).toBe(false);
-  });
-
-  it.each([
-    ['active', {}],
-    ['past due', { status: 'PAST_DUE' as const }],
-    ['suspended by Ikaro', { status: 'SUSPENDED' as const, suspensionReason: 'OPERATOR' as const }],
-    ['confirmed trial', { status: 'TRIALING' as const }],
-  ])('shows one neutral Ver plano for %s', (_name, summary) => {
-    expect(buildBillingView(makeBillingSummary(summary)).showViewPlan).toBe(true);
-  });
-
+describe('the cancel rule', () => {
   it('follows summary.canCancel for the cancel button, whatever the state', () => {
     expect(buildBillingView(makeBillingSummary({ canCancel: true })).showCancel).toBe(true);
     expect(buildBillingView(makeBillingSummary({ canCancel: false })).showCancel).toBe(false);
+  });
+});
+
+const WAITING = { openCharge: makeOpenCharge(), paymentConfirmationPending: true };
+const POLLING = { confirming: false, windowEnded: false };
+const ENDED = { confirming: false, windowEnded: true };
+
+describe('the payment in progress (UC-119)', () => {
+  it('has no primary while the page waits for the confirmation, and RETRY once the wait is over', () => {
+    const summary = makeBillingSummary(WAITING);
+
+    expect(buildBillingView(summary, POLLING).primary).toBeNull();
+    expect(buildBillingView(summary, ENDED).primary).toBe('RETRY');
+  });
+
+  // The end state needs both: the charge is pending and the wait is over. Either alone is something else.
+  it('never offers RETRY while the wait is running, nor when nothing is pending (named)', () => {
+    const open = makeBillingSummary({ openCharge: makeOpenCharge() });
+
+    expect(buildBillingView(makeBillingSummary(WAITING)).primary).toBeNull();
+    expect(buildBillingView(open, ENDED).primary).toBe('PAY');
+    expect(buildBillingView(makeBillingSummary(), ENDED).primary).toBeNull();
+  });
+
+  it('never offers RETRY or a pay button to an exempt tenant or an operator suspension (named)', () => {
+    const exempt = makeBillingSummary({ ...WAITING, exempt: true, canCancel: false });
+    const operator = makeBillingSummary({
+      ...WAITING,
+      status: 'SUSPENDED',
+      suspensionReason: 'OPERATOR',
+    });
+
+    expect(buildBillingView(exempt, ENDED).primary).toBeNull();
+    expect(buildBillingView(operator, ENDED).primary).toBeNull();
+  });
+
+  it('counts a return no summary read has answered yet as pending, whatever the cached summary says', () => {
+    const cached = makeBillingSummary({ openCharge: makeOpenCharge() });
+
+    const view = buildBillingView(cached, { confirming: true, windowEnded: false });
+
+    expect(view.paymentPending).toBe(true);
+    expect(view.primary).toBeNull();
+  });
+
+  it('ends the wait with RETRY for a return that was never answered either', () => {
+    const cached = makeBillingSummary({ openCharge: makeOpenCharge() });
+
+    const view = buildBillingView(cached, { confirming: true, windowEnded: true });
+
+    expect(view.primary).toBe('RETRY');
+    expect(view.paymentWindowEnded).toBe(true);
+  });
+
+  it('is not pending without an open charge, even when the flow says it is confirming', () => {
+    const view = buildBillingView(makeBillingSummary(), { confirming: true, windowEnded: true });
+
+    expect(view.paymentPending).toBe(false);
+    expect(view.paymentWindowEnded).toBe(false);
+  });
+
+  it.each([
+    ['a pending payment whose wait is over', WAITING, ENDED, true],
+    ['a pending payment still being waited for', WAITING, POLLING, false],
+    [
+      'a link still being created, wait over',
+      { openCharge: makeOpenCharge({ hasPaymentLink: false, paymentLinkExpiresAt: null }) },
+      ENDED,
+      true,
+    ],
+    [
+      'a link still being created, wait running',
+      { openCharge: makeOpenCharge({ hasPaymentLink: false, paymentLinkExpiresAt: null }) },
+      POLLING,
+      false,
+    ],
+    ['an open charge nothing waits for', { openCharge: makeOpenCharge() }, ENDED, false],
+    ['no open charge', {}, ENDED, false],
+    ['an exempt tenant', { ...WAITING, exempt: true, canCancel: false }, ENDED, false],
+  ])(
+    'shows "Atualizar agora" only when the page stopped waiting: %s',
+    (_name, summary, flow, expected) => {
+      expect(buildBillingView(makeBillingSummary(summary), flow).showRefresh).toBe(expected);
+    },
+  );
+
+  it('keeps the disabled primary of a link still being created after the wait is over', () => {
+    const summary = makeBillingSummary({
+      openCharge: makeOpenCharge({ hasPaymentLink: false, paymentLinkExpiresAt: null }),
+    });
+
+    expect(buildBillingView(summary, ENDED).primary).toBe('PREPARING');
   });
 });
 

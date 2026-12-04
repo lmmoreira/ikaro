@@ -3169,9 +3169,25 @@
       },
       "actions": {
         "confirmPlan": "Confirm plan",
-        "viewPlan": "View plan",
         "talkToUs": "Talk to us",
         "cancel": "Cancel subscription"
+      },
+      "pay": {
+        "pay": "Pay now",
+        "generateLink": "Generate new link",
+        "retry": "Try paying again",
+        "preparing": "Preparing the link…",
+        "refresh": "Refresh now",
+        "identity": "Billing details",
+        "hint": {
+          "PAY": "You will be taken to the secure payment page (card, Pix or boleto).",
+          "GENERATE_LINK": "Generate a new link to pay this charge.",
+          "RETRY": "Trying again opens the secure payment page (card, Pix or boleto). If the payment was started by boleto or Pix, wait for it to clear.",
+          "PENDING": "Waiting for the payment confirmation."
+        },
+        "stillProcessingTitle": "We are still confirming the payment",
+        "stillProcessingBody": "You came back from the payment page, but it does not show as confirmed yet. Pix and boleto can take from a few minutes up to one business day to clear: refresh in a moment. If you did not finish paying, try again.",
+        "failureTitle": "Could not open the payment page"
       },
       "exempt": {
         "title": "Account exempt from billing",

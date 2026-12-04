@@ -19,10 +19,16 @@ function renderNotices(
   overrides: Parameters<typeof makeBillingSummary>[0] = {},
   options?: Parameters<typeof renderWithIntl>[1],
   now: Date = NOW,
+  flow?: Parameters<typeof buildBillingView>[1],
 ) {
   const summary = makeBillingSummary(overrides);
   return renderWithIntl(
-    <BillingSummaryNotices summary={summary} view={buildBillingView(summary)} f={f} now={now} />,
+    <BillingSummaryNotices
+      summary={summary}
+      view={buildBillingView(summary, flow)}
+      f={f}
+      now={now}
+    />,
     options,
   );
 }
@@ -282,5 +288,46 @@ describe('BillingSummaryNotices', () => {
     const notice = screen.getByTestId('billing-notice-pending');
     expect(notice).toHaveTextContent('Aguardando a confirmação do pagamento');
     expect(notice.textContent).not.toMatch(/recebido|received/i);
+  });
+
+  describe('once the page stopped waiting for the confirmation (01o)', () => {
+    const waiting = { openCharge: makeOpenCharge(), paymentConfirmationPending: true };
+    const ended = { confirming: false, windowEnded: true };
+
+    it('says it is still confirming, in the same calm tone, instead of the pending notice', () => {
+      renderNotices(waiting, undefined, NOW, ended);
+
+      const notice = screen.getByTestId('billing-notice-still-processing');
+      expect(notice).toHaveTextContent('Ainda estamos confirmando o pagamento');
+      expect(notice).toHaveTextContent(
+        'Pix e boleto podem levar de alguns minutos até um dia útil',
+      );
+      expect(notice).toHaveAttribute('data-variant', 'info');
+      expect(notice).not.toHaveAttribute('role');
+      expect(screen.queryByTestId('billing-notice-pending')).not.toBeInTheDocument();
+    });
+
+    it('never calls it a failure', () => {
+      renderNotices(waiting, undefined, NOW, ended);
+
+      expect(screen.getByTestId('billing-notice-still-processing')).not.toHaveTextContent(
+        /falh|erro|não conseguimos/i,
+      );
+    });
+
+    it('keeps the pending notice while the wait is running', () => {
+      renderNotices(waiting, undefined, NOW, { confirming: false, windowEnded: false });
+
+      expect(screen.getByTestId('billing-notice-pending')).toBeInTheDocument();
+      expect(screen.queryByTestId('billing-notice-still-processing')).not.toBeInTheDocument();
+    });
+
+    it('is in English too', () => {
+      renderNotices(waiting, { locale: 'en' }, NOW, ended);
+
+      expect(screen.getByTestId('billing-notice-still-processing')).toHaveTextContent(
+        'We are still confirming the payment',
+      );
+    });
   });
 });
