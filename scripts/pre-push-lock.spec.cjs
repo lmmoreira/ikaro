@@ -224,22 +224,24 @@ test('killing the holder process group frees the lock at once', async () => {
 test('a child that outlives its killed parent keeps the lock until it ends', async () => {
   const { repo } = makeRepo();
   const dir = gate();
-  // The parent exits at once; the background child still holds the inherited descriptor for a while.
+  // The parent is killed; the background child still holds the inherited descriptor until it is released.
+  // `held` is created by the child, so seeing it proves the child exists before the parent is killed.
   const holder = lock(
     [
       BASH,
       '-c',
-      'touch "$1/held"; ( sleep 1.5; echo child-end >> "$1/log" ) >/dev/null 2>&1 & wait',
+      '( touch "$1/held"; while [ -d "$1" ] && [ ! -e "$1/release" ]; do sleep 0.05; done; echo child-end >> "$1/log" ) >/dev/null 2>&1 & wait',
       '_',
       dir,
     ],
     { cwd: repo },
   );
-  await waitFor(held(dir), 'the holder to run');
+  await waitFor(held(dir), 'the surviving child to run');
   process.kill(holder.child.pid, 'SIGKILL');
   await holder.done;
   const second = lock([BASH, '-c', 'echo second >> "$1/log"', '_', dir], { cwd: repo });
   await waitFor(() => WAITING.test(second.err()), 'the waiting line while the child lives');
+  release(dir);
   await second.done;
   assert.deepEqual(readLog(dir), ['child-end', 'second']);
 });
@@ -255,9 +257,14 @@ for (const [signal, code] of [
     await waitFor(held(dir), 'the holder to run');
     const waiter = lock([BASH, '-c', 'touch "$1/ran"', '_', dir], { cwd: repo });
     await waitFor(() => WAITING.test(waiter.err()), 'the waiting line');
+    // Only this waiter's own flock child: another push or another run of this spec may be waiting on the host.
     const flocks = () =>
-      spawnSync('pgrep', ['-x', 'flock']).stdout.toString().split('\n').filter(Boolean).length;
-    assert.equal(flocks(), 1, 'one blocked flock expected while the waiter waits');
+      spawnSync('pgrep', ['-x', '-P', String(waiter.child.pid), 'flock'])
+        .stdout.toString()
+        .split('\n')
+        .filter(Boolean).length;
+    // The waiting line is printed before flock is started, so wait for the child itself.
+    await waitFor(() => flocks() === 1, 'the waiter to start its blocked flock');
     process.kill(waiter.child.pid, signal);
     const result = await waiter.done;
     assert.equal(result.code, code);
