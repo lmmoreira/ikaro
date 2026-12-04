@@ -69,6 +69,7 @@ Make a second pre-push hook wait for the first.
 
 **Acceptance criteria — product:**
 - [ ] Two pushes with app changes started at the same moment from two different worktrees run `ci:fast` one after the other; neither loses a Jest worker to SIGTERM, and the second prints that it is waiting.
+  - **Owner decision, 2026-12-04 (PR #884):** the real run with a full `ci:fast` in both hooks was done from one worktree (two pushes started together, one after the other, waiting line printed, no worker kill, lock free after both and after a single push), and the cross-worktree case was run for real with `architecture-check` in both hooks, from a worktree and the main checkout. The full `ci:fast` pair from two different worktrees was waived: it needs a second worktree with its own install and about 25 more minutes of exclusive host time, and the lock is one file in the shared repository directory that every worktree resolves identically (`scripts/pre-push-lock.spec.cjs`, the repo root, a subfolder and a linked worktree share one lock).
 - [ ] A push whose process tree is killed while holding the lock leaves nothing behind: the next push starts at once. A child that outlives its parent keeps the lock until it ends (the memory is still in use).
 - [ ] A single push behaves and costs exactly what it does today, and prints nothing extra.
 - [ ] A docs/tooling-only push runs `architecture-check` under the same lock and waits like any other push.
@@ -112,6 +113,8 @@ Make a second pre-push hook wait for the first.
 - **Not verified:** `flock` behaviour on macOS and Git for Windows (not installed here; the warning path is spec'd instead); that a full real `ci:fast` leaves no process holding the descriptor (the verification run proves it); a real two-worktree run through the hook (after implementation). The pre-push hook that runs for this story's own push is the old one: root `package.json` is outside the hook's `skip_pattern`, so that push runs `ci:fast` without the lock.
 
 ### Story 1 — Measure 1 vs 2 Jest workers and per-worker memory, then decide ⚪
+
+> **Scope change (owner decision, 2026-12-04):** this story ships in Story 0's PR (#884), not separately. The first real `ci:fast` run in that PR showed one hook alone taking the host to 7.1 GB used (Jest 5.9 GB) and being reaped. Measured as specified here (three alternating pairs, quiet host): `--maxWorkers=2` lost a worker to `earlyoom` in one of three runs with no second hook; `--maxWorkers=1` never did, at a median 3.2 GB Jest peak and 1.5 times the wall time, which meets the proposed threshold. `test:unit` is now `--maxWorkers=1`; `test:cov` is unchanged. The table and decision are in `docs/ENGINEERING_RULES_TESTING.md`. `workerIdleMemoryLimit` was measured three times and not adopted (same memory as one worker, 1.5 times slower). Coverage with 1 and 2 workers matches (one branch of 9,254 differs). Step 2 (`--logHeapUsage` per suite) was not run: the decision did not need it.
 
 **Agent:** devops
 **Complexity:** S
