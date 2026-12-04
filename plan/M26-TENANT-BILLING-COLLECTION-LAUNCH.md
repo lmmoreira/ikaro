@@ -2558,7 +2558,7 @@ Pre-decided:
 
 ---
 
-### M26-S28 — "Pagar agora" — payment link, return and polling (UC-119)
+### M26-S28 — "Pagar agora" — payment link, return and polling (UC-119) ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** M
