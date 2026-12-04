@@ -2624,7 +2624,7 @@ Wire the Resumo's primary action. **Pagar agora** calls `POST /v1/billing/charge
 
 ---
 
-### M26-S29 — "Dados de cobrança" tab (UC-118)
+### M26-S29 — "Dados de cobrança" tab (UC-118) ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** M
