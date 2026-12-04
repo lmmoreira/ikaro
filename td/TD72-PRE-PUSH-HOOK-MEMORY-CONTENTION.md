@@ -69,6 +69,7 @@ Make a second pre-push hook wait for the first.
 
 **Acceptance criteria — product:**
 - [ ] Two pushes with app changes started at the same moment from two different worktrees run `ci:fast` one after the other; neither loses a Jest worker to SIGTERM, and the second prints that it is waiting.
+  - **Owner decision, 2026-12-04 (PR #884):** the real run with a full `ci:fast` in both hooks was done from one worktree (two pushes started together, one after the other, waiting line printed, no worker kill, lock free after both and after a single push), and the cross-worktree case was run for real with `architecture-check` in both hooks, from a worktree and the main checkout. The full `ci:fast` pair from two different worktrees was waived: it needs a second worktree with its own install and about 25 more minutes of exclusive host time, and the lock is one file in the shared repository directory that every worktree resolves identically (`scripts/pre-push-lock.spec.cjs`, the repo root, a subfolder and a linked worktree share one lock).
 - [ ] A push whose process tree is killed while holding the lock leaves nothing behind: the next push starts at once. A child that outlives its parent keeps the lock until it ends (the memory is still in use).
 - [ ] A single push behaves and costs exactly what it does today, and prints nothing extra.
 - [ ] A docs/tooling-only push runs `architecture-check` under the same lock and waits like any other push.
