@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cancelar assinatura (teste ou em atraso) — Lavacar BeloAuto</title>
   <link rel="stylesheet" href="../../../shared/tokens.css">
+  <link rel="stylesheet" href="../../../shared/feedback-pane.css">
   <style>
     .bill-layout { display:block; }
     .bill-aside { margin-top:1.25rem; }
     @media (min-width:1024px) { .bill-layout { display:grid; grid-template-columns:minmax(0,1fr) 20rem; gap:1.5rem; align-items:start; } .bill-aside { position:sticky; top:1.5rem; margin-top:0; } }
     .detail-layout { display:block; } .detail-aside { display:none; }
-    @media (min-width:1024px) { .detail-layout { display:grid; grid-template-columns:minmax(0,1fr) 22rem; gap:1.5rem; align-items:start; } .detail-aside { display:block; position:sticky; top:1.5rem; } .form-actions { display:none !important; } }
+    @media (min-width:1024px) { .detail-layout { display:grid; grid-template-columns:minmax(0,1fr) 22rem; gap:1.5rem; align-items:start; } .detail-aside { display:block; position:sticky; top:1.5rem; }  }
     .sidebar-nav-item.disabled, .bottom-nav-item.disabled { opacity:0.4; pointer-events:none; cursor:not-allowed; }
     .bottom-nav-item.active { color:#2563eb; }
     .muted { color:var(--ba-text); opacity:0.6; font-size:0.8125rem; }
@@ -69,7 +70,50 @@
     .steps { counter-reset:s; padding:0; margin:0.5rem 0 0; list-style:none; } .steps li { counter-increment:s; display:flex; gap:0.75rem; padding:0.5rem 0; font-size:0.9375rem; color:var(--ba-text); } .steps li::before { content:counter(s); width:1.5rem; height:1.5rem; border-radius:9999px; background:#eff6ff; color:#2563eb; font-weight:700; font-size:0.8125rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
     ul.plain { margin:0.5rem 0 0; padding-left:1.125rem; font-size:0.9375rem; line-height:1.6; color:var(--ba-text); }
 
-    .bottom-nav { display:none !important; }
+    
+  
+    /* --- Assinatura page: tabs (same shape as servicos/03-service-edit.html + hotsite editor) --- */
+    .bill-wrap { min-width:0; }
+    @media (min-width:1024px) { .bill-wrap .form-actions, .bill-wrap .foot-links { display:none !important; } }
+    .pane-hint { font-size:0.8125rem; opacity:0.6; color:var(--ba-text); line-height:1.5; margin:0.75rem 0 0; }
+    .pane-sec { display:block; text-align:center; text-decoration:none; padding:0.75rem; margin-bottom:0.625rem; }
+    .pane-divider { margin-top:1rem; padding-top:1rem; border-top:1px solid var(--ba-secondary); }
+    .editor-tabs { display:flex; gap:0.25rem; padding:0 0 1rem; border-bottom:1px solid var(--ba-secondary); margin-bottom:1.25rem; overflow-x:auto; }
+    .editor-tab { padding:0.625rem 1rem; border-radius:var(--ba-radius) var(--ba-radius) 0 0; font-size:0.9375rem; font-weight:600; border:none; background:none; color:var(--ba-text); opacity:0.5; cursor:pointer; white-space:nowrap; font-family:inherit; }
+    .editor-tab.active { opacity:1; color:var(--ba-primary); border-bottom:2px solid var(--ba-primary); margin-bottom:-1px; }
+    .editor-panel { display:none; } .editor-panel.active { display:block; }
+    .tab-dirty-dot { display:none; width:0.4375rem; height:0.4375rem; border-radius:9999px; background:#f59e0b; margin-left:0.375rem; vertical-align:middle; }
+    .tab-dirty-dot.on { display:inline-block; }
+    .tab-label-short { display:none; }
+    @media (max-width:480px) { .tab-label-full { display:none; } .tab-label-short { display:inline; } .editor-tab { padding:0.625rem 0.5rem; font-size:0.8125rem; } .editor-tabs { gap:0; } }
+    .form-actions { align-items:center; flex-wrap:wrap; }
+    .btn-secondary.danger { color:#dc2626; border-color:#fca5a5; }
+    .btn-primary[aria-disabled="true"] { opacity:0.45; pointer-events:none; }
+    .plan-card { border:1.5px solid var(--ba-secondary); border-radius:var(--ba-radius); padding:1rem; margin-bottom:0.75rem; background:white; }
+    .plan-card.has-err { border-color:#ef4444; background:#fef2f2; }
+    .plan-card-main { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; }
+    .plan-card-main strong { color:var(--ba-text); font-size:0.9375rem; }
+    .plan-card-main small { display:block; opacity:0.6; font-size:0.8125rem; color:var(--ba-text); margin-top:0.125rem; }
+    .plan-price { display:block; font-size:0.8125rem; font-weight:600; color:var(--ba-text); margin-top:0.375rem; }
+    .toggle-switch { width:2.75rem; height:1.5rem; border-radius:9999px; background:#d1d5db; position:relative; cursor:pointer; flex-shrink:0; border:none; padding:0; }
+    .toggle-switch.on { background:var(--ba-primary); }
+    .toggle-switch:disabled { opacity:0.45; cursor:not-allowed; }
+    .toggle-knob { position:absolute; top:2px; left:2px; width:1.25rem; height:1.25rem; border-radius:9999px; background:white; transition:transform 0.15s; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
+    .toggle-switch.on .toggle-knob { transform:translateX(1.25rem); }
+    .tier-row { display:flex; gap:0.625rem; margin-top:0.875rem; padding-top:0.875rem; border-top:1px solid var(--ba-secondary); flex-wrap:wrap; }
+    .tier-opt { flex:1; min-width:9rem; border:1.5px solid var(--ba-secondary); border-radius:var(--ba-radius); padding:0.625rem 0.875rem; display:flex; gap:0.5rem; align-items:flex-start; cursor:pointer; color:var(--ba-text); font-size:0.9375rem; }
+    .tier-opt.on { border-color:#2563eb; border-width:2px; background:#eff6ff; }
+    .tier-opt.dis { opacity:0.5; cursor:not-allowed; }
+    .tier-opt small { display:block; opacity:0.65; font-size:0.75rem; }
+    #plan-preview ul { margin-bottom:0.75rem; } #plan-preview li { margin-bottom:0.375rem; }
+.foot-links { display:flex; flex-direction:column; gap:0.625rem; margin-top:0.75rem; }
+    .foot-links .btn-secondary { display:block; text-align:center; text-decoration:none; padding:0.75rem; }
+    .form-actions > .btn-primary:only-child { flex:1 1 100%; }
+    .text-link { color:#2563eb; text-decoration:underline; font-size:0.875rem; }
+    .inline-link { color:#2563eb; text-decoration:underline; }
+      .detail-aside > .fb { margin-top:0.75rem; }
+    .fb-m { margin-top:1.25rem; }
+    @media (min-width:1024px) { .fb-m { display:none; } }
   </style>
 </head>
 <body>
@@ -111,9 +155,9 @@
       </div>
     </aside>
 
-    <main class="main-content">
+    <main class="main-content" style="padding-bottom:5.5rem;">
       <div class="dashboard-body">
-<div class="detail-layout"><div style="max-width:40rem;">
+<div class="detail-layout"><div class="bill-wrap" style="max-width:40rem;">
 
 <h2 style="font-size:1.25rem;font-weight:700;color:var(--ba-text);margin:0 0 0.375rem;">Cancelar a assinatura de Lavacar BeloAuto?</h2>
 <p class="muted" style="margin-bottom:1.25rem;">Revise o que muda antes de confirmar.</p>
@@ -122,10 +166,8 @@
 <section class="section-card"><p class="section-card-title">Reembolso</p>
  <p style="font-size:0.9375rem;margin:0;color:var(--ba-text);">Não há valor a reembolsar. <strong>No teste</strong>, nada foi cobrado. <strong>Em atraso</strong>, o período atual está em aberto e não foi pago; períodos anteriores já pagos não são reembolsados.</p></section>
 <section class="section-card" style="background:#f8fafc;"><p class="section-card-title">E os seus dados?</p>
- <ul class="plain"><li>Guardamos tudo por <strong>180 dias</strong> após a suspensão se a conta já pagou alguma vez (conta em atraso), ou por <strong>90 dias</strong> se nunca pagou (teste).</li>
- <li>Depois dessa data, o negócio e os dados <strong>podem ser apagados</strong>.</li>
- <li>Você pode <strong>reativar</strong> quando quiser antes disso, pagando 1 mês.</li>
- <li>Se este for um teste que nunca foi pago, você também pode <a href="10-discard-trial-confirm.html" style="color:#2563eb;">descartar o teste</a>: apaga tudo agora e libera o nome do endereço.</li></ul></section>
+ <ul class="plain"><li>Seus dados são mantidos por pelo menos <strong>90 dias</strong> (<strong>180</strong> se já houve pagamento); depois disso <strong>podem ser apagados</strong>.</li>
+ <li>Você pode <strong>reativar</strong> pagando 1 mês, quando quiser antes disso.</li> <li>Se este for um teste que nunca foi pago, você também pode <a href="10-discard-trial-confirm.html" style="color:#2563eb;">descartar o teste</a>: apaga tudo agora e libera o nome do endereço.</li></ul></section>
 <div class="form-actions"><a href="01b-billing-trial.html" class="btn-secondary">Voltar</a><a href="01e-billing-suspended-canceled.html" class="btn-danger" style="text-decoration:none;text-align:center;">Cancelar assinatura</a></div>
 </div><aside class="detail-aside" aria-label="Ações"><div class="card" style="padding:1.25rem;">
  <a href="01e-billing-suspended-canceled.html" class="btn-danger" style="display:block;text-align:center;text-decoration:none;padding:.75rem;margin-bottom:.625rem;">Cancelar assinatura</a>
@@ -138,6 +180,9 @@
 
   
 
+  <nav class="bottom-nav"><a class="bottom-nav-item" href="../../../staff/prototypes/agenda/00-agenda.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Agenda</a><a class="bottom-nav-item" href="../../../staff/prototypes/horarios/00-schedule.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Horários</a><a class="bottom-nav-item" href="../../../staff/prototypes/servicos/01-servicos-list.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Serviços</a><a class="bottom-nav-item" href="../../../staff/prototypes/fidelidade/00-customer-search.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Fidelidade</a>
+    <button class="bottom-nav-item active" onclick="openSheet()"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>Mais</button>
+  </nav>
   <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet()"></div>
   <div class="bottom-sheet" id="manager-sheet">
     <div class="bottom-sheet-handle"></div>
