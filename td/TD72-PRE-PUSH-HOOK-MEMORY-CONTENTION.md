@@ -7,7 +7,7 @@
 - **Context**: `.githooks/pre-push`, `apps/backend/package.json` (`test:unit`, `test:cov`), `apps/backend/jest.config.ts`, and the docs and skill text that tell people to "check the machine" before a push
 - **Created**: 2026-12-03
 - **Discovered**: TD70-S00 (PR #879), 2026-12-03. A round-1 fix push failed with 10 Jest workers SIGTERMed while every executed test passed. `/proc/<pid>/cwd` showed a second `git push` from another worktree (the M26-S26 session) running at the same moment, and Claude Code reaped a background watcher for low memory twice.
-- **State**: Open — two stories, delivered in the same PR as TD70-S00 (owner decision, 2026-12-03); each begins with `/story-discovery`. Story 0 first.
+- **State**: Open — two stories, each begins with `/story-discovery`. Story 0 first, in its own PR: it was planned to ship with TD70-S00 (owner decision, 2026-12-03), but PR #879 merged on 2026-12-03 carrying only the Jest-cache change and the TD text, so nothing of this TD is delivered. Story 0 discovery ran 2026-12-04 (contract below).
 - **Related**: `archive/td/TD70-JEST-NODE-CACHE-OFF-TMPFS.md` (moved the Jest cache off the RAM-backed `/tmp`; this TD is about two hooks running at once), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the integration suite's heap and CI cost; not the pre-push unit run), `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (rows describing the symptom), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `docs/CI_CD_PIPELINE.md` (the pre-push hook paragraph)
 
 ## Problem
@@ -18,7 +18,7 @@ The host runs `earlyoom` (`-r 60 -m 5 -s 50 --prefer ^(node|jest|…)$`), which 
 
 The recorded history: M26-S22 (a failed hook, every test green), M26-S27 (748 of 749 suites, a worker killed), and TD70-S00 on 2026-12-03 (attempt 1: 750 of 751 suites, one worker killed, cause not identified; attempt 3: two hooks started in the same minute, PIDs 10356 (this worktree) and 10432 (the M26-S26 worktree) by `/proc/<pid>/cwd`, and the log of the first holds 10 SIGTERMed workers). The integration suite has the same shape and already runs as four shards for it (`docs/CI_TRAPS.md`, TD62).
 
-**Every worktree runs the same hook file.** `git config core.hooksPath` is `/opt/ikaro-base/.githooks`, an absolute path into the main checkout, so a worktree's own `.githooks/` copy is never executed and a change to the hook reaches worktree pushes only once it is on `main` and pulled there. `git rev-parse --git-common-dir` returns the same `/opt/ikaro-base/.git` from the main checkout and from any worktree.
+**Every worktree runs the same hook file.** `git config core.hooksPath` is `/opt/ikaro-base/.githooks`, an absolute path into the main checkout, so a worktree's own `.githooks/` copy is never executed and a change to the hook reaches worktree pushes only once it is on `main` and pulled there. All checkouts of the clone share one git common directory, but `git rev-parse --git-common-dir` only prints it as an absolute path from a linked worktree: from the main checkout it prints `.git`, and from `apps/backend` it prints `../../.git` (measured 2026-12-04, git 2.53.0). A lock path must use `git rev-parse --path-format=absolute --git-common-dir`.
 
 **What exists today is advice, not a guard.** `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) and `.claude/commands/pre-pr.md` ("Before starting, check the machine") tell a session to `pgrep` for another push or Jest run and wait. That cannot close a race: two sessions that look at the same moment both see an empty machine, and a session started later cannot see one that has not begun its heavy phase (the S26 hook was in `prettier --check` when mine started). Nothing in the repository serializes the hooks (`git grep flock` finds only Terraform and M17 text).
 
@@ -26,7 +26,7 @@ The recorded history: M26-S22 (a failed hook, every test green), M26-S27 (748 of
 
 ## Chosen approach (decided with the owner, 2026-12-03)
 
-1. **Serialize the hook first (Story 0).** Wrap the heavy `pnpm ci:fast` call in `flock` on a lock file in the git common directory, so a second push waits for the first instead of running beside it. It costs nothing when one session pushes, needs no change to the suite, and removes the cause of every failure above that came from two runs at once. `flock` is released by the kernel when its holder exits or is killed, so a dead push never leaves a stale lock.
+1. **Serialize the hook first (Story 0).** Wrap the heavy `pnpm ci:fast` call in `flock` on a lock file in the git common directory, so a second push waits for the first instead of running beside it. It costs nothing when one session pushes, needs no change to the suite, and removes the cause of every failure above that came from two runs at once. The kernel releases a `flock` when the last process holding the locked descriptor exits, so a dead push never leaves a stale lock; a child the command spawned that outlives it keeps the lock until it ends, which is correct because that child is still using the memory.
 2. **Measure before changing the suite (Story 1).** Compare `--maxWorkers=1` and `2`, and per-worker memory (the unit project keeps the type-aware ts-jest compile, so each worker holds a whole TypeScript program), with the host quiet, and change the setting only if the numbers justify it.
 
 Rejected, with reasons:
@@ -51,33 +51,65 @@ Rejected, with reasons:
 **Description:**
 Make a second pre-push hook wait for the first.
 
-1. **The lock.** In `.githooks/pre-push`, the last line `pnpm ci:fast` runs under `flock` on `"$(git rev-parse --git-common-dir)/ikaro-pre-push.lock"` (absolute from any worktree, shared by all of them). When the lock is held the hook prints one line saying it is waiting for another push's checks, then blocks until it is free.
-2. **What is locked.** Only the heavy leg (`ci:fast`). The docs and tooling branch that runs `pnpm architecture-check` alone is decided at discovery (that script runs with a 4096 MB heap ceiling, `packages/architecture-check/package.json` `check`, so its real peak must be measured before it is left outside the lock).
-3. **Discovery decisions, each with a recommendation:** where the logic lives (inline in the hook, or a small tested script the hook calls, `scripts/` already holds `node --test` specs of shell scripts such as `scripts/pr-round-status.spec.cjs`); what the hook does when `flock` is not installed (the host is Linux; a contributor on macOS has none) — fail open with a warning is the recommendation, never a silent skip; whether the wait has a limit; and how the change is verified, given that worktree pushes run the main checkout's hook file (`git -c core.hooksPath=<worktree>/.githooks push` or running the hook script directly from two worktrees).
-4. **Docs.** `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (the rows that prescribe `pgrep` and waiting) and `.claude/commands/pre-pr.md` ("check the machine") say the hooks queue now and that a heavy run that is not the hook (an integration shard, a review, local Playwright) is still the contributor's to check; `docs/CI_CD_PIPELINE.md` says the hook is serialized. Regenerate the `.agents/skills/pre-pr/SKILL.md` mirror with `bash scripts/codex-skill.sh` in the same commit.
+1. **The lock.** `scripts/pre-push-lock.sh <command…>` opens `"$(git rev-parse --path-format=absolute --git-common-dir)/ikaro-pre-push.lock"` on a file descriptor, takes the lock, and then `exec`s the command, so the lock lives as long as any process holding the descriptor. When the lock is held it prints one line saying it is waiting for another push's checks, then blocks until it is free (no limit; Ctrl-C ends the wait and a canceled waiter never starts its command).
+2. **What is locked.** Both hook branches run through the script: `pnpm ci:fast` and the docs/tooling branch's `pnpm architecture-check` (measured 2026-12-04: peak 2,644,776 kB resident, 57 s, on a quiet host, so one docs-only push beside a `ci:fast` would exceed 7.9 GB).
+3. **Where it lives and how the hook finds it.** In the script, not inline: it is the shape of `scripts/pr-round-status.sh` (script, `node --test` spec, root `*:test` script, `pr-quality.yml` step), it can be reused for another heavy command, and the spec tests it without git's pre-push stdin protocol. The hook calls it as `bash "$(dirname "$0")/../scripts/pre-push-lock.sh" <command>`, never through the cwd: every worktree runs the main checkout's hook file (`core.hooksPath` is `/opt/ikaro-base/.githooks`), and a worktree created before this merges has no copy of the script.
+4. **Degraded and failing cases.** `flock` not installed (stock macOS, probably Git Bash): print a warning and run the command unlocked. `flock` installed but the lock cannot be opened or its directory cannot be resolved: reject the push with a diagnostic (a fault on a host that has the tool loses the protection silently otherwise). A `flock` error other than contention is the same fault, never a reason to wait or to proceed. The conflict exit code of the non-blocking attempt is its own value, so contention is told apart from any other error.
+5. **Docs.** `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (the rows that prescribe `pgrep` and waiting, and the port-14443 row that blames another session's pre-push hook) and `.claude/commands/pre-pr.md` ("check the machine") say the hooks queue now and that a heavy run that is not the hook (an integration shard, a review, local Playwright) is still the contributor's to check; `docs/CI_CD_PIPELINE.md` says the hook is serialized. Regenerate the `.agents/skills/pre-pr/SKILL.md` mirror with `bash scripts/codex-skill.sh` in the same commit.
 
 **Backend HTTP surface:** none.
 **BFF endpoint spec:** none.
 **New migration / i18n keys / env vars / feature flags:** none. No new variable; the lock file lives in the git directory and is never committed.
 
-**Files to create/modify:** locked at `/story-discovery`. Candidates: `.githooks/pre-push` (modify), a tested wrapper under `scripts/` with its `node --test` spec and a root `package.json` script plus a `pr-quality.yml` step if one is added, `docs/CI_TRAPS.md`, `docs/CI_CD_PIPELINE.md`, `.claude/commands/pre-pr.md` and its `.agents/skills/pre-pr/SKILL.md` mirror.
+**Files to create/modify (locked 2026-12-04):**
+- create `scripts/pre-push-lock.sh`, `scripts/pre-push-lock.spec.cjs`
+- modify `.githooks/pre-push` (both branches through the script; header comment), `package.json` (root script `pre-push-lock:test` = `node --test scripts/pre-push-lock.spec.cjs`), `.github/workflows/pr-quality.yml` (one step after `jest-cache-directory:test`, with a comment)
+- modify `docs/CI_TRAPS.md` (the `Test Suites: N failed … SIGTERM` row and the port-14443 row, plus a sentence under the § Pre-push hook failures (`ci:fast`) heading if the rows need it), `docs/CI_CD_PIPELINE.md` (§ Local pre-push validation), `.claude/commands/pre-pr.md` (Step 4 "check the machine") and regenerate `.agents/skills/pre-pr/SKILL.md` with `bash scripts/codex-skill.sh` (every other mirror is byte-identical today, so `git status` must show only `pre-pr` changed)
+- verify-only: `.copilot/context.md` §0 (its text stays true; editing it triggers the section budgets and the scenario eval), `.claude/commands/implement-story.md` Step 4, `docs/ENGINEERING_RULES_TESTING.md` (Story 1 owns the worker-count table)
 
 **Acceptance criteria — product:**
 - [ ] Two pushes with app changes started at the same moment from two different worktrees run `ci:fast` one after the other; neither loses a Jest worker to SIGTERM, and the second prints that it is waiting.
-- [ ] A push that is killed while holding the lock leaves nothing behind: the next push starts at once.
-- [ ] A single push behaves and costs exactly what it does today.
-- [ ] A docs/tooling-only push is unchanged unless discovery decides to lock it (then it waits like any other).
+- [ ] A push whose process tree is killed while holding the lock leaves nothing behind: the next push starts at once. A child that outlives its parent keeps the lock until it ends (the memory is still in use).
+- [ ] A single push behaves and costs exactly what it does today, and prints nothing extra.
+- [ ] A docs/tooling-only push runs `architecture-check` under the same lock and waits like any other push.
+- [ ] `flock` not installed: the push prints a warning and runs unlocked. `flock` installed but the lock cannot be opened: the push is rejected with a diagnostic.
 - [ ] No doc or skill text tells a contributor to `pgrep` and wait as the only protection against two hooks.
 
-**Acceptance criteria — technical:**
-- Unit: a spec of the lock wrapper (or hook script) that runs two real processes: the second does not start its command before the first ends; the exit status of the wrapped command is returned unchanged for 0 and non-zero; killing the holder with SIGKILL frees the lock; a missing `flock` follows the decided path. Named scenarios are fixed at discovery.
+**Acceptance criteria — technical:** (every scenario is a `node:test` of real processes in `scripts/pre-push-lock.spec.cjs`; each fails if the named production line is removed)
+- Unit, wrapper:
+  - an uncontended run executes the command, passes its stdout and prints no waiting line
+  - exit statuses 0, 1, 7 and 99 come back unchanged (99 pins that the lock never uses its own exit code for the command)
+  - a second invocation started while the first holds the lock does not start its command until the first ends (order log) and prints exactly one waiting line
+  - three waiters at once never overlap (concurrent-command counter stays at 1)
+  - the repo root, a subfolder and a linked worktree of one repo (`git init` + `git worktree add` in a temp dir) contend on one lock
+  - SIGKILL of the holder's whole process group lets the next invocation start without waiting
+  - SIGKILL of only the command while a child it spawned survives keeps the lock held until the child ends
+  - a waiter canceled with SIGTERM or SIGINT never starts its command
+  - `flock` absent from `PATH`: one warning, the command runs, its status passes through
+  - lock file cannot be opened (a directory at the lock-file path, deterministic for a privileged user): a diagnostic and a non-zero exit, the command never runs
+  - a `flock` error that is not contention is not treated as contention (no wait, no unlocked run)
+  - arguments with spaces, quotes and `$` reach the command unchanged
+- Unit, hook glue (the real `.githooks/pre-push` copied into a temp tree with a fake `pnpm` on `PATH`, real git stdin lines for real commits):
+  - a commit changing `apps/x.ts`: the fake receives `ci:fast`, under the lock (two hooks started together run it one after the other)
+  - a commit changing only a markdown file: the fake receives `architecture-check` and the skip line is printed, under the lock
+  - one app hook and one docs-only hook started together share one lock (never run together)
+  - the fake exits 3: the hook exits non-zero
+  - the hook invoked by absolute path from a cwd that is another worktree without `scripts/pre-push-lock.sh` still finds the script
 - Integration: n/a (tooling, no database).
 - Tenant isolation: n/a (no tenant data).
-- Verification run (named, results in the PR body): start the hook from two worktrees at once (two terminals or two background jobs) and record the order, the wait line and both exit statuses; record `free -m` at the heavy phase of each.
+- Verification run (named, results in the PR body): with the change on a branch, push for real, through the changed hook (`git -c core.hooksPath=<worktree>/.githooks push`), from two worktrees at once to a throwaway bare repository in the scratchpad (never `origin`), with app code in each diff so `ci:fast` runs. Record the order, the waiting line, both exit statuses and `free -m` at the heavy phase of each; check the lock is free only after both have finished (a second holder may legitimately take it first); then one extra single push alone, followed at once by `flock -n <lock> true`, proves the real `ci:fast` leaves no process holding the descriptor.
 - E2E: none: covered by the verification run above.
-- [ ] `pnpm architecture-check` clean (including `doc-link-integrity` for the edited docs), `.agents` mirror regenerated.
-- [ ] Coverage ≥80% on changed code
+- [ ] `pnpm architecture-check` clean (including `doc-link-integrity` for the edited docs), `.agents` mirror regenerated, `pnpm pre-push-lock:test` green locally and as the new `pr-quality.yml` step on the PR.
+- [ ] Coverage ≥80% on changed code (n/a for the `.sh`/`.cjs` tooling, which Sonar does not instrument; recorded, not skipped)
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-04):**
+- **Pattern:** none beyond plain composition: a wrapper script that holds an advisory file lock for the life of the wrapped command. Force: two heavy hook runs at once exceed the 7.9 GB host and `earlyoom` SIGTERMs Jest workers.
+- **Decisions:** 1. Lock both hook branches → yes (decided by: user; evidence: `architecture-check` peak 2.6 GB, 57 s). 2. Logic in a tested wrapper script, not inline or a Node wrapper → yes (user; evidence: `scripts/pr-round-status.sh` precedent). 3. Wait limit → none, Ctrl-C ends the wait (user). 4. `flock` missing → warn and run unlocked; lock unopenable or unresolvable → reject with a diagnostic (user; the reject half was the reviewer's recommendation). 5. Lock path from `git rev-parse --path-format=absolute --git-common-dir`, the plain form is relative from the main checkout (evidence: measured). 6. Descriptor lock then `exec "$@"`, not `flock <file> <cmd>`, no `-o`, no `-E` for the command: SIGTERM to `flock` leaves its child running, and its conflict code collides with a command that exits 99; without `-o` the lock outlives a killed wrapper while a child still holds the descriptor (evidence: prototype runs, 2026-12-04). 7. The hook finds the script through `dirname "$0"`, never the cwd (evidence: `core.hooksPath` is `/opt/ikaro-base/.githooks`).
+- **Design review:** `scripts/pre-push-lock.sh`: no port (a process wrapper); degraded mode (no `flock`) is the second path; called only by `.githooks/pre-push`; likely next changes: serialize another heavy local command (a lock-name argument plus the caller, 2 files), add a wait limit (one `flock -w` flag plus a spec row, 2 files); not a hot path.
+- **Out of scope / Non-goals:** Story 1 (worker count); serializing non-hook heavy runs (integration shards, `/pre-pr`, Playwright, a review); `.copilot/context.md`; packaging `flock` for macOS or Windows; showing who holds the lock.
+- **Independent review:** Codex (independent), 1 round, VERDICT `BLOCKED_NEEDS_DECISION` (0 Critical, 4 Important, 1 Minor, 1 question added); all five findings accepted and reflected above (hook-level verification, release checked after the queue drains, waiter cancellation and mixed-branch and deterministic open-failure scenarios, the unopenable-lock decision, TD narrative corrected); the four design questions went to the user. The reviewer could not re-run the measurements, so they are marked unverified by it and verified by the author on 2026-12-04.
+- **Not verified:** `flock` behaviour on macOS and Git for Windows (not installed here; the warning path is spec'd instead); that a full real `ci:fast` leaves no process holding the descriptor (the verification run proves it); a real two-worktree run through the hook (after implementation). The pre-push hook that runs for this story's own push is the old one: root `package.json` is outside the hook's `skip_pattern`, so that push runs `ci:fast` without the lock.
 
 ### Story 1 — Measure 1 vs 2 Jest workers and per-worker memory, then decide ⚪
 
