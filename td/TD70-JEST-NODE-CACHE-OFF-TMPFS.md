@@ -7,7 +7,7 @@
 - **Context**: every Jest config (`apps/backend`, `apps/bff`, nine `packages/*`), `scripts/`, `packages/architecture-check`, root and app `package.json` scripts, and the docs and skill text that tell people to clear `/tmp/jest_rs`
 - **Created**: 2026-12-02
 - **Discovered**: M26-S27 (PR #874), 2026-12-02. The pre-push hook's backend unit run ended with 748 of 749 suites passed (9,051 tests) and one `Test suite failed to run` for `signal=SIGTERM`; earlier the same day the Claude Code harness stopped a background `git push` for low memory. With no test or app process running, `/tmp` held 2.7 GB.
-- **State**: Story 0 ✅ Done (PR #879, merged 2026-12-03). Story 1 is discovered (2026-12-03) and READY to implement: Node's compile cache is not relocated or disabled in the scripts; `/mark-done` clears it (see Story 1 for the measurements behind that decision).
+- **State**: ✅ Done — Story 0 (PR #879, 2026-12-03) and Story 1 (PR #882, 2026-12-04): the Jest cache lives off the RAM-backed `/tmp`, and `/mark-done` step 8b clears Node's compile cache (the scripts are not changed; see Story 1 for the measurements behind that decision).
 - **Related**: `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (three rows describe the symptom and prescribe `rm -rf /tmp/jest_rs`), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY` (the suite's own heap and CI cost; this TD is about where the caches live, not how much a suite retains), `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit
 
 ## Problem
@@ -116,7 +116,7 @@ Give every Jest config an explicit `cacheDirectory` on disk and make that unforg
 - **Independent review:** Codex via `/external-review`, 1 round, VERDICT: CHANGES_REQUESTED (critical=0, important=5, minor=1), all accepted and reflected above; no second round (the rework followed the reviewer's own suggestions; no design the reviewer had not seen). No disagreements.
 - **Not verified at discovery (checked at implementation, 2026-12-03):** `pnpm dep-cruise` accepts the `require('../../scripts/…')` from the configs (clean); `pnpm knip` is report-only in CI and flags none of the new files; `--showConfig` prints a `cacheDirectory` under `~/.cache/ikaro/jest/<package>` for all 11 configs (the backend for each of its 3 projects). Still not verified: whether `apps/web` Vitest writes under `/tmp`; the earlyoom log (unreadable by this user).
 
-### Story 1 — Clear Node's compile cache at `/mark-done` (no script change)
+### Story 1 — Clear Node's compile cache at `/mark-done` (no script change) ✅ Done
 
 **Agent:** devops
 **Complexity:** S
