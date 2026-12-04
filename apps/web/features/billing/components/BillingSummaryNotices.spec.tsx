@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
 import { createBillingFormatters } from '../model/billing-format';
 import { buildBillingView } from '../model/billing-view-model';
@@ -329,5 +330,66 @@ describe('BillingSummaryNotices', () => {
         'We are still confirming the payment',
       );
     });
+  });
+});
+
+describe('BillingSummaryNotices — the billing address', () => {
+  const NO_LINK = { hasPaymentLink: false, paymentLinkExpiresAt: null };
+
+  it.each([
+    ['a ready link', {}],
+    [
+      'an expired link',
+      { hasPaymentLink: false, paymentLinkExpiresAt: '2026-11-09T12:00:00.000Z' },
+    ],
+    ['a link still being prepared', NO_LINK],
+  ])('adds the address notice next to %s', (_name, charge) => {
+    renderNotices({ addressRequired: true, openCharge: makeOpenCharge(charge) });
+
+    expect(screen.getByTestId('billing-notice-address-required')).toBeInTheDocument();
+  });
+
+  it('adds the address notice with no charge at all', () => {
+    renderNotices({ addressRequired: true });
+
+    expect(screen.getByTestId('billing-notice-address-required')).toBeInTheDocument();
+  });
+
+  it('replaces "preparing the link" with the address notice when the address is the reason', () => {
+    renderNotices({ addressRequired: true, openCharge: makeOpenCharge(NO_LINK) });
+
+    expect(screen.queryByTestId('billing-notice-link-preparing')).not.toBeInTheDocument();
+    expect(screen.getByTestId('billing-notice-address-required')).toBeInTheDocument();
+  });
+
+  it('keeps "preparing the link" when the address is complete (named)', () => {
+    renderNotices({ addressRequired: false, openCharge: makeOpenCharge(NO_LINK) });
+
+    expect(screen.getByTestId('billing-notice-link-preparing')).toBeInTheDocument();
+    expect(screen.queryByTestId('billing-notice-address-required')).not.toBeInTheDocument();
+  });
+
+  it('never shows the address notice to an exempt account', () => {
+    renderNotices({ exempt: true, addressRequired: true });
+
+    expect(screen.queryByTestId('billing-notice-address-required')).not.toBeInTheDocument();
+  });
+
+  it('leads to the Dados tab from the notice', async () => {
+    const summary = makeBillingSummary({ addressRequired: true });
+    const onSelectTab = vi.fn();
+    renderWithIntl(
+      <BillingSummaryNotices
+        summary={summary}
+        view={buildBillingView(summary)}
+        f={f}
+        now={NOW}
+        onSelectTab={onSelectTab}
+      />,
+    );
+
+    await userEvent.click(screen.getByTestId('billing-address-required-action'));
+
+    expect(onSelectTab).toHaveBeenCalledWith('dados');
   });
 });

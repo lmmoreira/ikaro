@@ -675,4 +675,37 @@ describe('BillingSummaryTab content', () => {
 
     expect(onSelectTab).toHaveBeenCalledWith('automatica');
   });
+
+  // UC-118: the link is missing because the address is, so the pane leads to the Dados tab.
+  it('replaces "Preparando o link…" with the Dados button when the address is missing', async () => {
+    const onSelectTab = vi.fn();
+    renderWithIntl(
+      <Harness
+        onSelectTab={onSelectTab}
+        summary={makeBillingSummary({
+          addressRequired: true,
+          openCharge: makeOpenCharge({ hasPaymentLink: false, paymentLinkExpiresAt: null }),
+        })}
+      />,
+    );
+
+    expect(screen.queryByText('Preparando o link…')).toBeNull();
+    expect(screen.queryByTestId('billing-notice-link-preparing')).toBeNull();
+    expect(screen.getByTestId('billing-notice-address-required')).toBeInTheDocument();
+    await userEvent.click(paneButton('Dados de cobrança'));
+
+    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(api.createPaymentLink).not.toHaveBeenCalled();
+  });
+
+  it('keeps the payment button and adds the address notice for a ready link', () => {
+    renderWithIntl(
+      <Harness
+        summary={makeBillingSummary({ addressRequired: true, openCharge: makeOpenCharge() })}
+      />,
+    );
+
+    expect(paneLabels()).toContain('Pagar agora');
+    expect(screen.getByTestId('billing-notice-address-required')).toBeInTheDocument();
+  });
 });

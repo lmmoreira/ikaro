@@ -3156,8 +3156,7 @@
         "dadosShort": "Details",
         "automaticaShort": "Automatic",
         "dirty": "Unsaved changes",
-        "planoSoon": "Choosing your plan is coming soon.",
-        "dadosSoon": "Billing details are coming soon."
+        "planoSoon": "Choosing your plan is coming soon."
       },
       "status": {
         "TRIAL": "Trial",
@@ -3188,6 +3187,57 @@
         "stillProcessingTitle": "We are still confirming the payment",
         "stillProcessingBody": "You came back from the payment page, but it does not show as confirmed yet. Pix and boleto can take from a few minutes up to one business day to clear: refresh in a moment. If you did not finish paying, try again.",
         "failureTitle": "Could not open the payment page"
+      },
+      "identity": {
+        "title": "Billing details",
+        "intro": "Your tax ID and full billing address are needed to issue your invoices; legal name and billing e-mail are optional. This information appears on your billing documents. If the e-mail is empty, we send to the managers' e-mails.",
+        "loadErrorTitle": "We could not load your billing details",
+        "loadErrorBody": "We had a problem fetching the data. Check your connection and try again.",
+        "refreshErrorTitle": "We could not refresh your billing details",
+        "refreshErrorBody": "We are showing the last reading, which may be out of date. What you typed was kept.",
+        "fields": {
+          "taxIdType": "Document type",
+          "taxIdHint": "Numbers only, or in the format {example}.",
+          "legalName": "Legal name",
+          "billingEmail": "Billing e-mail",
+          "billingEmailHint": "Receives notices and payment links.",
+          "country": "Country",
+          "neighborhood": "Neighborhood"
+        },
+        "taxIdTypes": {
+          "CNPJ": "CNPJ",
+          "CPF": "CPF",
+          "EIN": "EIN",
+          "OTHER": "Other document"
+        },
+        "address": {
+          "legend": "Billing address",
+          "zipHint": "Enter the postal code to fill in the address",
+          "searching": "Looking up the address…",
+          "notFound": "We could not find that postal code. Fill in the address manually."
+        },
+        "errors": {
+          "fieldRequired": "Fill in this field.",
+          "taxIdRequired": "Enter the {label}: it cannot be left blank.",
+          "postalInvalid": "Invalid format for {label}. Example: {example}.",
+          "stateInvalid": "Invalid {label}: use {max} capital letters."
+        },
+        "pane": {
+          "save": "Save changes",
+          "saving": "Saving…",
+          "revert": "Cancel",
+          "hint": "Saves only the “Billing details” tab.",
+          "savedTitle": "Billing details saved",
+          "savedBody": "We updated the information. It applies to your next invoices.",
+          "fixFields": "{count, plural, one {Fix the highlighted field to save} other {Fix the # highlighted fields to save}}",
+          "saveFailed": "We could not save. Please try again."
+        },
+        "addressRequired": {
+          "title": "Add your company's full address",
+          "body": "We need your full address to issue your invoices and calculate tax. It unlocks choosing your first paid plan.",
+          "trialEnd": "Without it we cannot bill you, and the account is suspended when the trial ends on {date}. Nothing else is required to keep using Ikaro during the trial.",
+          "action": "Fill in billing details"
+        }
       },
       "exempt": {
         "title": "Account exempt from billing",

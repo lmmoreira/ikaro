@@ -288,3 +288,57 @@ describe('summaryHintKey', () => {
     expect(summaryHintKey(buildBillingView(makeBillingSummary(summary), flow))).toBe(expected);
   });
 });
+
+describe('buildSummaryButtons — the billing address', () => {
+  const NO_LINK = { hasPaymentLink: false, paymentLinkExpiresAt: null };
+
+  it('replaces the disabled "Preparando o link…" with the Dados button, and makes no payment call', () => {
+    const onSelectTab = vi.fn();
+    const onPay = vi.fn();
+    const buttons = buttonsFor(
+      { addressRequired: true, openCharge: makeOpenCharge(NO_LINK) },
+      { onSelectTab, onPay },
+    );
+
+    const primary = buttons[0];
+    expect(primary).toMatchObject({
+      key: 'identity',
+      label: 'Dados de cobrança',
+      variant: 'default',
+    });
+    expect(primary?.disabled).toBeUndefined();
+    primary?.onClick?.();
+    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onPay).not.toHaveBeenCalled();
+    expect(buttons.map((button) => button.key)).not.toContain('preparing');
+  });
+
+  it('does not draw the Dados button twice after a payment-link refusal for the address', () => {
+    const buttons = buttonsFor(
+      { addressRequired: true, openCharge: makeOpenCharge(NO_LINK) },
+      { offerIdentity: true },
+    );
+
+    expect(buttons.filter((button) => button.key === 'identity')).toHaveLength(1);
+  });
+
+  it('keeps the payment button of a ready or expired link whatever the address', () => {
+    const ready = buttonsFor({ addressRequired: true, openCharge: makeOpenCharge() });
+    const expired = buttonsFor({
+      addressRequired: true,
+      openCharge: makeOpenCharge({
+        hasPaymentLink: false,
+        paymentLinkExpiresAt: '2026-11-09T12:00:00.000Z',
+      }),
+    });
+
+    expect(ready[0]?.key).toBe('pay');
+    expect(expired[0]?.key).toBe('generate-link');
+  });
+
+  it('keeps the disabled "Preparando o link…" when the address is complete (named)', () => {
+    const buttons = buttonsFor({ addressRequired: false, openCharge: makeOpenCharge(NO_LINK) });
+
+    expect(buttons[0]).toMatchObject({ key: 'preparing', disabled: true });
+  });
+});

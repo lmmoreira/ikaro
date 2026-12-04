@@ -4,7 +4,7 @@ import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { useTranslations } from 'next-intl';
 import type { Address, HotsiteAddressSpec } from '@ikaro/types';
-import { useAddressLookup } from '@/features/booking/hooks/useAddressLookup';
+import { useAddressLookup } from '@/shared/lib/address/use-address-lookup';
 import type { AddressLookup } from '@/shared/lib/address/address-lookup.port';
 import { viaCepAddressLookup } from '@/shared/lib/address/viacep-address-lookup.adapter';
 

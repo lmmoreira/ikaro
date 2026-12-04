@@ -3156,8 +3156,7 @@
         "dadosShort": "Dados",
         "automaticaShort": "Automática",
         "dirty": "Alterações não salvas",
-        "planoSoon": "A escolha do plano chega em breve.",
-        "dadosSoon": "Os dados de cobrança chegam em breve."
+        "planoSoon": "A escolha do plano chega em breve."
       },
       "status": {
         "TRIAL": "Em teste",
@@ -3188,6 +3187,57 @@
         "stillProcessingTitle": "Ainda estamos confirmando o pagamento",
         "stillProcessingBody": "Você voltou da página de pagamento, mas ele ainda não aparece como confirmado. Pix e boleto podem levar de alguns minutos até um dia útil para compensar: atualize em instantes. Se você não chegou a concluir o pagamento, tente de novo.",
         "failureTitle": "Não foi possível abrir a página de pagamento"
+      },
+      "identity": {
+        "title": "Dados de cobrança",
+        "intro": "O CPF ou CNPJ e o endereço completo são obrigatórios para emitir a cobrança e a nota fiscal; razão social e e-mail de cobrança são opcionais. Essas informações aparecem nos seus documentos de cobrança. Se o e-mail ficar vazio, enviamos para os e-mails dos gerentes.",
+        "loadErrorTitle": "Não foi possível carregar os dados de cobrança",
+        "loadErrorBody": "Tivemos um problema ao buscar os dados. Verifique sua conexão e tente novamente.",
+        "refreshErrorTitle": "Não foi possível atualizar os dados de cobrança",
+        "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. O que você digitou foi mantido.",
+        "fields": {
+          "taxIdType": "Tipo de documento",
+          "taxIdHint": "Somente números ou no formato {example}.",
+          "legalName": "Razão social",
+          "billingEmail": "E-mail de cobrança",
+          "billingEmailHint": "Receberá os avisos e links de pagamento.",
+          "country": "País",
+          "neighborhood": "Bairro"
+        },
+        "taxIdTypes": {
+          "CNPJ": "CNPJ",
+          "CPF": "CPF",
+          "EIN": "EIN",
+          "OTHER": "Outro documento"
+        },
+        "address": {
+          "legend": "Endereço de cobrança",
+          "zipHint": "Digite o CEP para preencher o endereço",
+          "searching": "Buscando endereço…",
+          "notFound": "Não encontramos esse CEP. Preencha o endereço manualmente."
+        },
+        "errors": {
+          "fieldRequired": "Preencha este campo.",
+          "taxIdRequired": "Informe o {label}: ele não pode ficar em branco.",
+          "postalInvalid": "Formato inválido para {label}. Exemplo: {example}.",
+          "stateInvalid": "{label} inválida: use {max} letras maiúsculas."
+        },
+        "pane": {
+          "save": "Salvar alterações",
+          "saving": "Salvando…",
+          "revert": "Cancelar",
+          "hint": "Salva só a aba “Dados de cobrança”.",
+          "savedTitle": "Dados de cobrança salvos",
+          "savedBody": "Atualizamos as informações. Elas valem para as próximas cobranças.",
+          "fixFields": "{count, plural, one {Corrija o campo destacado para salvar} other {Corrija os # campos destacados para salvar}}",
+          "saveFailed": "Não foi possível salvar. Tente novamente."
+        },
+        "addressRequired": {
+          "title": "Informe o endereço completo da empresa",
+          "body": "Precisamos do endereço completo para emitir a cobrança e a nota fiscal. Ele libera a escolha do primeiro plano pago.",
+          "trialEnd": "Sem isso não conseguimos cobrar e a conta é suspensa quando o teste termina em {date}. Nada mais é exigido para continuar usando o Ikaro durante o teste.",
+          "action": "Preencher dados de cobrança"
+        }
       },
       "exempt": {
         "title": "Conta isenta de cobrança",
