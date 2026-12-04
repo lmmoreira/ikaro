@@ -103,6 +103,7 @@ git ls-remote origin refs/heads/<branch>                               # must eq
 ```
 
 - Wait in the same turn, on the exact PID. Never end a turn to wait for the push (nothing wakes the session) and never wait with a `pgrep -f <pattern>` loop (it matches its own shell). Never `pkill -f`: list PIDs and kill those.
+- **A push with no output for minutes may be queued, not hung.** The hook's heavy command runs under one lock shared by every worktree (`scripts/pre-push-lock.sh`, TD72), so behind another push the log shows only `pre-push: another push's checks are running; waiting for them to finish`. There is no wait limit and that is normal: keep waiting on your PID. To see who holds the lock, `pgrep -a flock`; never kill the holder or your own waiting push to "unstick" it, and never `--no-verify`.
 - Done only when the remote head equals the noted commit and the log shows no rejected ref or hook failure. An exit status alone is not proof; an older commit already on the remote looks like success.
 - Rejected means the hook failed: read the log (`grep -E '^\S+:[0-9]+ \[' <log>` lists `architecture-check` violations), fix, re-stage, `git commit --amend --no-edit` the unpushed commit, push again. Do not edit tracked files while the hook runs. Known traps: `docs/CI_TRAPS.md` (the `nohup git push` "exit code 0" row and the edited-meanwhile row).
 - If the session detached mid-hook, the result is unknown: read the log and wait for the real exit status.
