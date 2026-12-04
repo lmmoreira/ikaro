@@ -52,6 +52,10 @@ jobs:
       # one pins what the helper returns.
       - run: pnpm jest-cache-directory:test
 
+      # The lock wrapper the pre-push hook runs its heavy command under (TD72): serialization across
+      # worktrees, release when the holder dies, cancel while waiting, and the hook's own wiring.
+      - run: pnpm pre-push-lock:test
+
   dependency-cruise:
     name: Dependency graph validation
     runs-on: ubuntu-latest
