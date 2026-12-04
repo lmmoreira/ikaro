@@ -96,7 +96,9 @@ describe('useBillingIdentityForm', () => {
 
     expect(updateBillingIdentity).not.toHaveBeenCalled();
     expect(result.current.pane?.variant).toBe('error');
-    expect(result.current.wiring.fieldErrors.taxId).toBeTruthy();
+    expect(result.current.wiring.fieldErrors.taxId).toBe(
+      'Informe o documento fiscal: ele não pode ficar em branco.',
+    );
   });
 
   it('keeps the draft and shows the problem when the save is refused', async () => {

@@ -3218,7 +3218,7 @@
         },
         "errors": {
           "fieldRequired": "Fill in this field.",
-          "taxIdRequired": "Enter the {label}: it cannot be left blank.",
+          "taxIdRequired": "Enter the tax ID: it cannot be left blank.",
           "postalInvalid": "Invalid format for {label}. Example: {example}.",
           "stateInvalid": "Invalid {label}: use {max} capital letters."
         },

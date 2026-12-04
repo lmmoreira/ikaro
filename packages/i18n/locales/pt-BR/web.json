@@ -3218,7 +3218,7 @@
         },
         "errors": {
           "fieldRequired": "Preencha este campo.",
-          "taxIdRequired": "Informe o {label}: ele não pode ficar em branco.",
+          "taxIdRequired": "Informe o documento fiscal: ele não pode ficar em branco.",
           "postalInvalid": "Formato inválido para {label}. Exemplo: {example}.",
           "stateInvalid": "{label} inválida: use {max} letras maiúsculas."
         },
