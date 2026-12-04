@@ -176,7 +176,7 @@ The story as first written (set `NODE_COMPILE_CACHE` or `NODE_DISABLE_COMPILE_CA
   - [ ] both roots absent, and an existing but empty root, exit 0
   - [ ] an empty `U` or `HOME` aborts before any `rm` (nothing deleted)
   - [ ] concurrent use: `tsc` (four at once), eslint, jest, prettier and `pnpm` run to exit 0 while the cache folder is deleted repeatedly (observed with Node v24.21.0, `typescript` 5.9.3 and 6.0.3; the docs say exactly this and no more: a failed cache flush only re-warms, and other Node or tool versions are not covered)
-  - [ ] the shipped step run once for real on this host over cache entries a real `tsc` run just wrote through the stopgap symlink: `du -sm ~/.cache/node-compile-cache` before and after, and `ls -l /tmp/node-compile-cache` still shows the link
+  - [ ] the shipped step run once for real on this host over cache entries a real Node tool run (any of eslint, prettier, `tsc`, jest or `pnpm` writes them) just wrote through the stopgap symlink: `du -sm ~/.cache/node-compile-cache` before and after, and `ls -l /tmp/node-compile-cache` still shows the link
   - [ ] `git status` after `bash scripts/codex-skill.sh` shows only `.agents/skills/mark-done/SKILL.md` besides the edited docs
 - [ ] `pnpm architecture-check` clean (including `doc-link-integrity` for the new section's pointers) and `pnpm prettier --check .` clean.
 - [ ] Live CI check: none beyond the PR's own `PR — Quality Gates` run (no workflow, script or `.github/` file changes); its prettier and `architecture-check` jobs are green.
