@@ -7,7 +7,7 @@
 - **Context**: `.githooks/pre-push`, `apps/backend/package.json` (`test:unit`, `test:cov`), `apps/backend/jest.config.ts`, and the docs and skill text that tell people to "check the machine" before a push
 - **Created**: 2026-12-03
 - **Discovered**: TD70-S00 (PR #879), 2026-12-03. A round-1 fix push failed with 10 Jest workers SIGTERMed while every executed test passed. `/proc/<pid>/cwd` showed a second `git push` from another worktree (the M26-S26 session) running at the same moment, and Claude Code reaped a background watcher for low memory twice.
-- **State**: Open — two stories, each begins with `/story-discovery`. Story 0 first, in its own PR: it was planned to ship with TD70-S00 (owner decision, 2026-12-03), but PR #879 merged on 2026-12-03 carrying only the Jest-cache change and the TD text, so nothing of this TD is delivered. Story 0 discovery ran 2026-12-04 (contract below).
+- **State**: ✅ Done — both stories shipped in one PR, #884 (2026-12-04): Story 0 (the lock, `scripts/pre-push-lock.sh`) and Story 1 (the unit run now uses one Jest worker, measured: median Jest peak 3.2 GB against 5.9 GB, 1.5 times the wall time, and two workers lost a worker to `earlyoom` in one of three runs on an idle host). Owner waived the full `ci:fast` pair from two different worktrees (2026-12-04); the cross-worktree case was run for real with `architecture-check`.
 - **Related**: `archive/td/TD70-JEST-NODE-CACHE-OFF-TMPFS.md` (moved the Jest cache off the RAM-backed `/tmp`; this TD is about two hooks running at once), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the integration suite's heap and CI cost; not the pre-push unit run), `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (rows describing the symptom), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `docs/CI_CD_PIPELINE.md` (the pre-push hook paragraph)
 
 ## Problem
@@ -37,7 +37,7 @@ Rejected, with reasons:
 
 ## Stories
 
-### Story 0 — Serialize the pre-push `ci:fast` across worktrees 🔴
+### Story 0 — Serialize the pre-push `ci:fast` across worktrees 🔴 ✅ Done
 
 **Agent:** devops
 **Complexity:** S
@@ -68,13 +68,13 @@ Make a second pre-push hook wait for the first.
 - verify-only: `.copilot/context.md` §0 (its text stays true; editing it triggers the section budgets and the scenario eval), `.claude/commands/implement-story.md` Step 4, `docs/ENGINEERING_RULES_TESTING.md` (Story 1 owns the worker-count table)
 
 **Acceptance criteria — product:**
-- [ ] Two pushes with app changes started at the same moment from two different worktrees run `ci:fast` one after the other; neither loses a Jest worker to SIGTERM, and the second prints that it is waiting.
+- [x] Two pushes with app changes started at the same moment from two different worktrees run `ci:fast` one after the other; neither loses a Jest worker to SIGTERM, and the second prints that it is waiting.
   - **Owner decision, 2026-12-04 (PR #884):** the real run with a full `ci:fast` in both hooks was done from one worktree (two pushes started together, one after the other, waiting line printed, no worker kill, lock free after both and after a single push), and the cross-worktree case was run for real with `architecture-check` in both hooks, from a worktree and the main checkout. The full `ci:fast` pair from two different worktrees was waived: it needs a second worktree with its own install and about 25 more minutes of exclusive host time, and the lock is one file in the shared repository directory that every worktree resolves identically (`scripts/pre-push-lock.spec.cjs`, the repo root, a subfolder and a linked worktree share one lock).
-- [ ] A push whose process tree is killed while holding the lock leaves nothing behind: the next push starts at once. A child that outlives its parent keeps the lock until it ends (the memory is still in use).
-- [ ] A single push behaves and costs exactly what it does today, and prints nothing extra.
-- [ ] A docs/tooling-only push runs `architecture-check` under the same lock and waits like any other push.
-- [ ] `flock` not installed: the push prints a warning and runs unlocked. `flock` installed but the lock cannot be opened: the push is rejected with a diagnostic.
-- [ ] No doc or skill text tells a contributor to `pgrep` and wait as the only protection against two hooks.
+- [x] A push whose process tree is killed while holding the lock leaves nothing behind: the next push starts at once. A child that outlives its parent keeps the lock until it ends (the memory is still in use).
+- [x] A single push behaves and costs exactly what it does today, and prints nothing extra.
+- [x] A docs/tooling-only push runs `architecture-check` under the same lock and waits like any other push.
+- [x] `flock` not installed: the push prints a warning and runs unlocked. `flock` installed but the lock cannot be opened: the push is rejected with a diagnostic.
+- [x] No doc or skill text tells a contributor to `pgrep` and wait as the only protection against two hooks.
 
 **Acceptance criteria — technical:** (every scenario is a `node:test` of real processes in `scripts/pre-push-lock.spec.cjs`; each fails if the named production line is removed)
 - Unit, wrapper:
@@ -100,9 +100,9 @@ Make a second pre-push hook wait for the first.
 - Tenant isolation: n/a (no tenant data).
 - Verification run (named, results in the PR body): with the change on a branch, push for real, through the changed hook (`git -c core.hooksPath=<worktree>/.githooks push`), from two worktrees at once to a throwaway bare repository in the scratchpad (never `origin`), with app code in each diff so `ci:fast` runs. Record the order, the waiting line, both exit statuses and `free -m` at the heavy phase of each; check the lock is free only after both have finished (a second holder may legitimately take it first); then one extra single push alone, followed at once by `flock -n <lock> true`, proves the real `ci:fast` leaves no process holding the descriptor.
 - E2E: none: covered by the verification run above.
-- [ ] `pnpm architecture-check` clean (including `doc-link-integrity` for the edited docs), `.agents` mirror regenerated, `pnpm pre-push-lock:test` green locally and as the new `pr-quality.yml` step on the PR.
-- [ ] Coverage ≥80% on changed code (n/a for the `.sh`/`.cjs` tooling, which Sonar does not instrument; recorded, not skipped)
-- [ ] `tsc --noEmit` clean, lint clean
+- [x] `pnpm architecture-check` clean (including `doc-link-integrity` for the edited docs), `.agents` mirror regenerated, `pnpm pre-push-lock:test` green locally and as the new `pr-quality.yml` step on the PR.
+- [x] Coverage ≥80% on changed code (n/a for the `.sh`/`.cjs` tooling, which Sonar does not instrument; recorded, not skipped)
+- [x] `tsc --noEmit` clean, lint clean
 
 **Resolved during story-discovery (2026-12-04):**
 - **Pattern:** none beyond plain composition: a wrapper script that holds an advisory file lock for the life of the wrapped command. Force: two heavy hook runs at once exceed the 7.9 GB host and `earlyoom` SIGTERMs Jest workers.
@@ -112,7 +112,7 @@ Make a second pre-push hook wait for the first.
 - **Independent review:** Codex (independent), 1 round, VERDICT `BLOCKED_NEEDS_DECISION` (0 Critical, 4 Important, 1 Minor, 1 question added); all five findings accepted and reflected above (hook-level verification, release checked after the queue drains, waiter cancellation and mixed-branch and deterministic open-failure scenarios, the unopenable-lock decision, TD narrative corrected); the four design questions went to the user. The reviewer could not re-run the measurements, so they are marked unverified by it and verified by the author on 2026-12-04.
 - **Not verified:** `flock` behaviour on macOS and Git for Windows (not installed here; the warning path is spec'd instead); that a full real `ci:fast` leaves no process holding the descriptor (the verification run proves it); a real two-worktree run through the hook (after implementation). The pre-push hook that runs for this story's own push is the old one: root `package.json` is outside the hook's `skip_pattern`, so that push runs `ci:fast` without the lock.
 
-### Story 1 — Measure 1 vs 2 Jest workers and per-worker memory, then decide ⚪
+### Story 1 — Measure 1 vs 2 Jest workers and per-worker memory, then decide ⚪ ✅ Done
 
 > **Scope change (owner decision, 2026-12-04):** this story ships in Story 0's PR (#884), not separately. The first real `ci:fast` run in that PR showed one hook alone taking the host to 7.1 GB used (Jest 5.9 GB) and being reaped. Measured as specified here (three alternating pairs, quiet host): `--maxWorkers=2` lost a worker to `earlyoom` in one of three runs with no second hook; `--maxWorkers=1` never did, at a median 3.2 GB Jest peak and 1.5 times the wall time, which meets the proposed threshold. `test:unit` is now `--maxWorkers=1`; `test:cov` is unchanged. The table and decision are in `docs/ENGINEERING_RULES_TESTING.md`. `workerIdleMemoryLimit` was measured three times and not adopted (same memory as one worker, 1.5 times slower). Coverage with 1 and 2 workers matches (one branch of 9,254 differs). Step 2 (`--logHeapUsage` per suite) was not run: the decision did not need it.
 
@@ -136,13 +136,13 @@ Decide with numbers, not by taste, whether the unit run's own footprint should c
 **Files to create/modify:** `docs/ENGINEERING_RULES_TESTING.md` (modify: the table and the decision); `apps/backend/package.json` and possibly `apps/backend/jest.config.ts` (modify only if the decision changes a setting).
 
 **Acceptance criteria — product:**
-- [ ] The measured table (three pairs per setting, medians, every raw number) is in the PR body and in the doc.
-- [ ] The decision is recorded with its reason, including "no change".
+- [x] The measured table (three pairs per setting, medians, every raw number) is in the PR body and in the doc.
+- [x] The decision is recorded with its reason, including "no change".
 
 **Acceptance criteria — technical:**
 - Unit: none unless a script helper is added (then it gets its own spec).
 - Integration: n/a.
 - Tenant isolation: n/a.
 - E2E: none: covered by the measurement protocol.
-- [ ] If a setting changes: the unit suite still runs the same specs and the coverage figures are unchanged (statements, branches, functions, lines), compared before and after.
-- [ ] `pnpm architecture-check` clean, `tsc --noEmit` clean, lint clean.
+- [x] If a setting changes: the unit suite still runs the same specs and the coverage figures are unchanged (statements, branches, functions, lines), compared before and after.
+- [x] `pnpm architecture-check` clean, `tsc --noEmit` clean, lint clean.
