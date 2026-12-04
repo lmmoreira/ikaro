@@ -51,4 +51,14 @@ describe('useUpdateBillingIdentity', () => {
     expect(client.getQueryData(billingIdentityKey('t-1'))).toBeUndefined();
     expect(invalidate).not.toHaveBeenCalled();
   });
+
+  it('cancels an identity read in flight so it cannot bring back the old identity', async () => {
+    updateBillingIdentity.mockResolvedValue(SAVED);
+    const { client, result } = setup();
+    const cancel = vi.spyOn(client, 'cancelQueries');
+
+    await act(() => result.current.mutateAsync({ legalName: 'Novo Nome' }));
+
+    expect(cancel).toHaveBeenCalledWith({ queryKey: ['billing', 'identity', 't-1'] });
+  });
 });

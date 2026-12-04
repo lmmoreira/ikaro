@@ -14,6 +14,9 @@ interface NoticeProps {
   // The tab's `useNow()`: it moves on every minute and when the page becomes visible again, so a
   // countdown follows a date change on a page left open, and a notice reads the same `now` per render.
   readonly now: Date;
+}
+
+interface BillingSummaryNoticesProps extends NoticeProps {
   // Opens a tab: the address notice leads to the Dados tab.
   readonly onSelectTab?: (tab: BillingTab) => void;
 }
@@ -254,7 +257,7 @@ function FooterNotices({ summary, view, f }: Omit<NoticeProps, 'now'>) {
   );
 }
 
-export function BillingSummaryNotices(props: NoticeProps): React.JSX.Element | null {
+export function BillingSummaryNotices(props: BillingSummaryNoticesProps): React.JSX.Element | null {
   if (props.view.state === 'EXEMPT') return null;
   return (
     <div className="space-y-3">

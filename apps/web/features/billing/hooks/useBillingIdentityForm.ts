@@ -29,39 +29,48 @@ export type IdentityFieldWiring = Pick<
   'fieldProps' | 'fieldErrors' | 'fieldErrorId'
 >;
 
+// What the manager typed, and the loaded identity it was typed over: a re-read that arrives while the
+// draft holds no change moves the form to the new identity, one that arrives over a real edit does not.
+interface DraftState {
+  readonly values: IdentityFormValues;
+  readonly base: IdentityFormValues;
+}
+
 interface Draft {
   readonly values: IdentityFormValues;
   readonly dirty: boolean;
   readonly edit: (change: (current: IdentityFormValues) => IdentityFormValues) => void;
   readonly revert: () => void;
   // After a save: the form follows the saved identity again, unless the manager kept typing meanwhile.
-  readonly settle: (submitted: IdentityFormValues) => void;
-  readonly draft: IdentityFormValues | null;
+  readonly settle: (submitted: DraftState) => void;
+  readonly draft: DraftState | null;
+}
+
+function effectiveValues(draft: DraftState | null, baseline: IdentityFormValues) {
+  if (draft === null) return baseline;
+  const followsBaseline = draft.base !== baseline && !isIdentityDirty(draft.values, draft.base);
+  return followsBaseline ? baseline : draft.values;
 }
 
 // `null` means untouched: the form shows the loaded identity and follows it when it is read again.
-// An edit starts a draft over it; a refetch then changes the baseline, never what was typed.
 function useIdentityDraft(baseline: IdentityFormValues): Draft {
-  const [draft, setDraft] = useState<IdentityFormValues | null>(null);
+  const [draft, setDraft] = useState<DraftState | null>(null);
   const edit = useCallback(
     (change: (current: IdentityFormValues) => IdentityFormValues) =>
-      setDraft((previous) => change(previous ?? baseline)),
+      setDraft((previous) => {
+        const current = effectiveValues(previous, baseline);
+        const keepsBase = previous !== null && current === previous.values;
+        return { values: change(current), base: keepsBase ? previous.base : baseline };
+      }),
     [baseline],
   );
   const revert = useCallback(() => setDraft(null), []);
   const settle = useCallback(
-    (submitted: IdentityFormValues) =>
-      setDraft((current) => (current === submitted ? null : current)),
+    (submitted: DraftState) => setDraft((current) => (current === submitted ? null : current)),
     [],
   );
-  return {
-    values: draft ?? baseline,
-    dirty: draft !== null && isIdentityDirty(draft, baseline),
-    edit,
-    revert,
-    settle,
-    draft,
-  };
+  const values = effectiveValues(draft, baseline);
+  return { values, dirty: isIdentityDirty(values, baseline), edit, revert, settle, draft };
 }
 
 function useIdentityMessages(): IdentityMessages {
@@ -188,6 +197,8 @@ function useIdentitySave({ draft, baseline, spec, feedback }: SaveParams) {
 // Every change starts from a clean pane: a message about the previous attempt does not outlive an edit.
 function useIdentityChanges(draft: Draft, reset: () => void) {
   const { edit, revert: revertDraft } = draft;
+  // Cancelar starts the address fieldset over (a new key), which ends a postal-code lookup in flight.
+  const [revision, setRevision] = useState(0);
   const changeFields = useCallback(
     (change: IdentityFieldChange) => {
       reset();
@@ -205,8 +216,9 @@ function useIdentityChanges(draft: Draft, reset: () => void) {
   const revert = useCallback(() => {
     reset();
     revertDraft();
+    setRevision((current) => current + 1);
   }, [revertDraft, reset]);
-  return { changeFields, changeAddress, revert };
+  return { changeFields, changeAddress, revert, revision };
 }
 
 interface Params {

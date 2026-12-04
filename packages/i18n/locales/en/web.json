@@ -3190,7 +3190,7 @@
       },
       "identity": {
         "title": "Billing details",
-        "intro": "Your tax ID and full billing address are needed to issue your invoices; legal name and billing e-mail are optional. This information appears on your billing documents. If the e-mail is empty, we send to the managers' e-mails.",
+        "intro": "A tax ID is required in Brazil and optional elsewhere, and the full billing address is needed to issue your invoices; legal name and billing e-mail are optional. This information appears on your billing documents. If the e-mail is empty, we send to the managers' e-mails.",
         "loadErrorTitle": "We could not load your billing details",
         "loadErrorBody": "We had a problem fetching the data. Check your connection and try again.",
         "refreshErrorTitle": "We could not refresh your billing details",

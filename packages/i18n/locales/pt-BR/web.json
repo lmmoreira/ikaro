@@ -3190,7 +3190,7 @@
       },
       "identity": {
         "title": "Dados de cobrança",
-        "intro": "O CPF ou CNPJ e o endereço completo são obrigatórios para emitir a cobrança e a nota fiscal; razão social e e-mail de cobrança são opcionais. Essas informações aparecem nos seus documentos de cobrança. Se o e-mail ficar vazio, enviamos para os e-mails dos gerentes.",
+        "intro": "No Brasil o CPF ou CNPJ é obrigatório, e o endereço completo é necessário para emitir a cobrança e a nota fiscal; razão social e e-mail de cobrança são opcionais. Essas informações aparecem nos seus documentos de cobrança. Se o e-mail ficar vazio, enviamos para os e-mails dos gerentes.",
         "loadErrorTitle": "Não foi possível carregar os dados de cobrança",
         "loadErrorBody": "Tivemos um problema ao buscar os dados. Verifique sua conexão e tente novamente.",
         "refreshErrorTitle": "Não foi possível atualizar os dados de cobrança",

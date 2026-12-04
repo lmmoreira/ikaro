@@ -6,15 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { countrySpec } from '@ikaro/i18n';
 import { InMemoryAddressLookup } from '@/shared/lib/address/in-memory-address-lookup';
 import { renderWithIntl } from '@/test-utils';
-import type { IdentityFieldWiring } from '../hooks/useBillingIdentityForm';
+import { axe } from '@/axe-helper';
+import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { ADDRESS_FIELDS, type AddressField } from '../model/identity-form';
 import { BillingAddressFields } from './BillingAddressFields';
-
-const NO_ERRORS = {
-  fieldProps: () => ({}),
-  fieldErrors: {},
-  fieldErrorId: (name: string) => `err-${name}`,
-} as unknown as IdentityFieldWiring;
 
 const EMPTY = Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, ''])) as Record<
   AddressField,
@@ -32,12 +27,13 @@ const LOOKUP = new InMemoryAddressLookup({
 
 function Harness({ country }: Readonly<{ country: 'BR' | 'US' }>): React.JSX.Element {
   const [value, setValue] = React.useState(EMPTY);
+  const { fieldProps, fieldErrors, fieldErrorId } = useFormFeedback();
   return (
     <BillingAddressFields
       value={value}
       onChange={setValue}
       spec={countrySpec(country).address}
-      wiring={NO_ERRORS}
+      wiring={{ fieldProps, fieldErrors, fieldErrorId }}
       addressLookup={LOOKUP}
     />
   );
@@ -81,5 +77,11 @@ describe('BillingAddressFields', () => {
     expect(await screen.findByTestId('billing-identity-lookup-failed')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Rua'), 'Rua X');
     expect(screen.getByLabelText('Rua')).toHaveProperty('value', 'Rua X');
+  });
+
+  it('has no accessibility violations', async () => {
+    const { container } = renderWithIntl(<Harness country="BR" />);
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

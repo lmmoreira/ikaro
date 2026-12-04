@@ -192,4 +192,91 @@ describe('useAddressLookup', () => {
 
     expect(result.current.value).toMatchObject({ number: '1000', street: 'Avenida Paulista' });
   });
+
+  describe('a lookup in flight when the form changes from outside', () => {
+    it('drops its answer when the form that asked is gone (a Cancelar remounts it)', async () => {
+      const deferred = deferredLookup();
+      const { result, unmount } = setup(deferred.lookup);
+      const seen = vi.spyOn(result.current, 'setValue');
+      let pending: Promise<void> = Promise.resolve();
+      act(() => {
+        pending = result.current.changeZipCode('01310-100');
+      });
+      const { value } = result.current;
+
+      unmount();
+      await act(async () => {
+        deferred.settle('01310100', SAO_PAULO);
+        await pending;
+      });
+
+      expect(result.current.value).toBe(value);
+      expect(seen).not.toHaveBeenCalled();
+    });
+
+    it('drops its answer when the country stops having a lookup', async () => {
+      const deferred = deferredLookup();
+      const service = { current: 'viacep' as 'viacep' | 'none' };
+      const hook = renderHook(() => {
+        const [value, setValue] = useState<Address>(EMPTY);
+        const lookup = useAddressLookup({
+          value,
+          onChange: setValue,
+          addressSpec: { lookupService: service.current },
+          addressLookup: deferred.lookup,
+        });
+        return { value, ...lookup };
+      });
+      let pending: Promise<void> = Promise.resolve();
+      act(() => {
+        pending = hook.result.current.changeZipCode('01310-100');
+      });
+
+      service.current = 'none';
+      hook.rerender();
+      await act(async () => {
+        deferred.settle('01310100', SAO_PAULO);
+        await pending;
+      });
+
+      expect(hook.result.current.value.street).toBe('');
+      expect(hook.result.current.isLookingUp).toBe(false);
+    });
+  });
+
+  it('ignores the failure of a lookup that a newer code replaced', async () => {
+    const rejects = new Map<string, (error: Error) => void>();
+    const lookup: AddressLookup = {
+      lookup: (cep) =>
+        new Promise((_resolve, reject) => {
+          rejects.set(cep, reject);
+        }),
+    };
+    const { result } = setup(lookup);
+    let first: Promise<void> = Promise.resolve();
+    act(() => {
+      first = result.current.changeZipCode('01310-100');
+    });
+    act(() => void result.current.changeZipCode('20040-020'));
+
+    await act(async () => {
+      rejects.get('01310100')?.(new Error('late failure'));
+      await first;
+    });
+
+    expect(result.current.lookupFailed).toBe(false);
+    expect(result.current.isLookingUp).toBe(true);
+  });
+
+  it('keeps what the user typed where the answer has a blank field', async () => {
+    const { result } = setup(
+      new InMemoryAddressLookup({ '01310100': { ...SAO_PAULO, neighborhood: '' } }),
+    );
+    act(() => result.current.setValue({ ...EMPTY, neighborhood: 'Centro' }));
+
+    await act(() => result.current.changeZipCode('01310-100'));
+
+    expect(result.current.value.neighborhood).toBe('Centro');
+    expect(result.current.value.street).toBe(SAO_PAULO.street);
+  });
 });

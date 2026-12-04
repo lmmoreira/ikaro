@@ -183,6 +183,7 @@ export function BillingIdentityForm({
         />
       </div>
       <BillingAddressFields
+        key={form.revision}
         value={values.address}
         onChange={form.changeAddress}
         spec={spec.address}

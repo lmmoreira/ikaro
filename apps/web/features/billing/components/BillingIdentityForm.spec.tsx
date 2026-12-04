@@ -200,4 +200,50 @@ describe('BillingIdentityForm', () => {
 
     await waitFor(() => expect(pane().feedback).toBeNull());
   });
+
+  it('is not undone by a postal-code lookup that was in flight when Cancelar was pressed', async () => {
+    let answer: (found: {
+      street: string;
+      neighborhood: string;
+      city: string;
+      state: string;
+    }) => void = () => undefined;
+    const lookup = {
+      lookup: () =>
+        new Promise<{ street: string; neighborhood: string; city: string; state: string } | null>(
+          (resolve) => {
+            answer = resolve;
+          },
+        ),
+    };
+    renderWithIntl(
+      <BillingIdentityForm
+        identity={BR}
+        countryCode="BR"
+        onActionChange={onActionChange}
+        addressLookup={lookup}
+      />,
+      { contextWrapper: Providers },
+    );
+    await userEvent.type(screen.getByLabelText('CEP'), '01310100');
+    await waitFor(() => expect(pane().dirty).toBe(true));
+
+    act(() =>
+      pane()
+        .buttons.find((button) => button.key === 'revert')
+        ?.onClick?.(),
+    );
+    await act(async () =>
+      answer({
+        street: 'Avenida Paulista',
+        neighborhood: 'Bela Vista',
+        city: 'São Paulo',
+        state: 'SP',
+      }),
+    );
+
+    expect(screen.getByLabelText('CEP')).toHaveProperty('value', '');
+    expect(screen.getByLabelText('Rua')).toHaveProperty('value', '');
+    expect(pane().dirty).toBe(false);
+  });
 });

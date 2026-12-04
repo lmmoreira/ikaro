@@ -12,7 +12,9 @@ export function useUpdateBillingIdentity() {
   const { tenantId } = useTenant();
   return useMutation({
     mutationFn: updateBillingIdentity,
-    onSuccess: (saved) => {
+    onSuccess: async (saved) => {
+      // A read already in flight would land after this write and bring back the old identity.
+      await queryClient.cancelQueries({ queryKey: billingIdentityKey(tenantId) });
       queryClient.setQueryData(billingIdentityKey(tenantId), saved);
       void invalidateBillingReads(queryClient, tenantId);
     },

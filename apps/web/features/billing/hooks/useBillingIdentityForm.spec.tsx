@@ -124,4 +124,30 @@ describe('useBillingIdentityForm', () => {
 
     expect(result.current.values.legalName).toBe('Digitado');
   });
+
+  it('follows a re-read identity after an edit was typed back to what it was', () => {
+    const { result, rerender } = setup();
+    act(() => result.current.changeFields({ legalName: 'Lava Car ' }));
+    expect(result.current.dirty).toBe(false);
+
+    rerender({ identity: { ...IDENTITY, legalName: 'Depois' } });
+
+    expect(result.current.values.legalName).toBe('Depois');
+    expect(result.current.dirty).toBe(false);
+  });
+
+  // A tenant switch hands the form another tenant's identity: nothing of the first one is shown.
+  it('shows the other tenant identity after a switch while nothing was edited', () => {
+    const { result, rerender } = setup();
+
+    rerender({
+      identity: { ...IDENTITY, taxIdType: 'CPF', taxId: '12345678909', legalName: 'Outra Empresa' },
+    });
+
+    expect(result.current.values).toMatchObject({
+      taxId: '123.456.789-09',
+      legalName: 'Outra Empresa',
+    });
+    expect(result.current.dirty).toBe(false);
+  });
 });

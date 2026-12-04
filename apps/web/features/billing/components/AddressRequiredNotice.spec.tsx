@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { axe } from '@/axe-helper';
 import { renderWithIntl } from '@/test-utils';
 import { createBillingFormatters } from '../model/billing-format';
 import { makeBillingSummary } from '../test/billing-test-data';
@@ -54,6 +55,14 @@ describe('AddressRequiredNotice', () => {
     await userEvent.click(screen.getByTestId('billing-address-required-action'));
 
     expect(onFill).toHaveBeenCalledOnce();
+  });
+
+  it('has no accessibility violations with the button', async () => {
+    const { container } = renderWithIntl(
+      <AddressRequiredNotice f={f} summary={makeBillingSummary()} onFill={vi.fn()} />,
+    );
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('is in English too', () => {

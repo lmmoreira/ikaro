@@ -3,19 +3,9 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
-import type { IdentityFieldWiring } from '../hooks/useBillingIdentityForm';
+import { axe } from '@/axe-helper';
+import { makeIdentityWiring } from '../test/identity-wiring';
 import { BillingIdentityField } from './BillingIdentityField';
-
-function wiring(errors: Record<string, string> = {}): IdentityFieldWiring {
-  return {
-    fieldProps: (name: string) =>
-      errors[name]
-        ? { 'aria-invalid': true as const, 'aria-describedby': `err-${name}` }
-        : ({} as Record<string, never>),
-    fieldErrors: errors,
-    fieldErrorId: (name: string) => `err-${name}`,
-  } as unknown as IdentityFieldWiring;
-}
 
 function renderField(props: Partial<React.ComponentProps<typeof BillingIdentityField>> = {}) {
   return renderWithIntl(
@@ -25,7 +15,7 @@ function renderField(props: Partial<React.ComponentProps<typeof BillingIdentityF
       label="Razão social"
       value="Lava Car"
       onChange={vi.fn()}
-      wiring={wiring()}
+      wiring={makeIdentityWiring()}
       {...props}
     />,
   );
@@ -51,18 +41,30 @@ describe('BillingIdentityField', () => {
   });
 
   it('replaces the hint with the error, marks the input invalid and links them', () => {
-    renderField({ hint: 'Dica', hintTestId: 'hint', wiring: wiring({ legalName: 'Preencha.' }) });
+    const wiring = makeIdentityWiring({ legalName: 'Preencha.' });
+    renderField({ hint: 'Dica', hintTestId: 'hint', wiring });
 
     expect(screen.queryByTestId('hint')).toBeNull();
     expect(screen.getByText('Preencha.')).toBeTruthy();
     const input = screen.getByLabelText('Razão social');
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(input.getAttribute('aria-describedby')).toBe('err-legalName');
+    expect(input.getAttribute('aria-describedby')).toBe(wiring.fieldErrorId('legalName'));
   });
 
   it('has no role="alert" of its own: a field message is not a live region', () => {
-    renderField({ wiring: wiring({ legalName: 'Preencha.' }) });
+    renderField({ wiring: makeIdentityWiring({ legalName: 'Preencha.' }) });
 
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('has no accessibility violations, with and without an error', async () => {
+    const { container, unmount } = renderField({ hint: 'Dica' });
+    expect(await axe(container)).toHaveNoViolations();
+    unmount();
+
+    const { container: invalid } = renderField({
+      wiring: makeIdentityWiring({ legalName: 'Preencha.' }),
+    });
+    expect(await axe(invalid)).toHaveNoViolations();
   });
 });
