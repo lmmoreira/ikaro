@@ -188,7 +188,7 @@ describe('BillingIdentityTab — the form', () => {
     expect(pane().hint).toContain('Dados de cobrança');
   });
 
-  it('marks the tab dirty and offers Cancelar once a field is edited', async () => {
+  it('marks the tab dirty and offers Descartar alterações once a field is edited', async () => {
     renderTab();
     await ready();
 
@@ -199,7 +199,7 @@ describe('BillingIdentityTab — the form', () => {
     expect(button('revert')).toBeDefined();
   });
 
-  it('Cancelar restores what was loaded', async () => {
+  it('Descartar alterações restores what was loaded', async () => {
     renderTab();
     await ready();
     await userEvent.type(screen.getByLabelText('Razão social'), ' S/A');

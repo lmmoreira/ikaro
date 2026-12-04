@@ -3225,7 +3225,7 @@
         "pane": {
           "save": "Save changes",
           "saving": "Saving…",
-          "revert": "Cancel",
+          "revert": "Discard changes",
           "hint": "Saves only the “Billing details” tab.",
           "savedTitle": "Billing details saved",
           "savedBody": "We updated the information. It applies to your next invoices.",

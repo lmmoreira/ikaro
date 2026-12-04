@@ -201,7 +201,7 @@ describe('BillingIdentityForm', () => {
     await waitFor(() => expect(pane().feedback).toBeNull());
   });
 
-  it('is not undone by a postal-code lookup that was in flight when Cancelar was pressed', async () => {
+  it('is not undone by a postal-code lookup that was in flight when Descartar alterações was pressed', async () => {
     let answer: (found: {
       street: string;
       neighborhood: string;

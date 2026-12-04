@@ -3225,7 +3225,7 @@
         "pane": {
           "save": "Salvar alterações",
           "saving": "Salvando…",
-          "revert": "Cancelar",
+          "revert": "Descartar alterações",
           "hint": "Salva só a aba “Dados de cobrança”.",
           "savedTitle": "Dados de cobrança salvos",
           "savedBody": "Atualizamos as informações. Elas valem para as próximas cobranças.",
