@@ -105,8 +105,7 @@
     .tier-opt.dis { opacity:0.5; cursor:not-allowed; }
     .tier-opt small { display:block; opacity:0.65; font-size:0.75rem; }
     #plan-preview ul { margin-bottom:0.75rem; } #plan-preview li { margin-bottom:0.375rem; }
-    .pane-total { margin-top:1rem; padding-top:0.75rem; border-top:1px solid var(--ba-secondary); font-size:0.875rem; color:var(--ba-text); }
-    .foot-links { display:flex; flex-direction:column; gap:0.625rem; margin-top:0.75rem; }
+.foot-links { display:flex; flex-direction:column; gap:0.625rem; margin-top:0.75rem; }
     .foot-links .btn-secondary { display:block; text-align:center; text-decoration:none; padding:0.75rem; }
     .form-actions > .btn-primary:only-child { flex:1 1 100%; }
     .text-link { color:#2563eb; text-decoration:underline; font-size:0.875rem; }
@@ -200,7 +199,6 @@
     function updateAside(name) {
       var p = PANE[name], el = document.getElementById('aside-primary');
       if (!el) return;
-      var tb = document.getElementById('aside-total-box'); if (tb) tb.style.display = (name === 'plano' && typeof PLAN !== 'undefined' && !PLAN.readonly) ? '' : 'none';
       if (name === 'plano' && p.primary && typeof planCanSave === 'function' && PS) p.primary[2] = !planCanSave();
       var sec = document.getElementById('aside-secondary');
       if (p.primary) { el.style.display = 'block'; el.textContent = p.primary[0]; el.href = p.primary[1]; el.setAttribute('aria-disabled', p.primary[2] ? 'true' : 'false'); el.style.opacity = p.primary[2] ? '.45' : ''; el.style.pointerEvents = p.primary[2] ? 'none' : ''; } else { el.style.display = 'none'; }
@@ -291,7 +289,6 @@
       var save = document.getElementById('plan-save');
       if (save) save.setAttribute('aria-disabled', planCanSave() ? 'false' : 'true');
       var dot = document.querySelector('#tab-plano .tab-dirty-dot'); if (dot) dot.classList.toggle('on', planDirty());
-      var at = document.getElementById('aside-total'); if (at) at.innerHTML = tt;
       if (curTab === 'plano') updateAside('plano');
     }
   </script>
