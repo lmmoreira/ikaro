@@ -8,7 +8,7 @@
 - **Created**: 2026-12-03
 - **Discovered**: TD70-S00 (PR #879), 2026-12-03. A round-1 fix push failed with 10 Jest workers SIGTERMed while every executed test passed. `/proc/<pid>/cwd` showed a second `git push` from another worktree (the M26-S26 session) running at the same moment, and Claude Code reaped a background watcher for low memory twice.
 - **State**: Open — two stories, delivered in the same PR as TD70-S00 (owner decision, 2026-12-03); each begins with `/story-discovery`. Story 0 first.
-- **Related**: `td/TD70-JEST-NODE-CACHE-OFF-TMPFS.md` (moved the Jest cache off the RAM-backed `/tmp`; this TD is about two hooks running at once), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the integration suite's heap and CI cost; not the pre-push unit run), `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (rows describing the symptom), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `docs/CI_CD_PIPELINE.md` (the pre-push hook paragraph)
+- **Related**: `archive/td/TD70-JEST-NODE-CACHE-OFF-TMPFS.md` (moved the Jest cache off the RAM-backed `/tmp`; this TD is about two hooks running at once), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (the integration suite's heap and CI cost; not the pre-push unit run), `docs/CI_TRAPS.md` § Pre-push hook failures (`ci:fast`) (rows describing the symptom), `.claude/commands/pre-pr.md` (the "check the machine" paragraph), `docs/CI_CD_PIPELINE.md` (the pre-push hook paragraph)
 
 ## Problem
 
