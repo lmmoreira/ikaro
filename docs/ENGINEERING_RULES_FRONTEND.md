@@ -302,6 +302,14 @@ The root layout sets `export const dynamic = 'force-dynamic'` (`apps/web/app/lay
 
 Real incident: M23-S14, 2026-10-15 (found by the manager while testing, not by any spec).
 
+## "A read after X arrived" is not a React Query result field: observe the cache with `useSyncExternalStore`
+
+**A `useQuery` observer re-renders only for the result properties the component reads, and only when their value changes.** A refetch that brings the same data as before (structural sharing keeps the same reference, so `data` is unchanged) leaves a component that reads only `data` untouched, so it never learns that a fresh read arrived. M26-S28 tracked "the summary was read again after the return was reported" to stop treating a cached "not pending" as final; with the value taken from the page's own observer the state never ended when the fresh answer equalled the cached one, and Codex found the polling that kept running as a Critical.
+
+- **When the logic needs "the cache was written after instant T", subscribe to the cache for that value:** `useSyncExternalStore((notify) => queryClient.getQueryCache().subscribe(notify), () => queryClient.getQueryState(key)?.dataUpdatedAt ?? 0, () => 0)` (`usePaymentConfirmationPolling.ts`, `useSummaryUpdatedAt`). The snapshot is a number, so React re-renders only when it changes, and it changes on every write, equal data included.
+- **Do not break a circular dependency by reading the ref in render or by setting state in an effect.** The value that decides `enabled` or `refetchInterval` of an observer cannot come from that same observer's result in the same render; read it from the cache first (as above), then build the observer.
+- **Unit-test the case that matters: the fresh read returns the same data as the cached one** (`mockResolvedValue` of the summary already seeded), and assert the state ends and the polling stops.
+
 ## A detail page opened from a list must carry `?returnTo=` so its back arrow returns to that list
 
 **The booking detail's back arrow goes to `/dashboard/bookings` (the queue) unless the URL carries `?returnTo=<a /dashboard/ path>`.** The Reservas a resolver card linked to `/dashboard/bookings/{id}` without it, so a manager who opened a booking from the worklist landed in the booking queue on back — the wrong place in the middle of a triage flow.
