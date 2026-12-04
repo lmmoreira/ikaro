@@ -336,3 +336,61 @@ describe('retention, discard and the empty history', () => {
     expect(buildBillingView(makeBillingSummary(summary)).chargesEmpty).toBe(expected);
   });
 });
+
+// UC-118, the Resumo matrix: `addressRequired` alone never explains a charge without a link (it is
+// also a provider creation still in progress), so only the pair blames the address.
+describe('buildBillingView — the billing address', () => {
+  const NO_LINK = { hasPaymentLink: false, paymentLinkExpiresAt: null };
+
+  it.each([
+    ['a ready link', {}, 'PAY', false],
+    [
+      'an expired link',
+      { hasPaymentLink: false, paymentLinkExpiresAt: '2026-11-09T12:00:00.000Z' },
+      'GENERATE_LINK',
+      false,
+    ],
+    ['no link yet', NO_LINK, 'PREPARING', true],
+  ] as const)(
+    'with a missing address and %s: asks for it, blames it for the link only when there is none',
+    (_name, charge, primary, needsAddress) => {
+      const view = buildBillingView(
+        makeBillingSummary({ addressRequired: true, openCharge: makeOpenCharge(charge) }),
+      );
+
+      expect(view.addressRequired).toBe(true);
+      expect(view.primary).toBe(primary);
+      expect(view.linkNeedsAddress).toBe(needsAddress);
+    },
+  );
+
+  it('asks for the address with no charge at all', () => {
+    const view = buildBillingView(makeBillingSummary({ addressRequired: true }));
+
+    expect(view.addressRequired).toBe(true);
+    expect(view.linkNeedsAddress).toBe(false);
+  });
+
+  it('leaves a charge being prepared with a complete address as it was (named)', () => {
+    const view = buildBillingView(
+      makeBillingSummary({ addressRequired: false, openCharge: makeOpenCharge(NO_LINK) }),
+    );
+
+    expect(view.addressRequired).toBe(false);
+    expect(view.linkNeedsAddress).toBe(false);
+    expect(view.primary).toBe('PREPARING');
+  });
+
+  it('never asks an exempt account for it', () => {
+    const view = buildBillingView(
+      makeBillingSummary({
+        exempt: true,
+        addressRequired: true,
+        openCharge: makeOpenCharge(NO_LINK),
+      }),
+    );
+
+    expect(view.addressRequired).toBe(false);
+    expect(view.linkNeedsAddress).toBe(false);
+  });
+});

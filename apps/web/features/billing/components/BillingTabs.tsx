@@ -17,6 +17,7 @@ import {
 import { AutoBillingComingSoon } from './AutoBillingComingSoon';
 import { BillingActionPane } from './BillingActionPane';
 import { BillingChargesTab } from './BillingChargesTab';
+import { BillingIdentityTab } from './BillingIdentityTab';
 import { BillingSummaryTab } from './BillingSummaryTab';
 import { BillingTabLabel } from './BillingTabLabel';
 import { ExemptNotice } from './ExemptNotice';
@@ -26,8 +27,8 @@ interface BillingTabsProps {
   readonly talkToUsHref: string | null;
 }
 
-// The two tabs S29 and S30 replace: a neutral placeholder, so the tab bar is complete and the deep
-// links (`?tab=plano`, `?tab=dados`) already land somewhere.
+// The tab S30 replaces: a neutral placeholder, so the tab bar is complete and the deep link
+// (`?tab=plano`) already lands somewhere.
 function ComingSoon({
   message,
   testId,
@@ -105,7 +106,11 @@ export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.
               />
             </TabsContent>
             <TabsContent value="dados" forceMount hidden={tab !== 'dados'}>
-              <ComingSoon message={t('dadosSoon')} testId="billing-tab-dados" />
+              <BillingIdentityTab
+                summary={summary}
+                enabled={visited.has('dados')}
+                onActionChange={changeHandlers.dados}
+              />
             </TabsContent>
             <TabsContent value="automatica" forceMount hidden={tab !== 'automatica'}>
               <AutoBillingComingSoon />

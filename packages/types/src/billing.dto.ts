@@ -363,3 +363,30 @@ export interface BillingIdentityReadyResponse {
 }
 
 export type BillingIdentityResponse = { provisioning: true } | BillingIdentityReadyResponse;
+
+/**
+ * `PUT /v1/billing/identity` body (M26-S29): a field-by-field patch. A field left out is untouched;
+ * `null` or a blank string clears `legalName` and `billingEmail` (and a tax id the country does not
+ * require); a BR tax id is refused when cleared; a `taxIdType` needs a `taxId` beside it; `address`
+ * merges over the stored one, is never `null`, and is complete once merged or refused.
+ *
+ * The web never imports `@ikaro/validation`, so the request type lives here; the runtime schema is
+ * `BillingIdentityUpdateSchema` in `@ikaro/validation`.
+ */
+export interface BillingIdentityAddressPatch {
+  street?: string;
+  number?: string;
+  complement?: string | null;
+  neighborhood?: string | null;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+}
+
+export interface BillingIdentityUpdateRequest {
+  taxIdType?: 'CNPJ' | 'CPF' | 'EIN' | 'OTHER' | null;
+  taxId?: string | null;
+  legalName?: string | null;
+  billingEmail?: string | null;
+  address?: BillingIdentityAddressPatch;
+}

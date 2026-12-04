@@ -3,7 +3,9 @@ import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { Notice } from '@/shared/components/ui/notice';
 import { useFeatureLabel } from '../hooks/useFeatureLabel';
 import type { BillingFormatters } from '../model/billing-format';
+import type { BillingTab } from '../model/billing-tabs';
 import type { BillingView } from '../model/billing-view-model';
+import { AddressRequiredNotice } from './AddressRequiredNotice';
 
 interface NoticeProps {
   readonly summary: BillingSummaryReadyResponse;
@@ -12,6 +14,11 @@ interface NoticeProps {
   // The tab's `useNow()`: it moves on every minute and when the page becomes visible again, so a
   // countdown follows a date change on a page left open, and a notice reads the same `now` per render.
   readonly now: Date;
+}
+
+interface BillingSummaryNoticesProps extends NoticeProps {
+  // Opens a tab: the address notice leads to the Dados tab.
+  readonly onSelectTab?: (tab: BillingTab) => void;
 }
 
 // A payment lifts a suspension for non-payment, a reversal and a cancel; an operator suspension is
@@ -53,7 +60,7 @@ function ChargeLinkNotices({ summary, view }: Pick<NoticeProps, 'summary' | 'vie
       </Notice>
     );
   }
-  if (view.linkState === 'PREPARING') {
+  if (view.linkState === 'PREPARING' && !view.linkNeedsAddress) {
     return (
       <Notice variant="info" testId="billing-notice-link-preparing">
         {t('linkPreparing')}
@@ -250,10 +257,17 @@ function FooterNotices({ summary, view, f }: Omit<NoticeProps, 'now'>) {
   );
 }
 
-export function BillingSummaryNotices(props: NoticeProps): React.JSX.Element | null {
+export function BillingSummaryNotices(props: BillingSummaryNoticesProps): React.JSX.Element | null {
   if (props.view.state === 'EXEMPT') return null;
   return (
     <div className="space-y-3">
+      {props.view.addressRequired && (
+        <AddressRequiredNotice
+          summary={props.summary}
+          f={props.f}
+          onFill={props.onSelectTab && (() => props.onSelectTab?.('dados'))}
+        />
+      )}
       <ChargeLinkNotices summary={props.summary} view={props.view} />
       <StateNotices {...props} />
       <PriceChangeNotice summary={props.summary} f={props.f} />

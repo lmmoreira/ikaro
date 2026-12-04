@@ -6,8 +6,10 @@ import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data
 import {
   createPaymentLink,
   getBillingCharges,
+  getBillingIdentity,
   getBillingSummary,
   reportPaymentReturn,
+  updateBillingIdentity,
 } from './billing';
 
 const mock = new MockAdapter(bffClient);
@@ -90,5 +92,36 @@ describe('reportPaymentReturn', () => {
 
     await expect(reportPaymentReturn('c-1')).resolves.toEqual(answer);
     expect(mock.history.post[0]?.data).toBeUndefined();
+  });
+});
+
+describe('getBillingIdentity', () => {
+  it('reads GET /billing/identity', async () => {
+    const identity = { provisioning: false, taxIdType: 'CNPJ', taxId: '12345678000195' };
+    mock.onGet('/billing/identity').reply(200, identity);
+
+    await expect(getBillingIdentity()).resolves.toEqual(identity);
+  });
+
+  it('answers the provisioning window as data, not as an error', async () => {
+    mock.onGet('/billing/identity').reply(200, { provisioning: true });
+
+    await expect(getBillingIdentity()).resolves.toEqual({ provisioning: true });
+  });
+});
+
+describe('updateBillingIdentity', () => {
+  it('sends PUT /billing/identity with the patch and returns the saved identity', async () => {
+    const saved = { provisioning: false, legalName: 'Novo Nome' };
+    mock.onPut('/billing/identity').reply(200, saved);
+
+    await expect(updateBillingIdentity({ legalName: 'Novo Nome' })).resolves.toEqual(saved);
+    expect(JSON.parse(mock.history.put[0].data)).toEqual({ legalName: 'Novo Nome' });
+  });
+
+  it('rejects with an ApiError carrying the problem body on a refusal', async () => {
+    mock.onPut('/billing/identity').reply(422, { code: 'BILLING_IDENTITY_TAX_ID_INVALID' });
+
+    await expect(updateBillingIdentity({ taxId: '1' })).rejects.toBeInstanceOf(ApiError);
   });
 });

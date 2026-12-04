@@ -5,7 +5,7 @@ import type React from 'react';
 import type { Address, HotsiteAddressSpec } from '@ikaro/types';
 import type { AddressLookup } from '@/shared/lib/address/address-lookup.port';
 import { viaCepAddressLookup } from '@/shared/lib/address/viacep-address-lookup.adapter';
-import { useAddressLookup } from '@/features/booking/hooks/useAddressLookup';
+import { useAddressLookup } from '@/shared/lib/address/use-address-lookup';
 import { AddressTextField } from './AddressTextField';
 
 interface AddressFieldsProps {

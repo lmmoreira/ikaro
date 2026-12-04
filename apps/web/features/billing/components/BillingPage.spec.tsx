@@ -17,6 +17,8 @@ vi.mock('@/features/billing/api/billing', () => ({
   getBillingSummary,
   createPaymentLink: vi.fn(),
   reportPaymentReturn: vi.fn(),
+  getBillingIdentity: vi.fn().mockResolvedValue({ provisioning: true }),
+  updateBillingIdentity: vi.fn(),
   getBillingCharges: vi.fn().mockResolvedValue({
     items: [],
     pagination: { limit: 5, offset: 0, total: 0, hasMore: false },

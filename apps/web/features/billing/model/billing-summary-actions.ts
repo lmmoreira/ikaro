@@ -55,6 +55,15 @@ function primaryButton(view: BillingView, ctx: SummaryActionContext): BillingPan
       return { key, label: labels[label], variant: 'default', onClick: onPay, pending: payPending };
     }
     case 'PREPARING':
+      // No link because the billing address is missing: the way forward is the Dados tab, not a wait.
+      if (view.linkNeedsAddress) {
+        return {
+          key: 'identity',
+          label: labels.identity,
+          variant: 'default',
+          onClick: () => onSelectTab('dados'),
+        };
+      }
       // The charge has no link at the provider yet: there is nothing to open, and no call is made.
       return { key: 'preparing', label: labels.preparing, variant: 'default', disabled: true };
     default:
@@ -89,7 +98,7 @@ export function buildSummaryButtons(
       pending: ctx.refreshing,
     });
   }
-  if (ctx.offerIdentity) {
+  if (ctx.offerIdentity && !view.linkNeedsAddress) {
     buttons.push({
       key: 'identity',
       label: ctx.labels.identity,

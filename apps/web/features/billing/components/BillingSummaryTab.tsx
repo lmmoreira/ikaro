@@ -134,7 +134,13 @@ export function BillingSummaryTab({
 
   return (
     <div className="space-y-4" data-testid="billing-tab-resumo" data-state={view.state}>
-      <BillingSummaryNotices summary={summary} view={view} f={f} now={now} />
+      <BillingSummaryNotices
+        summary={summary}
+        view={view}
+        f={f}
+        now={now}
+        onSelectTab={onSelectTab}
+      />
       {view.state !== 'EXEMPT' && (
         <>
           <SituationCard summary={summary} view={view} f={f} onSelectTab={onSelectTab} />

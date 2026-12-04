@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,8 +9,11 @@ import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data
 import { BillingTabs } from './BillingTabs';
 
 const getBillingCharges = vi.hoisted(() => vi.fn());
+const getBillingIdentity = vi.hoisted(() => vi.fn());
 vi.mock('@/features/billing/api/billing', () => ({
   getBillingCharges,
+  getBillingIdentity,
+  updateBillingIdentity: vi.fn(),
   getBillingSummary: vi.fn(),
   createPaymentLink: vi.fn(),
   reportPaymentReturn: vi.fn(),
@@ -50,6 +53,7 @@ const replaceState = vi.spyOn(window.history, 'replaceState');
 beforeEach(() => {
   vi.clearAllMocks();
   search.value = '';
+  getBillingIdentity.mockResolvedValue({ provisioning: true });
   getBillingCharges.mockResolvedValue({
     items: [makeBillingCharge()],
     pagination: { limit: 5, offset: 0, total: 1, hasMore: false },
@@ -78,15 +82,35 @@ describe('BillingTabs', () => {
     expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
   });
 
-  it.each([
-    ['plano', 'Plano', 'A escolha do plano chega em breve.'],
-    ['dados', 'Dados de cobrança', 'Os dados de cobrança chegam em breve.'],
-  ])('deep-links ?tab=%s to its placeholder', (value, name, text) => {
-    renderTabs(makeBillingSummary(), `tab=${value}`);
+  it('deep-links ?tab=plano to its placeholder', () => {
+    renderTabs(makeBillingSummary(), 'tab=plano');
 
-    expect(screen.getByRole('tab', { name })).toHaveAttribute('data-state', 'active');
-    expect(screen.getByTestId(`billing-tab-${value}`)).toBeVisible();
-    expect(screen.getByTestId(`billing-tab-${value}`)).toHaveTextContent(text);
+    expect(screen.getByRole('tab', { name: 'Plano' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByTestId('billing-tab-plano')).toBeVisible();
+    expect(screen.getByTestId('billing-tab-plano')).toHaveTextContent(
+      'A escolha do plano chega em breve.',
+    );
+  });
+
+  it('deep-links ?tab=dados to the billing identity tab, no placeholder left', async () => {
+    renderTabs(makeBillingSummary(), 'tab=dados');
+
+    expect(screen.getByRole('tab', { name: 'Dados de cobrança' })).toHaveAttribute(
+      'data-state',
+      'active',
+    );
+    expect(screen.getByTestId('billing-tab-dados')).toBeVisible();
+    expect(await screen.findByTestId('billing-provisioning')).toBeVisible();
+    expect(screen.queryByText('Os dados de cobrança chegam em breve.')).toBeNull();
+  });
+
+  it('reads the identity only once the Dados tab has been opened', async () => {
+    const view = renderTabs();
+    expect(getBillingIdentity).not.toHaveBeenCalled();
+
+    view.reopen('tab=dados');
+
+    await waitFor(() => expect(getBillingIdentity).toHaveBeenCalledOnce());
   });
 
   it('shows Cobrança automática as "Em breve" with no button', () => {

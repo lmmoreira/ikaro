@@ -1,5 +1,8 @@
 import type {
   BillingChargesResponse,
+  BillingIdentityReadyResponse,
+  BillingIdentityResponse,
+  BillingIdentityUpdateRequest,
   BillingPaymentLinkResponse,
   BillingPaymentReturnResponse,
   BillingSummaryResponse,
@@ -44,5 +47,21 @@ export async function reportPaymentReturn(chargeId: string): Promise<BillingPaym
   const res = await bffClient.post<BillingPaymentReturnResponse>(
     `/billing/charges/${encodeURIComponent(chargeId)}/payment-return`,
   );
+  return res.data;
+}
+
+// GET /v1/billing/identity (UC-118, MANAGER): the tax id (normalised), legal name, billing e-mail and
+// address, or `{ provisioning: true }` while the billing account does not exist yet (UC-117 A9).
+export async function getBillingIdentity(): Promise<BillingIdentityResponse> {
+  const res = await bffClient.get<BillingIdentityResponse>('/billing/identity');
+  return res.data;
+}
+
+// PUT /v1/billing/identity (UC-118): a patch of the fields that changed; answers the saved identity.
+// While the account is still being created it is a retryable `503 BILLING_PROVISIONING`.
+export async function updateBillingIdentity(
+  body: BillingIdentityUpdateRequest,
+): Promise<BillingIdentityReadyResponse> {
+  const res = await bffClient.put<BillingIdentityReadyResponse>('/billing/identity', body);
   return res.data;
 }

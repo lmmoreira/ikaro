@@ -67,6 +67,10 @@ export interface BillingView {
   // pending or a link that is still being created.
   readonly showRefresh: boolean;
   readonly showCancel: boolean;
+  // The billing address is missing (and the account pays): the Resumo asks for it (UC-118). A charge
+  // with no link is only blamed on it when the address is the reason, `linkNeedsAddress`.
+  readonly addressRequired: boolean;
+  readonly linkNeedsAddress: boolean;
   readonly discardInterim: boolean;
   readonly retention: BillingRetention | null;
   readonly chargesEmpty: BillingChargesEmpty;
@@ -181,6 +185,7 @@ export function buildBillingView(
   const state = resolveBillingState(summary);
   const linkState = summary.openCharge ? chargeLinkState(summary.openCharge) : null;
   const paymentPending = isPaymentPending(summary, flow);
+  const addressRequired = summary.addressRequired && state !== 'EXEMPT';
   return {
     state,
     badge: BADGE_BY_STATE[state],
@@ -191,6 +196,8 @@ export function buildBillingView(
     showRefresh:
       flow.windowEnded && state !== 'EXEMPT' && (paymentPending || linkState === 'PREPARING'),
     showCancel: summary.canCancel,
+    addressRequired,
+    linkNeedsAddress: addressRequired && linkState === 'PREPARING',
     discardInterim: discardInterimOf(summary),
     retention: retentionOf(summary),
     chargesEmpty: chargesEmptyOf(summary),
