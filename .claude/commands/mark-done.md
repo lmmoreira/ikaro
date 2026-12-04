@@ -108,6 +108,20 @@ Argument: `$ARGUMENTS` — the story ID to mark done: a milestone story (`M03-S0
    ```
    Either way, verify the removal actually took with `git worktree list` — don't trust a success/error message alone (`ExitWorktree` can report it couldn't verify worktree state, e.g. after a branch rename mid-session; re-invoke with `discard_changes: true` once you've independently confirmed via `git status`/`git log origin/main..HEAD` that nothing is lost). `ExitWorktree` counts every branch commit as "discarded" when the PR was squash-merged (the commits are not ancestors of `main`); confirm instead that `git diff origin/main HEAD` shows nothing of this branch's own work and `git status` is clean, then re-invoke with `discard_changes: true`. If the main checkout reports a diverging `main` after the worktree is gone, check `git rev-parse --is-shallow-repository` first and `git fetch --unshallow origin`: a shallow clone fakes divergence.
 
+8b. **Clear Node's compile cache — every story, a worktree one or a direct-branch one, after 8a whether or not it removed anything; no need to ask** (TD70-S01). Node's compile cache lives in the RAM-backed `/tmp` and its entries are keyed by file path, so every checkout leaves its own and a removed worktree's entries are dead weight. Run it from the main checkout; it deletes only the plain files directly inside folders named `v*-<your uid>` (Node's cache entries; a cache folder is flat, so nothing recurses into a subfolder and there is no `rm -rf`), within one of two exact folders and through the resolved path, so a root that is a symlink is followed only when it resolves to exactly `/tmp/node-compile-cache` or `~/.cache/node-compile-cache` (the stopgap `/tmp/node-compile-cache` → `~/.cache/node-compile-cache` is the usual case) and any other target, the Jest cache (`~/.cache/ikaro/jest`) included, is skipped; the emptied `v…` folders stay:
+   ```bash
+   U="$(id -u)"; : "${U:?}"
+   for d in /tmp/node-compile-cache "${HOME:?}/.cache/node-compile-cache"; do
+     r="$(realpath -e "$d" 2>/dev/null)"
+     case "$r" in
+       /tmp/node-compile-cache|"${HOME:?}"/.cache/node-compile-cache)
+         find "${r:?}" -mindepth 2 -maxdepth 2 -type f -path "${r}/v*-${U}/*" -delete ;;
+       *) echo "skip $d (missing, or not one of the two compile-cache folders)" ;;
+     esac
+   done
+   ```
+   A failure is reported in one line, never fatal. If Claude Code refuses the compound call, write it to a script file and run `bash <file>`. Why, the measurements and the manual fallback: `docs/ENGINEERING_RULES_TESTING.md` § Node's compile cache.
+
 9. **TD story:** check whether every `Story N —` heading in the TD (or its single `## Status` State line) is now `✅ Done`. If yes, report "<TDNN> is fully done" and do the stale-documentation sweep from the milestone block below (it applies to TDs too) for any story that replaced or removed an existing flow; there are no IA/DEVELOPER wrap-up files for a TD. Skip the rest of this step.
 
    **Milestone story:** check whether ALL stories in the milestone plan file are now marked `✅ Done`. If yes, remind the agent:
