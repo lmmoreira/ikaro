@@ -6,8 +6,9 @@
 # Usage:
 #   bash scripts/pre-push-lock.sh <command> [args...]
 #
-# Why: `ci:fast` runs the backend unit suite with two Jest workers of up to 3 GB each, and
-# `architecture-check` peaks at about 2.6 GB, on a 7.9 GB host. Two hooks at once exceed it and `earlyoom`
+# Why: `ci:fast` runs the backend unit suite with one Jest worker (about 3.2 GB at peak; two workers peaked
+# near 6 GB and were killed once in three runs, docs/ENGINEERING_RULES_TESTING.md § The pre-push unit run uses
+# one worker), and `architecture-check` peaks at about 2.6 GB, on a 7.9 GB host. Two hooks at once exceed it and `earlyoom`
 # SIGTERMs a Jest worker: a failed push with every test green (docs/CI_TRAPS.md § Pre-push hook failures
 # (`ci:fast`)).
 #
