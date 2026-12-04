@@ -1,5 +1,5 @@
 import { BillingErrorCode } from '@ikaro/types';
-import { extractProblemDetailShape } from '@/shared/lib/api/errors';
+import { ApiError, extractProblemDetailShape } from '@/shared/lib/api/errors';
 
 // Why `payment-link` refused (UC-119 A5). Every kind keeps the button enabled; the kinds differ in what
 // the page offers next: `ADDRESS_REQUIRED` sends the manager to the Dados tab, the others only say so
@@ -17,4 +17,11 @@ const FAILURE_BY_CODE: Readonly<Record<string, PayFailure>> = {
 export function payFailureOf(error: unknown): PayFailure {
   const code = extractProblemDetailShape(error)?.code;
   return (code !== undefined && FAILURE_BY_CODE[code]) || 'UNKNOWN';
+}
+
+// A `payment-return` report that never reached the backend (no answer, or a 5xx) is worth sending
+// again: the backend records it once and a repeat writes nothing. A refusal (the `404` of a charge the
+// tenant does not own) is final.
+export function isRetryableReturnFailure(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }

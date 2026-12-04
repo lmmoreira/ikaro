@@ -260,6 +260,36 @@ describe('usePaymentConfirmationPolling after a return', () => {
     expect(result.current.confirming).toBe(false);
   });
 
+  it('stops polling once a read after the return says the payment is not pending (named)', async () => {
+    getBillingSummary.mockResolvedValue(OPEN_LIVE_LINK);
+    const returned = { chargeId: CHARGE_A.id, settledAt: Date.now() };
+    const { result } = setup({ summary: OPEN_LIVE_LINK, returned });
+
+    await advance(POLL_INTERVAL_MS);
+    expect(getBillingSummary).toHaveBeenCalledTimes(1);
+    expect(result.current.confirming).toBe(false);
+
+    await advance(POLL_WINDOW_MS);
+
+    expect(getBillingSummary).toHaveBeenCalledTimes(1);
+    expect(result.current.windowEnded).toBe(false);
+  });
+
+  it('starts a fresh window when the same charge becomes pending again after the return (named)', async () => {
+    getBillingSummary.mockResolvedValue(OPEN_LIVE_LINK);
+    const returned = { chargeId: CHARGE_A.id, settledAt: Date.now() };
+    const { result, rerender } = setup({ summary: OPEN_LIVE_LINK, returned });
+    await advance(POLL_INTERVAL_MS);
+    expect(result.current.windowEnded).toBe(false);
+
+    rerender({ summary: PENDING, returned });
+    await advance(POLL_WINDOW_MS - 1_000);
+    expect(result.current.windowEnded).toBe(false);
+
+    await advance(1_000);
+    expect(result.current.windowEnded).toBe(true);
+  });
+
   it('is not confirming a return that belongs to another charge (named)', () => {
     const { result } = setup({
       summary: makeBillingSummary({ openCharge: CHARGE_B }),

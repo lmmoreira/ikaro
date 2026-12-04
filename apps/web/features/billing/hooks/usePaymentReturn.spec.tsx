@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient } from '@/test-utils';
 import { usePaymentReturn } from './usePaymentReturn';
@@ -115,15 +115,10 @@ describe('usePaymentReturn', () => {
     expect(reportPaymentReturn).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    [
-      'a charge the tenant does not own',
+  it('does not retry a refusal (the 404 of a charge the tenant does not own), and still reads the summary again', async () => {
+    reportPaymentReturn.mockRejectedValue(
       new ApiError(404, 'x', { code: 'BILLING_CHARGE_NOT_FOUND' }),
-    ],
-    ['a network failure', new ApiError(0, 'Network Error')],
-    ['a server failure', new ApiError(500, 'x')],
-  ])('does not throw or retry on %s, and still reads the summary again', async (_name, error) => {
-    reportPaymentReturn.mockRejectedValue(error);
+    );
     visit(`?payment=return&charge=${CHARGE}`);
     const { result, invalidate } = mountHook();
 
@@ -131,5 +126,85 @@ describe('usePaymentReturn', () => {
 
     expect(reportPaymentReturn).toHaveBeenCalledOnce();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: SUMMARY_KEY });
+  });
+});
+
+describe('usePaymentReturn when the report is lost on the way (named)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  async function advance(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  it.each([
+    ['no answer at all', new ApiError(0, 'Network Error')],
+    ['a server failure', new ApiError(503, 'x')],
+  ])(
+    'sends it again after %s, 2 seconds later, and stops once it gets through',
+    async (_name, error) => {
+      reportPaymentReturn.mockRejectedValueOnce(error);
+      visit(`?payment=return&charge=${CHARGE}`);
+      const { result } = mountHook();
+      await advance(0);
+      expect(reportPaymentReturn).toHaveBeenCalledTimes(1);
+      expect(result.current.settledAt).toBeNull();
+
+      await advance(2_000);
+
+      expect(reportPaymentReturn).toHaveBeenCalledTimes(2);
+      expect(reportPaymentReturn.mock.calls.every(([charge]) => charge === CHARGE)).toBe(true);
+      expect(result.current.settledAt).not.toBeNull();
+      await advance(60_000);
+      expect(reportPaymentReturn).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('tries three times in all, 2 and 5 seconds apart, then gives up and still reads the summary', async () => {
+    reportPaymentReturn.mockRejectedValue(new ApiError(0, 'Network Error'));
+    visit(`?payment=return&charge=${CHARGE}`);
+    const { result, invalidate } = mountHook();
+    await advance(0);
+    expect(reportPaymentReturn).toHaveBeenCalledTimes(1);
+
+    await advance(1_999);
+    expect(reportPaymentReturn).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(reportPaymentReturn).toHaveBeenCalledTimes(2);
+    await advance(4_999);
+    expect(reportPaymentReturn).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(reportPaymentReturn).toHaveBeenCalledTimes(3);
+
+    await advance(60_000);
+    expect(reportPaymentReturn).toHaveBeenCalledTimes(3);
+    expect(result.current.settledAt).not.toBeNull();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: SUMMARY_KEY });
+  });
+
+  it('is still confirming while it retries, so the page never offers "Pagar agora" in between', async () => {
+    reportPaymentReturn.mockRejectedValueOnce(new ApiError(0, 'Network Error'));
+    visit(`?payment=return&charge=${CHARGE}`);
+    const { result } = mountHook();
+
+    await advance(1_000);
+
+    expect(result.current).toEqual({ chargeId: CHARGE, settledAt: null });
+  });
+
+  it('starts no second chain when the page mounts again during a retry', async () => {
+    reportPaymentReturn.mockRejectedValue(new ApiError(0, 'Network Error'));
+    visit(`?payment=return&charge=${CHARGE}`);
+    const first = mountHook();
+    await advance(0);
+    first.unmount();
+
+    const second = mountHook();
+    await advance(10_000);
+
+    expect(second.result.current.chargeId).toBeNull();
+    expect(reportPaymentReturn).toHaveBeenCalledTimes(3);
   });
 });

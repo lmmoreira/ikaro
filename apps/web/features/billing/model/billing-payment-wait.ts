@@ -17,17 +17,20 @@ export const NO_PAYMENT_RETURN: PaymentReturn = { chargeId: null, settledAt: nul
 // "ainda processando" end state) is bound to this id, so a different open charge never inherits the
 // previous one's state. The page waits for a charge when:
 //  - the summary says the manager returned and the charge is still open (`paymentConfirmationPending`);
-//  - this visit is the return from paying that very charge (the summary may not say so yet);
+//  - this visit returned from paying that very charge and no summary read since has answered
+//    (`isConfirmingReturn`): once one has, the summary is the source of truth, so a return the summary
+//    does not call pending ends the wait;
 //  - the charge has no link yet (`PREPARING`): the provider is still creating it.
 export function waitingChargeId(
   summary: BillingSummaryReadyResponse,
   returned: PaymentReturn,
+  summaryUpdatedAt: number,
 ): string | null {
   const { openCharge } = summary;
   if (summary.exempt || openCharge === null) return null;
   const waiting =
     summary.paymentConfirmationPending ||
-    returned.chargeId === openCharge.id ||
+    isConfirmingReturn(openCharge.id, returned, summaryUpdatedAt) ||
     chargeLinkState(openCharge) === 'PREPARING';
   return waiting ? openCharge.id : null;
 }

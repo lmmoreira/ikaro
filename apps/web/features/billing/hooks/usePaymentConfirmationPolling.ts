@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { useTenant } from '@/providers/tenant-provider';
 import {
@@ -7,7 +7,7 @@ import {
   waitingChargeId,
   type PaymentReturn,
 } from '../model/billing-payment-wait';
-import { billingSummaryQueryOptions } from './useBillingSummary';
+import { billingSummaryKey, billingSummaryQueryOptions } from './useBillingSummary';
 
 export const POLL_INTERVAL_MS = 5_000;
 export const POLL_WINDOW_MS = 60_000;
@@ -48,6 +48,18 @@ function useWaitWindow(waiting: string | null): boolean {
   return waiting !== null && state.chargeId === waiting && state.ended;
 }
 
+// When the summary in the cache was last written (0 before any read). It re-renders the hook on every
+// write, also one that brings the same data as before: the page's own observer would not, because it
+// only re-renders for what it reads, and "a read after the return arrived" is exactly that case.
+function useSummaryUpdatedAt(tenantId: string): number {
+  const queryClient = useQueryClient();
+  return useSyncExternalStore(
+    (notify) => queryClient.getQueryCache().subscribe(notify),
+    () => queryClient.getQueryState(billingSummaryKey(tenantId))?.dataUpdatedAt ?? 0,
+    () => 0,
+  );
+}
+
 // Reads the summary every 5 s while the page waits for a payment to be confirmed (UC-117 A3) and for
 // about a minute, then stops and says so. It observes the shared summary query a second time: the
 // page's own observer keeps the data on screen, this one only adds the interval, and React Query
@@ -58,7 +70,8 @@ export function usePaymentConfirmationPolling({
   returned,
 }: Readonly<{ summary: BillingSummaryReadyResponse; returned: PaymentReturn }>): PaymentWait {
   const { tenantId } = useTenant();
-  const waiting = waitingChargeId(summary, returned);
+  const summaryUpdatedAt = useSummaryUpdatedAt(tenantId);
+  const waiting = waitingChargeId(summary, returned, summaryUpdatedAt);
   const windowEnded = useWaitWindow(waiting);
 
   const query = useQuery({
@@ -75,7 +88,7 @@ export function usePaymentConfirmationPolling({
   const refresh = useCallback(() => void refetch(), [refetch]);
 
   return {
-    confirming: isConfirmingReturn(summary.openCharge?.id ?? null, returned, query.dataUpdatedAt),
+    confirming: isConfirmingReturn(summary.openCharge?.id ?? null, returned, summaryUpdatedAt),
     windowEnded,
     refresh,
     refreshing: query.isFetching,

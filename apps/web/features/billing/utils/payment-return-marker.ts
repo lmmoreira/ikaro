@@ -52,7 +52,8 @@ function stripReturnParams(params: URLSearchParams): void {
   params.delete(CHARGE_PARAM);
   const { pathname, hash } = globalThis.location;
   const query = params.toString();
-  globalThis.history.replaceState(null, '', `${pathname}${query === '' ? '' : `?${query}`}${hash}`);
+  const search = query === '' ? '' : `?${query}`;
+  globalThis.history.replaceState(null, '', `${pathname}${search}${hash}`);
 }
 
 // Reads the return in one synchronous step and clears it **before** returning, so the caller's
