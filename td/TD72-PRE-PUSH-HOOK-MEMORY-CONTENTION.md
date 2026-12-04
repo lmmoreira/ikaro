@@ -113,6 +113,8 @@ Make a second pre-push hook wait for the first.
 
 ### Story 1 — Measure 1 vs 2 Jest workers and per-worker memory, then decide ⚪
 
+> **Scope change (owner decision, 2026-12-04):** this story ships in Story 0's PR (#884), not separately. The first real `ci:fast` run in that PR showed one hook alone taking the host to 7.1 GB used (Jest 5.9 GB) and being reaped. Measured as specified here (three alternating pairs, quiet host): `--maxWorkers=2` lost a worker to `earlyoom` in one of three runs with no second hook; `--maxWorkers=1` never did, at a median 3.2 GB Jest peak and 1.5 times the wall time, which meets the proposed threshold. `test:unit` is now `--maxWorkers=1`; `test:cov` is unchanged. The table and decision are in `docs/ENGINEERING_RULES_TESTING.md`. `workerIdleMemoryLimit` was measured once and not adopted. Step 2 (`--logHeapUsage` per suite) was not run: the decision did not need it.
+
 **Agent:** devops
 **Complexity:** S
 **Docs to load:** `docs/ENGINEERING_RULES_TESTING.md` § Node's default V8 heap limit is unrelated to actual host/container RAM — a Jest OOM kill on a host with plenty of free memory is the default ceiling, not a leak, `docs/CI_TRAPS.md` (the `isolatedModules` coverage row for the unit project), `td/TD62-INTEGRATION-SUITE-MEMORY-AND-CI-EFFICIENCY.md` (its measurement protocol, reused here), `docs/CODE_STANDARDS.md`
