@@ -1,22 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { searchCustomers } from '@/features/customer/api';
 import { useTenant } from '@/providers/tenant-provider';
+import { useDebouncedValue } from '@/shared/lib/timing/use-debounced-value';
 
 /** A term shorter than this is not searched: the list of customers stays as it was. */
 export const MIN_CUSTOMER_SEARCH_LENGTH = 5;
 const DEBOUNCE_MS = 300;
-
-function useDebounced(value: string): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return debounced;
-}
 
 /**
  * The staff customer chooser's search (UC-108): by name, e-mail or phone through
@@ -25,7 +16,7 @@ function useDebounced(value: string): string {
  */
 export function useCustomerSearch(rawTerm: string) {
   const { tenantId } = useTenant();
-  const trimmed = useDebounced(rawTerm.trim());
+  const trimmed = useDebouncedValue(rawTerm.trim(), DEBOUNCE_MS);
   const term = trimmed.length >= MIN_CUSTOMER_SEARCH_LENGTH ? trimmed : '';
   const query = useQuery({
     queryKey: ['customers', tenantId, 'search', term],

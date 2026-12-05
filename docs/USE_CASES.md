@@ -3252,7 +3252,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ### **UC-136: Manager Changes the Plan (Self-Service)**
 
-> **Partly built:** the plan reads and preview (`GET /v1/billing/plan`, `POST /v1/billing/plan/preview`, M26-S17) and the plan save and trial confirm (`PUT /v1/billing/plan`, `POST /v1/billing/plan/confirm`, M26-S19b) are live; the Plano tab UI is planned (M26-S30). See the index row.
+> **Built:** the plan reads and preview (`GET /v1/billing/plan`, `POST /v1/billing/plan/preview`, M26-S17) and the plan save and trial confirm (`PUT /v1/billing/plan`, `POST /v1/billing/plan/confirm`, M26-S19b) are live, and the Plano tab UI is built (M26-S30; it confirms the trial plan through the same `PUT`, never `POST …/confirm`). See the index row.
 
 - **Actor:** Staff (`MANAGER`)
 - **Preconditions:** Subscription not `PAST_DUE`, not `exempt`, not cancelling, and not suspended by the operator (`OPERATOR`). A subscription `SUSPENDED` for `NON_PAYMENT`, `PAYMENT_REVERSED` or `CANCELED` **can choose its plan before paying** (A14).
@@ -3571,7 +3571,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-122 | Hotsite is effectively unpublished when suspended *(partly built: effective-published manifest and hotsite revalidation M25-S25; the unavailable page M25-S30)* | Visitor | `isPublished && operational` everywhere; the same reason-neutral page as any unpublished hotsite |
 | UC-123 | Suspended tenants send no notifications *(built, M25-S21a)* | System | The event-subscription gate (`skipWhenSuspended`, UC-125) stops the send handlers; Billing and notice handlers declare `false` |
 | UC-124 | Billing emails to the manager *(built, M26-S12)* | System | One handler per event; billing email else managers; exempt tenants skipped |
-| UC-125 | Entitlement enforcement per feature and locked UI *(partly built: HTTP gate M25-S16, cron runner S22, event gate S21a; web enforcement built in M25-S29: the registry, locked nav items and locked pages, without buy actions until M26)* | Any user / API caller | Declarative metadata, typed denial, locked dashboard items, preference preserved |
+| UC-125 | Entitlement enforcement per feature and locked UI *(partly built: HTTP gate M25-S16, cron runner S22, event gate S21a; web enforcement built in M25-S29: the registry, locked nav items and locked pages; the manager's buy actions on the locked card, M26-S30)* | Any user / API caller | Declarative metadata, typed denial, locked dashboard items, preference preserved |
 | UC-126 | Backfill existing tenants at the Billing release *(built, M25-S05)* | System | Every tenant without a subscription gets an `ACTIVE`, `exempt` one |
 | UC-127 | Visitor signs up for a trial *(BFF and backend built in M26-S24 and M26-S25 (the resend of A10); the pages are M26-S33)* | Guest | Turnstile, Google sign-in, business details and tax id; registration reserved under a lock; tenant provisioned; trial rule |
 | UC-128 | Visitor reads public prices and checks a slug *(built: slug check in M26-S22, prices in M26-S23)* | Guest | `GET /v1/public/billing/prices`, `GET /v1/public/signup/slug-availability`; throttled |
@@ -3582,7 +3582,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-133 | Manager cancels the subscription *(built, M26-S20: the route and the use case; the cancel page is planned, M26-S31)* | Manager | `cancelAt` set (`ACTIVE`, paid trial) or immediate `SUSPENDED` (`PAST_DUE`, unpaid trial); `SubscriptionCancelled` |
 | UC-134 | Manager reactivates a cancelled or suspended subscription *(built, M26-S20: the route and the use case; the page is planned, M26-S31)* | Manager | `cancelAt` cleared, or stale charge cancelled and a one-month `RECOVERY` charge issued |
 | UC-135 | Manager enables or disables automatic charging, Pix Automático *(planned, deferred release gate)* | Manager | Provider-hosted authorization; Ikaro keeps issuing each charge |
-| UC-136 | Manager changes the plan *(plan reads and preview built, M26-S17: `GET /v1/billing/plan`, `POST /v1/billing/plan/preview`; save and trial confirm built, M26-S19b; the Plano tab UI is planned, M26-S30)* | Manager | Next-period selection validated and scheduled; trial "Confirmar plano"; unpaid invoice re-issued; a payment-suspended tenant chooses its plan before paying (the recovery charge is re-issued); `PlanChanged` |
+| UC-136 | Manager changes the plan *(plan reads and preview built, M26-S17: `GET /v1/billing/plan`, `POST /v1/billing/plan/preview`; save and trial confirm built, M26-S19b; the Plano tab UI built, M26-S30)* | Manager | Next-period selection validated and scheduled; trial "Confirmar plano"; unpaid invoice re-issued; a payment-suspended tenant chooses its plan before paying (the recovery charge is re-issued); `PlanChanged` |
 | UC-143 | Manager enables automatic card collection *(planned, slice F2, gated)* | Manager | Provider-hosted recurring card checkout; provider generates each period charge |
 | UC-144 | Manager chooses or switches the billing cycle *(planned, slice H)* | Manager | `next_cycle` scheduled; annual invoice issued 30 days before the period |
 | UC-145 | Annual subscriber adds a feature mid-year *(planned, slice H)* | Manager | Co-terminus `ADDON` charge for the remaining whole months; item joins the annual plan at renewal |

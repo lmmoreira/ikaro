@@ -6,6 +6,10 @@ interface FeatureGateProps {
   // The feature that owns the route being rendered (null for an ungated one).
   readonly feature: FeatureKey | null;
   readonly lockedFeatures: readonly FeatureKey[];
+  // Whether the viewer is a manager (the buy actions of the locked page are theirs only) and where
+  // "Falar com a gente" goes. The gate runs on the server, so the caller reads both there.
+  readonly canBuy: boolean;
+  readonly talkToUsHref: string | null;
   readonly children: React.ReactNode;
 }
 
@@ -16,10 +20,12 @@ interface FeatureGateProps {
 export function FeatureGate({
   feature,
   lockedFeatures,
+  canBuy,
+  talkToUsHref,
   children,
 }: FeatureGateProps): React.JSX.Element {
   if (feature !== null && isFeatureLocked(feature, lockedFeatures)) {
-    return <LockedFeaturePage feature={feature} />;
+    return <LockedFeaturePage feature={feature} canBuy={canBuy} talkToUsHref={talkToUsHref} />;
   }
   return <>{children}</>;
 }

@@ -6,6 +6,8 @@ interface SwitchFieldProps {
   readonly label: string;
   readonly hint?: string;
   readonly testId?: string;
+  // A switch that cannot be changed now (a read-only state, a save in flight): it keeps showing its value.
+  readonly disabled?: boolean;
 }
 
 // Labeled toggle switch — shared visual pattern for boolean settings across the dashboard
@@ -17,6 +19,7 @@ export function SwitchField({
   label,
   hint,
   testId,
+  disabled = false,
 }: SwitchFieldProps): React.JSX.Element {
   return (
     <button
@@ -24,8 +27,9 @@ export function SwitchField({
       role="switch"
       data-testid={testId}
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 text-left transition-colors hover:bg-slate-100"
+      className="flex w-full items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 text-left transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-slate-50"
     >
       <span className="pr-4">
         <span className="block text-sm font-semibold text-gray-900">{label}</span>

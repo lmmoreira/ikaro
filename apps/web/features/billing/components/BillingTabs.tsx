@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
-import { Notice } from '@/shared/components/ui/notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { cn } from '@/shared/utils/cn';
 import { hasPaneContent, useBillingTabActions } from '../model/billing-tab-action';
@@ -18,6 +17,7 @@ import { AutoBillingComingSoon } from './AutoBillingComingSoon';
 import { BillingActionPane } from './BillingActionPane';
 import { BillingChargesTab } from './BillingChargesTab';
 import { BillingIdentityTab } from './BillingIdentityTab';
+import { BillingPlanTab } from './BillingPlanTab';
 import { BillingSummaryTab } from './BillingSummaryTab';
 import { BillingTabLabel } from './BillingTabLabel';
 import { ExemptNotice } from './ExemptNotice';
@@ -25,19 +25,6 @@ import { ExemptNotice } from './ExemptNotice';
 interface BillingTabsProps {
   readonly summary: BillingSummaryReadyResponse;
   readonly talkToUsHref: string | null;
-}
-
-// The tab S30 replaces: a neutral placeholder, so the tab bar is complete and the deep link
-// (`?tab=plano`) already lands somewhere.
-function ComingSoon({
-  message,
-  testId,
-}: Readonly<{ message: string; testId: string }>): React.JSX.Element {
-  return (
-    <Notice variant="neutral" testId={testId}>
-      {message}
-    </Notice>
-  );
 }
 
 // One page, five tabs, one primary action per tab (UC-117). The tab is the `?tab=` value, so a link
@@ -96,7 +83,12 @@ export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.
               />
             </TabsContent>
             <TabsContent value="plano" forceMount hidden={tab !== 'plano'}>
-              <ComingSoon message={t('planoSoon')} testId="billing-tab-plano" />
+              <BillingPlanTab
+                summary={summary}
+                enabled={visited.has('plano')}
+                onActionChange={changeHandlers.plano}
+                onSelectTab={selectTab}
+              />
             </TabsContent>
             <TabsContent value="cobrancas" forceMount hidden={tab !== 'cobrancas'}>
               <BillingChargesTab

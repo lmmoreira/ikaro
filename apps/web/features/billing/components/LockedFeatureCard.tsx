@@ -1,9 +1,11 @@
 'use client';
 
 import { Lock } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { FeatureKey } from '@ikaro/types';
 import { Badge } from '@/shared/components/ui/badge';
+import { Button } from '@/shared/components/ui/button';
 import { Card } from '@/shared/components/ui/card';
 
 interface LockedFeatureCardProps {
@@ -11,11 +13,49 @@ interface LockedFeatureCardProps {
   // `page`: the whole route is locked (`03b`). `section`: one section of a page is locked and the
   // rest stays editable (`03`, the Chatbot section of Configurações).
   readonly variant: 'page' | 'section';
+  // The buy actions are for a manager only: `/dashboard/billing` is a manager route, so a staff
+  // member would get a dead link and keeps the plain locked notice.
+  readonly canBuy: boolean;
+  // "Falar com a gente" hides alone when there is no destination (the other two stay).
+  readonly talkToUsHref: string | null;
 }
 
-// The "Recurso não contratado" card (UC-125, prototypes `03` / `03b`). It carries no buy action in
-// M25: the Plano tab and the billing page it would point to are M26's, which adds them here.
-export function LockedFeatureCard({ feature, variant }: LockedFeatureCardProps): React.JSX.Element {
+function BuyActions({
+  talkToUsHref,
+}: Readonly<{ talkToUsHref: string | null }>): React.JSX.Element {
+  const t = useTranslations('dashboard.billing');
+  return (
+    <div className="mt-4 flex flex-wrap gap-2" data-testid="locked-feature-actions">
+      <Button asChild>
+        <Link href="/dashboard/billing?tab=plano" data-testid="locked-feature-buy">
+          {t('locked.actions.buy')}
+        </Link>
+      </Button>
+      <Button asChild variant="outline">
+        <Link href="/dashboard/billing" data-testid="locked-feature-subscription">
+          {t('locked.actions.subscription')}
+        </Link>
+      </Button>
+      {talkToUsHref !== null && (
+        <Button asChild variant="outline">
+          <Link href={talkToUsHref} data-testid="locked-feature-talk">
+            {t('actions.talkToUs')}
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+// The "Recurso não contratado" card (UC-125, prototypes `03` / `03b`): what the feature is, that the
+// saved settings are kept, and, for a manager, the three ways forward (M26-S30): buy it on the Plano
+// tab, see the subscription, or talk to us. The card is presentational: the caller decides `canBuy`.
+export function LockedFeatureCard({
+  feature,
+  variant,
+  canBuy,
+  talkToUsHref,
+}: LockedFeatureCardProps): React.JSX.Element {
   const t = useTranslations('dashboard.billing.locked');
   const isPage = variant === 'page';
 
@@ -45,6 +85,7 @@ export function LockedFeatureCard({ feature, variant }: LockedFeatureCardProps):
           >
             {isPage ? t('directUrl.body') : t('settingsKept')}
           </div>
+          {canBuy && <BuyActions talkToUsHref={talkToUsHref} />}
         </div>
       </div>
     </Card>

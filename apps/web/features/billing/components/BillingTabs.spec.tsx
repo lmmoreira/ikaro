@@ -5,14 +5,18 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
-import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data';
+import { makeBillingCharge, makeBillingPlan, makeBillingSummary } from '../test/billing-test-data';
 import { BillingTabs } from './BillingTabs';
 
 const getBillingCharges = vi.hoisted(() => vi.fn());
 const getBillingIdentity = vi.hoisted(() => vi.fn());
+const getBillingPlan = vi.hoisted(() => vi.fn());
 vi.mock('@/features/billing/api/billing', () => ({
   getBillingCharges,
   getBillingIdentity,
+  getBillingPlan,
+  previewBillingPlan: vi.fn(),
+  saveBillingPlan: vi.fn(),
   updateBillingIdentity: vi.fn(),
   getBillingSummary: vi.fn(),
   createPaymentLink: vi.fn(),
@@ -54,6 +58,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   search.value = '';
   getBillingIdentity.mockResolvedValue({ provisioning: true });
+  getBillingPlan.mockResolvedValue(makeBillingPlan());
   getBillingCharges.mockResolvedValue({
     items: [makeBillingCharge()],
     pagination: { limit: 5, offset: 0, total: 1, hasMore: false },
@@ -82,14 +87,22 @@ describe('BillingTabs', () => {
     expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
   });
 
-  it('deep-links ?tab=plano to its placeholder', () => {
+  it('deep-links ?tab=plano to the plan tab, no placeholder left', async () => {
     renderTabs(makeBillingSummary(), 'tab=plano');
 
     expect(screen.getByRole('tab', { name: 'Plano' })).toHaveAttribute('data-state', 'active');
     expect(screen.getByTestId('billing-tab-plano')).toBeVisible();
-    expect(screen.getByTestId('billing-tab-plano')).toHaveTextContent(
-      'A escolha do plano chega em breve.',
-    );
+    expect(await screen.findByTestId('billing-plan-editor')).toBeVisible();
+    expect(screen.queryByText('A escolha do plano chega em breve.')).toBeNull();
+  });
+
+  it('reads the plan only once the Plano tab has been opened', async () => {
+    const view = renderTabs();
+    expect(getBillingPlan).not.toHaveBeenCalled();
+
+    view.reopen('tab=plano');
+
+    await waitFor(() => expect(getBillingPlan).toHaveBeenCalledOnce());
   });
 
   it('deep-links ?tab=dados to the billing identity tab, no placeholder left', async () => {

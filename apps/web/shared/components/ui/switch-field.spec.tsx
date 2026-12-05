@@ -30,6 +30,18 @@ describe('SwitchField', () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
+  it('does not call onChange while disabled, and still shows its value', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<SwitchField checked onChange={onChange} label="Ativo" disabled />);
+
+    await user.click(screen.getByRole('switch'));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch')).toBeDisabled();
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('renders without a hint when none is provided', () => {
     render(<SwitchField checked={false} onChange={vi.fn()} label="Ativo" />);
 

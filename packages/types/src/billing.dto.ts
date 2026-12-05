@@ -225,6 +225,11 @@ export interface BillingPlanReadyResponse {
 /** `GET /v1/billing/plan`: discriminated on `provisioning`, as the summary is. */
 export type BillingPlanResponse = BillingSummaryProvisioningResponse | BillingPlanReadyResponse;
 
+/** The body of `POST /v1/billing/plan/preview` and `PUT /v1/billing/plan`: the whole proposed selection (UC-136). */
+export interface BillingPlanSelectionRequest {
+  items: { featureKey: FeatureKey; tier: ChatbotTier | 'STANDARD' }[];
+}
+
 export type BillingPlanChangeKind = 'ADD' | 'REMOVE' | 'TIER_CHANGE';
 
 export interface BillingPlanChangeDto {

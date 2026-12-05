@@ -1,6 +1,10 @@
 import type {
   BillingChargeHistoryItemDto,
   BillingOpenChargeDto,
+  BillingPlanPreviewResponse,
+  BillingPlanReadyResponse,
+  BillingPlanSaveResponse,
+  BillingPlanTierDto,
   BillingSummaryItemDto,
   BillingSummaryReadyResponse,
 } from '@ikaro/types';
@@ -95,6 +99,69 @@ export function makeBillingCharge(
     receiptUrl: 'https://receipts.example/charge-1',
     lines: [],
     taxLines: [],
+    ...overrides,
+  };
+}
+
+function priced(
+  tier: BillingPlanTierDto['tier'],
+  unitPriceMinor: number | null,
+): BillingPlanTierDto {
+  return { tier, unitPriceMinor, available: unitPriceMinor !== null };
+}
+
+const PLAN_FEATURES: BillingPlanReadyResponse['features'] = [
+  { featureKey: 'HOTSITE', requires: [], tiers: [priced('STANDARD', 4900)] },
+  { featureKey: 'BOOKING', requires: ['HOTSITE'], tiers: [priced('STANDARD', 10900)] },
+  { featureKey: 'LOYALTY', requires: ['BOOKING'], tiers: [priced('STANDARD', 2900)] },
+  {
+    featureKey: 'CHATBOT',
+    requires: ['HOTSITE'],
+    tiers: [priced('BASIC', 3900), priced('PLUS', 7900)],
+  },
+  { featureKey: 'LEAD_FORM', requires: ['HOTSITE'], tiers: [priced('STANDARD', 1900)] },
+];
+
+// `GET /billing/plan` for the same tenant as `makeBillingSummary`: every feature selected, chatbot on
+// Básico, nothing scheduled, the plan editable (prototype `08`).
+export function makeBillingPlan(
+  overrides: Partial<BillingPlanReadyResponse> = {},
+): BillingPlanReadyResponse {
+  return {
+    provisioning: false,
+    countryCode: 'BR',
+    currency: 'BRL',
+    readOnly: null,
+    trial: { active: false, planConfirmed: false },
+    features: PLAN_FEATURES,
+    current: DEFAULT_ITEMS.map(({ featureKey, tier }) => ({ featureKey, tier, endsAt: null })),
+    scheduled: null,
+    totalMinor: 24500,
+    ...overrides,
+  };
+}
+
+export function makePlanPreview(
+  overrides: Partial<BillingPlanPreviewResponse> = {},
+): BillingPlanPreviewResponse {
+  return {
+    changes: [],
+    newTotalMinor: 24500,
+    effectiveFrom: '2026-11-10',
+    deferredBecauseNextInvoicePaid: false,
+    ...overrides,
+  };
+}
+
+export function makePlanSave(
+  overrides: Partial<BillingPlanSaveResponse> = {},
+): BillingPlanSaveResponse {
+  return {
+    planConfirmedAt: null,
+    effectiveFrom: '2026-11-10',
+    deferredBecauseNextInvoicePaid: false,
+    newTotalMinor: 24500,
+    openCharge: null,
     ...overrides,
   };
 }

@@ -7,8 +7,11 @@ import {
   createPaymentLink,
   getBillingCharges,
   getBillingIdentity,
+  getBillingPlan,
   getBillingSummary,
+  previewBillingPlan,
   reportPaymentReturn,
+  saveBillingPlan,
   updateBillingIdentity,
 } from './billing';
 
@@ -123,5 +126,46 @@ describe('updateBillingIdentity', () => {
     mock.onPut('/billing/identity').reply(422, { code: 'BILLING_IDENTITY_TAX_ID_INVALID' });
 
     await expect(updateBillingIdentity({ taxId: '1' })).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('the plan calls (UC-136)', () => {
+  const body = { items: [{ featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const }] };
+
+  it('reads GET /billing/plan and answers the provisioning window as data', async () => {
+    mock.onGet('/billing/plan').reply(200, { provisioning: true });
+
+    await expect(getBillingPlan()).resolves.toEqual({ provisioning: true });
+  });
+
+  it('posts the selection to /billing/plan/preview and returns the quote', async () => {
+    const quote = {
+      changes: [],
+      newTotalMinor: 4900,
+      effectiveFrom: null,
+      deferredBecauseNextInvoicePaid: false,
+    };
+    mock.onPost('/billing/plan/preview', body).reply(200, quote);
+
+    await expect(previewBillingPlan(body)).resolves.toEqual(quote);
+  });
+
+  it('puts the selection to /billing/plan and returns the save answer', async () => {
+    const saved = {
+      planConfirmedAt: null,
+      effectiveFrom: '2026-11-10',
+      deferredBecauseNextInvoicePaid: false,
+      newTotalMinor: 4900,
+      openCharge: null,
+    };
+    mock.onPut('/billing/plan', body).reply(200, saved);
+
+    await expect(saveBillingPlan(body)).resolves.toEqual(saved);
+  });
+
+  it('rejects the preview with an ApiError carrying the problem body (a 422 code)', async () => {
+    mock.onPost('/billing/plan/preview').reply(422, { code: 'BILLING_PLAN_EMPTY' });
+
+    await expect(previewBillingPlan(body)).rejects.toMatchObject({ status: 422 });
   });
 });
