@@ -3354,14 +3354,14 @@
           "hint": "Salva só a aba “Plano”.",
           "openIdentity": "Ir para Dados de cobrança",
           "savedTitle": "Plano atualizado",
-          "savedBodyDated": "As alterações valem a partir de {date}. Novo total: {amount} por mês.",
-          "savedBodyAtPayment": "O plano vale a partir do pagamento. Novo total: {amount} por mês.",
+          "savedTotal": "Novo total: {amount} por mês.",
           "confirmedTitle": "Plano confirmado",
           "confirmedBody": "A primeira cobrança será gerada com esta seleção. Novo total: {amount} por mês.",
           "deferred": "A próxima fatura já foi paga: a mudança vale a partir do período seguinte.",
           "openChargeHint": "A cobrança em aberto foi emitida de novo com o novo valor. Pague na aba Resumo.",
           "failedTitle": "Não foi possível salvar o plano",
-          "failedBody": "Algo deu errado do nosso lado e nada foi alterado. Sua seleção foi mantida; tente novamente em instantes."
+          "failedBody": "Algo deu errado do nosso lado e nada foi alterado. Sua seleção foi mantida; tente novamente em instantes.",
+          "failedBodyUnknown": "Não conseguimos confirmar se o plano foi salvo. Sua seleção foi mantida: confira o plano em instantes ou salve de novo."
         },
         "scheduledNote": {
           "START": "Começa em {date}",

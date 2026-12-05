@@ -2,6 +2,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { BillingErrorCode } from '@ikaro/types';
+import { ApiError } from '@/shared/lib/api/errors';
 import { renderWithIntl } from '@/test-utils';
 import { createBillingFormatters } from '../model/billing-format';
 import { selectionIssues, type PlanSelection } from '../model/plan-selection';
@@ -32,7 +34,7 @@ function renderPreview(props: Partial<React.ComponentProps<typeof PlanChangePrev
       dirty={false}
       quote={null}
       isLoading={false}
-      hasError={false}
+      error={null}
       onRetry={onRetry}
       savedTotalMinor={24500}
       trial={false}
@@ -185,14 +187,31 @@ describe('PlanChangePreview', () => {
     expect(screen.getByTestId('billing-plan-total')).not.toHaveTextContent('R$');
   });
 
-  it('shows a retry when the quote failed, with the total unknown', async () => {
-    const { onRetry } = renderPreview({ ...DIRTY, hasError: true });
+  it('shows a retry when the quote could not be asked for, with the total unknown', async () => {
+    const { onRetry } = renderPreview({ ...DIRTY, error: new ApiError(503, 'down') });
 
     expect(screen.getByTestId('billing-plan-preview-error')).toHaveTextContent(
       'Não foi possível calcular o novo total',
     );
+    expect(screen.getByTestId('billing-plan-preview-error')).toHaveTextContent(
+      'Sua seleção foi mantida. Tente novamente em instantes.',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('says why the server refused the quote and offers no retry for it', () => {
+    renderPreview({
+      ...DIRTY,
+      error: new ApiError(422, 'x', { code: BillingErrorCode.NO_PRICE_FOR_COUNTRY }),
+    });
+
+    const message = screen.getByTestId('billing-plan-preview-error');
+    expect(message).toHaveTextContent(
+      'Uma das opções selecionadas não está disponível para o seu país no momento.',
+    );
+    expect(message).not.toHaveTextContent('Tente novamente em instantes');
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
   });
 
   it('explains an empty selection', () => {

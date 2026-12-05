@@ -1,6 +1,7 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { getBillingSummary } from '@/features/billing/api/billing';
 import { useTenant } from '@/providers/tenant-provider';
+import { billingPlanKey } from './useBillingPlan';
 
 // The one summary key of the billing area (Wave-4 rule 1): the Resumo, the tabs and the dashboard
 // banner (S32) read it, and every billing mutation (pay, identity, plan, cancel, reactivate)
@@ -42,5 +43,9 @@ export function invalidateBillingReads(
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: billingSummaryKey(tenantId) }),
     queryClient.invalidateQueries({ queryKey: ['billing', 'charges', tenantId] }),
+    // The plan's read-only reason and what is scheduled follow the subscription (a payment lifts
+    // `PAST_DUE`, an identity save can lift the address block). Only the plan read itself: the quotes
+    // of a selection being edited live under the same prefix and are not refreshed behind the screen.
+    queryClient.invalidateQueries({ queryKey: billingPlanKey(tenantId), exact: true }),
   ]);
 }

@@ -11,7 +11,12 @@ import { SwitchField } from '@/shared/components/ui/switch-field';
 import { cn } from '@/shared/utils/cn';
 import type { BillingFormatters } from '../model/billing-format';
 import type { ScheduledChange } from '../model/plan-schedule';
-import { canSwitchOn, startingPriceMinor, type PlanTier } from '../model/plan-selection';
+import {
+  canSwitchOn,
+  cheapestTier,
+  startingPriceMinor,
+  type PlanTier,
+} from '../model/plan-selection';
 import { PlanRemovalBlockedNotice } from './PlanRemovalBlockedNotice';
 import { PlanTierSelect } from './PlanTierSelect';
 
@@ -51,10 +56,10 @@ function PriceLines({
     const key = feature.tiers.length > 1 ? 'startingAt' : 'perMonth';
     return t(key, { amount: f.money(price) });
   })();
-  // The selected tier's announced change, else the first one announced on any tier.
-  const upcoming =
-    feature.tiers.find((entry) => entry.tier === tier)?.upcoming ??
-    feature.tiers.find((entry) => entry.upcoming)?.upcoming;
+  // The announced change of the tier the row is about: the selected one, else the one the "a partir
+  // de" price above is the price of (the cheapest). Never another tier's amount under that row.
+  const upcoming = (feature.tiers.find((entry) => entry.tier === tier) ?? cheapestTier(feature))
+    ?.upcoming;
   return (
     <>
       <p className="font-semibold text-gray-900" data-testid="billing-plan-price">

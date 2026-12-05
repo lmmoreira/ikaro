@@ -15,7 +15,8 @@ export const PLAN_PREVIEW_DEBOUNCE_MS = 300;
 // There is no placeholder: the previous selection's total or date is never shown for the current one.
 // `quote` is the answer for exactly `body`, and `null` while it is being fetched, was refused, or
 // there is nothing to quote; the debounce lags the edit, so while the body and its debounced copy
-// differ the cached answer still belongs to an older selection and `quote` stays `null`.
+// differ the answer still belongs to an older selection and `quote` stays `null`. A failed fetch never
+// leaves an answer behind either: only a successful, settled fetch of this selection is a quote.
 export function usePlanPreview(body: BillingPlanSelectionRequest | null) {
   const { tenantId } = useTenant();
   const debounced = useDebouncedValue(body, PLAN_PREVIEW_DEBOUNCE_MS);
@@ -25,12 +26,15 @@ export function usePlanPreview(body: BillingPlanSelectionRequest | null) {
     queryFn: ({ signal }) => previewBillingPlan(debounced as BillingPlanSelectionRequest, signal),
     enabled: debounced !== null,
     staleTime: 0,
+    // A quote is a live price asked for the selection on screen: it is not refreshed behind the screen.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: (count, error) => count < 1 && isRetryablePlanFailure(error),
   });
   const settled =
     body === null ? debounced === null : debounced !== null && key === JSON.stringify(body.items);
   const quote: BillingPlanPreviewResponse | null =
-    settled && body !== null ? (query.data ?? null) : null;
+    settled && body !== null && query.isSuccess && !query.isFetching ? query.data : null;
   return {
     quote,
     // A quote is on its way for the current selection (the debounce has not fired, or the call is out).

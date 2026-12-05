@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { FeatureKey } from '@ikaro/types';
 import enMessages from '@ikaro/i18n/locales/en/web.json';
 import ptBRMessages from '@ikaro/i18n/locales/pt-BR/web.json';
-import { axe } from '@/axe-helper';
+import { axe } from 'jest-axe';
 import { renderWithIntl } from '@/test-utils';
 import { LockedFeatureCard } from './LockedFeatureCard';
 

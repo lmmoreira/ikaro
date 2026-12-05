@@ -2,7 +2,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { axe } from '@/axe-helper';
+import { axe } from 'jest-axe';
 import { renderWithIntl } from '@/test-utils';
 import { createBillingFormatters } from '../model/billing-format';
 import { makeBillingPlan } from '../test/billing-test-data';

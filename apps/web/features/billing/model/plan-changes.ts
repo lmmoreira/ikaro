@@ -1,15 +1,27 @@
 import type { BillingPlanChangeDto, BillingPlanFeatureDto } from '@ikaro/types';
 
 // What a change does to the monthly total, read from the catalog's prices (the server answers only the
-// new total). An ADD adds the tier's price, a REMOVE takes the held tier's price off, a TIER_CHANGE is
-// the difference. `null` when a price is unknown, so the line shows no amount rather than a wrong one.
+// new total, which prices the plan at the period start the change applies from). An ADD adds the
+// tier's price, a REMOVE takes the held tier's price off, a TIER_CHANGE is the difference, each priced
+// at the day the change applies: an announced list price that starts on or before it already counts.
+// `null` when a price is unknown, so the line shows no amount rather than a wrong one.
 export function changeDeltaMinor(
   change: BillingPlanChangeDto,
   features: readonly BillingPlanFeatureDto[],
 ): number | null {
   const feature = features.find((entry) => entry.featureKey === change.featureKey);
-  const price = (tier: BillingPlanChangeDto['toTier']): number | null =>
-    feature?.tiers.find((entry) => entry.tier === tier)?.unitPriceMinor ?? null;
+  const price = (tier: BillingPlanChangeDto['toTier']): number | null => {
+    const entry = feature?.tiers.find((candidate) => candidate.tier === tier);
+    const announced = entry?.upcoming;
+    if (
+      announced !== undefined &&
+      change.effectiveFrom !== null &&
+      announced.effectiveFrom <= change.effectiveFrom
+    ) {
+      return announced.amountMinor;
+    }
+    return entry?.unitPriceMinor ?? null;
+  };
 
   const to = price(change.toTier);
   const from = price(change.fromTier);

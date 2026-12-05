@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { BillingPlanSaveResponse } from '@ikaro/types';
+import type { BillingPlanPreviewResponse, BillingPlanSaveResponse } from '@ikaro/types';
 import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
+import type { SupportedLocale } from '@/shared/lib/i18n/get-messages';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import type { BillingFormatters } from '../model/billing-format';
-import { describePlanFailure, type PlanInUse } from '../model/plan-errors';
+import { changeLineText, type BillingTranslator } from '../model/plan-change-text';
+import { describePlanFailure, isUnknownSaveOutcome, type PlanInUse } from '../model/plan-errors';
 
 interface Outcome {
   readonly feedback: FeedbackModel;
@@ -14,21 +16,25 @@ interface Outcome {
 
 type PaneT = (key: string, values?: Record<string, string | number>) => string;
 
-// The confirmation of a save: when the changes apply and the new total, "confirmed" for the trial's
+// The confirmation of a save: each change with when it applies (the lines of the quote the save was
+// made against, since the save answer carries none) and the new total, "confirmed" for the trial's
 // first save, a deferral note when the next invoice was already paid, and the way to pay only when a
 // charge is open (the summary is re-read, never patched from this answer).
 function savedFeedback(
   t: PaneT,
+  billingT: BillingTranslator,
   f: BillingFormatters,
   result: BillingPlanSaveResponse,
   confirmed: boolean,
+  quote: BillingPlanPreviewResponse | null,
 ): FeedbackModel {
   const amount = f.money(result.newTotalMinor);
-  let body = t('savedBodyAtPayment', { amount });
-  if (confirmed) body = t('confirmedBody', { amount });
-  else if (result.effectiveFrom !== null) {
-    body = t('savedBodyDated', { date: f.day(result.effectiveFrom), amount });
-  }
+  const lines = (quote?.changes ?? []).map(
+    (change) =>
+      `${billingT(`features.${change.featureKey}`)}: ${changeLineText(billingT, change, confirmed, f)}.`,
+  );
+  const total = confirmed ? t('confirmedBody', { amount }) : t('savedTotal', { amount });
+  let body = [...lines, total].join(' ');
   if (result.deferredBecauseNextInvoicePaid) body = `${body} ${t('deferred')}`;
   return {
     variant: 'success',
@@ -39,39 +45,53 @@ function savedFeedback(
   };
 }
 
-// What the pane says after a save (UC-136): the confirmation, or the refusal with the reason from the
-// error catalog. A failure with no problem code at all (the network, a gateway) is the generic "could
-// not save": the selection is kept either way, and any edit clears the message.
+// The refusal of a save, with the reason from the error catalog. A failure with no problem code (the
+// network, a gateway) is the generic "could not save", and it says "nothing changed" only when that is
+// certain: after a lost response or a gateway timeout the plan may have been saved anyway.
+function failedOutcome(
+  t: PaneT,
+  locale: SupportedLocale,
+  f: BillingFormatters,
+  error: unknown,
+): Outcome {
+  const failure = describePlanFailure(error, locale, f.day);
+  const fallback = isUnknownSaveOutcome(error) ? t('failedBodyUnknown') : t('failedBody');
+  return {
+    feedback: {
+      variant: 'error',
+      title: t('failedTitle'),
+      body: failure.message ?? fallback,
+      testId: 'billing-plan-feedback',
+    },
+    addressRequired: failure.addressRequired,
+    inUse: failure.inUse,
+  };
+}
+
+// What the pane says after a save (UC-136): the confirmation or the refusal. The selection is kept
+// either way, and any edit clears the message.
 export function usePlanOutcome(f: BillingFormatters) {
   const t = useTranslations('dashboard.billing.plan.pane');
+  const billingT = useTranslations('dashboard.billing');
   const locale = useResolvedLocale();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const showSaved = useCallback(
-    (result: BillingPlanSaveResponse, confirmed: boolean) =>
+    (
+      result: BillingPlanSaveResponse,
+      confirmed: boolean,
+      quote: BillingPlanPreviewResponse | null,
+    ) =>
       setOutcome({
-        feedback: savedFeedback(t, f, result, confirmed),
+        feedback: savedFeedback(t, billingT, f, result, confirmed, quote),
         addressRequired: false,
         inUse: null,
       }),
-    [f, t],
+    [billingT, f, t],
   );
 
   const showFailed = useCallback(
-    (error: unknown) => {
-      const failure = describePlanFailure(error, locale, f.day);
-      const body = failure.message ?? t('failedBody');
-      setOutcome({
-        feedback: {
-          variant: 'error',
-          title: t('failedTitle'),
-          body,
-          testId: 'billing-plan-feedback',
-        },
-        addressRequired: failure.addressRequired,
-        inUse: failure.inUse,
-      });
-    },
+    (error: unknown) => setOutcome(failedOutcome(t, locale, f, error)),
     [f, locale, t],
   );
 

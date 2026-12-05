@@ -3354,14 +3354,14 @@
           "hint": "Saves only the “Plan” tab.",
           "openIdentity": "Go to Billing details",
           "savedTitle": "Plan updated",
-          "savedBodyDated": "The changes apply from {date}. New total: {amount} per month.",
-          "savedBodyAtPayment": "The plan applies from the payment. New total: {amount} per month.",
+          "savedTotal": "New total: {amount} per month.",
           "confirmedTitle": "Plan confirmed",
           "confirmedBody": "The first charge will be issued with this selection. New total: {amount} per month.",
           "deferred": "The next invoice is already paid: the change applies from the following period.",
           "openChargeHint": "The open charge was issued again with the new amount. Pay it on the Summary tab.",
           "failedTitle": "Could not save the plan",
-          "failedBody": "Something went wrong on our side and nothing was changed. Your selection was kept; try again in a moment."
+          "failedBody": "Something went wrong on our side and nothing was changed. Your selection was kept; try again in a moment.",
+          "failedBodyUnknown": "We could not confirm whether the plan was saved. Your selection was kept: check the plan in a moment, or save again."
         },
         "scheduledNote": {
           "START": "Starts on {date}",

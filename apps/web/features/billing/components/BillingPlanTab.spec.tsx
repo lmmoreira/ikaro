@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingErrorCode } from '@ikaro/types';
-import { axe } from '@/axe-helper';
+import { axe } from 'jest-axe';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { billingPlanKey } from '../hooks/useBillingPlan';
@@ -318,7 +318,11 @@ describe('BillingPlanTab — previewing', () => {
 
     await toggle('LEAD_FORM');
 
-    await screen.findByTestId('billing-plan-preview-error');
+    const refusal = await screen.findByTestId('billing-plan-preview-error');
+    expect(refusal).toHaveTextContent(
+      'Uma das opções selecionadas não está disponível para o seu país no momento.',
+    );
+    expect(within(refusal).queryByRole('button')).toBeNull();
     expect(previewBillingPlan).toHaveBeenCalledTimes(1);
     expect(button('save')?.disabled).toBe(true);
   });
@@ -351,7 +355,7 @@ describe('BillingPlanTab — saving', () => {
     await waitFor(() => expect(pane()?.feedback?.variant).toBe('success'));
     expect(pane()?.feedback).toMatchObject({
       title: 'Plano atualizado',
-      body: 'As alterações valem a partir de 10/11/2026. Novo total: R$ 226,00 por mês.',
+      body: 'Formulário de contato: Sai em 10/11/2026. Novo total: R$ 226,00 por mês.',
     });
     expect(pane()?.feedback?.hint).toBeUndefined();
     expect(pane()?.dirty).toBe(false);
@@ -376,6 +380,43 @@ describe('BillingPlanTab — saving', () => {
         ]),
       );
     });
+  });
+
+  it('lists every saved change with its date, then the new total, in the pane message', async () => {
+    previewBillingPlan.mockResolvedValue(
+      makePlanPreview({
+        newTotalMinor: 26600,
+        changes: [
+          {
+            featureKey: 'CHATBOT',
+            kind: 'TIER_CHANGE',
+            fromTier: 'BASIC',
+            toTier: 'PLUS',
+            effectiveFrom: '2026-11-10',
+          },
+          {
+            featureKey: 'LEAD_FORM',
+            kind: 'REMOVE',
+            fromTier: 'STANDARD',
+            toTier: null,
+            effectiveFrom: '2026-11-10',
+          },
+        ],
+      }),
+    );
+    saveBillingPlan.mockResolvedValue(makePlanSave({ newTotalMinor: 26600 }));
+    renderTab();
+    await ready();
+    await removeFormAndQuote();
+
+    await save();
+
+    await waitFor(() =>
+      expect(pane()?.feedback?.body).toBe(
+        'Chatbot: Muda de Básico para Plus em 10/11/2026. ' +
+          'Formulário de contato: Sai em 10/11/2026. Novo total: R$ 266,00 por mês.',
+      ),
+    );
   });
 
   it('points to the Resumo only when a charge was re-issued, and carries no way to pay in the pane', async () => {
@@ -407,13 +448,19 @@ describe('BillingPlanTab — saving', () => {
         newTotalMinor: 22600,
       }),
     );
+    previewBillingPlan.mockResolvedValue({
+      ...REMOVE_FORM,
+      deferredBecauseNextInvoicePaid: true,
+      effectiveFrom: '2026-12-10',
+      changes: REMOVE_FORM.changes.map((change) => ({ ...change, effectiveFrom: '2026-12-10' })),
+    });
     renderTab();
     await ready();
     await removeFormAndQuote();
 
     await save();
 
-    await waitFor(() => expect(pane()?.feedback?.body).toContain('a partir de 10/12/2026'));
+    await waitFor(() => expect(pane()?.feedback?.body).toContain('Sai em 10/12/2026'));
     expect(pane()?.feedback?.body).toContain('A próxima fatura já foi paga');
   });
 
@@ -431,6 +478,24 @@ describe('BillingPlanTab — saving', () => {
       body: 'Algo deu errado do nosso lado e nada foi alterado. Sua seleção foi mantida; tente novamente em instantes.',
     });
     expect(within(row('LEAD_FORM')).getByRole('switch')).not.toBeChecked();
+    expect(pane()?.dirty).toBe(true);
+  });
+
+  it.each([
+    ['a lost response', new TypeError('network')],
+    ['a gateway timeout', new ApiError(504, 'timeout')],
+  ])('does not claim nothing changed when the outcome is unknown (%s)', async (_name, failure) => {
+    saveBillingPlan.mockRejectedValue(failure);
+    renderTab();
+    await ready();
+    await removeFormAndQuote();
+
+    await save();
+
+    await waitFor(() => expect(pane()?.feedback?.variant).toBe('error'));
+    expect(pane()?.feedback?.body).toBe(
+      'Não conseguimos confirmar se o plano foi salvo. Sua seleção foi mantida: confira o plano em instantes ou salve de novo.',
+    );
     expect(pane()?.dirty).toBe(true);
   });
 
@@ -617,7 +682,7 @@ describe('BillingPlanTab — states', () => {
 
       await waitFor(() => expect(pane()?.feedback?.variant).toBe('success'));
       expect(pane()?.feedback?.body).toBe(
-        'O plano vale a partir do pagamento. Novo total: R$ 226,00 por mês.',
+        'Formulário de contato: Fica fora do plano reativado. Novo total: R$ 226,00 por mês.',
       );
       // No charge is open after a save of a cancelled account, so there is nothing to pay.
       expect(pane()?.feedback?.hint).toBeUndefined();

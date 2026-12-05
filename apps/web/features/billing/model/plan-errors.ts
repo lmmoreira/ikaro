@@ -72,6 +72,14 @@ export function describePlanFailure(
   };
 }
 
+// Whether a failed save may have gone through anyway: no answer reached the page (the network, a
+// timeout) or a gateway answered for the server. A refusal or a plain 500 rolled the transaction back,
+// so nothing changed; here nobody can say.
+export function isUnknownSaveOutcome(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504;
+}
+
 // A quote the server refused because the selection itself is invalid is final until the selection
 // changes; any other failure (the network, a 5xx) is worth another try.
 export function isRetryablePlanFailure(error: unknown): boolean {

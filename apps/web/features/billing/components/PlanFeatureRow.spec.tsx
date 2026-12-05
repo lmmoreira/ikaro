@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { BillingPlanFeatureDto } from '@ikaro/types';
-import { axe } from '@/axe-helper';
+import { axe } from 'jest-axe';
 import { renderWithIntl } from '@/test-utils';
 import { createBillingFormatters } from '../model/billing-format';
 import { makeBillingPlan } from '../test/billing-test-data';
@@ -107,6 +107,42 @@ describe('PlanFeatureRow', () => {
         ),
       },
       tier: 'BASIC',
+    });
+
+    expect(screen.getByTestId('billing-plan-upcoming')).toHaveTextContent(
+      'Novo valor a partir de 10/12/2026: R$ 49,00 por mês',
+    );
+  });
+
+  it("never shows another tier's announced price under the selected tier", () => {
+    const chatbot = feature('CHATBOT');
+    renderRow({
+      feature: {
+        ...chatbot,
+        tiers: chatbot.tiers.map((tier) =>
+          tier.tier === 'PLUS'
+            ? { ...tier, upcoming: { amountMinor: 8900, effectiveFrom: '2026-12-10' } }
+            : tier,
+        ),
+      },
+      tier: 'BASIC',
+    });
+
+    expect(screen.queryByTestId('billing-plan-upcoming')).toBeNull();
+  });
+
+  it('shows the announced price of the cheapest tier on a feature that is off', () => {
+    const chatbot = feature('CHATBOT');
+    renderRow({
+      feature: {
+        ...chatbot,
+        tiers: chatbot.tiers.map((tier) =>
+          tier.tier === 'BASIC'
+            ? { ...tier, upcoming: { amountMinor: 4900, effectiveFrom: '2026-12-10' } }
+            : tier,
+        ),
+      },
+      tier: undefined,
     });
 
     expect(screen.getByTestId('billing-plan-upcoming')).toHaveTextContent(

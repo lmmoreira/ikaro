@@ -106,8 +106,8 @@ export function selectionIssues(
     if (!isSelected(selection, feature.featureKey)) continue;
     for (const required of feature.requires) {
       if (isSelected(selection, required)) continue;
-      (missing[feature.featureKey] ??= []).push(required);
-      (leaving[required] ??= []).push(feature.featureKey);
+      missing[feature.featureKey] = [...(missing[feature.featureKey] ?? []), required];
+      leaving[required] = [...(leaving[required] ?? []), feature.featureKey];
     }
   }
   const empty = Object.keys(selection).length === 0;
@@ -116,8 +116,21 @@ export function selectionIssues(
 
 // The lowest price a feature is sold at, shown as "A partir de" when the feature has more than one tier.
 export function startingPriceMinor(feature: BillingPlanFeatureDto): number | null {
-  const prices = feature.tiers.flatMap((tier) =>
-    tier.unitPriceMinor === null ? [] : [tier.unitPriceMinor],
+  return cheapestTier(feature)?.unitPriceMinor ?? null;
+}
+
+// The tier a feature is sold from: the cheapest one that has a price on sale.
+export function cheapestTier(
+  feature: BillingPlanFeatureDto,
+): BillingPlanFeatureDto['tiers'][number] | undefined {
+  return feature.tiers.reduce<BillingPlanFeatureDto['tiers'][number] | undefined>(
+    (cheapest, tier) => {
+      if (tier.unitPriceMinor === null) return cheapest;
+      if (cheapest === undefined || (cheapest.unitPriceMinor ?? 0) > tier.unitPriceMinor) {
+        return tier;
+      }
+      return cheapest;
+    },
+    undefined,
   );
-  return prices.length === 0 ? null : Math.min(...prices);
 }

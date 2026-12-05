@@ -1,5 +1,10 @@
 import { useCallback, useMemo } from 'react';
-import type { BillingPlanFeatureDto, BillingPlanReadyResponse, ChatbotTier } from '@ikaro/types';
+import type {
+  BillingPlanFeatureDto,
+  BillingPlanPreviewResponse,
+  BillingPlanReadyResponse,
+  ChatbotTier,
+} from '@ikaro/types';
 import type { BillingFormatters } from '../model/billing-format';
 import {
   baselineSelection,
@@ -50,7 +55,12 @@ function useRowEdits(plan: BillingPlanReadyResponse, draft: PlanDraft, outcome: 
 
 // Send the selection and say what happened. The draft is marked saved only on success, and it stays on
 // screen until the plan is read again; a refusal keeps the selection.
-function useSaveAction(plan: BillingPlanReadyResponse, draft: PlanDraft, outcome: Outcome) {
+function useSaveAction(
+  plan: BillingPlanReadyResponse,
+  draft: PlanDraft,
+  outcome: Outcome,
+  quote: BillingPlanPreviewResponse | null,
+) {
   const { mutateAsync, isPending } = useSavePlan();
   const { selection, markSaved } = draft;
   const { clear, showSaved, showFailed } = outcome;
@@ -60,11 +70,11 @@ function useSaveAction(plan: BillingPlanReadyResponse, draft: PlanDraft, outcome
     try {
       const result = await mutateAsync(toRequestBody(selection, plan.features));
       markSaved();
-      showSaved(result, needsConfirm && result.planConfirmedAt !== null);
+      showSaved(result, needsConfirm && result.planConfirmedAt !== null, quote);
     } catch (error) {
       showFailed(error);
     }
-  }, [clear, markSaved, mutateAsync, needsConfirm, plan, selection, showFailed, showSaved]);
+  }, [clear, markSaved, mutateAsync, needsConfirm, plan, quote, selection, showFailed, showSaved]);
   return { save, isPending, needsConfirm };
 }
 
@@ -85,7 +95,7 @@ export function usePlanEditor({ plan, readOnly, f }: PlanEditorParams) {
   const preview = usePlanPreview(body);
   const outcome = usePlanOutcome(f);
   const edits = useRowEdits(plan, draft, outcome);
-  const { save, isPending, needsConfirm } = useSaveAction(plan, draft, outcome);
+  const { save, isPending, needsConfirm } = useSaveAction(plan, draft, outcome, preview.quote);
   const locked = readOnly || isPending;
   // A changed selection is saved against its own quote; an untouched one only to confirm the trial.
   const canSave = !locked && !issues.any && (dirty ? preview.quote !== null : needsConfirm);

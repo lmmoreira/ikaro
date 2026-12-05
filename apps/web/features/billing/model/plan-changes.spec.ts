@@ -17,6 +17,39 @@ function change(overrides: Partial<BillingPlanChangeDto>): BillingPlanChangeDto 
 }
 
 describe('changeDeltaMinor', () => {
+  it('prices a change at an announced list price that starts on or before the day it applies', () => {
+    const announced = features.map((feature) =>
+      feature.featureKey === 'LEAD_FORM'
+        ? {
+            ...feature,
+            tiers: feature.tiers.map((tier) => ({
+              ...tier,
+              upcoming: { amountMinor: 2500, effectiveFrom: '2026-11-10' },
+            })),
+          }
+        : feature,
+    );
+
+    expect(changeDeltaMinor(change({}), announced)).toBe(2500);
+    expect(changeDeltaMinor(change({ effectiveFrom: '2026-11-09' }), announced)).toBe(1900);
+  });
+
+  it('keeps the current price when the announced one starts after the change applies', () => {
+    const announced = features.map((feature) =>
+      feature.featureKey === 'LEAD_FORM'
+        ? {
+            ...feature,
+            tiers: feature.tiers.map((tier) => ({
+              ...tier,
+              upcoming: { amountMinor: 2500, effectiveFrom: '2026-12-10' },
+            })),
+          }
+        : feature,
+    );
+
+    expect(changeDeltaMinor(change({}), announced)).toBe(1900);
+  });
+
   it('adds the price of the tier that is added', () => {
     expect(changeDeltaMinor(change({}), features)).toBe(1900);
   });

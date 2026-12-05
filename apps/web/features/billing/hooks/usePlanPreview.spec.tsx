@@ -35,15 +35,20 @@ beforeEach(() => {
 
 describe('usePlanPreview', () => {
   it('asks for nothing while there is no body to quote', async () => {
-    const { result } = renderHook(() => usePlanPreview(null), { wrapper });
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => usePlanPreview(null), { wrapper });
 
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, PLAN_PREVIEW_DEBOUNCE_MS + 50));
-    });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(PLAN_PREVIEW_DEBOUNCE_MS + 50);
+      });
 
-    expect(previewBillingPlan).not.toHaveBeenCalled();
-    expect(result.current.quote).toBeNull();
-    expect(result.current.isLoading).toBe(false);
+      expect(previewBillingPlan).not.toHaveBeenCalled();
+      expect(result.current.quote).toBeNull();
+      expect(result.current.isLoading).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('quotes the selection and hands the request the abort signal', async () => {
@@ -81,6 +86,32 @@ describe('usePlanPreview', () => {
     expect(result.current.quote).toBeNull();
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.quote).not.toBeNull());
+  });
+
+  it('asks again when the selection goes back to one quoted earlier, never showing its old answer', async () => {
+    const client = makeTestQueryClient();
+    const sharedWrapper = ({ children }: { readonly children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    const { result, rerender } = renderHook(({ body }) => usePlanPreview(body), {
+      wrapper: sharedWrapper,
+      initialProps: { body: HOTSITE as BillingPlanSelectionRequest | null },
+    });
+    await waitFor(() => expect(result.current.quote?.newTotalMinor).toBe(6800));
+    rerender({ body: WITH_FORM });
+    await waitFor(() => expect(previewBillingPlan).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.quote).not.toBeNull());
+
+    // Back to the first selection: its price may have moved, so the answer is asked for again and
+    // nothing is shown (and nothing can be saved) until it lands.
+    let answer: (value: unknown) => void = () => undefined;
+    previewBillingPlan.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    rerender({ body: HOTSITE });
+    await waitFor(() => expect(previewBillingPlan).toHaveBeenCalledTimes(3));
+
+    expect(result.current.quote).toBeNull();
+    expect(result.current.isLoading).toBe(true);
+    await act(async () => answer(makePlanPreview({ newTotalMinor: 7100 })));
+    await waitFor(() => expect(result.current.quote?.newTotalMinor).toBe(7100));
   });
 
   it('does not retry a quote the server refused', async () => {

@@ -62,7 +62,9 @@ function PlanNotices({
 }>): React.JSX.Element {
   const t = useTranslations('dashboard.billing.plan.notice');
   const reason = plan.readOnly?.reason;
-  const scheduledFrom = [...(plan.scheduled ?? [])].map((item) => item.startsAt).sort()[0];
+  const scheduledFrom = (plan.scheduled ?? [])
+    .map((item) => item.startsAt)
+    .sort((a, b) => a.localeCompare(b))[0];
   const paymentSuspended = summary.status === 'SUSPENDED' && plan.readOnly === null;
   return (
     <>
@@ -219,7 +221,7 @@ function PlanEditor({
         dirty={dirty}
         quote={preview.quote}
         isLoading={preview.isLoading}
-        hasError={preview.error !== null}
+        error={preview.error}
         onRetry={() => void preview.refetch()}
         savedTotalMinor={plan.totalMinor}
         trial={needsConfirm}

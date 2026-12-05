@@ -9,8 +9,11 @@ import type {
 } from '@ikaro/types';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { SectionCard } from '@/shared/components/ui/section-card';
+import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import type { BillingFormatters } from '../model/billing-format';
-import { changeDeltaMinor, changeTiming } from '../model/plan-changes';
+import { changeLineText, type BillingTranslator } from '../model/plan-change-text';
+import { changeDeltaMinor } from '../model/plan-changes';
+import { describePlanFailure, isRetryablePlanFailure } from '../model/plan-errors';
 import type { SelectionIssues } from '../model/plan-selection';
 
 interface PlanChangePreviewProps {
@@ -20,13 +23,25 @@ interface PlanChangePreviewProps {
   // The answer for exactly the selection on screen; `null` while it is on its way or was refused.
   readonly quote: BillingPlanPreviewResponse | null;
   readonly isLoading: boolean;
-  readonly hasError: boolean;
+  // Why the quote could not be had: a refusal of the server (its own message) or a failure to ask.
+  readonly error: Error | null;
   readonly onRetry: () => void;
   // The going-forward total of the plan as it is saved (`GET /billing/plan` `totalMinor`).
   readonly savedTotalMinor: number | null;
   // The trial plan is not confirmed: a change is described by what the first charge includes.
   readonly trial: boolean;
   readonly f: BillingFormatters;
+}
+
+// What a change adds to the monthly total ("+ R$ 40,00"), or nothing when it does not move it.
+function deltaLabel(
+  t: BillingTranslator,
+  delta: number | null,
+  f: BillingFormatters,
+): string | null {
+  if (delta === null || delta === 0) return null;
+  const key = delta > 0 ? 'plan.changes.deltaUp' : 'plan.changes.deltaDown';
+  return t(key, { amount: f.money(Math.abs(delta)) });
 }
 
 function ChangeLine({
@@ -41,25 +56,8 @@ function ChangeLine({
   f: BillingFormatters;
 }>): React.JSX.Element {
   const t = useTranslations('dashboard.billing');
-  const kind = { ADD: 'add', REMOVE: 'remove', TIER_CHANGE: 'tierChange' }[change.kind];
-  const dated = changeTiming(change) === 'DATED';
-  const inTrial = trial && (change.kind === 'REMOVE' || dated);
-  let timing: 'trial' | 'dated' | 'atPayment' = dated ? 'dated' : 'atPayment';
-  if (inTrial) timing = 'trial';
-  const tierName = (tier: BillingPlanChangeDto['toTier']): string =>
-    tier === null ? '' : t(`tiers.${tier}`);
-  const text = t(`plan.changes.line.${kind}.${timing}`, {
-    date: change.effectiveFrom === null ? '' : f.day(change.effectiveFrom),
-    from: tierName(change.fromTier),
-    to: tierName(change.toTier),
-  });
-  const delta = changeDeltaMinor(change, features);
-  const deltaText =
-    delta === null || delta === 0
-      ? null
-      : t(delta > 0 ? 'plan.changes.deltaUp' : 'plan.changes.deltaDown', {
-          amount: f.money(Math.abs(delta)),
-        });
+  const text = changeLineText(t, change, trial, f);
+  const deltaText = deltaLabel(t, changeDeltaMinor(change, features), f);
   return (
     <li
       className="flex items-start justify-between gap-3 text-sm"
@@ -81,9 +79,13 @@ function missingList(issues: SelectionIssues): [FeatureKey, readonly FeatureKey[
   return Object.entries(issues.missing) as [FeatureKey, readonly FeatureKey[]][];
 }
 
-function PreviewBody(props: PlanChangePreviewProps): React.JSX.Element {
-  const { features, issues, dirty, quote, isLoading, hasError, onRetry, trial, f } = props;
+// The saved total is the card's own (its last line), so the body never takes it.
+type PreviewBodyProps = Omit<PlanChangePreviewProps, 'savedTotalMinor'>;
+
+function PreviewBody(props: PreviewBodyProps): React.JSX.Element {
+  const { features, issues, dirty, quote, isLoading, error, onRetry, trial, f } = props;
   const t = useTranslations('dashboard.billing');
+  const locale = useResolvedLocale();
   if (issues.empty) {
     return (
       <p className="text-sm font-medium text-amber-800" data-testid="billing-plan-changes-empty">
@@ -107,15 +109,19 @@ function PreviewBody(props: PlanChangePreviewProps): React.JSX.Element {
     );
   }
   if (!dirty) return <p className="text-sm text-gray-600">{t('plan.changes.none')}</p>;
-  if (hasError) {
+  if (error !== null) {
+    // A refusal of the server (a price that is gone, a dependency) says its own reason and is not worth
+    // asking again; only a failure to ask (the network, a gateway) offers the retry.
+    const failure = describePlanFailure(error, locale, f.day);
+    const retryable = isRetryablePlanFailure(error);
     return (
       <FeedbackMessage
         title={t('plan.changes.errorTitle')}
-        onRetry={onRetry}
-        retryLabel={t('page.retry')}
+        onRetry={retryable ? onRetry : undefined}
+        retryLabel={retryable ? t('page.retry') : undefined}
         testId="billing-plan-preview-error"
       >
-        {t('plan.changes.errorBody')}
+        {failure.message ?? t('plan.changes.errorBody')}
       </FeedbackMessage>
     );
   }
@@ -160,7 +166,17 @@ export function PlanChangePreview(props: PlanChangePreviewProps): React.JSX.Elem
   return (
     <div data-testid="billing-plan-changes">
       <SectionCard title={t('plan.changes.title')} size="compact">
-        <PreviewBody {...props} />
+        <PreviewBody
+          features={props.features}
+          issues={props.issues}
+          dirty={dirty}
+          quote={quote}
+          isLoading={props.isLoading}
+          error={props.error}
+          onRetry={props.onRetry}
+          trial={props.trial}
+          f={f}
+        />
         <div className="flex items-baseline justify-between border-t border-slate-200 pt-3 text-sm">
           <span className="font-semibold text-gray-900">{t('plan.changes.total')}</span>
           <span data-testid="billing-plan-total" className="text-right">

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { axe } from '@/axe-helper';
+import { axe } from 'jest-axe';
 import { renderWithIntl } from '@/test-utils';
 import { createBillingFormatters } from '../model/billing-format';
 import { ConfirmPlanPrompt } from './ConfirmPlanPrompt';
