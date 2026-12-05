@@ -344,6 +344,7 @@ Customer alerts detail and cancel confirmation, the recurring-schedule detail an
 - **Story 5** keeps its options; the count it was waiting for is above: every screen with a form leaves silently through the shell.
 - **New Story 6** (the action pane holds buttons and results only) takes the 38 captions the other stories do not touch (43 rows, less Team invite, Settings and the three `ConfirmPage` confirmations) and the two empty-pane cases.
 - **New Story 7** (an unsaved-changes guard on the customer account's flows).
+- **New Story 8** ⚪ (the customer account's own navigation: tab nav, `+ Novo` menu, avatar menu and bottom nav), so every unguarded exit the audit records has an owning story.
 - The dependency graph is updated.
 
 ## Story dependency graph
@@ -361,9 +362,11 @@ graph TD
   S2 --> S7[Story 7 customer account guard]
   S6 --> S7
   S2 --> S5[Story 5 shell navigation guard]
+  S5 --> S8[Story 8 customer navigation guard]
+  S7 --> S8
 ```
 
-Revised by the Story 0 audit: Stories 6 and 7 are new, Story 4 is smaller, Story 2 is larger. A story that touches a file removes the pane caption in it (Story 2: `FormActionPane`'s `hint` and `InviteForm`; Story 3: the Settings caption; Story 4: `ConfirmPage`'s `asideNote` and its three callers), except the `aside` of `NewRecurringScheduleLayout` and its callers (the staff pattern form, the customer form, review and result states), which Story 6 owns whoever else opens those files, so Story 6 sweeps only what is left and runs after Stories 2, 3 and 4: Story 3 owns the Settings caption, so the global "no pane shows a caption" criterion cannot pass earlier, and Stories 2 and 4 share files with it (the Mark complete and Reschedule rails, the New recurring layout and result files). Story 7 runs after Story 6 for the same reason (the customer New recurring form). Story 3 shares no file with Stories 2, 4 and 5 and can run in parallel with them; only Story 6 waits for it.
+Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, Story 2 is larger. A story that touches a file removes the pane caption in it (Story 2: `FormActionPane`'s `hint` and `InviteForm`; Story 3: the Settings caption; Story 4: `ConfirmPage`'s `asideNote` and its three callers), except the `aside` of `NewRecurringScheduleLayout` and its callers (the staff pattern form, the customer form, review and result states), which Story 6 owns whoever else opens those files, so Story 6 sweeps only what is left and runs after Stories 2, 3 and 4: Story 3 owns the Settings caption, so the global "no pane shows a caption" criterion cannot pass earlier, and Stories 2 and 4 share files with it (the Mark complete and Reschedule rails, the New recurring layout and result files). Story 7 runs after Story 6 for the same reason (the customer New recurring form). Story 3 shares no file with Stories 2, 4 and 5 and can run in parallel with them; only Story 6 waits for it.
 
 ---
 
@@ -583,7 +586,7 @@ Revised by the Story 0 audit: Stories 6 and 7 are new, Story 4 is smaller, Story
 **Dependencies:** Story 2
 **Pattern:** to be named at discovery (a navigation-intercept provider above the shell is the candidate; the choice is one of the options below, not decided here)
 
-**Description:** Leaving a dirty form through the Sidebar, the BottomNav or the MoreSheet loses the edits silently on every screen, including those with a guard. `useServiceEditLeaveGuard.ts` records that this was left out on 2026-09-18 because no existing mechanism intercepts shell-level navigation for one page's dirty state. This story reverses that decision only if discovery shows a mechanism that fits the shell without per-page state in the shell. Options to put side by side at `/story-discovery`: (a) leave it unguarded and document it in Story 1's section; (b) a provider above both shell and page (the same shape as the topbar status context, `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model) that the forms register their dirty flag with and that the nav items consult before navigating; (c) intercept at the Next.js router level. Priority and shape follow the audit's count of dirty-form exits: every dashboard screen with a form leaves silently through the shell (browser-confirmed on Service edit, Resources, Services, Team and a dirty Billing tab), so the option weighing is a real one. The customer account has its own shell (`CustomerShell`, topbar, tab nav, bottom nav): Story 7 guards only the two customer forms and their topbar back link, so the account's tab nav, `+ Novo` menu, avatar menu and bottom nav have **no owner in this TD**; this story is the dashboard shell only, and guarding the customer navigation would be a new story if the owner wants it. ⚪ exploratory: it ships only after the options are weighed, and may end as "(a), documented".
+**Description:** Leaving a dirty form through the Sidebar, the BottomNav or the MoreSheet loses the edits silently on every screen, including those with a guard. `useServiceEditLeaveGuard.ts` records that this was left out on 2026-09-18 because no existing mechanism intercepts shell-level navigation for one page's dirty state. This story reverses that decision only if discovery shows a mechanism that fits the shell without per-page state in the shell. Options to put side by side at `/story-discovery`: (a) leave it unguarded and document it in Story 1's section; (b) a provider above both shell and page (the same shape as the topbar status context, `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model) that the forms register their dirty flag with and that the nav items consult before navigating; (c) intercept at the Next.js router level. Priority and shape follow the audit's count of dirty-form exits: every dashboard screen with a form leaves silently through the shell (browser-confirmed on Service edit, Resources, Services, Team and a dirty Billing tab), so the option weighing is a real one. The customer account has its own shell (`CustomerShell`, topbar, tab nav, bottom nav): Story 7 guards only the two customer forms and their topbar back link, so the account's tab nav, `+ Novo` menu, avatar menu and bottom nav belong to Story 8; this story is the dashboard shell only. ⚪ exploratory: it ships only after the options are weighed, and may end as "(a), documented".
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
@@ -655,7 +658,7 @@ Revised by the Story 0 audit: Stories 6 and 7 are new, Story 4 is smaller, Story
 **Dependencies:** Story 1, Story 2, Story 6
 **Pattern:** plain composition — reuses Story 2's hook and `DiscardChangesDialog`; how the hook gets the customer topbar's back handle is decided at discovery, as in Story 2
 
-**Description:** Added by the Story 0 audit. The customer account has no unsaved-changes guard of any kind, and two screens hold edits a leave discards: the New recurring form (`NewRecurringScheduleForm.tsx`, whose "Cancelar" is a plain Link; the draft starts non-blank, so dirty means different from the initial draft) and the info-response form (`InfoSubmitForm.tsx`: text and photos). Their exits are the secondary button, the topbar back link (`CustomerTopbar`, `backHrefOverride`), the desktop tab nav, the `+ Novo` menu and the avatar menu. `NewRecurringSchedulePage` keeps the draft in its own state and swaps `NewRecurringScheduleForm` for `NewRecurringScheduleReview` (and later a result), so a guard mounted only on the form would be gone while the customer reviews the draft: the guard is registered by the page and stays on through the pattern and review steps, with the result step (the draft is saved) unguarded. This story applies Story 2's guard to those two forms and their topbar back link; the account's own tab nav, `+ Novo` menu, avatar menu and bottom nav stay unguarded here and are not part of Story 5 (dashboard shell only), so guarding them would be a separate story if the owner wants it. The Reschedule form (nothing typed) is covered by Story 1's ruling (c).
+**Description:** Added by the Story 0 audit. The customer account has no unsaved-changes guard of any kind, and two screens hold edits a leave discards: the New recurring form (`NewRecurringScheduleForm.tsx`, whose "Cancelar" is a plain Link; the draft starts non-blank, so dirty means different from the initial draft) and the info-response form (`InfoSubmitForm.tsx`: text and photos). Their exits are the secondary button, the topbar back link (`CustomerTopbar`, `backHrefOverride`), the desktop tab nav, the `+ Novo` menu and the avatar menu. `NewRecurringSchedulePage` keeps the draft in its own state and swaps `NewRecurringScheduleForm` for `NewRecurringScheduleReview` (and later a result), so a guard mounted only on the form would be gone while the customer reviews the draft: the guard is registered by the page and stays on through the pattern and review steps, with the result step (the draft is saved) unguarded. This story applies Story 2's guard to those two forms and their topbar back link; the account's own tab nav, `+ Novo` menu, avatar menu and bottom nav belong to Story 8 and stay unguarded until it ships. The Reschedule form (nothing typed) is covered by Story 1's ruling (c).
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
@@ -678,4 +681,39 @@ Revised by the Story 0 audit: Stories 6 and 7 are new, Story 4 is smaller, Story
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
-**Non-goals:** the customer account's tab nav, `+ Novo` menu, avatar menu and bottom nav (Story 5 is the dashboard shell only); the Reschedule form and the profile-completion modal (Story 1 rules on the first, the second is out of the dashboard pattern); a shared customer-side hook if Story 2's hook can be reused as is.
+**Non-goals:** the customer account's tab nav, `+ Novo` menu, avatar menu and bottom nav (Story 8; Story 5 is the dashboard shell only); the Reschedule form and the profile-completion modal (Story 1 rules on the first, the second is out of the dashboard pattern); a shared customer-side hook if Story 2's hook can be reused as is.
+
+---
+
+### Story 8 — Guard the customer account's navigation with unsaved edits ⚪
+
+**Agent:** frontend-ts
+**Complexity:** M
+**Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md` (the "Form actions and unsaved changes" section that Story 1 adds, with the shell-navigation status Story 5 settles) and § UI layer model; this TD's `## Audit findings (Story 0)` customer table and its chrome note
+**Dependencies:** Story 5, Story 7
+**Pattern:** to be named at discovery; it follows the outcome of Story 5 (the same options: leave unguarded and document it, a provider above shell and page, or a router-level intercept), applied to `CustomerShell`
+
+**Description:** Added by the Story 0 audit so that every unguarded exit it records has an owner. A customer with unsaved edits in the New recurring flow or the info-response form can leave through the tab nav (`CustomerTabNav`), the `+ Novo` menu, the avatar menu or, on mobile, the bottom nav (`CustomerBottomNav`, only on `/`, `/bookings` and `/loyalty`) with no prompt; Story 7 guards the two forms' own buttons and the topbar back link only. This story decides, with Story 5's outcome in hand, whether those four exits are guarded, and either guards them through the same mechanism or records "left unguarded, and why" in Story 1's section. ⚪ exploratory: it ships only after the options are weighed, and may end as "left unguarded, documented"; it is last in the graph so that Story 5 has settled the mechanism first.
+
+**Backend HTTP surface:** none
+**BFF endpoint spec:** none
+**New migration / i18n keys / env vars / feature flags:** none expected (Story 2's dialog keys are reused)
+
+**Files to create/modify:**
+- `apps/web/features/customer/components/CustomerTabNav.tsx`, `CustomerBottomNav.tsx`, `CustomerTopbar.tsx` and the avatar and `+ Novo` menu components it renders (modify, if the guard option is chosen) and their specs
+- the shared provider or hook of Stories 2 and 5 (modify: the customer shell registers with it)
+- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: the rule's status for customer navigation)
+
+**Acceptance criteria — product:**
+- [ ] With unsaved edits in a customer form, a click on a tab, the `+ Novo` menu, the avatar menu or the bottom nav asks "Continuar editando" or "Descartar alterações"; with nothing edited it navigates at once.
+- [ ] Or, if discovery settles on leaving it unguarded: the rule states that customer navigation is not guarded and why.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] one spec per guarded nav component: dirty blocks and asks; clean navigates (the negative guarantee has its own named test)
+- E2E:
+  - [ ] one Playwright scenario on the dirty New recurring form clicking a tab
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+**Non-goals:** the dashboard shell (Story 5); the two forms' own buttons and the topbar back link (Story 7).
