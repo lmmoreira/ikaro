@@ -10,7 +10,7 @@
 |---|---|
 | `apps/web/app/[slug]/login/page.tsx` | ✅ Exists — Google sign-in button for the tenant in the URL |
 | `apps/web/app/auth/error/page.tsx` | ✅ Exists |
-| `InformationCompletionPrompt` (phone + address) | ✅ Exists, inline in `[slug]/layout.tsx` |
+| `InformationCompletionPrompt` (phone + address) | ✅ Exists: `features/customer/components/InformationCompletionPrompt.tsx`, rendered by `[slug]/layout.tsx` for every route |
 | `apps/web/app/switch-tenant/page.tsx` + `features/customer/components/SwitchTenantClient.tsx` | ✅ Exists — UC-023 tenant list and switch |
 | `apps/web/features/customer/components/CustomerTopbar.tsx` | ✅ Exists — "Trocar empresa" entry (UC-023) |
 | `apps/web/shells/hotsite/components/HotsiteAuthBarDropdown.tsx` | ✅ Exists — the same entry from the hotsite auth bar |

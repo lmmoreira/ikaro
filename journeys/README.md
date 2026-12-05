@@ -752,11 +752,13 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 | MANAGER — Hotsite (Branding & Content) | `manager/hotsite.md` | `manager/prototypes/hotsite/` | Built (M13-S35, S36, S37; visual editor TD55; templates, NAVIGATION/CONTENT_BLOCK panels and presentation controls TD56) (planned Billing extension: `TRIAL_SIGNUP_CTA` module panel `01g`/`01h`, Draft) |
 | GUEST — Submit Lead Form | `guest/submit-lead-form.md` | `guest/prototypes/lead-form/` | Built (M20-S07, M20-S09) |
 | CUSTOMER — Submit Lead Form | `customer/submit-lead-form.md` | `customer/prototypes/lead-form/` | Built (M20-S09) |
+| CUSTOMER — Form actions and unsaved changes (my-account kinds) | `customer/form-actions.md` | `customer/prototypes/form-actions/` | Draft (TD75-S01: prototypes for review) |
 | MANAGER — Configure the Lead Form Module | `manager/lead-form-config.md` | `manager/prototypes/lead-form/` | Shipped (M20-S08) |
 | MANAGER/STAFF — View Leads Submissions | `manager/lead-form-submissions.md` | `manager/prototypes/leads/` | Built (M20-S10, S12, S13) |
 | MANAGER — Recursos (Resource Management) | `manager/resources.md` | `manager/prototypes/resources/` | Shipped (M21-S01, M21-S04) |
 | MANAGER — Scheduling Exceptions (Future Commitment Worklist) | `manager/scheduling-exceptions.md` | `manager/prototypes/scheduling-exceptions/` | Built (M23 Cluster 3); TD57-S12 built: `01d`, `01j`, `01k` redrawn for the feedback pattern |
 | MANAGER — Feedback e painel de ações (inline feedback pattern, cross-actor) | `manager/feedback-pane.md` | `manager/prototypes/feedback-pane/` | Complete (TD57 stories 0–17 shipped; S15's loyalty states are in `staff/prototypes/fidelidade/` `00c`, `01d`, `01e`; S16's public-hotsite states are drawn in `guest/prototypes/{book-a-service,submit-info,lead-form,ask-chatbot}` and `customer/prototypes/{book-a-service,login}`, § TD57-S16 in each `dev-notes.md`) |
+| MANAGER — Form actions and unsaved changes (button words, guard and action pane; dashboard kinds) | `manager/form-actions.md` | `manager/prototypes/form-actions/` | Draft (TD75-S01: prototypes for review) |
 | MANAGER — Onboarding Preset Wizard | `manager/onboarding.md` | `manager/prototypes/onboarding/` | Draft (M24 Cluster 4) |
 | MANAGER — Assinatura (Billing, Plan & Payment) | `manager/billing.md` | `manager/prototypes/billing/` | Draft (M26: BFF and backend built in S14 to S20, cancel and reactivate included; manager web screens: the page shell, Resumo and Cobranças built in S27; S28 to S32 (payment, identity, plan, the cancel and reactivate pages (S31), the banner) not yet built) |
 | CUSTOMER — Reservar Aula (Turmas) | `customer/reservar-aula.md` | `customer/prototypes/reservar-aula/` | Draft (M24 Cluster 4) |

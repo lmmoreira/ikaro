@@ -30,7 +30,7 @@ Every my-account page requires a valid httpOnly `access_token` cookie with `role
 
 | Screen | Call | Endpoint | Notes |
 |---|---|---|---|
-| Minha Conta (list) | `GET /v1/bookings` | booking context | The web passes every status explicitly (`ALL_BOOKING_STATUSES`) with `limit=50`, because the BFF default is `PENDING,INFO_REQUESTED` / `limit=20` — split client-side into 3 sections (`customer.server.ts`) |
+| Minha Conta (list) | `GET /v1/bookings` | booking context | The web passes every status explicitly (`ALL_BOOKING_STATUSES`) with `limit=50`, because the BFF default is `PENDING,INFO_REQUESTED` / `limit=20` — split client-side into 3 sections (`features/booking/api/customer.server.ts`) |
 | Minha Conta (list) | `GET /v1/loyalty/balance` | loyalty context | **No longer called by the list (2026-10-09):** the compact points strip was removed from Agendamentos — points show on Início and Fidelidade only. The list's page drops this read. |
 | Detail | `GET /v1/bookings/:id` | booking context | Ownership check: backend returns 404 if `customerId ≠ JWT.sub` (deliberate — doesn't reveal booking existence to a non-owner) |
 | Cancel | `PATCH /v1/bookings/:id/cancel` | BFF routes to `/cancel-customer` | 422 `CANCELLATION_WINDOW_EXPIRED` if outside the cancellation window (`cancellableUntil`); other refusals show inline on the confirm page |

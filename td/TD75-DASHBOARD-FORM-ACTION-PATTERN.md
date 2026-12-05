@@ -38,7 +38,7 @@ One principle: the label says what happens to the screen and to the edits.
 
 Decided: Billing keeps "Descartar alterações" on both tabs and Settings gets the same (the user chose it over "Cancelar" because Billing also has "Cancelar assinatura", and because "Cancelar" elsewhere means "leave this page"). The guard reuses `DiscardChangesDialog` and generalizes `useServiceEditLeaveGuard`; no new lint rule or detector is added.
 
-**What the action pane holds (decided with the user while building M26-S30, 2026-12-05).** The pane holds buttons and the result message of an action, never a caption line that restates the tab or a button (for example "Esta aba é só leitura.", "Salva só a aba…", "Aguardando a confirmação do pagamento."). A screen with no button and no result message has no pane, and its content takes the whole width (the 22rem column is not reserved). An account for which the whole page is moot (an exempt Billing account) shows one notice on every tab and nothing else. Billing is the reference implementation (`BillingActionPane`, `hasPaneContent` in `features/billing/model/billing-tab-action.ts`); the audit checks every other `ActionPane` and `FormActionPane` screen against it.
+**What the action pane holds (decided with the user while building M26-S30, 2026-12-05).** The pane holds buttons and the result message of an action, never a caption line that restates the tab or a button (for example "Esta aba é só leitura.", "Salva só a aba…", "Aguardando a confirmação do pagamento."). **Revised at the Story 1 discovery (2026-12-05, user decision):** two things besides buttons and the result message may sit in the pane, because they belong to the action itself and change with it: a live summary of the values the primary action will submit (Reschedule's "De / Para", the New booking step rail's client, services, date and total) and a one-line reason a button is disabled ("Disponível após o término do atendimento ({time})"). A static explanatory line never may. A screen with no button and no result message has no pane, and its content takes the whole width (the 22rem column is not reserved). An account for which the whole page is moot (an exempt Billing account) shows one notice on every tab and nothing else. Billing is the reference implementation (`BillingActionPane`, `hasPaneContent` in `features/billing/model/billing-tab-action.ts`); the audit checks every other `ActionPane` and `FormActionPane` screen against it.
 
 Open, decided at `/story-discovery` of Story 5: whether leaving by the Sidebar or BottomNav with unsaved edits is guarded. It reverses the 2026-09-18 decision recorded in `useServiceEditLeaveGuard.ts`, so Story 5 lists the options side by side before any code.
 
@@ -426,27 +426,61 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **Dependencies:** Story 0
 **Pattern:** plain composition — no named pattern applies (documentation)
 
-**Description:** Add one section to `docs/ENGINEERING_RULES_FRONTEND.md`, "Form actions and unsaved changes", holding the label table of `## Chosen approach` as the rule: the primary button is named for its action; "Cancelar" leaves and asks first only when edits are unsaved (with `DiscardChangesDialog`); "Descartar alterações" resets in place on a top-level page and only while dirty; "Voltar" is plain navigation. Include the reason for the Billing and Settings choice (a top-level page has nowhere to leave to; Billing has "Cancelar assinatura") and the status of shell navigation (not guarded today, per the 2026-09-18 decision; Story 5 changes this row if it reverses that decision), and point the existing `DiscardChangesDialog` row of the UI layer table at it. Stories 2 to 4 cite this section; nothing else restates it. Whether the rule also needs a row in `docs/ANTI_PATTERNS.md` is decided at discovery from the audit (a recurring miss is a row; a one-off is not): the audit counts 43 of 117 screen rows with a caption in the pane and 12 rows that leave a form with unsaved edits and no prompt, which is recurring by that test. **Rulings the audit leaves to this story** (each is a row of the section, with the audit's rows as evidence): (a) sheets and dialogs: the dismiss label ("Cancelar" in 11 of the 16 rows, "Voltar" in 3, the other two being the shared shell, whose label is a prop, and an in-page alert with "← Voltar sem aprovar") and whether a sheet with a typed reason asks before closing; (b) the entry links named "Cancelar…" in lists and detail pages (`Cancelar solicitação`, `Cancelar aviso`), which collide with "Cancelar = leave the screen"; (c) whether a step of a flow with nothing typed (the customer Reschedule form, "Voltar ao agendamento") is a create or edit page or a step; (d) the confirmation whose primary already says "Cancelar…" (`Cancelar aviso`): what its secondary is called; (e) a summary block in the pane (Reschedule's "De / Para") is or is not allowed beside the buttons. The same section states what the action pane holds: buttons and an action's result message only, no caption line, no pane (and no reserved column) when a screen has neither, and Billing as the reference.
+**Description:** Add one section to `docs/ENGINEERING_RULES_FRONTEND.md`, "Form actions and unsaved changes", holding the label table of `## Chosen approach` as the rule: the primary button is named for its action; "Cancelar" leaves and asks first only when edits are unsaved (with `DiscardChangesDialog`); "Descartar alterações" resets in place on a top-level page and only while dirty; "Voltar" is plain navigation. Include the reason for the Billing and Settings choice (a top-level page has nowhere to leave to; Billing has "Cancelar assinatura") and the status of shell navigation (not guarded today, per the 2026-09-18 decision; Story 5 changes this row if it reverses that decision), and point the existing `DiscardChangesDialog` row of the UI layer table at it. Stories 2 to 4 cite this section; nothing else restates it. Whether the rule also needs a row in `docs/ANTI_PATTERNS.md` is decided at discovery from the audit (a recurring miss is a row; a one-off is not): the audit counts 43 of 117 screen rows with a caption in the pane and 12 rows that leave a form with unsaved edits and no prompt, which is recurring by that test. **Rulings the audit leaves to this story** (each is a row of the section, with the audit's rows as evidence): (a) sheets and dialogs: the dismiss label ("Cancelar" in 11 of the 16 rows, "Voltar" in 3, the other two being the shared shell, whose label is a prop, and an in-page alert with "← Voltar sem aprovar") and whether a sheet with a typed reason asks before closing; (b) the entry links named "Cancelar…" in lists and detail pages (`Cancelar solicitação`, `Cancelar aviso`), which collide with "Cancelar = leave the screen"; (c) whether a step of a flow with nothing typed (the customer Reschedule form, "Voltar ao agendamento") is a create or edit page or a step; (d) the confirmation whose primary already says "Cancelar…" (`Cancelar aviso`): what its secondary is called; (e) a summary block in the pane (Reschedule's "De / Para") is or is not allowed beside the buttons. The same section states what the action pane holds: buttons, an action's result message, a live summary of the values the action submits and a one-line reason a button is disabled (never a static caption line), no pane (and no reserved column) when a screen has none of these, and Billing as the reference.
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
 **New migration / i18n keys / env vars / feature flags:** none
 
 **Files to create/modify:**
-- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: the new section and the pointer from the UI layer table row)
+- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: the new section `## Form actions and unsaved changes — …`, placed between `## A form's error or success message lives in the action pane…` and `## Every apps/web route renders per request…`; pointers in the table rows "A confirm / destructive prompt" (`DiscardChangesDialog`) and "The save and cancel buttons of a create or edit form" (`ui/form-action-pane`))
+- `docs/ANTI_PATTERNS.md` (modify: one merge-blocking row after the TD57/TD58 web rows, pointing at the new section; its fix column states the label rule, the unsaved-edits rule and the pane rule in one line each)
+- `td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` (modify: this story's contract, `## Chosen approach` pane paragraph, Stories 4, 6 and 7 text; written at discovery)
+- `journeys/manager/form-actions.md`, `journeys/customer/form-actions.md`, `journeys/manager/prototypes/form-actions/**`, `journeys/customer/prototypes/form-actions/**` (create: the journey files and the HTML prototypes the user reviews before the rules section is written, per `.copilot/context.md` §15), the two `use-cases.md` rows and two `journeys/README.md` index rows (modify)
+- four baseline fixes from the §15 `/docs-audit` of `journeys/` (modify): `journeys/manager/prototypes/billing/dev-notes.md`, `journeys/customer/prototypes/login/dev-notes.md`, `journeys/customer/prototypes/minha-conta/dev-notes.md`, `15g-reagendado.html`, `15j-fora-do-prazo.html`
+- verify-only, no change expected: `docs/AGENT_PATTERNS.md` (Pattern #26), `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` (§ Tabbed single-page editor pattern), `docs/USE_CASES.md` (UC A4 of the hotsite module config), `journeys/manager/billing.md`, `journeys/manager/prototypes/billing/dev-notes.md`
+- not changed on purpose: `.copilot/context.md` (§10 already loads the rules doc whole for dashboard work; the TD decided no new lint rule or detector), `apps/web/**`, `packages/i18n/**`
 
 **Acceptance criteria — product:**
-- [ ] The section rules on the five points (a) to (e) above, each with the rule and the audit rows it rests on.
+- [ ] The section rules on the five points (a) to (e) above, each with the rule and the audit rows it rests on (screen names and counts written into the section; no `td/` path, no line numbers).
 - [ ] The section states each label, what it does and where it applies, and names `DiscardChangesDialog` as the one dialog.
-- [ ] A reader can pick the right label for a new create, edit, top-level or confirmation screen without reading code.
-- [ ] The section says the action pane holds buttons and result messages only, and that a screen with neither has no pane and a full-width content area.
+- [ ] A reader can pick the right label for a new create, edit, top-level, confirmation, detail, result or step screen, and for a sheet or dialog, without reading code.
+- [ ] The user has reviewed the `form-actions` prototypes (manager and customer) and approved or changed each screen before the section is written; the section matches the approved screens.
+- [ ] The section says the action pane holds buttons, result messages, a live summary of the values the action submits and a one-line reason a button is disabled, never a static caption line; and that a screen with none of these has no pane and a full-width content area.
 
-**Acceptance criteria — technical:**
+**Acceptance criteria — technical** (documentation: every bullet is a reviewer read or a script, there is no unit or E2E test):
 - Unit:
   - [ ] none — documentation only
 - E2E:
   - [ ] none — documentation only
-- [ ] `pnpm architecture-check` clean, `/docs-audit docs/ENGINEERING_RULES_FRONTEND.md` clean
+- Checks, each named and run before the PR:
+  - [ ] `section_rules_on_every_audit_ruling` (reviewer read): one row or bullet per ruling (a) to (e), each with the rule, the screens and the counts it rests on, and the answers in the decisions block below
+  - [ ] `section_label_semantics_read` (reviewer read): the prose says what each of "Cancelar", "Descartar alterações", "Voltar" and the primary's own name does and where it applies; a grep that a label is quoted is not enough
+  - [ ] `quoted_labels_exist_in_locale` (script): every pt-BR label the section quotes exists in `packages/i18n/locales/pt-BR/web.json`
+  - [ ] `section_decision_table_covers_every_screen_kind` (reviewer read): one row per Kind in the audit (create or edit opened from a list, top-level page, confirmation, detail, result, step of a flow) plus sheet and dialog
+  - [ ] `section_pane_rule_empty_case_and_exceptions` (reviewer read): states what the pane may hold, the no-pane and full-width case, the live-summary and disabled-button-reason exceptions, and Billing as the reference (`BillingActionPane`, `hasPaneContent` exist: `grep -rn hasPaneContent apps/web/features/billing`)
+  - [ ] `section_states_shell_navigation_unguarded` (reviewer read): the status row says Sidebar and BottomNav are not guarded (2026-09-18 decision) and that Story 5 changes it
+  - [ ] `anti_patterns_row_points_at_section`: the new row's pointer to the new rules section (written as an arrow, the doc path and the section's heading, once the section exists) resolves
+  - [ ] `dependent_stories_match_rulings` (grep and read): Stories 2, 4, 6, 7 and `## Chosen approach` agree with every decision below, acceptance criteria included
+- [ ] `pnpm architecture-check` clean (`doc-link-integrity`, `doc-detector-citations`, `doc-size-annotations` over the new text)
+- [ ] `/docs-audit docs/ENGINEERING_RULES_FRONTEND.md` clean (baseline run before the edit; a finding already in the file is fixed in this change)
+
+**Resolved during story-discovery (2026-12-05):**
+- **Pattern:** none: plain composition (one rules section) — force: label and guard decisions are made screen by screen in review today, with no rule to cite.
+- **Decisions:**
+  1. (a)+(d) Dismiss label next to a cancelling primary → **"Voltar" when the primary action is itself a cancellation ("Cancelar aviso", "Cancelar # reserva(s)", "Cancelar agendamento", "Confirmar cancelamento"), "Cancelar" otherwise**, one rule for sheets and confirmation pages (decided by: user; the alternatives were "Cancelar" everywhere and "Manter …"). Consequences owned by Story 4: `AdminCancelBookingSheet` "Cancelar" → "Voltar"; `ReassignSheet` and `RecurringDecisionSheet` "Voltar" → "Cancelar"; `CancelSheet` unchanged; alert-cancel "Manter aviso" → "Voltar"; recurrence-end "Manter recorrência" → "Cancelar"; booking-cancel keeps "Voltar" (not a wrong label any more, its caption still goes).
+  2. (a) A sheet or dialog with typed text does not ask before closing: **sheets and dialogs are exempt from the unsaved-edits rule** (one short field, opened from a screen that is still there) (decided by: user).
+  3. (e) The pane may hold **a live summary of the values the action submits and a one-line reason a button is disabled**, never a static caption (decided by: user; revises the 2026-12-05 "buttons and result only" decision in `## Chosen approach`). No screen has to move for it.
+  4. (c) The customer Reschedule form (nothing typed, only a slot) is **a step: "Voltar", selection discarded, no prompt** (decided by: user). Criterion for the section: a screen is a create or edit page (guarded "Cancelar") only when it holds typed text, a chosen file or a configured set of values the user would have to rebuild; the staff Reschedule form holds notes, so it is one (Story 2).
+  5. (b) Entry actions that cancel a domain thing keep their contextual labels and either presentation (a page or a sheet): "Cancelar solicitação", "Cancelar aviso", "Cancelar agendamento", the worklist's "Cancelar # reserva(s)". The bare "Cancelar" is reserved for a form's leave-the-screen secondary; no rename (decided by: evidence, audit rows "Alerts list", "Alert detail", "CancelAction", the worklist rows; corrected after the independent review, which found the worklist and booking detail open sheets).
+  6. `DiscardChangesDialog` stays the one dialog; keep label "Continuar editando", confirm label "Descartar alterações" (the same words as the in-place reset on purpose: both throw away unsaved edits). Evidence: locale keys `discardConfirmKeepEditing` / `discardConfirmDiscardButton`; callers `ServiceEditPage`, `useServiceEditLeaveGuard`, `ModuleConfigShell`, `HotsiteTemplateGallery`, `VisualModuleInspector` (decided by: evidence).
+  7. `docs/ANTI_PATTERNS.md` gets one row: a recurring miss by this TD's own test (43 of 117 rows with a caption, 12 with a missing guard) and no lint rule or detector is planned, so the row is what `/pre-pr` and `/pr-review` enforce on a new screen (decided by: evidence).
+  8. No `.copilot/context.md` change (decided by: evidence).
+  9. The section names only code that survives the TD (`FormActionPane`, `ActionPane`, `DiscardChangesDialog`, `BillingActionPane`, `hasPaneContent`), never `hint`, `asideNote` or `aside`, and lists no non-conforming screens, so `/docs-audit` finds no drift while Stories 2 to 8 are open; it cites TD75 by id only, never by path (the TD is archived when done and `doc-link-integrity` reads paths).
+- **Design review:** n/a — no new component; placement candidates were a new section in the frontend rules (chosen), extending the feedback section, or `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; likely next changes: Story 5 and Story 8 edit one status row; a new label is one table row.
+- **Out of scope / Non-goals:** any `apps/web` or locale change; fixing a deviating screen (Stories 2 to 8); the shell-navigation decision (Story 5); a lint rule or detector for the pattern; `.copilot/context.md`.
+- **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (0 critical, 5 important, 2 minor); every finding re-verified and accepted (ruling (b) corrected, rulings (a), (c), (e) put to the user, two semantic checks added, the fifth `DiscardChangesDialog` caller recorded); the user's answers confirmed the recommendations, so no second round.
+- **Not verified:** each sheet's exact labels (the audit's table was relied on; Story 4's discovery re-reads them); browser behaviour; whether `/docs-audit` already has findings on the rest of `docs/ENGINEERING_RULES_FRONTEND.md`; the audit's row counts were not recounted.
 
 ---
 
@@ -540,7 +574,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 ---
 
-### Story 4 — Align the labels of the confirmation pages
+### Story 4 — Align the labels of the confirmation pages and sheets
 
 **Agent:** frontend-ts
 **Complexity:** S
@@ -548,9 +582,9 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **Dependencies:** Story 0, Story 1
 **Pattern:** plain composition — no named pattern applies
 
-**Description:** Confirmation pages for destructive actions do not agree on their secondary button, and the customer ones carry a caption in the pane. By the pattern, a confirmation's secondary button is "Cancelar" (leave without doing the thing; there are no edits to guard), "Voltar" is for a result page or a step of a flow, and the pane holds buttons and results only. This story renames the labels on the pages listed above, keeps each page's destination (Resource deactivate excepted), and removes `ConfirmPage`'s caption. Wording and locale keys move in both locales, and each page's spec asserts the label.
+**Description:** Confirmation pages and sheets for destructive actions do not agree on their secondary button, and the customer confirmations carry a caption in the pane. By the pattern (Story 1's rulings (a) and (d), decided 2026-12-05), a confirmation's or sheet's secondary button is "Cancelar" (leave without doing the thing; there are no edits to guard), except when the primary action is itself a cancellation ("Cancelar aviso", "Cancelar # reserva(s)", "Cancelar agendamento", "Confirmar cancelamento"), where it is "Voltar" so no screen shows two buttons that both start with "Cancelar"; "Voltar" is also for a result page or a step of a flow, and the pane holds buttons and results only. This story renames the labels on the pages listed above, keeps each page's destination (Resource deactivate excepted), and removes `ConfirmPage`'s caption. Wording and locale keys move in both locales, and each page's spec asserts the label.
 
-**Revised by the Story 0 audit.** The dashboard confirmations already say "Cancelar" (Staff and Service deactivate, browser-confirmed; the "Voltar para…" links are on error and not-found screens), so they are out, except the Resource deactivate confirm, which shows two secondaries on desktop ("Voltar para Recursos" and "Cancelar") and one on mobile and whose "Cancelar" is `router.back()` (history-dependent): it keeps one "Cancelar" with a fixed destination, the same on both widths. The list of pages is now the customer account's: `CancelConfirmPage.tsx` ("Voltar", `router.back()`), `RecurringScheduleEndConfirm.tsx` ("Manter recorrência") and `AvailabilityAlertCancelConfirm.tsx` ("Manter aviso", primary "Cancelar aviso"), all three through `ConfirmPage.tsx`, plus the "Cancelar" on the CONFLICT and FAILURE result states of `NewRecurringScheduleResult.tsx`, which by the rule are result pages and say "Voltar" (the exact word is Story 1's ruling (d)). `ConfirmPage`'s required `asideNote` caption is removed in the same change (label and caption share the files). Customer sheets are included only if Story 1 rules them in. Complexity stays S if the customer trio shares `ConfirmPage` (one component, three callers); revisit at discovery.
+**Revised by the Story 0 audit.** The dashboard confirmations already say "Cancelar" (Staff and Service deactivate, browser-confirmed; the "Voltar para…" links are on error and not-found screens), so they are out, except the Resource deactivate confirm, which shows two secondaries on desktop ("Voltar para Recursos" and "Cancelar") and one on mobile and whose "Cancelar" is `router.back()` (history-dependent): it keeps one "Cancelar" with a fixed destination, the same on both widths. **Revised again by the Story 1 discovery (2026-12-05).** The rule is "Voltar" when the primary is itself a cancellation, "Cancelar" otherwise (Story 1 decision 1). So: `CancelConfirmPage.tsx` (primary "Confirmar cancelamento") keeps "Voltar" and is no longer a wrong label, only its caption goes (and its `router.back()` destination is checked here, as the audit asks); `AvailabilityAlertCancelConfirm.tsx` ("Manter aviso", primary "Cancelar aviso") becomes "Voltar"; `RecurringScheduleEndConfirm.tsx` ("Manter recorrência", primary "Encerrar recorrência") becomes "Cancelar"; all three go through `ConfirmPage.tsx`, whose required `asideNote` caption is removed in the same change (label and caption share the files). The "Cancelar" on the CONFLICT and FAILURE result states of `NewRecurringScheduleResult.tsx` are result pages and say "Voltar". The dashboard sheets the audit lists are in this story now: `AdminCancelBookingSheet.tsx` ("Cancelar agendamento" primary) "Cancelar" → "Voltar"; `ReassignSheet.tsx` and `RecurringDecisionSheet.tsx` "Voltar" → "Cancelar"; `CancelSheet.tsx` ("Cancelar # reserva(s)" primary) keeps "Voltar"; the other sheets and dialogs already say "Cancelar" and stay. Sheets and dialogs never ask before closing (Story 1 decision 2). Complexity: S for the confirmations alone, M with the three sheets and their specs; revisit at discovery.
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
@@ -559,18 +593,19 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **Files to create/modify:**
 - `apps/web/features/booking/components/dashboard/resources/ResourceDeactivateConfirm.tsx` (modify: one secondary, fixed destination)
 - `apps/web/features/customer/components/my-account/ConfirmPage.tsx`, `CancelConfirmPage.tsx`, `RecurringScheduleEndConfirm.tsx`, `AvailabilityAlertCancelConfirm.tsx`, `NewRecurringScheduleResult.tsx` (modify) and their specs
+- `apps/web/features/booking/components/dashboard/bookings/sheets/AdminCancelBookingSheet.tsx`, `apps/web/features/booking/components/dashboard/scheduling-exceptions/ReassignSheet.tsx`, `apps/web/features/booking/components/dashboard/bookings/recurring/RecurringDecisionSheet.tsx` (modify) and their specs
 - no change: `DeactivateConfirmPage.tsx` (staff) and `ServiceDeactivatePage.tsx` already say "Cancelar"
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify)
 - `apps/web/e2e/` specs that assert the old labels (modify, found by grep)
 
 **Acceptance criteria — product:**
-- [ ] Every confirmation page named in the revision block has "Cancelar" as its secondary button, except the alert-cancel confirmation (its primary is "Cancelar aviso"), which takes the label Story 1's ruling (d) sets; each goes where the old button went (Resource deactivate: one button, same on desktop and mobile).
+- [ ] Every confirmation page and sheet named in the revision blocks follows Story 1's rule: secondary "Voltar" when the primary is itself a cancellation (alert-cancel, booking-cancel, `AdminCancelBookingSheet`, `CancelSheet`), "Cancelar" otherwise (recurrence-end, `ReassignSheet`, `RecurringDecisionSheet`, the dashboard confirmations); each goes where the old button went (Resource deactivate: one button, same on desktop and mobile).
 - [ ] The three customer confirmations show no caption line in the pane.
 - [ ] A result page after the action keeps "Voltar" navigation.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] one spec per changed page asserting the label and its destination
+  - [ ] one spec per changed page or sheet asserting the label and its destination (a sheet: that it closes)
 - E2E:
   - [ ] any existing Playwright step that clicks the old label is updated; no new scenario
 - [ ] Coverage ≥80% on changed code
@@ -633,15 +668,15 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 - `apps/web/e2e/` specs that assert a removed caption (modify, found by grep); one booking-detail check for the no-pane case
 
 **Acceptance criteria — product:**
-- [ ] No action pane in the dashboard or the customer account shows a caption line; each removed caption that carried information still appears in the page body.
+- [ ] No action pane in the dashboard or the customer account shows a static caption line (a live summary of the values the action submits and a one-line reason a button is disabled stay, per Story 1 decision 3); each removed caption that carried information still appears in the page body.
 - [ ] A booking detail with no button and no result shows no pane and uses the full width.
 - [ ] Every other pane is unchanged, desktop and mobile.
 
-**Non-goals:** the captions Stories 2, 3 and 4 already remove; labels and unsaved-changes behaviour (Stories 2, 4, 5, 7); the hotsite visual editor (it has no pane); a new lint rule or detector for the pane rule (Story 1 decides whether one is warranted).
+**Non-goals:** the captions Stories 2, 3 and 4 already remove; labels and unsaved-changes behaviour (Stories 2, 4, 5, 7); the hotsite visual editor (it has no pane); a new lint rule or detector for the pane rule (Story 1 decided: none, `docs/ANTI_PATTERNS.md` row only).
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] one spec per changed component asserting the pane holds only buttons and the result message
+  - [ ] one spec per changed component asserting the pane holds only buttons, the result message, a live summary and a disabled-button reason (no static caption)
   - [ ] `BookingDetailPage` spec: STAFF on NO_SHOW and STAFF with nothing left render no `<aside>` and no 22rem grid class (the negative guarantee has its own named test)
 - E2E:
   - [ ] any existing Playwright step that reads a removed caption is updated; one check for the no-pane booking detail
@@ -681,7 +716,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
-**Non-goals:** the customer account's tab nav, `+ Novo` menu and avatar menu (Story 8; Story 5 is the dashboard shell only); the Reschedule form and the profile-completion modal (Story 1 rules on the first, the second is out of the dashboard pattern); a shared customer-side hook if Story 2's hook can be reused as is.
+**Non-goals:** the customer account's tab nav, `+ Novo` menu and avatar menu (Story 8; Story 5 is the dashboard shell only); the Reschedule form and the profile-completion modal (Story 1 ruled the first a step, "Voltar" with no guard and the selection discarded, decided 2026-12-05; the second is out of the dashboard pattern); a shared customer-side hook if Story 2's hook can be reused as is.
 
 ---
 

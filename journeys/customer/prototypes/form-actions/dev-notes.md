@@ -1,0 +1,21 @@
+# Form actions (customer account) — dev notes
+
+> **Purpose:** the my-account kinds of the TD75 form-action rules (see `journeys/manager/prototypes/form-actions/dev-notes.md` for the full rule list and the dashboard screens). Uses `shared/customer-shell.css`, never `--ba-*`.
+
+## Screen map
+
+| File | Rule shown | Real screen (today) | Aligned by |
+|---|---|---|---|
+| `01-booking-cancel-confirm` | "Confirmar cancelamento" + "Voltar"; no caption in the pane | `CancelConfirmPage` via `ConfirmPage` (`asideNote` caption) | TD75 Story 4 (caption) |
+| `02-alert-cancel-confirm` | "Cancelar aviso" + "Voltar" | `AvailabilityAlertCancelConfirm` ("Manter aviso") | TD75 Story 4 |
+| `03-recurrence-end-confirm` | "Encerrar recorrência" + "Cancelar" | `RecurringScheduleEndConfirm` ("Manter recorrência") | TD75 Story 4 |
+| `04-reschedule-step` | step with only a pick: "Voltar ao agendamento", no guard; live summary and deadline reason in the pane | `CustomerReschedulePage` | shipped (labels), Story 6 (caption) |
+| `05-new-recurring-dirty-dialog` | guarded form, also on the review step | `NewRecurringScheduleForm` (plain Link) | TD75 Story 7 |
+| `06-info-response-dirty-dialog` | guarded form with text and photos | `InfoSubmitForm` | TD75 Story 7 |
+| `07-recurring-result-states` | result pages say "Voltar" | `NewRecurringScheduleResult` (CONFLICT, FAILURE say "Cancelar") | TD75 Story 4 |
+| `08-detail-pane-no-caption` | pane has only buttons; deadline text in the body | `CancelAction` (deadline note in the pane) | TD75 Story 6 |
+
+## Known limitations
+
+- The account's own navigation (tab nav, `+ Novo`, avatar menu) is not guarded: TD75 Story 8.
+- Static HTML only; the dialog is a script toggle.

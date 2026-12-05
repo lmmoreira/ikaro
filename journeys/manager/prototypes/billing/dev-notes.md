@@ -63,7 +63,7 @@ A manager of a `SUSPENDED` tenant can reach only `/dashboard/billing` (+ the can
 - **Trial cancel** has two variants: immediate with nothing paid or `PAST_DUE` (`06d`, UC-133 A3) and, when the first invoice is already paid, effective at the end of that first paid period (`06e`; UC-133 `cancelAt` = end of the last paid period). Cancelling does **not** free the trial eligibility (that is only the M27 discard or an operator offboarding). A never-paid tenant can also self-service **discard** the test (`10-discard-trial-confirm.html`, UC-141, slice G): it erases the tenant and frees the slug and trial eligibility.
 - **Automatic charging screens (`07*`) are a preview, "prévia – ainda não disponível".** Card/Pix Automático auto-billing is a later optional slice. Everywhere else the tab and the Resumo row are drawn as a muted "Em breve" with no active "Ativar" link or button. Do not expose the 07* routes until the real Asaas account and sandbox authorization flow have passed end-to-end verification.
 - **Reactivating a scheduled cancel** needs no payment while the paid period is still running; UC-134 locks that contract. Reactivating from `SUSPENDED` issues a recovery charge (the old charge is cancelled, not re-dated).
-- **Skeleton primitive:** check `apps/web/shared/components/ui/` before building a loading skeleton.
+- **Loading skeleton:** built (`apps/web/features/billing/components/BillingSkeleton.tsx`); the page draws its own skeleton, there is no `loading.tsx`.
 - **Status name:** screens say "Em teste" for `TRIALING`.
 - **Provider name** is never shown in any screen ("Pagar agora" opens a hosted page). Refunds and disputes are handled in the payment provider console by the operator, only as exceptions; tenant-facing copy says "pelo provedor de pagamento" / "by the payment provider", never "nossa equipe".
 
@@ -71,7 +71,7 @@ A manager of a `SUSPENDED` tenant can reach only `/dashboard/billing` (+ the can
 
 # Manager billing, identity, cancel, auto-billing (screens 01*, 02*, 06*, 07*; UC-117, UC-118, UC-119, UC-130, UC-133, UC-134, UC-135)
 
-Shared by all screens below: dashboard shell (EXISTS: dashboard layout/sidebar/bottom-nav), new nav item **"Assinatura"** under "Somente Gerente" (GAP; also in the mobile "Mais" sheet). Billing is visible to every MANAGER. Money `R$ 245,00` = BR list prices for HOTSITE 49 + BOOKING 109 + LOYALTY 29 + CHATBOT(BASIC) 39 + LEAD_FORM 19. The prototypes draw the badge with `.status-badge`; the app uses the `ui/badge` primitive (`BillingStatusBadge`: REFUNDED neutral, CHARGEBACK destructive). Success is inline (no toast).
+Shared by all screens below: dashboard shell (EXISTS: dashboard layout/sidebar/bottom-nav), new nav item **"Assinatura"** under "Somente Gerente" (EXISTS: `shells/dashboard/model/dashboard-nav.ts`, also in the mobile "Mais" sheet). Billing is visible to every MANAGER. Money `R$ 245,00` = BR list prices for HOTSITE 49 + BOOKING 109 + LOYALTY 29 + CHATBOT(BASIC) 39 + LEAD_FORM 19. The prototypes draw the badge with `.status-badge`; the app uses the `ui/badge` primitive (`BillingStatusBadge`: REFUNDED neutral, CHARGEBACK destructive). Success is inline (no toast).
 
 BFF shapes: the canonical request/response contracts are in `docs/API_CONTRACTS.md` § Billing — Manager API (`status` is `TRIALING|ACTIVE|PAST_DUE|SUSPENDED`, `suspensionReason`, money as `*Minor` integers, `GET /v1/billing/charges` uses limit/offset Pattern A pagination). Field names in the per-screen sections below are illustrative where they differ.
 Charge status labels: PENDING "Pendente", PAID "Pago", OVERDUE "Vencida", FAILED "Falhou", CANCELED "Cancelada", REFUNDED "Reembolsada", CHARGEBACK "Chargeback". No refund UI (handled by the provider console).
@@ -102,7 +102,7 @@ Charge status labels: PENDING "Pendente", PAID "Pago", OVERDUE "Vencida", FAILED
 Same gate and tab behaviour. No charge is open while canceled: the card shows the amount only as "Um mês: R$ 245,00 (cobrado ao reativar)" (the amount of the plan currently saved: if the manager changes it on the Plano tab, UC-136 A14, this figure follows the saved plan) and the single primary is "Reativar assinatura" -> `POST /v1/billing/reactivate` -> `{ cancelAt: null, openCharge }` (the one-month recovery charge is created now) then `POST .../payment-link` for the URL -> hosted page. Shows the retention policy: data kept at least 180 days after suspension if the tenant ever paid (90 if never), with the earliest possible clean-up date from `summary.purgeAt`; no promise of warning e-mails before M27.
 
 ## Screen 6 — Loading — 01f-billing-loading.html
-Tab bar rendered immediately; every panel shows skeleton blocks (GAP: check `apps/web/shared/components/ui/` for a skeleton before building one). No buttons while loading.
+Tab bar rendered immediately; every panel shows skeleton blocks (built: `BillingSkeleton.tsx`). No buttons while loading.
 
 ## Screen 7 — Load error — 01g-billing-load-error.html
 `FeedbackMessage` (EXISTS) inside each panel (the summary failed, so status is unknown) + retry (refetches the summary query). Copy: "Não foi possível carregar sua assinatura" / "Tivemos um problema ao buscar os dados. Verifique sua conexão e tente novamente. Se continuar, fale com a gente." Primary "Tentar novamente"; secondary "Falar com a gente".

@@ -20,6 +20,7 @@ Source: `docs/USE_CASES.md`. Working checklist for journeys in this folder — t
 | UC-019 | Customer Receives Booking Reminder (Day Before) | ⚠️ Email-only, no dashboard page — likely N/A for journey mapping | _TBD_ |
 | UC-020 | Customer Receives Booking Reminder (Day Of) | ⚠️ Email-only, no dashboard page — likely N/A for journey mapping | _TBD_ |
 | UC-040 | Logged-In Customer Submits the Lead Form | Same page/component as `guest/submit-lead-form.md`, prefilled from profile. Built (M20-S09). | `customer/submit-lead-form.md` |
+| — (no UC) | Form actions and unsaved changes, customer account (TD75) | A cross-cutting UI pattern, not a use case: the same button words and the guard on the two typed customer forms. Draft prototypes for review (TD75-S01, 2026-12-05). | `customer/form-actions.md` |
 
 ## Entry point
 
