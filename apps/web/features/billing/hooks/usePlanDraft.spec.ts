@@ -65,7 +65,7 @@ describe('usePlanDraft', () => {
     const { result, rerender } = render();
     act(() => result.current.edit(() => WITHOUT_FORM));
 
-    act(() => result.current.markSaved(22600));
+    act(() => result.current.markSaved(WITHOUT_FORM, 22600));
 
     // Saved but not re-read yet: the rows must not flash back to the old plan.
     expect(result.current.selection).toEqual(WITHOUT_FORM);
@@ -84,7 +84,7 @@ describe('usePlanDraft', () => {
     rerender({ baseline: moved });
     expect(result.current.selection).toEqual(WITHOUT_FORM);
 
-    act(() => result.current.markSaved(22600));
+    act(() => result.current.markSaved(WITHOUT_FORM, 22600));
 
     // The save went through but the plan has not been read again: the rows and the total are the
     // submitted ones, never the plan from before the save.
@@ -97,22 +97,38 @@ describe('usePlanDraft', () => {
     expect(result.current.heldTotalMinor).toBeNull();
   });
 
+  it('discards a later edit back to what was committed while the plan has not been read again', () => {
+    const { result } = render();
+    act(() => result.current.edit(() => WITHOUT_FORM));
+    act(() => result.current.markSaved(WITHOUT_FORM, 22600));
+
+    // The re-read failed: the next edit is over the committed selection, and so is its discard.
+    act(() => result.current.edit((current) => ({ ...current, BOOKING: 'STANDARD' })));
+    expect(result.current.dirty).toBe(true);
+    act(() => result.current.revert());
+
+    expect(result.current.selection).toEqual(WITHOUT_FORM);
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.heldTotalMinor).toBe(22600);
+  });
+
   it('a further edit after a save starts a new draft', () => {
     const { result } = render();
     act(() => result.current.edit(() => WITHOUT_FORM));
-    act(() => result.current.markSaved(22600));
+    act(() => result.current.markSaved(WITHOUT_FORM, 22600));
 
     act(() => result.current.edit((current) => ({ ...current, BOOKING: 'STANDARD' })));
 
     expect(result.current.dirty).toBe(true);
   });
 
-  it('markSaved with no draft is a no-op', () => {
+  it('markSaved of the untouched baseline (a confirmation) shows the same rows and the committed total', () => {
     const { result } = render();
 
-    act(() => result.current.markSaved(22600));
+    act(() => result.current.markSaved(BASE, 22600));
 
     expect(result.current.dirty).toBe(false);
-    expect(result.current.selection).toBe(BASE);
+    expect(result.current.selection).toEqual(BASE);
+    expect(result.current.heldTotalMinor).toBe(22600);
   });
 });

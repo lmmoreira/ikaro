@@ -3,6 +3,7 @@ import type {
   BillingPlanFeatureDto,
   BillingPlanPreviewResponse,
   BillingPlanReadyResponse,
+  BillingSummaryReadyResponse,
   ChatbotTier,
 } from '@ikaro/types';
 import type { BillingFormatters } from '../model/billing-format';
@@ -21,6 +22,8 @@ import { useSavePlan } from './useSavePlan';
 
 interface PlanEditorParams {
   readonly plan: BillingPlanReadyResponse;
+  // The subscription as the page last read it: the payment state a quote is priced over.
+  readonly summary: BillingSummaryReadyResponse;
   // The plan cannot be changed now (a read-only reason, or a payment waiting for confirmation).
   readonly readOnly: boolean;
   readonly f: BillingFormatters;
@@ -70,7 +73,7 @@ function useSaveAction(
     clear();
     try {
       const result = await mutateAsync(toRequestBody(selection, plan.features));
-      markSaved(result.newTotalMinor);
+      markSaved(selection, result.newTotalMinor);
       showSaved(result, needsConfirm && result.planConfirmedAt !== null, quote);
     } catch (error) {
       showFailed(error);
@@ -82,7 +85,7 @@ function useSaveAction(
 // The state of the Plano tab (UC-136): the selection being edited over the loaded plan, its quote,
 // the save and what the pane says about it. Rows are locked while a save is out, so what was sent is
 // what the draft settles on.
-export function usePlanEditor({ plan, readOnly, f }: PlanEditorParams) {
+export function usePlanEditor({ plan, summary, readOnly, f }: PlanEditorParams) {
   const baseline = useMemo(() => baselineSelection(plan), [plan]);
   const draft = usePlanDraft(baseline);
   const { selection, dirty } = draft;
@@ -93,7 +96,7 @@ export function usePlanEditor({ plan, readOnly, f }: PlanEditorParams) {
     () => (dirty && !issues.any ? toRequestBody(selection, plan.features) : null),
     [dirty, issues, plan, selection],
   );
-  const preview = usePlanPreview(body, planFingerprint(plan));
+  const preview = usePlanPreview(body, planFingerprint(plan, summary));
   const outcome = usePlanOutcome(f);
   const edits = useRowEdits(plan, draft, outcome);
   const { save, isPending, needsConfirm } = useSaveAction(plan, draft, outcome, preview.quote);

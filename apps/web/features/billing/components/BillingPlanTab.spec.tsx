@@ -189,9 +189,59 @@ describe('BillingPlanTab — reading', () => {
     act(() => client.setQueryData(billingPlanKey('t-1'), makeBillingPlan()));
     expect(within(row('LOYALTY')).getByRole('switch')).not.toBeChecked();
   });
+
+  it('discards a later edit back to what was committed when the plan could not be read again after a save', async () => {
+    renderTab();
+    await ready();
+    await removeFormAndQuote();
+    getBillingPlan.mockRejectedValue(new ApiError(503, 'unavailable'));
+    await save();
+    await waitFor(() => expect(pane()?.feedback?.variant).toBe('success'));
+
+    await toggle('LOYALTY');
+    await waitFor(() => expect(button('revert')).toBeDefined());
+    await act(async () => {
+      await button('revert')?.onClick?.();
+    });
+
+    // The removal was committed: it stays removed, and the edit made after it is gone.
+    expect(within(row('LEAD_FORM')).getByRole('switch')).not.toBeChecked();
+    expect(within(row('LOYALTY')).getByRole('switch')).toBeChecked();
+    expect(button('revert')).toBeUndefined();
+  });
 });
 
 describe('BillingPlanTab — previewing', () => {
+  it('asks for the quote again when the catalog prices change under a kept edit', async () => {
+    renderTab();
+    await ready();
+    await removeFormAndQuote();
+    expect(previewBillingPlan).toHaveBeenCalledTimes(1);
+
+    // The plan is read again with other prices: the quote shown was priced over the old ones.
+    let answer: (value: unknown) => void = () => undefined;
+    previewBillingPlan.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const base = makeBillingPlan();
+    act(() =>
+      client.setQueryData(billingPlanKey('t-1'), {
+        ...base,
+        features: base.features.map((feature) => ({
+          ...feature,
+          tiers: feature.tiers.map((tier) => ({
+            ...tier,
+            unitPriceMinor: tier.unitPriceMinor === null ? null : tier.unitPriceMinor + 100,
+          })),
+        })),
+      }),
+    );
+    await waitFor(() => expect(previewBillingPlan).toHaveBeenCalledTimes(2));
+
+    // Nothing can be saved over the old quote while the new one is out.
+    expect(button('save')?.disabled).toBe(true);
+    await act(async () => answer(REMOVE_FORM));
+    await waitFor(() => expect(button('save')?.disabled).toBe(false));
+  });
+
   it('asks for no quote for the saved plan, and Salvar plano waits for a change', async () => {
     renderTab();
     await ready();

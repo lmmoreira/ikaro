@@ -3,6 +3,7 @@ import type {
   BillingPlanReadyResponse,
   BillingPlanSelectionRequest,
   BillingPlanTierDto,
+  BillingSummaryReadyResponse,
   ChatbotTier,
   FeatureKey,
 } from '@ikaro/types';
@@ -27,16 +28,30 @@ export function baselineSelection(plan: BillingPlanReadyResponse): PlanSelection
   return selection;
 }
 
-// What a quote depends on besides the items: the server prices a selection against the plan as it is
-// now (what is active, what is scheduled, the total, the trial, whether it can be edited), so the same
-// items over another plan are another question and are quoted again. Equal plans give equal strings.
-export function planFingerprint(plan: BillingPlanReadyResponse): string {
+// What a quote depends on besides the items: the server prices a selection against the subscription
+// as it is now. The plan read carries what is active, what is scheduled, the total, the trial, whether
+// it can be edited and the catalog (prices and availability of every tier); the summary carries the
+// payment state that decides in which period a change lands (an open or paid charge, the next due
+// date). The same items over another plan, catalog or payment state are another question and are
+// quoted again. Equal inputs give equal strings.
+export function planFingerprint(
+  plan: BillingPlanReadyResponse,
+  summary: BillingSummaryReadyResponse,
+): string {
   return JSON.stringify([
     plan.current,
     plan.scheduled ?? null,
     plan.totalMinor,
     plan.trial,
     plan.readOnly,
+    plan.features,
+    [
+      summary.status,
+      summary.nextDueDate,
+      summary.nextInvoiceIssuesAt,
+      summary.openCharge?.id ?? null,
+      summary.openCharge?.status ?? null,
+    ],
   ]);
 }
 

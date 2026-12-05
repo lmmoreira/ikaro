@@ -125,7 +125,7 @@ function PlanEditor({
 }: PlanEditorProps): React.JSX.Element {
   const t = useTranslations('dashboard.billing.plan');
   const readOnly = plan.readOnly !== null || summary.paymentConfirmationPending;
-  const editor = usePlanEditor({ plan, readOnly, f });
+  const editor = usePlanEditor({ plan, summary, readOnly, f });
   const { selection, issues, outcome, preview, needsConfirm, dirty, isPending } = editor;
   const { canSave, save, revert } = editor;
   const { addressRequired, feedback } = outcome;

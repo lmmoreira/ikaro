@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeBillingPlan } from '../test/billing-test-data';
+import { makeBillingPlan, makeBillingSummary } from '../test/billing-test-data';
 import {
   baselineSelection,
   canSwitchOn,
@@ -188,17 +188,46 @@ describe('startingPriceMinor', () => {
 });
 
 describe('planFingerprint', () => {
-  it('is equal for equal plans and differs when what a quote depends on changes', () => {
-    expect(planFingerprint(makeBillingPlan())).toBe(planFingerprint(makeBillingPlan()));
-    expect(
-      planFingerprint(
+  const SUMMARY = makeBillingSummary();
+  const fingerprint = (plan = makeBillingPlan(), summary = SUMMARY) =>
+    planFingerprint(plan, summary);
+
+  it('is equal for equal inputs', () => {
+    expect(fingerprint()).toBe(fingerprint(makeBillingPlan(), makeBillingSummary()));
+  });
+
+  it.each([
+    [
+      'a scheduled change',
+      () =>
         makeBillingPlan({
           scheduled: [{ featureKey: 'LEAD_FORM', tier: null, startsAt: '2026-11-10' }],
         }),
-      ),
-    ).not.toBe(planFingerprint(makeBillingPlan()));
-    expect(planFingerprint(makeBillingPlan({ totalMinor: 1 }))).not.toBe(
-      planFingerprint(makeBillingPlan()),
+    ],
+    ['the total', () => makeBillingPlan({ totalMinor: 1 })],
+    [
+      'a price in the catalog',
+      () => {
+        const plan = makeBillingPlan();
+        return {
+          ...plan,
+          features: plan.features.map((feature) => ({
+            ...feature,
+            tiers: feature.tiers.map((tier) => ({ ...tier, unitPriceMinor: 1 })),
+          })),
+        };
+      },
+    ],
+  ])('differs when %s changes', (_name, build) => {
+    expect(fingerprint(build())).not.toBe(fingerprint());
+  });
+
+  it('differs when the payment state changes', () => {
+    expect(
+      fingerprint(makeBillingPlan(), makeBillingSummary({ nextDueDate: '2026-12-10' })),
+    ).not.toBe(fingerprint(makeBillingPlan(), makeBillingSummary({ nextDueDate: '2027-01-10' })));
+    expect(fingerprint(makeBillingPlan(), makeBillingSummary({ status: 'PAST_DUE' }))).not.toBe(
+      fingerprint(),
     );
   });
 });
