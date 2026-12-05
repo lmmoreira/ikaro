@@ -7,43 +7,24 @@
   <link rel="stylesheet" href="../../../shared/tokens.css">
   <link rel="stylesheet" href="../../../shared/feedback-pane.css">
   <style>
-    :root { --t: var(--ba-text, var(--ik-text, #111827)); --line: #e5e7eb; --prim: var(--ba-primary, var(--ik-primary, #2563eb)); }
-    body { margin: 0; background: #f9fafb; color: var(--t); font-family: system-ui, sans-serif; }
     .proto-note { background: #fef3c7; border-bottom: 1px solid #d97706; color: #92400e; padding: 0.5rem 1rem; font-size: 0.8125rem; }
     .proto-note b { font-weight: 700; }
-    .tb { display: flex; align-items: center; gap: 0.75rem; background: #fff; border-bottom: 1px solid var(--line); padding: 0.75rem 1rem; }
-    .tb a { color: var(--prim); text-decoration: none; font-size: 0.875rem; }
-    .tb strong { font-size: 1.0625rem; }
-    .shell { display: block; }
-    .side { display: none; }
-    @media (min-width: 1024px) {
-      .shell { display: grid; grid-template-columns: 14rem minmax(0, 1fr); }
-      .side { display: block; background: #fff; border-right: 1px solid var(--line); min-height: 100vh; padding: 1rem; }
-      .side a { display: block; padding: 0.5rem 0.75rem; color: #374151; text-decoration: none; border-radius: 6px; font-size: 0.9375rem; }
-      .side a.on { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
-    }
-    .wrap { padding: 1rem; max-width: 72rem; }
-    .wrap .fb-layout { gap: 1.5rem; }
-    main > .card, .card.pad { padding: 1.25rem; margin-bottom: 1rem; }
-    .f-group { margin-bottom: 1rem; }
-    .f-label { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(17,24,39,0.6); margin-bottom: 0.375rem; }
-    .f-input { width: 100%; box-sizing: border-box; border: 1px solid #d1d5db; border-radius: 8px; padding: 0.625rem 0.75rem; font: inherit; background: #fff; }
-    textarea.f-input { min-height: 5rem; }
-    .f-h2 { font-size: 1rem; font-weight: 700; margin: 0 0 0.5rem; }
-    .muted { color: rgba(17,24,39,0.6); font-size: 0.875rem; }
-    .tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
-    .tabs span { padding: 0.5rem 0; color: rgba(17,24,39,0.55); font-size: 0.9375rem; }
-    .tabs span.on { color: var(--t); font-weight: 600; border-bottom: 2px solid var(--prim); }
+    .muted { opacity: 0.6; font-size: 0.875rem; }
+    .f-h2 { font-size: 1rem; font-weight: 700; margin: 0 0 0.25rem; }
+    .tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--ba-secondary, var(--ik-soft, #eff6ff)); margin-bottom: 1rem; overflow-x: auto; }
+    .tabs span { padding: 0.5rem 0; opacity: 0.55; font-size: 0.9375rem; white-space: nowrap; }
+    .tabs span.on { opacity: 1; font-weight: 600; border-bottom: 2px solid #2563eb; }
     .sum { background: #f3f4f6; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; font-size: 0.875rem; }
-    .sum b { display: block; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(17,24,39,0.55); }
-    .reason { font-size: 0.8125rem; color: rgba(17,24,39,0.6); margin: 0; }
+    .sum b { display: block; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; }
+    .reason { font-size: 0.8125rem; opacity: 0.6; margin: 0; }
     .fb-pane .fb-buttons .btn-primary[disabled] { opacity: 0.45; cursor: not-allowed; }
-    .btn-link-row { display: block; text-align: center; }
+    textarea.form-input { min-height: 5rem; font-family: inherit; }
+    .fb-mobile-bar.above-nav { bottom: 3.6rem; }
     .dlg-bg { display: none; position: fixed; inset: 0; background: rgba(17,24,39,0.5); z-index: 50; align-items: center; justify-content: center; padding: 1rem; }
     .dlg-bg.open { display: flex; }
     .dlg { background: #fff; border-radius: 12px; max-width: 26rem; width: 100%; padding: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.25); }
     .dlg h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
-    .dlg p { margin: 0 0 1.25rem; color: rgba(17,24,39,0.7); font-size: 0.9375rem; }
+    .dlg p { margin: 0 0 1.25rem; opacity: 0.75; font-size: 0.9375rem; }
     .dlg .row { display: flex; gap: 0.625rem; justify-content: flex-end; flex-wrap: wrap; }
     .sheet-bg { position: fixed; inset: 0; background: rgba(17,24,39,0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 40; }
     @media (min-width: 640px) { .sheet-bg { align-items: center; } }
@@ -56,11 +37,11 @@
     .phone-fig figcaption { font-size: 0.8125rem; font-weight: 600; margin-bottom: 0.5rem; max-width: 360px; }
     .phone { width: 360px; height: 560px; border: 6px solid #111827; border-radius: 28px; position: relative; overflow: hidden; background: #f9fafb; }
     .phone-body { padding: 1rem; display: grid; gap: 0.75rem; }
-    .skel { height: 3rem; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
+    .skel { height: 3rem; border-radius: 8px; background: #fff; border: 1px solid #e5e7eb; }
     .phone .fb-mobile-bar { position: absolute; display: flex !important; }
     .idx h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
     .idx ul { margin: 0; padding-left: 1.25rem; line-height: 1.8; }
-    .idx .rule { color: rgba(17,24,39,0.6); font-size: 0.875rem; }
+    .idx .rule { opacity: 0.6; font-size: 0.875rem; }
   </style>
 </head>
 <body>
@@ -68,18 +49,135 @@
     COMPONENT: useServiceEditLeaveGuard + DiscardChangesDialog  RULE: Cancelar guarded; shell navigation not.
   -->
   <div class="proto-note"><b>Regra mostrada:</b> edição com abas; qualquer aba alterada. <b>Decisão:</b> Cancelar e o botão voltar do topo perguntam (um único estado "alguma aba suja"). Sidebar e BottomNav NÃO perguntam hoje (decisão de 2026-09-18, TD75 Story 5). <b>Tela real:</b> /dashboard/services/[id]/edit (ServiceEditPage, único guardado hoje) <a href="index.html" style="color:#92400e">← índice</a></div>
-  <header class="tb"><a href="index.html">← Serviços</a><strong>Editar serviço</strong></header>
-  <div class="shell">
-  <nav class="side"><a href="11-shell-navigation-unguarded.html">Agenda</a><a href="#" class="on">Seção atual</a><a href="#">Serviços</a><a href="#">Equipe</a></nav>
-  <div class="wrap">
-    <div class="fb-layout">
-      <main><div class="tabs"><span class="on">Detalhes ●</span><span>Recursos</span><span>Políticas</span><span>Formulário</span><span>Página pública</span></div><div class="card pad"><div class="f-group"><label class="f-label">Nome do serviço</label><input class="f-input" value="Lavagem completa" placeholder=""></div><div class="f-group"><label class="f-label">Preço</label><input class="f-input" value="120,00" placeholder=""></div></div></main>
-      <aside class="fb-pane"><div class="card"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar alterações</button><button type="button" class="btn-secondary" onclick="document.getElementById('dlg').classList.add('open')">Cancelar</button></div></div></aside>
-    </div>
+  <div class="dashboard-topbar">
+    <a href="index.html" style="display:flex;align-items:center;gap:0.375rem;text-decoration:none;color:var(--ba-text);font-size:0.9375rem;font-weight:600;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>Serviços</a>
+    <h1 class="topbar-page-title">Editar serviço</h1>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:0.75rem;"><a href="#" class="topbar-avatar" title="Sair">AP</a></div>
   </div>
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+
+      <div class="sidebar-header">
+        <div class="sidebar-logo">B</div>
+        <div>
+          <p class="sidebar-tenant-name">BeloAuto Demo</p>
+          <p class="sidebar-tenant-slug">@beloauto</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" style="margin-top: 0.5rem;">
+        <a class="sidebar-nav-item" href="../../../shared/dashboard-shell.html">
+          <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          Agenda
+        </a>
+        <a class="sidebar-nav-item" href="../../../shared/dashboard-shell.html">
+          <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          Horários
+        </a>
+        <a class="sidebar-nav-item active" href="../../../shared/dashboard-shell.html">
+          <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+          Serviços
+        </a>
+        <a class="sidebar-nav-item" href="../../../shared/dashboard-shell.html">
+          <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Fidelidade
+        </a>
+      </nav>
+
+      <p class="sidebar-section-label">Somente Gerente</p>
+      <nav class="sidebar-nav">
+        <a class="sidebar-nav-item" href="../../../shared/dashboard-shell.html">
+          <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          Equipe
+        </a>
+        <a class="sidebar-nav-item" href="../../../shared/dashboard-shell.html">
+          <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          Configurações
+        </a>
+        <a class="sidebar-nav-item" href="../../../shared/dashboard-shell.html">
+          <svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+          Hotsite
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="list-avatar" style="flex-shrink: 0; width: 2rem; height: 2rem; font-size: 0.8125rem;">AP</div>
+        <div style="min-width: 0;">
+          <p class="sidebar-user-name">Ana Pereira</p>
+          <span class="role-badge role-badge-manager">Gerente</span>
+        </div>
+        <a class="sidebar-logout" href="../../../shared/staff-login.html" title="Sair">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </a>
+      </div>
+
+    </aside>
+    <main class="main-content">
+      <div class="dashboard-body">
+        <div class="fb-layout"><div style="min-width:0;"><div class="tabs"><span class="on">Detalhes ●</span><span>Recursos</span><span>Políticas</span><span>Formulário</span><span>Página pública</span></div><div class="section-card"><div class="form-group"><label class="form-label">Nome do serviço</label><input class="form-input" value="Lavagem completa" placeholder=""></div><div class="form-group"><label class="form-label">Preço</label><input class="form-input" value="120,00" placeholder=""></div></div></div><aside class="fb-pane"><div class="card"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar alterações</button><button type="button" class="btn-secondary" onclick="document.getElementById('dlg').classList.add('open')">Cancelar</button></div></div></aside></div>
+        <div style="height:9rem" class="lg-hide"></div>
+      </div>
+    </main>
   </div>
-  <div class="fb-mobile-clearance"></div>
-  <div class="fb-mobile-bar"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar alterações</button><button type="button" class="btn-secondary" onclick="document.getElementById('dlg').classList.add('open')">Cancelar</button></div></div>
+  <nav class="bottom-nav">
+
+    <a class="bottom-nav-item" href="../../../shared/dashboard-shell.html">
+      <svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+      Agenda
+    </a>
+
+    <a class="bottom-nav-item" href="../../../shared/dashboard-shell.html">
+      <svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      </svg>
+      Horários
+    </a>
+
+    <a class="bottom-nav-item active" href="../../../shared/dashboard-shell.html">
+      <svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+      </svg>
+      Serviços
+    </a>
+
+    <a class="bottom-nav-item" href="../../../shared/dashboard-shell.html">
+      <svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+      Fidelidade
+    </a>
+
+    <!--
+      MANAGER ONLY: "Mais" tab opens bottom sheet with Equipe, Config, Hotsite.
+      For STAFF role: remove this tab entirely.
+    -->
+    <button class="bottom-nav-item" onclick="openSheet()">
+      <svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
+      </svg>
+      Mais
+    </button>
+
+  </nav>
+  <div class="fb-mobile-bar above-nav"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar alterações</button><button type="button" class="btn-secondary" onclick="document.getElementById('dlg').classList.add('open')">Cancelar</button></div></div>
   <div class="dlg-bg" id="dlg" role="alertdialog" aria-labelledby="dlg-t">
     <div class="dlg">
       <h2 id="dlg-t">Descartar alterações?</h2>
