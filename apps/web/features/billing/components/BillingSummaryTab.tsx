@@ -11,11 +11,7 @@ import { useNow } from '../hooks/useNow';
 import { usePayCharge } from '../hooks/usePayCharge';
 import { usePaymentConfirmationPolling } from '../hooks/usePaymentConfirmationPolling';
 import { usePaymentReturn } from '../hooks/usePaymentReturn';
-import {
-  buildSummaryButtons,
-  summaryHintKey,
-  type SummaryActionLabels,
-} from '../model/billing-summary-actions';
+import { buildSummaryButtons, type SummaryActionLabels } from '../model/billing-summary-actions';
 import {
   useRegisterTabAction,
   type BillingTabAction,
@@ -97,8 +93,6 @@ export function BillingSummaryTab({
     [failure, failureTitle, locale],
   );
 
-  const hintKey = summaryHintKey(view);
-  const hint = hintKey === null ? null : tPay(`hint.${hintKey}`);
   const offerIdentity = failure?.kind === 'ADDRESS_REQUIRED';
   const action = useMemo<BillingTabAction>(
     () => ({
@@ -112,7 +106,6 @@ export function BillingSummaryTab({
         refreshing,
         offerIdentity,
       }),
-      hint,
       feedback,
       dirty: false,
     }),
@@ -126,7 +119,6 @@ export function BillingSummaryTab({
       refresh,
       refreshing,
       offerIdentity,
-      hint,
       feedback,
     ],
   );

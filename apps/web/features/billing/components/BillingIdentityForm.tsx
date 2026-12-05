@@ -99,7 +99,6 @@ export function BillingIdentityForm({
 
   const saveLabel = isPending ? t('pane.saving') : t('pane.save');
   const revertLabel = t('pane.revert');
-  const hint = t('pane.hint');
   const action = useMemo<BillingTabAction>(
     () => ({
       buttons: [
@@ -123,11 +122,10 @@ export function BillingIdentityForm({
             ]
           : []),
       ],
-      hint,
       feedback: pane,
       dirty,
     }),
-    [dirty, hint, isPending, pane, revert, revertLabel, save, saveLabel],
+    [dirty, isPending, pane, revert, revertLabel, save, saveLabel],
   );
   useRegisterTabAction(onActionChange, action);
 

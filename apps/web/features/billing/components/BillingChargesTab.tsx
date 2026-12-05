@@ -232,10 +232,9 @@ export function BillingChargesTab({
   const f = useBillingFormatters(summary.currency, summary.timezone);
   const empty = useMemo(() => buildBillingView(summary).chargesEmpty, [summary]);
 
-  const hint = t('readOnlyHint');
   const action = useMemo<BillingTabAction>(
-    () => ({ buttons: [], hint, feedback: null, dirty: false }),
-    [hint],
+    () => ({ buttons: [], feedback: null, dirty: false }),
+    [],
   );
   useRegisterTabAction(onActionChange, action);
 

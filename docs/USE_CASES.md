@@ -2917,7 +2917,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    - **A4: Payment link expired or payment failed** → regenerate or retry (UC-119).
    - **A5: `SUSPENDED`** → this is the only page the manager can reach; every other navigation item is disabled. The page shows the reason, the open `RECOVERY` charge where one exists (UC-134), and the earliest possible clean-up date (UC-132). The Plano tab stays editable for a payment-based suspension so the manager can choose a smaller plan before paying (UC-136 A14); it is read-only for an `OPERATOR` suspension.
    - **A6: Staff or customer opens the route** → 403 or redirect; the page is manager-only.
-   - **A7: Exempt account** → one notice "Conta isenta de cobrança" on every tab, no primary action, no cancel link, no plan editing.
+   - **A7: Exempt account** → every tab shows only the notice "Conta isenta de cobrança / Esta conta não gera cobranças." (the tab bar stays): no tab content, no action pane, no primary action, no cancel link, no plan editing, and none of the empty states of the other tabs.
    - **A8: Trial, plan not yet confirmed** → the page asks for "Confirmar plano" (UC-136) and states which date the default plan will be invoiced automatically.
    - **A9: No subscription yet** (the provisioning window of UC-120 A1, or a tenant the self-heal job has not repaired yet) → the page shows a "preparando sua conta" state with a retry, never a generic error; the summary answers `200 { "provisioning": true }` and the charge history an empty page (M26-S14), so the page tells this state from an error with no new error code.
 - **Postconditions:** None (read).

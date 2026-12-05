@@ -164,7 +164,7 @@
 <div class="editor-panel" id="panel-dados" role="tabpanel" aria-labelledby="tab-dados"><section class="section-card" aria-busy="true"><div class="skel" style="width:30%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:55%;height:0.875rem;margin-bottom:1.25rem;"></div><div class="skel" style="width:100%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:100%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:70%;height:1rem;"></div></section><section class="section-card" aria-busy="true"><div class="skel" style="width:30%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:55%;height:0.875rem;margin-bottom:1.25rem;"></div><div class="skel" style="width:100%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:100%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:70%;height:1rem;"></div></section></div>
 <div class="editor-panel" id="panel-automatica" role="tabpanel" aria-labelledby="tab-automatica"><section class="section-card" aria-busy="true"><div class="skel" style="width:30%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:55%;height:0.875rem;margin-bottom:1.25rem;"></div><div class="skel" style="width:100%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:100%;height:1rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:70%;height:1rem;"></div></section></div>
 </div><aside class="detail-aside" aria-label="Ações da assinatura"><div class="card" style="padding:1.25rem;"><div class="skel" style="width:35%;height:0.75rem;margin-bottom:0.75rem;"></div><div class="skel" style="width:100%;height:2.75rem;margin-bottom:0.625rem;"></div><div class="skel" style="width:100%;height:2.5rem;margin-bottom:0.625rem;"></div></div></aside></div>
-<script>var PANE = {"resumo": {"primary": null, "sec": [], "hint": "Carregando a assinatura…"}, "plano": {"primary": null, "sec": [], "hint": "Carregando a assinatura…"}, "cobrancas": {"primary": null, "sec": [], "hint": "Carregando a assinatura…"}, "dados": {"primary": null, "sec": [], "hint": "Carregando a assinatura…"}, "automatica": {"primary": null, "sec": [], "hint": "Carregando a assinatura…"}};</script>
+<script>var PANE = {"resumo": {"primary": null, "sec": [], "hint": ""}, "plano": {"primary": null, "sec": [], "hint": ""}, "cobrancas": {"primary": null, "sec": [], "hint": ""}, "dados": {"primary": null, "sec": [], "hint": ""}, "automatica": {"primary": null, "sec": [], "hint": ""}};</script>
       </div>
     </main>
   </div>
@@ -203,7 +203,14 @@
       var sec = document.getElementById('aside-secondary');
       if (p.primary) { el.style.display = 'block'; el.textContent = p.primary[0]; el.href = p.primary[1]; el.setAttribute('aria-disabled', p.primary[2] ? 'true' : 'false'); el.style.opacity = p.primary[2] ? '.45' : ''; el.style.pointerEvents = p.primary[2] ? 'none' : ''; } else { el.style.display = 'none'; }
       sec.innerHTML = p.sec.map(function (x) { return '<a class="btn-secondary pane-sec' + (x[2] ? ' danger' : '') + '" href="' + x[1] + '">' + x[0] + '</a>'; }).join('');
-      document.getElementById('aside-hint').textContent = p.hint;
+      // Pattern: the pane holds buttons only (no caption) and exists only when the tab has one; otherwise
+      // the tab takes the whole width. "Falar com a gente" and "Cancelar assinatura" belong to the Resumo.
+      var statics = document.querySelectorAll('.detail-aside > .card > .pane-sec, .detail-aside .pane-divider, .detail-aside .pane-hint');
+      statics.forEach(function (x) { x.style.display = x.classList.contains('pane-hint') || name !== 'resumo' ? 'none' : ''; });
+      var has = !!p.primary || p.sec.length > 0 || (name === 'resumo' && statics.length > 1);
+      var aside = document.querySelector('.detail-aside'), lay = document.querySelector('.detail-layout');
+      if (aside) aside.style.display = has ? '' : 'none';
+      if (lay) lay.style.display = has ? '' : 'block';
     }
     document.addEventListener('DOMContentLoaded', function () { var t = document.querySelector('.editor-tab.active'); if (t) curTab = t.dataset.tab; if (typeof PLAN !== 'undefined') planInit(); if (t) updateAside(t.dataset.tab); });
     function gotoTab(name) { showTab(name, document.getElementById('tab-' + name)); }

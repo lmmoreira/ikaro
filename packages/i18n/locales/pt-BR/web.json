@@ -3181,12 +3181,6 @@
         "preparing": "Preparando o link…",
         "refresh": "Atualizar agora",
         "identity": "Dados de cobrança",
-        "hint": {
-          "PAY": "Você será levado à página segura de pagamento (cartão, Pix ou boleto).",
-          "GENERATE_LINK": "Gere um novo link para pagar esta cobrança.",
-          "RETRY": "Tentar de novo abre a página segura de pagamento (cartão, Pix ou boleto). Se o pagamento foi iniciado por boleto ou Pix, aguarde a compensação.",
-          "PENDING": "Aguardando a confirmação do pagamento."
-        },
         "stillProcessingTitle": "Ainda estamos confirmando o pagamento",
         "stillProcessingBody": "Você voltou da página de pagamento, mas ele ainda não aparece como confirmado. Pix e boleto podem levar de alguns minutos até um dia útil para compensar: atualize em instantes. Se você não chegou a concluir o pagamento, tente de novo.",
         "failureTitle": "Não foi possível abrir a página de pagamento"
@@ -3229,7 +3223,6 @@
           "save": "Salvar alterações",
           "saving": "Salvando…",
           "revert": "Descartar alterações",
-          "hint": "Salva só a aba “Dados de cobrança”.",
           "savedTitle": "Dados de cobrança salvos",
           "savedBody": "Atualizamos as informações. Elas valem para as próximas cobranças.",
           "fixFields": "{count, plural, one {Corrija o campo destacado para salvar} other {Corrija os # campos destacados para salvar}}",
@@ -3352,7 +3345,6 @@
           "confirm": "Confirmar plano",
           "saving": "Salvando…",
           "revert": "Descartar alterações",
-          "hint": "Salva só a aba “Plano”.",
           "openIdentity": "Ir para Dados de cobrança",
           "savedTitle": "Plano atualizado",
           "savedTotal": "Novo total: {amount} por mês.",
@@ -3504,7 +3496,6 @@
         },
         "loadErrorTitle": "Não foi possível carregar as cobranças",
         "loadErrorBody": "Tente novamente em instantes.",
-        "readOnlyHint": "Esta aba é só leitura.",
         "refreshErrorTitle": "Não foi possível atualizar as cobranças",
         "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. Tente novamente em instantes."
       },

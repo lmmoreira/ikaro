@@ -7,7 +7,6 @@ import { BillingActionPane } from './BillingActionPane';
 
 const withPane = (overrides: Partial<BillingTabAction>): BillingTabAction => ({
   buttons: [],
-  hint: null,
   feedback: null,
   dirty: false,
   ...overrides,
@@ -115,21 +114,21 @@ describe('BillingActionPane', () => {
     expect(desktop.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('shows the hint, and a hint-only registration draws no mobile bar', () => {
-    render(<BillingActionPane action={withPane({ hint: 'Esta aba é só leitura.' })} />);
+  it('draws nothing for a registration with no button and no feedback (no caption, no mobile bar)', () => {
+    render(<BillingActionPane action={withPane({})} />);
 
-    expect(screen.getByTestId('billing-pane-hint')).toHaveTextContent('Esta aba é só leitura.');
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
     expect(screen.queryByTestId('action-pane-mobile')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('billing-pane-hint')).not.toBeInTheDocument();
   });
 
-  // Named negative guarantee: the subscription status is the topbar's; the pane holds only buttons,
-  // a hint and the feedback, whatever a registration carries.
+  // Named negative guarantee: the subscription status is the topbar's; the pane holds only buttons
+  // and the feedback, whatever a registration carries.
   it('never draws a status badge or a status label', () => {
     render(
       <BillingActionPane
         action={withPane({
           buttons: [{ key: 'primary', label: 'Pagar agora', variant: 'default', onClick: vi.fn() }],
-          hint: 'Esta aba é só leitura.',
         })}
       />,
     );

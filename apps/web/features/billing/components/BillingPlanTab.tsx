@@ -166,7 +166,6 @@ function PlanEditor({
             ]
           : []),
       ],
-      hint: t('pane.hint'),
       feedback,
       dirty,
     };

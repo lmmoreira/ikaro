@@ -3181,12 +3181,6 @@
         "preparing": "Preparing the link…",
         "refresh": "Refresh now",
         "identity": "Billing details",
-        "hint": {
-          "PAY": "You will be taken to the secure payment page (card, Pix or boleto).",
-          "GENERATE_LINK": "Generate a new link to pay this charge.",
-          "RETRY": "Trying again opens the secure payment page (card, Pix or boleto). If the payment was started by boleto or Pix, wait for it to clear.",
-          "PENDING": "Waiting for the payment confirmation."
-        },
         "stillProcessingTitle": "We are still confirming the payment",
         "stillProcessingBody": "You came back from the payment page, but it does not show as confirmed yet. Pix and boleto can take from a few minutes up to one business day to clear: refresh in a moment. If you did not finish paying, try again.",
         "failureTitle": "Could not open the payment page"
@@ -3229,7 +3223,6 @@
           "save": "Save changes",
           "saving": "Saving…",
           "revert": "Discard changes",
-          "hint": "Saves only the “Billing details” tab.",
           "savedTitle": "Billing details saved",
           "savedBody": "We updated the information. It applies to your next invoices.",
           "fixFields": "{count, plural, one {Fix the highlighted field to save} other {Fix the # highlighted fields to save}}",
@@ -3352,7 +3345,6 @@
           "confirm": "Confirm plan",
           "saving": "Saving…",
           "revert": "Discard changes",
-          "hint": "Saves only the “Plan” tab.",
           "openIdentity": "Go to Billing details",
           "savedTitle": "Plan updated",
           "savedTotal": "New total: {amount} per month.",
@@ -3504,7 +3496,6 @@
         },
         "loadErrorTitle": "We could not load the charges",
         "loadErrorBody": "Try again in a moment.",
-        "readOnlyHint": "This tab is read-only.",
         "refreshErrorTitle": "We could not refresh the charges",
         "refreshErrorBody": "We are showing the last reading, which may be out of date. Try again in a moment."
       },

@@ -58,25 +58,15 @@ function PaneButtons({
 
 export function BillingActionPane({ action }: BillingActionPaneProps): React.JSX.Element | null {
   const buttons = action?.buttons ?? [];
-  const hint = action?.hint ?? null;
   const feedback = action?.feedback ?? null;
   if (!hasPaneContent(action)) return null;
 
-  const content = (
-    <>
-      {buttons.length > 0 && <PaneButtons buttons={buttons} />}
-      {hint !== null && (
-        <p className="text-[0.8125rem] text-gray-500" data-testid="billing-pane-hint">
-          {hint}
-        </p>
-      )}
-    </>
-  );
+  const content = buttons.length > 0 ? <PaneButtons buttons={buttons} /> : null;
 
   return (
     <ActionPane
       actions={content}
-      mobileActions={buttons.length > 0 ? content : null}
+      mobileActions={content}
       feedback={feedback}
       mobileOffsetClassName={MOBILE_ACTION_BAR_CLEARANCE_CLASS}
     />

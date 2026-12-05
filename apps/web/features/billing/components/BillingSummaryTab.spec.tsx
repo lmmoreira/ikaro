@@ -320,9 +320,7 @@ describe('BillingSummaryTab waiting for the confirmation (UC-117 A3)', () => {
       'Aguardando a confirmação do pagamento',
     );
     expect(paneLabels()).toEqual(['Falar com a gente']);
-    expect(screen.getAllByTestId('billing-pane-hint')[0]).toHaveTextContent(
-      'Aguardando a confirmação do pagamento.',
-    );
+    expect(screen.queryByTestId('billing-pane-hint')).not.toBeInTheDocument();
     expect(screen.queryByTestId('billing-notice-still-processing')).not.toBeInTheDocument();
   });
 

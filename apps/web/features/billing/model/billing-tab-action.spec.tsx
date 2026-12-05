@@ -11,7 +11,6 @@ import {
 function action(label: string, dirty = false): BillingTabAction {
   return {
     buttons: [{ key: label, label, variant: 'default', onClick: vi.fn() }],
-    hint: null,
     feedback: null,
     dirty,
   };
@@ -89,7 +88,7 @@ describe('useRegisterTabAction', () => {
 });
 
 describe('hasPaneContent', () => {
-  const empty: BillingTabAction = { buttons: [], hint: null, feedback: null, dirty: false };
+  const empty: BillingTabAction = { buttons: [], feedback: null, dirty: false };
 
   it('is false for no registration and for an empty one (an exempt account)', () => {
     expect(hasPaneContent(null)).toBe(false);
@@ -99,7 +98,6 @@ describe('hasPaneContent', () => {
 
   it.each([
     ['a button', { ...action('Pagar') }],
-    ['a hint', { ...empty, hint: 'Esta aba é só leitura.' }],
     ['a feedback message', { ...empty, feedback: { variant: 'success' as const, title: 'Salvo' } }],
   ])('is true with %s', (_name, registration) => {
     expect(hasPaneContent(registration)).toBe(true);

@@ -172,17 +172,27 @@ describe('BillingTabs', () => {
     expect(getBillingCharges).toHaveBeenCalledOnce();
   });
 
-  it('swaps the action pane with the tab: Resumo buttons, then the read-only hint', async () => {
+  it('swaps the action pane with the tab: Resumo buttons, then no pane on a read-only tab', async () => {
     const view = renderTabs();
     const pane = () => within(screen.getByTestId('action-pane-desktop'));
     expect(pane().getByRole('link', { name: 'Falar com a gente' })).toBeInTheDocument();
 
     view.reopen('tab=cobrancas');
 
-    expect(await screen.findByTestId('billing-pane-hint')).toHaveTextContent(
-      'Esta aba é só leitura.',
-    );
-    expect(pane().queryByRole('link', { name: 'Falar com a gente' })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('billing-tab-cobrancas')).toBeVisible();
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+    expect(screen.queryByText('Esta aba é só leitura.')).not.toBeInTheDocument();
+  });
+
+  it('gives the tab the whole width when it has no pane, and keeps the pane column when it has one', async () => {
+    const view = renderTabs();
+    const grid = () => screen.getByTestId('billing-tab-resumo').closest('.grid');
+    expect(grid()).toHaveClass('lg:grid-cols-[minmax(0,1fr)_22rem]');
+
+    view.reopen('tab=cobrancas');
+
+    await screen.findByTestId('billing-tab-cobrancas');
+    expect(grid()).not.toHaveClass('lg:grid-cols-[minmax(0,1fr)_22rem]');
   });
 
   it('has no "Ver plano" button on the Resumo, in any state (named: the tab bar is the way)', () => {
@@ -210,12 +220,16 @@ describe('BillingTabs', () => {
     expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=plano');
   });
 
-  it('shows the exempt notice above every tab and no action at all', () => {
+  it('shows only the exempt notice on every tab: no panel, no action pane', () => {
     const view = renderTabs(makeBillingSummary({ exempt: true, canCancel: false, items: [] }));
-    expect(screen.getByTestId('billing-exempt-notice')).toBeVisible();
-    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
-
-    view.reopen('tab=cobrancas');
-    expect(screen.getByTestId('billing-exempt-notice')).toBeVisible();
+    for (const query of ['', 'tab=plano', 'tab=cobrancas', 'tab=dados', 'tab=automatica']) {
+      if (query) view.reopen(query);
+      expect(screen.getByTestId('billing-exempt-notice')).toBeVisible();
+      expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('billing-tab-resumo')).not.toBeInTheDocument();
+      expect(screen.queryByText('Esta aba é só leitura.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Em breve')).not.toBeInTheDocument();
+      expect(screen.queryByText('Nenhuma cobrança ainda.')).not.toBeInTheDocument();
+    }
   });
 });
