@@ -2694,7 +2694,7 @@ The identity tab. The form is **rendered from the billing country's `CountrySpec
 
 ---
 
-### M26-S30 — "Plano" tab and "Confirmar plano" (UC-136)
+### M26-S30 — "Plano" tab and "Confirmar plano" (UC-136) ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** L
