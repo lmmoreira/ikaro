@@ -8,18 +8,16 @@ import { invalidateBillingReads } from './useBillingSummary';
 // The save of the Plano tab (UC-136). The answer carries only four of the nine fields of the
 // summary's open charge, so nothing is patched into the summary: the plan, the summary and the
 // charges are read again. A read already in flight would land after the save and bring back the old
-// plan, so it is cancelled first.
+// plan, so it is cancelled first. Only the plan read itself, never the quotes under the same prefix: the
+// quote of the selection just saved must not be asked again (one POST per settled selection).
 export function useSavePlan() {
   const queryClient = useQueryClient();
   const { tenantId } = useTenant();
   return useMutation({
     mutationFn: (body: BillingPlanSelectionRequest) => saveBillingPlan(body),
     onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: billingPlanKey(tenantId) });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: billingPlanKey(tenantId) }),
-        invalidateBillingReads(queryClient, tenantId),
-      ]);
+      await queryClient.cancelQueries({ queryKey: billingPlanKey(tenantId), exact: true });
+      await invalidateBillingReads(queryClient, tenantId);
     },
   });
 }

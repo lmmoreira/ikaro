@@ -61,6 +61,21 @@ describe('useSavePlan', () => {
     expect(client.getQueryData(billingSummaryKey('t-1'))).toBe(summaryBefore);
   });
 
+  it('does not refresh the quote of the selection it saved (one quote POST per settled selection)', async () => {
+    const quoteKey = [...billingPlanKey('t-1'), 'preview', 'plan-a', '[]'];
+    const { client, result } = setup();
+    client.setQueryData(quoteKey, { newTotalMinor: 1 });
+
+    await act(async () => {
+      await result.current.mutateAsync(BODY);
+    });
+
+    await waitFor(() =>
+      expect(client.getQueryState(billingPlanKey('t-1'))?.isInvalidated).toBe(true),
+    );
+    expect(client.getQueryState(quoteKey)?.isInvalidated).toBe(false);
+  });
+
   it('leaves every cache alone when the save is refused', async () => {
     saveBillingPlan.mockRejectedValue(new Error('refused'));
     const { client, result } = setup();
