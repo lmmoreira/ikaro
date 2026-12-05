@@ -1,4 +1,5 @@
 import { FeatureGate } from '@/features/billing/components/FeatureGate';
+import { getTalkToUsHref } from '@/features/billing/utils/talk-to-us';
 import { LocaleProvider } from '@/providers/locale-provider';
 import { FormattingProvider } from '@/providers/formatting-provider';
 import { TenantProvider } from '@/providers/tenant-provider';
@@ -51,7 +52,12 @@ export function DashboardLayoutShell({
               // A locked route shows the locked page, so the section's create action goes with it.
               topbarAction={isShellRouteLocked(shell) ? null : (topbarAction ?? null)}
             >
-              <FeatureGate feature={shell.routeFeature} lockedFeatures={shell.lockedFeatures}>
+              <FeatureGate
+                feature={shell.routeFeature}
+                lockedFeatures={shell.lockedFeatures}
+                canBuy={shell.role === 'MANAGER'}
+                talkToUsHref={getTalkToUsHref()}
+              >
                 {children}
               </FeatureGate>
             </DashboardShell>

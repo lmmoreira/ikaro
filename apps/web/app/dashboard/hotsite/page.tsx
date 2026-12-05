@@ -1,6 +1,7 @@
 import { getAccessToken } from '@/features/auth/get-access-token';
 import { fetchHotsiteConfig } from '@/features/platform/api/tenant-settings.server';
 import { LockedFeatureCard } from '@/features/billing/components/LockedFeatureCard';
+import { getTalkToUsHref } from '@/features/billing/utils/talk-to-us';
 import { HotsiteEditor } from '@/features/platform/components/hotsite/HotsiteEditor';
 import {
   LockedModulePanelsProvider,
@@ -22,7 +23,13 @@ export default async function HotsitePage(): Promise<React.JSX.Element> {
   const lockedModulePanels: LockedModulePanels = Object.fromEntries(
     Object.entries(lockedModules).map(([type, feature]) => [
       type,
-      <LockedFeatureCard key={type} feature={feature} variant="section" />,
+      <LockedFeatureCard
+        key={type}
+        feature={feature}
+        variant="section"
+        canBuy
+        talkToUsHref={getTalkToUsHref()}
+      />,
     ]),
   );
 

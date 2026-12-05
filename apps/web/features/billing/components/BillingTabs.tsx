@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
-import { Notice } from '@/shared/components/ui/notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { cn } from '@/shared/utils/cn';
 import { hasPaneContent, useBillingTabActions } from '../model/billing-tab-action';
@@ -18,6 +17,7 @@ import { AutoBillingComingSoon } from './AutoBillingComingSoon';
 import { BillingActionPane } from './BillingActionPane';
 import { BillingChargesTab } from './BillingChargesTab';
 import { BillingIdentityTab } from './BillingIdentityTab';
+import { BillingPlanTab } from './BillingPlanTab';
 import { BillingSummaryTab } from './BillingSummaryTab';
 import { BillingTabLabel } from './BillingTabLabel';
 import { ExemptNotice } from './ExemptNotice';
@@ -27,20 +27,8 @@ interface BillingTabsProps {
   readonly talkToUsHref: string | null;
 }
 
-// The tab S30 replaces: a neutral placeholder, so the tab bar is complete and the deep link
-// (`?tab=plano`) already lands somewhere.
-function ComingSoon({
-  message,
-  testId,
-}: Readonly<{ message: string; testId: string }>): React.JSX.Element {
-  return (
-    <Notice variant="neutral" testId={testId}>
-      {message}
-    </Notice>
-  );
-}
-
-// One page, five tabs, one primary action per tab (UC-117). The tab is the `?tab=` value, so a link
+// One page, five tabs, one primary action per tab (UC-117). An exempt account (A7) has nothing to
+// pay, plan or change: every tab shows the exempt notice and nothing else, no panel, no action pane. The tab is the `?tab=` value, so a link
 // from the banner or a locked feature opens it directly; every panel stays mounted (a tab's unsaved
 // draft survives a tab switch) and a tab fetches only once it has been opened.
 export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.JSX.Element {
@@ -83,41 +71,53 @@ export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.
           ))}
         </TabsList>
 
-        {summary.exempt && <ExemptNotice />}
-
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-          <div>
-            <TabsContent value="resumo" forceMount hidden={tab !== 'resumo'}>
-              <BillingSummaryTab
-                summary={summary}
-                onSelectTab={selectTab}
-                onActionChange={changeHandlers.resumo}
-                talkToUsHref={talkToUsHref}
-              />
-            </TabsContent>
-            <TabsContent value="plano" forceMount hidden={tab !== 'plano'}>
-              <ComingSoon message={t('planoSoon')} testId="billing-tab-plano" />
-            </TabsContent>
-            <TabsContent value="cobrancas" forceMount hidden={tab !== 'cobrancas'}>
-              <BillingChargesTab
-                summary={summary}
-                enabled={visited.has('cobrancas')}
-                onActionChange={changeHandlers.cobrancas}
-              />
-            </TabsContent>
-            <TabsContent value="dados" forceMount hidden={tab !== 'dados'}>
-              <BillingIdentityTab
-                summary={summary}
-                enabled={visited.has('dados')}
-                onActionChange={changeHandlers.dados}
-              />
-            </TabsContent>
-            <TabsContent value="automatica" forceMount hidden={tab !== 'automatica'}>
-              <AutoBillingComingSoon />
-            </TabsContent>
+        {summary.exempt ? (
+          <ExemptNotice />
+        ) : (
+          <div
+            className={cn(
+              'grid gap-6',
+              hasPane && 'lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start',
+            )}
+          >
+            <div>
+              <TabsContent value="resumo" forceMount hidden={tab !== 'resumo'}>
+                <BillingSummaryTab
+                  summary={summary}
+                  onSelectTab={selectTab}
+                  onActionChange={changeHandlers.resumo}
+                  talkToUsHref={talkToUsHref}
+                />
+              </TabsContent>
+              <TabsContent value="plano" forceMount hidden={tab !== 'plano'}>
+                <BillingPlanTab
+                  summary={summary}
+                  enabled={visited.has('plano')}
+                  onActionChange={changeHandlers.plano}
+                  onSelectTab={selectTab}
+                />
+              </TabsContent>
+              <TabsContent value="cobrancas" forceMount hidden={tab !== 'cobrancas'}>
+                <BillingChargesTab
+                  summary={summary}
+                  enabled={visited.has('cobrancas')}
+                  onActionChange={changeHandlers.cobrancas}
+                />
+              </TabsContent>
+              <TabsContent value="dados" forceMount hidden={tab !== 'dados'}>
+                <BillingIdentityTab
+                  summary={summary}
+                  enabled={visited.has('dados')}
+                  onActionChange={changeHandlers.dados}
+                />
+              </TabsContent>
+              <TabsContent value="automatica" forceMount hidden={tab !== 'automatica'}>
+                <AutoBillingComingSoon />
+              </TabsContent>
+            </div>
+            <BillingActionPane action={actions[tab] ?? null} />
           </div>
-          <BillingActionPane action={actions[tab] ?? null} />
-        </div>
+        )}
       </div>
     </Tabs>
   );

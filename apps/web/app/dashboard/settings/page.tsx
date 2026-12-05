@@ -1,6 +1,7 @@
 import { getAccessToken } from '@/features/auth/get-access-token';
 import { fetchTenantSettingsFresh } from '@/features/platform/api/tenant-settings.server';
 import { LockedFeatureCard } from '@/features/billing/components/LockedFeatureCard';
+import { getTalkToUsHref } from '@/features/billing/utils/talk-to-us';
 import { SettingsForm } from '@/features/platform/components/settings/SettingsForm';
 import { lockedSettingsSections } from '@/features/platform/settings-locked-sections';
 import { fetchTenantAccess } from '@/shared/lib/billing/access.server';
@@ -18,7 +19,13 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
     Object.entries(lockedSettingsSections(access.ok ? lockedFeaturesOf(access.access) : [])).map(
       ([section, feature]) => [
         section,
-        <LockedFeatureCard key={section} feature={feature} variant="section" />,
+        <LockedFeatureCard
+          key={section}
+          feature={feature}
+          variant="section"
+          canBuy
+          talkToUsHref={getTalkToUsHref()}
+        />,
       ],
     ),
   );

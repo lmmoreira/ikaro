@@ -3,6 +3,7 @@ import { getAccessToken } from '@/features/auth/get-access-token';
 import { notFound } from 'next/navigation';
 import { decodeJwtPayload } from '@/features/auth/decode-jwt';
 import { FeatureGate } from '@/features/billing/components/FeatureGate';
+import { getTalkToUsHref } from '@/features/billing/utils/talk-to-us';
 import { LocaleProvider } from '@/providers/locale-provider';
 import { FormattingProvider } from '@/providers/formatting-provider';
 import { TenantProvider } from '@/providers/tenant-provider';
@@ -72,7 +73,12 @@ export default async function ProtectedLayout({
               leadFormEnabled={shell.leadFormEnabled}
               lockedFeatures={shell.lockedFeatures}
             >
-              <FeatureGate feature={shell.routeFeature} lockedFeatures={shell.lockedFeatures}>
+              <FeatureGate
+                feature={shell.routeFeature}
+                lockedFeatures={shell.lockedFeatures}
+                canBuy={shell.role === 'MANAGER'}
+                talkToUsHref={getTalkToUsHref()}
+              >
                 {children}
               </FeatureGate>
             </DashboardShell>

@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { makeBillingSummary, makeOpenCharge } from '../test/billing-test-data';
-import {
-  buildSummaryButtons,
-  summaryHintKey,
-  type SummaryActionLabels,
-} from './billing-summary-actions';
+import { buildSummaryButtons, type SummaryActionLabels } from './billing-summary-actions';
 import type { BillingTab } from './billing-tabs';
 import { buildBillingView, type BillingPaymentFlow } from './billing-view-model';
 
@@ -266,26 +262,6 @@ describe('buildSummaryButtons', () => {
       expect(button.label).not.toMatch(/[→←↗↘»«]|->|<-/);
       expect(['default', 'outline', 'destructive-outline']).toContain(button.variant);
     }
-  });
-});
-
-describe('summaryHintKey', () => {
-  it.each([
-    ['a live link', OPEN, POLLING, 'PAY'],
-    ['an expired link', NO_LINK, POLLING, 'GENERATE_LINK'],
-    ['the wait is over', WAITING, ENDED, 'RETRY'],
-    ['waiting for the confirmation', WAITING, POLLING, 'PENDING'],
-    ['nothing open', {}, POLLING, null],
-    ['a link still being created', PREPARING, POLLING, null],
-    ['an exempt tenant', { exempt: true, canCancel: false, ...WAITING }, POLLING, null],
-    [
-      'an operator suspension',
-      { status: 'SUSPENDED' as const, suspensionReason: 'OPERATOR' as const, ...OPEN },
-      POLLING,
-      null,
-    ],
-  ])('%s', (_name, summary, flow, expected) => {
-    expect(summaryHintKey(buildBillingView(makeBillingSummary(summary), flow))).toBe(expected);
   });
 });
 

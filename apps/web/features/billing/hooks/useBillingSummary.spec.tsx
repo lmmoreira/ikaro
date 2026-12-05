@@ -46,6 +46,20 @@ describe('billingSummaryQueryOptions', () => {
 });
 
 describe('invalidateBillingReads', () => {
+  it('marks the plan read stale, and not the quotes under its prefix', async () => {
+    const { client } = setup();
+    client.setQueryData(['billing', 'plan', 't-1'], { provisioning: true });
+    client.setQueryData(['billing', 'plan', 't-1', 'preview', 'k'], { changes: [] });
+    client.setQueryData(['billing', 'plan', 't-2'], { provisioning: true });
+
+    await invalidateBillingReads(client, 't-1');
+
+    const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
+    expect(stale(['billing', 'plan', 't-1'])).toBe(true);
+    expect(stale(['billing', 'plan', 't-1', 'preview', 'k'])).toBe(false);
+    expect(stale(['billing', 'plan', 't-2'])).toBe(false);
+  });
+
   it('marks the summary and every page of the charge history stale for the tenant, and no other', async () => {
     const { client } = setup();
     client.setQueryData(['billing', 'summary', 't-1'], makeBillingSummary());

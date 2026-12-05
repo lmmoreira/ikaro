@@ -3121,6 +3121,10 @@
         "directUrl": {
           "title": "Feature not included",
           "body": "Your existing data was kept and shows up again as soon as the feature is added to your plan."
+        },
+        "actions": {
+          "buy": "Get this feature",
+          "subscription": "View my subscription"
         }
       },
       "suspended": {
@@ -3155,8 +3159,7 @@
         "automatica": "Automatic billing",
         "dadosShort": "Details",
         "automaticaShort": "Automatic",
-        "dirty": "Unsaved changes",
-        "planoSoon": "Choosing your plan is coming soon."
+        "dirty": "Unsaved changes"
       },
       "status": {
         "TRIAL": "Trial",
@@ -3178,12 +3181,6 @@
         "preparing": "Preparing the link…",
         "refresh": "Refresh now",
         "identity": "Billing details",
-        "hint": {
-          "PAY": "You will be taken to the secure payment page (card, Pix or boleto).",
-          "GENERATE_LINK": "Generate a new link to pay this charge.",
-          "RETRY": "Trying again opens the secure payment page (card, Pix or boleto). If the payment was started by boleto or Pix, wait for it to clear.",
-          "PENDING": "Waiting for the payment confirmation."
-        },
         "stillProcessingTitle": "We are still confirming the payment",
         "stillProcessingBody": "You came back from the payment page, but it does not show as confirmed yet. Pix and boleto can take from a few minutes up to one business day to clear: refresh in a moment. If you did not finish paying, try again.",
         "failureTitle": "Could not open the payment page"
@@ -3226,7 +3223,6 @@
           "save": "Save changes",
           "saving": "Saving…",
           "revert": "Discard changes",
-          "hint": "Saves only the “Billing details” tab.",
           "savedTitle": "Billing details saved",
           "savedBody": "We updated the information. It applies to your next invoices.",
           "fixFields": "{count, plural, one {Fix the highlighted field to save} other {Fix the # highlighted fields to save}}",
@@ -3237,6 +3233,133 @@
           "body": "We need your full address to issue your invoices and calculate tax. It unlocks choosing your first paid plan.",
           "trialEnd": "Without it we cannot bill you, and the account is suspended when the trial ends on {date}. Nothing else is required to keep using Ikaro during the trial.",
           "action": "Fill in billing details"
+        }
+      },
+      "plan": {
+        "title": "Plan",
+        "intro": {
+          "default": "Every change applies from the next paid period. The current selection stays active until then; the plan keeps at least one feature.",
+          "scheduled": "Every change applies from the next paid period. You can change the scheduled selection until its charge is paid.",
+          "paymentSuspended": "The plan applies from the payment: the account only uses the features again once the reactivation charge is paid. The plan keeps at least one feature."
+        },
+        "loadErrorTitle": "Could not load the plan",
+        "loadErrorBody": "Try again in a moment.",
+        "refreshErrorTitle": "Could not refresh the plan",
+        "refreshErrorBody": "We kept what was already on screen. Try again in a moment.",
+        "notice": {
+          "trial": {
+            "title": "Confirm your plan so we can issue the first charge",
+            "body": "All features are unlocked during the trial. The first charge is only issued once you confirm the plan, and it uses the selection below.",
+            "fallback": "If you do not confirm by {date}, we confirm automatically with all features, issue the first charge and email you."
+          },
+          "paymentSuspended": {
+            "title": "Choose the plan before paying",
+            "body": "The plan you save here is the one that is reactivated, and the reactivation charge becomes one month of it. Nothing is charged for the period the account was suspended."
+          },
+          "paymentPending": {
+            "title": "Plan locked for now",
+            "body": "We are confirming your payment. Once that is done you can change the plan as usual (the change applies from the next paid period).",
+            "bodySuspended": "We are confirming your payment to reactivate the account. Once that is done you can change the plan as usual (the change applies from the next paid period)."
+          },
+          "scheduled": {
+            "title": "Changes scheduled for the next period",
+            "body": "The saved selection applies from {date}; until then you can replace it."
+          },
+          "readOnly": {
+            "PAST_DUE": {
+              "title": "Payment overdue — plan is read-only",
+              "body": "Pay the open charge to change the plan again."
+            },
+            "OPERATOR_SUSPENDED": {
+              "title": "Plan is read-only",
+              "body": "Ikaro suspended the account: the plan can only be changed once the suspension is lifted."
+            },
+            "CANCEL_SCHEDULED": {
+              "title": "Plan is read-only",
+              "body": "A cancellation is scheduled: reactivate the subscription to change the plan."
+            },
+            "EXEMPT": {
+              "title": "Plan is read-only"
+            }
+          }
+        },
+        "descriptions": {
+          "HOTSITE": "Your business's public page",
+          "BOOKING": "Online bookings, schedule, recurring bookings and availability alerts",
+          "LOYALTY": "Points and redemptions",
+          "CHATBOT": "Automatic support on the hotsite",
+          "LEAD_FORM": "Lead capture"
+        },
+        "price": {
+          "perMonth": "{amount} per month",
+          "startingAt": "From {amount} per month",
+          "unavailable": "Not available in your country",
+          "upcoming": "New price from {date}: {amount} per month"
+        },
+        "tier": {
+          "groupLabel": "Chatbot level",
+          "BASIC": "{amount} per month",
+          "PLUS": "{amount} per month — more conversations per day"
+        },
+        "requires": "Needs {features}",
+        "inUse": {
+          "title": "This feature cannot be removed",
+          "blockers": {
+            "BOOKING": "Booking until {date}",
+            "RECURRING_SCHEDULE": "Recurring schedule until {date}"
+          }
+        },
+        "changes": {
+          "title": "Changes",
+          "total": "New monthly total",
+          "previous": "was {amount}",
+          "none": "No changes. The current plan stays as it is.",
+          "loading": "Calculating the new total…",
+          "empty": "The plan must keep at least one feature.",
+          "unmet": "{feature} needs {requires}. Add {requires} or remove {feature}.",
+          "deferred": "The next invoice is already paid: the changes apply from the following period.",
+          "errorTitle": "Could not calculate the new total",
+          "errorBody": "Your selection was kept. Try again in a moment.",
+          "deltaUp": "+ {amount}",
+          "deltaDown": "− {amount}",
+          "line": {
+            "add": {
+              "dated": "Starts in the next paid period — {date}",
+              "atPayment": "Starts with the reactivation payment",
+              "trial": "Included in the first charge of {date}"
+            },
+            "remove": {
+              "dated": "Ends on {date}",
+              "atPayment": "Left out of the reactivated plan",
+              "trial": "Not included in the first charge"
+            },
+            "tierChange": {
+              "dated": "Changes from {from} to {to} on {date}",
+              "atPayment": "Changes from {from} to {to} with the payment",
+              "trial": "{to} in the first charge of {date}"
+            }
+          }
+        },
+        "pane": {
+          "save": "Save plan",
+          "confirm": "Confirm plan",
+          "saving": "Saving…",
+          "revert": "Discard changes",
+          "openIdentity": "Go to Billing details",
+          "savedTitle": "Plan updated",
+          "savedTotal": "New total: {amount} per month.",
+          "confirmedTitle": "Plan confirmed",
+          "confirmedBody": "The first charge will be issued with this selection. New total: {amount} per month.",
+          "deferred": "The next invoice is already paid: the change applies from the following period.",
+          "openChargeHint": "The open charge was issued again with the new amount. Pay it on the Summary tab.",
+          "failedTitle": "Could not save the plan",
+          "failedBody": "Something went wrong on our side and nothing was changed. Your selection was kept; try again in a moment.",
+          "failedBodyUnknown": "We could not confirm whether the plan was saved. Your selection was kept: check the plan in a moment, or save again."
+        },
+        "scheduledNote": {
+          "START": "Starts on {date}",
+          "TIER": "Today: {from}. Changes to {tier} on {date}",
+          "END": "Ends on {date}"
         }
       },
       "exempt": {
@@ -3373,7 +3496,6 @@
         },
         "loadErrorTitle": "We could not load the charges",
         "loadErrorBody": "Try again in a moment.",
-        "readOnlyHint": "This tab is read-only.",
         "refreshErrorTitle": "We could not refresh the charges",
         "refreshErrorBody": "We are showing the last reading, which may be out of date. Try again in a moment."
       },

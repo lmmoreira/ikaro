@@ -185,7 +185,6 @@ describe('BillingIdentityTab — the form', () => {
     expect(pane().dirty).toBe(false);
     expect(button('save')?.disabled).toBe(true);
     expect(button('revert')).toBeUndefined();
-    expect(pane().hint).toContain('Dados de cobrança');
   });
 
   it('marks the tab dirty and offers Descartar alterações once a field is edited', async () => {

@@ -23,8 +23,6 @@ export interface BillingPaneButton {
 
 export interface BillingTabAction {
   readonly buttons: readonly BillingPaneButton[];
-  // A line under the buttons (the prototype's "Esta aba é só leitura.").
-  readonly hint: string | null;
   // The save or action result shown in the pane.
   readonly feedback: FeedbackModel | null;
   // Unsaved changes: the tab label shows the amber dot.
@@ -33,11 +31,12 @@ export interface BillingTabAction {
 
 export type BillingTabActionChange = (action: BillingTabAction | null) => void;
 
-// Whether a registration draws anything: buttons, a hint or a feedback message. An exempt account
-// registers an empty one, and the pane (and the room kept for its mobile bar) is skipped for it.
+// Whether a registration draws anything: buttons or a feedback message. The pane holds nothing else (no
+// caption restating a button or the tab), so a read-only tab or an exempt account registers an empty
+// one, and the pane, its column and the room kept for its mobile bar are skipped.
 export function hasPaneContent(action: BillingTabAction | null | undefined): boolean {
   if (!action) return false;
-  return action.buttons.length > 0 || action.hint !== null || action.feedback !== null;
+  return action.buttons.length > 0 || action.feedback !== null;
 }
 
 type TabActions = Readonly<Partial<Record<BillingTab, BillingTabAction | null>>>;

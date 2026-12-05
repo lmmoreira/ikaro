@@ -5,6 +5,10 @@ import type {
   BillingIdentityUpdateRequest,
   BillingPaymentLinkResponse,
   BillingPaymentReturnResponse,
+  BillingPlanPreviewResponse,
+  BillingPlanResponse,
+  BillingPlanSaveResponse,
+  BillingPlanSelectionRequest,
   BillingSummaryResponse,
 } from '@ikaro/types';
 import { bffClient } from '@/shared/lib/api/bff-client';
@@ -63,5 +67,34 @@ export async function updateBillingIdentity(
   body: BillingIdentityUpdateRequest,
 ): Promise<BillingIdentityReadyResponse> {
   const res = await bffClient.put<BillingIdentityReadyResponse>('/billing/identity', body);
+  return res.data;
+}
+
+// GET /v1/billing/plan (UC-136, MANAGER): the catalog for the tenant's country, the selection active
+// now (`current`), what starts or stops later (`scheduled`), the read-only reason and the trial state.
+// `{ provisioning: true }` while the billing account does not exist yet (UC-117 A9).
+export async function getBillingPlan(): Promise<BillingPlanResponse> {
+  const res = await bffClient.get<BillingPlanResponse>('/billing/plan');
+  return res.data;
+}
+
+// POST /v1/billing/plan/preview: what the proposed selection would change and what it would cost.
+// Nothing is saved. The caller's `signal` cancels the request when the selection changes again.
+export async function previewBillingPlan(
+  body: BillingPlanSelectionRequest,
+  signal?: AbortSignal,
+): Promise<BillingPlanPreviewResponse> {
+  const res = await bffClient.post<BillingPlanPreviewResponse>('/billing/plan/preview', body, {
+    signal,
+  });
+  return res.data;
+}
+
+// PUT /v1/billing/plan: schedules the selection for the next paid period. During an unconfirmed trial
+// the same call also confirms the plan (UC-136 A3), so the page never calls `POST …/plan/confirm`.
+export async function saveBillingPlan(
+  body: BillingPlanSelectionRequest,
+): Promise<BillingPlanSaveResponse> {
+  const res = await bffClient.put<BillingPlanSaveResponse>('/billing/plan', body);
   return res.data;
 }

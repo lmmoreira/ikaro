@@ -116,15 +116,3 @@ export function buildSummaryButtons(
   }
   return buttons;
 }
-
-export type SummaryHintKey = PaymentPrimary | 'PENDING';
-
-// The line under the pane buttons (the prototypes' hint). A payment waiting for its confirmation has no
-// button and says so; the other payment buttons say where they lead.
-export function summaryHintKey(view: BillingView): SummaryHintKey | null {
-  if (view.state === 'EXEMPT') return null;
-  if (view.primary === 'PAY' || view.primary === 'GENERATE_LINK' || view.primary === 'RETRY') {
-    return view.primary;
-  }
-  return view.paymentPending && view.primary === null ? 'PENDING' : null;
-}

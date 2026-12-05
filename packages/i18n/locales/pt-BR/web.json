@@ -3121,6 +3121,10 @@
         "directUrl": {
           "title": "Recurso não contratado",
           "body": "Seus dados já registrados foram mantidos e voltam a aparecer assim que o recurso for contratado."
+        },
+        "actions": {
+          "buy": "Contratar este recurso",
+          "subscription": "Ver minha assinatura"
         }
       },
       "suspended": {
@@ -3155,8 +3159,7 @@
         "automatica": "Cobrança automática",
         "dadosShort": "Dados",
         "automaticaShort": "Automática",
-        "dirty": "Alterações não salvas",
-        "planoSoon": "A escolha do plano chega em breve."
+        "dirty": "Alterações não salvas"
       },
       "status": {
         "TRIAL": "Em teste",
@@ -3178,12 +3181,6 @@
         "preparing": "Preparando o link…",
         "refresh": "Atualizar agora",
         "identity": "Dados de cobrança",
-        "hint": {
-          "PAY": "Você será levado à página segura de pagamento (cartão, Pix ou boleto).",
-          "GENERATE_LINK": "Gere um novo link para pagar esta cobrança.",
-          "RETRY": "Tentar de novo abre a página segura de pagamento (cartão, Pix ou boleto). Se o pagamento foi iniciado por boleto ou Pix, aguarde a compensação.",
-          "PENDING": "Aguardando a confirmação do pagamento."
-        },
         "stillProcessingTitle": "Ainda estamos confirmando o pagamento",
         "stillProcessingBody": "Você voltou da página de pagamento, mas ele ainda não aparece como confirmado. Pix e boleto podem levar de alguns minutos até um dia útil para compensar: atualize em instantes. Se você não chegou a concluir o pagamento, tente de novo.",
         "failureTitle": "Não foi possível abrir a página de pagamento"
@@ -3226,7 +3223,6 @@
           "save": "Salvar alterações",
           "saving": "Salvando…",
           "revert": "Descartar alterações",
-          "hint": "Salva só a aba “Dados de cobrança”.",
           "savedTitle": "Dados de cobrança salvos",
           "savedBody": "Atualizamos as informações. Elas valem para as próximas cobranças.",
           "fixFields": "{count, plural, one {Corrija o campo destacado para salvar} other {Corrija os # campos destacados para salvar}}",
@@ -3237,6 +3233,133 @@
           "body": "Precisamos do endereço completo para emitir a cobrança e a nota fiscal. Ele libera a escolha do primeiro plano pago.",
           "trialEnd": "Sem isso não conseguimos cobrar e a conta é suspensa quando o teste termina em {date}. Nada mais é exigido para continuar usando o Ikaro durante o teste.",
           "action": "Preencher dados de cobrança"
+        }
+      },
+      "plan": {
+        "title": "Plano",
+        "intro": {
+          "default": "Todas as alterações valem no próximo período pago. A seleção atual continua ativa até essa data; o plano mantém pelo menos um recurso.",
+          "scheduled": "Todas as alterações valem no próximo período pago. Você pode alterar a seleção agendada antes de sua cobrança ser paga.",
+          "paymentSuspended": "O plano vale a partir do pagamento: a conta só volta a usar os recursos depois que a cobrança de reativação for paga. O plano mantém pelo menos um recurso."
+        },
+        "loadErrorTitle": "Não foi possível carregar o plano",
+        "loadErrorBody": "Tente novamente em instantes.",
+        "refreshErrorTitle": "Não foi possível atualizar o plano",
+        "refreshErrorBody": "Mostramos o que já estava na tela. Tente novamente em instantes.",
+        "notice": {
+          "trial": {
+            "title": "Confirme seu plano para gerarmos a primeira cobrança",
+            "body": "Durante o teste todos os recursos estão liberados. A primeira cobrança só é gerada depois que você confirmar o plano, e usa a seleção abaixo.",
+            "fallback": "Se você não confirmar até {date}, confirmamos automaticamente com todos os recursos, geramos a primeira cobrança e avisamos você por e-mail."
+          },
+          "paymentSuspended": {
+            "title": "Escolha o plano antes de pagar",
+            "body": "O plano que você salvar aqui é o que será reativado, e a cobrança de reativação passa a ser de um mês dele. Nada é cobrado pelo período em que a conta ficou suspensa."
+          },
+          "paymentPending": {
+            "title": "Plano bloqueado por enquanto",
+            "body": "Estamos confirmando o seu pagamento. Quando terminar, você poderá alterar o plano normalmente (a mudança vale a partir do próximo período pago).",
+            "bodySuspended": "Estamos confirmando o seu pagamento para reativar a conta. Quando terminar, você poderá alterar o plano normalmente (a mudança vale a partir do próximo período pago)."
+          },
+          "scheduled": {
+            "title": "Alterações agendadas para o próximo período",
+            "body": "A seleção salva passa a valer em {date}; até lá, você pode substituí-la."
+          },
+          "readOnly": {
+            "PAST_DUE": {
+              "title": "Pagamento em atraso — plano em modo leitura",
+              "body": "Pague a cobrança em aberto para voltar a alterar o plano."
+            },
+            "OPERATOR_SUSPENDED": {
+              "title": "Plano em modo leitura",
+              "body": "A suspensão foi feita pela Ikaro: o plano só pode ser alterado depois que ela for retirada."
+            },
+            "CANCEL_SCHEDULED": {
+              "title": "Plano em modo leitura",
+              "body": "Cancelamento agendado: reative a assinatura para alterar o plano."
+            },
+            "EXEMPT": {
+              "title": "Plano em modo leitura"
+            }
+          }
+        },
+        "descriptions": {
+          "HOTSITE": "Página pública do seu negócio",
+          "BOOKING": "Reservas online, agenda, reservas recorrentes e alertas de disponibilidade",
+          "LOYALTY": "Pontos e resgates",
+          "CHATBOT": "Atendimento automático no hotsite",
+          "LEAD_FORM": "Captação de leads"
+        },
+        "price": {
+          "perMonth": "{amount} por mês",
+          "startingAt": "A partir de {amount} por mês",
+          "unavailable": "Indisponível no seu país",
+          "upcoming": "Novo valor a partir de {date}: {amount} por mês"
+        },
+        "tier": {
+          "groupLabel": "Nível do chatbot",
+          "BASIC": "{amount} por mês",
+          "PLUS": "{amount} por mês — mais conversas por dia"
+        },
+        "requires": "Precisa de {features}",
+        "inUse": {
+          "title": "Este recurso não pode ser removido",
+          "blockers": {
+            "BOOKING": "Agendamento até {date}",
+            "RECURRING_SCHEDULE": "Recorrência até {date}"
+          }
+        },
+        "changes": {
+          "title": "Alterações",
+          "total": "Novo total mensal",
+          "previous": "antes {amount}",
+          "none": "Nenhuma alteração. O plano atual segue como está.",
+          "loading": "Calculando o novo total…",
+          "empty": "O plano precisa manter pelo menos um recurso.",
+          "unmet": "{feature} precisa de {requires}. Adicione {requires} ou remova {feature}.",
+          "deferred": "A próxima fatura já foi paga: as alterações valem a partir do período seguinte.",
+          "errorTitle": "Não foi possível calcular o novo total",
+          "errorBody": "Sua seleção foi mantida. Tente novamente em instantes.",
+          "deltaUp": "+ {amount}",
+          "deltaDown": "− {amount}",
+          "line": {
+            "add": {
+              "dated": "Entra no próximo período pago — {date}",
+              "atPayment": "Entra com o pagamento da reativação",
+              "trial": "Incluído na primeira cobrança de {date}"
+            },
+            "remove": {
+              "dated": "Sai em {date}",
+              "atPayment": "Fica fora do plano reativado",
+              "trial": "Não incluir na primeira cobrança"
+            },
+            "tierChange": {
+              "dated": "Muda de {from} para {to} em {date}",
+              "atPayment": "Muda de {from} para {to} com o pagamento",
+              "trial": "{to} na primeira cobrança de {date}"
+            }
+          }
+        },
+        "pane": {
+          "save": "Salvar plano",
+          "confirm": "Confirmar plano",
+          "saving": "Salvando…",
+          "revert": "Descartar alterações",
+          "openIdentity": "Ir para Dados de cobrança",
+          "savedTitle": "Plano atualizado",
+          "savedTotal": "Novo total: {amount} por mês.",
+          "confirmedTitle": "Plano confirmado",
+          "confirmedBody": "A primeira cobrança será gerada com esta seleção. Novo total: {amount} por mês.",
+          "deferred": "A próxima fatura já foi paga: a mudança vale a partir do período seguinte.",
+          "openChargeHint": "A cobrança em aberto foi emitida de novo com o novo valor. Pague na aba Resumo.",
+          "failedTitle": "Não foi possível salvar o plano",
+          "failedBody": "Algo deu errado do nosso lado e nada foi alterado. Sua seleção foi mantida; tente novamente em instantes.",
+          "failedBodyUnknown": "Não conseguimos confirmar se o plano foi salvo. Sua seleção foi mantida: confira o plano em instantes ou salve de novo."
+        },
+        "scheduledNote": {
+          "START": "Começa em {date}",
+          "TIER": "Hoje: {from}. Passa para {tier} em {date}",
+          "END": "Sai em {date}"
         }
       },
       "exempt": {
@@ -3373,7 +3496,6 @@
         },
         "loadErrorTitle": "Não foi possível carregar as cobranças",
         "loadErrorBody": "Tente novamente em instantes.",
-        "readOnlyHint": "Esta aba é só leitura.",
         "refreshErrorTitle": "Não foi possível atualizar as cobranças",
         "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. Tente novamente em instantes."
       },
