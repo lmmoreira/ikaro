@@ -71,10 +71,11 @@ graph TD
 **New migration / i18n keys / env vars / feature flags:** none
 
 **Files to create/modify:**
-- `td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` (modify: the findings section, the revised stories and graph)
+- `td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` (modify: the `## Audit findings (Story 0)` section, the corrected `## Problem` confirmation-page row, the revised stories and graph)
+- verify-only (read, never edited): the 33 `apps/web/app/dashboard/**/page.tsx` and the 14 `apps/web/app/[slug]/my-account/**/page.tsx` routes with the components they render; `apps/web/shared/components/ui/action-pane.tsx`, `form-action-pane.tsx`; `apps/web/features/billing/components/BillingActionPane.tsx`, `features/billing/model/billing-tab-action.ts`; `features/customer/components/my-account/ConfirmPage.tsx` and its callers `CancelConfirmPage.tsx`, `RecurringScheduleEndConfirm.tsx`, `AvailabilityAlertCancelConfirm.tsx`; `features/staff/components/team/InviteForm.tsx`; `features/booking/components/dashboard/services/useServiceEditLeaveGuard.ts`; `docs/TESTING_STRATEGY.md` § Running Playwright locally
 
 **Acceptance criteria — product:**
-- [ ] Every dashboard route under `apps/web/app/dashboard/**` appears in the findings table, or is listed as "no form, not in scope" with the reason.
+- [ ] Every dashboard route under `apps/web/app/dashboard/**` and every customer-account route under `apps/web/app/[slug]/my-account/**` appears in the findings table, or is listed as "no form, not in scope" with the reason.
 - [ ] Each row names its verdict against the pattern and whether it was checked in the code only or in the browser.
 - [ ] The later stories name the screens the audit assigned to them.
 
@@ -82,8 +83,24 @@ graph TD
 - Unit:
   - [ ] none — documentation only, no code changes
 - E2E:
-  - [ ] none — read-only audit
+  - [ ] none — read-only audit; the browser pass below is a manual check, not a spec
+- Audit checks (the evidence lives in the TD's findings section; `/mark-done` re-runs 1):
+  - [ ] 1. Route completeness: the findings record the sorted, deduplicated route paths of both trees (`find apps/web/app/dashboard -name page.tsx` and the same for `app/[slug]/my-account`); a `diff` of that list against the table's normalized route column is empty, or each absent route is listed "no form, not in scope" with a reason. A route with tabs or conditional states has one row per screen or state.
+  - [ ] 2. Mandatory components: one row per `ActionPane` / `FormActionPane` caller (36 files under `features` and `shells` at discovery, specs excluded), customer ones included. `InviteForm.tsx` (passes `hint` to `FormActionPane`) and `ConfirmPage.tsx` with its three callers (a caption inside the pane) are named rows.
+  - [ ] 3. Row fields: screen and route; kind (create or edit from a list, top-level, confirmation, detail); secondary label and what it does; guard status per exit (Cancelar, topbar back, `beforeunload`, Sidebar, BottomNav); pane checks (caption line, can render empty, column reserved); verdict (matches, wrong label, missing guard, missing revert); `Checked in` (`code` or `browser`).
+  - [ ] 4. A separate label-only table for sheets and dialogs (`BookingActionSheetShell` and its sheets, `ReassignSheet`, `CancelSheet`, `RecurringDecisionSheet`, the schedule opening and closure sheets, `ScheduleRemovalDialog`), no guard analysis.
+  - [ ] 5. Browser pass, in a story worktree, on every row code cannot settle (conditional or empty pane, mobile bar, the 22rem column) plus one screen per pane type: Billing (the reference), Settings, `InviteForm`, a customer `ConfirmPage` screen, Resources create (does Cancelar lose edits silently), Service edit (the guarded exits). Rows are marked `browser`; a closing list names what was not seen in a browser. Setup and teardown per `docs/TESTING_STRATEGY.md` § Running Playwright locally: `pnpm infra:e2e`, then `pnpm dev` from the worktree root and `pnpm exec wait-on tcp:localhost:3001 tcp:localhost:3002 tcp:localhost:3000`; afterwards stop the apps by PID (never `pkill -f`), delete the `apps/web/AGENTS.md` and `apps/web/CLAUDE.md` that `next dev` generated, then `pnpm infra:e2e:down`. The user authorised the stack for this story on 2026-12-05; no further ask.
+  - [ ] 6. Rework: the `## Problem` confirmation-page row is corrected from the code (staff, resource and service deactivate confirmations already say "Cancelar"; their "Voltar para…" links are on the error or not-found screen); every gap found has an owning story (existing 2 to 5 or a new one); a story left without screens is marked dropped with the reason; the dependency graph is updated; Story 2 records that `useServiceEditLeaveGuard` imports `topbar-status-context` from a `components/` directory, with the fix left to Story 2's own discovery.
 - [ ] `pnpm architecture-check` clean (doc pointers), `/docs-audit td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` clean
+
+**Resolved during story-discovery (2026-12-05):**
+- **Pattern:** none: plain composition. Force: none, a read-only audit and a doc revision.
+- **Decisions:** 1. Customer scope → all 14 `my-account` pages for labels and guards, on top of the mandatory `ActionPane` / `FormActionPane` screens and the three `ConfirmPage` confirmations (decided by: user); 2. sheets and dialogs → a separate label-only block (decided by: user); 3. verification → code plus a browser pass (decided by: user); 4. the E2E stack may be started and stopped as needed, in a worktree (decided by: user); 5. the route set is the file-system listing, not this story's route list, which omits the dashboard home, `login` and the `bookings/*` sub-routes (evidence: `find`); 6. the TD's confirmation-page claim is corrected from the code (evidence: `DeactivateConfirmPage.tsx:45`, `ResourceDeactivateConfirm.tsx:53`, `ServiceDeactivatePage.tsx:51`); 7. completeness is a path-set diff, not a count (reviewer-accepted).
+- **Design review:** n/a: no new component.
+- **In scope, named so it is not read as out:** the hotsite editor, visual and detailed (`app/dashboard/hotsite`: `ModuleConfigShell`, `ApplyTemplateDialog`, `HotsiteTemplateGallery`), which already carries "Cancelar" and `DiscardChangesDialog`.
+- **Out of scope / Non-goals:** the public and branded routes (`app/[slug]/booking`, `lead-form`, `login`, `servicos`, `bookings/[id]/submit-info`), which use the branded feedback pattern and have no `ActionPane`; `app/select-staff-tenant` and `app/switch-tenant`, which are pick-a-tenant pages with no edits to lose (listed "no form, not in scope" in the findings); any `.ts`, `.tsx` or locale change; editing `docs/ENGINEERING_RULES_FRONTEND.md` (Story 1 owns it); stale labels in `journeys/**`; guard analysis of sheets; a lint rule or detector.
+- **Independent review:** Codex, 2 rounds, final VERDICT: CHANGES_REQUESTED, all 5 Important findings accepted and reworked, none rejected, no open disagreement. Round 1 found the `InviteForm` hint caller, the unchecked customer confirmation labels and count-based completeness; round 2 found the browser-pass setup and teardown steps and the stale scratch draft.
+- **Not verified:** the exact pt-BR wording of the customer confirmation labels; pane geometry and the guarded exits in a browser (the audit does this).
 
 ---
 
