@@ -28,7 +28,7 @@ flowchart TD
     Failed -->|"Tentar pagar novamente"| Hosted
     Billing -->|"price change scheduled"| PriceNotice["Resumo/Plano — aviso de mudança de preço (01k)"]
     PriceNotice --> Billing
-    Billing -->|"exempt tenant"| Exempt["Resumo — conta isenta, sem cobranças nem cancelamento (01l)"]
+    Billing -->|"exempt tenant"| Exempt["toda aba — só o aviso de conta isenta, sem painel de ações (01l)"]
     Billing -->|"link expired"| Expired["Resumo — link expirado, gerar novo (01j)"]
     Expired --> Hosted
 
