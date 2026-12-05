@@ -3365,7 +3365,7 @@
         },
         "scheduledNote": {
           "START": "Começa em {date}",
-          "TIER": "Passa para {tier} em {date}",
+          "TIER": "Hoje: {from}. Passa para {tier} em {date}",
           "END": "Sai em {date}"
         }
       },

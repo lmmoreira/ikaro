@@ -30,6 +30,7 @@ describe('scheduledChangeOf', () => {
 
     expect(scheduledChangeOf(plan, 'CHATBOT')).toEqual({
       kind: 'TIER',
+      from: 'BASIC',
       tier: 'PLUS',
       date: '2026-11-10',
     });

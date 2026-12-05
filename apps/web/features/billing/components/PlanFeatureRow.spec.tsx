@@ -184,8 +184,13 @@ describe('PlanFeatureRow', () => {
     ['END', { kind: 'END' as const, date: '2026-11-10' }, 'Sai em 10/11/2026'],
     [
       'TIER',
-      { kind: 'TIER' as const, tier: 'PLUS' as const, date: '2026-11-10' },
-      'Passa para Plus em 10/11/2026',
+      {
+        kind: 'TIER' as const,
+        from: 'BASIC' as const,
+        tier: 'PLUS' as const,
+        date: '2026-11-10',
+      },
+      'Hoje: Básico. Passa para Plus em 10/11/2026',
     ],
   ])('says what is already scheduled for the feature (%s)', (_name, scheduled, text) => {
     renderRow({ scheduled });

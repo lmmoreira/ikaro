@@ -126,6 +126,7 @@ export function PlanFeatureRow({
             {t(`plan.scheduledNote.${scheduled.kind}`, {
               date: f.day(scheduled.date),
               tier: scheduled.kind === 'END' ? '' : t(`tiers.${scheduled.tier}`),
+              from: scheduled.kind === 'TIER' ? t(`tiers.${scheduled.from}`) : '',
             })}
           </p>
         )}

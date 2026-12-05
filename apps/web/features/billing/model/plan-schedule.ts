@@ -6,7 +6,13 @@ import type { PlanTier } from './plan-selection';
 // the scheduled one can still be replaced. A feature that is not scheduled has no note.
 export type ScheduledChange =
   | { readonly kind: 'START'; readonly tier: PlanTier; readonly date: string }
-  | { readonly kind: 'TIER'; readonly tier: PlanTier; readonly date: string }
+  | {
+      readonly kind: 'TIER';
+      // The level in force today, so the row names both: the current one and the one that takes over.
+      readonly from: PlanTier;
+      readonly tier: PlanTier;
+      readonly date: string;
+    }
   | { readonly kind: 'END'; readonly date: string };
 
 export function scheduledChangeOf(
@@ -16,6 +22,7 @@ export function scheduledChangeOf(
   const item = plan.scheduled?.find((entry) => entry.featureKey === featureKey);
   if (item === undefined) return null;
   if (item.tier === null) return { kind: 'END', date: item.startsAt };
-  const held = plan.current.some((entry) => entry.featureKey === featureKey);
-  return { kind: held ? 'TIER' : 'START', tier: item.tier, date: item.startsAt };
+  const held = plan.current.find((entry) => entry.featureKey === featureKey);
+  if (held === undefined) return { kind: 'START', tier: item.tier, date: item.startsAt };
+  return { kind: 'TIER', from: held.tier, tier: item.tier, date: item.startsAt };
 }

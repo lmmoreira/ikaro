@@ -440,7 +440,8 @@ describe('BillingPlanTab — saving', () => {
     expect(pane()?.buttons.map((candidate) => candidate.key)).toEqual(['save']);
   });
 
-  it('says the changes move to the following period when the next invoice was already paid (A7, A12)', async () => {
+  it('says the changes moved to the following period when a payment won the race at the save (A12)', async () => {
+    // The quote said 10/11/2026; the committed save moved every date to the following period.
     saveBillingPlan.mockResolvedValue(
       makePlanSave({
         effectiveFrom: '2026-12-10',
@@ -448,12 +449,6 @@ describe('BillingPlanTab — saving', () => {
         newTotalMinor: 22600,
       }),
     );
-    previewBillingPlan.mockResolvedValue({
-      ...REMOVE_FORM,
-      deferredBecauseNextInvoicePaid: true,
-      effectiveFrom: '2026-12-10',
-      changes: REMOVE_FORM.changes.map((change) => ({ ...change, effectiveFrom: '2026-12-10' })),
-    });
     renderTab();
     await ready();
     await removeFormAndQuote();
@@ -461,11 +456,12 @@ describe('BillingPlanTab — saving', () => {
     await save();
 
     await waitFor(() => expect(pane()?.feedback?.body).toContain('Sai em 10/12/2026'));
+    expect(pane()?.feedback?.body).not.toContain('10/11/2026');
     expect(pane()?.feedback?.body).toContain('A próxima fatura já foi paga');
   });
 
-  it('keeps the selection and says it could not save when no problem body came back', async () => {
-    saveBillingPlan.mockRejectedValue(new ApiError(500, 'boom'));
+  it('keeps the selection and says nothing changed when a refusal came back with no reason', async () => {
+    saveBillingPlan.mockRejectedValue(new ApiError(400, 'bad'));
     renderTab();
     await ready();
     await removeFormAndQuote();
@@ -484,6 +480,7 @@ describe('BillingPlanTab — saving', () => {
   it.each([
     ['a lost response', new TypeError('network')],
     ['a gateway timeout', new ApiError(504, 'timeout')],
+    ['a server error after the commit (the response reads run after it)', new ApiError(500, 'x')],
   ])('does not claim nothing changed when the outcome is unknown (%s)', async (_name, failure) => {
     saveBillingPlan.mockRejectedValue(failure);
     renderTab();
@@ -688,6 +685,21 @@ describe('BillingPlanTab — states', () => {
       expect(pane()?.feedback?.hint).toBeUndefined();
     },
   );
+
+  it('names the chatbot level in force beside the one scheduled to take over (08g)', async () => {
+    getBillingPlan.mockResolvedValue(
+      makeBillingPlan({
+        scheduled: [{ featureKey: 'CHATBOT', tier: 'PLUS', startsAt: '2026-11-10' }],
+      }),
+    );
+    renderTab();
+    await ready();
+
+    expect(within(row('CHATBOT')).getByTestId('billing-plan-scheduled-note')).toHaveTextContent(
+      'Hoje: Básico. Passa para Plus em 10/11/2026',
+    );
+    expect(within(row('CHATBOT')).getByRole('radio', { name: /Plus/ })).toBeChecked();
+  });
 
   it('shows what is already scheduled, beside the rows, and lets it be replaced (08g)', async () => {
     const base = makeBillingPlan();

@@ -29,10 +29,16 @@ function savedFeedback(
   quote: BillingPlanPreviewResponse | null,
 ): FeedbackModel {
   const amount = f.money(result.newTotalMinor);
-  const lines = (quote?.changes ?? []).map(
-    (change) =>
-      `${billingT(`features.${change.featureKey}`)}: ${changeLineText(billingT, change, confirmed, f)}.`,
-  );
+  // The dates are the committed ones: a payment that landed while the invoice was being cancelled moves
+  // the save to the following period (UC-136 A12), so a date from the earlier quote may be out of date.
+  const lines = (quote?.changes ?? []).map((quoted) => {
+    const change =
+      quoted.effectiveFrom !== null && result.effectiveFrom !== null
+        ? { ...quoted, effectiveFrom: result.effectiveFrom }
+        : quoted;
+    const feature = billingT(`features.${change.featureKey}`);
+    return `${feature}: ${changeLineText(billingT, change, confirmed, f)}.`;
+  });
   const total = confirmed ? t('confirmedBody', { amount }) : t('savedTotal', { amount });
   let body = [...lines, total].join(' ');
   if (result.deferredBecauseNextInvoicePaid) body = `${body} ${t('deferred')}`;
