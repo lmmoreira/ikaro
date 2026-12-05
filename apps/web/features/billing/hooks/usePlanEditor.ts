@@ -8,6 +8,7 @@ import type {
 import type { BillingFormatters } from '../model/billing-format';
 import {
   baselineSelection,
+  planFingerprint,
   selectionIssues,
   setChatbotTier,
   toggleFeature,
@@ -69,7 +70,7 @@ function useSaveAction(
     clear();
     try {
       const result = await mutateAsync(toRequestBody(selection, plan.features));
-      markSaved();
+      markSaved(result.newTotalMinor);
       showSaved(result, needsConfirm && result.planConfirmedAt !== null, quote);
     } catch (error) {
       showFailed(error);
@@ -92,7 +93,7 @@ export function usePlanEditor({ plan, readOnly, f }: PlanEditorParams) {
     () => (dirty && !issues.any ? toRequestBody(selection, plan.features) : null),
     [dirty, issues, plan, selection],
   );
-  const preview = usePlanPreview(body);
+  const preview = usePlanPreview(body, planFingerprint(plan));
   const outcome = usePlanOutcome(f);
   const edits = useRowEdits(plan, draft, outcome);
   const { save, isPending, needsConfirm } = useSaveAction(plan, draft, outcome, preview.quote);
@@ -102,6 +103,9 @@ export function usePlanEditor({ plan, readOnly, f }: PlanEditorParams) {
   return {
     selection,
     dirty,
+    // The monthly total of the plan on screen: what the last save committed while its rows are held
+    // waiting for the plan to be read again, else the plan's own.
+    savedTotalMinor: draft.heldTotalMinor ?? plan.totalMinor,
     issues,
     preview,
     outcome,

@@ -27,6 +27,19 @@ export function baselineSelection(plan: BillingPlanReadyResponse): PlanSelection
   return selection;
 }
 
+// What a quote depends on besides the items: the server prices a selection against the plan as it is
+// now (what is active, what is scheduled, the total, the trial, whether it can be edited), so the same
+// items over another plan are another question and are quoted again. Equal plans give equal strings.
+export function planFingerprint(plan: BillingPlanReadyResponse): string {
+  return JSON.stringify([
+    plan.current,
+    plan.scheduled ?? null,
+    plan.totalMinor,
+    plan.trial,
+    plan.readOnly,
+  ]);
+}
+
 export function isSelected(selection: PlanSelection, featureKey: FeatureKey): boolean {
   return selection[featureKey] !== undefined;
 }

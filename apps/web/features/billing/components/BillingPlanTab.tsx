@@ -230,7 +230,7 @@ function PlanEditor({
         isLoading={preview.isLoading}
         error={preview.error}
         onRetry={() => void preview.refetch()}
-        savedTotalMinor={plan.totalMinor}
+        savedTotalMinor={editor.savedTotalMinor}
         trial={needsConfirm}
         f={f}
       />

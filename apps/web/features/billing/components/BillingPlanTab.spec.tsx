@@ -382,6 +382,22 @@ describe('BillingPlanTab — saving', () => {
     });
   });
 
+  it('keeps the submitted rows and the committed total when the plan cannot be read again after a save', async () => {
+    renderTab();
+    await ready();
+    const oldTotal = screen.getByTestId('billing-plan-total').textContent;
+    await removeFormAndQuote();
+    getBillingPlan.mockRejectedValue(new ApiError(503, 'unavailable'));
+
+    await save();
+
+    await waitFor(() => expect(pane()?.feedback?.variant).toBe('success'));
+    // Neither the old rows nor the old plan total come back: the save committed R$ 226,00.
+    expect(within(row('LEAD_FORM')).getByRole('switch')).not.toBeChecked();
+    expect(screen.getByTestId('billing-plan-total')).toHaveTextContent('R$ 226,00');
+    expect(oldTotal).not.toContain('226,00');
+  });
+
   it('lists every saved change with its date, then the new total, in the pane message', async () => {
     previewBillingPlan.mockResolvedValue(
       makePlanPreview({

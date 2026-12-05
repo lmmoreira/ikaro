@@ -3,6 +3,7 @@ import { makeBillingPlan } from '../test/billing-test-data';
 import {
   baselineSelection,
   canSwitchOn,
+  planFingerprint,
   selectionIssues,
   selectionsEqual,
   setChatbotTier,
@@ -183,5 +184,21 @@ describe('startingPriceMinor', () => {
         tiers: [{ tier: 'STANDARD', unitPriceMinor: null, available: false }],
       }),
     ).toBeNull();
+  });
+});
+
+describe('planFingerprint', () => {
+  it('is equal for equal plans and differs when what a quote depends on changes', () => {
+    expect(planFingerprint(makeBillingPlan())).toBe(planFingerprint(makeBillingPlan()));
+    expect(
+      planFingerprint(
+        makeBillingPlan({
+          scheduled: [{ featureKey: 'LEAD_FORM', tier: null, startsAt: '2026-11-10' }],
+        }),
+      ),
+    ).not.toBe(planFingerprint(makeBillingPlan()));
+    expect(planFingerprint(makeBillingPlan({ totalMinor: 1 }))).not.toBe(
+      planFingerprint(makeBillingPlan()),
+    );
   });
 });

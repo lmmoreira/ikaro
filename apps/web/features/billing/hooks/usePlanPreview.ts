@@ -12,17 +12,20 @@ export const PLAN_PREVIEW_DEBOUNCE_MS = 300;
 // (empty, an unmet dependency). The body is debounced, so a run of toggles asks once, and the request
 // carries the query's abort signal, so a quote for a selection that has since changed never lands.
 //
+// `planKey` identifies the plan the quote was asked over: the server prices a selection against the
+// current subscription, so the same items over another plan are another question.
+//
 // There is no placeholder: the previous selection's total or date is never shown for the current one.
 // `quote` is the answer for exactly `body`, and `null` while it is being fetched, was refused, or
 // there is nothing to quote; the debounce lags the edit, so while the body and its debounced copy
 // differ the answer still belongs to an older selection and `quote` stays `null`. A failed fetch never
 // leaves an answer behind either: only a successful, settled fetch of this selection is a quote.
-export function usePlanPreview(body: BillingPlanSelectionRequest | null) {
+export function usePlanPreview(body: BillingPlanSelectionRequest | null, planKey: string) {
   const { tenantId } = useTenant();
   const debounced = useDebouncedValue(body, PLAN_PREVIEW_DEBOUNCE_MS);
   const key = debounced === null ? null : JSON.stringify(debounced.items);
   const query = useQuery({
-    queryKey: ['billing', 'plan', tenantId, 'preview', key],
+    queryKey: ['billing', 'plan', tenantId, 'preview', planKey, key],
     queryFn: ({ signal }) => previewBillingPlan(debounced as BillingPlanSelectionRequest, signal),
     enabled: debounced !== null,
     staleTime: 0,

@@ -65,7 +65,7 @@ describe('usePlanDraft', () => {
     const { result, rerender } = render();
     act(() => result.current.edit(() => WITHOUT_FORM));
 
-    act(() => result.current.markSaved());
+    act(() => result.current.markSaved(22600));
 
     // Saved but not re-read yet: the rows must not flash back to the old plan.
     expect(result.current.selection).toEqual(WITHOUT_FORM);
@@ -76,10 +76,31 @@ describe('usePlanDraft', () => {
     expect(result.current.dirty).toBe(false);
   });
 
+  it('keeps the submitted selection and its total when a sent edit survived a moved read and the re-read fails', () => {
+    const { result, rerender } = render();
+    act(() => result.current.edit(() => WITHOUT_FORM));
+    // Another manager changed the plan: the explicit edit is kept over the new baseline.
+    const moved: PlanSelection = { ...BASE, BOOKING: 'STANDARD' };
+    rerender({ baseline: moved });
+    expect(result.current.selection).toEqual(WITHOUT_FORM);
+
+    act(() => result.current.markSaved(22600));
+
+    // The save went through but the plan has not been read again: the rows and the total are the
+    // submitted ones, never the plan from before the save.
+    expect(result.current.selection).toEqual(WITHOUT_FORM);
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.heldTotalMinor).toBe(22600);
+
+    rerender({ baseline: WITHOUT_FORM });
+    expect(result.current.selection).toBe(WITHOUT_FORM);
+    expect(result.current.heldTotalMinor).toBeNull();
+  });
+
   it('a further edit after a save starts a new draft', () => {
     const { result } = render();
     act(() => result.current.edit(() => WITHOUT_FORM));
-    act(() => result.current.markSaved());
+    act(() => result.current.markSaved(22600));
 
     act(() => result.current.edit((current) => ({ ...current, BOOKING: 'STANDARD' })));
 
@@ -89,7 +110,7 @@ describe('usePlanDraft', () => {
   it('markSaved with no draft is a no-op', () => {
     const { result } = render();
 
-    act(() => result.current.markSaved());
+    act(() => result.current.markSaved(22600));
 
     expect(result.current.dirty).toBe(false);
     expect(result.current.selection).toBe(BASE);
