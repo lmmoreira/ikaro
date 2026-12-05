@@ -30,12 +30,12 @@ function savedFeedback(
 ): FeedbackModel {
   const amount = f.money(result.newTotalMinor);
   // The dates are the committed ones: a payment that landed while the invoice was being cancelled moves
-  // the save to the following period (UC-136 A12), so a date from the earlier quote may be out of date.
+  // the save to the following period (UC-136 A12), and a recovery charge paid during the save of a
+  // payment suspension does the same (A14), so a date from the earlier quote, or its absence ("with
+  // the payment"), may be out of date. With no committed date the quote's wording stands.
   const lines = (quote?.changes ?? []).map((quoted) => {
     const change =
-      quoted.effectiveFrom !== null && result.effectiveFrom !== null
-        ? { ...quoted, effectiveFrom: result.effectiveFrom }
-        : quoted;
+      result.effectiveFrom === null ? quoted : { ...quoted, effectiveFrom: result.effectiveFrom };
     const feature = billingT(`features.${change.featureKey}`);
     return `${feature}: ${changeLineText(billingT, change, confirmed, f)}.`;
   });

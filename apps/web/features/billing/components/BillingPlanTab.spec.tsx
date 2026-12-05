@@ -686,6 +686,45 @@ describe('BillingPlanTab — states', () => {
     },
   );
 
+  it('says when the changes start when the recovery charge was paid during the save of a suspension (A14)', async () => {
+    // The quote had no date ("with the payment"); the committed save reactivated the paid plan and
+    // moved the edited selection to the following period.
+    getBillingPlan.mockResolvedValue(makeBillingPlan());
+    previewBillingPlan.mockResolvedValue(
+      makePlanPreview({
+        newTotalMinor: 22600,
+        effectiveFrom: null,
+        changes: [
+          {
+            featureKey: 'LEAD_FORM',
+            kind: 'REMOVE',
+            fromTier: 'STANDARD',
+            toTier: null,
+            effectiveFrom: null,
+          },
+        ],
+      }),
+    );
+    saveBillingPlan.mockResolvedValue(
+      makePlanSave({
+        effectiveFrom: '2026-12-10',
+        deferredBecauseNextInvoicePaid: true,
+        newTotalMinor: 22600,
+        openCharge: null,
+      }),
+    );
+    renderTab(makeBillingSummary({ status: 'SUSPENDED', suspensionReason: 'NON_PAYMENT' }));
+    await ready();
+    await removeFormAndQuote();
+
+    await save();
+
+    await waitFor(() => expect(pane()?.feedback?.variant).toBe('success'));
+    expect(pane()?.feedback?.body).toContain('Sai em 10/12/2026');
+    expect(pane()?.feedback?.body).not.toContain('Fica fora do plano reativado');
+    expect(pane()?.feedback?.body).toContain('A próxima fatura já foi paga');
+  });
+
   it('names the chatbot level in force beside the one scheduled to take over (08g)', async () => {
     getBillingPlan.mockResolvedValue(
       makeBillingPlan({
