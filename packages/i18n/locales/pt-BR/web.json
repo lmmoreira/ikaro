@@ -3265,7 +3265,8 @@
           },
           "paymentPending": {
             "title": "Plano bloqueado por enquanto",
-            "body": "Estamos confirmando o seu pagamento para reativar a conta. Quando terminar, você poderá alterar o plano normalmente (a mudança vale a partir do próximo período pago)."
+            "body": "Estamos confirmando o seu pagamento. Quando terminar, você poderá alterar o plano normalmente (a mudança vale a partir do próximo período pago).",
+            "bodySuspended": "Estamos confirmando o seu pagamento para reativar a conta. Quando terminar, você poderá alterar o plano normalmente (a mudança vale a partir do próximo período pago)."
           },
           "scheduled": {
             "title": "Alterações agendadas para o próximo período",

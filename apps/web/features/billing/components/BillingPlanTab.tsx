@@ -83,7 +83,14 @@ function PlanNotices({
           title={t('paymentPending.title')}
           testId="billing-plan-payment-pending"
         >
-          <p>{t('paymentPending.body')}</p>
+          {/* "Reactivate the account" is only true while it is suspended (UC-117 A3). */}
+          <p>
+            {t(
+              summary.status === 'SUSPENDED'
+                ? 'paymentPending.bodySuspended'
+                : 'paymentPending.body',
+            )}
+          </p>
         </Notice>
       )}
       {!readOnly && paymentSuspended && (

@@ -3265,7 +3265,8 @@
           },
           "paymentPending": {
             "title": "Plan locked for now",
-            "body": "We are confirming your payment to reactivate the account. Once that is done you can change the plan as usual (the change applies from the next paid period)."
+            "body": "We are confirming your payment. Once that is done you can change the plan as usual (the change applies from the next paid period).",
+            "bodySuspended": "We are confirming your payment to reactivate the account. Once that is done you can change the plan as usual (the change applies from the next paid period)."
           },
           "scheduled": {
             "title": "Changes scheduled for the next period",

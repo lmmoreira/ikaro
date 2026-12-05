@@ -641,6 +641,27 @@ describe('BillingPlanTab — states', () => {
     expect(pane()).toBeNull();
   });
 
+  it.each(['TRIALING', 'ACTIVE', 'PAST_DUE'] as const)(
+    'does not talk about reactivating the account while the payment is confirmed for a %s tenant',
+    async (status) => {
+      renderTab(makeBillingSummary({ status, paymentConfirmationPending: true }));
+      await ready();
+
+      const notice = screen.getByTestId('billing-plan-payment-pending');
+      expect(notice).toHaveTextContent('Estamos confirmando o seu pagamento. Quando terminar');
+      expect(notice).not.toHaveTextContent('reativar');
+    },
+  );
+
+  it('says the payment reactivates the account only while it is suspended (01i)', async () => {
+    renderTab(makeBillingSummary({ status: 'SUSPENDED', paymentConfirmationPending: true }));
+    await ready();
+
+    expect(screen.getByTestId('billing-plan-payment-pending')).toHaveTextContent(
+      'Estamos confirmando o seu pagamento para reativar a conta.',
+    );
+  });
+
   it.each(['NON_PAYMENT', 'PAYMENT_REVERSED', 'CANCELED'] as const)(
     'is editable for a suspension by %s: the plan applies from the payment and the quote is the recovery total',
     async (suspensionReason) => {
