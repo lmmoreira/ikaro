@@ -61,12 +61,16 @@ function failedOutcome(
   error: unknown,
 ): Outcome {
   const failure = describePlanFailure(error, locale, f.day);
-  const fallback = isUnknownSaveOutcome(error) ? t('failedBodyUnknown') : t('failedBody');
+  // An unknown outcome (no answer, or any 5xx, coded or not) always says to check the plan: the code's
+  // own message ("try again") would hide that the save may have committed.
+  const body = isUnknownSaveOutcome(error)
+    ? t('failedBodyUnknown')
+    : (failure.message ?? t('failedBody'));
   return {
     feedback: {
       variant: 'error',
       title: t('failedTitle'),
-      body: failure.message ?? fallback,
+      body,
       testId: 'billing-plan-feedback',
     },
     addressRequired: failure.addressRequired,

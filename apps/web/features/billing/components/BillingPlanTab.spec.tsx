@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BillingErrorCode } from '@ikaro/types';
+import { BffErrorCode, BillingErrorCode } from '@ikaro/types';
 import { axe } from 'jest-axe';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
@@ -547,6 +547,14 @@ describe('BillingPlanTab — saving', () => {
     ['a lost response', new TypeError('network')],
     ['a gateway timeout', new ApiError(504, 'timeout')],
     ['a server error after the commit (the response reads run after it)', new ApiError(500, 'x')],
+    [
+      'a coded gateway failure (the BFF answers 503 BFF_UPSTREAM_UNAVAILABLE on a backend timeout)',
+      new ApiError(503, 'x', { code: BffErrorCode.UPSTREAM_UNAVAILABLE }),
+    ],
+    [
+      'a coded server error',
+      new ApiError(500, 'x', { code: BillingErrorCode.FEATURE_HAS_DEPENDENTS }),
+    ],
   ])('does not claim nothing changed when the outcome is unknown (%s)', async (_name, failure) => {
     saveBillingPlan.mockRejectedValue(failure);
     renderTab();
