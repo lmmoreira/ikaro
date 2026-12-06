@@ -11,7 +11,7 @@
 flowchart TD
     Open["Screen opened"] --> Kind{"What kind of screen?"}
     Kind -->|"create / edit opened from a list"| Form["Form: primary = the action's name<br/>secondary = Cancelar"]
-    Kind -->|"top-level page (Settings, Billing)"| Top["Page: primary = Salvar…<br/>Salvar and Descartar alterações always present; Descartar disabled while clean, Settings keeps Salvar enabled (only where the form is editable)"]
+    Kind -->|"top-level page (Settings, Billing)"| Top["Page: primary = Salvar…<br/>Salvar and Descartar alterações always present; both disabled while clean and while saving (only where the form is editable)"]
     Kind -->|"confirmation page"| Conf["Primary = the action<br/>secondary = Cancelar, or Voltar when the primary is a cancellation"]
     Kind -->|"sheet / dialog"| Sheet["Same rule as a confirmation<br/>never asks before closing"]
     Kind -->|"detail, result, step"| Nav["Voltar = plain navigation<br/>nothing to lose"]
@@ -31,10 +31,10 @@ Each screen below is drawn in `prototypes/form-actions/` with the rule it shows.
 | Create from a list, clean | `01-resource-create-clean.html` | `/dashboard/resources/new` (`ResourceCreateForm`) | Cancelar leaves at once when nothing was typed |
 | Create from a list, dirty | `01b-resource-create-dirty-dialog.html` | same | Cancelar asks first: `DiscardChangesDialog` |
 | Edit with tabs | `02-service-edit-guarded.html` | `/dashboard/services/[id]/edit` | Cancelar and the topbar back guarded; Sidebar not |
-| Top-level page, clean | `03-settings-clean.html` | `/dashboard/settings` | Salvar (enabled) and Descartar alterações (disabled) are on screen while nothing is edited |
+| Top-level page, clean | `03-settings-clean.html` | `/dashboard/settings` | Salvar and Descartar alterações are both on screen, both disabled, while nothing is edited |
 | Top-level page, dirty | `03b-settings-dirty.html` | same | both buttons enabled; Descartar alterações resets in place, no dialog |
 | Top-level page, Billing dirty | `03c-billing-dados-dirty.html` | `/dashboard/billing?tab=dados` | the same rule on Billing Dados (Salvar already behaves this way today) |
-| Top-level page, Billing clean | `03d-billing-dados-clean.html` | same | both disabled (Billing keeps its own Salvar disabling); today Descartar is not rendered while clean |
+| Top-level page, Billing clean | `03d-billing-dados-clean.html` | same | both disabled (Billing keeps its own Salvar disabling); Descartar is listed while clean since TD75 Story 3 |
 | Confirmation | `04-staff-deactivate-confirm.html` | `/dashboard/team/[id]/deactivate` | primary names the action, secondary Cancelar |
 | Sheet, plain primary | `05-sheet-reject.html` | `RejectBookingSheet` | Cancelar; typed text closes with no prompt |
 | Sheet, cancelling primary | `05b-sheet-cancel-reservations.html` | `CancelSheet` | primary starts with "Cancelar", so the dismiss is Voltar |

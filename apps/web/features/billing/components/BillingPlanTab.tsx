@@ -115,7 +115,7 @@ function PlanNotices({
 }
 
 // The rows, the changes card and the pane registration: Salvar plano (Confirmar plano while the
-// trial plan is unconfirmed) and Descartar alterações while there is something to discard.
+// trial plan is unconfirmed) and Descartar alterações, disabled while there is nothing to discard.
 function PlanEditor({
   plan,
   summary,
@@ -144,17 +144,13 @@ function PlanEditor({
           disabled: !canSave,
           pending: isPending,
         },
-        ...(dirty
-          ? [
-              {
-                key: 'revert',
-                label: t('pane.revert'),
-                variant: 'outline' as const,
-                onClick: revert,
-                disabled: isPending,
-              },
-            ]
-          : []),
+        {
+          key: 'revert',
+          label: t('pane.revert'),
+          variant: 'outline',
+          onClick: revert,
+          disabled: !dirty || isPending,
+        },
         ...(addressRequired
           ? [
               {

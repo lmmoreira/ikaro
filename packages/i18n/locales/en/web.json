@@ -2060,7 +2060,7 @@
       "leadFormMaxSubmissionsPerIpPerDayHint": "Between 1 and 100. Maximum submissions accepted from the same IP address per day. If legitimate visitors are being falsely blocked (common with mobile internet, where multiple phones share the same IP), raise this value.",
       "perDaySuffix": "/ day",
       "submit": "Save settings",
-      "actionHint": "Settings affect new bookings. Business hours take effect immediately.",
+      "discard": "Discard changes",
       "successTitle": "Settings saved!",
       "successBody": "Your changes have been applied. New bookings already follow the new rules.",
       "errors": {

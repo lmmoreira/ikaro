@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantSettingsResponse } from '@ikaro/types';
@@ -83,6 +83,15 @@ function buildTenant(): TenantSettingsResponse {
   };
 }
 
+// Salvar is disabled while the form equals the saved values, so a save starts with an edit. The
+// e-mail is on every page, outside the sections a plan can lock, and no test below reads it back.
+async function submitAfterEdit(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  const email = screen.getByLabelText('E-mail');
+  await user.clear(email);
+  await user.type(email, 'novo@beloauto.com.br');
+  await user.click(screen.getByTestId('settings-submit-desktop'));
+}
+
 describe('SettingsForm', () => {
   beforeEach(() => {
     mockUpdateTenantSettings.mockReset().mockResolvedValue(buildTenant());
@@ -144,7 +153,12 @@ describe('SettingsForm', () => {
 
     expect(screen.getByTestId('settings-submit-desktop')).toBeInTheDocument();
     expect(screen.getByTestId('settings-submit-mobile')).toBeInTheDocument();
-    expect(screen.getByText(/As configurações afetam novos agendamentos/)).toBeInTheDocument();
+    expect(screen.getByTestId('settings-discard-desktop')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-discard-mobile')).toBeInTheDocument();
+    // The pane holds buttons and results only: no caption line restating the page.
+    expect(
+      screen.queryByText(/As configurações afetam novos agendamentos/),
+    ).not.toBeInTheDocument();
   });
 
   it('renders the slug as a disabled, visually distinct input', () => {
@@ -235,7 +249,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     const feedback = await screen.findByTestId('form-feedback');
     expect(feedback.tagName).toBe('OUTPUT');
@@ -255,7 +269,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
     expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Buffer entre agendamentos'), '1');
@@ -305,7 +319,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     const feedback = await screen.findByTestId('form-feedback');
     expect(feedback).toHaveAttribute('role', 'alert');
@@ -338,7 +352,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     expect(await screen.findByTestId('form-feedback')).toHaveTextContent(
       'Este estabelecimento está inativo e não pode ser modificado.',
@@ -351,7 +365,7 @@ describe('SettingsForm', () => {
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
     expect(screen.queryByTestId('settings-timezone-select')).not.toBeInTheDocument();
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     expect(mockUpdateTenantSettings).toHaveBeenCalledTimes(1);
     const body = mockUpdateTenantSettings.mock.calls[0][0] as {
@@ -370,7 +384,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     expect(await screen.findByTestId('form-feedback')).toHaveTextContent(
       'O fuso horário do negócio é definido no cadastro e não pode ser alterado. Para corrigi-lo, fale com o suporte.',
@@ -385,7 +399,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     expect(await screen.findByTestId('form-feedback')).toHaveTextContent(
       'Este estabelecimento está inativo e não pode ser modificado.',
@@ -404,7 +418,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={noAddressTenant} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
     expect(mockUpdateTenantSettings).toHaveBeenCalledWith(
@@ -574,7 +588,7 @@ describe('SettingsForm', () => {
     expect(screen.queryByText('E-mail de envio das notificações')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('E-mail de envio das notificações')).not.toBeInTheDocument();
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
     expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
     expect(mockUpdateTenantSettings).toHaveBeenCalledTimes(1);
     const payload = mockUpdateTenantSettings.mock.calls[0][0] as { settings: object };
@@ -651,7 +665,7 @@ describe('SettingsForm', () => {
         <SettingsForm initial={buildTenant()} lockedSections={{ [section]: lockedCard }} />,
       );
 
-      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await submitAfterEdit(user);
 
       expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
       expect(mockUpdateTenantSettings).toHaveBeenCalledTimes(1);
@@ -680,7 +694,7 @@ describe('SettingsForm', () => {
       />,
     );
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
     const payload = mockUpdateTenantSettings.mock.calls[0][0] as { settings: object };
@@ -700,7 +714,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
 
     const message =
       'O texto de conhecimento do assistente excede o limite de caracteres permitido.';
@@ -717,7 +731,7 @@ describe('SettingsForm', () => {
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
-    await user.click(screen.getByTestId('settings-submit-desktop'));
+    await submitAfterEdit(user);
     expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
     expect(mockUpdateTenantSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -741,5 +755,251 @@ describe('SettingsForm', () => {
         }),
       }),
     );
+  });
+
+  describe('Descartar alterações and the saved baseline (TD75-S03)', () => {
+    const discard = (): HTMLElement => screen.getByTestId('settings-discard-desktop');
+
+    async function typeInto(
+      user: ReturnType<typeof userEvent.setup>,
+      label: string,
+      value: string,
+    ): Promise<void> {
+      const field = screen.getByLabelText(label);
+      await user.clear(field);
+      await user.type(field, value);
+    }
+
+    // A tenant as the server answers a save: the same settings with the street it stored.
+    function savedTenant(street: string, state = 'MG'): TenantSettingsResponse {
+      const tenant = buildTenant();
+      const { businessInfo } = tenant.settings;
+      return {
+        ...tenant,
+        settings: {
+          ...tenant.settings,
+          businessInfo: businessInfo && {
+            ...businessInfo,
+            address: businessInfo.address && { ...businessInfo.address, street, state },
+          },
+        },
+      };
+    }
+
+    it('disables Descartar and Salvar while the form equals the saved values and enables both once it differs', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+
+      expect(discard()).toBeDisabled();
+      expect(screen.getByTestId('settings-submit-desktop')).toBeDisabled();
+
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      expect(discard()).toBeEnabled();
+      expect(screen.getByTestId('settings-submit-desktop')).toBeEnabled();
+
+      await typeInto(user, 'Buffer entre agendamentos', '60');
+      expect(discard()).toBeDisabled();
+      expect(screen.getByTestId('settings-submit-desktop')).toBeDisabled();
+    });
+
+    it('puts a text field, the hours editor and a toggle back, clears the field errors and opens no dialog', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      await user.click(screen.getByLabelText('Abre — Hora — Segunda'));
+      await user.click(screen.getByRole('option', { name: '07' }));
+      await user.click(screen.getByRole('switch', { name: /Aprovação automática/ }));
+      await typeInto(user, 'Janela de cancelamento', '721');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(screen.getByLabelText('Janela de cancelamento')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(60);
+      expect(screen.getByLabelText('Janela de cancelamento')).toHaveValue(48);
+      expect(screen.getByLabelText('Janela de cancelamento')).not.toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(screen.getByLabelText('Abre — Hora — Segunda')).toHaveTextContent('08');
+      expect(screen.getByRole('switch', { name: /Aprovação automática/ })).not.toBeChecked();
+      expect(discard()).toBeDisabled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockUpdateTenantSettings).not.toHaveBeenCalled();
+    });
+
+    it('clears the message of a failed save', async () => {
+      mockUpdateTenantSettings.mockRejectedValueOnce(new Error('500'));
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
+
+      await user.click(discard());
+
+      expect(screen.queryByTestId('form-feedback')).not.toBeInTheDocument();
+    });
+
+    it('shows what the server stored after a save, not what was typed, and discards back to it', async () => {
+      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova', 'SP'));
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+
+      await typeInto(user, 'Nome do estabelecimento *', '  Shop  ');
+      await typeInto(user, 'Rua', '  Rua Nova  ');
+      await user.clear(screen.getByTestId('settings-address-state'));
+      await user.type(screen.getByTestId('settings-address-state'), 'sp');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(await screen.findByTestId('form-feedback')).toHaveTextContent('Configurações salvas!');
+
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Shop');
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(screen.getByTestId('settings-address-state')).toHaveValue('SP');
+      expect(discard()).toBeDisabled();
+
+      await typeInto(user, 'Rua', 'Outra rua');
+      await user.clear(screen.getByTestId('settings-address-state'));
+      await user.type(screen.getByTestId('settings-address-state'), 'rj');
+      await user.click(discard());
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(screen.getByTestId('settings-address-state')).toHaveValue('SP');
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Shop');
+    });
+
+    it('keeps an edit typed while the save is in flight as an edit, and moves the baseline to the saved values', async () => {
+      let answer: (value: TenantSettingsResponse) => void = () => undefined;
+      mockUpdateTenantSettings.mockReturnValueOnce(
+        new Promise<TenantSettingsResponse>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Rua', 'Rua Nova');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(discard()).toBeDisabled();
+
+      await typeInto(user, 'Cidade', 'Contagem');
+      answer(savedTenant('Rua Nova'));
+      await screen.findByTestId('form-feedback');
+
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Contagem');
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Belo Horizonte');
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+    });
+
+    it('keeps the baseline and the typed values when the save fails', async () => {
+      mockUpdateTenantSettings.mockRejectedValueOnce(new Error('500'));
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await screen.findByTestId('form-feedback');
+
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(9);
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(60);
+    });
+
+    it('leaves the name an edit when the settings saved and the rename did not, and discards back to the old name', async () => {
+      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova'));
+      mockRenameTenant.mockRejectedValueOnce(
+        new ApiError(404, 'Not found', { code: 'PLATFORM_TENANT_NOT_FOUND' }),
+      );
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Nome do estabelecimento *', 'Novo Nome');
+      await typeInto(user, 'Rua', 'Rua Nova');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await screen.findByTestId('form-feedback');
+
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Novo Nome');
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('BeloAuto Demo');
+      // The settings did save: discard goes back to them, not to the values from before.
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+    });
+
+    it('reads clean after a save from a page with a locked section, discards without touching it, and sends none of its keys', async () => {
+      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova'));
+      const user = userEvent.setup();
+      renderWithIntl(
+        <SettingsForm
+          initial={buildTenant()}
+          lockedSections={{ booking: <div data-testid="locked-section">Bloqueado</div> }}
+        />,
+      );
+      await typeInto(user, 'Rua', 'Rua Nova');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await screen.findByTestId('form-feedback');
+
+      expect(mockUpdateTenantSettings.mock.calls[0][0]).not.toHaveProperty('settings.booking');
+      expect(screen.getByTestId('locked-section')).toBeInTheDocument();
+      expect(discard()).toBeDisabled();
+
+      await typeInto(user, 'Cidade', 'Contagem');
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Belo Horizonte');
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(screen.getByTestId('locked-section')).toHaveTextContent('Bloqueado');
+      expect(discard()).toBeDisabled();
+
+      await typeInto(user, 'Cidade', 'Nova Lima');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await waitFor(() => expect(mockUpdateTenantSettings).toHaveBeenCalledTimes(2));
+      expect(mockUpdateTenantSettings.mock.calls[1][0]).not.toHaveProperty('settings.booking');
+    });
+
+    it('measures edits against the values it opened with when the settings prop is replaced', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+
+      rerender(<SettingsForm initial={{ ...buildTenant(), name: 'Outro nome' }} />);
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(60);
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('BeloAuto Demo');
+    });
+
+    it('does not let a postal-code lookup that answers after the discard fill the address again', async () => {
+      let answer: (value: {
+        street: string;
+        neighborhood: string;
+        city: string;
+        state: string;
+      }) => void = () => undefined;
+      const lookup = {
+        lookup: () =>
+          new Promise<{ street: string; neighborhood: string; city: string; state: string }>(
+            (resolve) => {
+              answer = resolve;
+            },
+          ),
+      };
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} addressLookup={lookup} />);
+      await typeInto(user, 'CEP', '30130100');
+      await user.click(discard());
+
+      answer({ street: 'Avenida Afonso Pena', neighborhood: 'Centro', city: 'Outra', state: 'SP' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua das Flores');
+      expect(screen.getByLabelText('CEP')).toHaveValue('30000-000');
+      expect(discard()).toBeDisabled();
+    });
   });
 });

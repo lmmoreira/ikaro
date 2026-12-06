@@ -86,7 +86,7 @@ function TaxIdFields({
 }
 
 // The "Dados de cobrança" form (UC-118). The state and the save are in `useBillingIdentityForm`; this
-// draws the fields and registers the pane (Salvar, Cancelar while there are unsaved changes).
+// draws the fields and registers the pane (Salvar, and Descartar alterações, disabled while clean).
 export function BillingIdentityForm({
   identity,
   countryCode,
@@ -110,17 +110,13 @@ export function BillingIdentityForm({
           disabled: !dirty || isPending,
           pending: isPending,
         },
-        ...(dirty
-          ? [
-              {
-                key: 'revert',
-                label: revertLabel,
-                variant: 'outline' as const,
-                onClick: revert,
-                disabled: isPending,
-              },
-            ]
-          : []),
+        {
+          key: 'revert',
+          label: revertLabel,
+          variant: 'outline',
+          onClick: revert,
+          disabled: !dirty || isPending,
+        },
       ],
       feedback: pane,
       dirty,

@@ -52,6 +52,26 @@ test.describe('tenant settings management (MANAGER)', () => {
   test('edits fields across sections and the new values survive a reload', async ({ page }) => {
     await goToSettings(page);
 
+    // Descartar alterações resets the form in place (TD75-S03): disabled while clean, it puts the
+    // loaded value back and disables itself again. A step of this test, not a test of its own: the
+    // route, the login and the seeded tenant are the same.
+    await test.step('Descartar alterações puts the loaded value back and is disabled again', async () => {
+      const discard = page.getByTestId('settings-discard-desktop');
+      const field = page.getByTestId('settings-cancellation-window');
+      const loaded = String(originalSettings.booking.cancellationWindowHours);
+      // Any value that differs from the stored one: 99 would read as clean on a tenant that has it.
+      const edited = loaded === '99' ? '98' : '99';
+
+      await expect(discard).toBeDisabled();
+      await field.fill(edited);
+      await expect(discard).toBeEnabled();
+
+      await discard.click();
+
+      await expect(field).toHaveValue(loaded);
+      await expect(discard).toBeDisabled();
+    });
+
     await page.getByTestId('settings-cancellation-window').fill('72');
     await page.getByTestId('settings-service-buffer').fill('45');
     await page.getByTestId('settings-loyalty-expiry').fill('200');

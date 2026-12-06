@@ -196,4 +196,68 @@ describe('useSettingsZipLookup', () => {
     expect(result.current.zipLookupFailed).toBe(false);
     expect(setValues).toHaveBeenCalledTimes(1);
   });
+
+  describe('a lookup still in flight when the postal code is no longer the one it was asked for', () => {
+    const FOUND = {
+      street: 'Rua Velha',
+      neighborhood: 'Centro',
+      city: 'Belo Horizonte',
+      state: 'MG',
+    };
+
+    function renderWithPendingLookup() {
+      let answer: (value: typeof FOUND) => void = () => {};
+      const pending = new Promise<typeof FOUND>((resolve) => {
+        answer = resolve;
+      });
+      const setValues = vi.fn();
+      const hook = renderHook(() =>
+        useSettingsZipLookup({
+          addressSpec: BR_ADDRESS_SPEC,
+          addressLookup: { lookup: () => pending },
+          setAddressField: vi.fn(),
+          setValues,
+        }),
+      );
+      return { ...hook, setValues, answer };
+    }
+
+    it('is dropped by cancelZipLookup: its late answer fills nothing and the loading flag is down', async () => {
+      const { result, setValues, answer } = renderWithPendingLookup();
+      let settled = false;
+      act(() => {
+        void result.current.handleZipCodeChange('30130100').then(() => {
+          settled = true;
+        });
+      });
+      expect(result.current.isLookingUpZip).toBe(true);
+
+      act(() => result.current.cancelZipLookup());
+      expect(result.current.isLookingUpZip).toBe(false);
+
+      answer(FOUND);
+      await waitFor(() => expect(settled).toBe(true));
+      expect(setValues).not.toHaveBeenCalled();
+      expect(result.current.zipLookupFailed).toBe(false);
+    });
+
+    it('is dropped when the code is changed to an incomplete one afterwards', async () => {
+      const { result, setValues, answer } = renderWithPendingLookup();
+      let settled = false;
+      act(() => {
+        void result.current.handleZipCodeChange('30130100').then(() => {
+          settled = true;
+        });
+      });
+
+      await act(async () => {
+        await result.current.handleZipCodeChange('3013010');
+      });
+      expect(result.current.isLookingUpZip).toBe(false);
+
+      answer(FOUND);
+      await waitFor(() => expect(settled).toBe(true));
+      expect(setValues).not.toHaveBeenCalled();
+    });
+  });
 });

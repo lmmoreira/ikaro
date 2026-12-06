@@ -2060,7 +2060,7 @@
       "leadFormMaxSubmissionsPerIpPerDayHint": "Entre 1 e 100. Máximo de envios aceitos do mesmo endereço IP por dia. Se visitantes legítimos estiverem sendo bloqueados por engano (comum com internet móvel, onde vários celulares compartilham o mesmo IP), aumente este valor.",
       "perDaySuffix": "/ dia",
       "submit": "Salvar configurações",
-      "actionHint": "As configurações afetam novos agendamentos. Horários de funcionamento entram em vigor imediatamente.",
+      "discard": "Descartar alterações",
       "successTitle": "Configurações salvas!",
       "successBody": "As alterações foram aplicadas. Novos agendamentos já seguem as novas regras.",
       "errors": {
