@@ -42,7 +42,7 @@ Decided: Billing keeps "Descartar alterações" on both tabs and Settings gets t
 
 **What the action pane holds (decided with the user while building M26-S30, 2026-12-05).** The pane holds buttons and the result message of an action, never a caption line that restates the tab or a button (for example "Esta aba é só leitura.", "Salva só a aba…", "Aguardando a confirmação do pagamento."). **Revised at the Story 1 discovery (2026-12-05, user decision):** two things besides buttons and the result message may sit in the pane, because they belong to the action itself and change with it: a live summary of the values the primary action will submit (Reschedule's "De / Para", the New booking step rail's client, services, date and total) and a one-line reason a button is disabled ("Disponível após o término do atendimento ({time})"). A static explanatory line never may. A screen with no button and no result message has no pane, and its content takes the whole width (the 22rem column is not reserved). An account for which the whole page is moot (an exempt Billing account) shows one notice on every tab and nothing else. Billing is the reference implementation (`BillingActionPane`, `hasPaneContent` in `features/billing/model/billing-tab-action.ts`); the audit checks every other `ActionPane` and `FormActionPane` screen against it.
 
-Open, decided at `/story-discovery` of Story 5: whether leaving by the Sidebar or BottomNav with unsaved edits is guarded. It reverses the 2026-09-18 decision recorded in `useServiceEditLeaveGuard.ts`, so Story 5 lists the options side by side before any code.
+**Decided with the user, 2026-12-06: shell navigation is guarded.** Leaving the dashboard by the Sidebar, the BottomNav or the MoreSheet with unsaved edits asks first, with the same `DiscardChangesDialog` and labels as every other leave ("Continuar editando" / "Descartar alterações"); with nothing edited it navigates at once. This reverses the 2026-09-18 decision recorded in `useServiceEditLeaveGuard.ts`. It is delivered by Story 5; until Story 5 ships the shell does not ask, and the rule says so. What stays for Story 5's `/story-discovery` is the mechanism, not whether to guard.
 
 ## Audit findings (Story 0)
 
@@ -461,7 +461,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
   - [ ] `quoted_labels_exist_in_locale` (script): every pt-BR label the section quotes exists in `packages/i18n/locales/pt-BR/web.json`
   - [ ] `section_decision_table_covers_every_screen_kind` (reviewer read): one row per Kind in the audit (create or edit opened from a list, top-level page, confirmation, detail, result, step of a flow) plus sheet and dialog
   - [ ] `section_pane_rule_empty_case_and_exceptions` (reviewer read): states what the pane may hold, the no-pane and full-width case, the live-summary and disabled-button-reason exceptions, and Billing as the reference (`BillingActionPane`, `hasPaneContent` exist: `grep -rn hasPaneContent apps/web/features/billing`)
-  - [ ] `section_states_shell_navigation_unguarded` (reviewer read): the status row says Sidebar and BottomNav are not guarded (2026-09-18 decision) and that Story 5 changes it
+  - [ ] `section_states_shell_navigation_unguarded` (reviewer read): the status row says Sidebar, BottomNav and MoreSheet navigation is to be guarded (decided 2026-12-06), that Story 5 delivers it, and that until then the shell does not ask
   - [ ] `anti_patterns_row_points_at_section`: the new row's pointer to the new rules section (written as an arrow, the doc path and the section's heading, once the section exists) resolves
   - [ ] `dependent_stories_match_rulings` (grep and read): Stories 2, 4, 6, 7 and `## Chosen approach` agree with every decision below, acceptance criteria included
 - [ ] `pnpm architecture-check` clean (`doc-link-integrity`, `doc-detector-citations`, `doc-size-annotations` over the new text)
@@ -625,21 +625,21 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **Dependencies:** Story 2
 **Pattern:** to be named at discovery (a navigation-intercept provider above the shell is the candidate; the choice is one of the options below, not decided here)
 
-**Description:** Leaving a dirty form through the Sidebar, the BottomNav or the MoreSheet loses the edits silently on every screen, including those with a guard. `useServiceEditLeaveGuard.ts` records that this was left out on 2026-09-18 because no existing mechanism intercepts shell-level navigation for one page's dirty state. This story reverses that decision only if discovery shows a mechanism that fits the shell without per-page state in the shell. Options to put side by side at `/story-discovery`: (a) leave it unguarded and document it in Story 1's section; (b) a provider above both shell and page (the same shape as the topbar status context, `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model) that the forms register their dirty flag with and that the nav items consult before navigating; (c) intercept at the Next.js router level. Priority and shape follow the audit's count of dirty-form exits: every dashboard screen with a form leaves silently through the shell (browser-confirmed on Service edit, Resources, Services, Team and a dirty Billing tab), so the option weighing is a real one. The customer account has its own shell (`CustomerShell`, topbar, tab nav, bottom nav): Story 7 guards only the two customer forms and their topbar back link, so the account's tab nav, `+ Novo` menu and avatar menu belong to Story 8 (its bottom nav is hidden on both forms' routes, so it is not an exit); this story is the dashboard shell only. ⚪ exploratory: it ships only after the options are weighed, and may end as "(a), documented".
+**Description:** Leaving a dirty form through the Sidebar, the BottomNav or the MoreSheet loses the edits silently on every screen, including those with a guard. `useServiceEditLeaveGuard.ts` records that this was left out on 2026-09-18 because no existing mechanism intercepts shell-level navigation for one page's dirty state. The user decided on 2026-12-06 that shell navigation is guarded, so this story reverses that decision; what discovery settles is the mechanism, which must fit the shell without per-page state in the shell. Mechanisms to put side by side at `/story-discovery` (leaving it unguarded is no longer one of them): (b) a provider above both shell and page (the same shape as the topbar status context, `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model) that the forms register their dirty flag with and that the nav items consult before navigating; (c) intercept at the Next.js router level. Priority and shape follow the audit's count of dirty-form exits: every dashboard screen with a form leaves silently through the shell (browser-confirmed on Service edit, Resources, Services, Team and a dirty Billing tab), so the guard is worth its cost. The customer account has its own shell (`CustomerShell`, topbar, tab nav, bottom nav): Story 7 guards only the two customer forms and their topbar back link, so the account's tab nav, `+ Novo` menu and avatar menu belong to Story 8 (its bottom nav is hidden on both forms' routes, so it is not an exit); this story is the dashboard shell only. ⚪ exploratory: it ships only after the options are weighed, and may end as "(a), documented".
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
 **New migration / i18n keys / env vars / feature flags:** none expected (the dialog keys of Story 2 are reused)
 
 **Files to create/modify:**
-- `apps/web/shells/dashboard/components/Sidebar.tsx`, `BottomNav.tsx`, `MoreSheet.tsx` (modify) and their specs, if the provider option is chosen
+- `apps/web/shells/dashboard/components/Sidebar.tsx`, `BottomNav.tsx`, `MoreSheet.tsx` (modify) and their specs
 - the provider and its spec (new, location decided at discovery)
 - the shared hook of Story 2 (modify: registers its dirty flag)
 - `docs/ENGINEERING_RULES_FRONTEND.md` (modify: the rule's status for shell navigation)
 
 **Acceptance criteria — product:**
 - [ ] With unsaved edits, a click on a Sidebar, BottomNav or MoreSheet item asks "Continuar editando" or "Descartar alterações"; with nothing edited it navigates at once.
-- [ ] Or, if discovery settles on leaving it unguarded: the rule states that shell navigation is not guarded and why.
+- [ ] After this story ships, the rule's status row for shell navigation reads "guarded" instead of "not guarded yet".
 
 **Acceptance criteria — technical:**
 - Unit:

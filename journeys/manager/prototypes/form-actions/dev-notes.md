@@ -19,7 +19,7 @@
 | `08-detail-no-pane` | no button, no message: no pane, full width | booking detail for STAFF (reserves a blank column today) | TD75 Story 6 |
 | `09-result-mark-complete` | result page: "Voltar…", no caption | `MarkCompleteSuccessView` | TD75 Story 6 |
 | `10-new-booking-step` | step: "Voltar"; live summary | `NewBookingStepLayout` | shipped |
-| `11-shell-navigation-unguarded` | status quo, not the final rule | every form | TD75 Story 5 (open decision) |
+| `11-shell-navigation-guarded` | Sidebar, BottomNav and MoreSheet ask before leaving a dirty form (decided 2026-12-06) | `Sidebar`, `BottomNav`, `MoreSheet` (unguarded today) | TD75 Story 5 |
 
 ## Decisions the screens encode (TD75-S01, 2026-12-05)
 
