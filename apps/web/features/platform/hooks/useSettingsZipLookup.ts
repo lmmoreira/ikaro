@@ -18,6 +18,8 @@ interface UseSettingsZipLookupResult {
   readonly isLookingUpZip: boolean;
   readonly zipLookupFailed: boolean;
   readonly handleZipCodeChange: (rawValue: string) => Promise<void>;
+  // Drops the lookup in flight (a discard of the form): its late answer must not fill the address.
+  readonly cancelZipLookup: () => void;
 }
 
 interface ZipLookupRunSetters {
@@ -71,10 +73,18 @@ export function useSettingsZipLookup(
   const [zipLookupFailed, setZipLookupFailed] = useState(false);
   const zipLookupSeqRef = useRef(0);
 
+  function cancelZipLookup(): void {
+    zipLookupSeqRef.current += 1;
+    setIsLookingUpZip(false);
+    setZipLookupFailed(false);
+  }
+
   async function handleZipCodeChange(rawValue: string): Promise<void> {
     const formatted = formatPostalCodeForDisplay(rawValue, params.addressSpec.postalPlaceholder);
     params.setAddressField('zipCode', formatted);
-    setZipLookupFailed(false);
+    // Every change invalidates the lookup in flight, an incomplete code included: typing the
+    // code back to a shorter value must not let the earlier answer fill the address afterwards.
+    cancelZipLookup();
 
     if (params.addressSpec.lookupService !== 'viacep') return;
     const digits = digitsOnly(formatted);
@@ -89,5 +99,5 @@ export function useSettingsZipLookup(
     });
   }
 
-  return { isLookingUpZip, zipLookupFailed, handleZipCodeChange };
+  return { isLookingUpZip, zipLookupFailed, handleZipCodeChange, cancelZipLookup };
 }

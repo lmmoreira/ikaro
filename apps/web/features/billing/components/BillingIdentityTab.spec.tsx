@@ -184,7 +184,7 @@ describe('BillingIdentityTab — the form', () => {
 
     expect(pane().dirty).toBe(false);
     expect(button('save')?.disabled).toBe(true);
-    expect(button('revert')).toBeUndefined();
+    expect(button('revert')).toMatchObject({ label: 'Descartar alterações', disabled: true });
   });
 
   it('marks the tab dirty and offers Descartar alterações once a field is edited', async () => {
@@ -195,7 +195,7 @@ describe('BillingIdentityTab — the form', () => {
 
     await waitFor(() => expect(pane().dirty).toBe(true));
     expect(button('save')?.disabled).toBe(false);
-    expect(button('revert')).toBeDefined();
+    expect(button('revert')?.disabled).toBe(false);
   });
 
   it('Descartar alterações restores what was loaded', async () => {

@@ -8,24 +8,32 @@ import { MOBILE_ACTION_BAR_CLEARANCE_CLASS } from '@/shells/dashboard/utils/mobi
 
 interface SettingsFormActionsProps {
   readonly isSubmitting: boolean;
+  // The form differs from the last saved values: only then is there something to discard.
+  readonly dirty: boolean;
+  readonly onDiscard: () => void;
   readonly feedback: FeedbackModel | null;
 }
 
-// The save action of the settings form: the sticky desktop pane and the fixed mobile bar, with
-// the form-level error or success under the buttons (TD57-S09). There is no cancel link, so the
-// shared `FormActionPane` does not fit; this composes `ActionPane` directly.
+// The actions of the settings form: the sticky desktop pane and the fixed mobile bar, with the
+// form-level error or success under the buttons (TD57-S09). "Salvar configurações" is always
+// there and "Descartar alterações" resets the form in place, disabled while nothing is edited
+// (docs/ENGINEERING_RULES_FRONTEND.md § Form actions and unsaved changes). There is no leave
+// button, so the shared `FormActionPane` does not fit; this composes `ActionPane` directly.
 export function SettingsActionPane({
   isSubmitting,
+  dirty,
+  onDiscard,
   feedback,
 }: SettingsFormActionsProps): React.JSX.Element {
   const t = useTranslations('dashboard.settingsPage');
   const commonT = useTranslations('common');
   const submitLabel = isSubmitting ? commonT('loading') : t('submit');
+  const discardDisabled = !dirty || isSubmitting;
 
   return (
     <ActionPane
       actions={
-        <>
+        <div className="flex flex-col gap-2">
           <Button
             type="submit"
             data-testid="settings-submit-desktop"
@@ -34,19 +42,39 @@ export function SettingsActionPane({
           >
             {submitLabel}
           </Button>
-          <hr className="border-t border-gray-200" />
-          <p className="text-sm leading-6 text-gray-500">{t('actionHint')}</p>
-        </>
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="settings-discard-desktop"
+            className="w-full"
+            disabled={discardDisabled}
+            onClick={onDiscard}
+          >
+            {t('discard')}
+          </Button>
+        </div>
       }
       mobileActions={
-        <Button
-          type="submit"
-          data-testid="settings-submit-mobile"
-          className="w-full"
-          disabled={isSubmitting}
-        >
-          {submitLabel}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="settings-discard-mobile"
+            className="flex-1"
+            disabled={discardDisabled}
+            onClick={onDiscard}
+          >
+            {t('discard')}
+          </Button>
+          <Button
+            type="submit"
+            data-testid="settings-submit-mobile"
+            className="flex-1"
+            disabled={isSubmitting}
+          >
+            {submitLabel}
+          </Button>
+        </div>
       }
       mobileOffsetClassName={MOBILE_ACTION_BAR_CLEARANCE_CLASS}
       feedback={feedback}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type SubmitEvent } from 'react';
+import { useMemo, useState, type SubmitEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TenantSettingsResponse } from '@ikaro/types';
 import { renameTenant, updateTenantSettings } from '@/features/platform/api/tenant-settings';
@@ -13,17 +13,13 @@ import {
 } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
+import { useSettingsFormState } from '@/features/platform/hooks/useSettingsFormState';
 import { useSettingsZipLookup } from '@/features/platform/hooks/useSettingsZipLookup';
 import {
   resolveSettingsLocalization,
   toSettingsFormValues,
   validateSettingsForm,
-  type DayHoursValue,
-  type SettingsAddressValues,
   type SettingsFormErrors,
-  type SettingsFormValues,
-  type SettingsSocialLinksValues,
-  type WeekDay,
 } from '@/features/platform/settings-form';
 import {
   withoutLockedSettings,
@@ -49,13 +45,6 @@ function withoutEmptyErrors(errors: SettingsFormErrors): Record<string, string> 
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
 }
 
-const COPYABLE_WEEKDAYS = [
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-] as const satisfies readonly WeekDay[];
-
 interface SettingsFormProps {
   readonly initial: TenantSettingsResponse;
   // Injectable for tests — defaults to the real ViaCEP adapter, same pattern as the
@@ -78,11 +67,22 @@ export function SettingsForm({
   const { addressSpec, phonePrefix } = resolveSettingsLocalization(
     initial.settings.localization.countryCode,
   );
-  const [values, setValues] = useState<SettingsFormValues>(() => toSettingsFormValues(initial));
   const [currentName, setCurrentName] = useState(initial.name);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const feedback = useFormFeedback();
   const { clear: clearFeedback } = feedback;
+  const {
+    values,
+    setValues,
+    dirty,
+    discard,
+    markSaved,
+    setField,
+    setAddressField,
+    setSocialLinksField,
+    setDay,
+    copyMondayToWeekdays,
+  } = useSettingsFormState(initial, clearFeedback);
 
   // The success card carries a title and a body; the hook's model holds the title only.
   const paneFeedback = useMemo(
@@ -93,60 +93,16 @@ export function SettingsForm({
     [feedback.feedback, t],
   );
 
-  const setField = useCallback(
-    <K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]): void => {
-      setValues((prev) => ({ ...prev, [key]: value }));
-      clearFeedback();
-    },
-    [clearFeedback],
-  );
+  const { isLookingUpZip, zipLookupFailed, handleZipCodeChange, cancelZipLookup } =
+    useSettingsZipLookup({ addressSpec, addressLookup, setAddressField, setValues });
 
-  const setAddressField = useCallback(
-    (key: keyof SettingsAddressValues, value: string): void => {
-      setValues((prev) => ({ ...prev, address: { ...prev.address, [key]: value } }));
-      clearFeedback();
-    },
-    [clearFeedback],
-  );
-
-  const setSocialLinksField = useCallback(
-    (key: keyof SettingsSocialLinksValues, value: string): void => {
-      setValues((prev) => ({ ...prev, socialLinks: { ...prev.socialLinks, [key]: value } }));
-      clearFeedback();
-    },
-    [clearFeedback],
-  );
-
-  // Stable reference — passed directly as DayRow's onChange prop so memoization holds.
-  const setDay = useCallback(
-    (day: WeekDay, patch: Partial<DayHoursValue>): void => {
-      setValues((prev) => ({
-        ...prev,
-        days: { ...prev.days, [day]: { ...prev.days[day], ...patch } },
-      }));
-      clearFeedback();
-    },
-    [clearFeedback],
-  );
-
-  const handleCopyMondayToWeekdays = useCallback((): void => {
-    setValues((prev) => {
-      const { open, close } = prev.days.monday;
-      const days = { ...prev.days };
-      for (const day of COPYABLE_WEEKDAYS) {
-        days[day] = { ...days[day], open, close };
-      }
-      return { ...prev, days };
-    });
+  // Back to the last saved values, in place: no dialog, no navigation. A postal-code lookup still
+  // in flight is dropped so its late answer cannot fill the address again.
+  function handleDiscard(): void {
+    discard();
     clearFeedback();
-  }, [clearFeedback]);
-
-  const { isLookingUpZip, zipLookupFailed, handleZipCodeChange } = useSettingsZipLookup({
-    addressSpec,
-    addressLookup,
-    setAddressField,
-    setValues,
-  });
+    cancelZipLookup();
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -163,8 +119,9 @@ export function SettingsForm({
     }
 
     setIsSubmitting(true);
+    let saved: TenantSettingsResponse;
     try {
-      await updateTenantSettings({
+      saved = await updateTenantSettings({
         settings: withoutLockedSettings(normalized.settings, Object.keys(lockedSections)),
       });
     } catch (err) {
@@ -195,7 +152,14 @@ export function SettingsForm({
         await renameTenant({ name: normalized.name });
         setCurrentName(normalized.name);
       } catch (err) {
+        // The settings are saved and the name is not: the baseline moves to the saved settings
+        // with the previous name, and the typed name stays on screen as an edit.
         const reason = resolveErrorMessageFromApiError(err, locale);
+        const savedValues = toSettingsFormValues(saved);
+        markSaved({ ...savedValues, name: currentName }, values, {
+          ...savedValues,
+          name: values.name,
+        });
         feedback.setError(t('errors.renamePartialFailure', { reason }));
         feedback.setFieldErrors({ name: reason });
         setIsSubmitting(false);
@@ -203,6 +167,9 @@ export function SettingsForm({
       }
     }
 
+    // What the server holds now (the request was normalized: trimmed name and address, upper-case
+    // state) is the baseline, and the screen shows it unless the user typed during the save.
+    markSaved({ ...toSettingsFormValues(saved), name: normalized.name }, values);
     feedback.setSuccess(t('successTitle'));
     setIsSubmitting(false);
   }
@@ -231,7 +198,7 @@ export function SettingsForm({
             days={values.days}
             timeFormat={timeFormat}
             onDayChange={setDay}
-            onCopyMondayToWeekdays={handleCopyMondayToWeekdays}
+            onCopyMondayToWeekdays={copyMondayToWeekdays}
           />
 
           <SettingsContactSection
@@ -268,7 +235,12 @@ export function SettingsForm({
           />
         </div>
 
-        <SettingsActionPane isSubmitting={isSubmitting} feedback={paneFeedback} />
+        <SettingsActionPane
+          isSubmitting={isSubmitting}
+          dirty={dirty}
+          onDiscard={handleDiscard}
+          feedback={paneFeedback}
+        />
       </div>
     </form>
   );

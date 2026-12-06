@@ -199,7 +199,7 @@ describe('BillingPlanTab — reading', () => {
     await waitFor(() => expect(pane()?.feedback?.variant).toBe('success'));
 
     await toggle('LOYALTY');
-    await waitFor(() => expect(button('revert')).toBeDefined());
+    await waitFor(() => expect(button('revert')?.disabled).toBe(false));
     await act(async () => {
       await button('revert')?.onClick?.();
     });
@@ -207,7 +207,7 @@ describe('BillingPlanTab — reading', () => {
     // The removal was committed: it stays removed, and the edit made after it is gone.
     expect(within(row('LEAD_FORM')).getByRole('switch')).not.toBeChecked();
     expect(within(row('LOYALTY')).getByRole('switch')).toBeChecked();
-    expect(button('revert')).toBeUndefined();
+    expect(button('revert')?.disabled).toBe(true);
   });
 });
 
@@ -249,7 +249,7 @@ describe('BillingPlanTab — previewing', () => {
 
     expect(previewBillingPlan).not.toHaveBeenCalled();
     expect(button('save')).toMatchObject({ label: 'Salvar plano', disabled: true });
-    expect(button('revert')).toBeUndefined();
+    expect(button('revert')).toMatchObject({ label: 'Descartar alterações', disabled: true });
   });
 
   it('quotes a changed selection once, shows its changes and total, and only then enables Salvar plano', async () => {
@@ -261,7 +261,7 @@ describe('BillingPlanTab — previewing', () => {
     await toggle('LEAD_FORM');
 
     expect(button('save')?.disabled).toBe(true);
-    expect(button('revert')?.label).toBe('Descartar alterações');
+    expect(button('revert')).toMatchObject({ label: 'Descartar alterações', disabled: false });
     expect(pane()?.dirty).toBe(true);
     await screen.findByTestId('billing-plan-loading');
     expect(screen.getByTestId('billing-plan-total')).toHaveTextContent('—');
@@ -386,7 +386,7 @@ describe('BillingPlanTab — previewing', () => {
 
     expect(within(row('LEAD_FORM')).getByRole('switch')).toBeChecked();
     expect(pane()?.dirty).toBe(false);
-    expect(button('revert')).toBeUndefined();
+    expect(button('revert')?.disabled).toBe(true);
   });
 });
 
@@ -503,7 +503,7 @@ describe('BillingPlanTab — saving', () => {
         'A cobrança em aberto foi emitida de novo com o novo valor. Pague na aba Resumo.',
       ),
     );
-    expect(pane()?.buttons.map((candidate) => candidate.key)).toEqual(['save']);
+    expect(pane()?.buttons.map((candidate) => candidate.key)).toEqual(['save', 'revert']);
   });
 
   it('says the changes moved to the following period when a payment won the race at the save (A12)', async () => {

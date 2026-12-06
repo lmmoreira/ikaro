@@ -144,7 +144,12 @@ describe('SettingsForm', () => {
 
     expect(screen.getByTestId('settings-submit-desktop')).toBeInTheDocument();
     expect(screen.getByTestId('settings-submit-mobile')).toBeInTheDocument();
-    expect(screen.getByText(/As configurações afetam novos agendamentos/)).toBeInTheDocument();
+    expect(screen.getByTestId('settings-discard-desktop')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-discard-mobile')).toBeInTheDocument();
+    // The pane holds buttons and results only: no caption line restating the page.
+    expect(
+      screen.queryByText(/As configurações afetam novos agendamentos/),
+    ).not.toBeInTheDocument();
   });
 
   it('renders the slug as a disabled, visually distinct input', () => {
@@ -741,5 +746,230 @@ describe('SettingsForm', () => {
         }),
       }),
     );
+  });
+
+  describe('Descartar alterações and the saved baseline (TD75-S03)', () => {
+    const discard = (): HTMLElement => screen.getByTestId('settings-discard-desktop');
+
+    async function typeInto(
+      user: ReturnType<typeof userEvent.setup>,
+      label: string,
+      value: string,
+    ): Promise<void> {
+      const field = screen.getByLabelText(label);
+      await user.clear(field);
+      await user.type(field, value);
+    }
+
+    // A tenant as the server answers a save: the same settings with the street it stored.
+    function savedTenant(street: string): TenantSettingsResponse {
+      const tenant = buildTenant();
+      const { businessInfo } = tenant.settings;
+      return {
+        ...tenant,
+        settings: {
+          ...tenant.settings,
+          businessInfo: businessInfo && {
+            ...businessInfo,
+            address: businessInfo.address && { ...businessInfo.address, street },
+          },
+        },
+      };
+    }
+
+    it('is disabled while the form equals the saved values, enabled once it differs, and Salvar stays enabled', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+
+      expect(discard()).toBeDisabled();
+      expect(screen.getByTestId('settings-submit-desktop')).toBeEnabled();
+
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      expect(discard()).toBeEnabled();
+
+      await typeInto(user, 'Buffer entre agendamentos', '60');
+      expect(discard()).toBeDisabled();
+    });
+
+    it('puts a text field, the hours editor and a toggle back, clears the field errors and opens no dialog', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      await user.click(screen.getByLabelText('Abre — Hora — Segunda'));
+      await user.click(screen.getByRole('option', { name: '07' }));
+      await user.click(screen.getByRole('switch', { name: /Aprovação automática/ }));
+      await typeInto(user, 'Janela de cancelamento', '721');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(screen.getByLabelText('Janela de cancelamento')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(60);
+      expect(screen.getByLabelText('Janela de cancelamento')).toHaveValue(48);
+      expect(screen.getByLabelText('Janela de cancelamento')).not.toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(screen.getByLabelText('Abre — Hora — Segunda')).toHaveTextContent('08');
+      expect(screen.getByRole('switch', { name: /Aprovação automática/ })).not.toBeChecked();
+      expect(discard()).toBeDisabled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockUpdateTenantSettings).not.toHaveBeenCalled();
+    });
+
+    it('clears the message of a failed save', async () => {
+      mockUpdateTenantSettings.mockRejectedValueOnce(new Error('500'));
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(await screen.findByTestId('form-feedback')).toBeInTheDocument();
+
+      await user.click(discard());
+
+      expect(screen.queryByTestId('form-feedback')).not.toBeInTheDocument();
+    });
+
+    it('shows what the server stored after a save, not what was typed, and discards back to it', async () => {
+      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova'));
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+
+      await typeInto(user, 'Nome do estabelecimento *', '  Shop  ');
+      await typeInto(user, 'Rua', '  Rua Nova  ');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(await screen.findByTestId('form-feedback')).toHaveTextContent('Configurações salvas!');
+
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Shop');
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(discard()).toBeDisabled();
+
+      await typeInto(user, 'Rua', 'Outra rua');
+      await user.click(discard());
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Shop');
+    });
+
+    it('keeps an edit typed while the save is in flight as an edit, and moves the baseline to the saved values', async () => {
+      let answer: (value: TenantSettingsResponse) => void = () => undefined;
+      mockUpdateTenantSettings.mockReturnValueOnce(
+        new Promise<TenantSettingsResponse>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Rua', 'Rua Nova');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      expect(discard()).toBeDisabled();
+
+      await typeInto(user, 'Cidade', 'Contagem');
+      answer(savedTenant('Rua Nova'));
+      await screen.findByTestId('form-feedback');
+
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Contagem');
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Belo Horizonte');
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+    });
+
+    it('keeps the baseline and the typed values when the save fails', async () => {
+      mockUpdateTenantSettings.mockRejectedValueOnce(new Error('500'));
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await screen.findByTestId('form-feedback');
+
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(9);
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(60);
+    });
+
+    it('leaves the name an edit when the settings saved and the rename did not, and discards back to the old name', async () => {
+      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova'));
+      mockRenameTenant.mockRejectedValueOnce(
+        new ApiError(404, 'Not found', { code: 'PLATFORM_TENANT_NOT_FOUND' }),
+      );
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Nome do estabelecimento *', 'Novo Nome');
+      await typeInto(user, 'Rua', 'Rua Nova');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await screen.findByTestId('form-feedback');
+
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Novo Nome');
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('BeloAuto Demo');
+      // The settings did save: discard goes back to them, not to the values from before.
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+    });
+
+    it('reads clean after a save from a page with a locked section, which sends none of its keys', async () => {
+      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova'));
+      const user = userEvent.setup();
+      renderWithIntl(
+        <SettingsForm
+          initial={buildTenant()}
+          lockedSections={{ booking: <div data-testid="locked-section">Bloqueado</div> }}
+        />,
+      );
+      await typeInto(user, 'Rua', 'Rua Nova');
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await screen.findByTestId('form-feedback');
+
+      expect(mockUpdateTenantSettings.mock.calls[0][0]).not.toHaveProperty('settings.booking');
+      expect(screen.getByTestId('locked-section')).toBeInTheDocument();
+      expect(discard()).toBeDisabled();
+    });
+
+    it('measures edits against the values it opened with when the settings prop is replaced', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderWithIntl(<SettingsForm initial={buildTenant()} />);
+      await typeInto(user, 'Buffer entre agendamentos', '9');
+
+      rerender(<SettingsForm initial={{ ...buildTenant(), name: 'Outro nome' }} />);
+      expect(discard()).toBeEnabled();
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(60);
+      expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('BeloAuto Demo');
+    });
+
+    it('does not let a postal-code lookup that answers after the discard fill the address again', async () => {
+      let answer: (value: {
+        street: string;
+        neighborhood: string;
+        city: string;
+        state: string;
+      }) => void = () => undefined;
+      const lookup = {
+        lookup: () =>
+          new Promise<{ street: string; neighborhood: string; city: string; state: string }>(
+            (resolve) => {
+              answer = resolve;
+            },
+          ),
+      };
+      const user = userEvent.setup();
+      renderWithIntl(<SettingsForm initial={buildTenant()} addressLookup={lookup} />);
+      await typeInto(user, 'CEP', '30130100');
+      await user.click(discard());
+
+      answer({ street: 'Avenida Afonso Pena', neighborhood: 'Centro', city: 'Outra', state: 'SP' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua das Flores');
+      expect(screen.getByLabelText('CEP')).toHaveValue('30000-000');
+      expect(discard()).toBeDisabled();
+    });
   });
 });

@@ -34,7 +34,7 @@ Each screen below is drawn in `prototypes/form-actions/` with the rule it shows.
 | Top-level page, clean | `03-settings-clean.html` | `/dashboard/settings` | Salvar (enabled) and Descartar alterações (disabled) are on screen while nothing is edited |
 | Top-level page, dirty | `03b-settings-dirty.html` | same | both buttons enabled; Descartar alterações resets in place, no dialog |
 | Top-level page, Billing dirty | `03c-billing-dados-dirty.html` | `/dashboard/billing?tab=dados` | the same rule on Billing Dados (Salvar already behaves this way today) |
-| Top-level page, Billing clean | `03d-billing-dados-clean.html` | same | both disabled (Billing keeps its own Salvar disabling); today Descartar is not rendered while clean |
+| Top-level page, Billing clean | `03d-billing-dados-clean.html` | same | both disabled (Billing keeps its own Salvar disabling); Descartar is listed while clean since TD75 Story 3 |
 | Confirmation | `04-staff-deactivate-confirm.html` | `/dashboard/team/[id]/deactivate` | primary names the action, secondary Cancelar |
 | Sheet, plain primary | `05-sheet-reject.html` | `RejectBookingSheet` | Cancelar; typed text closes with no prompt |
 | Sheet, cancelling primary | `05b-sheet-cancel-reservations.html` | `CancelSheet` | primary starts with "Cancelar", so the dismiss is Voltar |
