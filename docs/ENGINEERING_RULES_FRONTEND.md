@@ -293,9 +293,9 @@ Every dashboard and customer-account screen with a primary action names its seco
 | Label | What it does | Where it applies |
 |---|---|---|
 | **The action's own name** (`Salvar alterações`, `Criar serviço`, `Confirmar plano`, `Cancelar aviso`) | The primary button. It names what the click does, never a generic "OK" or "Enviar" | Every form and confirmation page |
-| **Cancelar** | Leaves the screen without doing the thing, so it always navigates away. With unsaved edits it asks first, through `DiscardChangesDialog` | The leave button of a create or edit page opened from a list, and of a destructive confirmation page whose primary is not itself a cancellation |
+| **Cancelar** | Leaves the screen without doing the thing, so it always navigates away. With unsaved edits it asks first, through `DiscardChangesDialog`. On a sheet or dialog it only closes that overlay and leaves the screen underneath where it is | The leave button of a create or edit page opened from a list, and of a destructive confirmation page whose primary is not itself a cancellation |
 | **Descartar alterações** | Stays on the page and resets every field to the last saved values. No dialog | Top-level form pages with no list to return to: Settings and the Billing Dados and Plano tabs |
-| **Voltar** | Plain navigation with nothing to lose. It never asks | Detail views, result pages, steps of a flow, and a confirmation or sheet whose primary is itself a cancellation |
+| **Voltar** | Plain navigation with nothing to lose. The button never asks, because it is only used where nothing is unsaved; the topbar back of a dirty create or edit page is a different control and asks like Cancelar | Detail views, result pages, steps of a flow, and a confirmation or sheet whose primary is itself a cancellation |
 
 The bare word "Cancelar" belongs to the leave-the-screen button of a form. An entry action that cancels a domain thing keeps its own name (`Cancelar solicitação`, `Cancelar aviso`, `Cancelar agendamento`, and the worklist's `Cancelar # reserva(s)`), because the user is asking to cancel that thing and the contextual name says which; renaming them to "Cancelar" would make two different buttons share a word. Billing's top-level pages use "Descartar alterações" and not "Cancelar" for the same reason: Billing also has `Cancelar assinatura`, and a top-level page has no list to leave for.
 
@@ -305,7 +305,7 @@ The bare word "Cancelar" belongs to the leave-the-screen button of a form. An en
 
 | Kind of screen | Primary | Secondary | Unsaved edits |
 |---|---|---|---|
-| Create or edit page opened from a list (a screen that holds typed text, a chosen file or a configured set of values the user would have to rebuild) | the action's name | **Cancelar**, leaves for the list | dirty: `DiscardChangesDialog` on Cancelar, on the topbar back and on a browser reload or close (`beforeunload`); clean: navigates at once |
+| Create or edit page opened from a list (a screen that holds typed text, a chosen file or a configured set of values the user would have to rebuild) | the action's name | **Cancelar**, leaves for the list | dirty: `DiscardChangesDialog` on Cancelar and on the topbar back, and the browser's own `beforeunload` prompt on a reload or close (the dialog cannot be shown there); clean: navigates at once |
 | Top-level form page (Settings, Billing Dados and Plano) | the action's name, disabled while clean | **Descartar alterações**, resets in place, disabled while clean | nothing to lose by leaving the page's own buttons; a dirty page is guarded when the shell navigation is (below) |
 | Confirmation page whose primary is a destructive action (`Desativar…`) | the action's name | **Cancelar** | not applicable: nothing is typed |
 | Confirmation page or sheet whose primary is itself a cancellation (`Cancelar aviso`, `Cancelar agendamento`, `Cancelar # reserva(s)`, `Confirmar cancelamento`) | the cancellation's name | **Voltar** | not applicable. Never two buttons that both start with "Cancelar" |
@@ -317,11 +317,11 @@ The bare word "Cancelar" belongs to the leave-the-screen button of a form. An en
 
 Rulings the audit left open, each as decided with the user on 2026-12-05:
 
-1. **Sheet and dialog dismiss label.** Of 16 sheet and dialog rows the audit found "Cancelar" in 11, "Voltar" in 3, and two with a label that is a prop or one in-page alert. The rule is the table's last two rows: "Voltar" when the primary is itself a cancellation, "Cancelar" otherwise. A sheet or dialog is exempt from the unsaved-edits rule.
-2. **Entry links named "Cancelar…".** They keep their contextual names, on a page or on a sheet, as above.
+1. **Sheet and dialog dismiss label.** Of 16 sheet and dialog rows the audit found "Cancelar" in 11 (among them the admin cancel-booking sheet), "Voltar" in 3 (the cancel sheet, the reassign sheet and the recurring-decision sheet), and two with a label that is a prop (the shared shell) or one in-page alert ("← Voltar sem aprovar"). The rule is the table's last two rows: "Voltar" when the primary is itself a cancellation, "Cancelar" otherwise. A sheet or dialog is exempt from the unsaved-edits rule.
+2. **Entry links named "Cancelar…".** They keep their contextual names, on a page or on a sheet, as above. The audit rows: the customer alerts list and alert detail ("Cancelar aviso"), the staff and customer booking detail ("Cancelar solicitação", "Cancelar agendamento"), and the worklist ("Cancelar # reserva(s)").
 3. **A step with nothing typed.** A screen is a create or edit page (guarded "Cancelar") only when it holds typed text, a chosen file or a configured set of values the user would have to rebuild. The customer Reschedule form (a slot only) is a step: "Voltar", the selection is discarded, no prompt. The staff Reschedule form holds notes, so it is a create or edit page.
-4. **A cancelling primary.** Its secondary is "Voltar", never "Manter …" and never a second "Cancelar".
-5. **A summary beside the buttons.** The pane may hold one (next section).
+4. **A cancelling primary.** Its secondary is "Voltar", never "Manter …" and never a second "Cancelar". The audit rows: the customer alert cancellation ("Cancelar aviso", which said "Manter aviso"), the customer recurrence end (which said "Manter recorrência") and the customer booking cancellation (already "Voltar"); the staff booking cancel sheet follows the same line.
+5. **A summary beside the buttons.** The pane may hold one (next section). The audit rows: the staff and customer Reschedule from-and-to block and the New booking step rail.
 
 ### What the action pane holds
 
@@ -329,9 +329,9 @@ The action pane (`ActionPane`, `FormActionPane`) holds the buttons, the result m
 
 ### One dialog, and the status of shell navigation
 
-`DiscardChangesDialog` (`shared/components/DiscardChangesDialog.tsx`) is the one unsaved-changes dialog. It takes its labels as props, and every caller passes the same two: its keep label is "Continuar editando" and its confirm label is "Descartar alterações", the same words as the in-place reset on purpose: both throw away unsaved edits. Do not add a second dialog or rename either label.
+`DiscardChangesDialog` (`shared/components/DiscardChangesDialog.tsx`) is the one unsaved-changes dialog. It takes its labels as props. For an unsaved-edits leave the keep label is "Continuar editando" and the confirm label is "Descartar alterações", the same words as the in-place reset on purpose: both throw away unsaved edits. One caller asks a different question and passes its own labels (the hotsite template gallery's undo confirmation, "Cancelar" and "Desfazer mesmo assim"); it is not an unsaved-edits leave and this rule does not rename it. Do not add a second dialog for an unsaved-edits leave.
 
-Leaving the dashboard through the Sidebar, the BottomNav or the MoreSheet with unsaved edits is to be guarded with the same dialog (decided 2026-12-06), and TD75 Story 5 delivers it. Until it ships the shell does not ask, on any screen, the guarded Service edit included. A new form page must not build its own shell interception: it registers its dirty state with the shared guard (TD75 Story 2 generalises `useServiceEditLeaveGuard` into it, Story 5 extends it to the shell). The customer account's own navigation (tab nav, `+ Novo` menu, avatar menu) is a separate decision (TD75 Story 8) and is not yet guarded.
+Leaving the dashboard through the Sidebar, the BottomNav or the MoreSheet with unsaved edits is to be guarded with the same dialog (decided 2026-12-06), and TD75 Story 5 delivers it. Until it ships the shell does not ask, on any screen, the guarded Service edit included. A new form page must not build its own shell interception. Until TD75 Story 2 generalises `useServiceEditLeaveGuard` into a shared guard (Story 5 then extends it to the shell), a new create or edit page wires `DiscardChangesDialog` on its Cancelar and topbar back the way Service edit does with that hook, and registers its dirty state with the shared guard once it exists. The customer account's own navigation (tab nav, `+ Novo` menu, avatar menu) is a separate decision (TD75 Story 8) and is not yet guarded.
 
 `docs/ANTI_PATTERNS.md` carries the row a reviewer applies to a new screen.
 
