@@ -2,6 +2,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { axe } from '@/axe-helper';
 import { renderWithIntl } from '@/test-utils';
 import { SettingsActionPane } from './SettingsFormActions';
 
@@ -63,6 +64,14 @@ describe('SettingsActionPane', () => {
       'Salvar configurações',
     ]);
     expect(screen.queryByText(/As configurações afetam/)).not.toBeInTheDocument();
+  });
+
+  it('has no accessibility violations with both discard controls drawn', async () => {
+    const { container } = renderWithIntl(
+      <SettingsActionPane isSubmitting={false} dirty onDiscard={noop} feedback={null} />,
+    );
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('renders no feedback card while there is no message', () => {

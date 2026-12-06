@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantSettingsResponse } from '@ikaro/types';
@@ -762,7 +762,7 @@ describe('SettingsForm', () => {
     }
 
     // A tenant as the server answers a save: the same settings with the street it stored.
-    function savedTenant(street: string): TenantSettingsResponse {
+    function savedTenant(street: string, state = 'MG'): TenantSettingsResponse {
       const tenant = buildTenant();
       const { businessInfo } = tenant.settings;
       return {
@@ -771,7 +771,7 @@ describe('SettingsForm', () => {
           ...tenant.settings,
           businessInfo: businessInfo && {
             ...businessInfo,
-            address: businessInfo.address && { ...businessInfo.address, street },
+            address: businessInfo.address && { ...businessInfo.address, street, state },
           },
         },
       };
@@ -835,22 +835,28 @@ describe('SettingsForm', () => {
     });
 
     it('shows what the server stored after a save, not what was typed, and discards back to it', async () => {
-      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova'));
+      mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova', 'SP'));
       const user = userEvent.setup();
       renderWithIntl(<SettingsForm initial={buildTenant()} />);
 
       await typeInto(user, 'Nome do estabelecimento *', '  Shop  ');
       await typeInto(user, 'Rua', '  Rua Nova  ');
+      await user.clear(screen.getByTestId('settings-address-state'));
+      await user.type(screen.getByTestId('settings-address-state'), 'sp');
       await user.click(screen.getByTestId('settings-submit-desktop'));
       expect(await screen.findByTestId('form-feedback')).toHaveTextContent('Configurações salvas!');
 
       expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Shop');
       expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(screen.getByTestId('settings-address-state')).toHaveValue('SP');
       expect(discard()).toBeDisabled();
 
       await typeInto(user, 'Rua', 'Outra rua');
+      await user.clear(screen.getByTestId('settings-address-state'));
+      await user.type(screen.getByTestId('settings-address-state'), 'rj');
       await user.click(discard());
       expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(screen.getByTestId('settings-address-state')).toHaveValue('SP');
       expect(screen.getByLabelText('Nome do estabelecimento *')).toHaveValue('Shop');
     });
 
@@ -913,7 +919,7 @@ describe('SettingsForm', () => {
       expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
     });
 
-    it('reads clean after a save from a page with a locked section, which sends none of its keys', async () => {
+    it('reads clean after a save from a page with a locked section, discards without touching it, and sends none of its keys', async () => {
       mockUpdateTenantSettings.mockResolvedValue(savedTenant('Rua Nova'));
       const user = userEvent.setup();
       renderWithIntl(
@@ -929,6 +935,18 @@ describe('SettingsForm', () => {
       expect(mockUpdateTenantSettings.mock.calls[0][0]).not.toHaveProperty('settings.booking');
       expect(screen.getByTestId('locked-section')).toBeInTheDocument();
       expect(discard()).toBeDisabled();
+
+      await typeInto(user, 'Cidade', 'Contagem');
+      await user.click(discard());
+
+      expect(screen.getByLabelText('Cidade')).toHaveValue('Belo Horizonte');
+      expect(screen.getByLabelText('Rua')).toHaveValue('Rua Nova');
+      expect(screen.getByTestId('locked-section')).toHaveTextContent('Bloqueado');
+      expect(discard()).toBeDisabled();
+
+      await user.click(screen.getByTestId('settings-submit-desktop'));
+      await waitFor(() => expect(mockUpdateTenantSettings).toHaveBeenCalledTimes(2));
+      expect(mockUpdateTenantSettings.mock.calls[1][0]).not.toHaveProperty('settings.booking');
     });
 
     it('measures edits against the values it opened with when the settings prop is replaced', async () => {

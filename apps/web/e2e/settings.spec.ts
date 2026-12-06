@@ -59,9 +59,11 @@ test.describe('tenant settings management (MANAGER)', () => {
       const discard = page.getByTestId('settings-discard-desktop');
       const field = page.getByTestId('settings-cancellation-window');
       const loaded = String(originalSettings.booking.cancellationWindowHours);
+      // Any value that differs from the stored one: 99 would read as clean on a tenant that has it.
+      const edited = loaded === '99' ? '98' : '99';
 
       await expect(discard).toBeDisabled();
-      await field.fill('99');
+      await field.fill(edited);
       await expect(discard).toBeEnabled();
 
       await discard.click();

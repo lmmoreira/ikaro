@@ -377,6 +377,46 @@ describe('BillingPlanTab — previewing', () => {
     expect(button('save')?.disabled).toBe(true);
   });
 
+  it('disables Descartar alterações while a save is pending', async () => {
+    saveBillingPlan.mockReturnValue(new Promise(() => undefined));
+    renderTab();
+    await ready();
+    await removeFormAndQuote();
+    expect(button('revert')?.disabled).toBe(false);
+
+    act(() => void button('save')?.onClick?.());
+
+    await waitFor(() => expect(saveBillingPlan).toHaveBeenCalledOnce());
+    await waitFor(() => expect(button('revert')?.disabled).toBe(true));
+  });
+
+  it('lists no Descartar alterações while loading, after a failed read or while provisioning', async () => {
+    const registered = (): readonly string[] =>
+      onActionChange.mock.calls.flatMap(([action]) =>
+        action ? action.buttons.map((candidate) => candidate.key) : [],
+      );
+
+    getBillingPlan.mockReturnValue(new Promise(() => undefined));
+    const loading = renderTab();
+    expect(screen.getByTestId('billing-plan-skeleton')).toBeTruthy();
+    expect(registered()).not.toContain('revert');
+    loading.unmount();
+
+    // Each state needs its own cache: a read still pending in the shared one would be reused.
+    client = makeTestQueryClient();
+    getBillingPlan.mockRejectedValue(new Error('down'));
+    const failed = renderTab();
+    await screen.findByTestId('billing-plan-error');
+    expect(registered()).not.toContain('revert');
+    failed.unmount();
+
+    client = makeTestQueryClient();
+    getBillingPlan.mockResolvedValue({ provisioning: true });
+    renderTab();
+    await screen.findByTestId('billing-provisioning');
+    expect(registered()).not.toContain('revert');
+  });
+
   it('Descartar alterações returns to the saved plan and clears the dirty state', async () => {
     renderTab();
     await ready();

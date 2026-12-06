@@ -198,6 +198,43 @@ describe('BillingIdentityTab — the form', () => {
     expect(button('revert')?.disabled).toBe(false);
   });
 
+  it('disables Descartar alterações while a save is pending', async () => {
+    updateBillingIdentity.mockReturnValue(new Promise(() => undefined));
+    renderTab();
+    await ready();
+    await userEvent.type(screen.getByLabelText('Razão social'), ' S/A');
+    await waitFor(() => expect(button('revert')?.disabled).toBe(false));
+
+    act(() => void button('save')?.onClick?.());
+
+    await waitFor(() => expect(updateBillingIdentity).toHaveBeenCalledOnce());
+    await waitFor(() => expect(button('revert')?.disabled).toBe(true));
+  });
+
+  it('lists no Descartar alterações while loading, after a failed read or while provisioning', async () => {
+    const registered = (): readonly string[] =>
+      onActionChange.mock.calls.flatMap(([action]) =>
+        action ? action.buttons.map((candidate) => candidate.key) : [],
+      );
+
+    getBillingIdentity.mockReturnValue(new Promise(() => undefined));
+    const loading = renderTab();
+    expect(screen.getByTestId('billing-identity-loading')).toBeTruthy();
+    expect(registered()).not.toContain('revert');
+    loading.unmount();
+
+    getBillingIdentity.mockRejectedValue(new Error('down'));
+    const failed = renderTab();
+    await screen.findByTestId('billing-identity-error');
+    expect(registered()).not.toContain('revert');
+    failed.unmount();
+
+    getBillingIdentity.mockResolvedValue({ provisioning: true });
+    renderTab();
+    await screen.findByTestId('billing-provisioning');
+    expect(registered()).not.toContain('revert');
+  });
+
   it('Descartar alterações restores what was loaded', async () => {
     renderTab();
     await ready();
