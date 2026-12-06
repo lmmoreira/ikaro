@@ -17,7 +17,7 @@
     .sum { background: #f3f4f6; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; font-size: 0.875rem; }
     .sum b { display: block; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; }
     .reason { font-size: 0.8125rem; opacity: 0.6; margin: 0; }
-    .fb-pane .fb-buttons .btn-primary[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .fb-pane .fb-buttons .btn-primary[disabled], .fb-pane .fb-buttons .btn-secondary[disabled], .fb-mobile-bar .btn-secondary[disabled] { opacity: 0.45; cursor: not-allowed; }
     textarea.form-input { min-height: 5rem; font-family: inherit; }
     .fb-mobile-bar.above-nav { bottom: 3.6rem; }
     .dlg-bg { display: none; position: fixed; inset: 0; background: rgba(17,24,39,0.5); z-index: 50; align-items: center; justify-content: center; padding: 1rem; }
@@ -46,9 +46,9 @@
 </head>
 <body>
   <!--
-    RULE: top-level page: Descartar alterações only while dirty. The pane holds buttons and the result only (no caption).
+    RULE: top-level page: Descartar alterações always present, disabled while clean. The pane holds buttons and the result only (no caption).
   -->
-  <div class="proto-note"><b>Regra mostrada:</b> página de topo, nada editado. <b>Decisão:</b> Só "Salvar configurações". Não existe "Cancelar" (não há lista para onde voltar) e "Descartar alterações" só aparece quando há edição. <b>Tela real:</b> /dashboard/settings (SettingsFormActions), hoje só Salvar + legenda (TD75 Story 3) <a href="index.html" style="color:#92400e">← índice</a></div>
+  <div class="proto-note"><b>Regra mostrada:</b> página de topo, nada editado. <b>Decisão:</b> "Descartar alterações" fica sempre na tela, desativado enquanto nada foi editado (o botão não some nem muda de lugar). Não existe "Cancelar" (não há lista para onde voltar). <b>Tela real:</b> /dashboard/settings (SettingsFormActions), hoje só Salvar + legenda (TD75 Story 3) <a href="index.html" style="color:#92400e">← índice</a></div>
   <div class="dashboard-topbar">
     <a href="index.html" style="display:flex;align-items:center;gap:0.375rem;text-decoration:none;color:var(--ba-text);font-size:0.9375rem;font-weight:600;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>Início</a>
     <h1 class="topbar-page-title">Configurações</h1>
@@ -130,7 +130,7 @@
     </aside>
     <main class="main-content">
       <div class="dashboard-body">
-        <div class="fb-layout"><div style="min-width:0;"><div class="section-card"><h2 class="f-h2">Negócio</h2><div class="form-group"><label class="form-label">Fuso horário</label><input class="form-input" value="America/Sao_Paulo" placeholder=""></div><div class="form-group"><label class="form-label">Antecedência mínima (horas)</label><input class="form-input" value="2" placeholder=""></div></div></div><aside class="fb-pane"><div class="card"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar configurações</button></div></div></aside></div>
+        <div class="fb-layout"><div style="min-width:0;"><div class="section-card"><h2 class="f-h2">Negócio</h2><div class="form-group"><label class="form-label">Fuso horário</label><input class="form-input" value="America/Sao_Paulo" placeholder=""></div><div class="form-group"><label class="form-label">Antecedência mínima (horas)</label><input class="form-input" value="2" placeholder=""></div></div></div><aside class="fb-pane"><div class="card"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar configurações</button><button type="button" class="btn-secondary" disabled>Descartar alterações</button></div></div></aside></div>
         <div style="height:9rem" class="lg-hide"></div>
       </div>
     </main>
@@ -177,6 +177,6 @@
     </button>
 
   </nav>
-  <div class="fb-mobile-bar above-nav"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar configurações</button></div></div>
+  <div class="fb-mobile-bar above-nav"><div class="fb-buttons"><button type="button" class="btn-primary" >Salvar configurações</button><button type="button" class="btn-secondary" disabled>Descartar alterações</button></div></div>
 </body>
 </html>

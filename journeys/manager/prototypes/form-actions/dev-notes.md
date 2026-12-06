@@ -9,7 +9,7 @@
 |---|---|---|---|
 | `01-resource-create-clean`, `01b-…-dirty-dialog` | Cancelar leaves at once when clean; asks (`DiscardChangesDialog`) when dirty | `ResourceCreateForm` (plain Link, no guard) | TD75 Story 2 |
 | `02-service-edit-guarded` | Cancelar and topbar back guarded; Sidebar not | `ServiceEditPage` + `useServiceEditLeaveGuard` | shipped; Story 5 decides the Sidebar |
-| `03-settings-clean`, `03b-settings-dirty` | top-level page: "Descartar alterações" only while dirty, resets in place, no dialog | `SettingsFormActions` (Salvar only, caption in the pane) | TD75 Story 3 |
+| `03-settings-clean`, `03b-settings-dirty` | top-level page: "Descartar alterações" always present, disabled while clean, resets in place, no dialog | `SettingsFormActions` (Salvar only, caption in the pane) | TD75 Story 3 |
 | `03c-billing-dados-dirty` | the shipped reference | `BillingActionPane`, `hasPaneContent` | shipped |
 | `04-staff-deactivate-confirm` | confirmation: primary = the action, secondary = Cancelar | `DeactivateConfirmPage` | shipped |
 | `05-sheet-reject` | sheet: Cancelar; typed text closes without a prompt | `RejectBookingSheet` | shipped |

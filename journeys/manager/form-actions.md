@@ -11,7 +11,7 @@
 flowchart TD
     Open["Screen opened"] --> Kind{"What kind of screen?"}
     Kind -->|"create / edit opened from a list"| Form["Form: primary = the action's name<br/>secondary = Cancelar"]
-    Kind -->|"top-level page (Settings, Billing)"| Top["Page: primary = Salvar…<br/>Descartar alterações only while dirty"]
+    Kind -->|"top-level page (Settings, Billing)"| Top["Page: primary = Salvar…<br/>Descartar alterações always present, disabled while clean"]
     Kind -->|"confirmation page"| Conf["Primary = the action<br/>secondary = Cancelar, or Voltar when the primary is a cancellation"]
     Kind -->|"sheet / dialog"| Sheet["Same rule as a confirmation<br/>never asks before closing"]
     Kind -->|"detail, result, step"| Nav["Voltar = plain navigation<br/>nothing to lose"]
