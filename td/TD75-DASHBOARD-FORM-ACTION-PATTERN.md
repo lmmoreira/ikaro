@@ -33,10 +33,12 @@ One principle: the label says what happens to the screen and to the edits.
 |---|---|---|
 | The action's own name ("Salvar", "Criar serviço", "Confirmar plano", "Desativar…") | The primary button | Every form and confirmation page |
 | **Cancelar** | Leaves the screen without doing the thing, so it always navigates away. When edits are unsaved it asks first with `DiscardChangesDialog` | Create and edit pages opened from a list, and destructive confirmation pages |
-| **Descartar alterações** | Stays on the page and resets the fields to the last saved values. Always on screen, disabled while nothing is unsaved (it neither appears nor moves). No dialog | Top-level pages with no list to return to: the Billing tabs and Settings |
+| **Descartar alterações** | Stays on the page and resets the fields to the last saved values. Always on screen, disabled while nothing is unsaved (it neither appears nor moves). No dialog | Top-level pages with no list to return to: Settings and the Billing Dados and Plano tabs |
 | **Voltar** | Pure navigation with nothing to lose | Detail views, result pages, steps of a flow |
 
 Decided: Billing keeps "Descartar alterações" on both tabs and Settings gets the same (the user chose it over "Cancelar" because Billing also has "Cancelar assinatura", and because "Cancelar" elsewhere means "leave this page"). The guard reuses `DiscardChangesDialog` and generalizes `useServiceEditLeaveGuard`; no new lint rule or detector is added.
+
+**Form buttons are stable (decided with the user, 2026-12-06).** On a top-level form page "Salvar…" and "Descartar alterações" are both on screen whenever the form is on screen and editable, and both are disabled while the form equals the last saved values, enabled once it differs, and disabled while saving. A button never appears or disappears with the dirty state. Where the form is not editable or not shown (Billing Plano read-only, loading, error or provisioning; Dados loading, error or provisioning; the Resumo and Cobranças tabs) there is no revert button at all, not even a disabled one. The leave buttons ("Cancelar", "Voltar") do not depend on edits and are always enabled. Today Billing already disables "Salvar" while clean but renders "Descartar alterações" only while dirty (`BillingIdentityForm.tsx`, `BillingPlanTab.tsx`); Settings has neither.
 
 **What the action pane holds (decided with the user while building M26-S30, 2026-12-05).** The pane holds buttons and the result message of an action, never a caption line that restates the tab or a button (for example "Esta aba é só leitura.", "Salva só a aba…", "Aguardando a confirmação do pagamento."). **Revised at the Story 1 discovery (2026-12-05, user decision):** two things besides buttons and the result message may sit in the pane, because they belong to the action itself and change with it: a live summary of the values the primary action will submit (Reschedule's "De / Para", the New booking step rail's client, services, date and total) and a one-line reason a button is disabled ("Disponível após o término do atendimento ({time})"). A static explanatory line never may. A screen with no button and no result message has no pane, and its content takes the whole width (the 22rem column is not reserved). An account for which the whole page is moot (an exempt Billing account) shows one notice on every tab and nothing else. Billing is the reference implementation (`BillingActionPane`, `hasPaneContent` in `features/billing/model/billing-tab-action.ts`); the audit checks every other `ActionPane` and `FormActionPane` screen against it.
 
@@ -353,7 +355,7 @@ Customer alerts detail and cancel confirmation, the recurring-schedule detail an
 graph TD
   S0[Story 0 audit] --> S1[Story 1 pattern doc]
   S1 --> S2[Story 2 shared leave guard]
-  S1 --> S3[Story 3 Settings revert]
+  S1 --> S3[Story 3 Settings and Billing stable buttons]
   S0 --> S4[Story 4 confirmation labels]
   S1 --> S4
   S2 --> S6[Story 6 action pane content]
@@ -536,7 +538,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 ---
 
-### Story 3 — "Descartar alterações" on Settings
+### Story 3 — Stable "Salvar" and "Descartar alterações" on Settings and the Billing Dados and Plano tabs
 
 **Agent:** frontend-ts
 **Complexity:** S
@@ -546,7 +548,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 **Revised by the Story 0 audit.** Settings has no dirty flag and no saved baseline: `SettingsForm.tsx` seeds its values from `initial` once and never replaces `initial` after a save, so a reset to `initial` would restore the values from before the last save; the baseline must become state. Its primary reads "Salvar configurações" (key `dashboard.settingsPage.submit`), not "Salvar". The pane also carries a caption line (`actionHint`, in `SettingsActionPane`), which this story removes together with the key, since the pane rule is buttons and results only and the file is already open. The mobile bar has no caption, so only the desktop pane changes.
 
-**Description:** Settings (`/dashboard/settings`) has only "Salvar configurações" (`SettingsFormActions.tsx`), so an edit can only be undone by editing it back by hand. Add "Descartar alterações" beside it, as on the Billing tabs: always present, disabled while the form equals the last saved values and enabled once it differs, it resets every field (including the hours editor and the sections a manager may not see) to those values, clears any save message, stays on the page, and opens no dialog. The dirty state and the saved baseline come from the form's own state; how the Settings form tracks them today (`SettingsForm.tsx` and its sections) is verified at discovery. The label comes from a locale key in both locales.
+**Description:** Settings (`/dashboard/settings`) has only "Salvar configurações" (`SettingsFormActions.tsx`), so an edit can only be undone by editing it back by hand. Add "Descartar alterações" beside it, and make "Salvar configurações" disabled while the form equals the last saved values (today it is always enabled). Both buttons are always on screen, disabled while the form equals the last saved values and enabled once it differs; "Descartar alterações" resets every field (including the hours editor and the sections a manager may not see) to those values, clears any save message, stays on the page, and opens no dialog. The dirty state and the saved baseline come from the form's own state; how the Settings form tracks them today (`SettingsForm.tsx` and its sections) is verified at discovery. The label comes from a locale key in both locales.
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
@@ -556,19 +558,21 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 - `apps/web/features/platform/components/settings/SettingsFormActions.tsx` (modify) and its spec
 - `apps/web/features/platform/components/settings/SettingsForm.tsx` (modify: the saved baseline and the reset) and its spec
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify)
+- `apps/web/features/billing/components/BillingIdentityForm.tsx` and `BillingPlanTab.tsx` (modify: the revert button is always in the list and `disabled: !dirty || isPending`, only where the form is editable) and their specs, which today assert the button is absent while clean
 - `apps/web/e2e/` Settings spec (extended)
 
 **Acceptance criteria — product:**
-- [ ] With no edit, Settings shows "Salvar configurações" and a disabled "Descartar alterações", and the pane holds no caption line.
-- [ ] After an edit, "Descartar alterações" appears; pressing it restores every field to the last saved values, removes the button, clears any message and does not leave the page or open a dialog.
+- [ ] With no edit, Settings shows a disabled "Salvar configurações" and a disabled "Descartar alterações", and the pane holds no caption line.
+- [ ] After an edit, both buttons are enabled; pressing "Descartar alterações" restores every field to the last saved values, disables both again, clears any message and does not leave the page or open a dialog.
+- [ ] On Billing Dados (form loaded) and Plano (editable), "Descartar alterações" is on screen and disabled while clean and enabled while dirty; in Plano read-only and the loading, error and provisioning states of both tabs there is no revert button.
 - [ ] After a successful save, the saved values are the new baseline: editing and discarding returns to them, not to the values from before the save.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] `SettingsFormActions.spec`: the button is present and disabled while clean, enabled while dirty
+  - [ ] `SettingsFormActions.spec`: both buttons are present and disabled while clean, enabled while dirty, disabled while saving
   - [ ] `SettingsForm.spec`: discard restores a text field, the hours editor and a toggle; discard after a save returns to the saved values; no dialog is rendered
 - E2E:
-  - [ ] one Settings scenario: change a field, "Descartar alterações", the field is back and the button is gone
+  - [ ] one Settings scenario: change a field, "Descartar alterações", the field is back and both buttons are disabled again
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
