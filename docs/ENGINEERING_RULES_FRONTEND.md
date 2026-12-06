@@ -325,7 +325,7 @@ Rulings the audit left open, each as decided with the user on 2026-12-05:
 
 ### Where each piece lives
 
-The rule uses the layers of § UI layer model and adds no component. "Salvar…" and "Descartar alterações" are `ui/button` atoms, and their disabled state is a prop of the button. `FormActionPane` and `ActionPane` are the layer-3 molecules that compose them. The dirty flag, the saved baseline and the reset live in a hook in `features/<domain>/hooks/`, never in the component, which only renders what the hook returns. The unsaved-changes guard that Story 2 and Story 5 build holds no business policy and sits above both shell and page, the same shape as the topbar status context; a page registers its dirty state with it and never reads the shell.
+The rule uses the layers of § UI layer model and adds no component. "Salvar…" and "Descartar alterações" are `ui/button` atoms, and their disabled state is a prop of the button. `FormActionPane` and `ActionPane` are the layer-3 molecules that compose them. The dirty flag, the saved baseline and the reset live in a hook in `features/<domain>/hooks/`, never in the component, which only renders what the hook returns. The unsaved-changes guard that Story 2 and Story 5 build holds no business policy and no per-page state in the shell; where it sits and how a page registers its dirty state is chosen at Story 5's discovery, so a page never reads the shell and never builds its own interception.
 
 ### What the action pane holds
 
