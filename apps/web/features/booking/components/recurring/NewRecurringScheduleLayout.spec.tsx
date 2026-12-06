@@ -39,6 +39,19 @@ describe('NewRecurringScheduleLayout', () => {
     expect(screen.getByText('Nothing is reserved yet.')).toBeInTheDocument();
   });
 
+  it('stacks the pane buttons at full width instead of leaving them side by side', () => {
+    render(
+      <ActionPane aside="Note">
+        <button type="button">Create</button>
+        <button type="button">Cancelar</button>
+      </ActionPane>,
+    );
+
+    const stack = screen.getByRole('button', { name: 'Create' }).parentElement;
+    expect(stack).toBe(screen.getByRole('button', { name: 'Cancelar' }).parentElement);
+    expect(stack).toHaveClass('flex', 'flex-col', '[&>*]:w-full');
+  });
+
   it('uses the shared action pane: a sticky desktop card and a fixed mobile bar', () => {
     render(
       <NewRecurringScheduleLayout testId="screen" pane={<button type="button">Go</button>}>
