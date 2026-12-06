@@ -1178,7 +1178,7 @@ Client-side validation uses the same pieces: `feedback.setFieldErrors({ duration
 
 ### 26. Screen composed of state hooks and presentational panels
 
-A feature screen whose state outgrows its markup (a form draft, the active tab, dirty tracking, a leave guard) is split in three: **hooks** own state and effects, the **page component** wires the hooks and passes plain props, **panels** render. Where each piece lives and what it may import: `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model. Canonical source: `features/booking/components/dashboard/services/ServiceEditPage.tsx` with `hooks/useServiceEditSession.ts`, `hooks/useServiceDetailsForm.ts` and `useServiceEditLeaveGuard.ts`.
+A feature screen whose state outgrows its markup (a form draft, the active tab, dirty tracking, a leave guard) is split in three: **hooks** own state and effects, the **page component** wires the hooks and passes plain props, **panels** render. Where each piece lives and what it may import: `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model. Canonical source: `features/booking/components/dashboard/services/ServiceEditPage.tsx` with `hooks/useServiceEditSession.ts`, `hooks/useServiceDetailsForm.ts`, and the leave guard `useDashboardLeaveGuard` (`shells/dashboard/components/`) over `useUnsavedChangesGuard` (`shared/lib/unsaved-changes/`).
 
 ```tsx
 'use client';

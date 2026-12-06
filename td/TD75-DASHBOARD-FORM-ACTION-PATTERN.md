@@ -505,17 +505,23 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **BFF endpoint spec:** none
 **New migration / i18n keys / env vars / feature flags:** the dialog's title, description and two button labels in a shared namespace of `packages/i18n/locales/{pt-BR,en}/web.json` (both locales), or none if the existing services keys are reused; no migration, env var or flag.
 
-**Files to create/modify:**
-- `apps/web/features/booking/components/dashboard/services/useServiceEditLeaveGuard.ts` (modify or move: generalized into the shared hook, location decided at discovery from `docs/REPOSITORY_STRUCTURE.md`; candidate `apps/web/shared/lib/`)
-- the shared hook and its spec (new)
-- `apps/web/shared/components/ui/form-action-pane.tsx` (modify: guarded Cancelar) and its spec
-- `apps/web/features/booking/components/dashboard/services/ServiceEditPage.tsx` (modify: uses the shared hook)
-- `apps/web/features/booking/components/dashboard/resources/ResourceCreateForm.tsx`, `ResourceEditFormFields.tsx` (modify) and their specs
+**Files to create/modify** (locked at discovery, 2026-12-06):
+- `apps/web/shared/lib/unsaved-changes/use-unsaved-changes-guard.ts` + `.spec.tsx` (create: the shell-agnostic core hook `useUnsavedChangesGuard({ isDirty, leaveHref, setOnBackOverride? })`; returns `{ discardConfirmOpen, closeDiscardConfirm, handleCancelClick, handleConfirmDiscard }`; owns the dialog state, the `beforeunload` listener and the topbar-back registration through the setter it is given; imports no shell, feature or `components/` directory)
+- `apps/web/shells/dashboard/components/use-dashboard-leave-guard.ts` + `.spec.tsx` (create: the dashboard adapter `useDashboardLeaveGuard(isDirty, leaveHref)`; reads `useDashboardTopbarStatus()?.setOnBackOverride` and calls the core; Story 5 extends this file)
+- `apps/web/features/booking/components/dashboard/services/useServiceEditLeaveGuard.ts` (delete: replaced by the adapter; `ServiceEditPage.tsx` switches to it with `/dashboard/services`, behaviour unchanged) and, if one exists, its spec (move onto the adapter)
+- `apps/web/shared/components/ui/form-action-pane.tsx` + `.spec.tsx` (modify: new optional `onCancelClick` prop on the Cancelar link in the desktop pane and the mobile bar; the `hint` prop and its `<hr>` block are removed; the pane renders no dialog, it is a `ui/` primitive and may not import a shell)
+- `apps/web/features/booking/components/dashboard/services/ServiceEditPage.tsx` (modify), `ServiceEditPage.spec.tsx`, `ServiceEditPage.legs.spec.tsx` (verify-only: they mock navigation and the topbar context, not the old hook)
+- `apps/web/features/booking/components/dashboard/resources/ResourceCreateForm.tsx`, `ResourceEditFormFields.tsx` (modify; `ResourceEditForm.tsx` verify-only: it sets `backHrefOverride`, which the guard's `onBackOverride` outranks) and their specs
 - `apps/web/features/booking/components/dashboard/services/ServiceCreatePage.tsx` (modify) and its spec
-- `apps/web/features/staff/components/team/StaffDetailPage.tsx`, `InviteForm.tsx` (modify: also drops the `hint` caption) and their specs
-- added by the audit (modify, with specs): `apps/web/features/booking/components/dashboard/bookings/mark-complete/MarkCompleteBookingPage.tsx`, `MarkCompleteActionRail.tsx`; `.../bookings/reschedule/RescheduleBookingPage.tsx`, `RescheduleActionRail.tsx`; `.../scheduling-exceptions/SchedulingExceptionReschedulePage.tsx`; `.../bookings/new-booking/NewBookingChooserPage.tsx`, `CustomerChooserStep.tsx`; `.../bookings/recurring/NewRecurringScheduleForStaff.tsx`
-- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify, if keys move)
-- `apps/web/e2e/` helper and spec for one create or edit page (new or extended, per `docs/TESTING_STRATEGY.md` § Layer 5)
+- `apps/web/features/staff/components/team/StaffDetailPage.tsx`, `InviteForm.tsx` (modify: `InviteForm` also drops the `hint` caption and shows the 7-day-expiry and same-e-mail text in the form body next to the e-mail field) and their specs
+- `apps/web/features/booking/components/dashboard/bookings/mark-complete/MarkCompleteBookingPage.tsx`, `MarkCompleteActionRail.tsx` (modify; the rail's Cancelar link goes through `onCancelClick`); `apps/web/features/booking/hooks/useMarkCompleteLoyalty.ts`, `useMarkCompleteSubmission.ts` (modify only if the page cannot read prices, points, photos and notes from what they already return; decided by the first spec that needs it) and their specs
+- `apps/web/app/dashboard/bookings/[id]/complete/page.tsx` (modify: `backHref` becomes the booking detail with the validated `returnTo` kept, as `reschedule/page.tsx:34` does with `appendReturnTo`) and a unit test of that derivation
+- `apps/web/features/booking/components/dashboard/bookings/reschedule/RescheduleBookingPage.tsx`, `RescheduleActionRail.tsx`; `.../scheduling-exceptions/SchedulingExceptionReschedulePage.tsx`; `.../bookings/new-booking/NewBookingChooserPage.tsx`, `CustomerChooserStep.tsx` (modify: the step reports its dirty state to the page through an `onDirtyChange` callback, the same shape as `useServiceDetailsForm`'s); `.../bookings/recurring/NewRecurringScheduleForStaff.tsx` (modify: "Voltar" becomes "Cancelar" with the guard); each with its spec
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify, both in the same change: the shared dialog title, keep and discard labels in one shared namespace, per-surface descriptions naming what would be lost, the invite text if it moves key, the staff New recurring "Cancelar")
+- `apps/web/e2e/resources-manage.spec.ts` (modify: one new `test` on Resources create; a `test.step` of the existing test is not possible because that test ends on the deactivated state and the dialog flow needs a fresh clean form)
+- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: the sentence "Until TD75 Story 2 generalises `useServiceEditLeaveGuard` ..." in § Form actions and unsaved changes now names the shared guard and its dashboard adapter) and `docs/AGENT_PATTERNS.md` (modify: the canonical-source pointer to `useServiceEditLeaveGuard.ts` in the "leave guard" pattern)
+- `td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` (modify: this contract)
+- not changed: `DiscardChangesDialog.tsx` (labels stay props), the hotsite callers, `SettingsFormActions.tsx` (Story 3), the customer account (Story 7), the Sidebar, BottomNav and MoreSheet (Story 5)
 
 **Acceptance criteria — product:**
 - [ ] On Resources create and edit, Service create, Staff detail and Staff invite, pressing "Cancelar" (or the topbar back button) with unsaved edits asks "Continuar editando" or "Descartar alterações"; keeping editing stays on the page with the edits, discarding leaves for the list.
@@ -529,15 +535,37 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] shared hook spec: dirty opens the dialog and does not navigate; clean navigates and opens nothing; confirm discards and navigates; `beforeunload` prevented only while dirty and removed on unmount
-  - [ ] `FormActionPane.spec`: a dirty form's Cancelar opens the dialog; a clean form's is a plain link (the negative guarantee has its own named test)
-  - [ ] one spec per migrated form (Resources create, Resources edit, Service create, Staff detail, Staff invite, and the five the audit added: Mark complete, Reschedule, Reschedule from the worklist, New booking step 0, the staff New recurring pattern form): dirty then Cancelar shows the dialog; untouched then Cancelar does not
-  - [ ] `form-action-pane.spec`: the pane renders no caption (the `hint` prop is gone); `InviteForm.spec`: the pane holds no caption line
-  - [ ] `ServiceEditPage.spec` still green with the shared hook
+  - [ ] `use-unsaved-changes-guard.spec.tsx`: `dirty_click_opens_dialog_and_does_not_navigate`; `clean_click_navigates_and_opens_nothing` (negative guarantee); `confirm_closes_dialog_and_navigates_to_leaveHref`; `keep_editing_closes_dialog_and_stays`; `beforeunload_prevented_only_while_dirty_and_listener_removed_on_unmount`; `topbar_back_registered_via_setter_dirty_opens_dialog_clean_navigates`; `topbar_back_cleared_on_unmount_and_on_route_change`
+  - [ ] `use-dashboard-leave-guard.spec.tsx`: `reads_setOnBackOverride_from_topbar_context`; `works_without_a_topbar_provider`
+  - [ ] `form-action-pane.spec.tsx`: `cancel_link_calls_onCancelClick_on_desktop_and_mobile`; `without_onCancelClick_cancel_is_a_plain_link` (negative guarantee); `renders_no_caption_line`
+  - [ ] one spec per migrated form, each with `dirty_cancel_shows_dialog`, `keep_editing_keeps_values`, `untouched_cancel_leaves_without_dialog`, `edit_then_revert_to_initial_is_clean`, `dirty_topbar_back_shows_dialog`, `failed_save_stays_guarded`: Resources create, Resources edit (baseline seeded from the loaded resource), Service create, Staff detail (baseline from `staff`), Staff invite, Reschedule, Reschedule from the worklist, New booking step 0 (guest fields and customer pick; `onDirtyChange` reaches the page so Cancelar and the topbar back agree; continuing to the next step does not prompt), staff New recurring (baseline is the initial draft: `serviceId` of the first service and the default time and date, not empty; untouched form is clean; a refusal or outcome returns to an editable form that is still guarded)
+  - [ ] Mark complete spec: each of line prices, loyalty points, photos and notes independently makes the form dirty; an unchanged pre-existing photo list is clean; `result_view_in_place_is_not_guarded` (after a successful completion the dirty flag is cleared, back and `beforeunload` do not prompt); a failed completion stays guarded
+  - [ ] `InviteForm.spec.tsx`: `pane_holds_only_buttons_and_result` and `form_body_shows_expiry_and_same_email_text` (pt-BR and en)
+  - [ ] `complete/page` derivation unit test: `cancel_and_topbar_back_both_go_to_booking_detail_keeping_validated_returnTo`; an invalid `returnTo` falls back; worklist reschedule: Cancelar and topbar back both equal `returnHref`
+  - [ ] `ServiceEditPage.spec.tsx` and `.legs.spec.tsx` stay green on the adapter (behaviour unchanged, `/dashboard/services` leave target)
+  - [ ] locale parity: the new dialog keys exist in both `pt-BR` and `en` (the existing i18n exhaustiveness test covers it)
+- Tenant isolation: none, no data access changes
 - E2E:
-  - [ ] one Playwright scenario on Resources create: edit a field, Cancelar, dialog, "Continuar editando" keeps the value, Cancelar again, "Descartar alterações" lands on the list; the other screens are covered by unit specs
+  - [ ] `resources-manage.spec.ts` new test `create_resource_cancel_asks_when_dirty`: open create, edit a field, Cancelar, dialog shown, "Continuar editando" keeps the value, Cancelar again, "Descartar alterações" lands on the Resources list; the other screens are unit-proven because the dialog is the shared component
+- Observability: none
 - [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean
+- [ ] `tsc --noEmit` clean, lint clean (the TD58-S14 and S15 layer rules hold for the two new files)
+- [ ] `pnpm architecture-check` clean (doc edits)
+
+**Resolved during story-discovery (2026-12-06):**
+- **Pattern:** a shell-agnostic core hook plus a thin dashboard adapter (ports-and-adapters in miniature) — force: the customer account (Story 7) has no `onBackOverride`, so the guard's dialog, dirty and `beforeunload` logic must not import the dashboard shell, while ten dashboard forms must not repeat the topbar wiring and Story 5 needs one place to register dirty state with the shell.
+- **Decisions:**
+  1. Hook layering → core in `shared/lib/unsaved-changes/`, adapter `useDashboardLeaveGuard` beside `topbar-status-context` (decided by: user; the alternative was the core alone with each caller passing the setter; reviewer leaned the same way).
+  2. Mark complete and the worklist reschedule: Cancelar and the topbar back both go to the screen the action was opened from: the booking detail with the validated `returnTo` for Mark complete, `returnHref` for the worklist (decided by: user; reviewer-accepted; adds the `complete/page.tsx` change).
+  3. Dirty baseline is the form's actual initial values captured once (empty defaults on a create form, the loaded entity on an edit form, the initial draft with its non-empty defaults on staff New recurring), compared by value so typing then reverting is clean; not a "touched" flag from `feedback.edit` (decided by: evidence, `NewRecurringScheduleForStaff.tsx:67`; reviewer-accepted).
+  4. A successful save that redirects needs no bypass, because the guard intercepts only Cancelar, the topbar back and `beforeunload`, not `router.push`. A page that shows its result in place (Mark complete's success view, Reschedule's `rescheduled`, New recurring's outcome) clears the dirty flag when the result renders; a failed save keeps it (decided by: evidence, `useServiceEditLeaveGuard.ts`; reviewer-accepted).
+  5. `FormActionPane` stays a `ui/` primitive: it takes `onCancelClick` and renders no dialog; the page renders `DiscardChangesDialog` as `ServiceEditPage` does (decided by: evidence, the TD58-S15 lint block in `eslint.config.js`).
+  6. New booking step 0: the chooser step owns the editable state and reports dirty to the page through `onDirtyChange`, so Cancelar and the topbar back share one flag (decided by: evidence, `useServiceDetailsForm`'s `onDirtyChange`; reviewer-accepted).
+  7. Scope: the staff New recurring pattern form is in this story; the customer New recurring and info-response forms are Story 7 (decided by: evidence, this TD).
+- **Design review:** guard → no I/O port; the second adapter is Story 7's customer adapter; provided by the caller passing the setter or the adapter reading the context (no module state). Likely next changes: Story 5 shell guard (the adapter and the topbar context, 2 to 3 files); Story 7 customer guard (one new adapter, the core unchanged). Load: n/a — not a hot path.
+- **Out of scope / Non-goals:** the Sidebar, BottomNav and MoreSheet guard (Story 5); the customer account (Stories 7 and 8); the Settings and Billing revert buttons (Story 3); confirmation labels (Story 4); sheets and dialogs (exempt by the rule); any lint rule or detector.
+- **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (0 critical, 5 important, 0 minor); every finding re-verified or accepted (the recurring baseline, the in-place result, the chooser state ownership, the `complete/page.tsx` file, the scope question corrected) and the two decision points went to the user, who confirmed the recommendations, so no second round.
+- **Not verified:** which of `useMarkCompleteLoyalty`/`useMarkCompleteSubmission` must expose more for a dirty flag; whether per-form specs already exist (each form's spec is "existing or new"); runtime precedence of `onBackOverride` over `backHrefOverride` on Resources and Staff detail (read from `Topbar.tsx:46-90`, not run); browser behaviour.
 
 ---
 
