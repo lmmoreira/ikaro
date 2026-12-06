@@ -648,12 +648,18 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **New migration / i18n keys / env vars / feature flags:** label keys changed or added in `packages/i18n/locales/{pt-BR,en}/web.json` (both locales), the list set by the audit; no migration, env var or flag.
 
 **Files to create/modify:**
-- `apps/web/features/booking/components/dashboard/resources/ResourceDeactivateConfirm.tsx` (modify: one secondary, fixed destination)
-- `apps/web/features/customer/components/my-account/ConfirmPage.tsx`, `CancelConfirmPage.tsx`, `RecurringScheduleEndConfirm.tsx`, `AvailabilityAlertCancelConfirm.tsx`, `NewRecurringScheduleResult.tsx` (modify) and their specs
-- `apps/web/features/booking/components/dashboard/bookings/sheets/AdminCancelBookingSheet.tsx`, `apps/web/features/booking/components/dashboard/scheduling-exceptions/ReassignSheet.tsx`, `apps/web/features/booking/components/dashboard/bookings/recurring/RecurringDecisionSheet.tsx` (modify) and their specs
-- no change: `DeactivateConfirmPage.tsx` (staff) and `ServiceDeactivatePage.tsx` already say "Cancelar"
-- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify)
-- `apps/web/e2e/` specs that assert the old labels (modify, found by grep)
+- `apps/web/features/booking/components/dashboard/resources/ResourceDeactivateConfirm.tsx` + `.spec.tsx` (modify: one "Cancelar" link to `/dashboard/resources` on both widths, the "Voltar para Recursos" link removed)
+- `apps/web/features/customer/components/my-account/ConfirmPage.tsx` + `.spec.tsx` (modify: `asideNote` prop and its `<p>` removed)
+- `apps/web/features/customer/components/my-account/CancelConfirmPage.tsx` + `.spec.tsx` (modify: caption removed, stale `confirmNote` fixture removed; "Voltar" and its `router.back()` stay)
+- `apps/web/features/customer/components/my-account/RecurringScheduleEndConfirm.tsx` + `.spec.tsx` (modify: secondary `common.cancel`, caption removed)
+- `apps/web/features/customer/components/my-account/AvailabilityAlertCancelConfirm.tsx` + `.spec.tsx` (modify: secondary `common.back`, caption removed; the spec click on `cancelKeep` updated)
+- `apps/web/features/customer/components/my-account/NewRecurringScheduleResult.tsx` + `.spec.tsx` (modify: the CONFLICT and FAILURE list links use `new.backButton`)
+- `apps/web/features/booking/components/dashboard/bookings/sheets/AdminCancelBookingSheet.tsx` + `.spec.tsx` (modify: `cancelLabel` = `common.back`)
+- `apps/web/features/booking/components/dashboard/scheduling-exceptions/ReassignSheet.tsx` + `.spec.tsx` (modify: `cancelLabel` = `common.cancel`)
+- `apps/web/features/booking/components/dashboard/bookings/recurring/RecurringDecisionSheet.tsx` + `.spec.tsx` (modify: `cancelLabel` = `common.cancel`)
+- `apps/web/features/booking/components/dashboard/scheduling-exceptions/CancelSheet.spec.tsx` (modify: pins the "Voltar" label; `CancelSheet.tsx` itself is verify-only)
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify: delete `customer.cancelConfirm.confirmNote`, `customer.recurringSchedules.endAside`, `customer.recurringSchedules.endKeep`, `customer.alerts.cancelAside`, `customer.alerts.cancelKeep`, `dashboard.recurringApproval.sheetBack`, `dashboard.resourcesPage.backToResources`)
+- verify-only: `apps/web/e2e/**` (no step clicks the old labels, grepped), `DeactivateConfirmPage.tsx` (staff) and `ServiceDeactivatePage.tsx` (already "Cancelar"), `BookingDecisionPanel.spec.tsx`, `journeys/{customer,manager}/prototypes/form-actions/` dev-notes
 
 **Acceptance criteria — product:**
 - [ ] Every confirmation page and sheet named in the revision blocks follows Story 1's rule: secondary "Voltar" when the primary is itself a cancellation (alert-cancel, booking-cancel, `AdminCancelBookingSheet`, `CancelSheet`), "Cancelar" otherwise (recurrence-end, `ReassignSheet`, `RecurringDecisionSheet`, the dashboard confirmations); each goes where the old button went (Resource deactivate: one button, same on desktop and mobile).
@@ -661,12 +667,30 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 - [ ] A result page after the action keeps "Voltar" navigation.
 
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] one spec per changed page or sheet asserting the label and its destination (a sheet: that it closes)
+- Unit (vitest jsdom; `useTranslations` is mocked to return the key, so a spec asserts the key, `common.back` vs `common.cancel`; the words are the unchanged `common.*` values):
+  - [ ] `CancelConfirmPage.spec.tsx`: the secondary is "Voltar" (`backButton`) and calls `router.back()`; no static caption in the normal state and in the failure state, where the error result still renders
+  - [ ] `RecurringScheduleEndConfirm.spec.tsx`: the secondary is `common.cancel` and pushes the schedule's detail path; no caption
+  - [ ] `AvailabilityAlertCancelConfirm.spec.tsx`: the secondary is `common.back` and pushes the alert's detail path; no caption; the existing click on the old key is updated
+  - [ ] `ConfirmPage.spec.tsx`: renders without `asideNote`; the pane holds the two buttons and, on failure, the feedback, and no other text
+  - [ ] `NewRecurringScheduleResult.spec.tsx`: CONFLICT and FAILURE show "Voltar" (`backButton`) linking to the list
+  - [ ] `AdminCancelBookingSheet.spec.tsx`: both shell dismiss controls (header and footer) show `common.back` and closing calls `onClose`
+  - [ ] `ReassignSheet.spec.tsx` and `RecurringDecisionSheet.spec.tsx`: the dismiss controls show `common.cancel` and close
+  - [ ] `CancelSheet.spec.tsx` (negative guarantee, holds by construction): the dismiss controls keep the `back` key
+  - [ ] `ResourceDeactivateConfirm.spec.tsx`: exactly one secondary in the desktop pane and one in the mobile pane, a link to `/dashboard/resources` (not `router.back()`), no "Voltar para Recursos"
+- Integration / tenant isolation: not applicable (labels only, no query, route or endpoint).
 - E2E:
-  - [ ] any existing Playwright step that clicks the old label is updated; no new scenario
+  - [ ] no new scenario; `grep` of `apps/web/e2e` finds no step on the old labels; re-run the grep at implementation
+- [ ] The dead keys are gone from both locales and `locale-family-key-parity.spec.ts` and the web exhaustiveness specs pass
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-06):**
+- **Pattern:** none, plain composition. Force: none; the story is a rename of labels and removal of a prop.
+- **Decisions:** 1. Source of the words → reuse `common.back` / `common.cancel` and `customer.recurringSchedules.new.backButton`, delete the per-page keys that held the old words, no renames (decided by: evidence, the keys exist in both locales; reviewer agreed). 2. `ConfirmPage` loses `asideNote`; the consequences each caption stated are already in the page's subtitle or notice, so no text moves (evidence, reviewer-accepted). 3. `CancelConfirmPage` "Voltar" keeps `router.back()`: the story keeps each page's destination except Resource; the audit's check is recorded here, it is history-dependent (a reload or deep link leaves the account) while the topbar back goes to `returnTo ?? /<slug>/my-account/bookings/<id>`; changing it is a separate scope decision (reviewer-accepted, the author's first proposal to change it was withdrawn). 4. The pane test asserts no static caption and keeps failure feedback (reviewer-accepted). 5. No E2E change (grep). 6. Complexity is M.
+- **Design review:** no new component; no port; likely next changes: a new confirmation picks `common.*` by the rule (1 file), the pattern's word changes (2 files, both locales); not a hot path.
+- **Out of scope / Non-goals:** the booking-cancel back destination; other sheets and dialogs that already say "Cancelar"; staff and service deactivate pages; Story 6's pane captions on other screens; shell navigation guards.
+- **Independent review:** Codex via /external-review · 1 round · CHANGES_REQUESTED (0 critical, 2 important, 1 minor, all accepted) · no disagreement left.
+- **Not verified:** the two form-actions prototypes' `dev-notes.md` (read first at implementation); that no spec outside the listed ones names a deleted key (the sweep found none; re-grep before deleting).
 
 ---
 
