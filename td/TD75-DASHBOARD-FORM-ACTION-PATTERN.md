@@ -420,7 +420,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 ---
 
-### Story 1 — Write the form-action pattern into the frontend rules
+### Story 1 — Write the form-action pattern into the frontend rules ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** S
