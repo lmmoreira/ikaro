@@ -464,6 +464,7 @@ describe('MarkCompleteBookingPage unsaved-changes guard', () => {
     await screen.findByText('Serviço concluído');
 
     expect(screen.queryByTestId('mark-complete-error')).not.toBeInTheDocument();
+    expect(screen.getByTestId('mark-complete-refresh-error')).toBeInTheDocument();
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(false);

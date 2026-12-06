@@ -222,18 +222,38 @@ describe('computeCompletedBookingForDisplay', () => {
     expect(onCompletedStatus).toHaveBeenCalled();
   });
 
-  it('shows the photos that were saved when the refresh after the completion fails', async () => {
+  it('flags the failed refresh instead of showing uploaded storage paths as photos', async () => {
     completeBookingMutateAsync.mockResolvedValue(undefined);
     vi.mocked(getBooking).mockRejectedValue(new Error('refresh failed'));
     const { result } = renderHook(() => useMarkCompleteSubmission(baseParams()), {
       wrapper: IntlWrapper,
     });
 
-    act(() => result.current.setAfterServicePhotoUrls(['https://cdn.test/new.jpg']));
+    act(() => result.current.setAfterServicePhotoUrls(['tenants/t-1/bookings/b-1/new.jpg']));
     await act(() => result.current.handleSubmit(preventableEvent()));
 
-    expect(result.current.completedBooking?.afterServicePhotoUrls).toEqual([
-      'https://cdn.test/new.jpg',
-    ]);
+    expect(result.current.refreshFailed).toBe(true);
+    expect(result.current.completedBooking).toBeNull();
+  });
+
+  it('reads the booking again on retry and clears the flag once it comes back', async () => {
+    completeBookingMutateAsync.mockResolvedValue(undefined);
+    vi.mocked(getBooking).mockRejectedValueOnce(new Error('refresh failed'));
+    const { result } = renderHook(() => useMarkCompleteSubmission(baseParams()), {
+      wrapper: IntlWrapper,
+    });
+    await act(() => result.current.handleSubmit(preventableEvent()));
+    expect(result.current.refreshFailed).toBe(true);
+
+    vi.mocked(getBooking).mockRejectedValueOnce(new Error('still failing'));
+    await act(() => result.current.retryRefresh());
+    expect(result.current.refreshFailed).toBe(true);
+
+    const refreshed = makeBooking({ status: 'COMPLETED' });
+    vi.mocked(getBooking).mockResolvedValueOnce(refreshed);
+    await act(() => result.current.retryRefresh());
+
+    expect(result.current.refreshFailed).toBe(false);
+    expect(result.current.completedBooking).toBe(refreshed);
   });
 });

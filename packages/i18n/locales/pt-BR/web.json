@@ -2460,6 +2460,8 @@
       "submitComplete": "Confirmar conclusão",
       "completeInvalidPrice": "Informe um valor válido para cada serviço.",
       "completeError": "Não foi possível concluir o agendamento. Tente novamente.",
+      "completeRefreshError": "O agendamento foi concluído, mas não conseguimos atualizar os detalhes. As fotos novas aparecem depois de atualizar.",
+      "completeRefreshRetry": "Atualizar",
       "rescheduleSheetTitle": "Reagendar",
       "rescheduleSheetDescription": "{name} • {date} às {time}",
       "currentSlotLabel": "Horário atual",

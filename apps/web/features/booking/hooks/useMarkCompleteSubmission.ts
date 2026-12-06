@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type SubmitEvent } from 'react';
+import { useCallback, useState, type SubmitEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { getBooking } from '@/features/booking/api/booking';
@@ -46,6 +46,10 @@ interface UseMarkCompleteSubmissionResult {
   readonly completed: boolean;
   readonly isSubmitting: boolean;
   readonly completedBooking: StaffBookingDetailResponse | null;
+  // The completion went through but reading the booking back failed: the result view says so and
+  // offers to read it again, since only the server can give the stored photos back as URLs.
+  readonly refreshFailed: boolean;
+  readonly retryRefresh: () => Promise<void>;
   readonly handleSubmit: (event: SubmitEvent<HTMLFormElement>) => Promise<void>;
 }
 
@@ -98,8 +102,22 @@ interface SubmitCompletionRuntime {
   readonly adminNotes: string;
   readonly mutateAsync: ReturnType<typeof useCompleteBooking>['mutateAsync'];
   readonly setError: (message: string | null) => void;
-  readonly setCompletedBooking: (booking: StaffBookingDetailResponse) => void;
+  readonly readBackCompletedBooking: () => Promise<void>;
   readonly setCompleted: (completed: boolean) => void;
+}
+
+// The booking as the server stores it after the completion. A failed read leaves the booking the
+// page opened with and flags it, because the photos just uploaded are storage paths and only the
+// server returns them as URLs.
+function useCompletedBooking(bookingId: string) {
+  const [completedBooking, setCompletedBooking] = useState<StaffBookingDetailResponse | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const readBack = useCallback(async (): Promise<void> => {
+    const refreshed = await getBooking(bookingId).catch(() => null);
+    if (refreshed !== null) setCompletedBooking(refreshed);
+    setRefreshFailed(refreshed === null);
+  }, [bookingId]);
+  return { completedBooking, refreshFailed, retryRefresh: readBack };
 }
 
 async function submitCompletion(runtime: SubmitCompletionRuntime): Promise<void> {
@@ -121,16 +139,9 @@ async function submitCompletion(runtime: SubmitCompletionRuntime): Promise<void>
       params.discountAmount,
     );
     await runtime.mutateAsync({ id: params.booking.bookingId, body });
-    // The booking is completed once the mutation resolves; the refresh only freshens the result
-    // view. When it fails the view shows what was just saved: the booking it opened with, with the
-    // photos that were submitted.
-    const refreshedBooking = await getBooking(params.booking.bookingId).catch(() => null);
-    runtime.setCompletedBooking(
-      refreshedBooking ?? {
-        ...params.booking,
-        afterServicePhotoUrls: [...runtime.afterServicePhotoUrls],
-      },
-    );
+    // The booking is completed once the mutation resolves; reading it back only freshens the
+    // result view.
+    await runtime.readBackCompletedBooking();
     params.onCompletedStatus();
     runtime.setCompleted(true);
   } catch (err) {
@@ -157,7 +168,7 @@ export function useMarkCompleteSubmission(
   const [adminNotes, setAdminNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
-  const [completedBooking, setCompletedBooking] = useState<StaffBookingDetailResponse | null>(null);
+  const completion = useCompletedBooking(params.booking.bookingId);
 
   const runtime: SubmitCompletionRuntime = {
     params,
@@ -167,7 +178,7 @@ export function useMarkCompleteSubmission(
     adminNotes,
     mutateAsync: completeBookingMutation.mutateAsync,
     setError,
-    setCompletedBooking,
+    readBackCompletedBooking: completion.retryRefresh,
     setCompleted,
   };
 
@@ -184,7 +195,7 @@ export function useMarkCompleteSubmission(
     error,
     completed,
     isSubmitting: completeBookingMutation.isPending,
-    completedBooking,
+    ...completion,
     handleSubmit,
   };
 }

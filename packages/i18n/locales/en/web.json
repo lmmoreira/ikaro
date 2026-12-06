@@ -2460,6 +2460,8 @@
       "submitComplete": "Confirm completion",
       "completeInvalidPrice": "Enter a valid amount for each service.",
       "completeError": "Could not complete the booking. Try again.",
+      "completeRefreshError": "The booking was completed, but we could not refresh its details. The new photos appear once it refreshes.",
+      "completeRefreshRetry": "Refresh",
       "rescheduleSheetTitle": "Reschedule",
       "rescheduleSheetDescription": "{name} • {date} at {time}",
       "currentSlotLabel": "Current slot",

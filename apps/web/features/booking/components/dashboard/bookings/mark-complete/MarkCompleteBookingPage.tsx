@@ -105,6 +105,8 @@ export function MarkCompleteBookingPage({
         discountAmount={loyalty.discountAmount}
         totalEarnedPoints={loyalty.totalEarnedPoints}
         backHref={agendaHref}
+        refreshFailed={submission.refreshFailed}
+        onRetryRefresh={() => void submission.retryRefresh()}
       />
     );
   }
