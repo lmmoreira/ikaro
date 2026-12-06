@@ -316,3 +316,57 @@ describe('ResourceCreateForm units', () => {
     );
   });
 });
+
+describe('ResourceCreateForm unsaved-changes guard', () => {
+  it('asks before leaving after an edit and keeps the typed name on "Continuar editando"', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByTestId('resource-identity-name-input')).toHaveValue('Sala 1');
+  });
+
+  it('leaves for the list when the discard is confirmed', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[1]!);
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/resources');
+  });
+
+  it('does not ask when untouched or when the edit was reverted', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'S');
+    await user.clear(screen.getByTestId('resource-identity-name-input'));
+    await user.click(getTypeOption('STAFF'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed save', async () => {
+    const user = userEvent.setup();
+    mutateAsync.mockRejectedValueOnce(new ApiError(500, 'Internal', { code: 'INTERNAL_ERROR' }));
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    await user.click(screen.getByTestId('resource-create-save-desktop'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+});

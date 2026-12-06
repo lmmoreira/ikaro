@@ -18,13 +18,19 @@ import { MarkCompleteLoyaltyPanel } from './MarkCompleteLoyaltyPanel';
 import { MarkCompleteSuccessView } from './MarkCompleteSuccessView';
 import { MarkCompleteSummaryCard } from './MarkCompleteSummaryCard';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
+import { isMarkCompleteDirty } from '@/features/booking/model/mark-complete-dirty';
 import { LabeledSection } from '@/shared/components/ui/labeled-section';
 import { Label } from '@/shared/components/ui/label';
 
 interface MarkCompleteBookingPageProps {
   readonly booking: StaffBookingDetailResponse;
   readonly tenantSlug: string;
+  // Where Cancelar and the topbar back lead: the booking the action was opened from.
   readonly backHref: string;
+  // Where the finished result leads.
+  readonly agendaHref: string;
   readonly pointsPerCurrencyUnit: number;
 }
 
@@ -32,6 +38,7 @@ export function MarkCompleteBookingPage({
   booking,
   tenantSlug,
   backHref,
+  agendaHref,
   pointsPerCurrencyUnit,
 }: MarkCompleteBookingPageProps): React.JSX.Element {
   const fieldId = useId();
@@ -64,6 +71,17 @@ export function MarkCompleteBookingPage({
     onCompletedStatus: () => setTopbarBookingStatus?.(BOOKING_STATUS.COMPLETED),
   });
 
+  // A completed booking shows its result in place, so nothing is left to lose.
+  const isDirty =
+    !submission.completed &&
+    isMarkCompleteDirty(booking, {
+      linePrices: loyalty.linePrices,
+      pointsUsed: loyalty.pointsUsed,
+      afterServicePhotoUrls: submission.afterServicePhotoUrls,
+      adminNotes: submission.adminNotes,
+    });
+  const leaveGuard = useDashboardLeaveGuard(isDirty, backHref);
+
   if (submission.completed) {
     const completedBookingForDisplay = computeCompletedBookingForDisplay(
       booking,
@@ -83,7 +101,7 @@ export function MarkCompleteBookingPage({
         pointsUsed={loyalty.pointsUsed}
         discountAmount={loyalty.discountAmount}
         totalEarnedPoints={loyalty.totalEarnedPoints}
-        backHref={backHref}
+        backHref={agendaHref}
       />
     );
   }
@@ -179,8 +197,13 @@ export function MarkCompleteBookingPage({
           error={submission.error}
           isSubmitting={submission.isSubmitting}
           backHref={backHref}
+          onCancelClick={leaveGuard.handleCancelClick}
         />
       </div>
+      <UnsavedChangesDialog
+        guard={leaveGuard}
+        description={t('markCompleteDiscardConfirmDescription')}
+      />
     </form>
   );
 }

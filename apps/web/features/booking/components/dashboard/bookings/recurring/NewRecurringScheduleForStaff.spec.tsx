@@ -13,6 +13,8 @@ import {
 } from '@/test-utils';
 import { NewRecurringScheduleForStaff } from './NewRecurringScheduleForStaff';
 
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const createRecurringScheduleAsStaff = vi.hoisted(() => vi.fn());
 vi.mock('@/features/booking/api/recurring-booking-schedules', () => ({
   createRecurringScheduleAsStaff,
@@ -535,5 +537,89 @@ describe('NewRecurringScheduleForStaff — when no service can recur', () => {
     expect(screen.getByTestId('new-schedule-no-services')).toHaveTextContent(
       'do not accept recurring reservations yet',
     );
+  });
+});
+
+describe('NewRecurringScheduleForStaff — the unsaved-changes guard', () => {
+  function cancelar(): HTMLElement {
+    return screen.getAllByTestId('new-schedule-back')[0]!;
+  }
+
+  async function submit(): Promise<void> {
+    fillPattern();
+    press('new-schedule-create');
+  }
+
+  it('names the leave button "Cancelar", not "Voltar", and sends it to the agenda', () => {
+    renderForm();
+
+    expect(cancelar()).toHaveTextContent('Cancelar');
+    expect(cancelar()).toHaveAttribute('href', '/dashboard/bookings');
+  });
+
+  it('leaves at once while the pattern still equals the defaults the form opened with', () => {
+    renderForm();
+
+    fireEvent.click(cancelar());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('asks after a weekday is chosen, and keeps the pattern on "Continuar editando"', () => {
+    renderForm();
+
+    pickWeekday('monday');
+    fireEvent.click(cancelar());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    const monday = screen
+      .getAllByTestId('new-schedule-weekday')
+      .find((candidate) => candidate.dataset.value === 'monday')!;
+    expect(monday).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('does not ask once the weekday is unpicked again', () => {
+    renderForm();
+
+    pickWeekday('monday');
+    pickWeekday('monday');
+    fireEvent.click(cancelar());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('stays guarded after a refused create that keeps the form', async () => {
+    createRecurringScheduleAsStaff.mockRejectedValue(
+      new ApiError(422, 'x', {
+        type: 't',
+        title: 't',
+        status: 422,
+        code: BookingErrorCode.SCHEDULED_IN_PAST,
+      }),
+    );
+    renderForm();
+
+    await submit();
+    await screen.findByTestId('new-schedule-notice');
+    fireEvent.click(cancelar());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('stops guarding once the created panel replaces the form', async () => {
+    createRecurringScheduleAsStaff.mockResolvedValue({
+      id: 's-1',
+      status: 'ACTIVE',
+      approvalHoldExpiresAt: null,
+    });
+    renderForm();
+
+    await submit();
+    await outcomePanel('ACTIVE');
+
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
   });
 });

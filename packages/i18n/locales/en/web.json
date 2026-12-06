@@ -18,6 +18,11 @@
       "spots": "spots",
       "images": "images",
       "percent": "%"
+    },
+    "unsavedChanges": {
+      "title": "Discard changes?",
+      "keepEditing": "Keep editing",
+      "discard": "Discard changes"
     }
   },
   "auth": {
@@ -1099,12 +1104,11 @@
       "lastNamePlaceholder": "Doe",
       "emailLabel": "Email *",
       "emailPlaceholder": "jane.doe@gmail.com",
-      "emailHint": "The invite is sent to this email. The person must sign in with a Google account using the same address.",
+      "emailHint": "The invite is sent to this email and expires in 7 days. The person must sign in with a Google account using the same address.",
       "roleLabel": "Role *",
       "roleStaffDesc": "Manages schedule, hours, and services",
       "roleManagerDesc": "Everything in Staff plus settings, hotsite, and team",
       "inviteSubmit": "Send invite",
-      "inviteAsideHint": "The invite expires in 7 days. The person must sign in with the same email provided.",
       "invitedSuccessTitle": "Invite sent!",
       "invitedSuccessBody": "Invite sent to {email}.",
       "fullNameLabel": "Full name *",
@@ -1128,7 +1132,9 @@
         "lastNameRequired": "Enter the last name.",
         "emailInvalid": "Invalid email.",
         "fullNameRequired": "Enter the name."
-      }
+      },
+      "discardConfirmDescription": "You have an invite that has not been sent. If you leave now, what you filled in will be lost.",
+      "discardConfirmDescriptionEdit": "You have unsaved changes to this team member. If you leave now, they'll be lost."
     },
     "resourcesPage": {
       "tabAll": "All ({count})",
@@ -1192,7 +1198,8 @@
       "errors": {
         "nameRequired": "Enter a name.",
         "staffRequired": "Select a team member."
-      }
+      },
+      "discardConfirmDescription": "You have unsaved changes to this resource. If you leave now, they'll be lost."
     },
     "hotsitePage": {
       "tabs": {
@@ -2539,7 +2546,9 @@
       "actorRoleStaff": "Team",
       "actorRoleCustomer": "Customer",
       "actorRoleGuest": "Customer",
-      "actorRoleSystem": "System"
+      "actorRoleSystem": "System",
+      "rescheduleDiscardConfirmDescription": "You picked a new time that hasn't been confirmed yet. If you leave now, the choice will be lost.",
+      "markCompleteDiscardConfirmDescription": "You've entered completion details that haven't been saved yet. If you leave now, they'll be lost."
     },
     "schedule": {
       "selectedDayLabel": "Selected day",
@@ -2956,7 +2965,8 @@
         "guestRequired": "Name, phone and e-mail are required.",
         "guestNote": "The e-mail receives the booking confirmation. It is recorded as a guest booking: no loyalty points and no account history.",
         "footerHint": "Someone who is not registered goes under New contact. In the next step you build the booking.",
-        "continue": "Continue"
+        "continue": "Continue",
+        "discardConfirmDescription": "You've picked a customer or filled in a contact that hasn't been used yet. If you leave now, the choice will be lost."
       },
       "booking": {
         "change": "Change",
@@ -3032,7 +3042,6 @@
       "changeCustomer": "Change customer",
       "createButton": "Create recurrence",
       "creating": "Creating…",
-      "backButton": "Back",
       "asideDraft": "We check every occurrence of the period before creating; if any is unavailable, nothing is created.",
       "asideValidation": "Fix the highlighted fields to create the recurrence.",
       "howTitle": "How it works",
@@ -3091,7 +3100,9 @@
         "chooseOther": "Choose another customer",
         "backToAgenda": "Back to the agenda",
         "createAnother": "Create another"
-      }
+      },
+      "cancelButton": "Cancel",
+      "discardConfirmDescription": "You've filled in a recurrence pattern that hasn't been created yet. If you leave now, it will be lost."
     },
     "billing": {
       "locked": {

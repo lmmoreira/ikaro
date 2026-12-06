@@ -1,6 +1,6 @@
 import { MarkCompleteBookingPage } from '@/features/booking/components/dashboard/bookings/mark-complete/MarkCompleteBookingPage';
 import { getAccessToken } from '@/features/auth/get-access-token';
-import { resolveReturnTo } from '@/features/booking/model/booking-navigation';
+import { appendReturnTo, resolveReturnTo } from '@/features/booking/model/booking-navigation';
 import { fetchTenantSettings } from '@/features/platform/api/tenant-settings.server';
 import { loadBookingDetailRouteData } from '@/shells/dashboard/model/booking-route.server';
 
@@ -28,7 +28,8 @@ export default async function BookingCompleteRoute({
     <MarkCompleteBookingPage
       booking={booking}
       tenantSlug={tenantSlug}
-      backHref={agendaHref}
+      backHref={appendReturnTo(`/dashboard/bookings/${id}`, returnHref)}
+      agendaHref={agendaHref}
       pointsPerCurrencyUnit={tenantSettings.settings.loyalty.pointsPerCurrencyUnit}
     />
   );

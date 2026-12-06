@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ResourceResponse, ResourceType, ResourceWorkingHours } from '@ikaro/types';
 import { useUpdateResource } from '@/features/booking/hooks/useResources';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { ResourceIdentityFields } from './ResourceIdentityFields';
 import { ResourceWorkingHoursEditor } from './ResourceWorkingHoursEditor';
 import { useResourceFormSupport } from './use-resource-form-support';
@@ -54,6 +56,14 @@ export function ResourceEditFormFields({
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
 
   const isSubmitting = isSubmittingLocal || updateResourceMutation.isPending;
+  const isDirty =
+    type !== (resource.type === 'LOCATION' ? 'ROOM' : resource.type) ||
+    refId !== (resource.refId ?? '') ||
+    name !== resource.name ||
+    JSON.stringify(workingHours) !== JSON.stringify(resource.workingHours) ||
+    turnoverMinutes !== String(resource.turnoverMinutes) ||
+    maxCapacity !== (resource.maxCapacity !== null ? String(resource.maxCapacity) : '');
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/resources');
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -155,8 +165,10 @@ export function ResourceEditFormFields({
           mobileSaveTestId="resource-edit-save-mobile"
           isSubmitting={isSubmitting}
           feedback={feedback.feedback}
+          onCancelClick={leaveGuard.handleCancelClick}
         />
       </div>
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
     </form>
   );
 }

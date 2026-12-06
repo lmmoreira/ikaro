@@ -9,10 +9,23 @@ import { getBooking } from '@/features/booking/api/booking';
 import { MarkCompleteBookingPage } from './MarkCompleteBookingPage';
 
 vi.mock('next/link', () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
+  default: ({
+    href,
+    children,
+    onClick,
+  }: {
+    href: string;
+    children: React.ReactNode;
+    onClick?: React.MouseEventHandler<HTMLAnchorElement>;
+  }) => (
+    <a href={href} onClick={onClick}>
+      {children}
+    </a>
   ),
 }));
+
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const completeBookingMutateAsync = vi.hoisted(() => vi.fn());
 const setBookingStatus = vi.hoisted(() => vi.fn());
@@ -128,6 +141,7 @@ describe('MarkCompleteBookingPage', () => {
         booking={makeBooking()}
         tenantSlug="lavacar-beloauto"
         backHref="/dashboard/bookings"
+        agendaHref="/dashboard/bookings"
         pointsPerCurrencyUnit={10}
       />,
     );
@@ -165,6 +179,7 @@ describe('MarkCompleteBookingPage', () => {
         booking={makeBooking()}
         tenantSlug="lavacar-beloauto"
         backHref="/dashboard/bookings"
+        agendaHref="/dashboard/bookings"
         pointsPerCurrencyUnit={10}
       />,
     );
@@ -200,6 +215,7 @@ describe('MarkCompleteBookingPage', () => {
         booking={makeBooking()}
         tenantSlug="lavacar-beloauto"
         backHref="/dashboard/bookings"
+        agendaHref="/dashboard/bookings"
         pointsPerCurrencyUnit={10}
       />,
     );
@@ -244,6 +260,7 @@ describe('MarkCompleteBookingPage', () => {
         booking={makeBooking()}
         tenantSlug="lavacar-beloauto"
         backHref="/dashboard/bookings/b-1"
+        agendaHref="/dashboard/bookings/b-1"
         pointsPerCurrencyUnit={10}
       />,
     );
@@ -271,6 +288,7 @@ describe('MarkCompleteBookingPage', () => {
         booking={makeBooking()}
         tenantSlug="lavacar-beloauto"
         backHref="/dashboard/bookings"
+        agendaHref="/dashboard/bookings"
         pointsPerCurrencyUnit={10}
       />,
     );
@@ -318,5 +336,105 @@ describe('MarkCompleteBookingPage', () => {
     expect(await screen.findByTestId('complete-loyalty-discount-applied')).toHaveTextContent(
       'Desconto fidelidade: -R$ 24,00',
     );
+  });
+});
+
+describe('MarkCompleteBookingPage unsaved-changes guard', () => {
+  function renderPage() {
+    return renderWithIntl(
+      <MarkCompleteBookingPage
+        booking={makeBooking()}
+        tenantSlug="lavacar-beloauto"
+        backHref="/dashboard/bookings/b-1"
+        agendaHref="/dashboard/bookings"
+        pointsPerCurrencyUnit={10}
+      />,
+    );
+  }
+
+  function clickCancelar(index = 0) {
+    return userEvent.click(screen.getAllByRole('link', { name: 'Cancelar' })[index]!);
+  }
+
+  it('sends Cancelar to the booking it was opened from', () => {
+    renderPage();
+
+    for (const link of screen.getAllByRole('link', { name: 'Cancelar' })) {
+      expect(link).toHaveAttribute('href', '/dashboard/bookings/b-1');
+    }
+  });
+
+  it('leaves at once when nothing was entered', async () => {
+    renderPage();
+
+    await clickCancelar();
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('asks after a line price is changed, and not after it is put back', async () => {
+    renderPage();
+    const price = screen.getAllByRole('spinbutton')[1]!;
+
+    await userEvent.clear(price);
+    await userEvent.type(price, '70');
+    await clickCancelar();
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+
+    await userEvent.clear(price);
+    await userEvent.type(price, '60');
+    await clickCancelar();
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('asks after loyalty points are applied', async () => {
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Usar todos' }));
+    await clickCancelar(1);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks after a note is typed and keeps it on "Continuar editando"', async () => {
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('Notas (opcional)'), 'Sem riscos');
+    await clickCancelar();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+
+    expect(screen.getByLabelText('Notas (opcional)')).toHaveValue('Sem riscos');
+  });
+
+  it('keeps the guard after a failed completion', async () => {
+    completeBookingMutateAsync.mockRejectedValue(new Error('boom'));
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('Notas (opcional)'), 'Sem riscos');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Confirmar conclusão' })[0]!);
+    await screen.findByTestId('mark-complete-error');
+    await clickCancelar();
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('stops guarding once the result is shown in place', async () => {
+    completeBookingMutateAsync.mockResolvedValue(undefined);
+    vi.mocked(getBooking).mockResolvedValue(makeBooking());
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('Notas (opcional)'), 'Sem riscos');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Confirmar conclusão' })[0]!);
+    await screen.findByText('Serviço concluído');
+
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Voltar à agenda' })
+        .every((link) => link.getAttribute('href') === '/dashboard/bookings'),
+    ).toBe(true);
   });
 });

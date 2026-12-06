@@ -21,6 +21,7 @@ interface RescheduleActionRailProps {
   readonly error: string | null;
   readonly pendingSubmit: boolean;
   readonly backHref: string;
+  readonly onCancelClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   readonly currentStart: Date;
   readonly currentEnd: Date;
   readonly selectedSlot: AvailableSlot | null;
@@ -34,6 +35,7 @@ export function RescheduleActionRail({
   error,
   pendingSubmit,
   backHref,
+  onCancelClick,
   currentStart,
   currentEnd,
   selectedSlot,
@@ -52,7 +54,9 @@ export function RescheduleActionRail({
             {t('submitReschedule')}
           </Button>
           <Button asChild variant="surface" className="w-full">
-            <Link href={backHref}>{commonT('cancel')}</Link>
+            <Link href={backHref} onClick={onCancelClick}>
+              {commonT('cancel')}
+            </Link>
           </Button>
 
           <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-sm text-blue-700/90">

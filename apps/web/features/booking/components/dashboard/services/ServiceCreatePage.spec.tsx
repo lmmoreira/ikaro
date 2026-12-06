@@ -247,3 +247,66 @@ describe('ServiceCreatePage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('ServiceCreatePage unsaved-changes guard', () => {
+  it('asks before leaving after an edit and keeps the typed name on "Continuar editando"', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ServiceCreatePage />);
+
+    await user.type(screen.getByLabelText('Nome do serviço'), 'Lavagem');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByLabelText('Nome do serviço')).toHaveValue('Lavagem');
+  });
+
+  it('leaves for the list when the discard is confirmed', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ServiceCreatePage />);
+
+    await user.type(screen.getByLabelText('Descrição'), 'Completa');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[1]!);
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/services');
+  });
+
+  it('does not ask for an untouched form or after an edit was reverted', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ServiceCreatePage />);
+
+    await user.type(screen.getByLabelText('Nome do serviço'), 'A');
+    await user.clear(screen.getByLabelText('Nome do serviço'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('treats a changed switch as unsaved', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ServiceCreatePage />);
+
+    await user.click(screen.getByRole('switch', { name: /Coleta e entrega/i }));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed save', async () => {
+    const user = userEvent.setup();
+    mockCreateService.mockRejectedValueOnce(
+      new ApiError(500, 'Internal', { code: 'INTERNAL_ERROR' }),
+    );
+    renderWithIntl(<ServiceCreatePage />);
+
+    await user.type(screen.getByLabelText('Nome do serviço'), 'Lavagem');
+    await user.type(screen.getByLabelText('Preço'), '50');
+    await user.type(screen.getByLabelText('Duração'), '30');
+    await user.click(screen.getAllByRole('button', { name: 'Criar serviço' })[0]!);
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+});

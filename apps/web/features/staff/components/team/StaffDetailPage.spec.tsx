@@ -185,4 +185,53 @@ describe('StaffDetailPage', () => {
       expect(link).toHaveAttribute('href', '/dashboard/team');
     }
   });
+
+  it('asks before leaving after an edit and keeps the edit on "Continuar editando"', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.type(screen.getByTestId('staff-detail-name-input'), ' Jr');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByTestId('staff-detail-name-input')).toHaveValue('Bruno Costa Jr');
+  });
+
+  it('asks after a role change and leaves for the team list when the discard is confirmed', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.click(getRoleOption('MANAGER'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[1]!);
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/team');
+  });
+
+  it('does not ask when the edit was reverted to the saved values', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.click(getRoleOption('MANAGER'));
+    await user.click(getRoleOption('STAFF'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed save', async () => {
+    const user = userEvent.setup();
+    mockUpdateStaff.mockRejectedValueOnce(
+      new ApiError(409, 'Conflict', { code: 'STAFF_LAST_ACTIVE_MANAGER' }),
+    );
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.click(getRoleOption('MANAGER'));
+    await user.click(getPrimarySaveButton());
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
 });

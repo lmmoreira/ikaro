@@ -11,6 +11,8 @@ import { Card, CardContent } from '@/shared/components/ui/card';
 import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { RoleSelectorField } from '@/features/staff/components/team/RoleSelectorField';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
@@ -62,6 +64,9 @@ export function StaffDetailPage({ staff }: StaffDetailPageProps): React.JSX.Elem
     setBackLabelOverride,
     setPageTitleOverride,
   ]);
+
+  const isDirty = name !== (staff.name ?? '') || role !== staff.role;
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/team');
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -132,8 +137,10 @@ export function StaffDetailPage({ staff }: StaffDetailPageProps): React.JSX.Elem
           mobileSaveTestId="staff-detail-save-mobile"
           isSubmitting={isSubmitting}
           feedback={feedback.feedback}
+          onCancelClick={leaveGuard.handleCancelClick}
         />
       </div>
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescriptionEdit')} />
     </form>
   );
 }

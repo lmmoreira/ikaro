@@ -13,8 +13,10 @@ interface FormActionPaneProps {
   readonly mobileSaveTestId: string;
   readonly isSubmitting: boolean;
   readonly feedback: FeedbackModel | null;
-  // Shown under the buttons of the desktop pane only; the mobile bar has no room for it.
-  readonly hint?: string;
+  // Called when Cancelar is clicked, before the link navigates. A form with unsaved edits passes
+  // the leave guard's handler, which cancels the navigation and asks first; without it Cancelar is
+  // a plain link.
+  readonly onCancelClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }
 
 // The save and cancel actions of a create or edit form, desktop pane and mobile bar, with the
@@ -28,7 +30,7 @@ export function FormActionPane({
   mobileSaveTestId,
   isSubmitting,
   feedback,
-  hint,
+  onCancelClick,
 }: FormActionPaneProps): React.JSX.Element {
   return (
     <ActionPane
@@ -43,20 +45,18 @@ export function FormActionPane({
             {submitLabel}
           </Button>
           <Button asChild variant="outline" className="w-full">
-            <Link href={cancelHref}>{cancelLabel}</Link>
+            <Link href={cancelHref} onClick={onCancelClick}>
+              {cancelLabel}
+            </Link>
           </Button>
-          {hint && (
-            <>
-              <hr className="border-t border-gray-200" />
-              <p className="text-sm leading-6 text-gray-500">{hint}</p>
-            </>
-          )}
         </>
       }
       mobileActions={
         <div className="grid grid-cols-2 gap-3">
           <Button asChild variant="outline" className="w-full">
-            <Link href={cancelHref}>{cancelLabel}</Link>
+            <Link href={cancelHref} onClick={onCancelClick}>
+              {cancelLabel}
+            </Link>
           </Button>
           <Button
             type="submit"

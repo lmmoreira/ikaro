@@ -8,7 +8,8 @@ import { NewBookingChooserPage } from './NewBookingChooserPage';
 
 const push = vi.hoisted(() => vi.fn());
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const router = vi.hoisted(() => ({ push }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/features/booking/hooks/useCustomerSearch', () => ({
   MIN_CUSTOMER_SEARCH_LENGTH: 5,
   useCustomerSearch: () => ({
@@ -91,5 +92,52 @@ describe('NewBookingChooserPage', () => {
 
       expect(push).toHaveBeenCalledWith('/dashboard/bookings');
     });
+  });
+});
+
+describe('NewBookingChooserPage unsaved-changes guard', () => {
+  it('asks before leaving after a customer was picked, and keeps the pick on "Continuar editando"', async () => {
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+
+    await userEvent.click(screen.getByTestId('customer-row'));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getAllByTestId('chooser-continue')[0]).toBeEnabled();
+  });
+
+  it('asks after guest details were typed, and leaves for the agenda when the discard is confirmed', async () => {
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+
+    await userEvent.click(screen.getAllByTestId('chooser-tab')[1]!);
+    fireEvent.change(screen.getByTestId('guest-name'), { target: { value: 'Maria' } });
+    await userEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(push).toHaveBeenCalledWith('/dashboard/bookings');
+  });
+
+  it('leaves at once when the guest fields were typed and then cleared', async () => {
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+
+    await userEvent.click(screen.getAllByTestId('chooser-tab')[1]!);
+    fireEvent.change(screen.getByTestId('guest-name'), { target: { value: 'Maria' } });
+    fireEvent.change(screen.getByTestId('guest-name'), { target: { value: '' } });
+    await userEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(push).toHaveBeenCalledWith('/dashboard/bookings');
+  });
+
+  it('continuing to the next step never asks', async () => {
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+
+    await userEvent.click(screen.getByTestId('customer-row'));
+    await userEvent.click(screen.getAllByTestId('chooser-continue')[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(push).toHaveBeenCalledWith('/dashboard/bookings/new/booking?customerId=cust%201');
   });
 });
