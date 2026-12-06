@@ -219,7 +219,21 @@ describe('computeCompletedBookingForDisplay', () => {
 
     expect(result.current.completed).toBe(true);
     expect(result.current.error).toBeNull();
-    expect(result.current.completedBooking).toBeNull();
     expect(onCompletedStatus).toHaveBeenCalled();
+  });
+
+  it('shows the photos that were saved when the refresh after the completion fails', async () => {
+    completeBookingMutateAsync.mockResolvedValue(undefined);
+    vi.mocked(getBooking).mockRejectedValue(new Error('refresh failed'));
+    const { result } = renderHook(() => useMarkCompleteSubmission(baseParams()), {
+      wrapper: IntlWrapper,
+    });
+
+    act(() => result.current.setAfterServicePhotoUrls(['https://cdn.test/new.jpg']));
+    await act(() => result.current.handleSubmit(preventableEvent()));
+
+    expect(result.current.completedBooking?.afterServicePhotoUrls).toEqual([
+      'https://cdn.test/new.jpg',
+    ]);
   });
 });

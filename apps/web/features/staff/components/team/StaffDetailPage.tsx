@@ -65,7 +65,9 @@ export function StaffDetailPage({ staff }: StaffDetailPageProps): React.JSX.Elem
     setPageTitleOverride,
   ]);
 
-  const isDirty = name !== (staff.name ?? '') || role !== staff.role;
+  // The values the form opened with, not the live prop.
+  const [opened] = useState({ name: staff.name ?? '', role: staff.role });
+  const isDirty = name !== opened.name || role !== opened.role;
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/team');
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {

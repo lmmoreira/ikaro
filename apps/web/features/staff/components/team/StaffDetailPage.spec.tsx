@@ -201,6 +201,18 @@ describe('StaffDetailPage', () => {
     expect(screen.getByTestId('staff-detail-name-input')).toHaveValue('Bruno Costa Jr');
   });
 
+  it('keeps asking when the staff prop later equals what was typed', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    const nameInput = screen.getByDisplayValue(STAFF.name ?? '');
+    await user.type(nameInput, ' Jr');
+    rerender(<StaffDetailPage staff={{ ...STAFF, name: `${STAFF.name} Jr` }} />);
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
   it('asks after a role change and leaves for the team list when the discard is confirmed', async () => {
     const user = userEvent.setup();
     renderWithIntl(<StaffDetailPage staff={STAFF} />);

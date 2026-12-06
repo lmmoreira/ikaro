@@ -366,6 +366,41 @@ describe('ResourceEditFormFields unsaved-changes guard', () => {
     expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
   });
 
+  it('keeps asking when a refetch makes the stored name equal what was typed', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(
+      <ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />,
+    );
+
+    await user.type(screen.getByTestId('resource-identity-name-input'), ' B');
+    rerender(
+      <ResourceEditFormFields
+        resourceId="r-1"
+        resource={{ ...ROOM_RESOURCE, name: `${ROOM_RESOURCE.name} B` }}
+      />,
+    );
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('does not ask for an untouched form when a refetch brings another stored name', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(
+      <ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />,
+    );
+
+    rerender(
+      <ResourceEditFormFields
+        resourceId="r-1"
+        resource={{ ...ROOM_RESOURCE, name: 'Outro nome' }}
+      />,
+    );
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
   it('treats a changed turnover as unsaved', async () => {
     const user = userEvent.setup();
     renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);

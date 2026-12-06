@@ -105,13 +105,15 @@ export function NewRecurringScheduleForStaff({
   const picks = useResourcePicks({ service, tenantSlug, draft, onChange: handleChange });
   // Only a created schedule leaves nothing to lose: a refused or failed result keeps the draft in
   // state, and "Alterar padrão" brings it back. The resources the form picked itself are not edits.
+  // The pick is captured the first time the options of the opening service are known: a later
+  // refetch can reorder or drop options, and that must not turn the user's own pick into the baseline.
+  const [preselected, setPreselected] = useState<readonly (string | null)[] | null>(null);
+  if (preselected === null && service !== null && draft.serviceId === initialDraft.serviceId) {
+    const offered = preselectedResourceIds(service, picks.options);
+    if (offered !== null) setPreselected(offered);
+  }
   const isDirty =
-    outcome?.kind !== 'ACTIVE' &&
-    isStaffPatternDirty(
-      draft,
-      initialDraft,
-      service === null ? null : preselectedResourceIds(service, picks.options),
-    );
+    outcome?.kind !== 'ACTIVE' && isStaffPatternDirty(draft, initialDraft, preselected);
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/bookings');
 
   if (service === null) {

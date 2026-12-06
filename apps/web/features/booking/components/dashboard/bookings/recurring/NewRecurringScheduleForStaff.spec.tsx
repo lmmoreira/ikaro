@@ -678,6 +678,42 @@ describe('NewRecurringScheduleForStaff — the unsaved-changes guard', () => {
     expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
   });
 
+  it('keeps the picked resource an edit when a refetch makes it the first one offered', async () => {
+    const requirement = (names: readonly string[]) => ({
+      requirements: [
+        {
+          serviceId: 's-1',
+          legIndex: null,
+          resourceType: 'ROOM',
+          selectionMode: 'CUSTOMER_CHOICE',
+          requiredQuantity: 1,
+          options: names.map((name) => ({ resourceId: name, name: `Sala ${name}` })),
+        },
+      ],
+    });
+    fetchServiceResourceOptions.mockResolvedValue(requirement(['A', 'B']));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWithIntl(
+      <QueryClientProvider client={queryClient}>
+        <NewRecurringScheduleForStaff
+          services={[eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] })]}
+          emptyReason="NONE_ENABLED"
+          tenantSlug="lavacar-bh"
+          customer={CUSTOMER}
+        />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getAllByTestId('new-schedule-create')[0]).toBeEnabled());
+    fireEvent.click(screen.getByRole('radio', { name: /Sala B/ }));
+
+    fetchServiceResourceOptions.mockResolvedValue(requirement(['B']));
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('radio', { name: /Sala A/ })).toBeNull());
+    fireEvent.click(cancelar());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
   it('keeps the draft guarded on a failed result, and asks through the topbar back there', async () => {
     createRecurringScheduleAsStaff.mockRejectedValue(new Error('network'));
     renderForm();

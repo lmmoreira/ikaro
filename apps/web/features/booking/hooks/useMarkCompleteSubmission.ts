@@ -122,9 +122,15 @@ async function submitCompletion(runtime: SubmitCompletionRuntime): Promise<void>
     );
     await runtime.mutateAsync({ id: params.booking.bookingId, body });
     // The booking is completed once the mutation resolves; the refresh only freshens the result
-    // view, which falls back to the booking it already has when the refresh fails.
+    // view. When it fails the view shows what was just saved: the booking it opened with, with the
+    // photos that were submitted.
     const refreshedBooking = await getBooking(params.booking.bookingId).catch(() => null);
-    if (refreshedBooking !== null) runtime.setCompletedBooking(refreshedBooking);
+    runtime.setCompletedBooking(
+      refreshedBooking ?? {
+        ...params.booking,
+        afterServicePhotoUrls: [...runtime.afterServicePhotoUrls],
+      },
+    );
     params.onCompletedStatus();
     runtime.setCompleted(true);
   } catch (err) {

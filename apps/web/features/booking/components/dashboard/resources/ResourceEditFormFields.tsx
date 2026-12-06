@@ -56,13 +56,23 @@ export function ResourceEditFormFields({
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
 
   const isSubmitting = isSubmittingLocal || updateResourceMutation.isPending;
+  // The values the form opened with: the resource prop follows the query, so a refetch must not
+  // move the baseline under what the user typed.
+  const [opened] = useState(() => ({
+    type,
+    refId,
+    name,
+    workingHours: JSON.stringify(workingHours),
+    turnoverMinutes,
+    maxCapacity,
+  }));
   const isDirty =
-    type !== (resource.type === 'LOCATION' ? 'ROOM' : resource.type) ||
-    refId !== (resource.refId ?? '') ||
-    name !== resource.name ||
-    JSON.stringify(workingHours) !== JSON.stringify(resource.workingHours) ||
-    turnoverMinutes !== String(resource.turnoverMinutes) ||
-    maxCapacity !== (resource.maxCapacity !== null ? String(resource.maxCapacity) : '');
+    type !== opened.type ||
+    refId !== opened.refId ||
+    name !== opened.name ||
+    JSON.stringify(workingHours) !== opened.workingHours ||
+    turnoverMinutes !== opened.turnoverMinutes ||
+    maxCapacity !== opened.maxCapacity;
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/resources');
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
