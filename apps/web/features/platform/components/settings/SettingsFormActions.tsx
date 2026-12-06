@@ -28,7 +28,9 @@ export function SettingsActionPane({
   const t = useTranslations('dashboard.settingsPage');
   const commonT = useTranslations('common');
   const submitLabel = isSubmitting ? commonT('loading') : t('submit');
-  const discardDisabled = !dirty || isSubmitting;
+  // Both buttons follow the same rule: nothing to save or discard while the form equals the saved
+  // values, and neither while a save is under way.
+  const actionsDisabled = !dirty || isSubmitting;
 
   return (
     <ActionPane
@@ -38,7 +40,7 @@ export function SettingsActionPane({
             type="submit"
             data-testid="settings-submit-desktop"
             className="w-full"
-            disabled={isSubmitting}
+            disabled={actionsDisabled}
           >
             {submitLabel}
           </Button>
@@ -47,7 +49,7 @@ export function SettingsActionPane({
             variant="outline"
             data-testid="settings-discard-desktop"
             className="w-full"
-            disabled={discardDisabled}
+            disabled={actionsDisabled}
             onClick={onDiscard}
           >
             {t('discard')}
@@ -61,7 +63,7 @@ export function SettingsActionPane({
             variant="outline"
             data-testid="settings-discard-mobile"
             className="flex-1"
-            disabled={discardDisabled}
+            disabled={actionsDisabled}
             onClick={onDiscard}
           >
             {t('discard')}
@@ -70,7 +72,7 @@ export function SettingsActionPane({
             type="submit"
             data-testid="settings-submit-mobile"
             className="flex-1"
-            disabled={isSubmitting}
+            disabled={actionsDisabled}
           >
             {submitLabel}
           </Button>

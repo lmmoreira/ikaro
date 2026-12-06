@@ -197,11 +197,25 @@ test.describe('billing: a tenant without a feature', () => {
         for (const feature of SETTINGS_SECTION_FEATURES) {
           await expect(lockedCard(managerPage, feature)).toHaveCount(has(feature) ? 0 : 1);
         }
-        // A save from a page with a locked section sends none of its keys: the stored values are
-        // unchanged afterwards.
+        // A save from a page with a locked section sends none of its keys: only the edited e-mail
+        // (a field no plan can lock) differs afterwards. Salvar is disabled until something is
+        // edited, so the save starts with that edit, and the original e-mail goes back after.
+        const email = managerPage.getByTestId('settings-email');
+        const originalEmail = await email.inputValue();
+        await email.fill('locked-page-save@example.com');
         await managerPage.getByTestId('settings-submit-desktop').click();
         await expect(managerPage.getByTestId('form-feedback')).toBeVisible();
-        expect((await getTenantSettings(managerPage)).settings).toEqual(before);
+        const after = (await getTenantSettings(managerPage)).settings;
+        expect({ ...after, businessInfo: { ...after.businessInfo, email: originalEmail } }).toEqual(
+          {
+            ...before,
+            businessInfo: { ...before.businessInfo, email: originalEmail },
+          },
+        );
+        expect(after.businessInfo?.email).toBe('locked-page-save@example.com');
+        await email.fill(originalEmail);
+        await managerPage.getByTestId('settings-submit-desktop').click();
+        await expect(managerPage.getByTestId('form-feedback')).toBeVisible();
 
         for (const [type, feature] of Object.entries(HOTSITE_MODULE_FEATURE) as [
           HotsiteModuleType,

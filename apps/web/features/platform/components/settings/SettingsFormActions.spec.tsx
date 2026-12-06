@@ -9,10 +9,14 @@ import { SettingsActionPane } from './SettingsFormActions';
 const noop = (): void => undefined;
 
 describe('SettingsActionPane', () => {
-  it('keeps Salvar enabled while nothing is edited and disables it while saving', () => {
+  it('disables Salvar while nothing is edited, enables it once the form is dirty and disables it while saving', () => {
     const { rerender } = renderWithIntl(
       <SettingsActionPane isSubmitting={false} dirty={false} onDiscard={noop} feedback={null} />,
     );
+    expect(screen.getByTestId('settings-submit-desktop')).toBeDisabled();
+    expect(screen.getByTestId('settings-submit-mobile')).toBeDisabled();
+
+    rerender(<SettingsActionPane isSubmitting={false} dirty onDiscard={noop} feedback={null} />);
     expect(screen.getByTestId('settings-submit-desktop')).not.toBeDisabled();
     expect(screen.getByTestId('settings-submit-mobile')).not.toBeDisabled();
 
