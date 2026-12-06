@@ -337,6 +337,17 @@ The action pane (`ActionPane`, `FormActionPane`) holds the buttons, the result m
 
 Leaving the dashboard through the Sidebar, the BottomNav or the MoreSheet with unsaved edits is to be guarded with the same dialog (decided 2026-12-06), and TD75 Story 5 delivers it. Until it ships the shell does not ask, on any screen, the guarded Service edit included. A new form page must not build its own shell interception. Cancelar and the topbar back of a create or edit page go through the shared guard: `useUnsavedChangesGuard` (`shared/lib/unsaved-changes/`, no shell import) and its dashboard adapter `useDashboardLeaveGuard` (`shells/dashboard/components/`), which the page gives its dirty flag and leave target and whose dialog state it renders with `DiscardChangesDialog`; `FormActionPane` takes the guard's click handler as `onCancelClick` and renders no dialog (TD75 Story 2). Story 5 extends the adapter to the shell. The customer account's own navigation (tab nav, `+ Novo` menu, avatar menu) is a separate decision (TD75 Story 8) and is not yet guarded.
 
+### What a guarded form measures its edits against
+
+A guarded form is dirty when its values differ from the values it **opened with**, captured once and compared by value (typing then reverting is clean). Four mistakes cost TD75 Story 2 three review rounds, each from treating data that can change under the form as fixed:
+
+- **Never compare with a live prop or query result.** An edit form seeded from `resource` or `staff` and measured against that prop moves its baseline whenever the query refetches (refetch on focus is on): the stored value can become equal to what was typed, so the form reads clean and Cancelar discards the edit silently, or another manager's change prompts an untouched form. Capture the opening values in state (`useState(() => …)`) and compare with those.
+- **A value the form picks for itself after async data arrives (the first resource offered) is part of the baseline, captured the first time its source is known.** Recomputing it from the current options lets a refetch that reorders or drops options turn the user's own pick into the baseline. A different pick is an edit.
+- **A result or fallback shown after a save never renders form state as server data.** An uploaded file's value in the form is a storage path; the web never turns a path into a URL (`docs/API_CONTRACTS.md` § Stored objects in responses and requests). When reading the saved record back fails, keep what the page opened with, say the details could not be refreshed and offer a retry.
+- **The guard clears only for a successful in-place result.** A refused or failed save keeps the draft guarded.
+
+Test it with a `rerender` that hands the form changed props (or a refetch that changes the options) after the user edited: the dialog must still open for the edit, and must not open for an untouched form.
+
 `docs/ANTI_PATTERNS.md` carries the row a reviewer applies to a new screen.
 
 ## Every `apps/web` route renders per request — verify the rendering mode before designing around a cache
