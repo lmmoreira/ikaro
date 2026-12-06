@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AvailableSlot, StaffBookingDetailResponse } from '@ikaro/types';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ApiError } from '@/shared/lib/api/errors';
 import { fetchBookingAvailability } from '@/features/booking/api/availability';
 import { RescheduleBookingPage } from './RescheduleBookingPage';
 
+const setOnBackOverride = vi.fn();
 vi.mock('@/features/booking/components/public/AvailabilityCarousel', () => ({
   AvailabilityCarousel: ({ onSelectDate }: { readonly onSelectDate: (date: string) => void }) => (
     <button type="button" onClick={() => onSelectDate('2026-06-17')}>
@@ -40,6 +41,9 @@ vi.mock('@/features/booking/components/public/SlotPicker', () => ({
   ),
 }));
 
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
 vi.mock('@/features/booking/api/availability', () => ({
   fetchBookingAvailability: vi.fn(),
 }));
@@ -58,6 +62,7 @@ vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
     bookingStatus: null,
     setBookingStatus,
+    setOnBackOverride,
   }),
 }));
 
@@ -475,5 +480,136 @@ describe('RescheduleBookingPage — injected confirm (the "Reservas a resolver" 
     expect(await screen.findByTestId('reschedule-error')).toHaveTextContent(
       'O novo horário deve ser no futuro.',
     );
+  });
+});
+
+describe('RescheduleBookingPage unsaved-changes guard', () => {
+  function renderPage() {
+    return renderWithIntl(
+      <RescheduleBookingPage
+        booking={makeBooking()}
+        tenantSlug="lavacar-bh"
+        maxBookingAdvanceDays={90}
+        timezone="UTC"
+        backHref="/dashboard/bookings/b-1"
+        agendaHref="/dashboard/schedule"
+      />,
+    );
+  }
+
+  function clickCancelar(index = 0) {
+    return userEvent.click(screen.getAllByRole('link', { name: 'Cancelar' })[index]!);
+  }
+
+  it('leaves at once with nothing chosen', async () => {
+    renderPage();
+
+    await clickCancelar();
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('asks after a note is typed and keeps it on "Continuar editando"', async () => {
+    renderPage();
+
+    await userEvent.type(screen.getByRole('textbox'), 'Cliente avisou');
+    await clickCancelar();
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByRole('textbox')).toHaveValue('Cliente avisou');
+  });
+
+  it('asks after a slot is chosen, and after a different day is picked', async () => {
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: 'choose date' }));
+    await clickCancelar();
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks again from the mobile Cancelar and points the discard at the leave target', async () => {
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: 'choose date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'choose slot' }));
+    await clickCancelar(1);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed reschedule', async () => {
+    rescheduleBookingMutateAsync.mockRejectedValue(
+      new ApiError(500, 'Internal', { code: 'INTERNAL_ERROR' }),
+    );
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: 'choose date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'choose slot' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reagendar' })[0]!);
+    await screen.findByTestId('reschedule-error');
+    await clickCancelar();
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('sends the discard to the injected back target, as the worklist reschedule does', async () => {
+    renderWithIntl(
+      <RescheduleBookingPage
+        booking={makeBooking()}
+        tenantSlug="lavacar-bh"
+        maxBookingAdvanceDays={90}
+        timezone="UTC"
+        backHref="/dashboard/scheduling-exceptions"
+        agendaHref="/dashboard/scheduling-exceptions"
+        confirmReschedule={vi.fn()}
+        onRescheduled={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('link', { name: 'Cancelar' })[0]).toHaveAttribute(
+      'href',
+      '/dashboard/scheduling-exceptions',
+    );
+    await userEvent.type(screen.getByRole('textbox'), 'Cliente avisou');
+    await clickCancelar();
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(router.push).toHaveBeenCalledWith('/dashboard/scheduling-exceptions');
+  });
+
+  it('stops guarding once the success view is shown in place', async () => {
+    rescheduleBookingMutateAsync.mockResolvedValue(undefined);
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: 'choose date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'choose slot' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reagendar' })[0]!);
+    await screen.findByText('Agendamento reagendado');
+
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    router.push.mockClear();
+    renderPage();
+
+    await userEvent.type(screen.getByRole('textbox'), 'Cliente avisou');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    router.push.mockClear();
+    renderPage();
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(router.push).toHaveBeenCalledWith('/dashboard/bookings/b-1');
   });
 });

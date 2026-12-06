@@ -9,7 +9,7 @@ import { DiscardChangesDialog } from '@/shared/components/DiscardChangesDialog';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
 import { useCreatedNotice } from './use-created-notice';
 import { useTabFeedback } from './service-tab-action';
-import { useServiceEditLeaveGuard } from './useServiceEditLeaveGuard';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { ServiceEditActionPanels } from './ServiceEditPanels';
 import { ServiceEditTabBar } from './ServiceEditTabBar';
 import { ServiceEditDetailsTab } from './ServiceEditDetailsTab';
@@ -80,7 +80,7 @@ export function ServiceEditPage({
     dismissCreatedNotice: created.dismiss,
   });
   const { discardConfirmOpen, closeDiscardConfirm, handleCancelClick, handleConfirmDiscard } =
-    useServiceEditLeaveGuard(anyDirty);
+    useDashboardLeaveGuard(anyDirty, '/dashboard/services');
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">

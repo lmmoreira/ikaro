@@ -8,6 +8,8 @@ import { useTranslations } from 'next-intl';
 import type { ResourceType, ResourceWorkingHours } from '@ikaro/types';
 import { useCreateResource } from '@/features/booking/hooks/useResources';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { ResourceIdentityFields } from './ResourceIdentityFields';
 import { ResourceWorkingHoursEditor } from './ResourceWorkingHoursEditor';
 import { useResourceFormSupport } from './use-resource-form-support';
@@ -53,6 +55,14 @@ export function ResourceCreateForm(): React.JSX.Element {
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
 
   const isSubmitting = isSubmittingLocal || createResourceMutation.isPending;
+  const isDirty =
+    type !== 'STAFF' ||
+    refId !== '' ||
+    name !== '' ||
+    workingHours !== null ||
+    turnoverMinutes !== '0' ||
+    maxCapacity !== '';
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/resources');
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -144,8 +154,10 @@ export function ResourceCreateForm(): React.JSX.Element {
           mobileSaveTestId="resource-create-save-mobile"
           isSubmitting={isSubmitting}
           feedback={feedback.feedback}
+          onCancelClick={leaveGuard.handleCancelClick}
         />
       </div>
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
     </form>
   );
 }

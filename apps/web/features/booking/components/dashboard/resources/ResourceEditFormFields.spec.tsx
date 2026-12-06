@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResourceResponse } from '@ikaro/types';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ApiError } from '@/shared/lib/api/errors';
 import { ResourceEditFormFields } from './ResourceEditFormFields';
 
@@ -43,6 +43,10 @@ const LOCATION_RESOURCE: ResourceResponse = {
   isActive: true,
 };
 
+const setOnBackOverride = vi.fn();
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ setOnBackOverride }),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
@@ -331,5 +335,114 @@ describe('ResourceEditFormFields units', () => {
     expect(screen.getByTestId('resource-max-capacity-input').parentElement).toHaveTextContent(
       'vagas',
     );
+  });
+});
+
+describe('ResourceEditFormFields unsaved-changes guard', () => {
+  it('asks before leaving after an edit and leaves for the list when confirmed', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    await user.type(screen.getByTestId('resource-identity-name-input'), ' B');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/resources');
+  });
+
+  it('does not ask for a form that still equals the loaded resource, or after a revert', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+
+    const nameInput = screen.getByTestId('resource-identity-name-input');
+    await user.type(nameInput, 'x');
+    await user.type(nameInput, '{Backspace}');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[1]!);
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('keeps asking when a refetch makes the stored name equal what was typed', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(
+      <ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />,
+    );
+
+    await user.type(screen.getByTestId('resource-identity-name-input'), ' B');
+    rerender(
+      <ResourceEditFormFields
+        resourceId="r-1"
+        resource={{ ...ROOM_RESOURCE, name: `${ROOM_RESOURCE.name} B` }}
+      />,
+    );
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('does not ask for an untouched form when a refetch brings another stored name', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(
+      <ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />,
+    );
+
+    rerender(
+      <ResourceEditFormFields
+        resourceId="r-1"
+        resource={{ ...ROOM_RESOURCE, name: 'Outro nome' }}
+      />,
+    );
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('treats a changed turnover as unsaved', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    const turnover = document.getElementById('resource-turnover-minutes') as HTMLInputElement;
+    await user.clear(turnover);
+    await user.type(turnover, '20');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed save', async () => {
+    const user = userEvent.setup();
+    mutateAsync.mockRejectedValueOnce(new ApiError(500, 'Internal', { code: 'INTERNAL_ERROR' }));
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    await user.type(screen.getByTestId('resource-identity-name-input'), ' B');
+    await user.click(screen.getByTestId('resource-edit-save-desktop'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    routerPush.mockClear();
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    await userEvent.type(screen.getByTestId('resource-identity-name-input'), ' B');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    routerPush.mockClear();
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/resources');
   });
 });

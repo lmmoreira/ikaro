@@ -23,6 +23,8 @@ import {
 } from '@/shared/lib/i18n/resolve-error-message';
 import { useRescheduleBooking } from '@/features/booking/hooks/useBookingMutations';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { SlotConflictAlert } from './SlotConflictAlert';
 import { BookingClientCard } from '../detail/BookingClientCard';
 import { RescheduleActionRail } from './RescheduleActionRail';
@@ -63,7 +65,8 @@ export function RescheduleBookingPage({
   const rescheduleBookingMutation = useRescheduleBooking();
   const topbarStatus = useDashboardTopbarStatus();
   const setTopbarBookingStatus = topbarStatus?.setBookingStatus;
-  const [selectedDate, setSelectedDate] = useState(booking.scheduledAt.slice(0, 10));
+  const initialDate = booking.scheduledAt.slice(0, 10);
+  const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +84,10 @@ export function RescheduleBookingPage({
   const currentStart = new Date(booking.scheduledAt);
   const currentEnd = new Date(currentStart.getTime() + booking.totalDurationMins * 60_000);
   const pendingSubmit = rescheduleBookingMutation.isPending || isSubmittingLocal;
+  // A finished reschedule shows its result in place, so nothing is left to lose.
+  const isDirty =
+    !rescheduled && (selectedSlot !== null || adminNotes !== '' || selectedDate !== initialDate);
+  const leaveGuard = useDashboardLeaveGuard(isDirty, backHref);
 
   useEffect(() => {
     setTopbarBookingStatus?.(booking.status);
@@ -244,11 +251,16 @@ export function RescheduleBookingPage({
           error={error}
           pendingSubmit={pendingSubmit}
           backHref={backHref}
+          onCancelClick={leaveGuard.handleCancelClick}
           currentStart={currentStart}
           currentEnd={currentEnd}
           selectedSlot={selectedSlot}
         />
       </div>
+      <UnsavedChangesDialog
+        guard={leaveGuard}
+        description={t('rescheduleDiscardConfirmDescription')}
+      />
     </form>
   );
 }

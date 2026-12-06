@@ -18,6 +18,11 @@
       "spots": "vagas",
       "images": "imagens",
       "percent": "%"
+    },
+    "unsavedChanges": {
+      "title": "Descartar alterações?",
+      "keepEditing": "Continuar editando",
+      "discard": "Descartar alterações"
     }
   },
   "auth": {
@@ -1099,12 +1104,11 @@
       "lastNamePlaceholder": "Oliveira",
       "emailLabel": "E-mail *",
       "emailPlaceholder": "maria.oliveira@gmail.com",
-      "emailHint": "O convite é enviado para este e-mail. A pessoa precisa entrar com uma conta Google que use o mesmo endereço.",
+      "emailHint": "O convite é enviado para este e-mail e expira em 7 dias. A pessoa precisa entrar com uma conta Google que use o mesmo endereço.",
       "roleLabel": "Função *",
       "roleStaffDesc": "Gerencia agenda, horários e serviços",
       "roleManagerDesc": "Tudo da Equipe + configurações, hotsite e time",
       "inviteSubmit": "Enviar convite",
-      "inviteAsideHint": "O convite expira em 7 dias. A pessoa deve entrar com o mesmo e-mail informado.",
       "invitedSuccessTitle": "Convite enviado!",
       "invitedSuccessBody": "Convite enviado para {email}.",
       "fullNameLabel": "Nome completo *",
@@ -1128,7 +1132,9 @@
         "lastNameRequired": "Informe o sobrenome.",
         "emailInvalid": "E-mail inválido.",
         "fullNameRequired": "Informe o nome."
-      }
+      },
+      "discardConfirmDescription": "Você tem um convite não enviado. Se sair agora, os dados preenchidos serão perdidos.",
+      "discardConfirmDescriptionEdit": "Você tem alterações não salvas neste membro da equipe. Se sair agora, elas serão perdidas."
     },
     "resourcesPage": {
       "tabAll": "Todos ({count})",
@@ -1192,7 +1198,8 @@
       "errors": {
         "nameRequired": "Informe o nome.",
         "staffRequired": "Selecione um profissional."
-      }
+      },
+      "discardConfirmDescription": "Você tem alterações não salvas neste recurso. Se sair agora, elas serão perdidas."
     },
     "hotsitePage": {
       "tabs": {
@@ -2453,6 +2460,8 @@
       "submitComplete": "Confirmar conclusão",
       "completeInvalidPrice": "Informe um valor válido para cada serviço.",
       "completeError": "Não foi possível concluir o agendamento. Tente novamente.",
+      "completeRefreshError": "O agendamento foi concluído, mas não conseguimos atualizar os detalhes. As fotos novas aparecem depois de atualizar.",
+      "completeRefreshRetry": "Atualizar",
       "rescheduleSheetTitle": "Reagendar",
       "rescheduleSheetDescription": "{name} • {date} às {time}",
       "currentSlotLabel": "Horário atual",
@@ -2539,7 +2548,9 @@
       "actorRoleStaff": "Equipe",
       "actorRoleCustomer": "Cliente",
       "actorRoleGuest": "Cliente",
-      "actorRoleSystem": "Sistema"
+      "actorRoleSystem": "Sistema",
+      "rescheduleDiscardConfirmDescription": "Você escolheu um novo horário que ainda não foi confirmado. Se sair agora, a escolha será perdida.",
+      "markCompleteDiscardConfirmDescription": "Você preencheu dados da conclusão que ainda não foram salvos. Se sair agora, eles serão perdidos."
     },
     "schedule": {
       "selectedDayLabel": "Dia selecionado",
@@ -2956,7 +2967,8 @@
         "guestRequired": "Nome, telefone e e-mail são obrigatórios.",
         "guestNote": "O e-mail recebe a confirmação do agendamento. Fica registrado como reserva de convidado: sem pontos de fidelidade e sem histórico de conta.",
         "footerHint": "Quem ainda não tem cadastro entra em Novo contato. No próximo passo você monta o agendamento.",
-        "continue": "Continuar"
+        "continue": "Continuar",
+        "discardConfirmDescription": "Você escolheu um cliente ou preencheu um contato que ainda não foi usado. Se sair agora, a escolha será perdida."
       },
       "booking": {
         "change": "Trocar",
@@ -3032,7 +3044,6 @@
       "changeCustomer": "Trocar cliente",
       "createButton": "Criar recorrência",
       "creating": "Criando…",
-      "backButton": "Voltar",
       "asideDraft": "Verificamos todas as ocorrências do período antes de criar; se alguma não estiver disponível, nada é criado.",
       "asideValidation": "Corrija os campos destacados para criar a recorrência.",
       "howTitle": "Como funciona",
@@ -3091,7 +3102,9 @@
         "chooseOther": "Escolher outro cliente",
         "backToAgenda": "Voltar à agenda",
         "createAnother": "Criar outra"
-      }
+      },
+      "cancelButton": "Cancelar",
+      "discardConfirmDescription": "Você preencheu um padrão de recorrência que ainda não foi criado. Se sair agora, ele será perdido."
     },
     "billing": {
       "locked": {

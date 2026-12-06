@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { InviteForm } from './InviteForm';
 
 const routerPush = vi.fn();
 const mockInviteStaff = vi.fn();
 const mockSetStaffRoleStatus = vi.fn();
 
+const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
@@ -24,6 +25,7 @@ vi.mock('@/features/staff/hooks/useStaff', () => ({
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
     setStaffRoleStatus: mockSetStaffRoleStatus,
+    setOnBackOverride,
   }),
 }));
 
@@ -202,5 +204,92 @@ describe('InviteForm', () => {
     for (const link of cancelLinks) {
       expect(link).toHaveAttribute('href', '/dashboard/team');
     }
+  });
+
+  it('asks before leaving when a field was edited, and keeps the values on "Continuar editando"', async () => {
+    renderWithIntl(<InviteForm />);
+
+    await userEvent.type(screen.getByLabelText('Nome *'), 'Ana');
+    await userEvent.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Nome *')).toHaveValue('Ana');
+  });
+
+  it('discards the edits and leaves for the team list from the dialog', async () => {
+    renderWithIntl(<InviteForm />);
+
+    await userEvent.click(getRoleOption('MANAGER'));
+    await userEvent.click(screen.getAllByRole('link', { name: 'Cancelar' })[1]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/team');
+  });
+
+  it('does not ask when nothing was edited, or when an edit was reverted', async () => {
+    renderWithIntl(<InviteForm />);
+
+    await userEvent.type(screen.getByLabelText('Nome *'), 'A');
+    await userEvent.clear(screen.getByLabelText('Nome *'));
+    await userEvent.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed save', async () => {
+    mockInviteStaff.mockRejectedValueOnce(
+      new ApiError(500, 'Internal', { code: 'INTERNAL_ERROR' }),
+    );
+    renderWithIntl(<InviteForm />);
+
+    await userEvent.type(screen.getByLabelText('Nome *'), 'Ana');
+    await userEvent.type(screen.getByLabelText('Sobrenome *'), 'Silva');
+    await userEvent.type(screen.getByLabelText('E-mail *'), 'ana@lavacar.com.br');
+    await userEvent.click(getPrimarySubmitButton());
+    await userEvent.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('puts the expiry and same-email text in the form body and no caption in the pane', () => {
+    renderWithIntl(<InviteForm />);
+
+    expect(screen.getByText(/expira em 7 dias.*mesmo endereço/)).toBeInTheDocument();
+    const pane = screen.getByTestId('action-pane-desktop');
+    expect(within(pane).queryByText(/expira/)).not.toBeInTheDocument();
+    expect(within(pane).queryByRole('separator')).not.toBeInTheDocument();
+  });
+
+  it('says the same in English: the expiry and the same address, in the form body', () => {
+    renderWithIntl(<InviteForm />, { locale: 'en' });
+
+    expect(screen.getByText(/expires in 7 days.*same address/)).toBeInTheDocument();
+    const pane = screen.getByTestId('action-pane-desktop');
+    expect(within(pane).queryByText(/expires/)).not.toBeInTheDocument();
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    routerPush.mockClear();
+    renderWithIntl(<InviteForm />);
+
+    await userEvent.type(screen.getByLabelText('Nome *'), 'Ana');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    routerPush.mockClear();
+    renderWithIntl(<InviteForm />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/team');
   });
 });

@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
+import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { formatDuration } from '@/shared/lib/formatting/format-duration';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { BookingCompletionSummary } from '../detail/BookingCompletionSummary';
@@ -19,6 +20,8 @@ interface MarkCompleteSuccessViewProps {
   readonly discountAmount: number;
   readonly totalEarnedPoints: number;
   readonly backHref: string;
+  readonly refreshFailed: boolean;
+  readonly onRetryRefresh: () => void;
 }
 
 // Extracted from MarkCompleteBookingPage (TD37-S5A) — the post-completion success screen is a
@@ -33,6 +36,8 @@ export function MarkCompleteSuccessView({
   discountAmount,
   totalEarnedPoints,
   backHref,
+  refreshFailed,
+  onRetryRefresh,
 }: MarkCompleteSuccessViewProps): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
   const { formatDateLong, formatTime } = useFormatting();
@@ -65,6 +70,14 @@ export function MarkCompleteSuccessView({
       asideBody={t('completedAsideBody')}
       primaryAction={{ label: t('backToAgenda'), href: backHref }}
     >
+      {refreshFailed && (
+        <FeedbackMessage
+          title={t('completeRefreshError')}
+          onRetry={onRetryRefresh}
+          retryLabel={t('completeRefreshRetry')}
+          testId="mark-complete-refresh-error"
+        />
+      )}
       <LabeledSection title={t('scheduleSection')}>
         <Card>
           <CardContent className="p-4">

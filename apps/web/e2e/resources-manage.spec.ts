@@ -106,6 +106,32 @@ test.describe('manager resource management flow', () => {
     await expect(page.getByTestId('resource-hours-locked')).toBeVisible();
     await expect(page.getByTestId('resource-hours-inherit-toggle')).not.toBeVisible();
   });
+
+  // One scenario for the shared unsaved-changes guard: the other create and edit pages use the same
+  // hook and dialog and are proven by their component specs.
+  test('Cancelar on an edited create form asks first, keeps the edit, and discards on confirm', async ({
+    page,
+  }) => {
+    await loginAsStaff(page, 'admin@lavacar.com.br', 'lavacar-beloauto');
+
+    await page.goto('/dashboard/resources/new');
+    await page.locator('[data-testid="resource-identity-type-option"][data-type="ROOM"]').click();
+    const nameInput = page.getByTestId('resource-identity-name-input');
+    await nameInput.fill('Sala descartada');
+
+    await page.getByRole('link', { name: 'Cancelar' }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL('/dashboard/resources/new');
+
+    await dialog.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(nameInput).toHaveValue('Sala descartada');
+
+    await page.getByRole('link', { name: 'Cancelar' }).click();
+    await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
+    await expect(page).toHaveURL('/dashboard/resources');
+  });
 });
 
 test.describe('resource management access control', () => {

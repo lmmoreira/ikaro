@@ -8,7 +8,7 @@
 | File | Rule shown | Real screen (today) | Aligned by |
 |---|---|---|---|
 | `01-resource-create-clean`, `01b-…-dirty-dialog` | Cancelar leaves at once when clean; asks (`DiscardChangesDialog`) when dirty | `ResourceCreateForm` (plain Link, no guard) | TD75 Story 2 |
-| `02-service-edit-guarded` | Cancelar and topbar back guarded; Sidebar not | `ServiceEditPage` + `useServiceEditLeaveGuard` | shipped; Story 5 decides the Sidebar |
+| `02-service-edit-guarded` | Cancelar and topbar back guarded; Sidebar not | `ServiceEditPage` + `useDashboardLeaveGuard` | shipped; Story 5 decides the Sidebar |
 | `03-settings-clean`, `03b-settings-dirty` | top-level page: "Salvar" and "Descartar alterações" always present while the form is editable, both disabled while clean, Descartar resets in place, no dialog | `SettingsFormActions` (Salvar only, caption in the pane) | TD75 Story 3 |
 | `03c-billing-dados-dirty`, `03d-billing-dados-clean` | the same rule on Billing Dados (Plano editable behaves alike; no revert button where the form is read-only, loading, error or provisioning) | `BillingIdentityForm`, `BillingPlanTab` (revert is rendered only while dirty today) | TD75 Story 3 |
 | `04-staff-deactivate-confirm` | confirmation: primary = the action, secondary = Cancelar | `DeactivateConfirmPage` | shipped |

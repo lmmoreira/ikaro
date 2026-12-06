@@ -12,6 +12,8 @@ import { Card, CardContent } from '@/shared/components/ui/card';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { ServiceFormFields } from './ServiceFormFields';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { SectionLabel } from '@/shared/components/ui/section-label';
 import { SwitchField } from '@/shared/components/ui/switch-field';
 import { ChoiceCard } from '@/shared/components/ui/choice-card';
@@ -35,6 +37,16 @@ export function ServiceCreatePage(): React.JSX.Element {
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
 
   const isSubmitting = isSubmittingLocal || createServiceMutation.isPending;
+  const isDirty =
+    name !== '' ||
+    description !== '' ||
+    priceAmount !== '' ||
+    durationMinutes !== '' ||
+    loyaltyPointsValue !== '0' ||
+    requiresPickupAddress ||
+    bookingModel !== 'APPOINTMENT' ||
+    !isActive;
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/services');
 
   useEffect(() => {
     setTopbarServiceStatus?.(isActive ? 'ACTIVE' : 'INACTIVE');
@@ -154,8 +166,10 @@ export function ServiceCreatePage(): React.JSX.Element {
           mobileSaveTestId="service-create-save-mobile"
           isSubmitting={isSubmitting}
           feedback={feedback.feedback}
+          onCancelClick={leaveGuard.handleCancelClick}
         />
       </div>
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
     </form>
   );
 }

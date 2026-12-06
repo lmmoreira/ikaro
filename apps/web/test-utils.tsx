@@ -309,3 +309,13 @@ export function TabActionFeedback({
     </FeedbackMessage>
   );
 }
+
+// The handler a page registered for the dashboard topbar's back button, read from the spy a spec
+// gave `setOnBackOverride`: the dashboard adapter hands the topbar's state setter a factory that
+// returns the handler.
+export function registeredTopbarBack(setOnBackOverride: {
+  readonly mock: { readonly calls: readonly unknown[][] };
+}): () => void {
+  const registered = setOnBackOverride.mock.calls.filter((call) => call[0] !== null);
+  return (registered.at(-1)![0] as () => () => void)();
+}

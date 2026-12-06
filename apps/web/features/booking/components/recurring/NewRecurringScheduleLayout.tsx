@@ -32,7 +32,11 @@ export function NewRecurringScheduleLayout({
   );
 }
 
-/** The pane's note and buttons (the card around them comes from the shared `ActionPane`). */
+/**
+ * The pane's note and buttons (the card around them comes from the shared `ActionPane`). The
+ * buttons stack at full width, the shape of every other action pane; left alone they are inline
+ * and sit side by side.
+ */
 export function ActionPane({
   aside,
   children,
@@ -41,9 +45,9 @@ export function ActionPane({
   readonly children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <>
+    <div className="flex flex-col gap-3 [&>*]:w-full">
       <p className="text-sm leading-relaxed text-gray-500">{aside}</p>
       {children}
-    </>
+    </div>
   );
 }

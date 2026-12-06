@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StaffResponse } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { StaffDetailPage } from './StaffDetailPage';
 
 const routerPush = vi.fn();
 const mockUpdateStaff = vi.fn();
 const mockSetStaffRoleStatus = vi.fn();
 
+const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
@@ -25,6 +26,7 @@ vi.mock('@/features/staff/hooks/useStaff', () => ({
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
     setStaffRoleStatus: mockSetStaffRoleStatus,
+    setOnBackOverride,
   }),
 }));
 
@@ -184,5 +186,87 @@ describe('StaffDetailPage', () => {
     for (const link of cancelLinks) {
       expect(link).toHaveAttribute('href', '/dashboard/team');
     }
+  });
+
+  it('asks before leaving after an edit and keeps the edit on "Continuar editando"', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.type(screen.getByTestId('staff-detail-name-input'), ' Jr');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByTestId('staff-detail-name-input')).toHaveValue('Bruno Costa Jr');
+  });
+
+  it('keeps asking when the staff prop later equals what was typed', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    const nameInput = screen.getByDisplayValue(STAFF.name ?? '');
+    await user.type(nameInput, ' Jr');
+    rerender(<StaffDetailPage staff={{ ...STAFF, name: `${STAFF.name} Jr` }} />);
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks after a role change and leaves for the team list when the discard is confirmed', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.click(getRoleOption('MANAGER'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[1]!);
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/team');
+  });
+
+  it('does not ask when the edit was reverted to the saved values', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.click(getRoleOption('MANAGER'));
+    await user.click(getRoleOption('STAFF'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed save', async () => {
+    const user = userEvent.setup();
+    mockUpdateStaff.mockRejectedValueOnce(
+      new ApiError(409, 'Conflict', { code: 'STAFF_LAST_ACTIVE_MANAGER' }),
+    );
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await user.click(getRoleOption('MANAGER'));
+    await user.click(getPrimarySaveButton());
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    routerPush.mockClear();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await userEvent.type(screen.getByTestId('staff-detail-name-input'), ' Jr');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    routerPush.mockClear();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/team');
   });
 });

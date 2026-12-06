@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ResourceResponse, ResourceType, ResourceWorkingHours } from '@ikaro/types';
 import { useUpdateResource } from '@/features/booking/hooks/useResources';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { ResourceIdentityFields } from './ResourceIdentityFields';
 import { ResourceWorkingHoursEditor } from './ResourceWorkingHoursEditor';
 import { useResourceFormSupport } from './use-resource-form-support';
@@ -54,6 +56,24 @@ export function ResourceEditFormFields({
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
 
   const isSubmitting = isSubmittingLocal || updateResourceMutation.isPending;
+  // The values the form opened with: the resource prop follows the query, so a refetch must not
+  // move the baseline under what the user typed.
+  const [opened] = useState(() => ({
+    type,
+    refId,
+    name,
+    workingHours: JSON.stringify(workingHours),
+    turnoverMinutes,
+    maxCapacity,
+  }));
+  const isDirty =
+    type !== opened.type ||
+    refId !== opened.refId ||
+    name !== opened.name ||
+    JSON.stringify(workingHours) !== opened.workingHours ||
+    turnoverMinutes !== opened.turnoverMinutes ||
+    maxCapacity !== opened.maxCapacity;
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/resources');
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -155,8 +175,10 @@ export function ResourceEditFormFields({
           mobileSaveTestId="resource-edit-save-mobile"
           isSubmitting={isSubmitting}
           feedback={feedback.feedback}
+          onCancelClick={leaveGuard.handleCancelClick}
         />
       </div>
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
     </form>
   );
 }

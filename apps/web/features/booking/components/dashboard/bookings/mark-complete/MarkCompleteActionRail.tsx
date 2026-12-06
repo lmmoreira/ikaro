@@ -9,6 +9,7 @@ interface MarkCompleteActionRailProps {
   readonly error: string | null;
   readonly isSubmitting: boolean;
   readonly backHref: string;
+  readonly onCancelClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }
 
 // Extracted from MarkCompleteBookingPage (TD37-S5A) — the submit/cancel action rail is a
@@ -18,6 +19,7 @@ export function MarkCompleteActionRail({
   error,
   isSubmitting,
   backHref,
+  onCancelClick,
 }: MarkCompleteActionRailProps): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
   const commonT = useTranslations('common');
@@ -37,7 +39,9 @@ export function MarkCompleteActionRail({
             {t('submitComplete')}
           </Button>
           <Button asChild variant="surface" className="w-full">
-            <Link href={backHref}>{commonT('cancel')}</Link>
+            <Link href={backHref} onClick={onCancelClick}>
+              {commonT('cancel')}
+            </Link>
           </Button>
         </div>
       }

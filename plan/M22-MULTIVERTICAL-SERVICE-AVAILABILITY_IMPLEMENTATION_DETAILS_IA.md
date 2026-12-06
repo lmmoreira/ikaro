@@ -49,7 +49,7 @@ Shared Zod schemas (`PublishServiceIntakeSchemaSchema`, `ScheduleDayGridQuerySch
 
 | Artifact | Path |
 |---|---|
-| `ServiceEditPage.tsx` — orchestrator; tab bar + Detalhes/Recursos/Políticas/Formulário; lifted `dirty: Record<TabKey,boolean>` drives tab-dot + `useServiceEditLeaveGuard`; panels stay mounted-but-`hidden` on tab switch (draft state survives) | `apps/web/features/booking/components/dashboard/services/` |
+| `ServiceEditPage.tsx` — orchestrator; tab bar + Detalhes/Recursos/Políticas/Formulário; lifted `dirty: Record<TabKey,boolean>` drives tab-dot + the leave guard (`useDashboardLeaveGuard`, was `useServiceEditLeaveGuard` until TD75 Story 2); panels stay mounted-but-`hidden` on tab switch (draft state survives) | `apps/web/features/booking/components/dashboard/services/` |
 | `ServiceEditTabBar.tsx`, `ServiceEditConfigTabPanels.tsx`, `ServiceEditDetailsTab.tsx` | same dir |
 | Recursos: `ServiceResourceRequirementsPanel.tsx`, `ServiceLegsPanel.tsx`, `ServiceResourceTypeFields.tsx` (`deriveAutoSelectionMode()`: qty 1 → `AUTO_ANY`, qty >1 → `AUTO_FUNGIBLE_POOL`), `ServiceResourceModePicker.tsx`, `EligiblePoolPicker.tsx`, `ServiceBufferAfterMinutesField.tsx` | same dir |
 | `apps/web/features/booking/components/dashboard/services/resource-requirement-quantity.ts` — client-side "unsatisfiable requirement" guard (`hasStaleEligiblePool`, `countQuantityCandidates`, `isQuantityUnsatisfiable`), mirrors backend's `assertRequirementAvailable`, blocks save before a round-trip 422 | `apps/web/features/booking/components/dashboard/services/resource-requirement-quantity.ts` (moved from `apps/web/features/booking/schedule/resource-requirement-quantity.ts`) |

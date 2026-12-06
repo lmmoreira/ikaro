@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ApiError } from '@/shared/lib/api/errors';
 import { ResourceCreateForm } from './ResourceCreateForm';
 
 const routerPush = vi.fn();
 const mutateAsync = vi.fn();
 
+const setOnBackOverride = vi.fn();
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ setOnBackOverride }),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
@@ -314,5 +318,81 @@ describe('ResourceCreateForm units', () => {
     expect(screen.getByTestId('resource-max-capacity-input').parentElement).toHaveTextContent(
       'vagas',
     );
+  });
+});
+
+describe('ResourceCreateForm unsaved-changes guard', () => {
+  it('asks before leaving after an edit and keeps the typed name on "Continuar editando"', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByTestId('resource-identity-name-input')).toHaveValue('Sala 1');
+  });
+
+  it('leaves for the list when the discard is confirmed', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[1]!);
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/resources');
+  });
+
+  it('does not ask when untouched or when the edit was reverted', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'S');
+    await user.clear(screen.getByTestId('resource-identity-name-input'));
+    await user.click(getTypeOption('STAFF'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('keeps the guard after a failed save', async () => {
+    const user = userEvent.setup();
+    mutateAsync.mockRejectedValueOnce(new ApiError(500, 'Internal', { code: 'INTERNAL_ERROR' }));
+    renderWithIntl(<ResourceCreateForm />);
+
+    await user.click(getTypeOption('ROOM'));
+    await user.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    await user.click(screen.getByTestId('resource-create-save-desktop'));
+    await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    routerPush.mockClear();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await userEvent.click(getTypeOption('ROOM'));
+    await userEvent.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    routerPush.mockClear();
+    renderWithIntl(<ResourceCreateForm />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/resources');
   });
 });

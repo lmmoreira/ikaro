@@ -1,8 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import type { StaffBookingRecipient } from '@/features/booking/model/staff-booking-payload';
 import { setStaffGuestContact } from '@/features/booking/hooks/useStaffGuestContact';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { CustomerChooserStep, type StaffBookingKind } from './CustomerChooserStep';
 
 interface NewBookingChooserPageProps {
@@ -20,6 +24,9 @@ export function NewBookingChooserPage({
   kind,
 }: NewBookingChooserPageProps): React.JSX.Element {
   const router = useRouter();
+  const t = useTranslations('dashboard.newBooking.chooser');
+  const [isDirty, setIsDirty] = useState(false);
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/bookings');
 
   function handleContinue(recipient: StaffBookingRecipient): void {
     if (recipient.kind === 'customer') {
@@ -39,11 +46,15 @@ export function NewBookingChooserPage({
   }
 
   return (
-    <CustomerChooserStep
-      kind={kind}
-      phonePrefix={phonePrefix}
-      onContinue={handleContinue}
-      onCancel={() => router.push('/dashboard/bookings')}
-    />
+    <>
+      <CustomerChooserStep
+        kind={kind}
+        phonePrefix={phonePrefix}
+        onContinue={handleContinue}
+        onCancel={leaveGuard.requestLeave}
+        onDirtyChange={setIsDirty}
+      />
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
+    </>
   );
 }

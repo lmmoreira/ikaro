@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { renderWithIntl } from '@/test-utils';
 import { MarkCompleteSuccessView } from './MarkCompleteSuccessView';
@@ -77,6 +78,8 @@ describe('MarkCompleteSuccessView', () => {
         discountAmount={0}
         totalEarnedPoints={5}
         backHref="/dashboard/bookings"
+        refreshFailed={false}
+        onRetryRefresh={vi.fn()}
       />,
     );
 
@@ -98,9 +101,58 @@ describe('MarkCompleteSuccessView', () => {
         discountAmount={0}
         totalEarnedPoints={5}
         backHref="/dashboard/bookings"
+        refreshFailed={false}
+        onRetryRefresh={vi.fn()}
       />,
     );
 
     expect(screen.queryByRole('img', { name: /Foto depois/ })).not.toBeInTheDocument();
+  });
+
+  it('says the details could not be refreshed and offers to try again', async () => {
+    const booking = makeBooking();
+    const onRetryRefresh = vi.fn();
+    renderWithIntl(
+      <MarkCompleteSuccessView
+        booking={booking}
+        completedBookingForDisplay={booking}
+        linePrices={{ 'l-1': '60' }}
+        finalChargedTotal={60}
+        showLoyaltyPanel={false}
+        pointsUsed={0}
+        discountAmount={0}
+        totalEarnedPoints={5}
+        backHref="/dashboard/bookings"
+        refreshFailed
+        onRetryRefresh={onRetryRefresh}
+      />,
+    );
+
+    expect(screen.getByTestId('mark-complete-refresh-error')).toHaveTextContent(
+      'O agendamento foi concluído, mas não conseguimos atualizar os detalhes',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    expect(onRetryRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no refresh notice when the details came back', () => {
+    const booking = makeBooking();
+    renderWithIntl(
+      <MarkCompleteSuccessView
+        booking={booking}
+        completedBookingForDisplay={booking}
+        linePrices={{ 'l-1': '60' }}
+        finalChargedTotal={60}
+        showLoyaltyPanel={false}
+        pointsUsed={0}
+        discountAmount={0}
+        totalEarnedPoints={5}
+        backHref="/dashboard/bookings"
+        refreshFailed={false}
+        onRetryRefresh={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('mark-complete-refresh-error')).not.toBeInTheDocument();
   });
 });

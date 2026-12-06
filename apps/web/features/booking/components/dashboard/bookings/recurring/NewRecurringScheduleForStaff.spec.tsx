@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookingErrorCode, type HotsiteServiceResponse } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
@@ -9,10 +9,17 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  registeredTopbarBack,
   renderWithIntl,
 } from '@/test-utils';
 import { NewRecurringScheduleForStaff } from './NewRecurringScheduleForStaff';
 
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+const setOnBackOverride = vi.fn();
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ setOnBackOverride }),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const createRecurringScheduleAsStaff = vi.hoisted(() => vi.fn());
 vi.mock('@/features/booking/api/recurring-booking-schedules', () => ({
   createRecurringScheduleAsStaff,
@@ -535,5 +542,186 @@ describe('NewRecurringScheduleForStaff — when no service can recur', () => {
     expect(screen.getByTestId('new-schedule-no-services')).toHaveTextContent(
       'do not accept recurring reservations yet',
     );
+  });
+});
+
+describe('NewRecurringScheduleForStaff — the unsaved-changes guard', () => {
+  function cancelar(): HTMLElement {
+    return screen.getAllByTestId('new-schedule-back')[0]!;
+  }
+
+  async function submit(): Promise<void> {
+    fillPattern();
+    press('new-schedule-create');
+  }
+
+  it('names the leave button "Cancelar", not "Voltar", and sends it to the agenda', () => {
+    renderForm();
+
+    expect(cancelar()).toHaveTextContent('Cancelar');
+    expect(cancelar()).toHaveAttribute('href', '/dashboard/bookings');
+  });
+
+  it('leaves at once while the pattern still equals the defaults the form opened with', () => {
+    renderForm();
+
+    fireEvent.click(cancelar());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('asks after a weekday is chosen, and keeps the pattern on "Continuar editando"', () => {
+    renderForm();
+
+    pickWeekday('monday');
+    fireEvent.click(cancelar());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    const monday = screen
+      .getAllByTestId('new-schedule-weekday')
+      .find((candidate) => candidate.dataset.value === 'monday')!;
+    expect(monday).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('does not ask once the weekday is unpicked again', () => {
+    renderForm();
+
+    pickWeekday('monday');
+    pickWeekday('monday');
+    fireEvent.click(cancelar());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+  });
+
+  it('stays guarded after a refused create that keeps the form', async () => {
+    createRecurringScheduleAsStaff.mockRejectedValue(
+      new ApiError(422, 'x', {
+        type: 't',
+        title: 't',
+        status: 422,
+        code: BookingErrorCode.SCHEDULED_IN_PAST,
+      }),
+    );
+    renderForm();
+
+    await submit();
+    await screen.findByTestId('new-schedule-notice');
+    fireEvent.click(cancelar());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('stops guarding once the created panel replaces the form', async () => {
+    createRecurringScheduleAsStaff.mockResolvedValue({
+      id: 's-1',
+      status: 'ACTIVE',
+      approvalHoldExpiresAt: null,
+    });
+    renderForm();
+
+    await submit();
+    await outcomePanel('ACTIVE');
+
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    router.push.mockClear();
+    renderForm();
+
+    pickWeekday('monday');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    router.push.mockClear();
+    renderForm();
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(router.push).toHaveBeenCalledWith('/dashboard/bookings');
+  });
+
+  it('treats the resource the form preselects as untouched, and a different pick as an edit', async () => {
+    fetchServiceResourceOptions.mockResolvedValue({
+      requirements: [
+        {
+          serviceId: 's-1',
+          legIndex: null,
+          resourceType: 'ROOM',
+          selectionMode: 'CUSTOMER_CHOICE',
+          requiredQuantity: 1,
+          options: [
+            { resourceId: 'room-a', name: 'Sala A' },
+            { resourceId: 'room-b', name: 'Sala B' },
+          ],
+        },
+      ],
+    });
+    renderForm({
+      services: [eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] })],
+    });
+    await waitFor(() => expect(screen.getAllByTestId('new-schedule-create')[0]).toBeEnabled());
+
+    fireEvent.click(cancelar());
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Sala B/ }));
+    fireEvent.click(cancelar());
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('keeps the picked resource an edit when a refetch makes it the first one offered', async () => {
+    const requirement = (names: readonly string[]) => ({
+      requirements: [
+        {
+          serviceId: 's-1',
+          legIndex: null,
+          resourceType: 'ROOM',
+          selectionMode: 'CUSTOMER_CHOICE',
+          requiredQuantity: 1,
+          options: names.map((name) => ({ resourceId: name, name: `Sala ${name}` })),
+        },
+      ],
+    });
+    fetchServiceResourceOptions.mockResolvedValue(requirement(['A', 'B']));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderWithIntl(
+      <QueryClientProvider client={queryClient}>
+        <NewRecurringScheduleForStaff
+          services={[eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] })]}
+          emptyReason="NONE_ENABLED"
+          tenantSlug="lavacar-bh"
+          customer={CUSTOMER}
+        />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getAllByTestId('new-schedule-create')[0]).toBeEnabled());
+    fireEvent.click(screen.getByRole('radio', { name: /Sala B/ }));
+
+    fetchServiceResourceOptions.mockResolvedValue(requirement(['B']));
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('radio', { name: /Sala A/ })).toBeNull());
+    fireEvent.click(cancelar());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('keeps the draft guarded on a failed result, and asks through the topbar back there', async () => {
+    createRecurringScheduleAsStaff.mockRejectedValue(new Error('network'));
+    renderForm();
+
+    await submit();
+    await outcomePanel('FAILURE');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
   });
 });

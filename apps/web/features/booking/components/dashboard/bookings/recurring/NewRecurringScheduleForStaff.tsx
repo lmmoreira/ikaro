@@ -26,7 +26,13 @@ import {
   checkStaffFirstOccurrence,
   type StaffCreateOutcome,
 } from '@/features/booking/model/recurring-staff-create';
+import {
+  isStaffPatternDirty,
+  preselectedResourceIds,
+} from '@/features/booking/model/recurring-staff-dirty';
 import { Button } from '@/shared/components/ui/button';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { NewRecurringScheduleForStaffNoServices } from './NewRecurringScheduleForStaffNoServices';
@@ -64,7 +70,9 @@ export function NewRecurringScheduleForStaff({
   const { timezone } = useFormatting();
   const create = useCreateRecurringScheduleAsStaff();
 
-  const [draft, setDraft] = useState<RecurringScheduleDraft>(() => ({
+  // The form opens with defaults (the first service, 09:00, the earliest start date), so what
+  // would be lost is measured against them, not against an empty form.
+  const [initialDraft] = useState<RecurringScheduleDraft>(() => ({
     serviceId: services[0]?.id ?? '',
     resourceIds: [],
     daysOfWeek: [],
@@ -72,6 +80,7 @@ export function NewRecurringScheduleForStaff({
     startsOn: earliestStartDate(new Date(), timezone),
     endsOn: '',
   }));
+  const [draft, setDraft] = useState<RecurringScheduleDraft>(initialDraft);
   const [showIssues, setShowIssues] = useState(false);
   const [refusal, setRefusal] = useState<PatternRefusal | null>(null);
   const [outcome, setOutcome] = useState<Exclude<
@@ -94,6 +103,18 @@ export function NewRecurringScheduleForStaff({
   );
 
   const picks = useResourcePicks({ service, tenantSlug, draft, onChange: handleChange });
+  // Only a created schedule leaves nothing to lose: a refused or failed result keeps the draft in
+  // state, and "Alterar padrão" brings it back. The resources the form picked itself are not edits.
+  // The pick is captured the first time the options of the opening service are known: a later
+  // refetch can reorder or drop options, and that must not turn the user's own pick into the baseline.
+  const [preselected, setPreselected] = useState<readonly (string | null)[] | null>(null);
+  if (preselected === null && service !== null && draft.serviceId === initialDraft.serviceId) {
+    const offered = preselectedResourceIds(service, picks.options);
+    if (offered !== null) setPreselected(offered);
+  }
+  const isDirty =
+    outcome?.kind !== 'ACTIVE' && isStaffPatternDirty(draft, initialDraft, preselected);
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/bookings');
 
   if (service === null) {
     return (
@@ -107,14 +128,17 @@ export function NewRecurringScheduleForStaff({
 
   if (outcome !== null) {
     return (
-      <NewRecurringScheduleForStaffResult
-        outcome={outcome}
-        customer={customer}
-        service={service}
-        draft={draft}
-        resourceOptions={picks.options}
-        onChangePattern={() => setOutcome(null)}
-      />
+      <>
+        <NewRecurringScheduleForStaffResult
+          outcome={outcome}
+          customer={customer}
+          service={service}
+          draft={draft}
+          resourceOptions={picks.options}
+          onChangePattern={() => setOutcome(null)}
+        />
+        <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
+      </>
     );
   }
 
@@ -162,8 +186,12 @@ export function NewRecurringScheduleForStaff({
         {create.isPending ? t('creating') : t('createButton')}
       </Button>
       <Button asChild variant="outline">
-        <Link href="/dashboard/bookings" data-testid="new-schedule-back">
-          {t('backButton')}
+        <Link
+          href="/dashboard/bookings"
+          data-testid="new-schedule-back"
+          onClick={leaveGuard.handleCancelClick}
+        >
+          {t('cancelButton')}
         </Link>
       </Button>
     </ActionPane>
@@ -210,6 +238,7 @@ export function NewRecurringScheduleForStaff({
         <p className="mt-1 text-sm leading-relaxed text-gray-600">{t('howBody')}</p>
         <p className="mt-2 text-sm leading-relaxed text-gray-600">{t('howApproval')}</p>
       </div>
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
     </NewRecurringScheduleLayout>
   );
 }

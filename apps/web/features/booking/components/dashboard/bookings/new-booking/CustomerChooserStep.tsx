@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
@@ -21,6 +21,9 @@ interface CustomerChooserStepProps {
   readonly phonePrefix: string;
   readonly onContinue: (recipient: StaffBookingRecipient) => void;
   readonly onCancel: () => void;
+  // Reports whether the step holds a picked customer or typed contact data, so the page that
+  // owns Cancelar and the topbar back knows whether leaving would lose something.
+  readonly onDirtyChange?: (isDirty: boolean) => void;
 }
 
 const EMPTY_GUEST: StaffGuestContact = { contactName: '', contactPhone: '', contactEmail: '' };
@@ -48,6 +51,7 @@ export function CustomerChooserStep({
   phonePrefix,
   onContinue,
   onCancel,
+  onDirtyChange,
 }: CustomerChooserStepProps): React.JSX.Element {
   const t = useTranslations('dashboard.newBooking.chooser');
   const tc = useTranslations('common');
@@ -57,6 +61,15 @@ export function CustomerChooserStep({
   const feedback = useFormFeedback();
   const guestDisabled = kind === 'recorrencia';
   const canContinue = mode === 'registered' ? customerId !== null : true;
+  const isDirty =
+    customerId !== null ||
+    guest.contactName !== '' ||
+    guest.contactPhone !== '' ||
+    guest.contactEmail !== '';
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   function handleContinue(): void {
     if (mode === 'registered') {

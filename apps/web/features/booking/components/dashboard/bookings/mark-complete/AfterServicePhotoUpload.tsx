@@ -1,7 +1,7 @@
 'use client';
 
 import { FileDropzone } from '@/shared/components/ui/file-dropzone';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { createAttachmentSignedUrl } from '@/features/booking/api/public';
 import { uploadFileToSignedUrl } from '@/shared/lib/upload/upload-to-signed-url';
@@ -13,6 +13,8 @@ interface AfterServicePhotoUploadProps {
   readonly label: string;
   readonly value: readonly string[];
   readonly onChange: (filePaths: string[]) => void;
+  // Reports whether a chosen photo is still uploading: until it lands, `value` does not hold it yet.
+  readonly onUploadingChange?: (uploading: boolean) => void;
 }
 
 type UploadStatus = 'uploading' | 'done' | 'error';
@@ -32,9 +34,15 @@ export function AfterServicePhotoUpload({
   label,
   value,
   onChange,
+  onUploadingChange,
 }: AfterServicePhotoUploadProps): React.JSX.Element {
   const t = useTranslations('booking.photo');
   const [items, setItems] = useState<UploadItem[]>([]);
+  const uploading = items.some((item) => item.status === 'uploading');
+
+  useEffect(() => {
+    onUploadingChange?.(uploading);
+  }, [uploading, onUploadingChange]);
 
   async function uploadFile(file: File): Promise<string> {
     const compressed = await compressImage(file);

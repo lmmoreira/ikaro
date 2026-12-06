@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { FormActionPane } from './form-action-pane';
 
 const BASE_PROPS = {
@@ -55,20 +56,31 @@ describe('FormActionPane', () => {
     expect(message).toHaveTextContent('Não foi possível salvar.');
   });
 
-  it('shows the hint in the desktop pane only', () => {
-    render(<FormActionPane {...BASE_PROPS} hint="O convite expira em 7 dias." />);
+  it('calls onCancelClick when Cancelar is clicked, from both layouts', async () => {
+    const onCancelClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    render(<FormActionPane {...BASE_PROPS} onCancelClick={onCancelClick} />);
 
-    expect(
-      within(screen.getByTestId('action-pane-desktop')).getByText('O convite expira em 7 dias.'),
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('action-pane-mobile')).queryByText('O convite expira em 7 dias.'),
-    ).not.toBeInTheDocument();
+    for (const link of screen.getAllByRole('link', { name: 'Cancelar' })) {
+      await userEvent.click(link);
+    }
+
+    expect(onCancelClick).toHaveBeenCalledTimes(2);
   });
 
-  it('renders no hint when none is given', () => {
+  it('leaves Cancelar a plain link when no onCancelClick is given', () => {
+    render(<FormActionPane {...BASE_PROPS} />);
+
+    for (const link of screen.getAllByRole('link', { name: 'Cancelar' })) {
+      expect(link).toHaveAttribute('href', '/dashboard/resources');
+    }
+  });
+
+  it('renders no caption line under the buttons', () => {
     render(<FormActionPane {...BASE_PROPS} />);
 
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('action-pane-desktop')).queryByText(/./, { selector: 'p' }),
+    ).not.toBeInTheDocument();
   });
 });

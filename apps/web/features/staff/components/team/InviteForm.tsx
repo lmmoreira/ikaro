@@ -12,6 +12,8 @@ import { Card, CardContent } from '@/shared/components/ui/card';
 import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { RoleSelectorField } from '@/features/staff/components/team/RoleSelectorField';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { extractProblemCode, resolveErrorMessage } from '@/shared/lib/i18n/resolve-error-message';
@@ -35,6 +37,8 @@ export function InviteForm(): React.JSX.Element {
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
 
   const isSubmitting = isSubmittingLocal || inviteStaffMutation.isPending;
+  const isDirty = firstName !== '' || lastName !== '' || email !== '' || role !== 'STAFF';
+  const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/team');
 
   useEffect(() => {
     setStaffRoleStatus?.(role);
@@ -137,9 +141,10 @@ export function InviteForm(): React.JSX.Element {
           mobileSaveTestId="invite-submit-mobile"
           isSubmitting={isSubmitting}
           feedback={feedback.feedback}
-          hint={t('inviteAsideHint')}
+          onCancelClick={leaveGuard.handleCancelClick}
         />
       </div>
+      <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
     </form>
   );
 }

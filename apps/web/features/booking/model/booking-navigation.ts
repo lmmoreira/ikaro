@@ -8,3 +8,17 @@ export function appendReturnTo(path: string, returnTo: string | null | undefined
   const separator = path.includes('?') ? '&' : '?';
   return `${path}${separator}returnTo=${encodeURIComponent(returnTo)}`;
 }
+
+// Where a booking action screen (Mark complete, Reschedule) leads. Cancelar and the topbar back go
+// to the booking the action was opened from, keeping a valid `returnTo`; the finished result goes
+// to the screen the booking was opened from, or the agenda.
+export function bookingActionHrefs(
+  bookingId: string,
+  returnTo: string | undefined,
+): { readonly backHref: string; readonly agendaHref: string } {
+  const returnHref = resolveReturnTo(returnTo);
+  return {
+    backHref: appendReturnTo(`/dashboard/bookings/${bookingId}`, returnHref),
+    agendaHref: returnHref ?? '/dashboard/bookings',
+  };
+}
