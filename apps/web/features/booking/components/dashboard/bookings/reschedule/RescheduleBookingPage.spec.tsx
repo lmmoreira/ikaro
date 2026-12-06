@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AvailableSlot, StaffBookingDetailResponse } from '@ikaro/types';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ApiError } from '@/shared/lib/api/errors';
 import { fetchBookingAvailability } from '@/features/booking/api/availability';
 import { RescheduleBookingPage } from './RescheduleBookingPage';
 
+const setOnBackOverride = vi.fn();
 vi.mock('@/features/booking/components/public/AvailabilityCarousel', () => ({
   AvailabilityCarousel: ({ onSelectDate }: { readonly onSelectDate: (date: string) => void }) => (
     <button type="button" onClick={() => onSelectDate('2026-06-17')}>
@@ -61,6 +62,7 @@ vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
     bookingStatus: null,
     setBookingStatus,
+    setOnBackOverride,
   }),
 }));
 
@@ -588,5 +590,26 @@ describe('RescheduleBookingPage unsaved-changes guard', () => {
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    router.push.mockClear();
+    renderPage();
+
+    await userEvent.type(screen.getByRole('textbox'), 'Cliente avisou');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    router.push.mockClear();
+    renderPage();
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(router.push).toHaveBeenCalledWith('/dashboard/bookings/b-1');
   });
 });

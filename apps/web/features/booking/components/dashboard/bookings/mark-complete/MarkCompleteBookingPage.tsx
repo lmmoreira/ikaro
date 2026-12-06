@@ -1,7 +1,7 @@
 'use client';
 
 import { Textarea } from '@/shared/components/ui/textarea';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { BOOKING_STATUS, type StaffBookingDetailResponse } from '@ikaro/types';
 import { useMarkCompleteLoyalty } from '@/features/booking/hooks/useMarkCompleteLoyalty';
@@ -71,15 +71,18 @@ export function MarkCompleteBookingPage({
     onCompletedStatus: () => setTopbarBookingStatus?.(BOOKING_STATUS.COMPLETED),
   });
 
+  // A chosen photo that is still uploading is not in the photo list yet, but it is work to redo.
+  const [photoUploading, setPhotoUploading] = useState(false);
   // A completed booking shows its result in place, so nothing is left to lose.
   const isDirty =
     !submission.completed &&
-    isMarkCompleteDirty(booking, {
-      linePrices: loyalty.linePrices,
-      pointsUsed: loyalty.pointsUsed,
-      afterServicePhotoUrls: submission.afterServicePhotoUrls,
-      adminNotes: submission.adminNotes,
-    });
+    (photoUploading ||
+      isMarkCompleteDirty(booking, {
+        linePrices: loyalty.linePrices,
+        pointsUsed: loyalty.pointsUsed,
+        afterServicePhotoUrls: submission.afterServicePhotoUrls,
+        adminNotes: submission.adminNotes,
+      }));
   const leaveGuard = useDashboardLeaveGuard(isDirty, backHref);
 
   if (submission.completed) {
@@ -168,6 +171,7 @@ export function MarkCompleteBookingPage({
                   label={t('afterPhotosLabel')}
                   value={submission.afterServicePhotoUrls}
                   onChange={(filePaths) => submission.setAfterServicePhotoUrls(filePaths)}
+                  onUploadingChange={setPhotoUploading}
                 />
               </CardContent>
             </Card>

@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { axe } from '@/axe-helper';
 import { renderWithIntl } from '@/test-utils';
 import type { UnsavedChangesGuard } from '@/shared/lib/unsaved-changes/use-unsaved-changes-guard';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
@@ -44,5 +45,11 @@ describe('UnsavedChangesDialog', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Continuar editando' }));
     expect(g.closeDiscardConfirm).toHaveBeenCalled();
+  });
+
+  it('has no axe violations while open (the portaled dialog included)', async () => {
+    renderWithIntl(<UnsavedChangesDialog guard={guard()} description="Você perderia o recurso." />);
+
+    expect(await axe(document.body)).toHaveNoViolations();
   });
 });

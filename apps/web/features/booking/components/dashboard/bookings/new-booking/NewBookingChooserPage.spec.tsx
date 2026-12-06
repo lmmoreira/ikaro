@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { clearStaffGuestContact } from '@/features/booking/hooks/useStaffGuestContact';
 import { NewBookingChooserPage } from './NewBookingChooserPage';
 
 const push = vi.hoisted(() => vi.fn());
 
 const router = vi.hoisted(() => ({ push }));
+const setOnBackOverride = vi.fn();
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ setOnBackOverride }),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/features/booking/hooks/useCustomerSearch', () => ({
   MIN_CUSTOMER_SEARCH_LENGTH: 5,
@@ -139,5 +143,26 @@ describe('NewBookingChooserPage unsaved-changes guard', () => {
 
     expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
     expect(push).toHaveBeenCalledWith('/dashboard/bookings/new/booking?customerId=cust%201');
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    push.mockClear();
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+
+    await userEvent.click(screen.getByTestId('customer-row'));
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    push.mockClear();
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(push).toHaveBeenCalledWith('/dashboard/bookings');
   });
 });

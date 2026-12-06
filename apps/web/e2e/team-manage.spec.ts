@@ -68,6 +68,11 @@ test.describe('team member detail/edit flow', () => {
     await page.goto(`/dashboard/team/${member.staffId}`);
     await page.getByTestId('staff-detail-name-input').fill('Nao Deve Salvar');
     await page.getByRole('link', { name: 'Cancelar' }).click();
+    // An edited form asks before it discards.
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Descartar alterações' })
+      .click();
 
     await expect(page).toHaveURL('/dashboard/team');
     const row = getMemberRow(page, member.email);

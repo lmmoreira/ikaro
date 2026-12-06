@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { InviteForm } from './InviteForm';
 
 const routerPush = vi.fn();
 const mockInviteStaff = vi.fn();
 const mockSetStaffRoleStatus = vi.fn();
 
+const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
@@ -24,6 +25,7 @@ vi.mock('@/features/staff/hooks/useStaff', () => ({
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
     setStaffRoleStatus: mockSetStaffRoleStatus,
+    setOnBackOverride,
   }),
 }));
 
@@ -260,5 +262,34 @@ describe('InviteForm', () => {
     const pane = screen.getByTestId('action-pane-desktop');
     expect(within(pane).queryByText(/expira/)).not.toBeInTheDocument();
     expect(within(pane).queryByRole('separator')).not.toBeInTheDocument();
+  });
+
+  it('says the same in English: the expiry and the same address, in the form body', () => {
+    renderWithIntl(<InviteForm />, { locale: 'en' });
+
+    expect(screen.getByText(/expires in 7 days.*same address/)).toBeInTheDocument();
+    const pane = screen.getByTestId('action-pane-desktop');
+    expect(within(pane).queryByText(/expires/)).not.toBeInTheDocument();
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    routerPush.mockClear();
+    renderWithIntl(<InviteForm />);
+
+    await userEvent.type(screen.getByLabelText('Nome *'), 'Ana');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    routerPush.mockClear();
+    renderWithIntl(<InviteForm />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/team');
   });
 });

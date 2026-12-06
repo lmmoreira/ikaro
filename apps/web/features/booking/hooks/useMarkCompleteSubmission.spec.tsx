@@ -205,4 +205,21 @@ describe('computeCompletedBookingForDisplay', () => {
 
     expect(result.loyaltyBalance).toBe(245);
   });
+
+  it('still completes, with no error, when only the refresh after the completion fails', async () => {
+    completeBookingMutateAsync.mockResolvedValue(undefined);
+    vi.mocked(getBooking).mockRejectedValue(new Error('refresh failed'));
+    const onCompletedStatus = vi.fn();
+    const { result } = renderHook(
+      () => useMarkCompleteSubmission(baseParams({ onCompletedStatus })),
+      { wrapper: IntlWrapper },
+    );
+
+    await act(() => result.current.handleSubmit(preventableEvent()));
+
+    expect(result.current.completed).toBe(true);
+    expect(result.current.error).toBeNull();
+    expect(result.current.completedBooking).toBeNull();
+    expect(onCompletedStatus).toHaveBeenCalled();
+  });
 });

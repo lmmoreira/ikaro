@@ -7,14 +7,13 @@ const push = vi.fn();
 const router = { push };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
-function clickEvent(): React.MouseEvent<HTMLAnchorElement> {
-  return { preventDefault: vi.fn() } as unknown as React.MouseEvent<HTMLAnchorElement>;
+function clickEvent() {
+  return { preventDefault: vi.fn<() => void>() };
 }
 
 function lastBackHandler(setOnBackOverride: ReturnType<typeof vi.fn>): () => void {
   const registered = setOnBackOverride.mock.calls.filter((call: unknown[]) => call[0] !== null);
-  const factory = registered.at(-1)![0] as () => () => void;
-  return factory();
+  return registered.at(-1)![0] as () => void;
 }
 
 describe('useUnsavedChangesGuard', () => {

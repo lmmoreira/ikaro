@@ -134,4 +134,45 @@ describe('AfterServicePhotoUpload', () => {
     expect(screen.queryByRole('img', { name: 'photo.jpg' })).not.toBeInTheDocument();
     expect(onChange).toHaveBeenLastCalledWith([]);
   });
+
+  it('reports an upload in flight and then that it ended', async () => {
+    const user = userEvent.setup();
+    let finishUpload: (value: {
+      signedUrl: string;
+      filePath: string;
+      expiresAt: string;
+    }) => void = () => undefined;
+    vi.mocked(createAttachmentSignedUrl).mockReturnValue(
+      new Promise((resolve) => {
+        finishUpload = resolve;
+      }),
+    );
+    fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
+    const onUploadingChange = vi.fn();
+
+    renderWithIntl(
+      <AfterServicePhotoUpload
+        slug="lavacar-beloauto"
+        label="Depois do serviço"
+        value={[]}
+        onChange={vi.fn()}
+        onUploadingChange={onUploadingChange}
+      />,
+    );
+    expect(onUploadingChange).toHaveBeenLastCalledWith(false);
+
+    await user.upload(
+      screen.getByLabelText('Depois do serviço'),
+      makeFile('photo.jpg', 'image/jpeg'),
+    );
+    expect(onUploadingChange).toHaveBeenLastCalledWith(true);
+
+    finishUpload({
+      signedUrl: 'https://storage.example.com/upload?sig=abc',
+      filePath: 'tenants/tenant-1/uploads/photo.jpg',
+      expiresAt: '2026-06-15T12:00:00.000Z',
+    });
+    expect(await screen.findByText('Enviada')).toBeInTheDocument();
+    expect(onUploadingChange).toHaveBeenLastCalledWith(false);
+  });
 });

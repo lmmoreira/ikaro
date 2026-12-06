@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ApiError } from '@/shared/lib/api/errors';
 import { ResourceCreateForm } from './ResourceCreateForm';
 
 const routerPush = vi.fn();
 const mutateAsync = vi.fn();
 
+const setOnBackOverride = vi.fn();
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ setOnBackOverride }),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
@@ -368,5 +372,27 @@ describe('ResourceCreateForm unsaved-changes guard', () => {
     await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
 
     expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    routerPush.mockClear();
+    renderWithIntl(<ResourceCreateForm />);
+
+    await userEvent.click(getTypeOption('ROOM'));
+    await userEvent.type(screen.getByTestId('resource-identity-name-input'), 'Sala 1');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    routerPush.mockClear();
+    renderWithIntl(<ResourceCreateForm />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/resources');
   });
 });

@@ -1,6 +1,6 @@
 import { RescheduleBookingPage } from '@/features/booking/components/dashboard/bookings/reschedule/RescheduleBookingPage';
 import { getAccessToken } from '@/features/auth/get-access-token';
-import { appendReturnTo, resolveReturnTo } from '@/features/booking/model/booking-navigation';
+import { bookingActionHrefs } from '@/features/booking/model/booking-navigation';
 import { loadBookingDetailRouteData } from '@/shells/dashboard/model/booking-route.server';
 import { fetchTenantSettings } from '@/features/platform/api/tenant-settings.server';
 
@@ -22,8 +22,7 @@ export default async function BookingRescheduleRoute({
     loadBookingDetailRouteData(token, id),
     fetchTenantSettings(token).catch(() => null),
   ]);
-  const returnHref = resolveReturnTo(returnTo);
-  const agendaHref = returnHref ?? '/dashboard/bookings';
+  const { backHref, agendaHref } = bookingActionHrefs(id, returnTo);
 
   return (
     <RescheduleBookingPage
@@ -31,7 +30,7 @@ export default async function BookingRescheduleRoute({
       tenantSlug={tenantSlug}
       maxBookingAdvanceDays={settings?.settings.booking.maxBookingAdvanceDays ?? 90}
       timezone={settings?.settings.businessHours.timezone ?? 'America/Sao_Paulo'}
-      backHref={appendReturnTo(`/dashboard/bookings/${id}`, returnHref)}
+      backHref={backHref}
       agendaHref={agendaHref}
     />
   );

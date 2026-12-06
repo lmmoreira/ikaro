@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export type OnBackOverrideSetter = (fn: (() => void) | null) => void;
+// Registers the handler the shell's back button calls, or clears it with null. The handler itself
+// is passed, never a factory: a shell whose setter is a React state setter adapts it (see
+// `useDashboardLeaveGuard`), so this contract reads the same everywhere.
+export type OnBackOverrideSetter = (handler: (() => void) | null) => void;
 
 export interface UnsavedChangesGuardOptions {
   readonly isDirty: boolean;
@@ -16,7 +19,9 @@ export interface UnsavedChangesGuard {
   readonly discardConfirmOpen: boolean;
   readonly closeDiscardConfirm: () => void;
   // For a Cancelar that is a link: cancels the navigation and asks when dirty, otherwise lets it go.
-  readonly handleCancelClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+  readonly handleCancelClick: (
+    event: Pick<React.MouseEvent<HTMLAnchorElement>, 'preventDefault'>,
+  ) => void;
   // For a Cancelar that is a button (no link to follow): asks when dirty, otherwise navigates.
   readonly requestLeave: () => void;
   readonly handleConfirmDiscard: () => void;
@@ -38,9 +43,7 @@ function useTopbarBackGuard(
   setOnBackOverride: OnBackOverrideSetter | undefined,
 ): void {
   useEffect(() => {
-    // A state setter treats a bare function as an updater and would call it at once, so the
-    // handler is wrapped in an outer arrow that React stores as the value.
-    setOnBackOverride?.(() => requestLeave);
+    setOnBackOverride?.(requestLeave);
     return () => setOnBackOverride?.(null);
   }, [requestLeave, setOnBackOverride]);
 }

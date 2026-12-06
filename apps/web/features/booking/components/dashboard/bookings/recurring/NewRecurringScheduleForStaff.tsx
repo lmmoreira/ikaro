@@ -26,6 +26,10 @@ import {
   checkStaffFirstOccurrence,
   type StaffCreateOutcome,
 } from '@/features/booking/model/recurring-staff-create';
+import {
+  isStaffPatternDirty,
+  preselectedResourceIds,
+} from '@/features/booking/model/recurring-staff-dirty';
 import { Button } from '@/shared/components/ui/button';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
@@ -99,8 +103,15 @@ export function NewRecurringScheduleForStaff({
   );
 
   const picks = useResourcePicks({ service, tenantSlug, draft, onChange: handleChange });
-  // A created or refused-and-shown outcome replaces the form, so nothing is left to lose then.
-  const isDirty = outcome === null && JSON.stringify(draft) !== JSON.stringify(initialDraft);
+  // Only a created schedule leaves nothing to lose: a refused or failed result keeps the draft in
+  // state, and "Alterar padrão" brings it back. The resources the form picked itself are not edits.
+  const isDirty =
+    outcome?.kind !== 'ACTIVE' &&
+    isStaffPatternDirty(
+      draft,
+      initialDraft,
+      service === null ? null : preselectedResourceIds(service, picks.options),
+    );
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/bookings');
 
   if (service === null) {
@@ -115,14 +126,17 @@ export function NewRecurringScheduleForStaff({
 
   if (outcome !== null) {
     return (
-      <NewRecurringScheduleForStaffResult
-        outcome={outcome}
-        customer={customer}
-        service={service}
-        draft={draft}
-        resourceOptions={picks.options}
-        onChangePattern={() => setOutcome(null)}
-      />
+      <>
+        <NewRecurringScheduleForStaffResult
+          outcome={outcome}
+          customer={customer}
+          service={service}
+          draft={draft}
+          resourceOptions={picks.options}
+          onChangePattern={() => setOutcome(null)}
+        />
+        <UnsavedChangesDialog guard={leaveGuard} description={t('discardConfirmDescription')} />
+      </>
     );
   }
 

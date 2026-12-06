@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StaffResponse } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { StaffDetailPage } from './StaffDetailPage';
 
 const routerPush = vi.fn();
 const mockUpdateStaff = vi.fn();
 const mockSetStaffRoleStatus = vi.fn();
 
+const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
@@ -25,6 +26,7 @@ vi.mock('@/features/staff/hooks/useStaff', () => ({
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
     setStaffRoleStatus: mockSetStaffRoleStatus,
+    setOnBackOverride,
   }),
 }));
 
@@ -233,5 +235,26 @@ describe('StaffDetailPage', () => {
     await user.click(screen.getAllByRole('link', { name: 'Cancelar' })[0]!);
 
     expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    routerPush.mockClear();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    await userEvent.type(screen.getByTestId('staff-detail-name-input'), ' Jr');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    routerPush.mockClear();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(routerPush).toHaveBeenCalledWith('/dashboard/team');
   });
 });

@@ -1,5 +1,14 @@
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 
+// What the comparison reads from the booking: the quoted line prices and the photos it already has.
+export interface MarkCompleteBaseline {
+  readonly lines: readonly Pick<
+    StaffBookingDetailResponse['lines'][number],
+    'lineId' | 'priceAtBooking'
+  >[];
+  readonly afterServicePhotoUrls: StaffBookingDetailResponse['afterServicePhotoUrls'];
+}
+
 interface MarkCompleteEdits {
   readonly linePrices: Readonly<Record<string, string>>;
   readonly pointsUsed: number;
@@ -11,7 +20,7 @@ interface MarkCompleteEdits {
 // price changed from the quoted one, loyalty points applied, an after-service photo added or
 // removed (the photos already on the booking are the baseline), or a note typed.
 export function isMarkCompleteDirty(
-  booking: StaffBookingDetailResponse,
+  booking: MarkCompleteBaseline,
   edits: MarkCompleteEdits,
 ): boolean {
   const pricesChanged = booking.lines.some(

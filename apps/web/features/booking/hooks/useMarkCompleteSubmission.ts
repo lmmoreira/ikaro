@@ -121,8 +121,10 @@ async function submitCompletion(runtime: SubmitCompletionRuntime): Promise<void>
       params.discountAmount,
     );
     await runtime.mutateAsync({ id: params.booking.bookingId, body });
-    const refreshedBooking = await getBooking(params.booking.bookingId);
-    runtime.setCompletedBooking(refreshedBooking);
+    // The booking is completed once the mutation resolves; the refresh only freshens the result
+    // view, which falls back to the booking it already has when the refresh fails.
+    const refreshedBooking = await getBooking(params.booking.bookingId).catch(() => null);
+    if (refreshedBooking !== null) runtime.setCompletedBooking(refreshedBooking);
     params.onCompletedStatus();
     runtime.setCompleted(true);
   } catch (err) {

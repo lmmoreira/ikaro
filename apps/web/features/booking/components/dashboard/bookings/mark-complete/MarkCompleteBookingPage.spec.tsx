@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderWithIntl } from '@/test-utils';
+import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { createAttachmentSignedUrl } from '@/features/booking/api/public';
 import { getBooking } from '@/features/booking/api/booking';
 import { MarkCompleteBookingPage } from './MarkCompleteBookingPage';
 
+const setOnBackOverride = vi.fn();
 vi.mock('next/link', () => ({
   default: ({
     href,
@@ -47,6 +48,7 @@ vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
     bookingStatus: null,
     setBookingStatus,
+    setOnBackOverride,
   }),
 }));
 
@@ -436,5 +438,55 @@ describe('MarkCompleteBookingPage unsaved-changes guard', () => {
         .getAllByRole('link', { name: 'Voltar à agenda' })
         .every((link) => link.getAttribute('href') === '/dashboard/bookings'),
     ).toBe(true);
+  });
+
+  it('asks while a chosen photo is still uploading, even on an otherwise untouched form', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createAttachmentSignedUrl).mockReturnValue(new Promise(() => undefined));
+    renderPage();
+
+    await user.upload(
+      screen.getByLabelText('Depois do serviço'),
+      new File(['fake-image-content'], 'photo.jpg', { type: 'image/jpeg' }),
+    );
+    await clickCancelar();
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('shows the result and stops guarding when only the refresh after a completed booking fails', async () => {
+    completeBookingMutateAsync.mockResolvedValue(undefined);
+    vi.mocked(getBooking).mockRejectedValue(new Error('refresh failed'));
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('Notas (opcional)'), 'Sem riscos');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Confirmar conclusão' })[0]!);
+    await screen.findByText('Serviço concluído');
+
+    expect(screen.queryByTestId('mark-complete-error')).not.toBeInTheDocument();
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it('asks through the topbar back after an edit and does not leave', async () => {
+    router.push.mockClear();
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('Notas (opcional)'), 'Sem riscos');
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves through the topbar back at once when nothing was edited', () => {
+    router.push.mockClear();
+    renderPage();
+
+    act(() => registeredTopbarBack(setOnBackOverride)());
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(router.push).toHaveBeenCalledWith('/dashboard/bookings/b-1');
   });
 });

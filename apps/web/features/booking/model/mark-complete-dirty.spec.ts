@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { StaffBookingDetailResponse } from '@ikaro/types';
-import { isMarkCompleteDirty } from './mark-complete-dirty';
+import { isMarkCompleteDirty, type MarkCompleteBaseline } from './mark-complete-dirty';
 
-const BOOKING = {
+const BOOKING: MarkCompleteBaseline = {
   lines: [
     { lineId: 'l-1', priceAtBooking: { amount: 60, currency: 'BRL' } },
     { lineId: 'l-2', priceAtBooking: { amount: 40.5, currency: 'BRL' } },
   ],
   afterServicePhotoUrls: ['https://cdn.example.com/a.jpg'],
-} as unknown as StaffBookingDetailResponse;
+};
 
 const CLEAN = {
   linePrices: { 'l-1': '60', 'l-2': '40.5' },
