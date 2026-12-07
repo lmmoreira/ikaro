@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import { inviteStaff } from './helpers/staff';
@@ -169,6 +170,10 @@ test.describe('manager resource management flow', () => {
 
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL('/dashboard/settings');
+      // Focus enters the dialog on the safe action, and the open dialog passes axe.
+      await expect(dialog.getByRole('button', { name: 'Continuar editando' })).toBeFocused();
+      const a11y = await new AxeBuilder({ page }).include('[role="alertdialog"]').analyze();
+      expect(a11y.violations).toEqual([]);
       await expect(sheet).toHaveAttribute('inert', '');
 
       await dialog.getByRole('button', { name: 'Continuar editando' }).click();
