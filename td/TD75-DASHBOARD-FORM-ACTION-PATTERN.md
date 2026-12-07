@@ -7,7 +7,7 @@
 - **Context**: `apps/web` only: `shared/components/ui/form-action-pane.tsx`, `shared/components/DiscardChangesDialog.tsx`, the dashboard edit, create and confirmation screens of `features/booking`, `features/staff`, `features/platform` (Settings) and `features/billing`, plus `docs/ENGINEERING_RULES_FRONTEND.md`
 - **Created**: 2026-12-05
 - **Discovered**: testing M26-S30 (the Billing Plano tab) by hand, 2026-12-05: the Billing tabs showed "Descartar alterações", Service edit showed "Cancelar" with a dialog, Resources showed "Cancelar" with no dialog, and Settings showed only "Salvar".
-- **Decision status**: Ready for discovery in the dependency order below. Story 0 (the audit) is done (PR #887, 2026-12-05) and revised the later stories, adding Stories 6, 7 and 8; Story 2 is done (PR #889, 2026-12-06); Story 3 is done (PR #890, 2026-12-06); the remaining stories follow in the dependency order below, and each still begins with `/story-discovery`.
+- **Decision status**: Ready for discovery in the dependency order below. Story 0 (the audit) is done (PR #887, 2026-12-05) and revised the later stories, adding Stories 6, 7 and 8; Story 2 is done (PR #889, 2026-12-06); Story 3 is done (PR #890, 2026-12-06); Story 4 is done (PR #891, 2026-12-07); the remaining stories follow in the dependency order below, and each still begins with `/story-discovery`.
 - **Related**: `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` § M26-S30 (the "Descartar alterações" decision on the Billing tabs), `apps/web/features/booking/components/dashboard/services/useServiceEditLeaveGuard.ts` (the existing guard and the 2026-09-18 decision that left shell navigation unguarded), `docs/ENGINEERING_RULES_FRONTEND.md` (UI layer model, the `DiscardChangesDialog` row), `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § 3. Shared Component Library (the "Tabbed single-page editor pattern" paragraph)
 
 ## Problem
@@ -631,7 +631,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 ---
 
-### Story 4 — Align the labels of the confirmation pages and sheets
+### Story 4 — Align the labels of the confirmation pages and sheets ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** S
@@ -738,6 +738,8 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 **Description:** Added by the Story 0 audit, which found 43 of 117 screen rows with a caption line in the action pane (the pattern says a pane holds buttons and an action's result message only) and 2 rows where an empty pane still reserves the 22rem column. Stories 2, 3 and 4 already remove the captions of the files they open (`FormActionPane`'s `hint` and `InviteForm`, Settings, `ConfirmPage`'s `asideNote` and its three callers). This story removes the rest, row by row from the audit tables: the booking detail states and the Mark complete and Reschedule rails (`BookingOutcomeActionRail`, `RecurringApprovalActions`, `ActionPane` callers under `features/booking/components/dashboard/bookings/`), the hotsite `ModuleConfigShell`, `HotsitePreview` and `HotsiteEditorMainView` panes, the Service edit inactive and Service deactivate captions, the Staff deactivate and Staff blocked captions, and the customer reschedule, booking detail and `NewRecurringScheduleLayout` aside lines. A caption that explains something a manager needs is moved into the page body next to what it describes, not deleted; the row's evidence names where. A pane with neither button nor result renders no pane and its page uses the full width, as Billing does: the booking detail for STAFF on NO_SHOW and with nothing left to do (both seen in a browser during Story 0: a blank 352 px column for an open exception, a caption-only pane for NO_SHOW; the story pins them in jsdom and one Playwright check). The hotsite locked-module panel (buttons beside a locked card) is checked in a browser first and fixed here if confirmed. Exact row list is taken from the tables at discovery; locale keys that lose their last user are removed in both locales.
 
+**Revised after Story 4 (2026-12-07, decided by: user while testing Story 4's screens).** The dashboard bookings area says "Voltar à agenda" on its detail and result screens, a page-specific form of the rule's "Voltar" that the Story 0 audit recorded as it was. The rule table names the bare "Voltar" for detail views and result pages, so this story renames every "Voltar à agenda" to **"Voltar"**: the booking detail aside card (`BookingDetailAsideCard.tsx`), the Mark complete success view (`MarkCompleteSuccessView.tsx`), the Reschedule success view (`RescheduleSuccessView.tsx`), the New booking outcomes (`NewBookingOutcome.tsx`, created and failure), the staff New recurring result (`NewRecurringScheduleForStaffResult.tsx`, every state) and the recurring approval detail and its load error (`RecurringApprovalActions.tsx`, `RecurringApprovalLoadError.tsx`). Each keeps its destination (the agenda or `returnTo`). The `backToAgenda` keys lose their last user and are deleted in both locales (four occurrences in each, to be re-grepped at discovery), and the specs and any E2E step that read "Voltar à agenda" are updated. Open question for discovery: on the recurring approval detail the "Voltar" of a decidable request is a `ghost` button under "Aprovar recorrência" and "Recusar", which reads as plain text; decide whether it becomes a normal outline button like the other secondary buttons (the same Story 1 pattern says a secondary is a button).
+
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
 **New migration / i18n keys / env vars / feature flags:** keys removed or moved in `packages/i18n/locales/{pt-BR,en}/web.json` (both locales); no migration, env var or flag.
@@ -745,20 +747,23 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **Files to create/modify:**
 - every file named in the audit rows marked `caption in pane` that Stories 2, 3 and 4 do not already clear (modify) and its spec; this includes the required `aside` of `NewRecurringScheduleLayout.tsx` and its callers `NewRecurringScheduleForStaff.tsx`, `NewRecurringScheduleResult.tsx` (four result states), `NewRecurringScheduleReview.tsx` and `NewRecurringScheduleForm.tsx`, which Stories 2, 4 and 7 open for other reasons but do not clear
 - `apps/web/features/booking/components/dashboard/bookings/detail/BookingDetailPage.tsx` and its aside card (modify: no pane, no 22rem column when there is nothing to show) and its spec
-- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify)
-- `apps/web/e2e/` specs that assert a removed caption (modify, found by grep); one booking-detail check for the no-pane case
+- the files that render "Voltar à agenda" (`BookingDetailAsideCard.tsx`, `MarkCompleteSuccessView.tsx`, `RescheduleSuccessView.tsx`, `NewBookingOutcome.tsx`, `NewRecurringScheduleForStaffResult.tsx`, `RecurringApprovalActions.tsx`, `RecurringApprovalLoadError.tsx`) and their specs (modify: label "Voltar", destination unchanged)
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify; the `backToAgenda` keys deleted)
+- `apps/web/e2e/` specs that assert a removed caption or the label "Voltar à agenda" (modify, found by grep); one booking-detail check for the no-pane case
 
 **Acceptance criteria — product:**
 - [ ] No action pane in the dashboard or the customer account shows a static caption line (a live summary of the values the action submits and a one-line reason a button is disabled stay, per Story 1 decision 3); each removed caption that carried information still appears in the page body.
 - [ ] A booking detail with no button and no result shows no pane and uses the full width.
 - [ ] Every other pane is unchanged, desktop and mobile.
+- [ ] No dashboard screen says "Voltar à agenda": the detail and result screens listed above say "Voltar" and go where the old button went.
 
-**Non-goals:** the captions Stories 2, 3 and 4 already remove; labels and unsaved-changes behaviour (Stories 2, 4, 5, 7); the hotsite visual editor (it has no pane); a new lint rule or detector for the pane rule (Story 1 decided: none, `docs/ANTI_PATTERNS.md` row only).
+**Non-goals:** the captions Stories 2, 3 and 4 already remove; labels other than the "Voltar à agenda" rename above, and unsaved-changes behaviour (Stories 2, 4, 5, 7); the hotsite visual editor (it has no pane); a new lint rule or detector for the pane rule (Story 1 decided: none, `docs/ANTI_PATTERNS.md` row only).
 
 **Acceptance criteria — technical:**
 - Unit:
   - [ ] one spec per changed component asserting the pane holds only buttons, the result message, a live summary and a disabled-button reason (no static caption)
   - [ ] `BookingDetailPage` spec: STAFF on NO_SHOW and STAFF with nothing left render no `<aside>` and no 22rem grid class (the negative guarantee has its own named test)
+  - [ ] one spec per renamed screen asserts "Voltar" with the same `href` as before, and no "Voltar à agenda"; the `backToAgenda` keys are gone and the locale parity and exhaustiveness specs pass
 - E2E:
   - [ ] any existing Playwright step that reads a removed caption is updated; one check for the no-pane booking detail
 - [ ] Coverage ≥80% on changed code
