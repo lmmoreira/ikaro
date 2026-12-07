@@ -30,7 +30,7 @@ Each screen below is drawn in `prototypes/form-actions/` with the rule it shows.
 |---|---|---|---|
 | Create from a list, clean | `01-resource-create-clean.html` | `/dashboard/resources/new` (`ResourceCreateForm`) | Cancelar leaves at once when nothing was typed |
 | Create from a list, dirty | `01b-resource-create-dirty-dialog.html` | same | Cancelar asks first: `DiscardChangesDialog` |
-| Edit with tabs | `02-service-edit-guarded.html` | `/dashboard/services/[id]/edit` | Cancelar and the topbar back guarded; Sidebar not |
+| Edit with tabs | `02-service-edit-guarded.html` | `/dashboard/services/[id]/edit` | Cancelar, the topbar back and the shell navigation guarded |
 | Top-level page, clean | `03-settings-clean.html` | `/dashboard/settings` | Salvar and Descartar alterações are both on screen, both disabled, while nothing is edited |
 | Top-level page, dirty | `03b-settings-dirty.html` | same | both buttons enabled; Descartar alterações resets in place, no dialog |
 | Top-level page, Billing dirty | `03c-billing-dados-dirty.html` | `/dashboard/billing?tab=dados` | the same rule on Billing Dados (Salvar already behaves this way today) |

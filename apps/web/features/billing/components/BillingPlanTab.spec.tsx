@@ -755,6 +755,25 @@ describe('BillingPlanTab — states', () => {
     expect(pane()).toBeNull();
   });
 
+  it('keeps reporting a draft made before the plan locked for payment confirmation, with no buttons', async () => {
+    previewBillingPlan.mockReturnValue(new Promise(() => undefined));
+    const { rerender } = renderTab();
+    await ready();
+    await toggle('LEAD_FORM');
+    expect(pane()?.dirty).toBe(true);
+
+    rerender(
+      <BillingPlanTab
+        summary={makeBillingSummary({ paymentConfirmationPending: true })}
+        enabled
+        onActionChange={onActionChange}
+        onSelectTab={onSelectTab}
+      />,
+    );
+
+    await waitFor(() => expect(pane()).toEqual({ buttons: [], feedback: null, dirty: true }));
+  });
+
   it.each(['TRIALING', 'ACTIVE', 'PAST_DUE'] as const)(
     'does not talk about reactivating the account while the payment is confirmed for a %s tenant',
     async (status) => {

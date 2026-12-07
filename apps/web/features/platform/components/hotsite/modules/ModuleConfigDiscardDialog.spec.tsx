@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { axe } from '@/axe-helper';
 import { renderWithIntl } from '@/test-utils';
 import { ModuleConfigDiscardDialog } from './ModuleConfigDiscardDialog';
 
@@ -48,5 +49,12 @@ describe('ModuleConfigDiscardDialog', () => {
 
     expect(discard.keepEditing).toHaveBeenCalledTimes(1);
     expect(discard.confirmDiscard).not.toHaveBeenCalled();
+  });
+
+  it('has no axe violations while open', async () => {
+    renderDialog({ discardConfirmOpen: true });
+
+    // The dialog is portalled out of the render container, so the scan targets it directly.
+    expect(await axe(screen.getByRole('alertdialog'))).toHaveNoViolations();
   });
 });

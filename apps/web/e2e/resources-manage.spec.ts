@@ -153,6 +153,33 @@ test.describe('manager resource management flow', () => {
       await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
       await expect(page).toHaveURL('/dashboard/team');
     });
+
+    // The mobile path: the BottomNav's "Mais" sheet. A create form hides the BottomNav (its own
+    // fixed action bar takes the bottom), so a top-level page that keeps it is edited instead:
+    // Settings, never saved here. The blocked click closes the sheet and the dialog takes over.
+    await test.step('a MoreSheet item asks first on a phone, and the sheet closes behind the dialog', async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/dashboard/settings');
+      const windowField = page.getByTestId('settings-cancellation-window');
+      await windowField.fill('97');
+
+      await page.getByRole('button', { name: 'Mais opções' }).click();
+      const sheet = page.getByTestId('more-sheet-panel');
+      await sheet.locator('a[href="/dashboard/team"]').click();
+
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL('/dashboard/settings');
+      await expect(sheet).toHaveAttribute('inert', '');
+
+      await dialog.getByRole('button', { name: 'Continuar editando' }).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(windowField).toHaveValue('97');
+
+      await page.getByRole('button', { name: 'Mais opções' }).click();
+      await sheet.locator('a[href="/dashboard/team"]').click();
+      await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
+      await expect(page).toHaveURL('/dashboard/team');
+    });
   });
 });
 

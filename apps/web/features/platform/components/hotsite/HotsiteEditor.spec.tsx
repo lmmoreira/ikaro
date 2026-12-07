@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HotsiteAdminContentResponse, HotsiteManifestResponse } from '@ikaro/types';
-import { NavigationGuardHarness, renderWithIntl, SHELL_NAV_PROBE_HREF } from '@/test-utils';
+import {
+  makeTestQueryClient,
+  NavigationGuardHarness,
+  renderWithIntl,
+  SHELL_NAV_PROBE_HREF,
+} from '@/test-utils';
 import {
   DashboardTopbarStatusProvider,
   useDashboardTopbarStatus,
@@ -140,7 +145,7 @@ function TopbarOverrideProbe(): React.JSX.Element {
 }
 
 function withQueryClient(children: React.ReactNode): React.ReactElement {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = makeTestQueryClient();
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 

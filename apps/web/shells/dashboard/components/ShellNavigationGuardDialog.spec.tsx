@@ -82,9 +82,10 @@ describe('ShellNavigationGuardDialog', () => {
   });
 
   it('has no axe violations while open', async () => {
-    const { container } = renderDialog(true);
+    renderDialog(true);
     await userEvent.click(screen.getByTestId('shell-item'));
 
-    expect(await axe(container)).toHaveNoViolations();
+    // The dialog is portalled out of the render container, so the scan targets it directly.
+    expect(await axe(screen.getByRole('alertdialog'))).toHaveNoViolations();
   });
 });

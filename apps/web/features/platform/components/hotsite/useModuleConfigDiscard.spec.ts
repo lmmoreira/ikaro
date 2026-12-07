@@ -154,4 +154,25 @@ describe('useModuleConfigDiscard', () => {
       expect(result.current.isDirty).toBe(false);
     });
   });
+
+  it('drops a held exit once nothing is left to discard, so it never reopens over a later module', () => {
+    const next = vi.fn();
+    const setView = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ view }: { view: EditorView }) => useModuleConfigDiscard(view, DRAFT, null, setView),
+      { initialProps: { view: viewWith({ ...ABOUT, title: 'Changed' }) } },
+    );
+    act(() => {
+      result.current.requestLeaveTo(next);
+    });
+    expect(result.current.discardConfirmOpen).toBe(true);
+
+    rerender({ view: { view: 'tabs' } });
+    expect(result.current.discardConfirmOpen).toBe(false);
+
+    rerender({ view: viewWith({ ...ABOUT, title: 'Edited again' }) });
+    expect(result.current.discardConfirmOpen).toBe(false);
+    act(() => result.current.confirmDiscard());
+    expect(next).not.toHaveBeenCalled();
+  });
 });

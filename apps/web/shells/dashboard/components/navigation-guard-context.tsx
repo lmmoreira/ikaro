@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type {
   NavigationInterceptor,
   RegisterNavigationInterceptor,
@@ -53,7 +53,8 @@ export function useNavigationGuardRegistry(): NavigationGuardRegistry | null {
 export function useRegisterNavigationInterceptor(interceptor: NavigationInterceptor): void {
   const registry = useNavigationGuardRegistry();
   const latest = useRef(interceptor);
-  useEffect(() => {
+  // A layout effect, so a click right after a non-discrete update never calls the previous closure.
+  useLayoutEffect(() => {
     latest.current = interceptor;
   }, [interceptor]);
   useEffect(() => registry?.register((href) => latest.current(href)), [registry]);

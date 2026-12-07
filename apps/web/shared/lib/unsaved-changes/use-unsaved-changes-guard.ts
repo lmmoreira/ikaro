@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 // Registers the handler the shell's back button calls, or clears it with null. The handler itself
@@ -83,14 +83,16 @@ function useDiscardConfirmation(): DiscardConfirmation {
 }
 
 // Registers one interceptor for the page's lifetime. The dirty flag is read through a ref when a
-// click arrives, so typing re-registers nothing.
+// click arrives, so typing re-registers nothing. The ref is written in a layout effect: a passive
+// one can run after the browser dispatches a click that follows a non-discrete update (a resolved
+// query), and that click would read the previous value.
 function useShellInterception(
   isDirty: boolean,
   ask: (href: string) => void,
   register: RegisterNavigationInterceptor | undefined,
 ): void {
   const dirtyRef = useRef(isDirty);
-  useEffect(() => {
+  useLayoutEffect(() => {
     dirtyRef.current = isDirty;
   }, [isDirty]);
   useEffect(() => {

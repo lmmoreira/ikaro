@@ -36,6 +36,16 @@ export function useModuleConfigDiscard(
   const toTabs = (): void => setView({ view: 'tabs' });
   const isDirty = isDetailedModuleDirty(view, draft, leadFormConfigBaseline);
 
+  // A held exit lives only while there is something to lose. A publish that was already in flight
+  // can settle, or the editor can leave the module, with the dialog waiting; with nothing left to
+  // discard the exit is dropped (the manager clicks again), never kept to reopen over a later module.
+  // Adjusted while rendering, the way React documents it, not from an effect.
+  const [wasDirty, setWasDirty] = useState(isDirty);
+  if (wasDirty !== isDirty) {
+    setWasDirty(isDirty);
+    if (!isDirty && pending !== null) setPending(null);
+  }
+
   return {
     isDirty,
     discardConfirmOpen: pending !== null,
