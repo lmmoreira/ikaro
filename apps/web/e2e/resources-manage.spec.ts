@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import { inviteStaff } from './helpers/staff';
@@ -131,6 +132,59 @@ test.describe('manager resource management flow', () => {
     await page.getByRole('link', { name: 'Cancelar' }).click();
     await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
     await expect(page).toHaveURL('/dashboard/resources');
+
+    // The shell's navigation asks too (TD75-S05): a Sidebar item is another way off the edited
+    // form, and it lands on the clicked section once the discard is confirmed. Same login and
+    // page as above, so a step rather than a new test.
+    await test.step('a Sidebar item asks first, keeps the edit, and discards on confirm', async () => {
+      await page.goto('/dashboard/resources/new');
+      await page.locator('[data-testid="resource-identity-type-option"][data-type="ROOM"]').click();
+      await nameInput.fill('Sala descartada pelo menu');
+      const teamItem = page.locator('a[href="/dashboard/team"]:visible').first();
+
+      await teamItem.click();
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL('/dashboard/resources/new');
+
+      await dialog.getByRole('button', { name: 'Continuar editando' }).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(nameInput).toHaveValue('Sala descartada pelo menu');
+
+      await teamItem.click();
+      await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
+      await expect(page).toHaveURL('/dashboard/team');
+    });
+
+    // The mobile path: the BottomNav's "Mais" sheet. A create form hides the BottomNav (its own
+    // fixed action bar takes the bottom), so a top-level page that keeps it is edited instead:
+    // Settings, never saved here. The blocked click closes the sheet and the dialog takes over.
+    await test.step('a MoreSheet item asks first on a phone, and the sheet closes behind the dialog', async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/dashboard/settings');
+      const windowField = page.getByTestId('settings-cancellation-window');
+      await windowField.fill('97');
+
+      await page.getByRole('button', { name: 'Mais opções' }).click();
+      const sheet = page.getByTestId('more-sheet-panel');
+      await sheet.locator('a[href="/dashboard/team"]').click();
+
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL('/dashboard/settings');
+      // Focus enters the dialog on the safe action, and the open dialog passes axe.
+      await expect(dialog.getByRole('button', { name: 'Continuar editando' })).toBeFocused();
+      const a11y = await new AxeBuilder({ page }).include('[role="alertdialog"]').analyze();
+      expect(a11y.violations).toEqual([]);
+      await expect(sheet).toHaveAttribute('inert', '');
+
+      await dialog.getByRole('button', { name: 'Continuar editando' }).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(windowField).toHaveValue('97');
+
+      await page.getByRole('button', { name: 'Mais opções' }).click();
+      await sheet.locator('a[href="/dashboard/team"]').click();
+      await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
+      await expect(page).toHaveURL('/dashboard/team');
+    });
   });
 });
 

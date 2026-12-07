@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantSettingsResponse } from '@ikaro/types';
-import { renderWithIntl } from '@/test-utils';
+import { NavigationGuardHarness, renderWithIntl, SHELL_NAV_PROBE_HREF } from '@/test-utils';
 import { InMemoryAddressLookup } from '@/shared/lib/address/in-memory-address-lookup';
 import { ApiError } from '@/shared/lib/api/errors';
 import { SettingsForm } from './SettingsForm';
@@ -15,6 +15,12 @@ import { SettingsForm } from './SettingsForm';
 // (observed: 23/23 pass in isolation, but a few time out when all ~165 spec files run
 // concurrently). Raise it further here, for this file only, to give real headroom.
 vi.setConfig({ testTimeout: 40000 });
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard/settings',
+  useRouter: () => ({ push }),
+}));
 
 const mockUpdateTenantSettings = vi.fn();
 const mockRenameTenant = vi.fn();
@@ -1001,5 +1007,87 @@ describe('SettingsForm', () => {
       expect(screen.getByLabelText('CEP')).toHaveValue('30000-000');
       expect(discard()).toBeDisabled();
     });
+  });
+});
+
+describe('SettingsForm and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', () => {
+  const shellItem = (): HTMLElement => screen.getByTestId('shell-nav-probe');
+  const dialogTitle = 'Descartar alterações?';
+
+  beforeEach(() => {
+    push.mockClear();
+    mockUpdateTenantSettings.mockReset().mockResolvedValue(buildTenant());
+  });
+
+  function renderGuarded() {
+    return renderWithIntl(<SettingsForm initial={buildTenant()} />, {
+      contextWrapper: NavigationGuardHarness,
+    });
+  }
+
+  async function edit(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    const field = screen.getByLabelText('Buffer entre agendamentos');
+    await user.clear(field);
+    await user.type(field, '9');
+  }
+
+  it('asks with the settings description when an edited form is left through the shell', async () => {
+    const user = userEvent.setup();
+    renderGuarded();
+    await edit(user);
+
+    await user.click(shellItem());
+
+    expect(screen.getByText(dialogTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Você tem alterações não salvas nas configurações/),
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('keeps the edit on "Continuar editando" and leaves for the clicked item on "Descartar alterações"', async () => {
+    const user = userEvent.setup();
+    renderGuarded();
+    await edit(user);
+
+    await user.click(shellItem());
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByLabelText('Buffer entre agendamentos')).toHaveValue(9);
+    expect(push).not.toHaveBeenCalled();
+
+    await user.click(shellItem());
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(push).toHaveBeenCalledWith(SHELL_NAV_PROBE_HREF);
+  });
+
+  it('does not ask when nothing was edited', async () => {
+    const user = userEvent.setup();
+    renderGuarded();
+
+    await user.click(shellItem());
+
+    expect(screen.queryByText(dialogTitle)).not.toBeInTheDocument();
+  });
+
+  it('does not ask once the edits were discarded in place', async () => {
+    const user = userEvent.setup();
+    renderGuarded();
+    await edit(user);
+    await user.click(screen.getByTestId('settings-discard-desktop'));
+
+    await user.click(shellItem());
+
+    expect(screen.queryByText(dialogTitle)).not.toBeInTheDocument();
+  });
+
+  it('does not ask after a successful save, which is the new baseline', async () => {
+    const user = userEvent.setup();
+    renderGuarded();
+    await submitAfterEdit(user);
+    await screen.findByTestId('form-feedback');
+
+    await user.click(shellItem());
+
+    expect(screen.queryByText(dialogTitle)).not.toBeInTheDocument();
   });
 });

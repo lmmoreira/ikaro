@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HotsiteAdminContentResponse, HotsiteManifestResponse } from '@ikaro/types';
-import { renderWithIntl } from '@/test-utils';
+import {
+  makeTestQueryClient,
+  NavigationGuardHarness,
+  renderWithIntl,
+  SHELL_NAV_PROBE_HREF,
+} from '@/test-utils';
 import {
   DashboardTopbarStatusProvider,
   useDashboardTopbarStatus,
@@ -25,6 +30,12 @@ import { materializeLayout } from '@/features/platform/hotsite/default-layout';
 import { HotsiteEditor } from './HotsiteEditor';
 import { LockedModulePanelsProvider } from './locked-module-panels-context';
 import { makeTemplateSummaries } from './templates-controller.fixture';
+
+const routerPush = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: routerPush }),
+  usePathname: () => '/dashboard/hotsite',
+}));
 
 vi.mock('@/features/platform/api/tenant-settings', () => ({
   getHotsiteConfig: vi.fn(),
@@ -134,7 +145,7 @@ function TopbarOverrideProbe(): React.JSX.Element {
 }
 
 function withQueryClient(children: React.ReactNode): React.ReactElement {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = makeTestQueryClient();
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
@@ -1963,6 +1974,164 @@ describe('HotsiteEditor', () => {
       await openHeroConfig(user);
 
       expect(screen.queryByTestId('hotsite-view-live-site-desktop')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Shell exits (Sidebar, BottomNav, MoreSheet) and reload (TD75-S05)', () => {
+    type User = ReturnType<typeof userEvent.setup>;
+
+    function renderGuarded(initial: HotsiteAdminContentResponse = INITIAL): void {
+      renderWithIntl(
+        withQueryClient(
+          <NavigationGuardHarness>
+            <HotsiteEditor initial={initial} />
+          </NavigationGuardHarness>,
+        ),
+      );
+    }
+
+    const probe = (): HTMLElement => screen.getByTestId('shell-nav-probe');
+
+    async function editVisualContact(user: User): Promise<void> {
+      const configure = screen
+        .getAllByTestId('layout-row-configure')
+        .find((el) => el.dataset.moduleType === 'CONTACT');
+      await user.click(configure!);
+      await user.click(await screen.findByTestId('contact-show-address'));
+    }
+
+    function beforeUnloadPrevented(): boolean {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    beforeEach(() => routerPush.mockClear());
+
+    it('asks before a dirty visual module buffer is left through the shell, and goes on once discarded', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+      await editVisualContact(user);
+
+      await user.click(probe());
+
+      expect(screen.getByTestId('visual-module-discard-confirm')).toBeInTheDocument();
+      expect(routerPush).not.toHaveBeenCalled();
+      await user.click(screen.getByTestId('visual-module-discard-confirm'));
+      expect(routerPush).toHaveBeenCalledWith(SHELL_NAV_PROBE_HREF);
+    });
+
+    it('keeps the visual buffer and does not navigate on "Continuar editando"', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+      await editVisualContact(user);
+
+      await user.click(probe());
+      await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+
+      expect(routerPush).not.toHaveBeenCalled();
+      expect(screen.getByTestId('contact-show-address')).toBeInTheDocument();
+    });
+
+    it('does not ask when the visual editor holds no unapplied edit', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+
+      await user.click(probe());
+
+      expect(screen.queryByTestId('visual-module-discard-confirm')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('module-config-discard-confirm')).not.toBeInTheDocument();
+    });
+
+    it('asks before an edited module-config screen of the detailed editor is left through the shell', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+      fireEvent.click(visualCommand('detail'));
+      await openHeroConfig(user);
+      await user.type(screen.getByLabelText('Título *'), 'Editado');
+
+      await user.click(probe());
+
+      expect(screen.getByTestId('module-config-discard-confirm')).toBeInTheDocument();
+      expect(routerPush).not.toHaveBeenCalled();
+      await user.click(screen.getByTestId('module-config-discard-confirm'));
+      expect(routerPush).toHaveBeenCalledWith(SHELL_NAV_PROBE_HREF);
+    });
+
+    it('asks from the module preview too, because the preview keeps the unapplied edit', async () => {
+      const user = userEvent.setup();
+      // The preview only draws an enabled module.
+      renderGuarded({
+        ...INITIAL,
+        layout: [
+          {
+            type: 'HERO',
+            enabled: true,
+            data: {
+              variant: 'centered',
+              title: 'Título original',
+              ctaLabel: 'Agendar',
+              ctaTarget: 'booking-form',
+            },
+          },
+        ],
+      });
+      fireEvent.click(visualCommand('detail'));
+      await openHeroConfig(user);
+      const titleInput = screen.getByLabelText('Título *');
+      await user.clear(titleInput);
+      await user.type(titleInput, 'Título em progresso');
+      await user.click(screen.getByTestId('module-config-preview-desktop'));
+      await screen.findByText('Título em progresso');
+
+      await user.click(probe());
+
+      expect(screen.getByTestId('module-config-discard-confirm')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+      expect(routerPush).not.toHaveBeenCalled();
+    });
+
+    it('does not ask from the detailed tabs when no module edit is pending', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+      fireEvent.click(visualCommand('detail'));
+
+      await user.click(probe());
+
+      expect(screen.queryByTestId('module-config-discard-confirm')).not.toBeInTheDocument();
+    });
+
+    // The visual session keeps its module buffer across a trip into the detailed editor, so a buffer
+    // that was dirty when "Editar em detalhes" was confirmed is still dirty while the manager is on
+    // the detailed tabs. Only the mode on screen decides: nothing in the detailed editor can be lost.
+    it('does not ask from the detailed editor because of the visual buffer left behind, and leaves at once', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+      await editVisualContact(user);
+      await user.click(visualCommand('detail'));
+      await user.click(screen.getByTestId('visual-module-discard-confirm'));
+      expect(screen.getByRole('tablist')).toBeInTheDocument();
+
+      await user.click(probe());
+
+      expect(screen.queryByTestId('visual-module-discard-confirm')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('module-config-discard-confirm')).not.toBeInTheDocument();
+      // Not intercepted: the link navigates itself, the guard pushes nothing.
+      expect(routerPush).not.toHaveBeenCalled();
+      expect(beforeUnloadPrevented()).toBe(false);
+    });
+
+    it('arms the browser reload prompt only while an edit is pending', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+      expect(beforeUnloadPrevented()).toBe(false);
+
+      await editVisualContact(user);
+      expect(beforeUnloadPrevented()).toBe(true);
+
+      await user.click(screen.getByTestId('visual-inspector-cancel'));
+      await user.click(screen.getByTestId('visual-module-discard-confirm'));
+      expect(beforeUnloadPrevented()).toBe(false);
     });
   });
 });

@@ -45,6 +45,10 @@ export interface VisualModuleBuffer {
   readonly requestGlobalContext: (kind: GlobalVisualContext) => void;
   readonly requestStructure: () => void;
   readonly requestEditInDetail: () => void;
+  // A way out of the editor altogether (a Sidebar, BottomNav or MoreSheet click). True when it
+  // parked `next` behind the Apply-or-discard confirmation; false when the buffer is clean and the
+  // caller goes on at once.
+  readonly requestLeave: (next: () => void) => boolean;
   readonly backToVisual: () => void;
   // Reloads an open, clean buffer from the draft a save just produced.
   readonly resyncAfterSave: (saved: HotsiteAdminContentResponse) => void;
@@ -158,6 +162,13 @@ function useResyncAfterSave(
   }, []);
 }
 
+// Parks `next` behind the confirmation while the buffer holds an unapplied edit; says whether it did.
+function parkWhenDirty(isDirty: boolean, guard: DiscardGuard, next: () => void): boolean {
+  if (!isDirty) return false;
+  guard.park(next);
+  return true;
+}
+
 // Guards the visual editor's module buffer. Every way out of a dirty buffer — another section,
 // the structure list, Edit in detail — is routed through one Apply-or-discard decision, so a
 // previewed-but-unapplied edit is never silently lost. HotsiteEditor still owns the shared draft;
@@ -193,6 +204,7 @@ export function useVisualModuleBuffer(args: UseVisualModuleBufferArgs): VisualMo
     requestGlobalContext,
     requestStructure,
     requestEditInDetail: () => leave(navigation.enterDetailed),
+    requestLeave: (next) => parkWhenDirty(isDirty, guard, next),
     backToVisual,
     resyncAfterSave,
     apply,

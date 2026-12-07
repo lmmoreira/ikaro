@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderUnderNavigationGuard } from '@/test-utils';
 import {
   SchedulingExceptionsSheetItem,
   SchedulingExceptionsSidebarItem,
@@ -117,5 +118,28 @@ describe('SchedulingExceptionsNavItem — locked (UC-125)', () => {
     render(<SchedulingExceptionsSidebarItem />);
 
     expect(screen.queryByTestId('nav-lock')).not.toBeInTheDocument();
+  });
+});
+
+describe('the scheduling-exceptions items and unsaved edits', () => {
+  it('the sidebar item asks the page and cancels the click when it took it over', () => {
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    renderUnderNavigationGuard(<SchedulingExceptionsSidebarItem />, interceptor);
+    expect(fireEvent.click(screen.getByTestId('sidebar-nav-scheduling-exceptions'))).toBe(false);
+    expect(interceptor).toHaveBeenCalledWith('/dashboard/scheduling-exceptions');
+  });
+
+  it('the sheet item asks the page, cancels the click and still closes the sheet', () => {
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    const onClose = vi.fn();
+    renderUnderNavigationGuard(<SchedulingExceptionsSheetItem onClose={onClose} />, interceptor);
+    expect(fireEvent.click(screen.getByRole('link'))).toBe(false);
+    expect(interceptor).toHaveBeenCalledWith('/dashboard/scheduling-exceptions');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('both items navigate at once when the page holds nothing to lose', () => {
+    renderUnderNavigationGuard(<SchedulingExceptionsSidebarItem />, () => false);
+    expect(fireEvent.click(screen.getByTestId('sidebar-nav-scheduling-exceptions'))).toBe(true);
   });
 });

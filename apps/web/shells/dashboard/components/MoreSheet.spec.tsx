@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { clearPublicEnv, stubPublicEnv } from '@/test-utils';
+import { clearPublicEnv, renderUnderNavigationGuard, stubPublicEnv } from '@/test-utils';
 import { resolveDashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { MoreSheet as MoreSheetView } from './MoreSheet';
 
@@ -359,5 +359,62 @@ describe('MoreSheet — locked items (UC-125)', () => {
       'true',
     );
     expect(screen.getByRole('link', { name: /Equipe/ })).not.toHaveAttribute('data-locked');
+  });
+});
+
+describe('MoreSheet and unsaved edits', () => {
+  function renderSheet(interceptor: (href: string) => boolean, onClose = vi.fn()) {
+    stubPublicEnv({ NEXT_PUBLIC_BFF_URL: 'http://bff:3002/v1' });
+    renderUnderNavigationGuard(
+      <MoreSheet
+        open
+        onClose={onClose}
+        tenantSlug="lavacar-bh"
+        role={MANAGER}
+        leadFormEnabled
+        lockedFeatures={[]}
+      />,
+      interceptor,
+    );
+    return onClose;
+  }
+
+  it('asks the page about every item and cancels the click when it took it over', () => {
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    renderSheet(interceptor);
+    const items = screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('href')?.startsWith('/dashboard/'));
+
+    // Leads, the scheduling-exceptions item and the manager section
+    expect(items.length).toBeGreaterThanOrEqual(6);
+    for (const item of items) {
+      expect(fireEvent.click(item)).toBe(false);
+    }
+    expect(interceptor.mock.calls.map(([href]) => href)).toEqual(
+      items.map((item) => item.getAttribute('href')),
+    );
+    clearPublicEnv();
+  });
+
+  it('closes the sheet on a blocked click, so the page’s dialog is the one in view', () => {
+    const onClose = renderSheet(() => true);
+    fireEvent.click(screen.getByRole('link', { name: /Equipe/ }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    clearPublicEnv();
+  });
+
+  it('navigates at once when the page holds nothing to lose', () => {
+    renderSheet(() => false);
+    expect(fireEvent.click(screen.getByRole('link', { name: /Equipe/ }))).toBe(true);
+    clearPublicEnv();
+  });
+
+  it('leaves the sign-out link a plain anchor the guard never sees (the browser prompts instead)', () => {
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    renderSheet(interceptor);
+    expect(fireEvent.click(screen.getByRole('link', { name: /Sair/ }))).toBe(true);
+    expect(interceptor).not.toHaveBeenCalled();
+    clearPublicEnv();
   });
 });

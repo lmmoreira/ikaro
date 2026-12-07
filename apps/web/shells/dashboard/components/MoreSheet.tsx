@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { FeatureKey } from '@ikaro/types';
 import { LogOut } from 'lucide-react';
@@ -9,6 +8,7 @@ import { isRouteLocked } from '@/shared/lib/billing/feature-registry';
 import { cn } from '@/shared/utils/cn';
 import type { DashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { NavLockMark } from './NavLockMark';
+import { ShellNavLink } from './ShellNavLink';
 import { SchedulingExceptionsSheetItem } from './SchedulingExceptionsNavItem';
 
 interface MoreSheetProps {
@@ -76,7 +76,7 @@ export function MoreSheet({
 
         {/* Header-less items (Leads) — visible to either role once the module is enabled */}
         {nav.sheetMain.map(({ href, labelKey, Icon, locked }, index) => (
-          <Link
+          <ShellNavLink
             key={href}
             href={href}
             onClick={onClose}
@@ -89,7 +89,7 @@ export function MoreSheet({
             <Icon className="h-5 w-5 shrink-0 opacity-60" />
             {t(labelKey)}
             {locked ? <NavLockMark className="ml-auto" /> : null}
-          </Link>
+          </ShellNavLink>
         ))}
 
         {role === 'MANAGER' && (
@@ -106,7 +106,7 @@ export function MoreSheet({
             />
             {nav.sheetManager.map(({ href, labelKey, Icon, locked }) => {
               return (
-                <Link
+                <ShellNavLink
                   key={href}
                   href={href}
                   onClick={onClose}
@@ -116,7 +116,7 @@ export function MoreSheet({
                   <Icon className="h-5 w-5 shrink-0 opacity-60" />
                   {t(labelKey)}
                   {locked ? <NavLockMark className="ml-auto" /> : null}
-                </Link>
+                </ShellNavLink>
               );
             })}
           </>

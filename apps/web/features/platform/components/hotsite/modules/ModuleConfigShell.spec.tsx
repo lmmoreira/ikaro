@@ -11,9 +11,6 @@ function renderShell(overrides: Partial<Parameters<typeof ModuleConfigShell>[0]>
     onBack: vi.fn(),
     onApply: vi.fn(),
     onPreview: vi.fn(),
-    discardConfirmOpen: false,
-    onConfirmDiscard: vi.fn(),
-    onCancelDiscard: vi.fn(),
     ...overrides,
   };
   renderWithIntl(
@@ -69,36 +66,11 @@ describe('ModuleConfigShell', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 
-  it('does not render the discard-confirm dialog when discardConfirmOpen is false', () => {
-    renderShell({ discardConfirmOpen: false });
+  it('draws no discard confirmation of its own: the editor renders the one dialog', () => {
+    renderShell();
 
     expect(screen.queryByTestId('module-config-discard-confirm')).not.toBeInTheDocument();
-  });
-
-  it('renders the discard-confirm dialog when discardConfirmOpen is true', () => {
-    renderShell({ discardConfirmOpen: true });
-
-    expect(screen.getByTestId('module-config-discard-confirm')).toBeInTheDocument();
-  });
-
-  it('calls onConfirmDiscard when the discard button is clicked', async () => {
-    const user = userEvent.setup();
-    const onConfirmDiscard = vi.fn();
-    renderShell({ discardConfirmOpen: true, onConfirmDiscard });
-
-    await user.click(screen.getByTestId('module-config-discard-confirm'));
-
-    expect(onConfirmDiscard).toHaveBeenCalledTimes(1);
-  });
-
-  it('calls onCancelDiscard when "keep editing" is clicked', async () => {
-    const user = userEvent.setup();
-    const onCancelDiscard = vi.fn();
-    renderShell({ discardConfirmOpen: true, onCancelDiscard });
-
-    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
-
-    expect(onCancelDiscard).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('builds its desktop aside and mobile bar on the shared action pane, without a message slot', () => {

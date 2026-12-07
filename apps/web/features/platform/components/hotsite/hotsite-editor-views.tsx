@@ -168,9 +168,6 @@ export function ModuleConfigView({
   onBack,
   onApply,
   onPreview,
-  discardConfirmOpen,
-  onConfirmDiscard,
-  onCancelDiscard,
   onChange,
 }: {
   readonly type: HotsiteModuleType;
@@ -180,9 +177,6 @@ export function ModuleConfigView({
   readonly onBack: () => void;
   readonly onApply: () => void;
   readonly onPreview: () => void;
-  readonly discardConfirmOpen: boolean;
-  readonly onConfirmDiscard: () => void;
-  readonly onCancelDiscard: () => void;
   readonly onChange: (data: Record<string, unknown>) => void;
 }): React.JSX.Element {
   const Panel = MODULE_CONFIG_PANELS[type];
@@ -194,9 +188,6 @@ export function ModuleConfigView({
       onBack={onBack}
       onApply={onApply}
       onPreview={onPreview}
-      discardConfirmOpen={discardConfirmOpen}
-      onConfirmDiscard={onConfirmDiscard}
-      onCancelDiscard={onCancelDiscard}
     >
       {lockedPanel ?? <Panel data={localData} onChange={onChange} layout={layout} />}
     </ModuleConfigShell>

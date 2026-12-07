@@ -7,6 +7,7 @@ import {
   buildPreviewDraft,
   cancelModuleConfig,
   commitModuleBuffer,
+  isDetailedModuleDirty,
   isModuleBufferDirty,
 } from './hotsite-module-buffer';
 
@@ -481,5 +482,45 @@ describe('hotsite module buffer helpers', () => {
 
       expect(preview.layout[0]?.data).toEqual({ title: 'Olá' });
     });
+  });
+});
+
+describe('isDetailedModuleDirty', () => {
+  const ABOUT = { title: 'T', body: 'B', imagePosition: 'left' };
+  const draft = makeLayoutDraft([{ type: 'ABOUT', enabled: true, data: ABOUT }]);
+  const edited = { ...ABOUT, title: 'Changed' };
+
+  it('is dirty for an edited module-config screen', () => {
+    const view: EditorView = { view: 'module-config', type: 'ABOUT', localData: edited };
+
+    expect(isDetailedModuleDirty(view, draft, null)).toBe(true);
+  });
+
+  it('is dirty for the preview of an edited module, which retains the unapplied localData', () => {
+    const view: EditorView = { view: 'module-config-preview', type: 'ABOUT', localData: edited };
+
+    expect(isDetailedModuleDirty(view, draft, null)).toBe(true);
+  });
+
+  it('is clean for an untouched module-config screen and its preview', () => {
+    expect(
+      isDetailedModuleDirty(
+        { view: 'module-config', type: 'ABOUT', localData: ABOUT },
+        draft,
+        null,
+      ),
+    ).toBe(false);
+    expect(
+      isDetailedModuleDirty(
+        { view: 'module-config-preview', type: 'ABOUT', localData: ABOUT },
+        draft,
+        null,
+      ),
+    ).toBe(false);
+  });
+
+  it('is clean on the tabs and the page preview, which hold no module buffer', () => {
+    expect(isDetailedModuleDirty({ view: 'tabs' }, draft, null)).toBe(false);
+    expect(isDetailedModuleDirty({ view: 'preview' }, draft, null)).toBe(false);
   });
 });

@@ -1960,6 +1960,7 @@
       }
     },
     "settingsPage": {
+      "unsavedChangesDescription": "Você tem alterações não salvas nas configurações. Se sair agora, elas serão perdidas.",
       "sections": {
         "general": "Geral",
         "localization": "Localização",
@@ -3100,6 +3101,7 @@
       "discardConfirmDescription": "Você preencheu um padrão de recorrência que ainda não foi criado. Se sair agora, ele será perdido."
     },
     "billing": {
+      "unsavedChangesDescription": "Você tem alterações não salvas na assinatura. Se sair agora, elas serão perdidas.",
       "locked": {
         "badge": "Não contratado",
         "title": "Recurso não contratado",

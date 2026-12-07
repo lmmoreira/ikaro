@@ -1960,6 +1960,7 @@
       }
     },
     "settingsPage": {
+      "unsavedChangesDescription": "You have unsaved changes to the settings. If you leave now, they'll be lost.",
       "sections": {
         "general": "General",
         "localization": "Localization",
@@ -3100,6 +3101,7 @@
       "discardConfirmDescription": "You've filled in a recurrence pattern that hasn't been created yet. If you leave now, it will be lost."
     },
     "billing": {
+      "unsavedChangesDescription": "You have unsaved changes to the subscription. If you leave now, they'll be lost.",
       "locked": {
         "badge": "Not included",
         "title": "Feature not included",

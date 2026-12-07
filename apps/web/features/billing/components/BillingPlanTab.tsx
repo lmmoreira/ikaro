@@ -131,7 +131,9 @@ function PlanEditor({
   const { addressRequired, feedback } = outcome;
 
   const action = useMemo<BillingTabAction | null>(() => {
-    if (readOnly) return null;
+    // A read-only plan has no buttons, but a draft made before it locked is still unsaved: the tab
+    // keeps reporting it, so the tab dot and the shell guard see it, and the pane stays empty.
+    if (readOnly) return dirty ? { buttons: [], feedback: null, dirty } : null;
     let saveLabel = needsConfirm ? t('pane.confirm') : t('pane.save');
     if (isPending) saveLabel = t('pane.saving');
     return {

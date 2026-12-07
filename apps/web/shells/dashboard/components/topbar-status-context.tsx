@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { BookingStatus, StaffRole } from '@ikaro/types';
+import { NavigationGuardProvider } from './navigation-guard-context';
 
 export type DashboardServiceStatus = 'ACTIVE' | 'INACTIVE';
 
@@ -103,7 +104,9 @@ export function DashboardTopbarStatusProvider({
 
   return (
     <DashboardTopbarStatusContext.Provider value={value}>
-      {children}
+      {/* The interceptor slot lives beside the topbar status, above both the shell and the page,
+          so the four layouts that mount this provider need no change. */}
+      <NavigationGuardProvider>{children}</NavigationGuardProvider>
     </DashboardTopbarStatusContext.Provider>
   );
 }

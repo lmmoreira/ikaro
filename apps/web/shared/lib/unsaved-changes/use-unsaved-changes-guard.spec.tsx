@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useUnsavedChangesGuard } from './use-unsaved-changes-guard';
+import {
+  useShellNavigationGuard,
+  useUnsavedChangesGuard,
+  type NavigationInterceptor,
+  type RegisterNavigationInterceptor,
+} from './use-unsaved-changes-guard';
 
 const push = vi.fn();
 const router = { push };
@@ -14,6 +19,19 @@ function clickEvent() {
 function lastBackHandler(setOnBackOverride: ReturnType<typeof vi.fn>): () => void {
   const registered = setOnBackOverride.mock.calls.filter((call: unknown[]) => call[0] !== null);
   return registered.at(-1)![0] as () => void;
+}
+
+// A stand-in for the shell's slot: keeps the interceptor the page registered and counts registrations.
+function fakeSlot() {
+  const slot: { current: NavigationInterceptor | null } = { current: null };
+  const unregister = vi.fn(() => {
+    slot.current = null;
+  });
+  const register = vi.fn<RegisterNavigationInterceptor>((interceptor) => {
+    slot.current = interceptor;
+    return unregister;
+  });
+  return { slot, register, unregister };
 }
 
 describe('useUnsavedChangesGuard', () => {
@@ -127,5 +145,170 @@ describe('useUnsavedChangesGuard', () => {
   it('works without a topbar setter', () => {
     const { result } = renderHook(() => useUnsavedChangesGuard({ isDirty: true, leaveHref: '/x' }));
     expect(result.current.discardConfirmOpen).toBe(false);
+  });
+
+  describe('a shell navigation click', () => {
+    it('opens the dialog and takes the click over when dirty', () => {
+      const { slot, register } = fakeSlot();
+      const { result } = renderHook(() =>
+        useUnsavedChangesGuard({
+          isDirty: true,
+          leaveHref: '/dashboard/resources',
+          registerNavigationInterceptor: register,
+        }),
+      );
+      let taken = false;
+      act(() => {
+        taken = slot.current!('/dashboard/schedule');
+      });
+      expect(taken).toBe(true);
+      expect(result.current.discardConfirmOpen).toBe(true);
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it('leaves the click alone and opens nothing when clean', () => {
+      const { slot, register } = fakeSlot();
+      const { result } = renderHook(() =>
+        useUnsavedChangesGuard({
+          isDirty: false,
+          leaveHref: '/dashboard/resources',
+          registerNavigationInterceptor: register,
+        }),
+      );
+      let taken = true;
+      act(() => {
+        taken = slot.current!('/dashboard/schedule');
+      });
+      expect(taken).toBe(false);
+      expect(result.current.discardConfirmOpen).toBe(false);
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it('goes to the clicked item on confirm, not to the leave target', () => {
+      const { slot, register } = fakeSlot();
+      const { result } = renderHook(() =>
+        useUnsavedChangesGuard({
+          isDirty: true,
+          leaveHref: '/dashboard/resources',
+          registerNavigationInterceptor: register,
+        }),
+      );
+      act(() => {
+        slot.current!('/dashboard/schedule');
+      });
+      act(() => result.current.handleConfirmDiscard());
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(push).toHaveBeenCalledWith('/dashboard/schedule');
+      expect(result.current.discardConfirmOpen).toBe(false);
+    });
+
+    it('forgets the clicked item on keep editing, so a later Cancelar still goes to the leave target', () => {
+      const { slot, register } = fakeSlot();
+      const { result } = renderHook(() =>
+        useUnsavedChangesGuard({
+          isDirty: true,
+          leaveHref: '/dashboard/resources',
+          registerNavigationInterceptor: register,
+        }),
+      );
+      act(() => {
+        slot.current!('/dashboard/schedule');
+      });
+      act(() => result.current.closeDiscardConfirm());
+      act(() => result.current.handleCancelClick(clickEvent()));
+      act(() => result.current.handleConfirmDiscard());
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(push).toHaveBeenCalledWith('/dashboard/resources');
+    });
+
+    it('registers once and unregisters on unmount, however often the dirty flag changes', () => {
+      const { slot, register, unregister } = fakeSlot();
+      const { rerender, unmount } = renderHook(
+        ({ isDirty }) =>
+          useUnsavedChangesGuard({
+            isDirty,
+            leaveHref: '/x',
+            registerNavigationInterceptor: register,
+          }),
+        { initialProps: { isDirty: false } },
+      );
+      rerender({ isDirty: true });
+      rerender({ isDirty: false });
+      rerender({ isDirty: true });
+      expect(register).toHaveBeenCalledTimes(1);
+      // The interceptor reads the current flag, not the one it was registered with.
+      let taken = false;
+      act(() => {
+        taken = slot.current!('/dashboard/team');
+      });
+      expect(taken).toBe(true);
+      unmount();
+      expect(unregister).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe('useShellNavigationGuard (a top-level page)', () => {
+  beforeEach(() => push.mockClear());
+
+  it('asks on a dirty shell click and goes to the clicked item on confirm', () => {
+    const { slot, register } = fakeSlot();
+    const { result } = renderHook(() =>
+      useShellNavigationGuard({ isDirty: true, registerNavigationInterceptor: register }),
+    );
+    act(() => {
+      slot.current!('/dashboard/team');
+    });
+    expect(result.current.discardConfirmOpen).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    act(() => result.current.handleConfirmDiscard());
+    expect(push).toHaveBeenCalledWith('/dashboard/team');
+  });
+
+  it('stays on the page on keep editing', () => {
+    const { slot, register } = fakeSlot();
+    const { result } = renderHook(() =>
+      useShellNavigationGuard({ isDirty: true, registerNavigationInterceptor: register }),
+    );
+    act(() => {
+      slot.current!('/dashboard/team');
+    });
+    act(() => result.current.closeDiscardConfirm());
+    expect(result.current.discardConfirmOpen).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('does not take a click over when clean', () => {
+    const { slot, register } = fakeSlot();
+    renderHook(() =>
+      useShellNavigationGuard({ isDirty: false, registerNavigationInterceptor: register }),
+    );
+    expect(slot.current!('/dashboard/team')).toBe(false);
+  });
+
+  it('keeps the browser prompt while dirty', () => {
+    renderHook(() => useShellNavigationGuard({ isDirty: true }));
+    const dirty = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
+  });
+});
+
+describe('the browser prompt listener', () => {
+  it('exists only while dirty, so a clean page carries none', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { rerender } = renderHook(({ isDirty }) => useShellNavigationGuard({ isDirty }), {
+      initialProps: { isDirty: false },
+    });
+    const beforeUnloadCalls = (spy: typeof add) =>
+      spy.mock.calls.filter((call) => call[0] === 'beforeunload').length;
+    expect(beforeUnloadCalls(add)).toBe(0);
+    rerender({ isDirty: true });
+    expect(beforeUnloadCalls(add)).toBe(1);
+    rerender({ isDirty: false });
+    expect(beforeUnloadCalls(remove)).toBe(1);
+    add.mockRestore();
+    remove.mockRestore();
   });
 });

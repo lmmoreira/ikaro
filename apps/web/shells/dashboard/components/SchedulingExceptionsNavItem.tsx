@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle } from 'lucide-react';
 import { useOpenSchedulingExceptionsCount } from '@/features/booking/hooks/useSchedulingExceptions';
 import { cn } from '@/shared/utils/cn';
 import { NavLockMark } from './NavLockMark';
+import { ShellNavLink } from './ShellNavLink';
 
 const HREF = '/dashboard/scheduling-exceptions';
 
@@ -44,7 +44,7 @@ function SidebarLink({
   const active = pathname.startsWith(HREF);
 
   return (
-    <Link
+    <ShellNavLink
       href={HREF}
       data-testid="sidebar-nav-scheduling-exceptions"
       data-locked={locked ? 'true' : undefined}
@@ -69,7 +69,7 @@ function SidebarLink({
           {count}
         </span>
       ) : null}
-    </Link>
+    </ShellNavLink>
   );
 }
 
@@ -106,7 +106,7 @@ function SheetLink({
   const t = useTranslations('dashboard');
 
   return (
-    <Link
+    <ShellNavLink
       href={HREF}
       onClick={onClose}
       data-testid="more-sheet-scheduling-exceptions"
@@ -124,6 +124,6 @@ function SheetLink({
           {count}
         </span>
       ) : null}
-    </Link>
+    </ShellNavLink>
   );
 }

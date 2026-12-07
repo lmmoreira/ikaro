@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearPublicEnv, stubPublicEnv } from '@/test-utils';
+import { clearPublicEnv, renderUnderNavigationGuard, stubPublicEnv } from '@/test-utils';
 import { resolveDashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { Sidebar as SidebarView } from './Sidebar';
 
@@ -431,5 +431,56 @@ describe('Sidebar — locked items (UC-125)', () => {
       expect(leads).toHaveAttribute('href', '/dashboard/leads');
       expect(leads).toHaveAttribute('data-locked', 'true');
     });
+  });
+});
+
+describe('Sidebar and unsaved edits', () => {
+  // On a page that is none of the nav items: a click on the page's own path is never asked.
+  beforeEach(() => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard');
+  });
+
+  function renderManagerSidebar(interceptor: (href: string) => boolean) {
+    return renderUnderNavigationGuard(
+      <Sidebar
+        tenantName="Lavacar BH"
+        tenantSlug="lavacar-bh"
+        userName="Ana"
+        role={MANAGER}
+        leadFormEnabled
+        lockedFeatures={[]}
+      />,
+      interceptor,
+    );
+  }
+
+  it('asks the page about every navigation item and cancels the click when it took it over', () => {
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    const { container } = renderManagerSidebar(interceptor);
+    const items = Array.from(container.querySelectorAll<HTMLAnchorElement>('nav a'));
+
+    // main items, the scheduling-exceptions item and the manager section
+    expect(items.length).toBeGreaterThanOrEqual(9);
+    for (const item of items) {
+      expect(fireEvent.click(item)).toBe(false);
+    }
+    expect(interceptor.mock.calls.map(([href]) => href)).toEqual(
+      items.map((item) => item.getAttribute('href')),
+    );
+  });
+
+  it('navigates at once when the page holds nothing to lose', () => {
+    const { container } = renderManagerSidebar(() => false);
+    for (const item of container.querySelectorAll<HTMLAnchorElement>('nav a')) {
+      expect(fireEvent.click(item)).toBe(true);
+    }
+  });
+
+  it('leaves the sign-out link a plain anchor the guard never sees (the browser prompts instead)', () => {
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    renderManagerSidebar(interceptor);
+    const signOut = screen.getByTitle('Sair');
+    expect(fireEvent.click(signOut)).toBe(true);
+    expect(interceptor).not.toHaveBeenCalled();
   });
 });
