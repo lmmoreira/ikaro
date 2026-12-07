@@ -17,6 +17,11 @@ import {
 } from '@/features/booking/components/dashboard/floating-filter-dock-context';
 import type { FloatingFilterCorner } from '@/features/booking/model/floating-filter-corner';
 import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feedback-message';
+import {
+  NavigationGuardProvider,
+  useRegisterNavigationInterceptor,
+} from '@/shells/dashboard/components/navigation-guard-context';
+import { ShellNavLink } from '@/shells/dashboard/components/ShellNavLink';
 
 // The query client of a spec: the app's own defaults (`QUERY_DEFAULT_OPTIONS`, a 30 s `staleTime`),
 // except that a failed read does not retry, so a spec sees the error at once. A spec never builds a
@@ -318,4 +323,43 @@ export function registeredTopbarBack(setOnBackOverride: {
 }): () => void {
   const registered = setOnBackOverride.mock.calls.filter((call) => call[0] !== null);
   return (registered.at(-1)![0] as () => () => void)();
+}
+
+function HeldPage({ interceptor }: Readonly<{ interceptor: (href: string) => boolean }>): null {
+  useRegisterNavigationInterceptor(interceptor);
+  return null;
+}
+
+// Renders a dashboard shell surface (a nav item, the sidebar, the sheet) under the interceptor slot
+// with a page that answers every navigation click with `interceptor`: true means the page holds
+// unsaved edits and took the click over.
+export function renderUnderNavigationGuard(
+  ui: React.ReactElement,
+  interceptor: (href: string) => boolean,
+): ReturnType<typeof render> {
+  return render(
+    <NavigationGuardProvider>
+      <HeldPage interceptor={interceptor} />
+      {ui}
+    </NavigationGuardProvider>,
+  );
+}
+
+export const SHELL_NAV_PROBE_HREF = '/dashboard/team';
+
+// A `contextWrapper` for `renderWithIntl`: the interceptor slot of the dashboard shell plus one
+// shell nav item (`data-testid="shell-nav-probe"`), so a page spec can click "Equipe" in the
+// Sidebar's place and see whether the page asks first. Mock `next/navigation` (`usePathname`,
+// `useRouter`) in the spec.
+export function NavigationGuardHarness({
+  children,
+}: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
+  return (
+    <NavigationGuardProvider>
+      {children}
+      <ShellNavLink href={SHELL_NAV_PROBE_HREF} data-testid="shell-nav-probe">
+        Equipe
+      </ShellNavLink>
+    </NavigationGuardProvider>
+  );
 }

@@ -4,18 +4,25 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
+import {
+  makeTestQueryClient,
+  NavigationGuardHarness,
+  renderWithIntl,
+  SHELL_NAV_PROBE_HREF,
+} from '@/test-utils';
+import { ShellNavLink } from '@/shells/dashboard/components/ShellNavLink';
 import { makeBillingCharge, makeBillingPlan, makeBillingSummary } from '../test/billing-test-data';
 import { BillingTabs } from './BillingTabs';
 
 const getBillingCharges = vi.hoisted(() => vi.fn());
 const getBillingIdentity = vi.hoisted(() => vi.fn());
 const getBillingPlan = vi.hoisted(() => vi.fn());
+const previewBillingPlan = vi.hoisted(() => vi.fn());
 vi.mock('@/features/billing/api/billing', () => ({
   getBillingCharges,
   getBillingIdentity,
   getBillingPlan,
-  previewBillingPlan: vi.fn(),
+  previewBillingPlan,
   saveBillingPlan: vi.fn(),
   updateBillingIdentity: vi.fn(),
   getBillingSummary: vi.fn(),
@@ -27,8 +34,11 @@ vi.mock('@/providers/tenant-provider', () => ({
 }));
 
 const search = vi.hoisted(() => ({ value: '' }));
+const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search.value),
+  usePathname: () => '/dashboard/billing',
+  useRouter: () => ({ push }),
 }));
 
 function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
@@ -231,5 +241,163 @@ describe('BillingTabs', () => {
       expect(screen.queryByText('Em breve')).not.toBeInTheDocument();
       expect(screen.queryByText('Nenhuma cobrança ainda.')).not.toBeInTheDocument();
     }
+  });
+});
+
+describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', () => {
+  const DIALOG_TITLE = 'Descartar alterações?';
+  const IDENTITY = {
+    provisioning: false,
+    taxIdType: 'CNPJ',
+    taxId: '12345678000195',
+    legalName: 'Lava Car Ltda',
+    billingEmail: 'cobranca@lavacar.test',
+    address: {
+      street: 'Rua das Flores',
+      number: '100',
+      complement: null,
+      neighborhood: 'Centro',
+      city: 'São Paulo',
+      state: 'SP',
+      zipCode: '01310100',
+    },
+  };
+
+  // The shell's nav items: one to another section and one to the page's own path.
+  function GuardedProviders({ children }: Readonly<{ children: React.ReactNode }>) {
+    return (
+      <Providers>
+        <NavigationGuardHarness>
+          {children}
+          <ShellNavLink href="/dashboard/billing" data-testid="shell-nav-own-path">
+            Assinatura
+          </ShellNavLink>
+        </NavigationGuardHarness>
+      </Providers>
+    );
+  }
+
+  function renderGuarded(query: string) {
+    search.value = query;
+    const ui = () => <BillingTabs summary={makeBillingSummary()} talkToUsHref="/ikaro/booking" />;
+    const result = renderWithIntl(ui(), { contextWrapper: GuardedProviders });
+    return {
+      reopen(nextQuery: string) {
+        search.value = nextQuery;
+        result.rerender(ui());
+      },
+    };
+  }
+
+  const probe = (): HTMLElement => screen.getByTestId('shell-nav-probe');
+
+  async function editIdentity(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByLabelText('Razão social'), ' S/A');
+  }
+
+  async function editPlan(user: ReturnType<typeof userEvent.setup>) {
+    const rows = await screen.findAllByTestId('billing-plan-row');
+    await user.click(within(rows[0]).getByRole('switch'));
+  }
+
+  beforeEach(() => {
+    push.mockClear();
+    getBillingIdentity.mockResolvedValue(IDENTITY);
+    // A quote that never answers: a selection changed, nothing more is needed to be dirty.
+    previewBillingPlan.mockReturnValue(new Promise(() => undefined));
+  });
+
+  it('asks with the billing description when an edited Dados tab is left through the shell', async () => {
+    const user = userEvent.setup();
+    renderGuarded('tab=dados');
+    await editIdentity(user);
+
+    await user.click(probe());
+
+    expect(screen.getByText(DIALOG_TITLE)).toBeInTheDocument();
+    expect(screen.getByText(/alterações não salvas na assinatura/)).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft on "Continuar editando" and leaves for the clicked item on "Descartar alterações"', async () => {
+    const user = userEvent.setup();
+    renderGuarded('tab=dados');
+    await editIdentity(user);
+
+    await user.click(probe());
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+    expect(screen.getByLabelText('Razão social')).toHaveValue('Lava Car Ltda S/A');
+    expect(push).not.toHaveBeenCalled();
+
+    await user.click(probe());
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(push).toHaveBeenCalledWith(SHELL_NAV_PROBE_HREF);
+  });
+
+  it('asks for an edited Plano tab too', async () => {
+    const user = userEvent.setup();
+    renderGuarded('tab=plano');
+    await editPlan(user);
+
+    await user.click(probe());
+
+    expect(screen.getByText(DIALOG_TITLE)).toBeInTheDocument();
+  });
+
+  it('asks once, with one dialog, when Dados and Plano both hold a draft', async () => {
+    const user = userEvent.setup();
+    const view = renderGuarded('tab=dados');
+    await editIdentity(user);
+    view.reopen('tab=plano');
+    await editPlan(user);
+
+    await user.click(probe());
+
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('still asks while a clean tab is showing and another tab holds a draft', async () => {
+    const user = userEvent.setup();
+    const view = renderGuarded('tab=dados');
+    await editIdentity(user);
+    view.reopen('');
+
+    await user.click(probe());
+
+    expect(screen.getByText(DIALOG_TITLE)).toBeInTheDocument();
+  });
+
+  it('does not ask when no tab holds a draft', async () => {
+    const user = userEvent.setup();
+    renderGuarded('tab=dados');
+    await screen.findByLabelText('Razão social');
+
+    await user.click(probe());
+
+    expect(screen.queryByText(DIALOG_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('does not ask once the draft was discarded in place', async () => {
+    const user = userEvent.setup();
+    renderGuarded('tab=dados');
+    await editIdentity(user);
+    await user.click(screen.getAllByRole('button', { name: 'Descartar alterações' })[0]);
+
+    await user.click(probe());
+
+    expect(screen.queryByText(DIALOG_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('does not treat a click on the Billing page itself as leaving it: every tab keeps its draft', async () => {
+    const user = userEvent.setup();
+    renderGuarded('tab=dados');
+    await editIdentity(user);
+
+    await user.click(screen.getByTestId('shell-nav-own-path'));
+
+    expect(screen.queryByText(DIALOG_TITLE)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Razão social')).toHaveValue('Lava Car Ltda S/A');
   });
 });

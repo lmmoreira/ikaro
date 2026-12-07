@@ -41,6 +41,8 @@ import { executeHotsitePublish } from './hotsite-editor-publish';
 import { applyModuleConfig } from './hotsite-module-buffer';
 import { useHotsiteTemplateApplication } from './useHotsiteTemplateApplication';
 import { useModuleConfigDiscard } from './useModuleConfigDiscard';
+import { ModuleConfigDiscardDialog } from './modules/ModuleConfigDiscardDialog';
+import { useHotsiteLeaveGuard } from './useHotsiteLeaveGuard';
 import { useLockedModulePanel } from './locked-module-panels-context';
 
 interface HotsiteEditorProps {
@@ -117,6 +119,7 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
     onCommit: commitModuleData,
     onClearBanner: clearBanner,
   });
+  useHotsiteLeaveGuard({ mode, visualBuffer, moduleDiscard });
   const templates = useHotsiteTemplateApplication({
     draft,
     setDraft,
@@ -205,41 +208,45 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
 
   if (view.view === 'module-config') {
     return (
-      <ModuleConfigView
-        type={view.type}
-        layout={draft.layout}
-        localData={view.localData}
-        moduleLabel={t(`layout.modules.${view.type}`)}
-        onBack={moduleDiscard.requestCancel}
-        onApply={handleApply}
-        onPreview={() =>
-          setView({ view: 'module-config-preview', type: view.type, localData: view.localData })
-        }
-        discardConfirmOpen={moduleDiscard.discardConfirmOpen}
-        onConfirmDiscard={moduleDiscard.confirmDiscard}
-        onCancelDiscard={moduleDiscard.keepEditing}
-        onChange={handleLocalDataChange}
-      />
+      <>
+        <ModuleConfigView
+          type={view.type}
+          layout={draft.layout}
+          localData={view.localData}
+          moduleLabel={t(`layout.modules.${view.type}`)}
+          onBack={moduleDiscard.requestCancel}
+          onApply={handleApply}
+          onPreview={() =>
+            setView({ view: 'module-config-preview', type: view.type, localData: view.localData })
+          }
+          onChange={handleLocalDataChange}
+        />
+        <ModuleConfigDiscardDialog discard={moduleDiscard} />
+      </>
     );
   }
 
   if (view.view === 'module-config-preview') {
     return (
-      <ModuleConfigPreviewScreen
-        draft={draft}
-        type={view.type}
-        localData={view.localData}
-        isPublishing={isPublishing}
-        onPublish={(content, leadFormConfig) => void handlePublish(content, leadFormConfig)}
-        onPublishBlocked={() => {
-          setActionBanner({
-            kind: 'publish',
-            status: 'error',
-            message: t(publishBlockedMessageKey(view.type)),
-          });
-          setView({ view: 'tabs' });
-        }}
-      />
+      <>
+        <ModuleConfigPreviewScreen
+          draft={draft}
+          type={view.type}
+          localData={view.localData}
+          isPublishing={isPublishing}
+          onPublish={(content, leadFormConfig) => void handlePublish(content, leadFormConfig)}
+          onPublishBlocked={() => {
+            setActionBanner({
+              kind: 'publish',
+              status: 'error',
+              message: t(publishBlockedMessageKey(view.type)),
+            });
+            setView({ view: 'tabs' });
+          }}
+        />
+        {/* The preview keeps the unapplied edit, so a shell exit from here asks too. */}
+        <ModuleConfigDiscardDialog discard={moduleDiscard} />
+      </>
     );
   }
 

@@ -4,7 +4,6 @@ import { useTranslations } from 'next-intl';
 import { ActionPane } from '@/shared/components/ui/action-pane';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Button } from '@/shared/components/ui/button';
-import { DiscardChangesDialog } from '@/shared/components/DiscardChangesDialog';
 import { MOBILE_ACTION_BAR_CLEARANCE_CLASS } from '@/shells/dashboard/utils/mobile-action-bar';
 
 interface ModuleConfigShellProps {
@@ -12,9 +11,6 @@ interface ModuleConfigShellProps {
   readonly onBack: () => void;
   readonly onApply: () => void;
   readonly onPreview: () => void;
-  readonly discardConfirmOpen: boolean;
-  readonly onConfirmDiscard: () => void;
-  readonly onCancelDiscard: () => void;
   readonly children: React.ReactNode;
 }
 
@@ -26,18 +22,13 @@ interface ModuleConfigShellProps {
 // pageTitleOverride into topbar-status-context), matching where every other dashboard drill-down
 // screen puts its back navigation — not duplicated here.
 //
-// `discardConfirmOpen` is lifted state, not local — the topbar back arrow (outside this
-// component's subtree entirely) also needs to open the same dialog, via HotsiteEditor's
-// requestCancelConfig/ref wiring (see HotsiteEditor.tsx). This component only wires the shared
-// DiscardChangesDialog, not the decision to open it.
+// The discard confirmation is not drawn here: the editor renders one `ModuleConfigDiscardDialog`
+// beside this screen and its preview, since the topbar back arrow and a shell exit open it too.
 export function ModuleConfigShell({
   moduleLabel,
   onBack,
   onApply,
   onPreview,
-  discardConfirmOpen,
-  onConfirmDiscard,
-  onCancelDiscard,
   children,
 }: ModuleConfigShellProps): React.JSX.Element {
   const t = useTranslations('dashboard.hotsitePage.layout.configShell');
@@ -119,17 +110,6 @@ export function ModuleConfigShell({
           }
         />
       </div>
-
-      <DiscardChangesDialog
-        open={discardConfirmOpen}
-        title={t('discardConfirmTitle')}
-        description={t('discardConfirmDescription')}
-        keepEditingLabel={t('discardConfirmKeepEditing')}
-        discardLabel={t('discardConfirmDiscardButton')}
-        onConfirmDiscard={onConfirmDiscard}
-        onCancel={onCancelDiscard}
-        confirmTestId="module-config-discard-confirm"
-      />
     </div>
   );
 }

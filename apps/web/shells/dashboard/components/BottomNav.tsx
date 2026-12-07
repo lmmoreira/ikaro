@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { FeatureKey } from '@ikaro/types';
@@ -9,6 +8,7 @@ import { isRouteLocked } from '@/shared/lib/billing/feature-registry';
 import { cn } from '@/shared/utils/cn';
 import type { DashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { NavLockMark } from './NavLockMark';
+import { ShellNavLink } from './ShellNavLink';
 import {
   isBookingCreateRoute,
   matchBookingDetailRoute,
@@ -92,7 +92,7 @@ export function BottomNav({
       {nav.bottomTabs.map(({ href, labelKey, Icon, locked }) => {
         const isActive = pathname.startsWith(href);
         return (
-          <Link
+          <ShellNavLink
             key={href}
             href={href}
             data-locked={locked ? 'true' : undefined}
@@ -101,7 +101,7 @@ export function BottomNav({
             <Icon className={cn('h-[1.375rem] w-[1.375rem] shrink-0', locked && 'opacity-60')} />
             {t(labelKey)}
             {locked ? <NavLockMark className="absolute right-3 top-1" /> : null}
-          </Link>
+          </ShellNavLink>
         );
       })}
 

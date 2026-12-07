@@ -2,10 +2,11 @@
 
 import { useTranslations } from 'next-intl';
 import { DiscardChangesDialog } from '@/shared/components/DiscardChangesDialog';
-import type { UnsavedChangesGuard } from '@/shared/lib/unsaved-changes/use-unsaved-changes-guard';
+import type { ShellNavigationGuard } from '@/shared/lib/unsaved-changes/use-unsaved-changes-guard';
 
 interface UnsavedChangesDialogProps {
-  readonly guard: UnsavedChangesGuard;
+  // Any guard: a create or edit page's (which extends this) or a top-level page's.
+  readonly guard: ShellNavigationGuard;
   // Names what would be lost on this screen ("Você tem alterações não salvas neste recurso…").
   readonly description: string;
   readonly confirmTestId?: string;

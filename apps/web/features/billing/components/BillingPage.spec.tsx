@@ -39,6 +39,8 @@ vi.mock('@/providers/tenant-provider', () => ({ useTenant: () => tenant.value })
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
+  usePathname: () => '/dashboard/billing',
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 // A spec that needs an earlier answer in the cache puts its client here before it renders.

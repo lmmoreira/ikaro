@@ -1,7 +1,6 @@
 'use client';
 
 import { Fragment } from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { FeatureKey } from '@ikaro/types';
@@ -12,6 +11,7 @@ import { getPublicEnv } from '@/shared/lib/runtime-env/public-env';
 import { cn } from '@/shared/utils/cn';
 import type { DashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { NavLockMark } from './NavLockMark';
+import { ShellNavLink } from './ShellNavLink';
 import { SchedulingExceptionsSidebarItem } from './SchedulingExceptionsNavItem';
 import { getInitials } from '@/shared/utils/initials';
 
@@ -69,7 +69,7 @@ export function Sidebar({
         {nav.sidebarMain.map(({ href, labelKey, Icon, locked, testId }, index) => {
           return (
             <Fragment key={href}>
-              <Link
+              <ShellNavLink
                 href={href}
                 data-testid={testId}
                 data-locked={locked ? 'true' : undefined}
@@ -78,7 +78,7 @@ export function Sidebar({
                 <Icon className={cn('h-4 w-4 shrink-0', locked && 'opacity-60')} />
                 {t(labelKey)}
                 {locked ? <NavLockMark className="ml-auto" /> : null}
-              </Link>
+              </ShellNavLink>
               {/* "Reservas a resolver": MANAGER only, right below "Agenda" (M23-S14) */}
               {index === 0 && role === 'MANAGER' ? (
                 <SchedulingExceptionsSidebarItem
@@ -99,7 +99,7 @@ export function Sidebar({
           <nav className="flex flex-col gap-0.5 px-2">
             {nav.sidebarManager.map(({ href, labelKey, Icon, locked, testId }) => {
               return (
-                <Link
+                <ShellNavLink
                   key={href}
                   href={href}
                   data-testid={testId}
@@ -109,7 +109,7 @@ export function Sidebar({
                   <Icon className={cn('h-4 w-4 shrink-0', locked && 'opacity-60')} />
                   {t(labelKey)}
                   {locked ? <NavLockMark className="ml-auto" /> : null}
-                </Link>
+                </ShellNavLink>
               );
             })}
           </nav>

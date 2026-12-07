@@ -131,6 +131,28 @@ test.describe('manager resource management flow', () => {
     await page.getByRole('link', { name: 'Cancelar' }).click();
     await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
     await expect(page).toHaveURL('/dashboard/resources');
+
+    // The shell's navigation asks too (TD75-S05): a Sidebar item is another way off the edited
+    // form, and it lands on the clicked section once the discard is confirmed. Same login and
+    // page as above, so a step rather than a new test.
+    await test.step('a Sidebar item asks first, keeps the edit, and discards on confirm', async () => {
+      await page.goto('/dashboard/resources/new');
+      await page.locator('[data-testid="resource-identity-type-option"][data-type="ROOM"]').click();
+      await nameInput.fill('Sala descartada pelo menu');
+      const teamItem = page.locator('a[href="/dashboard/team"]:visible').first();
+
+      await teamItem.click();
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL('/dashboard/resources/new');
+
+      await dialog.getByRole('button', { name: 'Continuar editando' }).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(nameInput).toHaveValue('Sala descartada pelo menu');
+
+      await teamItem.click();
+      await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
+      await expect(page).toHaveURL('/dashboard/team');
+    });
   });
 });
 

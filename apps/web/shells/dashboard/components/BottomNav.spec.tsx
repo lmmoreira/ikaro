@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderUnderNavigationGuard } from '@/test-utils';
 import { resolveDashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { BottomNav as BottomNavView } from './BottomNav';
 
@@ -313,5 +314,65 @@ describe('BottomNav — locked drill-down route (UC-125)', () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('BottomNav and unsaved edits', () => {
+  // On a page that is none of the tabs: a click on the page's own path is never asked.
+  beforeEach(() => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard');
+  });
+
+  it('asks the page about every tab and cancels the click when it took it over', () => {
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    renderUnderNavigationGuard(
+      <BottomNav
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        onOpenSheet={vi.fn()}
+      />,
+      interceptor,
+    );
+    const tabs = screen.getAllByRole('link');
+    expect(tabs.length).toBeGreaterThan(0);
+    for (const tab of tabs) {
+      expect(fireEvent.click(tab)).toBe(false);
+    }
+    expect(interceptor.mock.calls.map(([href]) => href)).toEqual(
+      tabs.map((tab) => tab.getAttribute('href')),
+    );
+  });
+
+  it('navigates at once when the page holds nothing to lose', () => {
+    renderUnderNavigationGuard(
+      <BottomNav
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        onOpenSheet={vi.fn()}
+      />,
+      () => false,
+    );
+    for (const tab of screen.getAllByRole('link')) {
+      expect(fireEvent.click(tab)).toBe(true);
+    }
+  });
+
+  it('leaves the "Mais" button alone: it opens the sheet, it is not a navigation', async () => {
+    const onOpenSheet = vi.fn();
+    const interceptor = vi.fn<(href: string) => boolean>(() => true);
+    renderUnderNavigationGuard(
+      <BottomNav
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        onOpenSheet={onOpenSheet}
+      />,
+      interceptor,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Mais opções' }));
+    expect(onOpenSheet).toHaveBeenCalledTimes(1);
+    expect(interceptor).not.toHaveBeenCalled();
   });
 });

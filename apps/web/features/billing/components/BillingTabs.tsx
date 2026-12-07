@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { cn } from '@/shared/utils/cn';
+import { ShellNavigationGuardDialog } from '@/shells/dashboard/components/ShellNavigationGuardDialog';
 import { hasPaneContent, useBillingTabActions } from '../model/billing-tab-action';
 import {
   BILLING_TABS,
@@ -33,6 +34,7 @@ interface BillingTabsProps {
 // draft survives a tab switch) and a tab fetches only once it has been opened.
 export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.JSX.Element {
   const t = useTranslations('dashboard.billing.tabs');
+  const tPage = useTranslations('dashboard.billing');
   const searchParams = useSearchParams();
   const tab = parseBillingTab(searchParams.get('tab'));
   const { actions, changeHandlers, dirtyTabs } = useBillingTabActions();
@@ -54,6 +56,12 @@ export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.
   return (
     <Tabs value={tab} onValueChange={(value) => selectTab(parseBillingTab(value))}>
       <div className={cn('space-y-4 lg:space-y-6', hasPane && 'pb-28 lg:pb-0')}>
+        {/* One guard for the page: every panel stays mounted, so Dados and Plano can both hold a
+            draft and each registering on its own would let one overwrite the other's interceptor. */}
+        <ShellNavigationGuardDialog
+          isDirty={dirtyTabs.size > 0}
+          description={tPage('unsavedChangesDescription')}
+        />
         <TabsList
           aria-label={t('ariaLabel')}
           className="overflow-x-auto"

@@ -19,7 +19,7 @@ flowchart TD
     Form -->|"Cancelar, nothing edited"| Leave["Leaves at once"]
     Form -->|"Cancelar, edited"| Dlg["DiscardChangesDialog<br/>Continuar editando / Descartar alterações"]
     Top -->|"Descartar alterações"| Reset["Fields back to the last saved values, in place, no dialog"]
-    Form -.->|"Sidebar / BottomNav"| Silent["Not guarded today (2026-09-18 decision; TD75 Story 5 reopens it)"]
+    Form -->|"Sidebar / BottomNav / MoreSheet, edited"| Dlg
 ```
 
 ## Pages referenced
@@ -43,12 +43,12 @@ Each screen below is drawn in `prototypes/form-actions/` with the rule it shows.
 | No pane | `08-detail-no-pane.html` | `/dashboard/bookings/[id]` (nothing left to do) | no buttons and no message: no pane, full width |
 | Result page | `09-result-mark-complete.html` | `/dashboard/bookings/[id]/complete` (after submit) | Voltar à agenda; no caption |
 | Step of a flow | `10-new-booking-step.html` | `/dashboard/bookings/new/booking` | Voltar between steps, live summary in the pane |
-| Shell navigation | `11-shell-navigation-guarded.html` | any dirty form | Sidebar, BottomNav and MoreSheet ask first (decided 2026-12-06; today they leave silently, TD75 Story 5 delivers it) |
+| Shell navigation | `11-shell-navigation-guarded.html` | any dirty form | Sidebar, BottomNav and MoreSheet ask first (decided 2026-12-06, shipped by TD75 Story 5) |
 | Mobile bars | `12-mobile-bars.html` | the same panes at 360 px | buttons in the fixed bar, same labels |
 
 ## Open questions / gaps
 
-- [x] Shell navigation (Sidebar, BottomNav, MoreSheet) with unsaved edits is guarded (decided 2026-12-06); TD75 Story 5 picks the mechanism. Customer-account navigation (Story 8) is still open.
+- [x] Shell navigation (Sidebar, BottomNav, MoreSheet) with unsaved edits is guarded (decided 2026-12-06, shipped by TD75 Story 5 through `ShellNavLink` and one registered interceptor per page; logout keeps the browser prompt). Customer-account navigation (Story 8) is still open.
 - [x] Dismiss label next to a cancelling primary: "Voltar" (decided 2026-12-05, TD75-S01).
 - [x] Sheets and dialogs never ask before closing (decided 2026-12-05).
 - [x] The pane may hold a live summary and a disabled-button reason, never a static caption (decided 2026-12-05).

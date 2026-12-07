@@ -138,6 +138,18 @@ export function isModuleBufferDirty(
   return isModuleDataDirty(committed, current);
 }
 
+// An unapplied edit in the detailed editor's drill-down. The module-config screen and its preview
+// both hold the local buffer (the preview keeps it so Back returns to the same edit), so both can
+// lose it; every other view holds none.
+export function isDetailedModuleDirty(
+  view: EditorView,
+  draft: HotsiteAdminContentResponse,
+  leadFormConfigBaseline: LeadFormConfigDraft | null,
+): boolean {
+  if (view.view !== 'module-config' && view.view !== 'module-config-preview') return false;
+  return isModuleBufferDirty(view, draft, leadFormConfigBaseline);
+}
+
 export function cancelModuleConfig(
   view: EditorView,
   draft: HotsiteAdminContentResponse,
