@@ -13,7 +13,7 @@ interface BookingDetailPaneInput {
 
 // Whether the booking detail has anything to put in its action pane: a button or an action result.
 // The pane holds nothing else (no caption), so a state with neither draws no pane, no 22rem column
-// and no room for the mobile bar (TD75-S06; the same decision as Billing's `hasPaneContent`).
+// and no room for the mobile bar (the same decision as Billing's `hasPaneContent`).
 // The branches follow `BookingDetailAsideCard`, in the same order.
 export function hasBookingDetailPane({
   actionState,

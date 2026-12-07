@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { renderWithIntl } from '@/test-utils';
@@ -71,6 +71,26 @@ describe('BookingOutcomeLayout', () => {
     const rail = screen.getAllByRole('link', { name: 'Ver agendamentos' })[0]
       .parentElement as HTMLElement;
     expect(rail.querySelectorAll('p')).toHaveLength(0);
+  });
+
+  it('holds no aside caption in the rail or the mobile bar', () => {
+    renderWithIntl(
+      <BookingOutcomeLayout
+        booking={makeBooking()}
+        bannerTitle="Agendamento concluído"
+        bannerBody="O serviço foi finalizado."
+        primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
+      />,
+    );
+
+    const aside = document.querySelector('aside') as HTMLElement;
+    const bar = document.querySelector('div.fixed.inset-x-0.bottom-0') as HTMLElement;
+    for (const rail of [aside, bar]) {
+      expect(rail).not.toBeNull();
+      expect(within(rail).getByRole('link', { name: 'Ver agendamentos' })).toBeInTheDocument();
+      expect(within(rail).queryByText(/Este agendamento foi/)).not.toBeInTheDocument();
+      expect(within(rail).queryByText(/Não há mais ações disponíveis/)).not.toBeInTheDocument();
+    }
   });
 
   it('renders the primary action as a link to its href', () => {

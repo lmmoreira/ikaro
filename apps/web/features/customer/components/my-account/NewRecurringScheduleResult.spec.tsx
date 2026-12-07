@@ -178,7 +178,7 @@ describe('NewRecurringScheduleResult', () => {
   });
 });
 
-describe('NewRecurringScheduleResult — conflict aside note (TD75-S06)', () => {
+describe('NewRecurringScheduleResult — conflict aside note', () => {
   it('shows the "nenhuma reserva parcial" note in the page body, outside both action panes', () => {
     renderResult({ kind: 'CONFLICT', conflicts: [] });
 
@@ -189,4 +189,29 @@ describe('NewRecurringScheduleResult — conflict aside note (TD75-S06)', () => 
     expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
     expect(screen.getByTestId('action-pane-mobile')).not.toContainElement(note);
   });
+});
+
+describe('NewRecurringScheduleResult — the action pane holds no caption', () => {
+  it.each([
+    [
+      'created',
+      { kind: 'ACTIVE', schedule: { id: 's-1', status: 'ACTIVE', approvalHoldExpiresAt: null } },
+    ],
+    ['conflict', { kind: 'CONFLICT', conflicts: [] }],
+    ['cap', { kind: 'CAP_REACHED' }],
+    ['failure', { kind: 'FAILURE' }],
+  ] as unknown as [string, NewScheduleResultOutcome][])(
+    '%s: no aside caption in the desktop pane or the mobile bar',
+    (_name, outcome) => {
+      renderResult(outcome);
+
+      for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(pane));
+        expect(scoped.queryByText(/Sua recorrência está ativa/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Nenhuma reserva parcial/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Nada foi criado\. Encerre/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/O padrão que você montou foi mantido/)).not.toBeInTheDocument();
+      }
+    },
+  );
 });

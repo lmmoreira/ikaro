@@ -130,4 +130,26 @@ describe('NewRecurringScheduleForStaffResult', () => {
     fireEvent.click(pane().getByTestId('staff-schedule-change-pattern'));
     expect(onChangePattern).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [{ kind: 'ACTIVE', schedule: { id: 'sch-1', status: 'ACTIVE' } }],
+    [{ kind: 'CONFLICT', conflicts: [] }],
+    [{ kind: 'CAP_REACHED' }],
+    [{ kind: 'PHONE_NOT_SET' }],
+    [{ kind: 'CUSTOMER_NOT_FOUND' }],
+    [{ kind: 'FAILURE' }],
+  ] as unknown as [Outcome][])(
+    'holds only buttons in both panes for %j: no aside caption',
+    (outcome) => {
+      renderResult(outcome);
+
+      for (const testId of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(testId));
+        expect(scoped.queryByText(/A recorrência foi registrada/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Não há mais ações neste pedido/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Altere o padrão e tente de novo/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/^Nada foi criado\.?$/)).not.toBeInTheDocument();
+      }
+    },
+  );
 });

@@ -65,4 +65,17 @@ describe('RecurringApprovalActions', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    'holds no caption line when canDecide is %s: no settled note, no decision hint',
+    (canDecide) => {
+      const { container } = renderWithIntl(<RecurringApprovalActions {...props({ canDecide })} />);
+
+      expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+      expect(screen.queryByTestId('recurring-settled-note')).not.toBeInTheDocument();
+      expect(container).not.toHaveTextContent(/Este pedido não tem mais ações disponíveis/);
+      expect(container).not.toHaveTextContent(/Este pedido já foi decidido/);
+      expect(container).not.toHaveTextContent(/Uma única decisão/);
+    },
+  );
 });

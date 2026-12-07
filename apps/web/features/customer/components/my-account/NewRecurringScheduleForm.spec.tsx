@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   DraftIssue,
@@ -402,4 +402,21 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
     });
     expect(screen.getAllByTestId('new-schedule-review')[0]).toBeEnabled();
   });
+});
+
+describe('NewRecurringScheduleForm — the action pane holds no caption', () => {
+  it.each([false, true])(
+    'carries no draft or validation caption in either pane (issues presented: %s)',
+    (presented) => {
+      renderForm({ issues: ['WEEKDAY_REQUIRED', 'END_REQUIRED'] });
+      if (presented) present();
+
+      for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(pane));
+        expect(scoped.queryByText(/Escolha o padrão da recorrência/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Nada é reservado até você revisar/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Corrija os campos destacados/)).not.toBeInTheDocument();
+      }
+    },
+  );
 });

@@ -564,7 +564,7 @@ describe('BookingDetailPage while the tenant is suspended (UC-121)', () => {
   });
 });
 
-describe('BookingDetailPage — page-body notes (TD75-S06)', () => {
+describe('BookingDetailPage — page-body notes', () => {
   it('shows the closed-booking note in the page body, outside both action panes', () => {
     render(
       <BookingDetailPage booking={makeBooking({ status: 'CANCELLED' })} tenantSlug="lavacar-bh" />,

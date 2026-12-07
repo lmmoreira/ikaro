@@ -167,6 +167,20 @@ describe('NewRecurringScheduleForStaff — the pattern', () => {
     expect(screen.queryByTestId('new-schedule-notice')).not.toBeInTheDocument();
   });
 
+  it.each([false, true])(
+    'holds no draft or validation caption in either pane (after a refused create: %s)',
+    (refused) => {
+      renderForm();
+      if (refused) press('new-schedule-create');
+
+      for (const testId of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(testId));
+        expect(scoped.queryByText(/Verificamos todas as ocorrências do período/)).toBeNull();
+        expect(scoped.queryByText(/Corrija os campos destacados para criar/)).toBeNull();
+      }
+    },
+  );
+
   it('focuses the first invalid field when the pattern is incomplete', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,

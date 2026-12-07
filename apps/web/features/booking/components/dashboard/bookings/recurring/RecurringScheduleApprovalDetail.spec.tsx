@@ -387,6 +387,9 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     expect(await screen.findByTestId('recurring-outcome-not-pending')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Aprovar|Recusar/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+    // The rail holds the way back only: no "Este pedido não tem mais ações disponíveis" caption.
+    expect(screen.queryByText(/não tem mais ações disponíveis/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recurring-settled-note')).not.toBeInTheDocument();
     expect(refreshAfterDecision).toHaveBeenCalledTimes(1);
   });
 

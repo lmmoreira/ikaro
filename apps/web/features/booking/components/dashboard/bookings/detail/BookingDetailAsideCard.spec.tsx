@@ -115,6 +115,42 @@ describe('BookingDetailAsideCard', () => {
     },
   );
 
+  // The pane holds buttons and results only; every caption it used to carry is gone.
+  it.each([
+    ['approved', 'APPROVED'],
+    ['rejected', 'REJECTED'],
+    ['corrected', 'COMPLETED'],
+    ['no-show', 'NO_SHOW'],
+    ['slot-conflict', 'PENDING'],
+    ['cancelled', 'CANCELLED'],
+    ['idle', 'COMPLETED'],
+    ['idle', 'CANCELLED'],
+    ['idle', 'NO_SHOW'],
+  ] as const)(
+    'carries none of the removed captions in either pane for %s / %s',
+    (actionState, status) => {
+      renderWithIntl(
+        <BookingDetailAsideCard
+          {...baseProps({
+            actionState,
+            booking: makeBooking({ status }),
+            canCorrectNoShow: true,
+          })}
+        />,
+      );
+
+      for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(pane));
+        expect(scoped.queryByText(/Aprovando/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Horário solicitado/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Este agendamento foi cancelado/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Se foi um engano/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Somente gerentes podem corrigir/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Nenhuma ação disponível/)).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('renders the back-to-agenda card when actionState is approved', () => {
     renderWithIntl(<BookingDetailAsideCard {...baseProps({ actionState: 'approved' })} />);
 

@@ -301,3 +301,19 @@ describe('RecurringScheduleDetail — PENDING_APPROVAL', () => {
     ).toBeTruthy();
   });
 });
+
+describe.each(['ACTIVE', 'ENDED', 'CANCELLED'] as const)(
+  'RecurringScheduleDetail — %s action pane holds no caption',
+  (status) => {
+    it('carries no activeUntil / endedAside / cancelledAside line in the desktop pane or the mobile bar', () => {
+      renderDetail(makeSchedule({ status }), page);
+
+      for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(pane));
+        expect(scoped.queryByText(/activeUntil/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/endedAside/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/cancelledAside/)).not.toBeInTheDocument();
+      }
+    });
+  },
+);

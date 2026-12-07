@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
@@ -28,6 +28,16 @@ describe('ModuleConfigShell', () => {
     expect(note).toBeInTheDocument();
     expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
     expect(screen.getByTestId('field')).toBeInTheDocument();
+  });
+
+  it('holds no "Configurar: <módulo>" or draft-note text in the desktop pane or the mobile bar', () => {
+    renderShell();
+
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      const scoped = within(screen.getByTestId(pane));
+      expect(scoped.queryByText(/Configurar:/)).not.toBeInTheDocument();
+      expect(scoped.queryByText(/As alterações são aplicadas ao rascunho/)).not.toBeInTheDocument();
+    }
   });
 
   it('calls onApply from both the desktop aside and the mobile action bar', async () => {
