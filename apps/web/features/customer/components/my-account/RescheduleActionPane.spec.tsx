@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
-import { RescheduleActionPane } from './RescheduleActionPane';
+import { RescheduleActionPane, RescheduleDetails } from './RescheduleActionPane';
 
 const FROM = {
   start: new Date('2030-06-20T13:00:00.000Z'),
@@ -101,5 +101,28 @@ describe('RescheduleActionPane', () => {
     const mobile = within(screen.getByTestId('action-pane-mobile'));
     expect(mobile.queryByTestId('reschedule-change-summary')).not.toBeInTheDocument();
     expect(mobile.queryByText(/Você pode reagendar até/)).not.toBeInTheDocument();
+  });
+});
+
+describe('RescheduleDetails', () => {
+  it('holds the sidebar and deadline notes that the pane does not', () => {
+    renderPane();
+    expect(screen.queryByTestId('reschedule-sidebar-note')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('reschedule-deadline-note')).not.toBeInTheDocument();
+
+    renderWithIntl(
+      <RescheduleDetails
+        from={FROM}
+        to={TO}
+        eligibleUntil={new Date('2030-06-19T13:00:00.000Z')}
+      />,
+    );
+
+    expect(screen.getByTestId('reschedule-sidebar-note')).toHaveTextContent(
+      'Escolha o novo horário. O agendamento continua aprovado e você receberá a confirmação por email.',
+    );
+    expect(screen.getByTestId('reschedule-deadline-note')).toHaveTextContent(
+      /Você pode reagendar até .* às /,
+    );
   });
 });

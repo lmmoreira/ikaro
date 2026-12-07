@@ -294,6 +294,29 @@ describe('BookingDetailAsideCard', () => {
     const marked = (status: StaffBookingDetailResponse['status']) =>
       makeBooking({ status, hasOpenException: true });
 
+    it('keeps only the result for STAFF when an action just failed: the message, no empty card', () => {
+      renderWithIntl(
+        <BookingDetailAsideCard
+          {...baseProps({
+            booking: marked('APPROVED'),
+            canDecide: false,
+            feedback: { variant: 'error', title: 'Não foi possível concluir.', testId: 'fb' },
+          })}
+        />,
+      );
+
+      const pane = screen.getByTestId('action-pane-desktop');
+      expect(within(pane).getByRole('alert')).toHaveTextContent('Não foi possível concluir.');
+      expect(within(pane).queryByRole('button')).not.toBeInTheDocument();
+      expect(pane.children).toHaveLength(1);
+    });
+
+    it('draws no pane for STAFF without a result', () => {
+      renderWithIntl(<BookingDetailAsideCard {...baseProps({ booking: marked('APPROVED') })} />);
+
+      expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+    });
+
     it.each(['PENDING', 'INFO_REQUESTED', 'APPROVED'] as const)(
       'gives a manager the decision panel and none of the normal actions on a %s booking',
       (status) => {

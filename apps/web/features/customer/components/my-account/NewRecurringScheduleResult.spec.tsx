@@ -177,3 +177,16 @@ describe('NewRecurringScheduleResult', () => {
     expect(screen.getByText('Recurring reservation limit reached')).toBeInTheDocument();
   });
 });
+
+describe('NewRecurringScheduleResult — conflict aside note (TD75-S06)', () => {
+  it('shows the "nenhuma reserva parcial" note in the page body, outside both action panes', () => {
+    renderResult({ kind: 'CONFLICT', conflicts: [] });
+
+    const note = screen.getByTestId('new-schedule-conflict-note');
+    expect(note).toHaveTextContent(
+      'Nenhuma reserva parcial foi criada. Ajuste o padrão ou o período para evitar as datas afetadas.',
+    );
+    expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
+    expect(screen.getByTestId('action-pane-mobile')).not.toContainElement(note);
+  });
+});

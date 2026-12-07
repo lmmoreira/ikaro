@@ -173,3 +173,20 @@ describe('AvailabilityAlertDetail', () => {
     expect(screen.getByTestId('action-pane-desktop').className).toContain('lg:sticky');
   });
 });
+
+describe('AvailabilityAlertDetail — aside note (TD75-S06)', () => {
+  it.each([
+    ['ACTIVE', 'activeAside'],
+    ['EXPIRED', 'historyAside'],
+  ] as const)(
+    'shows the %s aside note in the page body, outside both action panes',
+    (status, key) => {
+      render(<AvailabilityAlertDetail alert={makeAlert({ status })} tenantSlug="vitta" />);
+
+      const note = screen.getByTestId('alert-aside-note');
+      expect(note).toHaveTextContent(key);
+      expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
+      expect(screen.getByTestId('action-pane-mobile')).not.toContainElement(note);
+    },
+  );
+});

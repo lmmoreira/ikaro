@@ -160,4 +160,15 @@ describe('HotsitePreview', () => {
     );
     await waitFor(() => expect(mockFetchManifest).toHaveBeenCalled());
   });
+
+  it('labels the canvas as unpublished changes in the page body, outside the action pane', async () => {
+    mockFetchManifest.mockResolvedValue(makeManifest());
+    renderWithIntl(<HotsitePreview draft={makeDraft()} onPublish={vi.fn()} isPublishing={false} />);
+
+    const label = screen.getByTestId('hotsite-preview-draft-label');
+    expect(label).toHaveTextContent('Visualizando alterações não publicadas');
+    expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(label);
+    expect(screen.getByTestId('action-pane-mobile')).not.toContainElement(label);
+    await waitFor(() => expect(mockFetchManifest).toHaveBeenCalled());
+  });
 });

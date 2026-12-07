@@ -199,3 +199,17 @@ describe('CustomerChooserStep — for a recurrence', () => {
     expect(screen.queryByTestId('guest-disabled-reason')).not.toBeInTheDocument();
   });
 });
+describe('CustomerChooserStep — footer hint', () => {
+  it('shows the Novo contato hint in the page body, not in the action pane', () => {
+    setup();
+
+    const hint = screen.getByTestId('chooser-footer-hint');
+    expect(hint).toHaveTextContent(
+      'Quem ainda não tem cadastro entra em Novo contato. No próximo passo você monta o agendamento.',
+    );
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      const el = screen.queryByTestId(pane);
+      if (el) expect(el).not.toContainElement(hint);
+    }
+  });
+});

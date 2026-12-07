@@ -799,6 +799,12 @@ describe('BookingDetailPage — needs a decision (M23-S46)', () => {
     expect(screen.getByText(/Peça a um gerente para resolver/)).toBeInTheDocument();
     expect(screen.queryByTestId('booking-decision-panel')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Marcar concluído' })).not.toBeInTheDocument();
+    // Nothing to press and no result to show: no pane, no 22rem column, no room for a mobile bar.
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('action-pane-mobile')).not.toBeInTheDocument();
+    expect(document.querySelector('aside')).toBeNull();
+    expect(document.querySelector('[class*="22rem"]')).toBeNull();
+    expect(document.querySelector('[class*="pb-28"]')).toBeNull();
   });
 
   it('shows no banner and the normal actions for a booking without an open entry', () => {

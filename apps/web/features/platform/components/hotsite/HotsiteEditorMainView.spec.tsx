@@ -213,3 +213,20 @@ describe('HotsiteEditorMainView', () => {
     expect(props.onUnpublish).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('HotsiteEditorMainView — unpublished hint', () => {
+  it('shows the unpublished-changes hint in the page body when the draft is unpublished', () => {
+    renderWithIntl(
+      <HotsiteEditorMainView {...baseProps()} draft={{ ...DRAFT, isPublished: false }} />,
+    );
+
+    const hint = screen.getByTestId('hotsite-unpublished-hint');
+    expect(hint).toHaveTextContent(
+      'Alterações não publicadas só são visíveis no Preview — o hotsite público continua mostrando a versão anterior.',
+    );
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      const el = screen.queryByTestId(pane);
+      if (el) expect(el).not.toContainElement(hint);
+    }
+  });
+});

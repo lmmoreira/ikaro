@@ -563,3 +563,44 @@ describe('BookingDetailPage while the tenant is suspended (UC-121)', () => {
     );
   });
 });
+
+describe('BookingDetailPage — page-body notes (TD75-S06)', () => {
+  it('shows the closed-booking note in the page body, outside both action panes', () => {
+    render(
+      <BookingDetailPage booking={makeBooking({ status: 'CANCELLED' })} tenantSlug="lavacar-bh" />,
+    );
+
+    const note = screen.getByTestId('booking-closed-note');
+    expect(note).toHaveTextContent('Este agendamento foi cancelado e o horário foi liberado.');
+    expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
+    expect(screen.getByTestId('action-pane-mobile')).not.toContainElement(note);
+  });
+
+  it('shows the cancel and reschedule deadlines once in the page body, not in the panes', () => {
+    render(
+      <BookingDetailPage
+        booking={makeBooking({
+          status: 'APPROVED',
+          cancellableUntil: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+          reschedule: {
+            eligibleUntil: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+            serviceIds: ['s1'],
+            resourceSelections: [],
+            durationMinutes: null,
+            window: { minAdvanceHours: 0, maxAdvanceDays: 90 },
+            keptPicks: [],
+          },
+        })}
+        tenantSlug="lavacar-bh"
+      />,
+    );
+
+    const notes = screen.getByTestId('booking-window-notes');
+    expect(notes).toHaveTextContent('Cancelamento gratuito até Sábado, 20 de junho às 10:00');
+    expect(notes).toHaveTextContent('Você pode reagendar até Sábado, 20 de junho às 10:00');
+    expect(screen.getByTestId('action-pane-desktop')).not.toHaveTextContent(
+      /Cancelamento gratuito/,
+    );
+    expect(screen.getByTestId('action-pane-mobile')).not.toHaveTextContent(/Você pode reagendar/);
+  });
+});
