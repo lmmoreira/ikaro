@@ -694,37 +694,72 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 ---
 
-### Story 5 — Guard Sidebar and BottomNav navigation with unsaved edits ⚪
+### Story 5 — Guard Sidebar and BottomNav navigation with unsaved edits
 
 **Agent:** frontend-ts
-**Complexity:** M
-**Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md` (the "Form actions and unsaved changes" section that Story 1 adds) and § UI layer model; `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`
-**Dependencies:** Story 2
-**Pattern:** to be named at discovery (a navigation-intercept provider above the shell is the candidate; the choice is one of the options below, not decided here)
+**Complexity:** L (was M: discovery added Settings, Billing and the hotsite editor)
+**Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md` (§ Form actions and unsaved changes, § One dialog, and the status of shell navigation; § UI layer model); `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure
+**Dependencies:** Story 2, Story 3
+**Pattern:** a navigation-interceptor slot in a provider above shell and page (the shape of the topbar status context), consulted by the shell's nav links through `next/link`'s `onNavigate`; the page's own guard registers into it and keeps its own dialog. Force: the shell must not hold per-page state, and a page must never read the shell or build its own interception.
 
-**Description:** Leaving a dirty form through the Sidebar, the BottomNav or the MoreSheet loses the edits silently on every screen, including those with a guard. `useServiceEditLeaveGuard.ts` records that this was left out on 2026-09-18 because no existing mechanism intercepts shell-level navigation for one page's dirty state. The user decided on 2026-12-06 that shell navigation is guarded, so this story reverses that decision; what discovery settles is the mechanism, which must fit the shell without per-page state in the shell. Mechanisms to put side by side at `/story-discovery` (leaving it unguarded is no longer one of them): (b) a provider above both shell and page (the same shape as the topbar status context, `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model) that the forms register their dirty flag with and that the nav items consult before navigating; (c) intercept at the Next.js router level. Priority and shape follow the audit's count of dirty-form exits: every dashboard screen with a form leaves silently through the shell (browser-confirmed on Service edit, Resources, Services, Team and a dirty Billing tab), so the guard is worth its cost. The customer account has its own shell (`CustomerShell`, topbar, tab nav, bottom nav): Story 7 guards only the two customer forms and their topbar back link, so the account's tab nav, `+ Novo` menu and avatar menu belong to Story 8 (its bottom nav is hidden on both forms' routes, so it is not an exit); this story is the dashboard shell only. ⚪ exploratory: it ships only after the mechanisms are weighed and one is chosen; it no longer has a "leave it unguarded" outcome.
+**Description:** Leaving a dirty form through the Sidebar, the BottomNav or the MoreSheet loses the edits silently on every screen, including those with a guard (the 2026-09-18 decision, reversed by the user on 2026-12-06: shell navigation is guarded). Delivered for the ten Story 2 forms (through `useDashboardLeaveGuard`, no change to those pages), Settings, the Billing page (Dados and Plano) and the hotsite editor. The browser's Back button, the customer account (Story 8) and the logout link are not covered by the dialog: logout is a plain `<a>` to the BFF, which gets the browser's own `beforeunload` prompt wherever a guard is mounted (decided with the user, 2026-12-07).
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
-**New migration / i18n keys / env vars / feature flags:** none expected (the dialog keys of Story 2 are reused)
+**New migration / i18n keys / env vars / feature flags:** two description keys in both locales (`dashboard.settingsPage.unsavedChangesDescription`, `dashboard.billing.unsavedChangesDescription`); the dialog title and labels (`common.unsavedChanges.*`) and the hotsite's own discard keys are reused; no migration, env var or flag.
 
 **Files to create/modify:**
-- `apps/web/shells/dashboard/components/Sidebar.tsx`, `BottomNav.tsx`, `MoreSheet.tsx` (modify) and their specs
-- the provider and its spec (new, location decided at discovery)
-- the shared hook of Story 2 (modify: registers its dirty flag)
-- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: the rule's status for shell navigation)
+- `apps/web/shells/dashboard/components/navigation-guard-context.tsx` + `.spec.tsx` (create: one interceptor slot with an owner token, `useRegisterNavigationInterceptor(fn)` and `useNavigationInterceptor()`; a ref, so a dirty change re-renders nothing)
+- `apps/web/shells/dashboard/components/topbar-status-context.tsx` + spec (modify: composes the new provider inside `DashboardTopbarStatusProvider`, so its four mount sites do not change)
+- `apps/web/shells/dashboard/components/ShellNavLink.tsx` + `.spec.tsx` (create: `next/link` with `onNavigate`; skipped when the target has the current pathname, since a same-path navigation leaves nothing behind: Billing keeps every tab's draft mounted)
+- `apps/web/shells/dashboard/components/Sidebar.tsx`, `BottomNav.tsx`, `MoreSheet.tsx`, `SchedulingExceptionsNavItem.tsx` + their four specs (modify: every nav `Link` becomes `ShellNavLink`; the logout `<a>` stays; the sheet's `onClose` still runs on a blocked click)
+- `apps/web/__mocks__/next-link.ts` (modify: calls `onNavigate` after `onClick` and honours its `preventDefault`; today it drops it onto the `<a>`)
+- `apps/web/shared/lib/unsaved-changes/use-unsaved-changes-guard.ts` + spec (modify: split into `useShellNavigationGuard({ isDirty, registerNavigationInterceptor })` (dialog state, `pendingHref`, `beforeunload`, slot registration; no `leaveHref`, no Cancelar, no topbar back) and the existing `useUnsavedChangesGuard`, rebuilt on it; its confirm goes to `pendingHref ?? leaveHref`; `useBeforeUnloadPrompt` is exported)
+- `apps/web/shells/dashboard/components/use-dashboard-leave-guard.ts` + spec (modify: also registers the slot) and `use-dashboard-navigation-guard.ts` + `.spec.tsx` (create: `useDashboardNavigationGuard(isDirty)` for top-level pages, never registers `setOnBackOverride`)
+- `apps/web/features/billing/components/BillingTabs.tsx` + spec (modify: registers once from `dirtyTabs.size > 0` and renders one `UnsavedChangesDialog`; the panels stay untouched)
+- `apps/web/features/platform/components/settings/SettingsForm.tsx` + spec and an extracted helper next to it (modify: `useDashboardNavigationGuard(dirty)` and `UnsavedChangesDialog`; the file is 247 lines, so the hook call and dialog go in a helper)
+- `apps/web/features/platform/components/hotsite/useVisualModuleBuffer.ts` + spec (modify: a public `requestLeave(next): boolean`, true when parked behind its Apply-or-discard dialog), `hotsite-module-buffer.ts` + spec (modify: the dirtiness rule also covers the `module-config-preview` view, which retains the unapplied `localData`), `useHotsiteShellExit.ts` + `.spec.ts` (create: the mode-gated interceptor and the editor-level dialog state of the detailed flow), `HotsiteEditor.tsx` + spec (modify: registers it, renders the detailed flow's dialog in the preview view too, and mounts `useBeforeUnloadPrompt` for the active dirty flow)
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify: the two description keys, both locales; parity: `apps/web/shared/lib/i18n/locale-key-parity.spec.ts`)
+- `apps/web/e2e/resources-manage.spec.ts` (modify: one `test.step` in "Cancelar on an edited create form…")
+- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: § One dialog, and the status of shell navigation, and the "Top-level form page" row that says "guarded when the shell navigation is"), `journeys/manager/form-actions.md`, `journeys/manager/prototypes/form-actions/dev-notes.md`, `02-service-edit-guarded.html` and `11-shell-navigation-guarded.html` (modify: the shell is now guarded, the Sidebar is no longer "deliberately inert"), `td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` (this contract; the Story 5 text no longer cites `useServiceEditLeaveGuard.ts`, renamed in Story 2)
+- verify-only: the ten Story 2 forms, `BillingIdentityForm.tsx`, `BillingPlanTab.tsx`, `DiscardChangesDialog.tsx`, `UnsavedChangesDialog.tsx`, `Topbar.tsx`, `ModuleConfigShell.tsx`
 
 **Acceptance criteria — product:**
-- [ ] With unsaved edits, a click on a Sidebar, BottomNav or MoreSheet item asks "Continuar editando" or "Descartar alterações"; with nothing edited it navigates at once.
-- [ ] After this story ships, the rule's status row for shell navigation reads "guarded" instead of "not guarded yet".
+- [ ] With unsaved edits, a click on a Sidebar, BottomNav or MoreSheet item asks "Continuar editando" or "Descartar alterações"; keeping editing stays on the page with the edits, discarding goes to the clicked item. With nothing edited it navigates at once.
+- [ ] That holds on the Service, Resource, Team, booking and Reschedule forms, on Settings, on Billing (Dados or Plano dirty, one dialog), and on the hotsite editor (the visual buffer, the detailed module config and its preview).
+- [ ] Settings and Billing show no topbar back arrow because of the guard.
+- [ ] A modified click (new tab) and the logout link are not intercepted; with unsaved edits, logout shows the browser's own prompt.
+- [ ] After this story ships, the rule's status for shell navigation reads "guarded" instead of "not guarded yet".
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] provider spec and a nav item spec: dirty blocks and asks; clean navigates (the negative guarantee has its own named test)
+  - [ ] `use-unsaved-changes-guard.spec.tsx`: `dirty_shell_click_opens_dialog_and_does_not_navigate`; `clean_shell_click_navigates_and_opens_nothing` (negative guarantee); `confirm_after_shell_click_pushes_clicked_href_not_leaveHref`; `keep_editing_clears_pending_href`; `cancelar_after_a_kept_shell_click_still_goes_to_leaveHref`; the existing specs stay green
+  - [ ] `navigation-guard-context.spec.tsx`: `unmount_clears_slot`; `stale_unregister_does_not_clear_a_newer_registration`; `without_provider_navigation_is_not_intercepted`
+  - [ ] `ShellNavLink.spec.tsx`: `onNavigate_asks_the_slot_and_prevents_default_when_taken`; `clean_click_is_not_prevented`; `same_pathname_is_not_intercepted`; `no_provider_navigates_normally`
+  - [ ] `Sidebar.spec`, `BottomNav.spec`, `MoreSheet.spec`, `SchedulingExceptionsNavItem.spec`: every nav item (main, manager, scheduling-exceptions, tab, sheet items) asks the slot when dirty; `more_sheet_closes_on_a_blocked_click`; `logout_stays_a_plain_anchor_and_is_not_intercepted` (negative guarantee)
+  - [ ] `use-dashboard-navigation-guard.spec.tsx`: `top_level_guard_never_registers_a_topbar_back_override`
+  - [ ] `BillingTabs.spec.tsx`: `two_dirty_tabs_one_registration_and_one_dialog`; `dados_dirty_plano_clean_asks`; `a_clean_panel_never_clears_a_dirty_registration`; `after_save_or_discard_clean_navigates`; `same_path_other_tab_is_not_a_leave`
+  - [ ] `SettingsForm.spec.tsx`: `dirty_shell_click_asks_with_the_settings_description`; `clean_navigates`; `after_save_navigates_at_once`; `discard_in_place_makes_it_clean`
+  - [ ] `useVisualModuleBuffer.spec.ts`: `dirty_requestLeave_parks_and_confirm_runs_the_continuation`; `clean_requestLeave_returns_false`; `keep_editing_drops_the_continuation`
+  - [ ] `hotsite-module-buffer.spec.ts`: `a_dirty_module_in_the_preview_view_is_dirty`; `a_clean_preview_is_clean`
+  - [ ] `useHotsiteShellExit.spec.ts` and `HotsiteEditor.spec.tsx`: `visual_mode_dirty_buffer_asks_through_the_buffer_dialog`; `detailed_module_config_dirty_asks_and_confirm_navigates_to_the_href`; `detailed_preview_dirty_asks_through_a_reachable_dialog`; `detailed_mode_with_a_stale_dirty_visual_buffer_and_a_clean_module_does_not_ask`; `clean_editor_navigates`; `beforeunload_prevented_only_while_the_active_flow_is_dirty`; the existing Back-to-tabs behaviour is unchanged
+  - [ ] locale parity for the two new keys (`locale-key-parity.spec.ts`)
+- Tenant isolation: none, no data access changes
+- Integration: none, no backend
 - E2E:
-  - [ ] one Playwright scenario on a dirty form clicking a Sidebar item
+  - [ ] `resources-manage.spec.ts`, a `test.step` in "Cancelar on an edited create form asks first…" (the same route and login): on the dirty create form, a Sidebar item shows the dialog, "Continuar editando" keeps the value, the Sidebar item again plus "Descartar alterações" lands on the clicked section
+- Observability: none
 - [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean
+- [ ] `tsc --noEmit` clean, lint clean (the layer rules hold: no hook imports a `components/` directory)
+- [ ] `pnpm architecture-check` clean (doc edits)
+
+**Resolved during story-discovery (2026-12-07):**
+- **Pattern:** an interceptor slot in a provider above shell and page + `next/link` `onNavigate` — force: the shell must hold no per-page state; the App Router has no router-level navigation events, so intercepting there would mean patching `history`, a workaround §7 forbids (option (c) rejected by evidence, `node_modules/next/dist/client/app-dir/link.js:51-85` shows the per-link hook).
+- **Decisions:** 1. Dialog stays page-owned (one `UnsavedChangesDialog` per page naming what is lost; no second dialog) and confirm goes to the clicked item through `pendingHref` (decided by: evidence, § One dialog). 2. One slot, one registration per page; a page with several dirty sources aggregates before registering: Billing registers from `BillingTabs` `dirtyTabs`, never per panel, because every panel stays mounted (decided by: reviewer-accepted, `BillingTabs.tsx:31-38`). 3. Top-level pages (Settings, Billing) use a shell-only adapter that never registers a topbar back, so no fake back arrow (reviewer-accepted, `Topbar.tsx:72`). 4. A same-pathname navigation is not a leave and is not intercepted: Billing's tabs keep every draft mounted, so a query-only change loses nothing; a dialog promising loss there would not discard (reviewer-accepted, corrected after round 2). 5. Settings, Billing Dados and Plano are in scope (decided by: evidence, Story 3's contract and the rule). 6. The hotsite editor is in scope with full coverage: the visual buffer through its existing dialog, the detailed module config and its preview (which keeps unapplied `localData`) through an editor-level dialog with the hotsite's own wording, gated by mode, plus a `beforeunload` prompt (decided by: user, 2026-12-07, after the extra cost was shown). The applied-but-unpublished shared draft stays out of scope (this TD, "Found outside this TD's scope"). 7. Logout: the browser prompt only, because confirming our dialog and then hard-navigating would trigger a second native prompt (decided by: user, 2026-12-07). 8. E2E is a step of the existing test, not a new test (decided by: evidence, `resources-manage.spec.ts` same route).
+- **Design review:** navigation slot → port `(href) => boolean`; adapters: the core `useShellNavigationGuard` and the hotsite's mode-gated interceptor; second adapter later: Story 8's customer shell; provided by `useRegisterNavigationInterceptor` and `ShellNavLink` (no module state). Likely next changes: a new dirty page → calls the adapter only (0 shell files); Story 8 → a customer provider and link wrapper (2 to 3 files). Load: n/a — not a hot path (one ref read per click).
+- **Out of scope / Non-goals:** the browser Back button, the customer account (Story 8), the logout dialog, the hotsite's applied-but-unpublished draft, the in-page Billing tab switch (drafts survive it), the New booking steps after step 0 (Story 2 decision).
+- **Independent review:** Codex, 2 rounds (r1 BLOCKED_NEEDS_DECISION, r2 CHANGES_REQUESTED, both fully reworked; the user's last answer chose the hotsite full coverage the reviewer recommended, so no third round); every finding re-verified, accepted except r1's "compare the full URL", replaced by the same-path rule (decision 4) after r2 showed the Billing consequence.
+- **Not verified:** the real-browser behaviour of `onNavigate` plus the Radix alert dialog over an open MoreSheet (focus return, accessibility: check by hand in the local E2E stack before the PR); the exact lifetime of `visualContext` across detailed-mode transitions (the named regression test pins it); whether `ModuleConfigPreviewScreen` needs the dialog inside itself or the editor level renders it (the contract puts it at the editor level).
 
 ---
 
