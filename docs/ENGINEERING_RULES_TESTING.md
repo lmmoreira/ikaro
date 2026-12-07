@@ -387,6 +387,14 @@ Where the strategy lives: `docs/TESTING_STRATEGY.md` § Concurrency Tests; the l
 - **Run an integration spec under `timeout`** when iterating (`timeout 240 npx jest <file> --selectProjects integration`, from `apps/backend`), so a hang costs seconds.
 - **A spec that builds its own TypeORM entity list** must include every entity the code under test now reads. `outbox-full-topology` returned 500 on approve until `FutureCommitmentExceptionEntity` was added, because approve began reading the booking's open worklist entries.
 
+## An E2E assertion that a panel is closed checks the `inert` attribute — a closed sheet that only fades is still "visible" to Playwright
+
+**A panel that closes by fading and sets `inert` (the dashboard's `MoreSheet`) stays in the layout at zero opacity.** Playwright's `toBeHidden()` and `not.toBeVisible()` treat an element with `opacity: 0` as visible, so they fail on a panel that really is closed, and a `toBeVisible()` on it can pass while it is closed.
+
+**Fix:** assert `await expect(panel).toHaveAttribute('inert', '')` for closed (and `not.toHaveAttribute('inert')` for open); assert what the user can reach (a link inside it, focus) rather than its paint. Found in TD75 Story 5, where the first MoreSheet step failed on `toBeHidden()` after the sheet had closed.
+
+---
+
 ## A test of URL composition uses a base URL shaped like the deployed one and different from the local default
 
 A URL that is composed from configuration (a public host, a bucket) is correct only if the test configures it the way a deployed environment does. Local and CI shared one convention (a bucket-inclusive value) that the web's resolver relied on and Terraform did not provide, so every unit test and E2E passed while staging showed broken images (TD56-S07, 2026-10-25).
