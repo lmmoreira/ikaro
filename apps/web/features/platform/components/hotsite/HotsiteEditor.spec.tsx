@@ -2101,6 +2101,26 @@ describe('HotsiteEditor', () => {
       expect(screen.queryByTestId('module-config-discard-confirm')).not.toBeInTheDocument();
     });
 
+    // The visual session keeps its module buffer across a trip into the detailed editor, so a buffer
+    // that was dirty when "Editar em detalhes" was confirmed is still dirty while the manager is on
+    // the detailed tabs. Only the mode on screen decides: nothing in the detailed editor can be lost.
+    it('does not ask from the detailed editor because of the visual buffer left behind, and leaves at once', async () => {
+      const user = userEvent.setup();
+      renderGuarded();
+      await editVisualContact(user);
+      await user.click(visualCommand('detail'));
+      await user.click(screen.getByTestId('visual-module-discard-confirm'));
+      expect(screen.getByRole('tablist')).toBeInTheDocument();
+
+      await user.click(probe());
+
+      expect(screen.queryByTestId('visual-module-discard-confirm')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('module-config-discard-confirm')).not.toBeInTheDocument();
+      // Not intercepted: the link navigates itself, the guard pushes nothing.
+      expect(routerPush).not.toHaveBeenCalled();
+      expect(beforeUnloadPrevented()).toBe(false);
+    });
+
     it('arms the browser reload prompt only while an edit is pending', async () => {
       const user = userEvent.setup();
       renderGuarded();
