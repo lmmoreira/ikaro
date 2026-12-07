@@ -111,7 +111,6 @@ export function CancelConfirmPage({
           : t('windowNote', { date: formatDateLong(deadline), time: formatTime(deadline) })
       }
       noticeTone="info"
-      asideNote={t('confirmNote')}
       confirmLabel={isSubmitting ? t('confirming') : t('confirmButton')}
       confirmTestId="booking-cancel-confirm"
       keepLabel={t('backButton')}

@@ -13,7 +13,7 @@
 | `03c-billing-dados-dirty`, `03d-billing-dados-clean` | the same rule on Billing Dados (Plano editable behaves alike; no revert button where the form is read-only, loading, error or provisioning) | `BillingIdentityForm`, `BillingPlanTab` (revert is always listed, disabled while clean) | TD75 Story 3 (done) |
 | `04-staff-deactivate-confirm` | confirmation: primary = the action, secondary = Cancelar | `DeactivateConfirmPage` | shipped |
 | `05-sheet-reject` | sheet: Cancelar; typed text closes without a prompt | `RejectBookingSheet` | shipped |
-| `05b-sheet-cancel-reservations` | primary is a cancellation → secondary "Voltar" | `CancelSheet`; `AdminCancelBookingSheet` changes to Voltar, `ReassignSheet` and `RecurringDecisionSheet` to Cancelar | TD75 Story 4 |
+| `05b-sheet-cancel-reservations` | primary is a cancellation → secondary "Voltar" | `CancelSheet`, `AdminCancelBookingSheet` (Voltar); `ReassignSheet`, `RecurringDecisionSheet` (Cancelar) | TD75 Story 4 (done) |
 | `06-detail-disabled-reason` | a one-line reason for a disabled button is allowed in the pane | booking detail (`noShowAvailableAfter`) | shipped |
 | `07-reschedule-summary` | live summary allowed; typed notes make it a guarded form | `RescheduleActionRail` | TD75 Story 2 (guard) |
 | `08-detail-no-pane` | no button, no message: no pane, full width | booking detail for STAFF (reserves a blank column today) | TD75 Story 6 |

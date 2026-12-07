@@ -21,7 +21,6 @@ function renderPage(
       summary={<p>Lavagem Completa</p>}
       notice="Um aviso sobre o cancelamento."
       noticeTone="warning"
-      asideNote="Tem certeza?"
       confirmLabel="Confirmar cancelamento"
       confirmTestId="confirm-button"
       keepLabel="Voltar"
@@ -80,10 +79,28 @@ describe('ConfirmPage', () => {
 
     const desktop = screen.getByTestId('action-pane-desktop');
     const mobile = screen.getByTestId('action-pane-mobile');
-    expect(within(desktop).getByText('Tem certeza?')).toBeTruthy();
     expect(within(desktop).getByRole('button', { name: 'Confirmar cancelamento' })).toBeTruthy();
     expect(within(mobile).getByRole('button', { name: 'Voltar' })).toBeTruthy();
-    expect(within(mobile).queryByText('Tem certeza?')).toBeNull();
+  });
+
+  it('holds only the two buttons in the pane: no caption line', () => {
+    renderPage();
+
+    expect(screen.getByTestId('action-pane-desktop').textContent).toBe(
+      'Confirmar cancelamentoVoltar',
+    );
+    expect(screen.getByTestId('action-pane-mobile').textContent).toBe(
+      'VoltarConfirmar cancelamento',
+    );
+  });
+
+  it('holds the two buttons and the failure result, and nothing else, when the action failed', () => {
+    renderPage({ feedback: FAILURE });
+
+    const desktop = screen.getByTestId('action-pane-desktop');
+    expect(desktop.textContent).toBe(
+      `Confirmar cancelamentoVoltar${within(desktop).getByRole('alert').textContent}`,
+    );
   });
 
   it('calls the handlers from the desktop buttons', async () => {

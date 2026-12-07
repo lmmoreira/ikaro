@@ -21,7 +21,6 @@ interface ConfirmPageProps {
   /** The note under the summary; with none, the box is not rendered at all. */
   readonly notice?: React.ReactNode;
   readonly noticeTone?: keyof typeof NOTICE_CLASS;
-  readonly asideNote: string;
   readonly confirmLabel: string;
   readonly confirmTestId?: string;
   readonly keepLabel: string;
@@ -45,7 +44,6 @@ export function ConfirmPage({
   summary,
   notice,
   noticeTone = 'info',
-  asideNote,
   confirmLabel,
   confirmTestId,
   keepLabel,
@@ -108,7 +106,6 @@ export function ConfirmPage({
         <ActionPane
           actions={
             <>
-              <p className="text-sm leading-relaxed text-gray-500">{asideNote}</p>
               {confirm}
               {keep}
             </>

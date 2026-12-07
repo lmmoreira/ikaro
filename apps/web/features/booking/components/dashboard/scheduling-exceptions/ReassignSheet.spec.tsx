@@ -92,12 +92,16 @@ describe('ReassignSheet', () => {
     expect(screen.getByRole('button', { name: 'Reatribuir 2 reservas' })).toBeDisabled();
   });
 
-  it('closes from Voltar', async () => {
+  it('closes from "Cancelar", in the header and the footer, and has no "Voltar" (the primary is not a cancellation)', async () => {
     const user = userEvent.setup();
     const { onClose } = renderSheet();
 
-    await user.click(screen.getAllByRole('button', { name: 'Voltar' })[0]);
+    const dismiss = screen.getAllByRole('button', { name: 'Cancelar' });
+    expect(dismiss).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
 
-    expect(onClose).toHaveBeenCalled();
+    await user.click(dismiss[1] as HTMLElement);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

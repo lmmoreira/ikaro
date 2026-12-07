@@ -17,7 +17,6 @@ vi.mock('next-intl', () => ({
       irreversibleNote: 'Esta ação não pode ser desfeita.',
       bookingSectionLabel: 'Agendamento',
       windowNote: 'Cancelamento gratuito até {date} às {time}',
-      confirmNote: 'Tem certeza? O agendamento será cancelado permanentemente.',
       confirmButton: 'Confirmar cancelamento',
       confirming: 'Cancelando...',
       backButton: 'Voltar',
@@ -238,6 +237,18 @@ describe('CancelConfirmPage', () => {
     expect(pushMock).not.toHaveBeenCalledWith('/lavacar-bh/my-account/bookings/b1/cancel/error');
   });
 
+  it('after a failure the pane holds the two buttons and the failure message, and no caption line', async () => {
+    cancelBookingMock.mockRejectedValue(new Error('network error'));
+    const user = userEvent.setup();
+    render(<CancelConfirmPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
+
+    const desktopPane = screen.getByTestId('action-pane-desktop');
+    await user.click(within(desktopPane).getByRole('button', { name: 'Confirmar cancelamento' }));
+
+    const failure = await within(desktopPane).findByRole('alert');
+    expect(desktopPane.textContent).toBe(`Confirmar cancelamentoVoltar${failure.textContent}`);
+  });
+
   it('shows a generic fallback message and re-enables the button for a failure with no recognizable code', async () => {
     cancelBookingMock.mockRejectedValue(new Error('network error'));
     const user = userEvent.setup();
@@ -260,6 +271,14 @@ describe('CancelConfirmPage', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cancel-confirm-error')).not.toBeInTheDocument();
+  });
+
+  it('holds only the two buttons in the pane: no caption line', () => {
+    render(<CancelConfirmPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
+
+    expect(screen.getByTestId('action-pane-desktop').textContent).toBe(
+      'Confirmar cancelamentoVoltar',
+    );
   });
 
   it('"Voltar" calls router.back()', async () => {

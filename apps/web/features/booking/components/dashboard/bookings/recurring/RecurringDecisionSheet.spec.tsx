@@ -55,16 +55,23 @@ describe('RecurringDecisionSheet', () => {
     expect(sheet.onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('goes back without deciding', async () => {
-    const user = userEvent.setup();
-    const sheet = props();
-    renderWithIntl(<RecurringDecisionSheet {...sheet} />);
+  it.each(['approve', 'reject'] as const)(
+    '%s: closes from "Cancelar", in the header and the footer, without deciding',
+    async (kind) => {
+      const user = userEvent.setup();
+      const sheet = props({ kind });
+      renderWithIntl(<RecurringDecisionSheet {...sheet} />);
 
-    await user.click(screen.getAllByRole('button', { name: 'Voltar' })[0]!);
+      const dismiss = screen.getAllByRole('button', { name: 'Cancelar' });
+      expect(dismiss).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
 
-    expect(sheet.onClose).toHaveBeenCalled();
-    expect(sheet.onConfirm).not.toHaveBeenCalled();
-  });
+      await user.click(dismiss[1] as HTMLElement);
+
+      expect(sheet.onClose).toHaveBeenCalledTimes(1);
+      expect(sheet.onConfirm).not.toHaveBeenCalled();
+    },
+  );
 
   it('disables the confirm button and says "Enviando…" while the decision is in flight', () => {
     renderWithIntl(<RecurringDecisionSheet {...props({ isSubmitting: true })} />);

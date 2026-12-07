@@ -44,6 +44,33 @@ describe('ResourceDeactivateConfirm', () => {
     expect(routerPush).toHaveBeenCalledWith('/dashboard/resources');
   });
 
+  it.each(['action-pane-desktop', 'action-pane-mobile'])(
+    '%s: one "Cancelar", a link to the list, and no "Voltar para Recursos"',
+    (paneTestId) => {
+      renderWithIntl(<ResourceDeactivateConfirm resource={RESOURCE} />);
+
+      const pane = within(screen.getByTestId(paneTestId));
+      const cancel = pane.getAllByRole('link', { name: 'Cancelar' });
+      expect(cancel).toHaveLength(1);
+      expect(cancel[0]).toHaveAttribute('href', '/dashboard/resources');
+      expect(pane.queryByRole('link', { name: 'Voltar para Recursos' })).not.toBeInTheDocument();
+      expect(pane.getAllByRole('button')).toHaveLength(1);
+      expect(routerBack).not.toHaveBeenCalled();
+    },
+  );
+
+  it('turns "Cancelar" into a disabled button while the deactivation is on its way', async () => {
+    const user = userEvent.setup();
+    mutateAsync.mockReturnValue(new Promise(() => undefined));
+    renderWithIntl(<ResourceDeactivateConfirm resource={RESOURCE} />);
+
+    await user.click(screen.getAllByRole('button', { name: 'Confirmar desativação' })[0]);
+
+    const pane = within(screen.getByTestId('action-pane-desktop'));
+    await waitFor(() => expect(pane.getByRole('button', { name: 'Cancelar' })).toBeDisabled());
+    expect(pane.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument();
+  });
+
   it('shows the failure in the action pane with an alert role, not in the card', async () => {
     const user = userEvent.setup();
     mutateAsync.mockRejectedValue(

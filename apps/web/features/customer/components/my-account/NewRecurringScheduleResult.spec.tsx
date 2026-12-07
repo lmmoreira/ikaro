@@ -159,6 +159,19 @@ describe('NewRecurringScheduleResult', () => {
     expect(screen.getAllByTestId('new-schedule-retry')[0]).toBeDisabled();
   });
 
+  it.each([
+    ['conflict', { kind: 'CONFLICT', conflicts: [] }],
+    ['failure', { kind: 'FAILURE' }],
+  ] as const)('%s: the way out to the list says "Voltar", never "Cancelar"', (_name, outcome) => {
+    renderResult(outcome);
+
+    expect(screen.getAllByRole('link', { name: 'Voltar' })[0]).toHaveAttribute(
+      'href',
+      '/lavacar-bh/my-account/recurring-schedules',
+    );
+    expect(screen.queryByRole('link', { name: 'Cancelar' })).not.toBeInTheDocument();
+  });
+
   it('renders each state in English', () => {
     renderResult({ kind: 'CAP_REACHED' }, {}, 'en');
     expect(screen.getByText('Recurring reservation limit reached')).toBeInTheDocument();

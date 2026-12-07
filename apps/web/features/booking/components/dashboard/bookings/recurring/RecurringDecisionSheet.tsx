@@ -26,6 +26,7 @@ export function RecurringDecisionSheet({
   onConfirm,
 }: RecurringDecisionSheetProps): React.JSX.Element | null {
   const t = useTranslations('dashboard.recurringApproval');
+  const commonT = useTranslations('common');
 
   if (!open) return null;
 
@@ -43,7 +44,7 @@ export function RecurringDecisionSheet({
       description={summary}
       onClose={onClose}
       onSubmit={handleSubmit}
-      cancelLabel={t('sheetBack')}
+      cancelLabel={commonT('cancel')}
       submitLabel={isSubmitting ? t('submitting') : confirmLabel}
       submitVariant={isApprove ? 'default' : 'destructive'}
       submitDisabled={isSubmitting}
