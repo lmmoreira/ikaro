@@ -49,8 +49,14 @@ function BackToAgendaPane({
   );
 }
 
-// A pane that holds only the result of an action that just ran, for a role with no button.
-function FeedbackOnlyPane({ feedback }: { readonly feedback: FeedbackModel }): React.JSX.Element {
+// A pane that holds only the result of an action that just ran, for a role with no button; with no
+// result either there is nothing to draw.
+function ResultOnlyPane({
+  feedback,
+}: {
+  readonly feedback: FeedbackModel | null;
+}): React.JSX.Element | null {
+  if (!feedback) return null;
   return <ActionPane feedback={feedback} actions={null} mobileActions={<></>} />;
 }
 
@@ -180,8 +186,11 @@ export function BookingDetailAsideCard({
   // show — a manager gets the decision panel (the worklist's own actions, for this booking), STAFF
   // gets nothing (the banner tells them to ask a manager).
   if (bookingNeedsDecision(booking)) {
-    if (!canDecide) return feedback ? <FeedbackOnlyPane feedback={feedback} /> : null;
-    return <BookingDecisionPanel booking={booking} onBookingRefreshed={onBookingRefreshed} />;
+    return canDecide ? (
+      <BookingDecisionPanel booking={booking} onBookingRefreshed={onBookingRefreshed} />
+    ) : (
+      <ResultOnlyPane feedback={feedback} />
+    );
   }
 
   if (booking.status === BOOKING_STATUS.APPROVED) {
@@ -206,13 +215,14 @@ export function BookingDetailAsideCard({
 
   if (booking.status === BOOKING_STATUS.NO_SHOW) {
     // STAFF cannot correct a no-show: nothing to press, so no pane (unless a result is showing).
-    if (!canCorrectNoShow) return feedback ? <FeedbackOnlyPane feedback={feedback} /> : null;
-    return (
+    return canCorrectNoShow ? (
       <CorrectNoShowPane
         feedback={feedback}
         isSubmitting={isSubmitting}
         onOpenCorrect={onOpenCorrectNoShow}
       />
+    ) : (
+      <ResultOnlyPane feedback={feedback} />
     );
   }
 

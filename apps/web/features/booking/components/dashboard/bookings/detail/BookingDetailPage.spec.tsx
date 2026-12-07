@@ -14,6 +14,23 @@ const desktop = () => within(screen.getByTestId('action-pane-desktop'));
 
 const freshStatus = vi.hoisted(() => ({ value: 'APPROVED' as 'APPROVED' | 'CANCELLED' }));
 
+// Delegates to the real hook; a test can force a result message to prove how the page lays out a
+// pane that holds a result and no button (a role with nothing to press cannot produce one by UI).
+const forcedPaneFeedback = vi.hoisted(() => ({
+  value: null as import('@/shared/components/ui/feedback-message').FeedbackModel | null,
+}));
+
+vi.mock('@/features/booking/hooks/useBookingPaneFeedback', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/features/booking/hooks/useBookingPaneFeedback')>();
+  return {
+    useBookingPaneFeedback: (...args: Parameters<typeof actual.useBookingPaneFeedback>) => {
+      const real = actual.useBookingPaneFeedback(...args);
+      return { ...real, paneFeedback: forcedPaneFeedback.value ?? real.paneFeedback };
+    },
+  };
+});
+
 vi.mock('./BookingDecisionPanel', () => ({
   BookingDecisionPanel: ({
     booking,
@@ -708,6 +725,24 @@ describe('BookingDetailPage', () => {
       expect(document.querySelector('aside')).toBeNull();
       expect(document.querySelector('[class*="22rem"]')).toBeNull();
       expect(document.querySelector('[class*="pb-28"]')).toBeNull();
+    });
+
+    it('keeps the pane, and the room for it, when STAFF has only a result to read', () => {
+      forcedPaneFeedback.value = {
+        variant: 'error',
+        title: 'Não foi possível concluir.',
+        testId: 'forced-feedback',
+      };
+      try {
+        renderAt(AFTER_END, noShow(), 'STAFF');
+
+        const pane = screen.getByTestId('action-pane-desktop');
+        expect(within(pane).getByRole('alert')).toHaveTextContent('Não foi possível concluir.');
+        expect(within(pane).queryByRole('button')).not.toBeInTheDocument();
+        expect(document.querySelector('[class*="22rem"]')).not.toBeNull();
+      } finally {
+        forcedPaneFeedback.value = null;
+      }
     });
 
     it('does not show a history card for a booking that never was a no-show', () => {

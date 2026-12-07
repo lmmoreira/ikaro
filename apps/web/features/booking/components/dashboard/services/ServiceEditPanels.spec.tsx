@@ -62,6 +62,21 @@ describe('ServiceEditActionPanels', () => {
     expect(screen.queryByTestId('service-desktop-save-button')).not.toBeInTheDocument();
   });
 
+  it('holds no caption about why saving is off, in the desktop pane or the mobile bar', () => {
+    renderWithIntl(
+      <ServiceEditActionPanels
+        isActive={false}
+        isSubmitting={false}
+        isActivating={false}
+        onActivate={vi.fn()}
+      />,
+    );
+
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      expect(screen.getByTestId(pane)).not.toHaveTextContent('Ative este serviço para salvar');
+    }
+  });
+
   it('disables activate buttons and calls onActivate when clicked', async () => {
     const onActivate = vi.fn();
     renderWithIntl(

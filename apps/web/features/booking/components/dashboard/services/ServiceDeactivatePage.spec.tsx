@@ -87,6 +87,16 @@ describe('ServiceDeactivatePage', () => {
     expect(cancelLinks[0]).toHaveAttribute('href', '/dashboard/services/svc-1/edit');
   });
 
+  it('says the reversibility once, in the card, and not in the desktop pane or the mobile bar', () => {
+    renderWithIntl(<ServiceDeactivatePage service={service} />);
+
+    const intro = 'Esta ação pode ser revertida editando o serviço novamente.';
+    expect(screen.getAllByText(intro)).toHaveLength(1);
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      expect(screen.getByTestId(pane)).not.toHaveTextContent(intro);
+    }
+  });
+
   it('submits the deactivation and redirects back to the list', async () => {
     const user = userEvent.setup();
     mockDeactivateService.mockResolvedValue(undefined);
