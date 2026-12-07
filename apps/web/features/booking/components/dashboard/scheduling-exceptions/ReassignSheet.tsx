@@ -34,6 +34,7 @@ export function ReassignSheet({
 }: ReassignSheetProps): React.JSX.Element | null {
   const fieldId = useId();
   const t = useTranslations('dashboard.schedulingExceptionsPage');
+  const commonT = useTranslations('common');
   const [choice, setChoice] = useState<string>(AUTO);
   const [reason, setReason] = useState('');
   const choices = useMemo(() => buildReassignChoices(items), [items]);
@@ -60,7 +61,7 @@ export function ReassignSheet({
       description={t('reassignDescription')}
       onClose={onClose}
       onSubmit={handleSubmit}
-      cancelLabel={t('back')}
+      cancelLabel={commonT('cancel')}
       submitLabel={t('reassignSubmit', { count: items.length })}
       submitDisabled={isSubmitting}
       error={error}

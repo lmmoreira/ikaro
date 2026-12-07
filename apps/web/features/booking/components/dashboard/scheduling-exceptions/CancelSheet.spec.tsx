@@ -37,6 +37,19 @@ describe('CancelSheet', () => {
     expect(screen.getByRole('button', { name: 'Cancelar 2 reservas' })).toBeInTheDocument();
   });
 
+  it('dismisses with "Voltar", never a second "Cancelar" (the primary is itself a cancellation)', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderSheet();
+
+    const dismiss = screen.getAllByRole('button', { name: 'Voltar' });
+    expect(dismiss).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
+
+    await user.click(dismiss[1] as HTMLElement);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('uses the singular for one booking', () => {
     renderSheet({ count: 1 });
 

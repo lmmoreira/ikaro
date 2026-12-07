@@ -30,7 +30,6 @@ function DeactivateActions({
 }: DeactivateActionsProps): React.JSX.Element {
   const t = useTranslations('dashboard.resourcesPage');
   const commonT = useTranslations('common');
-  const router = useRouter();
 
   return (
     <div className={className}>
@@ -43,15 +42,15 @@ function DeactivateActions({
       >
         {isSubmitting ? commonT('loading') : t('deactivateConfirm')}
       </Button>
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full"
-        onClick={() => router.back()}
-        disabled={isSubmitting}
-      >
-        {t('cancel')}
-      </Button>
+      {isSubmitting ? (
+        <Button type="button" variant="outline" className="w-full" disabled>
+          {t('cancel')}
+        </Button>
+      ) : (
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/dashboard/resources">{t('cancel')}</Link>
+        </Button>
+      )}
     </div>
   );
 }
@@ -117,9 +116,6 @@ export function ResourceDeactivateConfirm({
         <ActionPane
           actions={
             <>
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/dashboard/resources">{t('backToResources')}</Link>
-              </Button>
               <DeactivateActions
                 isSubmitting={isSubmitting}
                 className="space-y-4"

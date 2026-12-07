@@ -26,6 +26,7 @@ export function RecurringScheduleEndConfirm({
   tenantSlug,
 }: RecurringScheduleEndConfirmProps): React.JSX.Element {
   const t = useTranslations('customer.recurringSchedules');
+  const commonT = useTranslations('common');
   const locale = useResolvedLocale();
   const router = useRouter();
   const { recurrenceLine, termText } = useRecurrenceText();
@@ -72,10 +73,9 @@ export function RecurringScheduleEndConfirm({
       }
       notice={t('endInfo')}
       noticeTone="info"
-      asideNote={t('endAside')}
       confirmLabel={isSubmitting ? t('endConfirming') : t('endConfirm')}
       confirmTestId="end-schedule-confirm"
-      keepLabel={t('endKeep')}
+      keepLabel={commonT('cancel')}
       isSubmitting={isSubmitting}
       onConfirm={() => void handleConfirm()}
       onKeep={() => router.push(detailHref)}

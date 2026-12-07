@@ -17,7 +17,6 @@ vi.mock('next-intl', () => ({
       irreversibleNote: 'Esta ação não pode ser desfeita.',
       bookingSectionLabel: 'Agendamento',
       windowNote: 'Cancelamento gratuito até {date} às {time}',
-      confirmNote: 'Tem certeza? O agendamento será cancelado permanentemente.',
       confirmButton: 'Confirmar cancelamento',
       confirming: 'Cancelando...',
       backButton: 'Voltar',
@@ -260,6 +259,14 @@ describe('CancelConfirmPage', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cancel-confirm-error')).not.toBeInTheDocument();
+  });
+
+  it('holds only the two buttons in the pane: no caption line', () => {
+    render(<CancelConfirmPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
+
+    expect(screen.getByTestId('action-pane-desktop').textContent).toBe(
+      'Confirmar cancelamentoVoltar',
+    );
   });
 
   it('"Voltar" calls router.back()', async () => {

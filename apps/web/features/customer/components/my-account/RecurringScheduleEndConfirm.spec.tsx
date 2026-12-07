@@ -15,7 +15,7 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) => {
     const translations: Record<string, string> = {
       endConfirm: 'Encerrar recorrência',
-      endKeep: 'Manter recorrência',
+      cancel: 'Cancelar',
     };
     return translations[key] ?? (params ? `${key}:${JSON.stringify(params)}` : key);
   },
@@ -133,18 +133,26 @@ describe('RecurringScheduleEndConfirm', () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it('"Manter recorrência" goes back to the schedule without calling the API', async () => {
+  it('"Cancelar" goes back to the schedule without calling the API', async () => {
     const user = userEvent.setup();
     render(<RecurringScheduleEndConfirm schedule={schedule} tenantSlug="lavacar" />);
 
     await user.click(
       within(screen.getByTestId('action-pane-desktop')).getByRole('button', {
-        name: 'Manter recorrência',
+        name: 'Cancelar',
       }),
     );
 
     expect(pushMock).toHaveBeenCalledWith('/lavacar/my-account/recurring-schedules/sched-1');
     expect(endMock).not.toHaveBeenCalled();
+  });
+
+  it('holds the two buttons in the pane and no caption line', () => {
+    render(<RecurringScheduleEndConfirm schedule={schedule} tenantSlug="lavacar" />);
+
+    expect(screen.getByTestId('action-pane-desktop').textContent).toBe(
+      'Encerrar recorrênciaCancelar',
+    );
   });
 
   it('points the topbar back link at the schedule', () => {

@@ -131,7 +131,7 @@ export function NewRecurringScheduleResult({
             >
               {tn('changePattern')}
             </Button>
-            <ListLinkButton href={listHref}>{tn('cancelButton')}</ListLinkButton>
+            <ListLinkButton href={listHref}>{tn('backButton')}</ListLinkButton>
           </ActionPane>
         }
       >
@@ -202,7 +202,7 @@ export function NewRecurringScheduleResult({
           >
             {retrying ? tn('submitting') : tn('retryButton')}
           </Button>
-          <ListLinkButton href={listHref}>{tn('cancelButton')}</ListLinkButton>
+          <ListLinkButton href={listHref}>{tn('backButton')}</ListLinkButton>
         </ActionPane>
       }
     >

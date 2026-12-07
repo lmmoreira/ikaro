@@ -21,6 +21,7 @@ export function AdminCancelBookingSheet({
 }: AdminCancelBookingSheetProps): React.JSX.Element | null {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
+  const commonT = useTranslations('common');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -44,7 +45,7 @@ export function AdminCancelBookingSheet({
       description={t('cancelSheetDescription')}
       onClose={onClose}
       onSubmit={handleSubmit}
-      cancelLabel={t('cancel')}
+      cancelLabel={commonT('back')}
       submitLabel={t('submitCancel')}
       submitDisabled={isSubmitting}
       error={error}

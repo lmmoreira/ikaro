@@ -101,10 +101,16 @@ describe('AvailabilityAlertCancelConfirm', () => {
     expect(screen.queryByTestId('cancel-alert-error')).not.toBeInTheDocument();
   });
 
-  it('"Manter aviso" goes back to the alert without calling the API', async () => {
+  it('holds the two buttons in the pane and no caption line', () => {
     renderConfirm();
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'cancelKeep' })[0] as HTMLElement);
+    expect(screen.getByTestId('action-pane-desktop').textContent).toBe('cancelConfirmback');
+  });
+
+  it('"Voltar" goes back to the alert without calling the API', async () => {
+    renderConfirm();
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'back' })[0] as HTMLElement);
 
     expect(pushMock).toHaveBeenCalledWith('/vitta/my-account/alerts/abc');
     expect(cancelMock).not.toHaveBeenCalled();

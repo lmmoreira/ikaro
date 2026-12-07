@@ -27,6 +27,7 @@ export function AvailabilityAlertCancelConfirm({
   tenantSlug,
 }: AvailabilityAlertCancelConfirmProps): React.JSX.Element {
   const t = useTranslations('customer.alerts');
+  const commonT = useTranslations('common');
   const router = useRouter();
   const text = useAlertText();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -83,10 +84,9 @@ export function AvailabilityAlertCancelConfirm({
       }
       notice={t('cancelInfo')}
       noticeTone="info"
-      asideNote={t('cancelAside')}
       confirmLabel={confirmLabel}
       confirmTestId="cancel-alert-confirm"
-      keepLabel={t('cancelKeep')}
+      keepLabel={commonT('back')}
       isSubmitting={isSubmitting}
       onConfirm={() => void handleConfirm()}
       onKeep={() => router.push(detailHref)}

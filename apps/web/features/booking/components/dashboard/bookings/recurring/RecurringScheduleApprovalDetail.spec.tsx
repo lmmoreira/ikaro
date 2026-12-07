@@ -300,7 +300,7 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     );
     expect(approveMutateAsync).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getAllByRole('button', { name: 'Voltar' })[0]!);
+    await user.click(within(dialog).getAllByRole('button', { name: 'Cancelar' })[0]!);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(approveMutateAsync).not.toHaveBeenCalled();
   });
