@@ -781,12 +781,18 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 **BFF endpoint spec:** none
 **New migration / i18n keys / env vars / feature flags:** keys removed or moved in `packages/i18n/locales/{pt-BR,en}/web.json` (both locales); no migration, env var or flag.
 
-**Files to create/modify:**
-- every file named in the audit rows marked `caption in pane` that Stories 2, 3 and 4 do not already clear (modify) and its spec; this includes the required `aside` of `NewRecurringScheduleLayout.tsx` and its callers `NewRecurringScheduleForStaff.tsx`, `NewRecurringScheduleResult.tsx` (four result states), `NewRecurringScheduleReview.tsx` and `NewRecurringScheduleForm.tsx`, which Stories 2, 4 and 7 open for other reasons but do not clear
-- `apps/web/features/booking/components/dashboard/bookings/detail/BookingDetailPage.tsx` and its aside card (modify: no pane, no 22rem column when there is nothing to show) and its spec
-- the files that render "Voltar à agenda" (`BookingDetailAsideCard.tsx`, `MarkCompleteSuccessView.tsx`, `RescheduleSuccessView.tsx`, `NewBookingOutcome.tsx`, `NewRecurringScheduleForStaffResult.tsx`, `RecurringApprovalActions.tsx`, `RecurringApprovalLoadError.tsx`) and their specs (modify: label "Voltar", destination unchanged)
-- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify; the `backToAgenda` keys deleted)
-- `apps/web/e2e/` specs that assert a removed caption or the label "Voltar à agenda" (modify, found by grep); one booking-detail check for the no-pane case
+**Files to create/modify (locked at discovery 2026-12-07; every path verified to exist except the one marked create; each component has its sibling `.spec.tsx`, modified in the same commit):**
+- Create: `apps/web/features/booking/model/booking-detail-pane.ts` + `booking-detail-pane.spec.ts` (the no-pane predicate; sibling `booking-decision.ts` in the same folder)
+- Booking detail: `features/booking/components/dashboard/bookings/detail/` `BookingDetailPage.tsx`, `BookingDetailAsideCard.tsx`, `BookingActionPanel.tsx`, `BookingDecisionPanel.tsx`, `BookingNoShowBanner.tsx`, `BookingDecisionBanner.tsx`, `BookingOutcomeLayout.tsx` (drop `asideBody`) and `BookingOutcomeLayout.spec.tsx`
+- Outcome and step screens (label "Voltar", captions): `mark-complete/MarkCompleteSuccessView.tsx`, `reschedule/RescheduleSuccessView.tsx`, `new-booking/NewBookingOutcome.tsx`, `new-booking/CustomerChooserStep.tsx`
+- Recurring (staff): `recurring/NewRecurringScheduleForStaff.tsx`, `NewRecurringScheduleForStaffResult.tsx`, `RecurringApprovalActions.tsx`, `RecurringApprovalLoadError.tsx`, `RecurringScheduleApprovalDetail.tsx`
+- Shared recurring layout (drop the required `aside`): `features/booking/components/recurring/NewRecurringScheduleLayout.tsx` + `NewRecurringScheduleLayout.spec.tsx`
+- Hotsite: `features/platform/components/hotsite/HotsiteEditorMainView.tsx`, `HotsitePreview.tsx`, `modules/ModuleConfigShell.tsx`; and, only if the browser check confirms it, the locked-module chrome (`LockedFeatureCard.tsx`, `VisualModuleInspector.tsx`, `hotsite-editor-views.tsx`)
+- Services and team: `features/booking/components/dashboard/services/ServiceEditPanels.tsx`, `ServiceDeactivatePage.tsx`; `features/staff/components/team/DeactivateConfirmPage.tsx`
+- Customer account (`features/customer/components/my-account/`): `RescheduleActionPane.tsx`, `CustomerReschedulePage.tsx` (owns `RescheduleMobileDetails`), `CancelAction.tsx`, `RescheduleAction.tsx`, `BookingDetailPage.tsx`, `AvailabilityAlertDetail.tsx`, `RecurringScheduleDetail.tsx`, `RecurringSchedulePendingView.tsx`, `NewRecurringScheduleForm.tsx`, `NewRecurringScheduleReview.tsx`, `NewRecurringScheduleResult.tsx`
+- Locales: `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (delete the 4 `backToAgenda` keys per locale and every caption key that loses its last user; moved sentences keep their key; no orphan-key detector exists, so grep each key before deleting)
+- E2E: `apps/web/e2e/staff-no-show.spec.ts` (lines 48, 250, 263: line 263 becomes the no-pane check), `booking-detail.spec.ts:194`, `staff-booking-lifecycle.spec.ts:70,117,193,219,237`, `scheduling-exceptions.spec.ts:353`, `staff-recurring-approval.spec.ts:56,69`, `my-account-detail-cancel.spec.ts` (grep for the removed customer captions)
+- Verify-only: `shared/components/ui/action-pane.tsx` (no caption prop), `features/billing/**` (the reference), `docs/ENGINEERING_RULES_FRONTEND.md` § What the action pane holds (already states the target)
 
 **Acceptance criteria — product:**
 - [ ] No action pane in the dashboard or the customer account shows a static caption line (a live summary of the values the action submits and a one-line reason a button is disabled stay, per Story 1 decision 3); each removed caption that carried information still appears in the page body.
@@ -798,15 +804,28 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] one spec per changed component asserting the pane holds only buttons, the result message, a live summary and a disabled-button reason (no static caption)
-  - [ ] `BookingDetailPage` spec: STAFF on NO_SHOW and STAFF with nothing left render no `<aside>` and no 22rem grid class (the negative guarantee has its own named test)
-  - [ ] one spec per renamed screen asserts "Voltar" with the same `href` as before, and no "Voltar à agenda"; the `backToAgenda` keys are gone and the locale parity and exhaustiveness specs pass
-- E2E:
-  - [ ] any existing Playwright step that reads a removed caption is updated; one check for the no-pane booking detail
+  - [ ] `booking-detail-pane.spec.ts`: a table of (action state, booking status, MANAGER/STAFF, needs decision, has feedback) to boolean; STAFF+NO_SHOW false, STAFF+open exception false, MANAGER and every status with a button true, a result-only state (feedback, no button) true
+  - [ ] `BookingDetailPage.spec.ts(x)`: STAFF on NO_SHOW and STAFF with an open exception render no `<aside>`, no 22rem grid class and no `pb-28` (negative guarantee, own test); a result-only state with feedback keeps its pane (own test)
+  - [ ] `BookingDetailAsideCard.spec.tsx`: terminal, approved, pending, MANAGER NO_SHOW panes still render their buttons; the slot-conflict pane holds only "Voltar sem aprovar" and no summary lines
+  - [ ] one spec per changed pane component asserts it holds only buttons, the result message, a live summary and a disabled-button reason: the text of every removed caption is absent (`queryByText` null) in both the desktop and the mobile bar
+  - [ ] one test per MOVE row asserts the sentence now sits in the named body component (in pt-BR): no-show correction note in `BookingNoShowBanner`; STAFF read-only line and the e-mail sentence in `BookingDecisionBanner`; chooser hint; recurring approval hint; unpublished-draft and preview lines; customer Reschedule status+e-mail assurance and the deadline, in the main column and in `RescheduleMobileDetails`; window notes, alert and recurring-detail lines; the recurring conflict note
+  - [ ] one spec per renamed screen (the 9 uses in 7 components) asserts a link named "Voltar" with the same `href` as before and no "Voltar à agenda"; the recurring approval "Voltar" is `variant="surface"` while decidable
+  - [ ] `NewRecurringScheduleLayout.spec.tsx` and `BookingOutcomeLayout.spec.tsx` updated to the APIs without `aside`/`asideBody`
+  - [ ] recurring validation refusal: the staff and customer pattern forms show the message once through the pane `feedback`, never as a caption, and a failed review's feedback is not duplicated (desktop and mobile)
+  - [ ] locale: `backToAgenda` absent in both locales; the locale parity and error exhaustiveness specs pass
+- E2E (no new test file; existing steps are updated):
+  - [ ] `staff-no-show.spec.ts`: the STAFF NO_SHOW step asserts the page has no action pane (replaces the `no-show-read-only-note` assertion); the other four specs read "Voltar"
+- Browser check (needs the stack: `pnpm infra:e2e`, then stop it): the hotsite locked-module panel; the outcome and any fix are recorded in the story
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
----
+**Resolved during story-discovery (2026-12-07):**
+- **Pattern:** plain composition, no named pattern. Force: the pane rule is already in `docs/ENGINEERING_RULES_FRONTEND.md` § What the action pane holds; the code must stop being able to break it. Precedent: Billing's `hasPaneContent`.
+- **Decisions:** 1. Caption dispositions (26 rows) → approved as listed: DELETE when the page body already says it, MOVE into the body when it carries unique information (no-show correction note → `BookingNoShowBanner`; STAFF read-only line and "O cliente é avisado por e-mail." → `BookingDecisionBanner`; chooser hint → chooser card; recurring approval hint → request summary; hotsite unpublished-draft and preview lines → page body; customer Reschedule status+e-mail assurance and deadline → main column and `RescheduleMobileDetails`; window, alert and recurring-detail lines → their cards; recurring conflict note → conflict body), CONVERT the "Corrija os campos destacados…" refusal to the pane's `feedback` (decided by: user; evidence: customer `before1`, `createdBody`, `capBody`, `failureBody` and `howBody` already say what their captions said); 2. Slot-conflict summary → removed, the pane keeps only "Voltar sem aprovar" (decided by: user); 3. No-pane design → a predicate in `features/booking/model/booking-detail-pane.ts` taking action state, booking status, role flags and has-feedback, used by the aside card and the page grid and padding (decided by: user; reviewer preferred a pane view model, user chose the predicate: reviewer disagrees, user decided); 4. Recurring approval "Voltar" is `variant="surface"` while decidable (decided by: evidence `docs/ENGINEERING_RULES_FRONTEND.md` UI-primitives table, reviewer-accepted); 5. The caption APIs go: `aside` of `NewRecurringScheduleLayout.ActionPane` and `asideBody` of `BookingOutcomeLayout` are deleted, not made optional (evidence + reviewer); 6. "Voltar à agenda" → `common.back` ("Voltar"), destination unchanged, `backToAgenda` deleted in both locales (evidence: `common.back` exists); 7. One story for dashboard and customer account (the TD's own definition); 8. Locked hotsite module panel → checked in a browser during implementation, with the stack stopped afterwards (decided by: user).
+- **Design review:** no-pane predicate → pure function, no port; likely next changes: a new booking state with no actions (1 file + spec), a new pane summary (the predicate and its spec). Hot path: n/a.
+- **Out of scope / Non-goals:** as in the Non-goals above; no new lint rule or detector; `ActionPane` gets no caption prop; sheets and dialogs untouched.
+- **Independent review:** Codex, 1 round, VERDICT CHANGES_REQUESTED (0 critical, 6 important: 5 accepted and applied (sidebarNote kept as a move, feedback in the predicate, two layout specs added, locked-panel check scheduled, customer-body equivalence verified), 1 dropped as already settled by the docs; 2 questions dropped) · design disagreement on predicate vs view model settled by the user.
+- **Not verified:** the exact mobile-bar copy of each caption (`mobileActions` per caller), the customer E2E spec contents, and whether `HotsitePreview` needs a new banner line (the canvas holds none); implementer checks these first.
 
 ### Story 7 — Unsaved-changes guard on the customer account's flows
 
