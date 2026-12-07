@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ActionPane } from './action-pane';
 
@@ -35,6 +35,21 @@ describe('ActionPane', () => {
     expect(bar).toContainElement(feedback);
     expect(feedback.parentElement?.className).toContain('overflow-y-auto');
     expect(follows(feedback, bar.querySelector('button') as HTMLElement)).toBe(true);
+  });
+
+  it('draws no empty card when there are no actions, only the message', () => {
+    render(
+      <ActionPane
+        actions={null}
+        mobileActions={<></>}
+        feedback={{ variant: 'error', title: 'Falhou', testId: 'pf' }}
+      />,
+    );
+
+    const desktop = screen.getByTestId('action-pane-desktop');
+    // Only the feedback wrapper: the card that would hold the (absent) actions is not drawn.
+    expect(desktop.children).toHaveLength(1);
+    expect(within(desktop).getByRole('alert')).toHaveTextContent('Falhou');
   });
 
   it('renders no empty feedback box when there is no message', () => {

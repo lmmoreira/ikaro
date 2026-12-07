@@ -41,9 +41,11 @@ export function ActionPane({
   return (
     <>
       <aside data-testid="action-pane-desktop" className="hidden lg:block lg:sticky lg:top-6">
-        <Card>
-          <CardContent className="space-y-4 p-4">{actions}</CardContent>
-        </Card>
+        {actions != null && (
+          <Card>
+            <CardContent className="space-y-4 p-4">{actions}</CardContent>
+          </Card>
+        )}
         {feedback && (
           <div className="mt-3">
             <PaneFeedback feedback={feedback} testId={feedbackTestId} />

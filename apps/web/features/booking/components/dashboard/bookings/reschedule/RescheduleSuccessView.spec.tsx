@@ -77,7 +77,7 @@ describe('RescheduleSuccessView', () => {
     expect(screen.getByTestId('reschedule-body-email')).toHaveTextContent('João Silva');
     const viewLinks = screen.getAllByRole('link', { name: 'Ver detalhe atualizado' });
     expect(viewLinks[0]).toHaveAttribute('href', '/dashboard/bookings/b-1');
-    const backLinks = screen.getAllByRole('link', { name: 'Voltar à agenda' });
+    const backLinks = screen.getAllByRole('link', { name: 'Voltar' });
     expect(backLinks[0]).toHaveAttribute('href', '/dashboard/schedule?weekStart=2026-06-16');
   });
 });

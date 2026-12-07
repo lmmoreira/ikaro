@@ -53,22 +53,24 @@ function makeBooking(overrides?: Partial<StaffBookingDetailResponse>): StaffBook
 }
 
 describe('BookingOutcomeLayout', () => {
-  it('renders the banner title/body and aside body', () => {
+  it('renders the banner title/body and the rail holds only its buttons', () => {
     renderWithIntl(
       <BookingOutcomeLayout
         booking={makeBooking()}
         bannerTitle="Agendamento concluído"
         bannerBody="O serviço foi finalizado."
-        asideBody="Próximos passos"
         primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
       />,
     );
 
     expect(screen.getByTestId('outcome-banner-title')).toHaveTextContent('Agendamento concluído');
     expect(screen.getByText('O serviço foi finalizado.')).toBeInTheDocument();
-    // asideBody lives inside BookingOutcomeActionRail's `children`, rendered twice (desktop aside
-    // + mobile fixed bar).
-    expect(screen.getAllByText('Próximos passos')).toHaveLength(2);
+    // The rail renders its children twice (desktop aside + mobile fixed bar): two copies of the one
+    // button, and no caption line beside it.
+    expect(screen.getAllByRole('link', { name: 'Ver agendamentos' })).toHaveLength(2);
+    const rail = screen.getAllByRole('link', { name: 'Ver agendamentos' })[0]
+      .parentElement as HTMLElement;
+    expect(rail.querySelectorAll('p')).toHaveLength(0);
   });
 
   it('renders the primary action as a link to its href', () => {
@@ -79,7 +81,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
       />,
     );
@@ -97,7 +98,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
       />,
     );
@@ -111,7 +111,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
         secondaryAction={{ label: 'Secondary', href: '/b' }}
       />,
@@ -130,7 +129,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
       >
         <div data-testid="outcome-extra">Extra content</div>
@@ -150,7 +148,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
         tone={tone}
       />,
@@ -166,7 +163,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="Agendamento concluído"
         bannerBody="O serviço foi finalizado."
-        asideBody="Próximos passos"
         primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
       />,
     );

@@ -143,10 +143,6 @@ export function ServiceEditActionPanels({
     <>
       {showPrimaryAction && (
         <>
-          {!isActive && (
-            <p className="text-sm leading-6 text-gray-600">{t('editInactiveDescription')}</p>
-          )}
-
           <ServiceEditPrimaryAction
             isActive={isActive}
             isSubmitting={isSubmitting}

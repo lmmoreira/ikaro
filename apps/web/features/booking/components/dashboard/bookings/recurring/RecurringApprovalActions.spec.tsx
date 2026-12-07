@@ -12,7 +12,6 @@ function props(overrides: Partial<Parameters<typeof RecurringApprovalActions>[0]
     canApprove: true,
     isRetry: false,
     isSubmitting: false,
-    settledNote: 'Este pedido não tem mais ações disponíveis.',
     onApprove: vi.fn(),
     onReject: vi.fn(),
     ...overrides,
@@ -30,11 +29,11 @@ describe('RecurringApprovalActions', () => {
 
     expect(actions.onApprove).toHaveBeenCalledTimes(1);
     expect(actions.onReject).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );
-    expect(screen.getByText(/Uma única decisão/)).toBeInTheDocument();
+    expect(screen.queryByText(/Uma única decisão/)).not.toBeInTheDocument();
   });
 
   it('reads "Tentar aprovar de novo" after a refused approval', () => {
@@ -60,11 +59,10 @@ describe('RecurringApprovalActions', () => {
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeDisabled();
   });
 
-  it('shows only the note and the way back once the request is settled', () => {
+  it('shows only the way back once the request is settled', () => {
     renderWithIntl(<RecurringApprovalActions {...props({ canDecide: false })} />);
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText('Este pedido não tem mais ações disponíveis.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 });

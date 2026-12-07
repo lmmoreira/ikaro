@@ -425,7 +425,7 @@ describe('BookingDetailPage', () => {
     await user.click(screen.getAllByRole('button', { name: 'Rejeitar' }).at(-1)!);
 
     expect(await screen.findByText('Agendamento rejeitado')).toBeInTheDocument();
-    expect(await desktop().findByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(await desktop().findByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 
   it('shows the information-request success state after a successful request', async () => {
@@ -449,7 +449,7 @@ describe('BookingDetailPage', () => {
 
     expect(desktop().queryByRole('button', { name: 'Marcar concluído' })).not.toBeInTheDocument();
     // The only thing left in the aside is the way back to the Agenda.
-    expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 
   it('shows the charge and loyalty discount summary when reopening a completed booking', () => {
@@ -483,7 +483,7 @@ describe('BookingDetailPage', () => {
     expect(screen.getByTestId('complete-loyalty-discount-applied')).toHaveTextContent(
       'Desconto fidelidade: -R$ 24,00',
     );
-    expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 
   it('falls back to the quoted total when a completed booking has no discount', () => {
@@ -543,7 +543,7 @@ describe('BookingDetailPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar agendamento' }));
 
     expect(await screen.findByText('Agendamento cancelado')).toBeInTheDocument();
-    expect(await desktop().findByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(await desktop().findByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 
   describe('no-show (UC-074)', () => {
@@ -607,7 +607,7 @@ describe('BookingDetailPage', () => {
         body: { reason: 'Cliente não atendeu o telefone.' },
       });
       expect(await screen.findByTestId('booking-no-show-marked')).toBeInTheDocument();
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
       expect(
         await screen.findByText(/Motivo: Cliente não atendeu o telefone\./),
       ).toBeInTheDocument();
@@ -699,9 +699,15 @@ describe('BookingDetailPage', () => {
       renderAt(AFTER_END, noShow(), 'STAFF');
 
       expect(screen.getByText('Histórico de status')).toBeInTheDocument();
-      expect(
-        desktop().queryByRole('button', { name: 'Corrigir para concluído' }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByTestId('booking-no-show-staff-hint')).toHaveTextContent(
+        'Somente um gerente pode corrigir este registro.',
+      );
+      // No button and no result to show: no pane, no 22rem column, no room reserved for a mobile bar.
+      expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('action-pane-mobile')).not.toBeInTheDocument();
+      expect(document.querySelector('aside')).toBeNull();
+      expect(document.querySelector('[class*="22rem"]')).toBeNull();
+      expect(document.querySelector('[class*="pb-28"]')).toBeNull();
     });
 
     it('does not show a history card for a booking that never was a no-show', () => {
@@ -821,6 +827,6 @@ describe('BookingDetailPage — needs a decision (M23-S46)', () => {
     await user.click(screen.getByRole('button', { name: 'resolve-and-refresh' }));
 
     expect(screen.queryByTestId('booking-decision-panel')).not.toBeInTheDocument();
-    expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 });

@@ -71,7 +71,7 @@ export function NewRecurringScheduleReview({
 
   function renderPane(): React.JSX.Element {
     return (
-      <ActionPane aside={tn('reviewAside')}>
+      <ActionPane>
         <Button
           type="button"
           data-testid="new-schedule-confirm"

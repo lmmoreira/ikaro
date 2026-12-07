@@ -44,9 +44,7 @@ test.describe('staff no-show (UC-074)', () => {
     await expect(history).toContainText('Aprovado → Não compareceu');
     await expect(history).toContainText('Equipe');
     await expect(history).toContainText('Motivo: Cliente não atendeu o telefone.');
-    await expect(
-      page.locator('main aside').getByRole('link', { name: 'Voltar à agenda' }),
-    ).toBeVisible();
+    await expect(page.locator('main aside').getByRole('link', { name: 'Voltar' })).toBeVisible();
     await expect(page.getByRole('button', { name: CORRECT_ACTION })).toHaveCount(0);
 
     await test.step('a network failure shows the retry banner, changes nothing, and retrying succeeds', async () => {
@@ -260,7 +258,10 @@ test.describe('staff no-show (UC-074)', () => {
 
       await expect(page.getByTestId('booking-no-show-title')).toBeVisible();
       await expect(page.getByTestId('booking-status-history')).toContainText('Gerente');
-      await expect(page.getByTestId('no-show-read-only-note')).toBeVisible();
+      // The pane has nothing for STAFF to press, so the page draws none; the banner says why.
+      await expect(page.getByTestId('booking-no-show-staff-hint')).toBeVisible();
+      await expect(page.getByTestId('action-pane-desktop')).toHaveCount(0);
+      await expect(page.getByTestId('action-pane-mobile')).toHaveCount(0);
       await expect(page.getByRole('button', { name: CORRECT_ACTION })).toHaveCount(0);
       await expect(page.getByRole('button', { name: MARK_ACTION })).toHaveCount(0);
     });

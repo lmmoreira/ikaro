@@ -21,6 +21,7 @@ import {
 } from '@/features/booking/model/booking-no-show';
 import { useTenant } from '@/providers/tenant-provider';
 import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { hasBookingDetailPane } from '@/features/booking/model/booking-detail-pane';
 import { BookingStatusHistory } from './BookingStatusHistory';
 import {
   bookingNeedsDecision,
@@ -101,6 +102,15 @@ export function BookingDetailPage({
   });
   useBookingDetailTopbarSync(booking.status, returnTo, useDashboardTopbarStatus());
   const backHref = returnTo ?? '/dashboard/bookings';
+  // A state with no button and no result draws no pane, so the page drops the 22rem column and the
+  // room kept for the mobile bar (the same decision the aside card makes, from one predicate).
+  const hasPane = hasBookingDetailPane({
+    actionState,
+    booking,
+    canDecide: role === 'MANAGER',
+    canCorrectNoShow: role === 'MANAGER',
+    hasFeedback: paneFeedback !== null,
+  });
 
   const serviceIds = useMemo(() => booking.lines.map((line) => line.serviceId), [booking.lines]);
   const approvedRangeLabel = useMemo(
@@ -140,7 +150,10 @@ export function BookingDetailPage({
   });
 
   return (
-    <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0" data-testid="booking-detail-page">
+    <div
+      className={cn('space-y-4 lg:space-y-6', hasPane && 'pb-28 lg:pb-0')}
+      data-testid="booking-detail-page"
+    >
       {showHeaderStatusBadge && (
         <div className="flex justify-end">
           <Badge
@@ -154,7 +167,7 @@ export function BookingDetailPage({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className={cn('grid gap-6', hasPane && 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
         <div className="space-y-4">
           <BookingDetailMainBanner
             actionState={actionState}
@@ -163,6 +176,7 @@ export function BookingDetailPage({
             noShowEndLabel={noShowEndLabel}
             correctionPoints={correctionPoints}
             onRefresh={noShowOutcome.onRefresh}
+            canCorrectNoShow={role === 'MANAGER'}
           />
 
           <BookingDecisionBanner

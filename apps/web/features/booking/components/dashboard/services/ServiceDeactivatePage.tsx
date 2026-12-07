@@ -123,15 +123,12 @@ export function ServiceDeactivatePage({ service }: ServiceDeactivatePageProps): 
 
         <ActionPane
           actions={
-            <>
-              <p className="text-sm leading-6 text-gray-600">{t('deactivateIntro')}</p>
-              <ServiceDeactivateActions
-                serviceId={service.serviceId}
-                isSubmitting={isSubmitting}
-                className="space-y-4"
-                submitTestId="service-deactivate-confirm-desktop"
-              />
-            </>
+            <ServiceDeactivateActions
+              serviceId={service.serviceId}
+              isSubmitting={isSubmitting}
+              className="space-y-4"
+              submitTestId="service-deactivate-confirm-desktop"
+            />
           }
           mobileActions={
             <ServiceDeactivateActions

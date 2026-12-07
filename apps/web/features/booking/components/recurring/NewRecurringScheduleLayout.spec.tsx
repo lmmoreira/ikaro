@@ -20,7 +20,7 @@ describe('NewRecurringScheduleLayout', () => {
     expect(within(desktop).getByRole('button', { name: 'Go' })).toBeInTheDocument();
   });
 
-  it('reserves room below the content for the tallest mobile bar (aside plus two stacked links)', () => {
+  it('reserves room below the content for the tallest mobile bar (two stacked buttons and a result above them)', () => {
     render(
       <NewRecurringScheduleLayout testId="screen" pane={<button type="button">Go</button>}>
         <p>content</p>
@@ -30,18 +30,19 @@ describe('NewRecurringScheduleLayout', () => {
     expect(screen.getByTestId('screen')).toHaveClass('pb-56', 'lg:pb-0');
   });
 
-  it('puts the aside text above the pane buttons', () => {
-    render(
-      <ActionPane aside="Nothing is reserved yet.">
+  it('holds only its buttons: no caption line above them', () => {
+    const { container } = render(
+      <ActionPane>
         <button type="button">Go</button>
       </ActionPane>,
     );
-    expect(screen.getByText('Nothing is reserved yet.')).toBeInTheDocument();
+    expect(container.querySelectorAll('p')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Go' })).toBeInTheDocument();
   });
 
   it('stacks the pane buttons at full width instead of leaving them side by side', () => {
     render(
-      <ActionPane aside="Note">
+      <ActionPane>
         <button type="button">Create</button>
         <button type="button">Cancelar</button>
       </ActionPane>,

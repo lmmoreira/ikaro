@@ -23,7 +23,7 @@ import { appendReturnTo } from '../../booking-navigation';
 import type { BookingWindowFacts } from '../../hooks/useDescribeBookingWindow';
 import { canRescheduleBooking } from '../../booking-sections';
 import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
-import { RescheduleActionPane, RescheduleMobileDetails } from './RescheduleActionPane';
+import { RescheduleActionPane, RescheduleDetails } from './RescheduleActionPane';
 import { RescheduleBookingFacts } from './RescheduleBookingFacts';
 import { RescheduleKeptPicks } from './RescheduleKeptPicks';
 import { ReschedulePicker } from './ReschedulePicker';
@@ -207,13 +207,12 @@ export function CustomerReschedulePage({
             onSelectSlot={setSelectedSlot}
           />
 
-          <RescheduleMobileDetails from={current} to={target} eligibleUntil={eligibleUntil} />
+          <RescheduleDetails from={current} to={target} eligibleUntil={eligibleUntil} />
         </div>
 
         <RescheduleActionPane
           from={current}
           to={target}
-          eligibleUntil={eligibleUntil}
           isSubmitting={isSubmitting}
           backHref={bookingHref}
           onConfirm={() => void handleConfirm()}

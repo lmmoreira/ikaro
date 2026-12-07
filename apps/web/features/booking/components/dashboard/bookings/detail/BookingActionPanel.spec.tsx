@@ -146,7 +146,6 @@ describe('BookingActionPanel', () => {
         <BookingActionPanel
           bookingStatus={BOOKING_STATUS.NO_SHOW}
           isSubmitting={false}
-          canCorrect
           onOpenCorrect={onOpenCorrect}
         />,
       );
@@ -154,23 +153,19 @@ describe('BookingActionPanel', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Corrigir para concluído' }));
 
       expect(onOpenCorrect).toHaveBeenCalledOnce();
-      expect(screen.queryByTestId('no-show-read-only-note')).not.toBeInTheDocument();
     });
 
-    it('hides the correction from staff and says only a manager can correct', () => {
+    it('holds only the correction button: no caption restating it', () => {
       renderWithIntl(
         <BookingActionPanel
           bookingStatus={BOOKING_STATUS.NO_SHOW}
           isSubmitting={false}
-          canCorrect={false}
           onOpenCorrect={vi.fn()}
         />,
       );
 
-      expect(screen.queryByRole('button')).not.toBeInTheDocument();
-      expect(screen.getByTestId('no-show-read-only-note')).toHaveTextContent(
-        'Nenhuma ação disponível. Somente um gerente pode corrigir este registro.',
-      );
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+      expect(screen.queryByText(/Somente gerentes podem corrigir/)).not.toBeInTheDocument();
     });
   });
   describe('compact copy (the fixed mobile bar, TD57-S12)', () => {
@@ -194,21 +189,6 @@ describe('BookingActionPanel', () => {
         'no-show-hint-mobile',
       );
       expect(screen.queryByTestId('no-show-hint')).not.toBeInTheDocument();
-    });
-
-    it('suffixes the read-only note of a NO_SHOW booking for staff', () => {
-      renderWithIntl(
-        <BookingActionPanel
-          bookingStatus={BOOKING_STATUS.NO_SHOW}
-          isSubmitting={false}
-          compact
-          canCorrect={false}
-          onOpenCorrect={vi.fn()}
-        />,
-      );
-
-      expect(screen.getByTestId('no-show-read-only-note-mobile')).toBeInTheDocument();
-      expect(screen.queryByTestId('no-show-read-only-note')).not.toBeInTheDocument();
     });
   });
 });

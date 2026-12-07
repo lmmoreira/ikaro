@@ -199,7 +199,6 @@ export function RecurringScheduleApprovalDetail({
               canApprove={canRetryApproval(shownOutcome) && !holdExpired}
               isRetry={isApprovalRetry(shownOutcome)}
               isSubmitting={isSubmitting}
-              settledNote={isPending || settled ? t('noMoreActions') : t('readOnlyNote')}
               onApprove={() => setSheet('approve')}
               onReject={() => setSheet('reject')}
             />

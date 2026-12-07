@@ -32,7 +32,8 @@ export interface BookingDetailActions {
   readonly closedNote: ClosedNoteKey | undefined;
   /** Every non-terminal state gets the two-column layout with the shared action pane. */
   readonly hasSidebarAction: boolean;
-  readonly hasMobileNotes: boolean;
+  /** The cancel and reschedule deadlines, shown in the page body (the pane holds no note). */
+  readonly hasWindowNotes: boolean;
 }
 
 // What the customer's booking detail offers for a booking in `status`: a pure decision, so the
@@ -64,6 +65,6 @@ export function resolveBookingDetailActions({
     showInfoFields: showInfoForm && booking.infoRequestMessage !== null,
     closedNote,
     hasSidebarAction: showCancel || showReschedule || closedNote !== undefined,
-    hasMobileNotes: showRescheduleAction || hasCancelWindowNote,
+    hasWindowNotes: showRescheduleAction || hasCancelWindowNote,
   };
 }

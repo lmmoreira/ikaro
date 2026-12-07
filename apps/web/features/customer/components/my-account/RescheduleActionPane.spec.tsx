@@ -20,7 +20,6 @@ function renderPane(overrides: Partial<React.ComponentProps<typeof RescheduleAct
     <RescheduleActionPane
       from={FROM}
       to={TO}
-      eligibleUntil={new Date('2030-06-18T13:00:00.000Z')}
       isSubmitting={false}
       backHref="/lavacar-bh/my-account/bookings/b1"
       onConfirm={onConfirm}
@@ -62,14 +61,14 @@ describe('RescheduleActionPane', () => {
     expect(desktop().getByRole('button', { name: 'Reagendando...' })).toBeDisabled();
   });
 
-  it('links back to the booking and shows the reschedule deadline', () => {
+  it('links back to the booking; the deadline is page content, not pane content', () => {
     renderPane();
 
     expect(desktop().getByRole('link', { name: 'Voltar ao agendamento' })).toHaveAttribute(
       'href',
       '/lavacar-bh/my-account/bookings/b1',
     );
-    expect(desktop().getByText(/Você pode reagendar até/)).toBeInTheDocument();
+    expect(desktop().queryByText(/Você pode reagendar até/)).not.toBeInTheDocument();
   });
 
   it('shows a failure as an alert under the buttons, in the pane and in the mobile bar', () => {

@@ -24,8 +24,7 @@ type ApprovedActionPanelProps = {
 
 type NoShowActionPanelProps = {
   readonly bookingStatus: typeof BOOKING_STATUS.NO_SHOW;
-  // Only a manager can correct a no-show; for staff the button is hidden, not disabled.
-  readonly canCorrect: boolean;
+  // Only a manager reaches this panel: for STAFF the page draws no pane (`hasBookingDetailPane`).
   readonly onOpenCorrect: () => void;
 };
 
@@ -188,7 +187,6 @@ function TriageActions({
 }
 
 function NoShowActions({
-  canCorrect,
   compact,
   isSubmitting,
   onOpenCorrect,
@@ -201,21 +199,9 @@ function NoShowActions({
   return (
     <div className="space-y-3">
       {!compact && <PaneHeading />}
-      {canCorrect ? (
-        <>
-          <Button type="button" className="w-full" onClick={onOpenCorrect} disabled={isSubmitting}>
-            {t('correctNoShowAction')}
-          </Button>
-          <p className="text-xs leading-5 text-gray-500">{t('correctNoShowNote')}</p>
-        </>
-      ) : (
-        <p
-          data-testid={compact ? 'no-show-read-only-note-mobile' : 'no-show-read-only-note'}
-          className="text-sm text-gray-600"
-        >
-          {t('noShowReadOnlyNote')}
-        </p>
-      )}
+      <Button type="button" className="w-full" onClick={onOpenCorrect} disabled={isSubmitting}>
+        {t('correctNoShowAction')}
+      </Button>
     </div>
   );
 }

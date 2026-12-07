@@ -53,7 +53,7 @@ test.describe('staff agenda: recurring-schedule requests (M23-S13, UC-071)', () 
       // The decision is settled: only the way back is left.
       await expect(page.getByRole('button', { name: 'Aprovar recorrência' })).toHaveCount(0);
 
-      await page.getByRole('link', { name: 'Voltar à agenda' }).click();
+      await page.locator('main').getByRole('link', { name: 'Voltar', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${AGENDA_URL}$`));
       await expect(recurringCard(page, id)).toHaveCount(0);
 
@@ -66,7 +66,9 @@ test.describe('staff agenda: recurring-schedule requests (M23-S13, UC-071)', () 
         await expect(page.getByTestId('recurring-status-badge')).toContainText('Ativa');
         await expect(page.getByTestId('recurring-hold-banner')).toHaveCount(0);
         await expect(page.getByRole('button', { name: /Aprovar|Recusar/ })).toHaveCount(0);
-        await expect(page.getByTestId('recurring-settled-note')).toBeVisible();
+        await expect(
+          page.locator('main').getByRole('link', { name: 'Voltar', exact: true }),
+        ).toBeVisible();
       });
     } finally {
       await endApprovedSchedule(request, id).catch(() => undefined);

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { screen } from '@testing-library/react';
+import { renderWithIntl } from '@/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { HotsiteAdminContentResponse } from '@ikaro/types';
 import {
@@ -8,8 +10,10 @@ import {
   hasInvalidLeadFormQuestion,
   mergeLocalDataIntoLayout,
   executeUnpublish,
+  ModuleConfigView,
   stripLeadFormConfig,
 } from './hotsite-editor-views';
+import { LockedModulePanelsProvider } from './locked-module-panels-context';
 
 function makeDraft(leadFormData: Record<string, unknown>): HotsiteAdminContentResponse {
   return {
@@ -200,5 +204,28 @@ describe('executeUnpublish', () => {
     );
     expect(scrollTo).not.toHaveBeenCalled();
     scrollTo.mockRestore();
+  });
+});
+
+describe('ModuleConfigView for a module the plan does not hold', () => {
+  it('shows the locked card alone: no Apply, Preview or Cancel pane beside it', () => {
+    renderWithIntl(
+      <LockedModulePanelsProvider value={{ LEAD_FORM: <p data-testid="locked-card">locked</p> }}>
+        <ModuleConfigView
+          type="LEAD_FORM"
+          layout={makeDraft({}).layout}
+          localData={{}}
+          onBack={vi.fn()}
+          onApply={vi.fn()}
+          onPreview={vi.fn()}
+          onChange={vi.fn()}
+        />
+      </LockedModulePanelsProvider>,
+    );
+
+    expect(screen.getByTestId('locked-card')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('module-config-apply-desktop')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('module-config-draft-note')).not.toBeInTheDocument();
   });
 });

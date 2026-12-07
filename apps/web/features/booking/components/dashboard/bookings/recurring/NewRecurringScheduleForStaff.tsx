@@ -17,7 +17,6 @@ import {
   earliestStartDate,
   refusalForFirstOccurrence,
   validateDraft,
-  type PatternRefusal,
   type RecurringScheduleDraft,
 } from '@/features/booking/model/recurring-schedule-form';
 import type { NoRecurrenceServicesReason } from '@/features/booking/model/recurring-service-eligibility';
@@ -81,8 +80,6 @@ export function NewRecurringScheduleForStaff({
     endsOn: '',
   }));
   const [draft, setDraft] = useState<RecurringScheduleDraft>(initialDraft);
-  const [showIssues, setShowIssues] = useState(false);
-  const [refusal, setRefusal] = useState<PatternRefusal | null>(null);
   const [outcome, setOutcome] = useState<Exclude<
     StaffCreateOutcome,
     { kind: 'PATTERN_REFUSED' }
@@ -96,7 +93,6 @@ export function NewRecurringScheduleForStaff({
   const handleChange = useCallback(
     (patch: Partial<RecurringScheduleDraft>) => {
       setDraft((current) => ({ ...current, ...patch }));
-      setRefusal(null);
       clearFeedback();
     },
     [clearFeedback],
@@ -147,36 +143,28 @@ export function NewRecurringScheduleForStaff({
   async function handleCreate(): Promise<void> {
     if (service === null) return;
     if (issues.length > 0) {
-      setShowIssues(true);
       present(issues, null);
       return;
     }
     const firstOccurrenceIssue = checkStaffFirstOccurrence(draft, new Date(), timezone);
     if (firstOccurrenceIssue !== null) {
       const firstOccurrenceRefusal = refusalForFirstOccurrence(firstOccurrenceIssue);
-      setRefusal(firstOccurrenceRefusal);
       present(issues, firstOccurrenceRefusal);
       return;
     }
-    setRefusal(null);
     clearFeedback();
     const result = await create.mutateAsync(
       buildStaffCreateRequest(draft, service, customer.customerId),
     );
     if (result.kind === 'PATTERN_REFUSED') {
-      setRefusal(result.refusal);
-      setShowIssues(true);
       present(issues, result.refusal);
       return;
     }
     setOutcome(result);
   }
 
-  const aside =
-    (showIssues && issues.length > 0) || refusal !== null ? t('asideValidation') : t('asideDraft');
-
   const pane = (
-    <ActionPane aside={aside}>
+    <ActionPane>
       <Button
         type="button"
         data-testid="new-schedule-create"

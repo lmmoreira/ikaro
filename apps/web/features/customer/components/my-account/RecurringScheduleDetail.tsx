@@ -151,28 +151,7 @@ function ScheduleDetailBody({
   );
   const paneActions = (
     <>
-      {terminal ? (
-        <p className="text-sm leading-relaxed text-gray-500">
-          {schedule.status === 'ENDED' ? (
-            <>
-              {t('endedAside')}
-              <br />
-              <strong className="text-gray-900">{formatDateKey(schedule.endsOn)}</strong>
-            </>
-          ) : (
-            t('cancelledAside')
-          )}
-        </p>
-      ) : (
-        <>
-          <p className="text-sm leading-relaxed text-gray-500">
-            {t('activeUntil')}
-            <br />
-            <strong className="text-gray-900">{formatDateKey(schedule.endsOn)}</strong>
-          </p>
-          {endLink}
-        </>
-      )}
+      {terminal ? null : endLink}
       {renewLink}
       {backLink}
     </>

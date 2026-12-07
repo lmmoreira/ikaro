@@ -40,6 +40,7 @@ export function MarkCompleteSuccessView({
   onRetryRefresh,
 }: MarkCompleteSuccessViewProps): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
+  const commonT = useTranslations('common');
   const { formatDateLong, formatTime } = useFormatting();
 
   const scheduledAt = new Date(booking.scheduledAt);
@@ -67,8 +68,7 @@ export function MarkCompleteSuccessView({
           pointsEarned={booking.customerId === null ? null : totalEarnedPoints}
         />
       }
-      asideBody={t('completedAsideBody')}
-      primaryAction={{ label: t('backToAgenda'), href: backHref }}
+      primaryAction={{ label: commonT('back'), href: backHref }}
     >
       {refreshFailed && (
         <FeedbackMessage

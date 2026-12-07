@@ -18,6 +18,7 @@ export function RecurringApprovalLoadError({
   onRetry,
 }: RecurringApprovalLoadErrorProps): React.JSX.Element {
   const t = useTranslations('dashboard.recurringApproval');
+  const commonT = useTranslations('common');
   const notFound = error instanceof ApiError && error.status === 404;
 
   return (
@@ -29,7 +30,7 @@ export function RecurringApprovalLoadError({
       />
       <div className="flex gap-2">
         <Button asChild variant="ghost">
-          <Link href="/dashboard/bookings">{t('backToAgenda')}</Link>
+          <Link href="/dashboard/bookings">{commonT('back')}</Link>
         </Button>
       </div>
     </div>

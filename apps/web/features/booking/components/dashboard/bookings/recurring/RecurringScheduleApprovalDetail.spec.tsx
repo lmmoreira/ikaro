@@ -142,7 +142,7 @@ describe('RecurringScheduleApprovalDetail — loading and failure', () => {
 
     expect(screen.getByText('Este pedido não foi encontrado.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );
@@ -319,7 +319,7 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     expect(screen.queryByTestId('recurring-hold-banner')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Aprovar recorrência' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 
   it('reports fewer reservations than asked from the response count (#aprovada-parcial)', async () => {
@@ -386,7 +386,7 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
 
     expect(await screen.findByTestId('recurring-outcome-not-pending')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Aprovar|Recusar/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
     expect(refreshAfterDecision).toHaveBeenCalledTimes(1);
   });
 
@@ -542,9 +542,7 @@ describe('RecurringScheduleApprovalDetail — a request that is not pending (rea
     expect(screen.queryByTestId('recurring-hold-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('recurring-what-happens')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Aprovar|Recusar/ })).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Este pedido já foi decidido e não tem ações disponíveis.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(screen.queryByText(/já foi decidido e não tem ações/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 });

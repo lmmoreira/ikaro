@@ -164,7 +164,7 @@ describe('MarkCompleteBookingPage', () => {
     expect(await screen.findByText('Serviço concluído')).toBeInTheDocument();
     expect(
       screen
-        .getAllByRole('link', { name: 'Voltar à agenda' })
+        .getAllByRole('link', { name: 'Voltar' })
         .every((link) => link.getAttribute('href') === '/dashboard/bookings'),
     ).toBe(true);
     expect(await screen.findByRole('img', { name: 'Foto antes do serviço 1' })).toHaveAttribute(
@@ -435,7 +435,7 @@ describe('MarkCompleteBookingPage unsaved-changes guard', () => {
     expect(unload.defaultPrevented).toBe(false);
     expect(
       screen
-        .getAllByRole('link', { name: 'Voltar à agenda' })
+        .getAllByRole('link', { name: 'Voltar' })
         .every((link) => link.getAttribute('href') === '/dashboard/bookings'),
     ).toBe(true);
   });

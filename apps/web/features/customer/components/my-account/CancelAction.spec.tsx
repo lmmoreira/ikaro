@@ -47,14 +47,30 @@ describe('CancelAction', () => {
         bookingId="b1"
         status="APPROVED"
         cancellableUntil="2026-06-18T10:00:00.000Z"
+        part="button"
       />,
     );
 
-    expect(screen.getByText('Cancelamento gratuito até 18 de junho às 10:00')).toBeInTheDocument();
+    expect(screen.queryByText(/Cancelamento gratuito/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cancelar agendamento' })).toHaveAttribute(
       'href',
       '/lavacar-bh/my-account/bookings/b1/cancel',
     );
+  });
+
+  it('APPROVED, part="note": only the window note, no button', () => {
+    render(
+      <CancelAction
+        tenantSlug="lavacar-bh"
+        bookingId="b1"
+        status="APPROVED"
+        cancellableUntil="2026-06-18T10:00:00.000Z"
+        part="note"
+      />,
+    );
+
+    expect(screen.getByText('Cancelamento gratuito até 18 de junho às 10:00')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('PENDING: shows "Cancelar solicitação" with no window note', () => {
@@ -64,6 +80,7 @@ describe('CancelAction', () => {
         bookingId="b1"
         status="PENDING"
         cancellableUntil={null}
+        part="button"
       />,
     );
 
@@ -78,6 +95,7 @@ describe('CancelAction', () => {
         bookingId="b1"
         status="INFO_REQUESTED"
         cancellableUntil={null}
+        part="button"
       />,
     );
 

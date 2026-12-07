@@ -11,11 +11,7 @@ import {
 import { useResourcePicks } from '@/features/booking/components/recurring/NewRecurringScheduleResources';
 import { RecurringScheduleFields } from '@/features/booking/components/recurring/RecurringScheduleFields';
 import type { RecurringFormFeedback } from '@/features/booking/components/recurring/use-recurring-form-feedback';
-import type {
-  DraftIssue,
-  PatternRefusal,
-  RecurringScheduleDraft,
-} from '@/features/booking/model/recurring-schedule-form';
+import type { RecurringScheduleDraft } from '@/features/booking/model/recurring-schedule-form';
 import type { NoRecurrenceServicesReason } from '@/features/booking/model/recurring-service-eligibility';
 import { recurringScheduleListPath } from '../../recurring-schedule-model';
 import { NewRecurringScheduleNoServices } from './NewRecurringScheduleNoServices';
@@ -27,11 +23,6 @@ interface NewRecurringScheduleFormProps {
   readonly tenantSlug: string;
   readonly draft: RecurringScheduleDraft;
   readonly onChange: (patch: Partial<RecurringScheduleDraft>) => void;
-  /** What is wrong with the draft; shown only once the customer has tried to continue. */
-  readonly issues: readonly DraftIssue[];
-  readonly showIssues: boolean;
-  /** The backend (or the first-occurrence check) refused the pattern. */
-  readonly refusal: PatternRefusal | null;
   /** The page's `useRecurringFormFeedback`: field messages, focus and the pane message. */
   readonly form: RecurringFormFeedback;
   readonly onReview: () => void;
@@ -51,9 +42,6 @@ export function NewRecurringScheduleForm({
   tenantSlug,
   draft,
   onChange,
-  issues,
-  showIssues,
-  refusal,
   form,
   onReview,
   header,
@@ -65,14 +53,9 @@ export function NewRecurringScheduleForm({
   const service = services.find((candidate) => candidate.id === draft.serviceId) ?? null;
   const picks = useResourcePicks({ service, tenantSlug, draft, onChange });
 
-  const aside =
-    (showIssues && issues.length > 0) || refusal !== null
-      ? tn('validationAside')
-      : tn('draftAside');
-
   function renderPane(): React.JSX.Element {
     return (
-      <ActionPane aside={aside}>
+      <ActionPane>
         <Button
           type="button"
           data-testid="new-schedule-review"

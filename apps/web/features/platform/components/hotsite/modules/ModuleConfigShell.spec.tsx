@@ -7,7 +7,6 @@ import { ModuleConfigShell } from './ModuleConfigShell';
 
 function renderShell(overrides: Partial<Parameters<typeof ModuleConfigShell>[0]> = {}) {
   const props = {
-    moduleLabel: 'Hero',
     onBack: vi.fn(),
     onApply: vi.fn(),
     onPreview: vi.fn(),
@@ -22,10 +21,12 @@ function renderShell(overrides: Partial<Parameters<typeof ModuleConfigShell>[0]>
 }
 
 describe('ModuleConfigShell', () => {
-  it('renders the module label in the aside and children in the content area', () => {
+  it('renders the draft note in the content card, none in the pane, and the children', () => {
     renderShell();
 
-    expect(screen.getByText('Hero', { selector: 'strong' })).toBeInTheDocument();
+    const note = screen.getByTestId('module-config-draft-note');
+    expect(note).toBeInTheDocument();
+    expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
     expect(screen.getByTestId('field')).toBeInTheDocument();
   });
 

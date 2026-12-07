@@ -107,7 +107,7 @@ describe('BookingDetailAsideCard', () => {
         <BookingDetailAsideCard {...baseProps({ booking: makeBooking({ status }) })} />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toHaveAttribute(
         'href',
         '/dashboard/bookings',
       );
@@ -118,7 +118,7 @@ describe('BookingDetailAsideCard', () => {
   it('renders the back-to-agenda card when actionState is approved', () => {
     renderWithIntl(<BookingDetailAsideCard {...baseProps({ actionState: 'approved' })} />);
 
-    expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+    expect(desktop().getByRole('link', { name: 'Voltar' })).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );
@@ -219,11 +219,12 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().queryByRole('button')).not.toBeInTheDocument();
-      expect(screen.getByTestId('no-show-read-only-note')).toBeInTheDocument();
+      // Nothing to press and no result to show: the card draws no pane at all.
+      expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('action-pane-mobile')).not.toBeInTheDocument();
     });
 
-    it('right after marking, shows back-to-agenda with the manager-correction note, not the correction', () => {
+    it('right after marking, shows only the way back, not the correction', () => {
       renderWithIntl(
         <BookingDetailAsideCard
           {...baseProps({
@@ -234,10 +235,11 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+      // The manager-correction line is page content now (the no-show banner), not pane content.
       expect(
-        desktop().getByText('Se foi um engano, um gerente pode corrigir o registro.'),
-      ).toBeInTheDocument();
+        desktop().queryByText('Se foi um engano, um gerente pode corrigir o registro.'),
+      ).not.toBeInTheDocument();
       expect(
         desktop().queryByRole('button', { name: 'Corrigir para concluído' }),
       ).not.toBeInTheDocument();
@@ -253,7 +255,7 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
     });
 
     it.each(['no-show-not-ended', 'no-show-error', 'no-show-terminal'] as const)(
@@ -336,7 +338,7 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
       expect(screen.queryByTestId('booking-decision-panel')).not.toBeInTheDocument();
     });
 
@@ -351,7 +353,7 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
       expect(screen.queryByTestId('booking-decision-panel')).not.toBeInTheDocument();
     });
 

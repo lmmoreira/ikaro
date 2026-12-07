@@ -91,6 +91,9 @@ export function CustomerChooserStep({
         <div>
           <h2 className="text-xl font-bold text-gray-900">{t('heading')}</h2>
           <p className="mt-1 text-sm text-gray-600">{t('description')}</p>
+          <p className="mt-1 text-sm text-gray-600" data-testid="chooser-footer-hint">
+            {t('footerHint')}
+          </p>
         </div>
 
         <Tabs
@@ -129,7 +132,6 @@ export function CustomerChooserStep({
       <BookingOutcomeActionRail>
         <Card>
           <CardContent className="space-y-3 p-4">
-            <p className="text-sm text-gray-600">{t('footerHint')}</p>
             <Button
               type="button"
               className="w-full"

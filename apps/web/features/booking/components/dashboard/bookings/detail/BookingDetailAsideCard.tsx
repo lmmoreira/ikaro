@@ -6,7 +6,6 @@ import { BOOKING_STATUS, type StaffBookingDetailResponse } from '@ikaro/types';
 import { ActionPane } from '@/shared/components/ui/action-pane';
 import { Button } from '@/shared/components/ui/button';
 import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
-import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { bookingNeedsDecision } from '@/features/booking/model/booking-decision';
 import { BookingActionPanel } from './BookingActionPanel';
 import { BookingDecisionPanel } from './BookingDecisionPanel';
@@ -17,23 +16,21 @@ function PaneHeading({ children }: { readonly children: React.ReactNode }): Reac
 }
 
 function BackToAgendaButton({ backHref }: { readonly backHref: string }): React.JSX.Element {
-  const t = useTranslations('dashboard.bookingDetail');
+  const commonT = useTranslations('common');
 
   return (
     <Button asChild className="w-full">
-      <Link href={backHref}>{t('backToAgenda')}</Link>
+      <Link href={backHref}>{commonT('back')}</Link>
     </Button>
   );
 }
 
-// A terminal state has no actions of its own: the way back to the Agenda, with an optional note.
+// A terminal state has no actions of its own: the way back to the Agenda.
 function BackToAgendaPane({
   backHref,
-  note,
   feedback,
 }: {
   readonly backHref: string;
-  readonly note?: string;
   readonly feedback: FeedbackModel | null;
 }): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
@@ -44,13 +41,17 @@ function BackToAgendaPane({
       actions={
         <div className="space-y-3">
           <PaneHeading>{t('actionsSection')}</PaneHeading>
-          {note && <p className="text-xs leading-5 text-gray-500">{note}</p>}
           <BackToAgendaButton backHref={backHref} />
         </div>
       }
       mobileActions={<BackToAgendaButton backHref={backHref} />}
     />
   );
+}
+
+// A pane that holds only the result of an action that just ran, for a role with no button.
+function FeedbackOnlyPane({ feedback }: { readonly feedback: FeedbackModel }): React.JSX.Element {
+  return <ActionPane feedback={feedback} actions={null} mobileActions={<></>} />;
 }
 
 interface BookingDetailAsideCardProps {
@@ -100,7 +101,6 @@ export function BookingDetailAsideCard({
   onOpenRequestInfo,
 }: BookingDetailAsideCardProps): React.JSX.Element | null {
   const t = useTranslations('dashboard.bookingDetail');
-  const { formatTime } = useFormatting();
   const isSubmitting = actionState === 'submitting';
 
   if (actionState === 'approved' || actionState === 'rejected' || actionState === 'corrected') {
@@ -108,9 +108,7 @@ export function BookingDetailAsideCard({
   }
 
   if (actionState === 'no-show') {
-    return (
-      <BackToAgendaPane backHref={backHref} note={t('noShowMarkedAsideNote')} feedback={feedback} />
-    );
+    return <BackToAgendaPane backHref={backHref} feedback={feedback} />;
   }
 
   if (actionState === 'slot-conflict') {
@@ -125,14 +123,7 @@ export function BookingDetailAsideCard({
         feedback={feedback}
         actions={
           <div className="space-y-3">
-            <PaneHeading>{t('approvingLabel')}</PaneHeading>
-            <p className="text-sm font-semibold text-gray-900">{booking.contactName}</p>
-            <p className="text-sm text-gray-500">
-              {booking.lines.map((line) => line.serviceName).join(' · ')}
-            </p>
-            <p className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-600">
-              {t('requestedSlotLabel', { time: formatTime(new Date(booking.scheduledAt)) })}
-            </p>
+            <PaneHeading>{t('actionsSection')}</PaneHeading>
             {backButton}
           </div>
         }
@@ -145,7 +136,7 @@ export function BookingDetailAsideCard({
   // show — a manager gets the decision panel (the worklist's own actions, for this booking), STAFF
   // gets nothing (the banner tells them to ask a manager).
   if (bookingNeedsDecision(booking)) {
-    if (!canDecide) return null;
+    if (!canDecide) return feedback ? <FeedbackOnlyPane feedback={feedback} /> : null;
     return <BookingDecisionPanel booking={booking} onBookingRefreshed={onBookingRefreshed} />;
   }
 
@@ -170,10 +161,11 @@ export function BookingDetailAsideCard({
   }
 
   if (booking.status === BOOKING_STATUS.NO_SHOW) {
+    // STAFF cannot correct a no-show: nothing to press, so no pane (unless a result is showing).
+    if (!canCorrectNoShow) return feedback ? <FeedbackOnlyPane feedback={feedback} /> : null;
     const noShowProps = {
       bookingStatus: BOOKING_STATUS.NO_SHOW,
       isSubmitting,
-      canCorrect: canCorrectNoShow,
       onOpenCorrect: onOpenCorrectNoShow,
     } as const;
 
@@ -192,9 +184,7 @@ export function BookingDetailAsideCard({
         feedback={feedback}
         actions={
           <div className="space-y-3">
-            <p className="text-sm text-gray-600">
-              {t('cancelledAsideBody', { name: booking.contactName })}
-            </p>
+            <PaneHeading>{t('actionsSection')}</PaneHeading>
             <BackToAgendaButton backHref={backHref} />
           </div>
         }

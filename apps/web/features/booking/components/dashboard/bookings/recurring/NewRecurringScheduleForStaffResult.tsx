@@ -69,6 +69,7 @@ export function NewRecurringScheduleForStaffResult({
   onChangePattern,
 }: NewRecurringScheduleForStaffResultProps): React.JSX.Element {
   const tr = useTranslations('dashboard.newRecurring.result');
+  const commonT = useTranslations('common');
   const text = useRequirementText();
   const { patternLine, formatDateKey } = useRecurrenceDescription();
 
@@ -89,7 +90,7 @@ export function NewRecurringScheduleForStaffResult({
   const customerProblem = outcome.kind === 'PHONE_NOT_SET' || outcome.kind === 'CUSTOMER_NOT_FOUND';
 
   const pane = (
-    <ActionPane aside={tr(`${copy}.aside`)}>
+    <ActionPane>
       {retryable && (
         <Button type="button" onClick={onChangePattern} data-testid="staff-schedule-change-pattern">
           {tr('changePattern')}
@@ -105,7 +106,7 @@ export function NewRecurringScheduleForStaffResult({
       {outcome.kind === 'ACTIVE' && (
         <Button asChild>
           <Link href={AGENDA_HREF} data-testid="staff-schedule-back-to-agenda">
-            {tr('backToAgenda')}
+            {commonT('back')}
           </Link>
         </Button>
       )}
@@ -118,7 +119,7 @@ export function NewRecurringScheduleForStaffResult({
       ) : (
         <Button asChild variant="outline">
           <Link href={AGENDA_HREF} data-testid="staff-schedule-back-to-agenda">
-            {tr('backToAgenda')}
+            {commonT('back')}
           </Link>
         </Button>
       )}

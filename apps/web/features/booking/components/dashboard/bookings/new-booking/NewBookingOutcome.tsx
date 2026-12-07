@@ -68,6 +68,7 @@ export function NewBookingCreatedOutcome({
   whenText,
 }: CreatedOutcomeProps): React.JSX.Element {
   const t = useTranslations('dashboard.newBooking.outcome');
+  const commonT = useTranslations('common');
 
   return (
     <OutcomeShell
@@ -84,7 +85,7 @@ export function NewBookingCreatedOutcome({
             <Link href="/dashboard/bookings/new">{t('createAnother')}</Link>
           </Button>
           <Button asChild variant="surface" className="w-full">
-            <Link href="/dashboard/bookings">{t('backToAgenda')}</Link>
+            <Link href="/dashboard/bookings">{commonT('back')}</Link>
           </Button>
         </>
       }
@@ -112,6 +113,7 @@ export function NewBookingFailureOutcome({
   onRetry,
 }: FailureOutcomeProps): React.JSX.Element {
   const t = useTranslations('dashboard.newBooking.outcome');
+  const commonT = useTranslations('common');
   const customerProblem = kind === 'phone' || kind === 'customerNotFound';
 
   return (
@@ -145,7 +147,7 @@ export function NewBookingFailureOutcome({
             </Button>
           )}
           <Button asChild variant="surface" className="w-full">
-            <Link href="/dashboard/bookings">{t('backToAgenda')}</Link>
+            <Link href="/dashboard/bookings">{commonT('back')}</Link>
           </Button>
         </>
       }

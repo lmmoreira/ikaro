@@ -39,20 +39,35 @@ vi.mock('next/link', () => ({
 }));
 
 describe('RescheduleAction', () => {
-  it('links to the reschedule page and shows the deadline note', () => {
+  it('links to the reschedule page without the deadline note (that is page content)', () => {
     render(
       <RescheduleAction
         tenantSlug="lavacar-bh"
         bookingId="b1"
         eligibleUntil="2026-06-18T10:00:00.000Z"
+        part="button"
       />,
     );
 
-    expect(screen.getByText('Você pode reagendar até 18 de junho às 10:00')).toBeInTheDocument();
+    expect(screen.queryByText(/Você pode reagendar/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Reagendar' })).toHaveAttribute(
       'href',
       '/lavacar-bh/my-account/bookings/b1/reschedule',
     );
+  });
+
+  it('part="note": only the deadline note, no link', () => {
+    render(
+      <RescheduleAction
+        tenantSlug="lavacar-bh"
+        bookingId="b1"
+        eligibleUntil="2026-06-18T10:00:00.000Z"
+        part="note"
+      />,
+    );
+
+    expect(screen.getByText('Você pode reagendar até 18 de junho às 10:00')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('carries returnTo so the reschedule page can send the customer back where they came from', () => {
@@ -62,6 +77,7 @@ describe('RescheduleAction', () => {
         bookingId="b1"
         eligibleUntil="2026-06-18T10:00:00.000Z"
         returnTo="/lavacar-bh/my-account/loyalty"
+        part="button"
       />,
     );
 

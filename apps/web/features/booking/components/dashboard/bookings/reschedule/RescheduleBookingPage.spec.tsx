@@ -173,7 +173,7 @@ describe('RescheduleBookingPage', () => {
     });
     expect(await screen.findByText('Agendamento reagendado')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Ver detalhe atualizado' })).not.toHaveLength(0);
-    expect(screen.getAllByRole('link', { name: 'Voltar à agenda' })).not.toHaveLength(0);
+    expect(screen.getAllByRole('link', { name: 'Voltar' })).not.toHaveLength(0);
     expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
   });
 

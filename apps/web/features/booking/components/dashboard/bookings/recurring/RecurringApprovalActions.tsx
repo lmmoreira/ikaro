@@ -20,8 +20,6 @@ interface RecurringApprovalActionsProps {
   // A previous approval attempt failed: the button reads "Tentar aprovar de novo".
   readonly isRetry: boolean;
   readonly isSubmitting: boolean;
-  // What to say instead of buttons when nothing can be decided any more.
-  readonly settledNote: string;
   readonly onApprove: () => void;
   readonly onReject: () => void;
 }
@@ -32,11 +30,11 @@ export function RecurringApprovalActions({
   canApprove,
   isRetry,
   isSubmitting,
-  settledNote,
   onApprove,
   onReject,
 }: RecurringApprovalActionsProps): React.JSX.Element {
   const t = useTranslations('dashboard.recurringApproval');
+  const commonT = useTranslations('common');
 
   return (
     <div className={ACTION_BAR_CLASSES}>
@@ -64,15 +62,10 @@ export function RecurringApprovalActions({
                 >
                   {t('rejectButton')}
                 </Button>
-                <p className="text-xs leading-5 text-gray-500">{t('actionsHint')}</p>
               </>
-            ) : (
-              <p className="text-xs leading-5 text-gray-500" data-testid="recurring-settled-note">
-                {settledNote}
-              </p>
-            )}
-            <Button asChild variant={canDecide ? 'ghost' : 'default'} className="w-full">
-              <Link href={backHref}>{t('backToAgenda')}</Link>
+            ) : null}
+            <Button asChild variant={canDecide ? 'surface' : 'default'} className="w-full">
+              <Link href={backHref}>{commonT('back')}</Link>
             </Button>
           </CardContent>
         </Card>

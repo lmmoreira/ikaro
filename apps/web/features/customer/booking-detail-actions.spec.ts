@@ -53,7 +53,7 @@ describe('resolveBookingDetailActions', () => {
       showCancel: true,
       showRescheduleAction: true,
       hasSidebarAction: true,
-      hasMobileNotes: true,
+      hasWindowNotes: true,
     });
   });
 
@@ -117,6 +117,6 @@ describe('resolveBookingDetailActions', () => {
     const actions = resolve('APPROVED');
 
     expect(actions.hasSidebarAction).toBe(false);
-    expect(actions.hasMobileNotes).toBe(false);
+    expect(actions.hasWindowNotes).toBe(false);
   });
 });

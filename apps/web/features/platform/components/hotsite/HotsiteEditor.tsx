@@ -213,7 +213,6 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
           type={view.type}
           layout={draft.layout}
           localData={view.localData}
-          moduleLabel={t(`layout.modules.${view.type}`)}
           onBack={moduleDiscard.requestCancel}
           onApply={handleApply}
           onPreview={() =>

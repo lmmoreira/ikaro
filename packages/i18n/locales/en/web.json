@@ -899,13 +899,10 @@
       "pagerNext": "Next ›",
       "pagerPosition": "Page {page} of {pages}",
       "activeHint": "To stop for just one week, use \"Skip this occurrence\" — the deadline is the same as cancelling any booking. Ending frees all upcoming slots; the history stays available.",
-      "activeUntil": "Recurrence active until",
       "endButton": "End recurrence",
       "backButton": "Back",
       "endedBanner": "This recurring reservation ended on {date}. The period's bookings stay in your history.",
       "cancelledBanner": "This recurring reservation was ended. Bookings that had not happened yet were released.",
-      "endedAside": "Recurrence ended on",
-      "cancelledAside": "Recurrence ended",
       "pendingTitle": "We are reviewing your recurrence request",
       "pendingLead": "{recurrence}, from {start} to {end}. {service} requires manual approval, so your recurrence is reviewed too — but once for the whole series, not once a week.",
       "pendingHoldTitle": "No bookings have been created yet",
@@ -916,7 +913,6 @@
       "pendingNext3": "If there is no answer by {until}, the request expires and no booking is created — you can request again whenever you like.",
       "pendingSingleTitle": "A one-off booking is different",
       "pendingSingleBody": "If you book {service} just once (no recurrence), that request goes through the same manual approval — on its own, as always. Only the recurrence turns this into a single decision.",
-      "pendingAside": "We will email you the decision. The slot stays protected during the review.",
       "viewMine": "See my recurrences",
       "endTitle": "End recurrence?",
       "endSubtitle": "The upcoming slots are released.",
@@ -944,8 +940,6 @@
         "howBody": "Every reservation in the period is checked and created at once, and the time is guaranteed until the end date. You can skip, reschedule or end the recurrence whenever you like.",
         "reviewButton": "Review",
         "cancelButton": "Cancel",
-        "draftAside": "Choose the recurrence pattern. Nothing is reserved until you review and confirm.",
-        "validationAside": "Fix the highlighted fields and try again. The pattern you built was kept.",
         "reviewTitle": "Review recurrence",
         "labelService": "Service",
         "labelResource": "Resource",
@@ -962,10 +956,8 @@
         "confirmButton": "Confirm recurrence",
         "submitting": "Sending…",
         "backButton": "Back",
-        "reviewAside": "Confirm to create all the reservations in the period at once. If any is unavailable, nothing is created.",
         "createdTitle": "Recurrence created",
         "createdBody": "We created the {count} reservations from {start} to {end}, and they all appear in Bookings. When the period ends we will email you so you can renew if you like.",
-        "createdAside": "Your recurrence is active. The reservations appear in Bookings.",
         "viewSchedule": "View recurring reservation",
         "backToList": "Back to the list",
         "conflictTitle": "This recurrence could not be created",
@@ -982,12 +974,10 @@
         "capTitle": "Recurring reservation limit reached",
         "capBody": "The limit of active recurrences was reached, so nothing was created.",
         "capNext": "End an active recurrence you no longer use, or choose another resource for this pattern.",
-        "capAside": "Nothing was created. End a recurrence you no longer use or change the pattern.",
         "viewMine": "View my recurrences",
         "failureTitle": "We could not send your request",
         "failureBody": "Nothing was created. Check your connection and try again — the pattern you built was kept.",
-        "retryButton": "Try again",
-        "failureAside": "Nothing was created. The pattern you built was kept."
+        "retryButton": "Try again"
       },
       "createCta": "+ New recurring reservation",
       "renewAction": "Renew",
@@ -1116,7 +1106,6 @@
       "deactivateWarningLoseAccess": "Loses dashboard access immediately (any open sessions expire on next use)",
       "deactivateWarningHistory": "Past actions remain in the history",
       "deactivateWarningReinvite": "Can be reactivated again at any time",
-      "deactivateAsideHint": "This action revokes access immediately. The member can be reactivated again at any time.",
       "deactivateConfirm": "Confirm deactivation",
       "deactivateErrorTitle": "Could not deactivate",
       "deactivateSelfErrorHint": "If you need to leave the team, ask another Manager to deactivate your account.",
@@ -2392,11 +2381,8 @@
       "infoRequestedBodyStatus": "When the customer replies, the booking goes back to {status}.",
       "readyLabel": "Ready",
       "readyBody": "Slot reserved at {range}.",
-      "backToAgenda": "Back to agenda",
       "rejectedLabel": "Rejected",
       "infoSentLabel": "Info sent",
-      "approvingLabel": "Approving",
-      "requestedSlotLabel": "Requested time: {time}",
       "backWithoutApprove": "← Go back without approving",
       "rescheduleHere": "Reschedule here →",
       "backWithoutReschedule": "← Go back without rescheduling",
@@ -2474,7 +2460,6 @@
       "rescheduledSummaryLabel": "Reschedule summary",
       "rescheduledFromLabel": "From",
       "rescheduledToLabel": "To",
-      "rescheduledAsideBody": "This booking was rescheduled. You can open the updated detail or go back to the agenda.",
       "viewUpdatedBooking": "View updated detail",
       "completedTitle": "Service completed",
       "noShowTitle": "No-show",
@@ -2482,11 +2467,9 @@
       "completedBody": "The booking has been marked as completed.",
       "completedPointsEarned": "{count, plural, one {+# point earned from this service} other {+# points earned from this service}}",
       "completedEmailSummary": "Summary email sent.",
-      "completedAsideBody": "This booking was completed. No further actions are available.",
       "cancelledTitle": "Booking cancelled",
       "cancelledBodyEmail": "{name} was notified by email about the cancellation.",
       "cancelledBodyRange": "The {range} time slot was released in the calendar.",
-      "cancelledAsideBody": "This booking was cancelled. No further actions are available.",
       "loadingAlternativesError": "Could not load alternate slots.",
       "approveError": "Could not approve. Try again.",
       "rejectError": "Could not reject. Try again.",
@@ -2511,16 +2494,14 @@
       "noShowErrorTitle": "Could not record the no-show",
       "noShowErrorBody": "Check your connection and try again. Nothing was changed.",
       "noShowRetry": "Try again",
-      "noShowReadOnlyNote": "No actions available. Only a manager can correct this record.",
+      "noShowReadOnlyNote": "Only a manager can correct this record.",
       "needsDecisionTitle": "This booking needs a decision",
-      "needsDecisionBody": "This booking's resource was deactivated. Choose how to resolve it: reassign to another resource, reschedule or cancel.",
+      "needsDecisionBody": "This booking's resource was deactivated. Choose how to resolve it: reassign to another resource, reschedule or cancel. The customer is notified by email.",
       "needsDecisionStaffHint": "This booking's resource was deactivated and a manager has to decide. Ask a manager to resolve it.",
       "decisionPanelTitle": "Decision",
-      "decisionPanelHint": "The same actions as Bookings to resolve, for this booking. Resolving closes the entry. The customer is notified by email.",
       "decisionPanelReassignNamed": "Reassign {resource}",
       "decisionRefreshError": "Resolved, but we could not reload the booking. Reload the page.",
       "correctNoShowAction": "Correct to completed",
-      "correctNoShowNote": "Only managers can correct a no-show. The booking goes back to completed and the customer receives the service points.",
       "correctSheetTitle": "Correct to completed",
       "correctSheetDescriptionPoints": "{name} goes back to being attended and receives {points} loyalty points ({services}). The correction is recorded in the history.",
       "correctSheetDescription": "{name} goes back to being attended. The correction is recorded in the history.",
@@ -2665,7 +2646,6 @@
     },
     "recurringApproval": {
       "pageTitle": "Recurrence request",
-      "backToAgenda": "Back to the agenda",
       "loading": "Loading request…",
       "loadError": "Could not load this request.",
       "notFound": "This request was not found.",
@@ -2674,7 +2654,6 @@
       "statusACTIVE": "Recurrence · Active",
       "statusCANCELLED": "Recurrence · Cancelled",
       "statusENDED": "Recurrence · Ended",
-      "readOnlyNote": "This request has already been decided and has no actions available.",
       "holdBannerTitle": "Decide by {time}.",
       "holdBannerBody": "Without a decision by then, the request expires on its own and no booking is created.",
       "holdExpiredTitle": "The deadline to decide passed at {time}.",
@@ -2733,7 +2712,6 @@
       "actionsSection": "Actions",
       "approveButton": "Approve recurrence",
       "rejectButton": "Reject",
-      "actionsHint": "One decision for all the bookings of the period. Once approved, each booking is confirmed without another review.",
       "approveSheetTitle": "Approve recurrence",
       "approveSheetBody": "The bookings for {name} ({period}, {pattern}, up to {count}) will be created and confirmed at once, without the dates that have already started, after we repeat the schedule and availability check.",
       "rejectSheetTitle": "Reject recurrence",
@@ -2760,7 +2738,6 @@
       "failureBody": "Nothing changed. Check your connection and try again.",
       "notPendingTitle": "This request is no longer waiting for a decision",
       "notPendingBody": "Someone else on the team has already decided, or the deadline to decide passed and the request expired. No action was applied.",
-      "noMoreActions": "This request has no actions available any more.",
       "retryApprove": "Try approving again"
     },
     "schedulingExceptionsPage": {
@@ -3002,7 +2979,6 @@
         "createdBody": "{when}. It is already approved and holds the time. {name} receives a confirmation e-mail.",
         "viewBooking": "View booking",
         "createAnother": "Create another",
-        "backToAgenda": "Back to the agenda",
         "chooseOtherDate": "Choose another date",
         "chooseOtherCustomer": "Choose another customer",
         "retry": "Try again",
@@ -3038,8 +3014,6 @@
       "changeCustomer": "Change customer",
       "createButton": "Create recurrence",
       "creating": "Creating…",
-      "asideDraft": "We check every occurrence of the period before creating; if any is unavailable, nothing is created.",
-      "asideValidation": "Fix the highlighted fields to create the recurrence.",
       "howTitle": "How it works",
       "howBody": "We check every occurrence of the period (opening hours, closures and other reservations); if any is unavailable, nothing is created. The recurrence lives in the customer’s account, where they can skip, reschedule or end it, and they get an e-mail when it becomes active.",
       "howApproval": "Even if the service requires approval, a recurrence you create starts active: the team is the approver.",
@@ -3054,34 +3028,28 @@
       "result": {
         "created": {
           "title": "Recurrence created for {name}",
-          "body": "We created the {count} reservations from {from} to {to}, and all of them already show in the agenda. The recurrence is already in {name}’s account, and they receive a confirmation e-mail.",
-          "aside": "The recurrence was recorded. There are no more actions on this request."
+          "body": "We created the {count} reservations from {from} to {to}, and all of them already show in the agenda. The recurrence is already in {name}’s account, and they receive a confirmation e-mail."
         },
         "conflict": {
           "title": "This recurrence could not be created",
           "body": "At least one occurrence of this pattern is not available — a time that is already booked or outside opening hours. Nothing was created.",
-          "list": "Dates that are not available",
-          "aside": "Change the pattern and try again — what you set up was kept."
+          "list": "Dates that are not available"
         },
         "cap": {
           "title": "Recurring reservation limit reached",
-          "body": "The limit of active recurrences was reached, so nothing was created. End an active recurrence that is no longer used, or change the pattern.",
-          "aside": "Change the pattern and try again — what you set up was kept."
+          "body": "The limit of active recurrences was reached, so nothing was created. End an active recurrence that is no longer used, or change the pattern."
         },
         "noPhone": {
           "title": "{name} has no phone number on file",
-          "body": "Reservations need a contact phone, so nothing was created. Ask the customer to add their phone in their account and create the recurrence again, or choose another customer.",
-          "aside": "Nothing was created."
+          "body": "Reservations need a contact phone, so nothing was created. Ask the customer to add their phone in their account and create the recurrence again, or choose another customer."
         },
         "notFound": {
           "title": "Customer not found",
-          "body": "We did not find this customer in this business, so nothing was created.",
-          "aside": "Nothing was created."
+          "body": "We did not find this customer in this business, so nothing was created."
         },
         "failure": {
           "title": "The recurrence could not be created",
-          "body": "Nothing was created. Check your connection and try again — the pattern you set up was kept.",
-          "aside": "Change the pattern and try again — what you set up was kept."
+          "body": "Nothing was created. Check your connection and try again — the pattern you set up was kept."
         },
         "recap": {
           "customer": "Customer",
@@ -3094,7 +3062,6 @@
         },
         "changePattern": "Change pattern",
         "chooseOther": "Choose another customer",
-        "backToAgenda": "Back to the agenda",
         "createAnother": "Create another"
       },
       "cancelButton": "Cancel",

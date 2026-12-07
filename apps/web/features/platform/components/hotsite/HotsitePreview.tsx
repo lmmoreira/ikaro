@@ -26,13 +26,17 @@ export function HotsitePreview({
   return (
     <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <HotsitePreviewCanvas draft={draft} />
+        <div className="space-y-4">
+          <p className="text-sm leading-6 text-gray-500" data-testid="hotsite-preview-draft-label">
+            {t('viewingDraftLabel')}
+          </p>
+          <HotsitePreviewCanvas draft={draft} />
+        </div>
 
         <ActionPane
           mobileOffsetClassName={MOBILE_ACTION_BAR_CLEARANCE_CLASS}
           actions={
             <>
-              <p className="text-sm leading-6 text-gray-500">{t('viewingDraftLabel')}</p>
               <Button
                 type="button"
                 className="w-full"
