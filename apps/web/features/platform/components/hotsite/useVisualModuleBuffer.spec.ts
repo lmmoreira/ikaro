@@ -320,6 +320,56 @@ describe('useVisualModuleBuffer', () => {
     expect(result.current.guard.backToVisual).toBe(first);
   });
 
+  describe('requestLeave (a shell exit)', () => {
+    it('returns false and runs nothing while the buffer is clean', () => {
+      const { result } = setup();
+      const next = vi.fn();
+
+      let asked = true;
+      act(() => {
+        asked = result.current.guard.requestLeave(next);
+      });
+
+      expect(asked).toBe(false);
+      expect(result.current.guard.discardConfirmOpen).toBe(false);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('parks the exit behind the confirmation and runs it only once the discard is confirmed', () => {
+      const { result } = setup();
+      openDirtyContact(result);
+      const next = vi.fn();
+
+      let asked = false;
+      act(() => {
+        asked = result.current.guard.requestLeave(next);
+      });
+      expect(asked).toBe(true);
+      expect(result.current.guard.discardConfirmOpen).toBe(true);
+      expect(next).not.toHaveBeenCalled();
+
+      act(() => result.current.guard.confirmDiscard());
+
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(result.current.guard.discardConfirmOpen).toBe(false);
+    });
+
+    it('drops the exit on "keep editing" and keeps the dirty buffer', () => {
+      const { result } = setup();
+      openDirtyContact(result);
+      const next = vi.fn();
+      act(() => {
+        result.current.guard.requestLeave(next);
+      });
+
+      act(() => result.current.guard.keepEditing());
+      act(() => result.current.guard.confirmDiscard());
+
+      expect(next).not.toHaveBeenCalled();
+      expect(result.current.guard.isDirty).toBe(true);
+    });
+  });
+
   describe('inspector actions', () => {
     it('forwards layout changes straight to the editor', () => {
       const { result, onLayoutChange } = setup();
