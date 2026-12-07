@@ -115,13 +115,11 @@ export function ResourceDeactivateConfirm({
 
         <ActionPane
           actions={
-            <>
-              <DeactivateActions
-                isSubmitting={isSubmitting}
-                className="space-y-4"
-                submitTestId="resource-deactivate-confirm-desktop"
-              />
-            </>
+            <DeactivateActions
+              isSubmitting={isSubmitting}
+              className="space-y-4"
+              submitTestId="resource-deactivate-confirm-desktop"
+            />
           }
           mobileActions={
             <DeactivateActions
