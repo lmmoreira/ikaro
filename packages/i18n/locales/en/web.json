@@ -972,7 +972,7 @@
         "conflictAside": "No partial reservation was created. Adjust the pattern or the period to avoid the affected dates.",
         "changePattern": "Change pattern",
         "capTitle": "Recurring reservation limit reached",
-        "capBody": "The limit of active recurrences was reached, so nothing was created.",
+        "capBody": "The limit of active recurrences was reached, so nothing was created. End a recurrence you no longer use, or change the pattern.",
         "capNext": "End an active recurrence you no longer use, or choose another resource for this pattern.",
         "viewMine": "View my recurrences",
         "failureTitle": "We could not send your request",
@@ -3032,12 +3032,12 @@
         },
         "conflict": {
           "title": "This recurrence could not be created",
-          "body": "At least one occurrence of this pattern is not available — a time that is already booked or outside opening hours. Nothing was created.",
+          "body": "At least one occurrence of this pattern is not available — a time that is already booked or outside opening hours. Nothing was created. The pattern you built was kept: change it and try again.",
           "list": "Dates that are not available"
         },
         "cap": {
           "title": "Recurring reservation limit reached",
-          "body": "The limit of active recurrences was reached, so nothing was created. End an active recurrence that is no longer used, or change the pattern."
+          "body": "The limit of active recurrences was reached, so nothing was created. End an active recurrence that is no longer used, or change the pattern. The pattern you built was kept."
         },
         "noPhone": {
           "title": "{name} has no phone number on file",

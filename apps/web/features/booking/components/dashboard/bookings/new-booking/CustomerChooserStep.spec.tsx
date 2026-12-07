@@ -207,9 +207,13 @@ describe('CustomerChooserStep — footer hint', () => {
     expect(hint).toHaveTextContent(
       'Quem ainda não tem cadastro entra em Novo contato. No próximo passo você monta o agendamento.',
     );
-    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
-      const el = screen.queryByTestId(pane);
-      if (el) expect(el).not.toContainElement(hint);
-    }
+    // The step's action rail renders its children twice: the desktop <aside> and the mobile bar.
+    const rails = [
+      document.querySelector('aside'),
+      document.querySelector('div.fixed.inset-x-0.bottom-0'),
+    ];
+    expect(rails.every((rail) => rail !== null)).toBe(true);
+    for (const rail of rails) expect(rail).not.toContainElement(hint);
+    expect(document.querySelector('aside')).not.toHaveTextContent('Novo contato. No próximo');
   });
 });

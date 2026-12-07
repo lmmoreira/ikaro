@@ -972,7 +972,7 @@
         "conflictAside": "Nenhuma reserva parcial foi criada. Ajuste o padrão ou o período para evitar as datas afetadas.",
         "changePattern": "Alterar padrão",
         "capTitle": "Limite de reservas recorrentes atingido",
-        "capBody": "O limite de recorrências ativas foi atingido, então nada foi criado.",
+        "capBody": "O limite de recorrências ativas foi atingido, então nada foi criado. Encerre uma recorrência que você não usa mais ou altere o padrão.",
         "capNext": "Encerre uma recorrência ativa que você não usa mais, ou escolha outro recurso para este padrão.",
         "viewMine": "Ver minhas recorrências",
         "failureTitle": "Não foi possível enviar sua solicitação",
@@ -3032,12 +3032,12 @@
         },
         "conflict": {
           "title": "Não foi possível criar esta recorrência",
-          "body": "Pelo menos uma ocorrência deste padrão não está disponível — um horário já reservado ou fora do funcionamento. Nada foi criado.",
+          "body": "Pelo menos uma ocorrência deste padrão não está disponível — um horário já reservado ou fora do funcionamento. Nada foi criado. O padrão que você montou foi mantido: altere-o e tente de novo.",
           "list": "Datas que não estão disponíveis"
         },
         "cap": {
           "title": "Limite de reservas recorrentes atingido",
-          "body": "O limite de recorrências ativas foi atingido, então nada foi criado. Encerre uma recorrência ativa que não é mais usada, ou altere o padrão."
+          "body": "O limite de recorrências ativas foi atingido, então nada foi criado. Encerre uma recorrência ativa que não é mais usada, ou altere o padrão. O padrão que você montou foi mantido."
         },
         "noPhone": {
           "title": "{name} não tem telefone cadastrado",

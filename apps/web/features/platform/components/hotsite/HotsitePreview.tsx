@@ -36,17 +36,15 @@ export function HotsitePreview({
         <ActionPane
           mobileOffsetClassName={MOBILE_ACTION_BAR_CLEARANCE_CLASS}
           actions={
-            <>
-              <Button
-                type="button"
-                className="w-full"
-                onClick={onPublish}
-                disabled={isPublishing}
-                data-testid="hotsite-preview-publish-desktop"
-              >
-                {t('publishNow')}
-              </Button>
-            </>
+            <Button
+              type="button"
+              className="w-full"
+              onClick={onPublish}
+              disabled={isPublishing}
+              data-testid="hotsite-preview-publish-desktop"
+            >
+              {t('publishNow')}
+            </Button>
           }
           mobileActions={
             <Button
