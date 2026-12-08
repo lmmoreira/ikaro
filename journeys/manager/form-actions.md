@@ -41,7 +41,7 @@ Each screen below is drawn in `prototypes/form-actions/` with the rule it shows.
 | Pane with a disabled-button reason | `06-detail-disabled-reason.html` | `/dashboard/bookings/[id]` | a one-line reason beside a disabled button is allowed |
 | Pane with a live summary | `07-reschedule-summary.html` | `/dashboard/bookings/[id]/reschedule` | a live De / Para summary is allowed; Cancelar guards the notes |
 | No pane | `08-detail-no-pane.html` | `/dashboard/bookings/[id]` (nothing left to do) | no buttons and no message: no pane, full width |
-| Result page | `09-result-mark-complete.html` | `/dashboard/bookings/[id]/complete` (after submit) | Voltar à agenda; no caption |
+| Result page | `09-result-mark-complete.html` | `/dashboard/bookings/[id]/complete` (after submit) | Voltar; no caption |
 | Step of a flow | `10-new-booking-step.html` | `/dashboard/bookings/new/booking` | Voltar between steps, live summary in the pane |
 | Shell navigation | `11-shell-navigation-guarded.html` | any dirty form | Sidebar, BottomNav and MoreSheet ask first (decided 2026-12-06, shipped by TD75 Story 5) |
 | Mobile bars | `12-mobile-bars.html` | the same panes at 360 px | buttons in the fixed bar, same labels |

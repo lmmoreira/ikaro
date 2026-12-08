@@ -21,10 +21,10 @@
 | `apps/web/features/booking/components/dashboard/bookings/sheets/AdminCancelBookingSheet.tsx` | UC-008 cancel |
 | `apps/web/app/dashboard/bookings/[id]/reschedule/page.tsx` + `apps/web/features/booking/components/dashboard/bookings/reschedule/RescheduleBookingPage.tsx` | UC-008 A1 — dedicated page, not a modal over `[id]` |
 | `apps/web/app/dashboard/bookings/[id]/complete/page.tsx` + `apps/web/features/booking/components/dashboard/bookings/mark-complete/MarkCompleteBookingPage.tsx` | UC-009 — dedicated page, not a sheet |
-| `BookingCompletionSummary.tsx`, `AfterServicePhotoUpload.tsx`, `BookingOutcomeActionRail.tsx`, `BookingDetailMain.tsx`, `BookingActionSheetShell.tsx`, `BookingClientCard.tsx`, `BookingCard.tsx` | Additional supporting sub-components not anticipated in the original draft |
+| `BookingCompletionSummary.tsx`, `AfterServicePhotoUpload.tsx`, `BookingDetailMain.tsx`, `BookingActionSheetShell.tsx`, `BookingClientCard.tsx`, `BookingCard.tsx` | Additional supporting sub-components not anticipated in the original draft |
 | `apps/web/features/booking/api/booking.ts` (+ `booking.server.ts`) | BFF fetchers (`listBookings`, `getBooking`, `approveBooking`, `rejectBooking`, ...) |
 
-The real composition doesn't have a single `BookingLifecyclePanel` component as originally planned — the actions of every state are rendered by `BookingDetailAsideCard` (which mounts `BookingActionPanel` for PENDING, INFO_REQUESTED, APPROVED and NO_SHOW); `BookingDetailMain` has no actions, and `BookingOutcomeActionRail` is only a layout rail for the mark-complete and new-booking outcome pages. Verify the exact split by reading `BookingDetailPage.tsx` directly before extending it further; this file doesn't attempt to fully re-document that internal composition.
+The real composition doesn't have a single `BookingLifecyclePanel` component as originally planned — the actions of every state are rendered by `BookingDetailAsideCard` (which mounts `BookingActionPanel` for PENDING, INFO_REQUESTED, APPROVED and NO_SHOW); `BookingDetailMain` has no actions, and every action pane (the booking detail's, the mark-complete, reschedule and new-booking pages') is the one shared `ActionPane` (`shared/components/ui/action-pane.tsx`). Verify the exact split by reading `BookingDetailPage.tsx` directly before extending it further; this file doesn't attempt to fully re-document that internal composition.
 
 ---
 
@@ -71,7 +71,7 @@ type ActionState =
 | From | Event | To | UI change |
 |---|---|---|---|
 | `idle` | Click "Aprovar" | `submitting` | All buttons disabled |
-| `submitting` | `PATCH .../approve` → 200 | `approved` | Green banner replaces action panel; "Pedir info" hidden; "Voltar à agenda" shown |
+| `submitting` | `PATCH .../approve` → 200 | `approved` | Green banner replaces action panel; "Pedir info" hidden; "Voltar" shown |
 | `submitting` | `PATCH .../approve` → 409 | `slot-conflict` | `SlotConflictAlert` shown with adjacent slot suggestions. When the refusal is `BOOKING_SLOT_CLOSED` / `BOOKING_OUTSIDE_BUSINESS_HOURS` (TD50) the alert says the business is closed or the time is outside business hours instead of "ocupado". The queue shortcut sends the approver here with `?conflict=1&reason=<code>`, kept by `BookingDetailPage` as `initialConflictCode` |
 | `slot-conflict` | Admin picks alternate slot + retries | `submitting` → `approved` | Same as approve happy path |
 | `idle` | Click "Rejeitar" | — | Opens `RejectBookingSheet` (no state change yet) |
@@ -291,9 +291,9 @@ After any successful action, **the admin stays on the detail page**. Do not call
 - Info request → blue banner shown inline (Approve + Reject remain — UC-005 A3)
 - Cancel (UC-008) → red banner replaces lifecycle panel inline (terminal — no further actions)
 - Mark complete (UC-009) → green banner with cotado-vs-cobrado summary (terminal — no further actions)
-- Reschedule (UC-008 A1) → green banner with old/new slot; **NOT terminal** — the booking stays APPROVED and can still be cancelled/completed/rescheduled again; the success page offers "Ver detalhe atualizado" and "Voltar à agenda", and the lifecycle buttons are back on the reopened detail
+- Reschedule (UC-008 A1) → green banner with old/new slot; **NOT terminal** — the booking stays APPROVED and can still be cancelled/completed/rescheduled again; the success page offers "Ver detalhe atualizado" and "Voltar", and the lifecycle buttons are back on the reopened detail
 
-"Voltar à agenda" is a manual link back, not auto-triggered.
+"Voltar" is a manual link back, not auto-triggered.
 
 ---
 
@@ -593,7 +593,7 @@ Source of truth: `archive/td/TD57-INLINE-FEEDBACK-AND-ACTION-PANE-PATTERN.md` St
 ### Prototype vs shipped code — known differences (code wins; these screens are not part of the migration)
 
 - `01b` draws a "o cliente é notificado do ajuste" note and replaces the detail cards with the conflict; the shipped conflict alert sits above the detail, which stays visible, and renders no such note. The "Voltar sem aprovar" link IS shipped, in the alert (`SlotConflictAlert`) and in the aside (`BookingDetailAsideCard`, the "Aprovando" card).
-- `01c`/`02` draw an aside note ("Este agendamento foi rejeitado/aprovado…"); the shipped aside shows only "Voltar à agenda". `01d` draws "Voltar à agenda" plus the UC-005 A3 hint for an info-requested booking; the shipped aside shows Aprovar and Rejeitar.
+- `01c`/`02` draw an aside note ("Este agendamento foi rejeitado/aprovado…"); the shipped aside shows only "Voltar". `01d` draws "Voltar à agenda" plus the UC-005 A3 hint for an info-requested booking; the shipped aside shows Aprovar and Rejeitar.
 - `04b` draws a "Saldo atual" points line; the shipped success view shows the summary, discount and points earned only.
 - `05b` draws a "cliente é notificado por email" note and a "Reagendando" aside; the shipped conflict block sits above the form with the date strip still shown.
 - `08b` draws `#recusada` neutral and `#expirada` red; the shipped banners are danger and info respectively. `#aguardando` in `09c` is not rendered.
