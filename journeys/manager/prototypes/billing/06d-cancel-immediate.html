@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cancelar assinatura (teste ou em atraso) — Lavacar BeloAuto</title>
+  <title>Cancelar assinatura (teste sem pagamento) — Lavacar BeloAuto</title>
   <link rel="stylesheet" href="../../../shared/tokens.css">
   <link rel="stylesheet" href="../../../shared/feedback-pane.css">
   <style>
@@ -114,6 +114,16 @@
       .detail-aside > .fb { margin-top:0.75rem; }
     .fb-m { margin-top:1.25rem; }
     @media (min-width:1024px) { .fb-m { display:none; } }
+  
+    /* Cancel confirmation (TD75 pane rules): one card, a pane of buttons only, a fixed stacked bar on mobile. */
+    .cancel-card { padding:1.25rem 1.5rem; }
+    .cancel-title { font-size:0.875rem; font-weight:600; margin:0; color:var(--ba-text); }
+    .cancel-sub { font-size:0.875rem; opacity:0.6; margin:0.25rem 0 0; color:var(--ba-text); }
+    .cancel-block { border-top:1px solid var(--ba-secondary); padding-top:1rem; margin-top:1rem; }
+    .cancel-block-title { font-size:0.8125rem; font-weight:600; margin:0 0 0.375rem; color:var(--ba-text); }
+    .cancel-block p { font-size:0.9375rem; line-height:1.55; margin:0; color:var(--ba-text); }
+    .cancel-bar { display:none; }
+    @media (max-width:1023px) { .cancel-bar { position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; flex-direction:column; gap:0.5rem; background:#fff; border-top:1px solid #e5e7eb; padding:1rem; box-shadow:0 -2px 8px rgba(0,0,0,0.06); } .cancel-bar .fb-m { margin:0 0 0.25rem; max-height:6.5rem; overflow:auto; } .bottom-nav { display:none; } }
   </style>
 </head>
 <body>
@@ -157,22 +167,20 @@
 
     <main class="main-content" style="padding-bottom:5.5rem;">
       <div class="dashboard-body">
-<div class="detail-layout"><div class="bill-wrap" style="max-width:40rem;">
-
-<h2 style="font-size:1.25rem;font-weight:700;color:var(--ba-text);margin:0 0 0.375rem;">Cancelar a assinatura de Lavacar BeloAuto?</h2>
-<p class="muted" style="margin-bottom:1.25rem;">Revise o que muda antes de confirmar.</p>
-<section class="section-card"><p class="section-card-title">Quando termina</p>
- <p style="font-size:0.9375rem;line-height:1.55;margin:0;color:var(--ba-text);">O cancelamento vale <strong>agora</strong>: a conta é suspensa imediatamente, o hotsite sai do ar e clientes não conseguem agendar. Como não há período pago em andamento (no teste, nada foi cobrado; em atraso, o período atual não foi pago), nada mais é cobrado e qualquer cobrança em aberto é cancelada.</p></section>
-<section class="section-card"><p class="section-card-title">Reembolso</p>
- <p style="font-size:0.9375rem;margin:0;color:var(--ba-text);">Não há valor a reembolsar. <strong>No teste</strong>, nada foi cobrado. <strong>Em atraso</strong>, o período atual está em aberto e não foi pago; períodos anteriores já pagos não são reembolsados.</p></section>
-<section class="section-card" style="background:#f8fafc;"><p class="section-card-title">E os seus dados?</p>
- <ul class="plain"><li>Seus dados são mantidos por pelo menos <strong>90 dias</strong> (<strong>180</strong> se já houve pagamento); depois disso <strong>podem ser apagados</strong>.</li>
- <li>Você pode <strong>reativar</strong> pagando 1 mês, quando quiser antes disso.</li> <li>Se este for um teste que nunca foi pago, você também pode <a href="10-discard-trial-confirm.html" style="color:#2563eb;">descartar o teste</a>: apaga tudo agora e libera o nome do endereço.</li></ul></section>
-<div class="form-actions"><a href="01b-billing-trial.html" class="btn-secondary">Voltar</a><a href="01e-billing-suspended-canceled.html" class="btn-danger" style="text-decoration:none;text-align:center;">Cancelar assinatura</a></div>
+<div class="detail-layout"><div class="bill-wrap" style="max-width:none;">
+<section class="section-card cancel-card"><h2 class="cancel-title">Cancelar a assinatura de Lavacar BeloAuto?</h2><p class="cancel-sub">Revise o que muda antes de confirmar.</p>
+<div class="cancel-block"><p class="cancel-block-title">Quando termina</p>
+<p>O cancelamento vale <strong>agora</strong>: a conta é suspensa imediatamente, o hotsite sai do ar e clientes não conseguem agendar. Como o teste não teve nenhuma cobrança paga, nada mais é cobrado e qualquer cobrança em aberto é cancelada.</p></div>
+<div class="cancel-block"><p class="cancel-block-title">Reembolso</p>
+<p>Não há valor a reembolsar: <strong>nada foi cobrado</strong> durante o teste.</p></div>
+<div class="cancel-block"><p class="cancel-block-title">E os seus dados?</p>
+<ul class="plain"><li>Seus dados são mantidos por pelo menos <strong>90 dias</strong> (<strong>180</strong> se já houve pagamento); depois disso <strong>podem ser apagados</strong>.</li>
+ <li>Você pode <strong>reativar</strong> pagando 1 mês, quando quiser antes disso.</li></ul></div>
+</section>
+<div class="cancel-bar" data-testid="action-pane-mobile"><a href="01e-billing-suspended-canceled.html" class="btn-danger" style="text-align:center;text-decoration:none;padding:.75rem;">Cancelar assinatura</a><a href="01b-billing-trial.html" class="btn-secondary" style="text-align:center;text-decoration:none;padding:.75rem;">Voltar</a></div>
 </div><aside class="detail-aside" aria-label="Ações"><div class="card" style="padding:1.25rem;">
  <a href="01e-billing-suspended-canceled.html" class="btn-danger" style="display:block;text-align:center;text-decoration:none;padding:.75rem;margin-bottom:.625rem;">Cancelar assinatura</a>
  <a href="01b-billing-trial.html" class="btn-secondary" style="display:block;text-align:center;text-decoration:none;padding:.75rem;">Voltar</a>
- <p class="muted" style="margin-top:1rem;">Dúvidas? <a href="../../../shared/hotsite.html" style="color:#2563eb;">Falar com a gente</a></p>
 </div></aside></div>
       </div>
     </main>
