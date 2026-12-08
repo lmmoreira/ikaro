@@ -18,6 +18,9 @@ import {
 } from '@/test-utils';
 import { NewRecurringSchedulePage } from './NewRecurringSchedulePage';
 
+// A stable router, as next's own: the page's leave guard re-registers the topbar back when it changes.
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const createRecurringScheduleAsCustomer = vi.hoisted(() => vi.fn());
 vi.mock('@/features/booking/api/recurring-booking-schedules', () => ({
   createRecurringScheduleAsCustomer,

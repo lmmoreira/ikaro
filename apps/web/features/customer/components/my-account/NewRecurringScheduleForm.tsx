@@ -26,6 +26,8 @@ interface NewRecurringScheduleFormProps {
   /** The page's `useRecurringFormFeedback`: field messages, focus and the pane message. */
   readonly form: RecurringFormFeedback;
   readonly onReview: () => void;
+  /** The leave guard's handler for the Cancelar link: it asks first while the draft holds edits. */
+  readonly onCancelClick?: React.MouseEventHandler<HTMLAnchorElement>;
   /** Shown under the heading: the renewal banner or its not-found notice. */
   readonly header?: React.ReactNode;
   readonly title?: string;
@@ -44,6 +46,7 @@ export function NewRecurringScheduleForm({
   onChange,
   form,
   onReview,
+  onCancelClick,
   header,
   title,
   emptyReason = 'NONE_ENABLED',
@@ -66,7 +69,9 @@ export function NewRecurringScheduleForm({
           {tn('reviewButton')}
         </Button>
         <Button asChild variant="outline" className="w-full">
-          <Link href={recurringScheduleListPath(tenantSlug)}>{tn('cancelButton')}</Link>
+          <Link href={recurringScheduleListPath(tenantSlug)} onClick={onCancelClick}>
+            {tn('cancelButton')}
+          </Link>
         </Button>
       </ActionPane>
     );

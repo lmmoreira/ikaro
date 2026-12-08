@@ -11,6 +11,8 @@ import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field
 import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { cn } from '@/shared/utils/cn';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
+import { useCustomerLeaveGuard } from '../use-customer-leave-guard';
 import { CustomerPhotoUpload } from './CustomerPhotoUpload';
 
 /** The submit button lives in the action pane, so it names the form it submits. */
@@ -27,9 +29,12 @@ export interface InfoSubmitController {
   readonly photoUrls: string[];
   readonly isSubmitting: boolean;
   readonly failed: boolean;
+  /** A typed answer, a photo or an upload still in flight: what a leave would throw away. */
+  readonly isDirty: boolean;
   readonly feedback: FeedbackModel | null;
   readonly changeMessage: (value: string) => void;
   readonly setPhotoUrls: (filePaths: string[]) => void;
+  readonly setPhotosUploading: (uploading: boolean) => void;
   readonly submit: () => Promise<void>;
 }
 
@@ -46,8 +51,11 @@ export function useInfoSubmit({
   const form = useFormFeedback();
   const [message, setMessage] = useState('');
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [photosUploading, setPhotosUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The form opens empty, so any text (whitespace is nothing to retype) or photo is an edit.
+  const isDirty = message.trim().length > 0 || photoUrls.length > 0 || photosUploading;
 
   async function submit(): Promise<void> {
     if (message.trim().length === 0) {
@@ -81,9 +89,11 @@ export function useInfoSubmit({
     photoUrls,
     isSubmitting,
     failed,
+    isDirty,
     feedback,
     changeMessage,
     setPhotoUrls,
+    setPhotosUploading,
     submit,
   };
 }
@@ -166,9 +176,35 @@ export function InfoSubmitForm({
             )}
           </div>
 
-          <CustomerPhotoUpload value={controller.photoUrls} onChange={controller.setPhotoUrls} />
+          <CustomerPhotoUpload
+            value={controller.photoUrls}
+            onChange={controller.setPhotoUrls}
+            onUploadingChange={controller.setPhotosUploading}
+          />
         </Card>
       </form>
     </>
   );
+}
+
+interface InfoResponseLeaveGuardProps {
+  readonly controller: InfoSubmitController;
+  /** Where the topbar back leads: the page's own back target. */
+  readonly leaveHref: string;
+}
+
+/**
+ * The unsaved-changes guard of the answer form: the topbar back asks while an answer or a photo is
+ * held, and the browser prompts on a reload or close. It is mounted only while the fields are on
+ * screen, so every other status of the booking keeps the plain topbar link, and a sent answer
+ * unmounts it. `Cancelar solicitação` is an entry action that cancels the booking, and is not
+ * guarded (journeys/customer/prototypes/form-actions/06-info-response-dirty-dialog.html).
+ */
+export function InfoResponseLeaveGuard({
+  controller,
+  leaveHref,
+}: InfoResponseLeaveGuardProps): React.JSX.Element {
+  const t = useTranslations('customer.infoSubmit');
+  const guard = useCustomerLeaveGuard(controller.isDirty, leaveHref);
+  return <UnsavedChangesDialog guard={guard} description={t('discardConfirmDescription')} />;
 }

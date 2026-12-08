@@ -10,6 +10,10 @@ interface CustomerTopbarStatusContextValue {
   readonly setBackHrefOverride: (href: string | null) => void;
   readonly backLabelOverride: string | null;
   readonly setBackLabelOverride: (label: string | null) => void;
+  // A page that guards unsaved edits takes the back button over: the topbar then renders a button
+  // that calls this instead of following `backHrefOverride`.
+  readonly onBackOverride: (() => void) | null;
+  readonly setOnBackOverride: (handler: (() => void) | null) => void;
 }
 
 interface CustomerTopbarStatusProviderProps {
@@ -24,6 +28,7 @@ export function CustomerTopbarStatusProvider({
   const [bookingStatus, setBookingStatus] = useState<BookingStatus | null>(null);
   const [backHrefOverride, setBackHrefOverride] = useState<string | null>(null);
   const [backLabelOverride, setBackLabelOverride] = useState<string | null>(null);
+  const [onBackOverride, setOnBackOverride] = useState<(() => void) | null>(null);
   const value = useMemo(
     () => ({
       bookingStatus,
@@ -32,8 +37,10 @@ export function CustomerTopbarStatusProvider({
       setBackHrefOverride,
       backLabelOverride,
       setBackLabelOverride,
+      onBackOverride,
+      setOnBackOverride,
     }),
-    [backHrefOverride, backLabelOverride, bookingStatus],
+    [backHrefOverride, backLabelOverride, bookingStatus, onBackOverride],
   );
 
   return (

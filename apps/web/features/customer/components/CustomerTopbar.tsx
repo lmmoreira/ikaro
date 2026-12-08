@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/shared/components/ui/avatar';
 import { Badge } from '@/shared/components/ui/badge';
+import { Button } from '@/shared/components/ui/button';
 import { fetchCustomerTenants } from '@/features/auth/api';
 import { getInitials } from '@/shared/utils/initials';
 import {
@@ -21,6 +22,45 @@ interface CustomerTopbarProps {
   readonly tenantName: string;
   readonly tenantSlug: string;
   readonly userName: string | null;
+}
+
+const BACK_CLASS_NAME =
+  'flex min-w-0 items-center gap-1.5 text-[0.9375rem] font-semibold text-gray-900 transition-colors hover:text-blue-700';
+
+interface BackControlProps {
+  readonly href: string;
+  readonly label: string | null;
+  readonly onBack: (() => void) | null;
+}
+
+// A page with unsaved edits registers `onBack` and asks before leaving, so the back is a button;
+// every other page keeps the plain link (prefetch, open in a new tab).
+function BackControl({ href, label, onBack }: BackControlProps): React.JSX.Element {
+  const content = (
+    <>
+      <ChevronLeft className="h-5 w-5 shrink-0" />
+      <span className="truncate">{label}</span>
+    </>
+  );
+  if (onBack !== null) {
+    return (
+      <Button
+        type="button"
+        variant="link"
+        size="inline"
+        data-testid="topbar-back-link"
+        onClick={onBack}
+        className={cn(BACK_CLASS_NAME, 'justify-start no-underline hover:no-underline')}
+      >
+        {content}
+      </Button>
+    );
+  }
+  return (
+    <Link href={href} data-testid="topbar-back-link" className={BACK_CLASS_NAME}>
+      {content}
+    </Link>
+  );
 }
 
 export function CustomerTopbar({
@@ -45,14 +85,11 @@ export function CustomerTopbar({
   return (
     <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-gray-100 bg-white px-4 py-3 lg:px-6">
       {topbarStatus?.backHrefOverride ? (
-        <Link
+        <BackControl
           href={topbarStatus.backHrefOverride}
-          data-testid="topbar-back-link"
-          className="flex min-w-0 items-center gap-1.5 text-[0.9375rem] font-semibold text-gray-900 transition-colors hover:text-blue-700"
-        >
-          <ChevronLeft className="h-5 w-5 shrink-0" />
-          <span className="truncate">{topbarStatus.backLabelOverride}</span>
-        </Link>
+          label={topbarStatus.backLabelOverride}
+          onBack={topbarStatus.onBackOverride}
+        />
       ) : (
         <div className="flex items-center gap-2.5">
           <div

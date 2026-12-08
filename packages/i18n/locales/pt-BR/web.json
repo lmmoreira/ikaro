@@ -768,7 +768,8 @@
       "photoUploading": "Enviando...",
       "photoUploaded": "Enviada",
       "photoUploadError": "Erro ao enviar",
-      "photoRemove": "Remover"
+      "photoRemove": "Remover",
+      "discardConfirmDescription": "Você escreveu uma resposta ou anexou fotos que ainda não foram enviadas. Se sair agora, elas serão perdidas."
     },
     "cancelConfirm": {
       "title": "Cancelar agendamento?",
@@ -940,6 +941,7 @@
         "howBody": "Todas as reservas do período são verificadas e criadas de uma vez, e o horário fica garantido até a data final. Você pode pular, reagendar ou encerrar a recorrência quando quiser.",
         "reviewButton": "Revisar",
         "cancelButton": "Cancelar",
+        "discardConfirmDescription": "Você preencheu um padrão de recorrência que ainda não foi criado. Se sair agora, ele será perdido.",
         "reviewTitle": "Revisar recorrência",
         "labelService": "Serviço",
         "labelResource": "Recurso",

@@ -19,6 +19,9 @@ import { useCreateRecurringSchedule } from '../../hooks/useCreateRecurringSchedu
 import { useRecurringResourceOptions } from '@/features/booking/hooks/useRecurringResourceOptions';
 import { recurringScheduleListPath } from '../../recurring-schedule-model';
 import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerLeaveGuard } from '../use-customer-leave-guard';
+import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
+import { useRecurringPatternDirty } from '@/features/booking/hooks/useRecurringPatternDirty';
 import { NewRecurringScheduleForm } from './NewRecurringScheduleForm';
 import { NewRecurringScheduleRenewalNotice } from './NewRecurringScheduleRenewalNotice';
 import { NewRecurringScheduleResult } from './NewRecurringScheduleResult';
@@ -45,6 +48,12 @@ interface NewRecurringSchedulePageProps {
 
 type Step = 'pattern' | 'review' | 'result';
 
+// Only a created or pending schedule leaves nothing to lose: a conflict, a full cap and a failure
+// keep the draft in state, and "Alterar padrão" brings it back.
+function isSavedOutcome(outcome: CreateOutcome): boolean {
+  return outcome.kind === 'ACTIVE' || outcome.kind === 'PENDING_APPROVAL';
+}
+
 /**
  * The whole creation flow on one route (M23-S17): the pattern, its review and every outcome are
  * states of this component, so the typed pattern is never lost between them.
@@ -63,7 +72,9 @@ export function NewRecurringSchedulePage({
   const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
   const listHref = recurringScheduleListPath(tenantSlug);
 
-  const [draft, setDraft] = useState<RecurringScheduleDraft>(() => ({
+  // The form opens with defaults (the first service, 09:00, the earliest start date) or a renewal's
+  // prefill, so what would be lost is measured against the draft it opened with, not an empty one.
+  const [openingDraft] = useState<RecurringScheduleDraft>(() => ({
     serviceId: services[0]?.id ?? '',
     resourceIds: [],
     daysOfWeek: [],
@@ -72,6 +83,7 @@ export function NewRecurringSchedulePage({
     endsOn: '',
     ...initialDraft,
   }));
+  const [draft, setDraft] = useState<RecurringScheduleDraft>(openingDraft);
   const [step, setStep] = useState<Step>('pattern');
   const [outcome, setOutcome] = useState<CreateOutcome | null>(null);
   const create = useCreateRecurringSchedule();
@@ -91,6 +103,19 @@ export function NewRecurringSchedulePage({
   const text = useRequirementText();
   const feedback = useRecurringFormFeedback(service, draft);
   const { clear: clearFeedback, present } = feedback;
+  // The pattern and the review hold the draft; a result that saved a schedule leaves nothing to
+  // lose, while a conflict, a full cap or a failure keeps the draft in state and stays guarded.
+  const patternDirty = useRecurringPatternDirty({
+    service,
+    options: resources.data,
+    draft,
+    initialDraft: openingDraft,
+  });
+  const saved = step === 'result' && outcome !== null && isSavedOutcome(outcome);
+  const leaveGuard = useCustomerLeaveGuard(patternDirty && !saved, listHref);
+  const discardDialog = (
+    <UnsavedChangesDialog guard={leaveGuard} description={t('new.discardConfirmDescription')} />
+  );
 
   // Any edit clears the previous refusal message and field marks: they described the pattern as it was.
   const handleChange = useCallback(
@@ -161,8 +186,15 @@ export function NewRecurringSchedulePage({
     setStep('pattern');
   }
 
+  const withDialog = (view: React.JSX.Element): React.JSX.Element => (
+    <>
+      {view}
+      {discardDialog}
+    </>
+  );
+
   if (step === 'review') {
-    return (
+    return withDialog(
       <NewRecurringScheduleReview
         service={service}
         draft={draft}
@@ -170,7 +202,7 @@ export function NewRecurringSchedulePage({
         submitting={create.isPending}
         onConfirm={() => void handleConfirm()}
         onBack={() => setStep('pattern')}
-      />
+      />,
     );
   }
 
@@ -190,7 +222,7 @@ export function NewRecurringSchedulePage({
       );
     }
     if (outcome.kind !== 'PATTERN_REFUSED') {
-      return (
+      return withDialog(
         <NewRecurringScheduleResult
           outcome={outcome}
           service={service}
@@ -199,12 +231,12 @@ export function NewRecurringSchedulePage({
           retrying={create.isPending}
           onChangePattern={handleChangePattern}
           onRetry={() => void handleConfirm()}
-        />
+        />,
       );
     }
   }
 
-  return (
+  return withDialog(
     <NewRecurringScheduleForm
       services={services}
       tenantSlug={tenantSlug}
@@ -212,8 +244,9 @@ export function NewRecurringSchedulePage({
       onChange={handleChange}
       form={feedback}
       onReview={handleReview}
+      onCancelClick={leaveGuard.handleCancelClick}
       header={formHeader}
       title={formTitle}
-    />
+    />,
   );
 }

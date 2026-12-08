@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { CustomerBookingDetailResponse } from '@ikaro/types';
@@ -17,6 +17,14 @@ function TopbarStatusProbe(): React.JSX.Element {
       <p data-testid="probe-booking-status">{status?.bookingStatus ?? 'none'}</p>
       <p data-testid="probe-back-href">{status?.backHrefOverride ?? 'none'}</p>
       <p data-testid="probe-back-label">{status?.backLabelOverride ?? 'none'}</p>
+      <p data-testid="probe-back-handler">{status?.onBackOverride ? 'handler' : 'none'}</p>
+      <button
+        type="button"
+        data-testid="probe-topbar-back"
+        onClick={() => status?.onBackOverride?.()}
+      >
+        back
+      </button>
     </div>
   );
 }
@@ -29,6 +37,10 @@ function renderWithTopbarStatus(ui: React.ReactElement): ReturnType<typeof rende
     </CustomerTopbarStatusProvider>,
   );
 }
+
+// A stable router, as next's own: the leave guard re-registers the topbar back when it changes.
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, params?: Record<string, unknown>) => {
@@ -71,7 +83,13 @@ vi.mock('next-intl', () => ({
         statusCancelled: 'Cancelado',
         statusCompleted: 'Concluído',
       },
+      'common.unsavedChanges': {
+        title: 'Descartar alterações?',
+        keepEditing: 'Continuar editando',
+        discard: 'Descartar alterações',
+      },
       'customer.infoSubmit': {
+        discardConfirmDescription: 'Você tem uma resposta que ainda não foi enviada.',
         label: 'Mensagem',
         submit: 'Enviar resposta',
         submitting: 'Enviando...',
@@ -160,6 +178,7 @@ function makeBooking(
 describe('BookingDetailPage', () => {
   beforeEach(() => {
     submitInfoMock.mockReset();
+    router.push.mockReset();
   });
 
   it('syncs the back link and booking status to the shared topbar context', () => {
@@ -602,5 +621,139 @@ describe('BookingDetailPage — page-body notes', () => {
       /Cancelamento gratuito/,
     );
     expect(screen.getByTestId('action-pane-mobile')).not.toHaveTextContent(/Você pode reagendar/);
+  });
+});
+
+describe('BookingDetailPage — the unsaved info response', () => {
+  const infoRequested = (): CustomerBookingDetailResponse =>
+    makeBooking({
+      status: 'INFO_REQUESTED',
+      infoRequestMessage: 'Pode confirmar o polimento?',
+      infoResponseMessage: null,
+    });
+
+  beforeEach(() => {
+    submitInfoMock.mockReset();
+    router.push.mockReset();
+  });
+
+  function renderInfo(returnTo?: string): ReturnType<typeof render> {
+    return renderWithTopbarStatus(
+      <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" returnTo={returnTo} />,
+    );
+  }
+
+  it('other_statuses_keep_the_topbar_back_a_link', () => {
+    renderWithTopbarStatus(<BookingDetailPage booking={makeBooking()} tenantSlug="lavacar-bh" />);
+
+    expect(screen.getByTestId('probe-back-handler')).toHaveTextContent('none');
+  });
+
+  it('dirty_topbar_back_shows_dialog_and_discard_goes_to_returnTo', async () => {
+    const user = userEvent.setup();
+    renderInfo('/lavacar-bh/my-account/loyalty');
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+
+    await user.click(screen.getByTestId('probe-topbar-back'));
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(router.push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
+  });
+
+  it('clean_topbar_back_leaves_at_once', async () => {
+    const user = userEvent.setup();
+    renderInfo();
+    expect(screen.getByTestId('probe-back-handler')).toHaveTextContent('handler');
+
+    await user.click(screen.getByTestId('probe-topbar-back'));
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(router.push).toHaveBeenCalledWith('/lavacar-bh/my-account/bookings');
+  });
+
+  it('whitespace_only_is_clean', async () => {
+    const user = userEvent.setup();
+    renderInfo();
+    await user.type(screen.getByLabelText('Mensagem'), '   ');
+
+    await user.click(screen.getByTestId('probe-topbar-back'));
+
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
+    expect(router.push).toHaveBeenCalled();
+  });
+
+  it('keep_editing_keeps_text_and_photos', async () => {
+    const user = userEvent.setup();
+    renderInfo();
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+    await user.click(screen.getByTestId('probe-topbar-back'));
+
+    await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Mensagem')).toHaveValue('Sim, pode');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('failed_submit_stays_guarded', async () => {
+    submitInfoMock.mockRejectedValue(new Error('network'));
+    const user = userEvent.setup();
+    renderInfo();
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+    await user.click(
+      within(screen.getByTestId('action-pane-desktop')).getByRole('button', {
+        name: 'Enviar resposta',
+      }),
+    );
+    await screen.findByTestId('info-submit-error');
+
+    await user.click(screen.getByTestId('probe-topbar-back'));
+
+    expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
+  });
+
+  it('successful_submit_unguards_and_the_topbar_back_is_a_link_again', async () => {
+    submitInfoMock.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderInfo();
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+    await user.click(
+      within(screen.getByTestId('action-pane-desktop')).getByRole('button', {
+        name: 'Enviar resposta',
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByTestId('probe-back-handler')).toHaveTextContent('none'));
+  });
+
+  it('beforeunload_only_while_an_answer_is_held', async () => {
+    const user = userEvent.setup();
+    renderInfo();
+    const clean = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(clean);
+    expect(clean.defaultPrevented).toBe(false);
+
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+    const dirty = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
+  });
+
+  it('cancelar_solicitacao_link_is_not_guarded', async () => {
+    const user = userEvent.setup();
+    renderInfo();
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+
+    const link = within(screen.getByTestId('action-pane-desktop')).getByRole('link', {
+      name: 'Cancelar solicitação',
+    });
+    const notPrevented = fireEvent.click(link);
+
+    expect(notPrevented).toBe(true);
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
   });
 });

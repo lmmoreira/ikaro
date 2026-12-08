@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CustomerTopbarStatusProvider,
   useCustomerTopbarStatus,
@@ -68,6 +68,41 @@ describe('CustomerTopbarStatusProvider', () => {
 
     expect(screen.getByText('/lavacar-bh/my-account/bookings')).toBeInTheDocument();
     expect(screen.getByText('Agendamentos')).toBeInTheDocument();
+  });
+
+  it('lets consumers register and clear the back handler', async () => {
+    const onBack = vi.fn();
+    function BackProbe(): React.JSX.Element {
+      const status = useCustomerTopbarStatus();
+      return (
+        <div>
+          <p>{status?.onBackOverride === null ? 'no-handler' : 'handler'}</p>
+          <button type="button" onClick={() => status?.setOnBackOverride(() => onBack)}>
+            register
+          </button>
+          <button type="button" onClick={() => status?.setOnBackOverride(null)}>
+            clear
+          </button>
+          <button type="button" onClick={() => status?.onBackOverride?.()}>
+            call
+          </button>
+        </div>
+      );
+    }
+    render(
+      <CustomerTopbarStatusProvider>
+        <BackProbe />
+      </CustomerTopbarStatusProvider>,
+    );
+    expect(screen.getByText('no-handler')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'register' }));
+    await userEvent.click(screen.getByRole('button', { name: 'call' }));
+    expect(screen.getByText('handler')).toBeInTheDocument();
+    expect(onBack).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'clear' }));
+    expect(screen.getByText('no-handler')).toBeInTheDocument();
   });
 
   it('returns null outside the provider', () => {

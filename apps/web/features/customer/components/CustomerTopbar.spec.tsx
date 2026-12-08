@@ -158,6 +158,45 @@ describe('CustomerTopbar', () => {
     expect(backLink).toHaveAttribute('href', '/lavacar-bh/my-account/bookings');
   });
 
+  function BackHandlerSetter({ onBack }: { onBack: () => void }): React.JSX.Element {
+    const status = useCustomerTopbarStatus();
+    const setOnBackOverride = status?.setOnBackOverride;
+    useEffect(() => {
+      setOnBackOverride?.(() => onBack);
+    }, [setOnBackOverride, onBack]);
+    return <></>;
+  }
+
+  it('renders_a_button_when_onBackOverride_is_set_and_a_link_otherwise', () => {
+    const onBack = vi.fn();
+    render(
+      <CustomerTopbarStatusProvider>
+        <BackHrefSetter href="/lavacar-bh/my-account/bookings" label="Agendamentos" />
+        <BackHandlerSetter onBack={onBack} />
+        <CustomerTopbar {...DEFAULT_PROPS} />
+      </CustomerTopbarStatusProvider>,
+    );
+
+    const back = screen.getByTestId('topbar-back-link');
+    expect(back.tagName).toBe('BUTTON');
+    expect(back).toHaveTextContent('Agendamentos');
+    expect(screen.queryByRole('link', { name: 'Agendamentos' })).not.toBeInTheDocument();
+  });
+
+  it('button_click_calls_the_handler', () => {
+    const onBack = vi.fn();
+    render(
+      <CustomerTopbarStatusProvider>
+        <BackHrefSetter href="/lavacar-bh/my-account/bookings" label="Agendamentos" />
+        <BackHandlerSetter onBack={onBack} />
+        <CustomerTopbar {...DEFAULT_PROPS} />
+      </CustomerTopbarStatusProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId('topbar-back-link'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the booking status badge when bookingStatus is set', () => {
     render(
       <CustomerTopbarStatusProvider>

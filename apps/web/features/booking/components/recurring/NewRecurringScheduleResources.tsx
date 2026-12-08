@@ -13,6 +13,7 @@ import {
   optionsForChoice,
   visibleRequirementLines,
 } from '@/features/booking/model/recurring-requirements';
+import { resolveResourcePicks } from '@/features/booking/model/recurring-pattern-dirty';
 import type { RecurringScheduleDraft } from '@/features/booking/model/recurring-schedule-form';
 import { useRecurringResourceOptions } from '../../hooks/useRecurringResourceOptions';
 import { resourceFieldName } from './use-recurring-form-feedback';
@@ -50,19 +51,12 @@ export function useResourcePicks({
   const options = query.data;
 
   useEffect(() => {
-    if (options === undefined || choices.length === 0) return;
-    const next = choices.map((line) => {
-      const offered = optionsForChoice(options, line);
-      const current = draft.resourceIds[line.choiceIndex] ?? null;
-      if (current !== null && offered.some((option) => option.resourceId === current)) {
-        return current;
-      }
-      return offered[0]?.resourceId ?? null;
-    });
+    if (service === null || options === undefined || choices.length === 0) return;
+    const next = resolveResourcePicks(service, options, draft.resourceIds);
     if (next.some((resourceId, index) => resourceId !== (draft.resourceIds[index] ?? null))) {
       onChange({ resourceIds: next });
     }
-  }, [choices, options, draft.resourceIds, onChange]);
+  }, [service, choices, options, draft.resourceIds, onChange]);
 
   const hasEmptyGroup =
     options !== undefined && choices.some((line) => optionsForChoice(options, line).length === 0);
