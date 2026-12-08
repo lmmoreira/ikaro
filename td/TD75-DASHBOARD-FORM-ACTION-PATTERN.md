@@ -7,7 +7,7 @@
 - **Context**: `apps/web` only: `shared/components/ui/form-action-pane.tsx`, `shared/components/DiscardChangesDialog.tsx`, the dashboard edit, create and confirmation screens of `features/booking`, `features/staff`, `features/platform` (Settings) and `features/billing`, plus `docs/ENGINEERING_RULES_FRONTEND.md`
 - **Created**: 2026-12-05
 - **Discovered**: testing M26-S30 (the Billing Plano tab) by hand, 2026-12-05: the Billing tabs showed "Descartar alterações", Service edit showed "Cancelar" with a dialog, Resources showed "Cancelar" with no dialog, and Settings showed only "Salvar".
-- **Decision status**: Ready for discovery in the dependency order below. Story 0 (the audit) is done (PR #887, 2026-12-05) and revised the later stories, adding Stories 6, 7 and 8; Story 2 is done (PR #889, 2026-12-06); Story 3 is done (PR #890, 2026-12-06); Story 4 is done (PR #891, 2026-12-07); Story 5 is done (PR #895, 2026-12-07); the remaining stories follow in the dependency order below, and each still begins with `/story-discovery`.
+- **Decision status**: Ready for discovery in the dependency order below. Story 0 (the audit) is done (PR #887, 2026-12-05) and revised the later stories, adding Stories 6, 7 and 8; Story 2 is done (PR #889, 2026-12-06); Story 3 is done (PR #890, 2026-12-06); Story 4 is done (PR #891, 2026-12-07); Story 5 is done (PR #895, 2026-12-07); Story 6 is done (PR #896, 2026-12-08); the remaining stories follow in the dependency order below, and each still begins with `/story-discovery`.
 - **Related**: `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` § M26-S30 (the "Descartar alterações" decision on the Billing tabs), `apps/web/features/booking/components/dashboard/services/useServiceEditLeaveGuard.ts` (the existing guard and the 2026-09-18 decision that left shell navigation unguarded), `docs/ENGINEERING_RULES_FRONTEND.md` (UI layer model, the `DiscardChangesDialog` row), `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md` § 3. Shared Component Library (the "Tabbed single-page editor pattern" paragraph)
 
 ## Problem
@@ -765,7 +765,7 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 ---
 
-### Story 6 — The action pane holds buttons and results only
+### Story 6 — The action pane holds buttons and results only ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** L
