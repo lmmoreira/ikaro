@@ -147,6 +147,7 @@ describe('BookingDetailAsideCard', () => {
         expect(scoped.queryByText(/Se foi um engano/)).not.toBeInTheDocument();
         expect(scoped.queryByText(/Somente gerentes podem corrigir/)).not.toBeInTheDocument();
         expect(scoped.queryByText(/Nenhuma ação disponível/)).not.toBeInTheDocument();
+        expect(scoped.queryByText('Ações')).not.toBeInTheDocument();
       }
     },
   );

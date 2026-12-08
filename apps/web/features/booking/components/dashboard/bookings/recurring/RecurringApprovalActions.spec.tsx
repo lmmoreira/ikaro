@@ -76,6 +76,7 @@ describe('RecurringApprovalActions', () => {
       expect(container).not.toHaveTextContent(/Este pedido não tem mais ações disponíveis/);
       expect(container).not.toHaveTextContent(/Este pedido já foi decidido/);
       expect(container).not.toHaveTextContent(/Uma única decisão/);
+      expect(container).not.toHaveTextContent('Ações');
     },
   );
 });

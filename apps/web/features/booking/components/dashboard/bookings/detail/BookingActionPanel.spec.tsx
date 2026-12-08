@@ -18,7 +18,7 @@ describe('BookingActionPanel', () => {
       />,
     );
 
-    expect(screen.getByText('Ações')).toBeInTheDocument();
+    expect(screen.queryByText('Ações')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Aprovar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rejeitar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pedir info' })).toBeInTheDocument();
@@ -169,7 +169,7 @@ describe('BookingActionPanel', () => {
     });
   });
   describe('compact copy (the fixed mobile bar, TD57-S12)', () => {
-    it('drops the heading and keeps the no-show hint id distinct from the desktop copy', () => {
+    it('keeps the no-show hint id distinct from the desktop copy', () => {
       renderWithIntl(
         <BookingActionPanel
           bookingStatus={BOOKING_STATUS.APPROVED}
@@ -183,7 +183,6 @@ describe('BookingActionPanel', () => {
         />,
       );
 
-      expect(screen.queryByText('Ações')).not.toBeInTheDocument();
       expect(screen.getByTestId('no-show-hint-mobile')).toHaveAttribute(
         'id',
         'no-show-hint-mobile',

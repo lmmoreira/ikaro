@@ -29,7 +29,6 @@ export function MarkCompleteActionRail({
       feedback={error ? { variant: 'error', title: error, testId: 'mark-complete-error' } : null}
       actions={
         <div className="space-y-3">
-          <p className="text-sm font-semibold text-gray-900">{t('actionsSection')}</p>
           <Button
             type="submit"
             disabled={isSubmitting}

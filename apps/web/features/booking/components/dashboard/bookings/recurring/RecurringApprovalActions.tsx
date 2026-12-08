@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { LabeledSection } from '@/shared/components/ui/labeled-section';
 
 // The action panel sits in a fixed bar at the bottom of the screen on mobile and in the right column
 // on desktop — the same shape as the booking detail's panels.
@@ -38,38 +37,36 @@ export function RecurringApprovalActions({
 
   return (
     <div className={ACTION_BAR_CLASSES}>
-      <LabeledSection title={t('actionsSection')}>
-        <Card>
-          <CardContent className="space-y-3 p-4">
-            {canDecide ? (
-              <>
-                {canApprove ? (
-                  <Button
-                    type="button"
-                    className="w-full"
-                    disabled={isSubmitting}
-                    onClick={onApprove}
-                  >
-                    {isRetry ? t('retryApprove') : t('approveButton')}
-                  </Button>
-                ) : null}
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          {canDecide ? (
+            <>
+              {canApprove ? (
                 <Button
                   type="button"
-                  variant="destructive-outline"
                   className="w-full"
                   disabled={isSubmitting}
-                  onClick={onReject}
+                  onClick={onApprove}
                 >
-                  {t('rejectButton')}
+                  {isRetry ? t('retryApprove') : t('approveButton')}
                 </Button>
-              </>
-            ) : null}
-            <Button asChild variant={canDecide ? 'surface' : 'default'} className="w-full">
-              <Link href={backHref}>{commonT('back')}</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </LabeledSection>
+              ) : null}
+              <Button
+                type="button"
+                variant="destructive-outline"
+                className="w-full"
+                disabled={isSubmitting}
+                onClick={onReject}
+              >
+                {t('rejectButton')}
+              </Button>
+            </>
+          ) : null}
+          <Button asChild variant={canDecide ? 'surface' : 'default'} className="w-full">
+            <Link href={backHref}>{commonT('back')}</Link>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

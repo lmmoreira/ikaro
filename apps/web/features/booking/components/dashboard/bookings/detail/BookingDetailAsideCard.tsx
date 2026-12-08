@@ -11,10 +11,6 @@ import { BookingActionPanel } from './BookingActionPanel';
 import { BookingDecisionPanel } from './BookingDecisionPanel';
 import type { BookingDetailActionState } from '@/features/booking/model/booking-detail-state';
 
-function PaneHeading({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
-  return <p className="text-sm font-semibold text-gray-900">{children}</p>;
-}
-
 function BackToAgendaButton({ backHref }: { readonly backHref: string }): React.JSX.Element {
   const commonT = useTranslations('common');
 
@@ -33,17 +29,10 @@ function BackToAgendaPane({
   readonly backHref: string;
   readonly feedback: FeedbackModel | null;
 }): React.JSX.Element {
-  const t = useTranslations('dashboard.bookingDetail');
-
   return (
     <ActionPane
       feedback={feedback}
-      actions={
-        <div className="space-y-3">
-          <PaneHeading>{t('actionsSection')}</PaneHeading>
-          <BackToAgendaButton backHref={backHref} />
-        </div>
-      }
+      actions={<BackToAgendaButton backHref={backHref} />}
       mobileActions={<BackToAgendaButton backHref={backHref} />}
     />
   );
@@ -88,18 +77,7 @@ function SlotConflictPane({
     </Button>
   );
 
-  return (
-    <ActionPane
-      feedback={feedback}
-      actions={
-        <div className="space-y-3">
-          <PaneHeading>{t('actionsSection')}</PaneHeading>
-          {backButton}
-        </div>
-      }
-      mobileActions={backButton}
-    />
-  );
+  return <ActionPane feedback={feedback} actions={backButton} mobileActions={backButton} />;
 }
 
 function CorrectNoShowPane({
