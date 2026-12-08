@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HotsiteServiceResponse } from '@ikaro/types';
@@ -13,6 +13,7 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  makeTestQueryClient,
   renderWithIntl,
 } from '@/test-utils';
 import {
@@ -77,7 +78,7 @@ function renderPage(
     initialDraft?: Partial<RecurringScheduleDraft>;
   } = {},
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = makeTestQueryClient();
   return renderWithIntl(
     <QueryClientProvider client={queryClient}>
       <CustomerTopbarStatusProvider>
@@ -264,6 +265,24 @@ describe('NewRecurringSchedulePage — unsaved changes, the review step and the 
 
     expect(dialogTitle()).not.toBeInTheDocument();
     expect(push).toHaveBeenCalledWith(LIST_HREF);
+  });
+
+  it('a_question_open_while_the_schedule_is_created_closes_with_the_result', async () => {
+    let finish: (value: { id: string; status: string }) => void = () => undefined;
+    createRecurringScheduleAsCustomer.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderPage({ initialDraft: READY });
+    await dirtyReviewThenConfirm();
+    topbarBack();
+    expect(await screen.findByText('Descartar alterações?')).toBeInTheDocument();
+
+    await act(async () => finish({ id: 's-1', status: 'ACTIVE' }));
+
+    await screen.findByTestId('new-schedule-created');
+    expect(dialogTitle()).not.toBeInTheDocument();
   });
 
   it.each([

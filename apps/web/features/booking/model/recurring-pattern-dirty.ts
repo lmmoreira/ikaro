@@ -42,8 +42,10 @@ export function isRecurringPatternDirty(
   initialDraft: RecurringScheduleDraft,
   preselected: readonly (string | null)[] | null,
 ): boolean {
+  // The weekday picker rebuilds its value in option order, so a stored schedule in another order
+  // would read as edited after a toggle off and on: the weekdays are a set, the resources are not.
   const withoutResources = (value: RecurringScheduleDraft): string =>
-    JSON.stringify({ ...value, resourceIds: [] });
+    JSON.stringify({ ...value, daysOfWeek: [...value.daysOfWeek].sort(), resourceIds: [] });
   if (withoutResources(draft) !== withoutResources(initialDraft)) return true;
   // No resources yet means none was picked, by the form or by the user.
   if (draft.resourceIds.length === 0) return false;

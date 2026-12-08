@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { useEffect } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearPublicEnv, stubPublicEnv } from '@/test-utils';
 import { CustomerTenantAccessProvider } from './customer-tenant-access-context';
@@ -181,6 +182,18 @@ describe('CustomerTopbar', () => {
     expect(back.tagName).toBe('BUTTON');
     expect(back).toHaveTextContent('Agendamentos');
     expect(screen.queryByRole('link', { name: 'Agendamentos' })).not.toBeInTheDocument();
+  });
+
+  it('has no axe violations with the guarded back button', async () => {
+    const { container } = render(
+      <CustomerTopbarStatusProvider>
+        <BackHrefSetter href="/lavacar-bh/my-account/bookings" label="Agendamentos" />
+        <BackHandlerSetter onBack={vi.fn()} />
+        <CustomerTopbar {...DEFAULT_PROPS} />
+      </CustomerTopbarStatusProvider>,
+    );
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('button_click_calls_the_handler', () => {

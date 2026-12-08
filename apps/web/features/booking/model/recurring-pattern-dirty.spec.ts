@@ -77,6 +77,16 @@ describe('isRecurringPatternDirty', () => {
     expect(isRecurringPatternDirty({ ...INITIAL, daysOfWeek: [] }, INITIAL, null)).toBe(false);
   });
 
+  it('compares the weekdays as a set, not in array order', () => {
+    const opened: RecurringScheduleDraft = { ...INITIAL, daysOfWeek: ['wednesday', 'monday'] };
+    expect(
+      isRecurringPatternDirty({ ...opened, daysOfWeek: ['monday', 'wednesday'] }, opened, null),
+    ).toBe(false);
+    expect(
+      isRecurringPatternDirty({ ...opened, daysOfWeek: ['monday', 'friday'] }, opened, null),
+    ).toBe(true);
+  });
+
   it('treats the resources the form picked itself as clean', () => {
     expect(
       isRecurringPatternDirty({ ...INITIAL, resourceIds: ['room-a'] }, INITIAL, ['room-a']),

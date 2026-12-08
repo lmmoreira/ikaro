@@ -133,6 +133,20 @@ describe('useUnsavedChangesGuard', () => {
     expect(push).toHaveBeenCalledWith('/dashboard/services');
   });
 
+  it('closes an open question when the form turns clean', () => {
+    const { result, rerender } = renderHook(
+      ({ isDirty }) => useUnsavedChangesGuard({ isDirty, leaveHref: '/x' }),
+      { initialProps: { isDirty: true } },
+    );
+    act(() => result.current.requestLeave());
+    expect(result.current.discardConfirmOpen).toBe(true);
+
+    rerender({ isDirty: false });
+
+    expect(result.current.discardConfirmOpen).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('clears the topbar back on unmount', () => {
     const setOnBackOverride = vi.fn();
     const { unmount } = renderHook(() =>
