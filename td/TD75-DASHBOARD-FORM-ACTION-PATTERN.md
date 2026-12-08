@@ -891,32 +891,57 @@ Revised by the Story 0 audit: Stories 6, 7 and 8 are new, Story 4 is smaller, St
 
 **Agent:** frontend-ts
 **Complexity:** M
-**Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md` (the "Form actions and unsaved changes" section that Story 1 adds, with the shell-navigation status Story 5 settles) and § UI layer model; this TD's `## Audit findings (Story 0)` customer table and its chrome note
+**Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md` (§ One dialog, and the status of shell navigation, with its customer paragraph; § UI layer model); this TD's `## Audit findings (Story 0)` customer table and its chrome note
 **Dependencies:** Story 5, Story 7
-**Pattern:** to be named at discovery; it follows the outcome of Story 5 (the same options: leave unguarded and document it, a provider above shell and page, or a router-level intercept), applied to `CustomerShell`
+**Pattern:** reuse of Story 5's interceptor slot, moved to `shared/` so both shells use one implementation; the customer shell mounts the same provider and its nav links are the same `ShellNavLink`. Force: the second shell must ask the page through the one-ref slot instead of owning page state, and a copy of the provider and link (or a customer import of the dashboard shell) would duplicate or couple the two shells.
 
-**Description:** Added by the Story 0 audit so that every unguarded exit it records has an owner. A customer with unsaved edits in the New recurring flow or the info-response form can leave through the tab nav (`CustomerTabNav`), the `+ Novo` menu or the avatar menu with no prompt (on mobile only the avatar menu and the topbar back remain: `CustomerBottomNav` shows only on the three tab routes, `shouldShowCustomerBottomNav` in `customer-nav-items.ts`, and both forms are drill-down routes, so it is not an exit); Story 7 guards the two forms' own buttons and the topbar back link only. This story decides, with Story 5's outcome in hand, whether those three exits are guarded, and either guards them through the same mechanism or records "left unguarded, and why" in Story 1's section. ⚪ exploratory: it ships only after the options are weighed, and may end as "left unguarded, documented"; it is last in the graph so that Story 5 has settled the mechanism first.
+**Description:** Added by the Story 0 audit so that every unguarded exit it records has an owner. A customer with unsaved edits in the New recurring flow or the info-response form can leave through the tab nav (`CustomerTabNav`), the `+ Novo` menu or the avatar menu with no prompt (on mobile only the avatar menu and the topbar back remain: `CustomerBottomNav` shows only on the three tab routes, `shouldShowCustomerBottomNav` in `customer-nav-items.ts`, and both forms are drill-down routes, so it is not an exit); Story 7 guards the two forms' own buttons and the topbar back link only. **Decided at discovery (2026-12-08): guarded**, through Story 5's mechanism.
 
 **Backend HTTP surface:** none
 **BFF endpoint spec:** none
-**New migration / i18n keys / env vars / feature flags:** none expected (Story 2's dialog keys are reused)
+**New migration / i18n keys / env vars / feature flags:** none (the two Story 7 description keys and `common.unsavedChanges.*` are reused)
 
-**Files to create/modify:**
-- `apps/web/features/customer/components/CustomerTabNav.tsx`, `CustomerTopbar.tsx` and the avatar and `+ Novo` menu components it renders (modify, if the guard option is chosen) and their specs
-- the shared provider or hook of Stories 2 and 5 (modify: the customer shell registers with it)
-- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: the rule's status for customer navigation)
+**Files to create/modify** (locked at discovery, 2026-12-08):
+- `apps/web/shared/lib/unsaved-changes/navigation-guard-context.tsx` + `.spec.tsx` (moved with `git mv` from `shells/dashboard/components/`; content unchanged)
+- `apps/web/shared/components/ShellNavLink.tsx` + `.spec.tsx` (moved with `git mv`; its comment, which describes the dashboard's Sidebar, BottomNav and MoreSheet, is reworded to say "a shell navigation item")
+- import-path updates only: `apps/web/shells/dashboard/components/{Sidebar,BottomNav,MoreSheet,SchedulingExceptionsNavItem,topbar-status-context,use-dashboard-leave-guard,use-dashboard-navigation-guard}` and the specs that import the moved files (`ShellNavigationGuardDialog.spec.tsx`, `use-dashboard-leave-guard.spec.tsx`, `use-dashboard-navigation-guard.spec.tsx`, the four nav specs), `apps/web/features/platform/components/hotsite/useHotsiteLeaveGuard.ts`, `apps/web/features/billing/components/BillingTabs.spec.tsx`, `apps/web/test-utils.tsx`
+- `apps/web/features/customer/components/customer-topbar-status-context.tsx` + spec (modify: composes `NavigationGuardProvider`, as `DashboardTopbarStatusProvider` does)
+- `apps/web/features/customer/components/use-customer-leave-guard.ts` + spec (modify: passes `registry?.register`; the "no interceptor yet" comment goes)
+- `CustomerTabNav.tsx`, `CustomerBottomNav.tsx`, `NewReservationMenu.tsx`, `CustomerTopbar.tsx` + their four specs (modify: every nav `Link` becomes `ShellNavLink`; the logout `<a>` stays; the `+ Novo` popover still closes on a blocked click). The bottom nav is converted although it is not an exit of the two guarded forms: every nav link of a shell is `ShellNavLink`, so a guarded page that later lands on a tab route is not a trap
+- `apps/web/e2e/my-account-recurring-schedule-create.spec.ts` (modify: one `test.step`)
+- `docs/ENGINEERING_RULES_FRONTEND.md` (modify: customer navigation is guarded; the moved paths), `journeys/customer/form-actions.md` (the checkbox at line 35), `journeys/customer/prototypes/form-actions/dev-notes.md` (line 20), `td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` (this contract and the status line)
+- verify-only: `CustomerShell.tsx`, `app/[slug]/my-account/layout.tsx`, `NewRecurringSchedulePage.tsx`, `InfoSubmitForm.tsx`, `apps/web/__mocks__/next-link.ts`, `use-unsaved-changes-guard.ts`, `DiscardChangesDialog.tsx`
 
 **Acceptance criteria — product:**
-- [ ] With unsaved edits in a customer form, a click on a tab, the `+ Novo` menu or the avatar menu asks "Continuar editando" or "Descartar alterações"; with nothing edited it navigates at once.
-- [ ] Or, if discovery settles on leaving it unguarded: the rule states that customer navigation is not guarded and why.
+- [ ] With unsaved edits in the New recurring flow or the info-response form, a click on a tab, a `+ Novo` item, or "back to site" or "switch tenant" in the avatar menu asks "Continuar editando" or "Descartar alterações"; keeping editing stays on the page with the edits, discarding goes to the clicked item. With nothing edited it navigates at once.
+- [ ] A click on the page's own path is not a leave. A modified click (new tab) and the logout link are not intercepted; with unsaved edits, logout shows the browser's own prompt.
+- [ ] After this story ships, the rule's status for customer navigation reads "guarded".
 
 **Acceptance criteria — technical:**
-- If the guard is built:
-  - [ ] unit: one spec per guarded nav component: dirty blocks and asks; clean navigates (the negative guarantee has its own named test)
-  - [ ] E2E: one Playwright scenario on the dirty New recurring form clicking a tab
-- If discovery leaves it unguarded:
-  - [ ] no code changes; the rule in `docs/ENGINEERING_RULES_FRONTEND.md` records the decision and its reason, and the story ends with that doc change and no test
+- Unit:
+  - [ ] `CustomerTabNav.spec.tsx`: `dirty_tab_click_is_taken_over_by_the_page`; `clean_tab_click_navigates` (negative guarantee)
+  - [ ] `CustomerBottomNav.spec.tsx`: the same pair
+  - [ ] `NewReservationMenu.spec.tsx`: `dirty_item_click_asks_and_closes_the_popover` (both items); `clean_item_click_navigates` (negative guarantee); `the_current_page_is_not_a_leave`
+  - [ ] `CustomerTopbar.spec.tsx`: `dirty_back_to_site_and_switch_tenant_ask`; `clean_avatar_links_navigate` (negative guarantee); `logout_stays_a_plain_anchor_and_is_not_intercepted` (negative guarantee)
+  - [ ] `use-customer-leave-guard.spec.tsx`: `registers_the_interceptor_and_a_dirty_click_asks`; `without_a_provider_nothing_is_intercepted`
+  - [ ] `customer-topbar-status-context.spec.tsx`: `the_provider_supplies_the_navigation_slot`
+  - [ ] `NewRecurringSchedulePage.guard.spec.tsx` and the `InfoSubmitForm` spec: a nav-item click with edits asks; confirm goes to the clicked href (not the leave target); keep editing keeps the draft or the text and photos
+  - [ ] the moved `navigation-guard-context.spec.tsx` and `ShellNavLink.spec.tsx` and every dashboard spec stay green with only import paths changed
+- Tenant isolation: none, no data access changes
+- Integration: none, no backend
+- E2E:
+  - [ ] one `test.step` in the first test of `my-account-recurring-schedule-create.spec.ts`, next to Story 7's step: on the dirty review step click the "Agendamentos" tab, the dialog asks; "Continuar editando" stays on review with the draft; click the tab again and "Descartar alterações" lands on the bookings page; then open the recurring list (`LIST_URL`) and assert its empty state is still there (nothing was created). A step, not a test: same route and customer, no extra seeding.
+- Observability: none
 - [ ] Coverage ≥80% on changed code
-- [ ] `tsc --noEmit` clean, lint clean
+- [ ] `tsc --noEmit` clean, lint clean, `pnpm dep-cruise` clean (`shared/` imports no shell)
+- [ ] `pnpm architecture-check` clean (doc edits)
 
-**Non-goals:** the dashboard shell (Story 5); the two forms' own buttons and the topbar back link (Story 7).
+**Resolved during story-discovery (2026-12-08):**
+- **Pattern:** reuse of Story 5's slot, moved to `shared/` — force: one implementation for both shells; a copy duplicates, a customer import of `shells/dashboard` couples the customer account to the manager shell (allowed by dep-cruise, `scripts/dependency-cruiser.config.cjs:205-211`, but not wanted).
+- **Decisions:** 1. Guard the customer's navigation instead of documenting it unguarded (decided by: user, 2026-12-08). 2. Move `navigation-guard-context.tsx` and `ShellNavLink.tsx` to `shared/` (decided by: user, 2026-12-08, over importing the dashboard files or duplicating). 3. The bottom nav is converted too (decided by: evidence, the dashboard's "every nav link" rule; author). 4. Logout stays a plain anchor with the browser prompt, as Story 5 decided with the user (2026-12-07). 5. No new prototype: the dialog is the one Story 7 validated (`05-new-recurring-dirty-dialog.html`). 6. E2E is a step of the Story 7 test, asserting against the recurring list, not the bookings list (reviewer-accepted: an empty bookings list cannot prove no schedule was created).
+- **Design review:** navigation slot → port `NavigationInterceptor`/`RegisterNavigationInterceptor` (core hook file); adapters: `useDashboardLeaveGuard`, `useCustomerLeaveGuard`; provided by `NavigationGuardProvider` mounted in each shell's topbar-status provider, no module state. Likely next changes: a third guarded customer form → 0 shell files; a new customer nav entry → `ShellNavLink`, 1 file. Load: n/a — not a hot path (one ref read per click).
+- **Out of scope / Non-goals:** the dashboard shell's behaviour (Story 5); the two forms' own buttons and the topbar back (Story 7); the browser Back button; a logout dialog; the Reschedule form and the profile-completion modal (Story 1 ruling).
+- **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (0 critical, 2 important, 1 minor; the blocker was the two design choices, answered by the user). All three findings accepted and re-verified (a named clean test for the avatar menu, the E2E assertion against the recurring list, the reworded `ShellNavLink` comment); no second round, the rework only adopted the reviewer's points.
+- **Not verified:** browser behaviour of `onNavigate` inside the avatar `<details>` and the `+ Novo` popover, by hand in the local E2E stack before the PR: expected, a blocked click shows the dialog, the popover is closed, "Continuar editando" returns focus to the page, and the `<details>` may stay open under the dialog (existing behaviour); locale parity (no new keys); that `CustomerShell.spec.tsx` needs no provider change.
+
+---
