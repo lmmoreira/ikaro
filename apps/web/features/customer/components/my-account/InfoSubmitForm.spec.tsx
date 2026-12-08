@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { InfoSubmitButton, InfoSubmitForm, useInfoSubmit } from './InfoSubmitForm';
@@ -119,5 +119,44 @@ describe('InfoSubmitForm', () => {
     expect(failure).toHaveAttribute('role', 'alert');
     expect(textarea).toHaveValue('Minha resposta');
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeEnabled();
+  });
+});
+
+describe('useInfoSubmit — what a leave would throw away', () => {
+  const dirty = () => renderHook(() => useInfoSubmit({ bookingId: 'b1', onSubmitted: vi.fn() }));
+
+  it('is clean when nothing was typed, and for whitespace only', () => {
+    const { result } = dirty();
+    expect(result.current.isDirty).toBe(false);
+
+    act(() => result.current.changeMessage('   '));
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('typed_text_makes_the_form_dirty, and clearing it makes it clean again', () => {
+    const { result } = dirty();
+    act(() => result.current.changeMessage('Sim, pode'));
+    expect(result.current.isDirty).toBe(true);
+
+    act(() => result.current.changeMessage(''));
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('a_photo_makes_it_dirty', () => {
+    const { result } = dirty();
+    act(() => result.current.setPhotoUrls(['tenants/t1/bookings/b1/a.jpg']));
+    expect(result.current.isDirty).toBe(true);
+
+    act(() => result.current.setPhotoUrls([]));
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('an_upload_in_flight_makes_it_dirty', () => {
+    const { result } = dirty();
+    act(() => result.current.setPhotosUploading(true));
+    expect(result.current.isDirty).toBe(true);
+
+    act(() => result.current.setPhotosUploading(false));
+    expect(result.current.isDirty).toBe(false);
   });
 });

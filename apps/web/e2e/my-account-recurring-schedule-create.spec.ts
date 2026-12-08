@@ -62,6 +62,35 @@ test.describe('customer my-account: creating a recurring reservation (M23-S17, U
         }
       });
 
+      // TD75 Story 7: the topbar back is guarded on the review step too. Same route and customer as
+      // the creation below, and it ends without creating anything, so the empty list is still there.
+      await test.step('the topbar back asks on the review step, keeps the draft, and discards without creating', async () => {
+        await customer.page.goto(NEW_SCHEDULE_PATH);
+        await fillRecurringForm(customer.page, {
+          service,
+          weekdays: WEEKDAYS,
+          startTime: '11:00',
+          startsOn: termDate(5),
+          endsOn: termDate(18),
+        });
+        await desktopPane(customer.page).getByTestId('new-schedule-review').click();
+        await expect(desktopPane(customer.page).getByTestId('new-schedule-confirm')).toBeVisible();
+
+        await customer.page.getByTestId('topbar-back-link').click();
+        const dialog = customer.page.getByRole('alertdialog');
+        await expect(dialog).toBeVisible();
+        await expect(customer.page).toHaveURL(NEW_SCHEDULE_PATH);
+
+        await dialog.getByRole('button', { name: 'Continuar editando' }).click();
+        await expect(dialog).not.toBeVisible();
+        await expect(desktopPane(customer.page).getByTestId('new-schedule-confirm')).toBeVisible();
+
+        await customer.page.getByTestId('topbar-back-link').click();
+        await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
+        await expect(customer.page).toHaveURL(LIST_URL);
+        await expect(customer.page.getByTestId('recurring-schedules-empty')).toBeVisible();
+      });
+
       await customer.page.goto(NEW_SCHEDULE_PATH);
       await createThroughForm(
         customer.page,

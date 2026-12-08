@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HotsiteServiceResponse, RecurringBookingScheduleListItem } from '@ikaro/types';
@@ -14,10 +14,14 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  makeTestQueryClient,
   renderWithIntl,
 } from '@/test-utils';
 import { NewRecurringSchedulePage } from './NewRecurringSchedulePage';
 
+// A stable router, as next's own: the page's leave guard re-registers the topbar back when it changes.
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const createRecurringScheduleAsCustomer = vi.hoisted(() => vi.fn());
 vi.mock('@/features/booking/api/recurring-booking-schedules', () => ({
   createRecurringScheduleAsCustomer,
@@ -71,7 +75,7 @@ function renderPage(
     emptyReason?: 'NONE_ENABLED' | 'NONE_QUALIFY';
   } = {},
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = makeTestQueryClient();
   return renderWithIntl(
     <QueryClientProvider client={queryClient}>
       <NewRecurringSchedulePage

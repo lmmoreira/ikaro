@@ -72,13 +72,19 @@ interface DiscardConfirmation {
   readonly close: () => void;
 }
 
-function useDiscardConfirmation(): DiscardConfirmation {
+function useDiscardConfirmation(isDirty: boolean): DiscardConfirmation {
   const [state, setState] = useState<{ open: boolean; href: string | null }>({
     open: false,
     href: null,
   });
   const ask = useCallback((href: string | null) => setState({ open: true, href }), []);
-  const close = useCallback(() => setState({ open: false, href: null }), []);
+  const close = useCallback(
+    () => setState((current) => (current.open ? { open: false, href: null } : current)),
+    [],
+  );
+  // Nothing left to lose (the save finished while the question was open): the question goes too.
+  // Adjusted while rendering, not in an effect, so the dialog never paints over a finished save.
+  if (!isDirty && state.open) setState({ open: false, href: null });
   return { ...state, ask, close };
 }
 
@@ -112,7 +118,7 @@ export function useShellNavigationGuard({
   registerNavigationInterceptor,
 }: ShellNavigationGuardOptions): ShellNavigationGuard {
   const router = useRouter();
-  const confirmation = useDiscardConfirmation();
+  const confirmation = useDiscardConfirmation(isDirty);
   const { ask, close, href } = confirmation;
 
   useShellInterception(isDirty, ask, registerNavigationInterceptor);
@@ -137,7 +143,7 @@ export function useUnsavedChangesGuard({
   registerNavigationInterceptor,
 }: UnsavedChangesGuardOptions): UnsavedChangesGuard {
   const router = useRouter();
-  const confirmation = useDiscardConfirmation();
+  const confirmation = useDiscardConfirmation(isDirty);
   const { ask, close, href } = confirmation;
   const requestLeave = useCallback(() => {
     if (isDirty) {

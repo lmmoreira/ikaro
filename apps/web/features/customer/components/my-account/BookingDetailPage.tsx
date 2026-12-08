@@ -15,7 +15,12 @@ import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
 import { useCustomerCapabilities } from '../customer-tenant-access-context';
 import { BookingDetailMain } from './BookingDetailMain';
 import { CancelAction } from './CancelAction';
-import { InfoSubmitButton, InfoSubmitForm, useInfoSubmit } from './InfoSubmitForm';
+import {
+  InfoResponseLeaveGuard,
+  InfoSubmitButton,
+  InfoSubmitForm,
+  useInfoSubmit,
+} from './InfoSubmitForm';
 import { RescheduleAction } from './RescheduleAction';
 
 interface BookingDetailPageProps {
@@ -79,8 +84,8 @@ export function BookingDetailPage({
     };
   }, [status, setTopbarBookingStatus]);
 
+  const backHref = returnTo ?? `/${tenantSlug}/my-account/bookings`;
   useEffect(() => {
-    const backHref = returnTo ?? `/${tenantSlug}/my-account/bookings`;
     const backLabel = t(returnBackLabelKey(returnTo));
     setBackHrefOverride?.(backHref);
     setBackLabelOverride?.(backLabel);
@@ -88,7 +93,7 @@ export function BookingDetailPage({
       setBackHrefOverride?.(null);
       setBackLabelOverride?.(null);
     };
-  }, [tenantSlug, returnTo, t, setBackHrefOverride, setBackLabelOverride]);
+  }, [backHref, returnTo, t, setBackHrefOverride, setBackLabelOverride]);
 
   const rescheduleAction = (part: 'button' | 'note') =>
     showRescheduleAction && booking.reschedule !== null ? (
@@ -169,7 +174,10 @@ export function BookingDetailPage({
             </Card>
           )}
           {showInfoFields && booking.infoRequestMessage !== null && (
-            <InfoSubmitForm infoRequestMessage={booking.infoRequestMessage} controller={info} />
+            <>
+              <InfoSubmitForm infoRequestMessage={booking.infoRequestMessage} controller={info} />
+              <InfoResponseLeaveGuard controller={info} leaveHref={backHref} />
+            </>
           )}
           {status === BOOKING_STATUS.NO_SHOW && (
             <div

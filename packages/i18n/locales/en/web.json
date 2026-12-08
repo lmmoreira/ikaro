@@ -768,7 +768,8 @@
       "photoUploading": "Uploading...",
       "photoUploaded": "Uploaded",
       "photoUploadError": "Upload error",
-      "photoRemove": "Remove"
+      "photoRemove": "Remove",
+      "discardConfirmDescription": "You have written a reply or attached photos that have not been sent yet. If you leave now, they will be lost."
     },
     "cancelConfirm": {
       "title": "Cancel this booking?",
@@ -940,6 +941,7 @@
         "howBody": "Every reservation in the period is checked and created at once, and the time is guaranteed until the end date. You can skip, reschedule or end the recurrence whenever you like.",
         "reviewButton": "Review",
         "cancelButton": "Cancel",
+        "discardConfirmDescription": "You have filled in a recurrence pattern that has not been created yet. If you leave now, it will be lost.",
         "reviewTitle": "Review recurrence",
         "labelService": "Service",
         "labelResource": "Resource",

@@ -2,7 +2,7 @@
 
 import { FileDropzone } from '@/shared/components/ui/file-dropzone';
 import { Label } from '@/shared/components/ui/label';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { createCustomerAttachmentSignedUrl } from '@/features/booking/api/customer';
 import { uploadFileToSignedUrl } from '@/shared/lib/upload/upload-to-signed-url';
@@ -12,6 +12,9 @@ import { Button } from '@/shared/components/ui/button';
 interface CustomerPhotoUploadProps {
   readonly value: readonly string[];
   readonly onChange: (filePaths: string[]) => void;
+  // Reports whether a selection of photos is still uploading: until each lands, `value` does not
+  // hold it yet, so an unsaved-changes guard must count it.
+  readonly onUploadingChange?: (uploading: boolean) => void;
 }
 
 type UploadStatus = 'uploading' | 'done' | 'error';
@@ -32,10 +35,13 @@ async function uploadFile(file: File): Promise<string> {
 export function CustomerPhotoUpload({
   value,
   onChange,
+  onUploadingChange,
 }: CustomerPhotoUploadProps): React.JSX.Element {
   const t = useTranslations('customer.infoSubmit');
   const [items, setItems] = useState<UploadItem[]>([]);
   const inputId = useId();
+  // Selections still in progress (a second one can start before the first ends).
+  const selectionsInFlight = useRef(0);
 
   function statusLabel(status: UploadStatus): string {
     if (status === 'uploading') return t('photoUploading');
@@ -47,24 +53,33 @@ export function CustomerPhotoUpload({
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
 
-    let filePaths = [...value];
-    for (const file of files) {
-      const id = `${file.name}-${crypto.randomUUID()}`;
-      const previewUrl = URL.createObjectURL(file);
-      setItems((prev) => [...prev, { id, fileName: file.name, previewUrl, status: 'uploading' }]);
+    if (files.length === 0) return;
 
-      try {
-        const filePath = await uploadFile(file);
-        filePaths = [...filePaths, filePath];
-        onChange(filePaths);
-        setItems((prev) =>
-          prev.map((item) => (item.id === id ? { ...item, status: 'done', filePath } : item)),
-        );
-      } catch {
-        setItems((prev) =>
-          prev.map((item) => (item.id === id ? { ...item, status: 'error' } : item)),
-        );
+    selectionsInFlight.current += 1;
+    onUploadingChange?.(true);
+    try {
+      let filePaths = [...value];
+      for (const file of files) {
+        const id = `${file.name}-${crypto.randomUUID()}`;
+        const previewUrl = URL.createObjectURL(file);
+        setItems((prev) => [...prev, { id, fileName: file.name, previewUrl, status: 'uploading' }]);
+
+        try {
+          const filePath = await uploadFile(file);
+          filePaths = [...filePaths, filePath];
+          onChange(filePaths);
+          setItems((prev) =>
+            prev.map((item) => (item.id === id ? { ...item, status: 'done', filePath } : item)),
+          );
+        } catch {
+          setItems((prev) =>
+            prev.map((item) => (item.id === id ? { ...item, status: 'error' } : item)),
+          );
+        }
       }
+    } finally {
+      selectionsInFlight.current -= 1;
+      onUploadingChange?.(selectionsInFlight.current > 0);
     }
   }
 
