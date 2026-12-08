@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useBeforeUnloadPrompt } from '@/shared/lib/unsaved-changes/use-unsaved-changes-guard';
-import { useRegisterNavigationInterceptor } from '@/shells/dashboard/components/navigation-guard-context';
+import { useRegisterNavigationInterceptor } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 import type { HotsiteEditorSession } from './useHotsiteEditorSession';
 import type { ModuleConfigDiscard } from './useModuleConfigDiscard';
 import type { VisualModuleBuffer } from './useVisualModuleBuffer';

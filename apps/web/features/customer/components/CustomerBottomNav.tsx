@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import type { CustomerFeatureKey } from '@ikaro/types';
 import {
   getCustomerNavItems,
@@ -41,13 +41,13 @@ export function CustomerBottomNav({
       {navItems.map(({ href, labelKey, Icon, iconColorClass }) => {
         const active = isCustomerNavActive(pathname, href, homeHref);
         return (
-          <Link key={href} href={href} className={linkClass}>
+          <ShellNavLink key={href} href={href} className={linkClass}>
             <Icon
               className={getNavIconClass('h-[1.375rem] w-[1.375rem]', iconColorClass, active)}
               aria-hidden="true"
             />
             <span className={labelClass(active)}>{t(labelKey)}</span>
-          </Link>
+          </ShellNavLink>
         );
       })}
     </nav>

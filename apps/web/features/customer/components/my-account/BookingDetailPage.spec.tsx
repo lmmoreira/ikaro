@@ -8,6 +8,7 @@ import {
   useCustomerTopbarStatus,
 } from '../customer-topbar-status-context';
 import { CustomerTenantAccessProvider } from '../customer-tenant-access-context';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { BookingDetailPage } from './BookingDetailPage';
 
 function TopbarStatusProbe(): React.JSX.Element {
@@ -40,7 +41,10 @@ function renderWithTopbarStatus(ui: React.ReactElement): ReturnType<typeof rende
 
 // A stable router, as next's own: the leave guard re-registers the topbar back when it changes.
 const router = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/lavacar-bh/my-account/bookings/b1',
+}));
 
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, params?: Record<string, unknown>) => {
@@ -114,18 +118,6 @@ vi.mock('@/shared/lib/formatting/use-formatting', () => ({
     formatTime: () => '10:00',
     formatDateLong: () => 'Sábado, 20 de junho',
   }),
-}));
-
-vi.mock('next/link', () => ({
-  default: ({
-    href,
-    children,
-    ...rest
-  }: React.PropsWithChildren<{ href: string } & Record<string, unknown>>) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
 }));
 
 const submitInfoMock = vi.fn();
@@ -660,6 +652,36 @@ describe('BookingDetailPage — the unsaved info response', () => {
     expect(router.push).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
     expect(router.push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
+  });
+
+  it('dirty_nav_item_click_shows_dialog_and_discard_goes_to_the_clicked_href', async () => {
+    const user = userEvent.setup();
+    renderWithTopbarStatus(
+      <>
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
+        <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" />
+      </>,
+    );
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }));
+
+    expect(await screen.findByText('Descartar alterações?')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(router.push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
+  });
+
+  it('clean_nav_item_click_is_not_intercepted (negative guarantee)', () => {
+    renderWithTopbarStatus(
+      <>
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
+        <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" />
+      </>,
+    );
+
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }))).toBe(true);
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
   });
 
   it('clean_topbar_back_leaves_at_once', async () => {

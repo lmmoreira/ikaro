@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearPublicEnv, stubPublicEnv } from '@/test-utils';
+import { clearPublicEnv, renderUnderNavigationGuard, stubPublicEnv } from '@/test-utils';
 import { CustomerTenantAccessProvider } from './customer-tenant-access-context';
 import { CustomerTopbar } from './CustomerTopbar';
 import {
@@ -234,5 +234,50 @@ describe('CustomerTopbar while the tenant is suspended (UC-121)', () => {
 
     expect(screen.getByTestId('new-booking-disabled')).toBeDisabled();
     expect(screen.queryByTestId('new-menu-trigger')).not.toBeInTheDocument();
+  });
+});
+
+describe('CustomerTopbar with unsaved edits on the page (TD75 Story 8)', () => {
+  function clickWasCancelled(element: Element): boolean {
+    return !element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  }
+
+  async function renderTopbar(interceptor: (href: string) => boolean) {
+    vi.mocked(fetchCustomerTenants).mockResolvedValueOnce([
+      { id: 'a', name: 'Tenant A', slug: 'tenant-a', loyaltyPoints: 0, operational: true },
+      { id: 'b', name: 'Tenant B', slug: 'tenant-b', loyaltyPoints: 0, operational: true },
+    ]);
+    const view = renderUnderNavigationGuard(<CustomerTopbar {...DEFAULT_PROPS} />, interceptor);
+    await screen.findByTestId('switch-tenant-link');
+    return view;
+  }
+
+  it('dirty_back_to_site_and_switch_tenant_ask', async () => {
+    const interceptor = vi.fn(() => true);
+    const { container } = await renderTopbar(interceptor);
+
+    expect(clickWasCancelled(container.querySelector('a[href="/lavacar-bh"]')!)).toBe(true);
+    expect(interceptor).toHaveBeenLastCalledWith('/lavacar-bh');
+    expect(clickWasCancelled(screen.getByTestId('switch-tenant-link'))).toBe(true);
+    expect(interceptor).toHaveBeenLastCalledWith('/switch-tenant');
+  });
+
+  it('clean_avatar_links_navigate (negative guarantee)', async () => {
+    const { container } = await renderTopbar(() => false);
+
+    expect(clickWasCancelled(container.querySelector('a[href="/lavacar-bh"]')!)).toBe(false);
+    expect(clickWasCancelled(screen.getByTestId('switch-tenant-link'))).toBe(false);
+  });
+
+  it('logout_stays_a_plain_anchor_and_is_not_intercepted (negative guarantee)', async () => {
+    stubPublicEnv({ NEXT_PUBLIC_BFF_URL: 'https://bff.example.com' });
+    const interceptor = vi.fn(() => true);
+    const { container } = await renderTopbar(interceptor);
+    const logout = container.querySelector('a[href*="/auth/logout"]')!;
+    // jsdom does not navigate; the click is only observed, never cancelled by the slot.
+    logout.addEventListener('click', (event) => event.preventDefault());
+    logout.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    expect(interceptor).not.toHaveBeenCalled();
   });
 });

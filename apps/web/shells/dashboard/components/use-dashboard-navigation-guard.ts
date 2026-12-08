@@ -2,7 +2,7 @@ import {
   useShellNavigationGuard,
   type ShellNavigationGuard,
 } from '@/shared/lib/unsaved-changes/use-unsaved-changes-guard';
-import { useNavigationGuardRegistry } from './navigation-guard-context';
+import { useNavigationGuardRegistry } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 
 // The dashboard's wiring of the shell-navigation guard for a top-level page with no leave target
 // (Settings, Billing): the Sidebar, BottomNav and MoreSheet ask first. Unlike

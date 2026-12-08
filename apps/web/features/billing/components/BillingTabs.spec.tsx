@@ -10,7 +10,7 @@ import {
   renderWithIntl,
   SHELL_NAV_PROBE_HREF,
 } from '@/test-utils';
-import { ShellNavLink } from '@/shells/dashboard/components/ShellNavLink';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { makeBillingCharge, makeBillingPlan, makeBillingSummary } from '../test/billing-test-data';
 import { BillingTabs } from './BillingTabs';
 

@@ -4,7 +4,7 @@ import {
   type OnBackOverrideSetter,
   type UnsavedChangesGuard,
 } from '@/shared/lib/unsaved-changes/use-unsaved-changes-guard';
-import { useNavigationGuardRegistry } from './navigation-guard-context';
+import { useNavigationGuardRegistry } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 import { useDashboardTopbarStatus } from './topbar-status-context';
 
 // The dashboard's wiring of the shared unsaved-changes guard: the topbar back button is the

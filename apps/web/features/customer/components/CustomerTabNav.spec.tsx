@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { renderUnderNavigationGuard } from '@/test-utils';
 import { CustomerTabNav } from './CustomerTabNav';
 
 vi.mock('next-intl', () => ({
@@ -12,6 +13,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { usePathname } from 'next/navigation';
+
+function clickWasCancelled(link: Element): boolean {
+  return !link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}
 
 describe('CustomerTabNav', () => {
   it('renders links for home, bookings, and loyalty', () => {
@@ -66,5 +71,29 @@ describe('CustomerTabNav', () => {
 
     const nav = screen.getByRole('navigation', { name: 'customer-tabs' });
     expect(nav.querySelectorAll('a')).toHaveLength(3);
+  });
+
+  it('dirty_tab_click_is_taken_over_by_the_page', () => {
+    vi.mocked(usePathname).mockReturnValue('/lavacar-bh/my-account');
+    const interceptor = vi.fn(() => true);
+    const { container } = renderUnderNavigationGuard(
+      <CustomerTabNav tenantSlug="lavacar-bh" />,
+      interceptor,
+    );
+    const link = container.querySelector('a[href="/lavacar-bh/my-account/bookings"]')!;
+
+    expect(clickWasCancelled(link)).toBe(true);
+    expect(interceptor).toHaveBeenCalledWith('/lavacar-bh/my-account/bookings');
+  });
+
+  it('clean_tab_click_navigates (negative guarantee)', () => {
+    vi.mocked(usePathname).mockReturnValue('/lavacar-bh/my-account');
+    const { container } = renderUnderNavigationGuard(
+      <CustomerTabNav tenantSlug="lavacar-bh" />,
+      () => false,
+    );
+    const link = container.querySelector('a[href="/lavacar-bh/my-account/bookings"]')!;
+
+    expect(clickWasCancelled(link)).toBe(false);
   });
 });

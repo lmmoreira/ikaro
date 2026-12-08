@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   NavigationGuardProvider,
   useRegisterNavigationInterceptor,
-} from './navigation-guard-context';
+} from '@/shared/lib/unsaved-changes/navigation-guard-context';
 import { ShellNavLink } from './ShellNavLink';
 
 let mockPathname = '/dashboard/resources/new';

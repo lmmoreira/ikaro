@@ -17,5 +17,5 @@
 
 ## Known limitations
 
-- The account's own navigation (tab nav, `+ Novo`, avatar menu) is not guarded: TD75 Story 8.
+- The account's own navigation (tab nav, `+ Novo`, avatar menu) asks with the same dialog as 05 and 06 (TD75 Story 8, through `ShellNavLink` and the interceptor the page registers); logout keeps the browser prompt.
 - Static HTML only; the dialog is a script toggle.

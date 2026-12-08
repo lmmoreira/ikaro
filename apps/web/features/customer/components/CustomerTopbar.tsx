@@ -15,6 +15,7 @@ import {
 } from '@/features/booking/model/booking-status';
 import { getPublicEnv } from '@/shared/lib/runtime-env/public-env';
 import { cn } from '@/shared/utils/cn';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { useCustomerTopbarStatus } from './customer-topbar-status-context';
 import { NewReservationMenu } from './NewReservationMenu';
 
@@ -136,20 +137,20 @@ export function CustomerTopbar({
           </summary>
 
           <div className="absolute right-0 top-full z-50 mt-2 min-w-48 overflow-hidden rounded-lg border border-gray-100 bg-white shadow-lg">
-            <Link
+            <ShellNavLink
               href={`/${tenantSlug}`}
               className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-900/65 hover:bg-gray-50"
             >
               ← {t('topbar.backToSite', { tenantName })}
-            </Link>
+            </ShellNavLink>
             {hasMultipleTenants && (
-              <Link
+              <ShellNavLink
                 href="/switch-tenant"
                 className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-900/65 hover:bg-gray-50"
                 data-testid="switch-tenant-link"
               >
                 {t('topbar.switchTenant')}
-              </Link>
+              </ShellNavLink>
             )}
             <hr className="border-gray-100" />
             <a

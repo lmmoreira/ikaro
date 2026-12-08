@@ -8,6 +8,7 @@ import {
   type RecurringScheduleDraft,
 } from '@/features/booking/model/recurring-schedule-form';
 import { addIsoDays } from '@/features/booking/model/booking-window';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { ApiError } from '@/shared/lib/api/errors';
 import {
   choiceRequirement,
@@ -25,7 +26,10 @@ import { NewRecurringSchedulePage } from './NewRecurringSchedulePage';
 const push = vi.hoisted(() => vi.fn());
 // A stable router, as next's own: a new object per render would re-register the topbar back every time.
 const router = vi.hoisted(() => ({ push }));
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/lavacar-bh/my-account/recurring-schedules/new',
+}));
 const createRecurringScheduleAsCustomer = vi.hoisted(() => vi.fn());
 vi.mock('@/features/booking/api/recurring-booking-schedules', () => ({
   createRecurringScheduleAsCustomer,
@@ -83,6 +87,7 @@ function renderPage(
     <QueryClientProvider client={queryClient}>
       <CustomerTopbarStatusProvider>
         <TopbarBack />
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
         <NewRecurringSchedulePage
           services={options.services ?? [eligibleService()]}
           tenantSlug="lavacar-bh"
@@ -184,6 +189,26 @@ describe('NewRecurringSchedulePage — unsaved changes, the pattern step', () =>
     editPattern();
 
     expect(fireEvent.click(cancelLink())).toBe(true);
+    expect(dialogTitle()).not.toBeInTheDocument();
+  });
+
+  it('dirty_nav_item_click_shows_dialog_and_discard_goes_to_the_clicked_href', async () => {
+    renderPage({ initialDraft: READY });
+    editPattern();
+
+    const notPrevented = fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }));
+
+    expect(notPrevented).toBe(false);
+    expect(await screen.findByText('Descartar alterações?')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
+  });
+
+  it('clean_nav_item_click_is_not_intercepted (negative guarantee)', () => {
+    renderPage({ initialDraft: READY });
+
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }))).toBe(true);
     expect(dialogTitle()).not.toBeInTheDocument();
   });
 

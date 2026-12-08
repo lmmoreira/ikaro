@@ -8,7 +8,7 @@ import { isRouteLocked } from '@/shared/lib/billing/feature-registry';
 import { cn } from '@/shared/utils/cn';
 import type { DashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { NavLockMark } from './NavLockMark';
-import { ShellNavLink } from './ShellNavLink';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { SchedulingExceptionsSheetItem } from './SchedulingExceptionsNavItem';
 
 interface MoreSheetProps {
