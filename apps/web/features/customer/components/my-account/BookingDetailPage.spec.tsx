@@ -672,6 +672,26 @@ describe('BookingDetailPage — the unsaved info response', () => {
     expect(router.push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
   });
 
+  it('keep_editing_after_a_nav_item_click_keeps_the_typed_answer_and_stays', async () => {
+    const user = userEvent.setup();
+    renderWithTopbarStatus(
+      <>
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
+        <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" />
+      </>,
+    );
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+    fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar editando' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Mensagem')).toHaveValue('Sim, pode');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('clean_nav_item_click_is_not_intercepted (negative guarantee)', () => {
     renderWithTopbarStatus(
       <>

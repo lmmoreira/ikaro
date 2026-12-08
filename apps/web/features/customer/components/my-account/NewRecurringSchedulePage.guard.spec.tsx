@@ -205,6 +205,21 @@ describe('NewRecurringSchedulePage — unsaved changes, the pattern step', () =>
     expect(push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
   });
 
+  it('keep_editing_after_a_nav_item_click_keeps_the_draft_and_stays', async () => {
+    renderPage({ initialDraft: READY });
+    editPattern();
+    fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar editando' }));
+
+    await waitFor(() => expect(dialogTitle()).not.toBeInTheDocument());
+    const pressed = screen
+      .getAllByTestId('new-schedule-weekday')
+      .filter((pill) => pill.getAttribute('aria-pressed') === 'true');
+    expect(pressed).toHaveLength(6);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('clean_nav_item_click_is_not_intercepted (negative guarantee)', () => {
     renderPage({ initialDraft: READY });
 
