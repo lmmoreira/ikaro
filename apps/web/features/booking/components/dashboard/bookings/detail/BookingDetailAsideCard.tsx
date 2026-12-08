@@ -6,49 +6,100 @@ import { BOOKING_STATUS, type StaffBookingDetailResponse } from '@ikaro/types';
 import { ActionPane } from '@/shared/components/ui/action-pane';
 import { Button } from '@/shared/components/ui/button';
 import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
-import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { bookingNeedsDecision } from '@/features/booking/model/booking-decision';
 import { BookingActionPanel } from './BookingActionPanel';
 import { BookingDecisionPanel } from './BookingDecisionPanel';
 import type { BookingDetailActionState } from '@/features/booking/model/booking-detail-state';
 
-function PaneHeading({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
-  return <p className="text-sm font-semibold text-gray-900">{children}</p>;
-}
-
 function BackToAgendaButton({ backHref }: { readonly backHref: string }): React.JSX.Element {
-  const t = useTranslations('dashboard.bookingDetail');
+  const commonT = useTranslations('common');
 
   return (
     <Button asChild className="w-full">
-      <Link href={backHref}>{t('backToAgenda')}</Link>
+      <Link href={backHref}>{commonT('back')}</Link>
     </Button>
   );
 }
 
-// A terminal state has no actions of its own: the way back to the Agenda, with an optional note.
+// A terminal state has no actions of its own: the way back to the Agenda.
 function BackToAgendaPane({
   backHref,
-  note,
   feedback,
 }: {
   readonly backHref: string;
-  readonly note?: string;
   readonly feedback: FeedbackModel | null;
 }): React.JSX.Element {
+  return (
+    <ActionPane
+      feedback={feedback}
+      actions={<BackToAgendaButton backHref={backHref} />}
+      mobileActions={<BackToAgendaButton backHref={backHref} />}
+    />
+  );
+}
+
+// A pane that holds only the result of an action that just ran, for a role with no button; with no
+// result either there is nothing to draw.
+function ResultOnlyPane({
+  feedback,
+}: {
+  readonly feedback: FeedbackModel | null;
+}): React.JSX.Element | null {
+  if (!feedback) return null;
+  return <ActionPane feedback={feedback} actions={null} mobileActions={<></>} />;
+}
+
+// Outcomes of an action that has just run: nothing left to do here but go back.
+const BACK_ONLY_ACTION_STATES: ReadonlySet<BookingDetailActionState> = new Set([
+  'approved',
+  'rejected',
+  'corrected',
+  'no-show',
+]);
+
+const TERMINAL_BOOKING_STATUSES: ReadonlySet<StaffBookingDetailResponse['status']> = new Set([
+  BOOKING_STATUS.COMPLETED,
+  BOOKING_STATUS.REJECTED,
+  BOOKING_STATUS.CANCELLED,
+]);
+
+function SlotConflictPane({
+  feedback,
+  onBackWithoutApprove,
+}: {
+  readonly feedback: FeedbackModel | null;
+  readonly onBackWithoutApprove: () => void;
+}): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
+  const backButton = (
+    <Button type="button" variant="ghost" className="w-full" onClick={onBackWithoutApprove}>
+      {t('backWithoutApprove')}
+    </Button>
+  );
+
+  return <ActionPane feedback={feedback} actions={backButton} mobileActions={backButton} />;
+}
+
+function CorrectNoShowPane({
+  feedback,
+  isSubmitting,
+  onOpenCorrect,
+}: {
+  readonly feedback: FeedbackModel | null;
+  readonly isSubmitting: boolean;
+  readonly onOpenCorrect: () => void;
+}): React.JSX.Element {
+  const panelProps = {
+    bookingStatus: BOOKING_STATUS.NO_SHOW,
+    isSubmitting,
+    onOpenCorrect,
+  } as const;
 
   return (
     <ActionPane
       feedback={feedback}
-      actions={
-        <div className="space-y-3">
-          <PaneHeading>{t('actionsSection')}</PaneHeading>
-          {note && <p className="text-xs leading-5 text-gray-500">{note}</p>}
-          <BackToAgendaButton backHref={backHref} />
-        </div>
-      }
-      mobileActions={<BackToAgendaButton backHref={backHref} />}
+      actions={<BookingActionPanel {...panelProps} />}
+      mobileActions={<BookingActionPanel {...panelProps} compact />}
     />
   );
 }
@@ -99,54 +150,25 @@ export function BookingDetailAsideCard({
   onOpenReject,
   onOpenRequestInfo,
 }: BookingDetailAsideCardProps): React.JSX.Element | null {
-  const t = useTranslations('dashboard.bookingDetail');
-  const { formatTime } = useFormatting();
   const isSubmitting = actionState === 'submitting';
 
-  if (actionState === 'approved' || actionState === 'rejected' || actionState === 'corrected') {
+  if (BACK_ONLY_ACTION_STATES.has(actionState)) {
     return <BackToAgendaPane backHref={backHref} feedback={feedback} />;
   }
 
-  if (actionState === 'no-show') {
-    return (
-      <BackToAgendaPane backHref={backHref} note={t('noShowMarkedAsideNote')} feedback={feedback} />
-    );
-  }
-
   if (actionState === 'slot-conflict') {
-    const backButton = (
-      <Button type="button" variant="ghost" className="w-full" onClick={onBackWithoutApprove}>
-        {t('backWithoutApprove')}
-      </Button>
-    );
-
-    return (
-      <ActionPane
-        feedback={feedback}
-        actions={
-          <div className="space-y-3">
-            <PaneHeading>{t('approvingLabel')}</PaneHeading>
-            <p className="text-sm font-semibold text-gray-900">{booking.contactName}</p>
-            <p className="text-sm text-gray-500">
-              {booking.lines.map((line) => line.serviceName).join(' · ')}
-            </p>
-            <p className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-600">
-              {t('requestedSlotLabel', { time: formatTime(new Date(booking.scheduledAt)) })}
-            </p>
-            {backButton}
-          </div>
-        }
-        mobileActions={backButton}
-      />
-    );
+    return <SlotConflictPane feedback={feedback} onBackWithoutApprove={onBackWithoutApprove} />;
   }
 
   // M23-S46: while the booking has an open "Reservas a resolver" entry none of its normal actions
   // show — a manager gets the decision panel (the worklist's own actions, for this booking), STAFF
   // gets nothing (the banner tells them to ask a manager).
   if (bookingNeedsDecision(booking)) {
-    if (!canDecide) return null;
-    return <BookingDecisionPanel booking={booking} onBookingRefreshed={onBookingRefreshed} />;
+    return canDecide ? (
+      <BookingDecisionPanel booking={booking} onBookingRefreshed={onBookingRefreshed} />
+    ) : (
+      <ResultOnlyPane feedback={feedback} />
+    );
   }
 
   if (booking.status === BOOKING_STATUS.APPROVED) {
@@ -170,45 +192,20 @@ export function BookingDetailAsideCard({
   }
 
   if (booking.status === BOOKING_STATUS.NO_SHOW) {
-    const noShowProps = {
-      bookingStatus: BOOKING_STATUS.NO_SHOW,
-      isSubmitting,
-      canCorrect: canCorrectNoShow,
-      onOpenCorrect: onOpenCorrectNoShow,
-    } as const;
-
-    return (
-      <ActionPane
+    // STAFF cannot correct a no-show: nothing to press, so no pane (unless a result is showing).
+    return canCorrectNoShow ? (
+      <CorrectNoShowPane
         feedback={feedback}
-        actions={<BookingActionPanel {...noShowProps} />}
-        mobileActions={<BookingActionPanel {...noShowProps} compact />}
+        isSubmitting={isSubmitting}
+        onOpenCorrect={onOpenCorrectNoShow}
       />
+    ) : (
+      <ResultOnlyPane feedback={feedback} />
     );
   }
 
-  if (actionState === 'cancelled') {
-    return (
-      <ActionPane
-        feedback={feedback}
-        actions={
-          <div className="space-y-3">
-            <p className="text-sm text-gray-600">
-              {t('cancelledAsideBody', { name: booking.contactName })}
-            </p>
-            <BackToAgendaButton backHref={backHref} />
-          </div>
-        }
-        mobileActions={<BackToAgendaButton backHref={backHref} />}
-      />
-    );
-  }
-
-  // A terminal booking has no actions of its own: just the way back to the Agenda.
-  if (
-    booking.status === BOOKING_STATUS.COMPLETED ||
-    booking.status === BOOKING_STATUS.REJECTED ||
-    booking.status === BOOKING_STATUS.CANCELLED
-  ) {
+  // A cancelled or terminal booking has no actions of its own: just the way back to the Agenda.
+  if (actionState === 'cancelled' || TERMINAL_BOOKING_STATUSES.has(booking.status)) {
     return <BackToAgendaPane backHref={backHref} feedback={feedback} />;
   }
 

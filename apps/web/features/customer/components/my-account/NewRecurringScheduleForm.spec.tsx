@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RecurringScheduleDraft } from '@/features/booking/model/recurring-schedule-form';
+import type {
+  DraftIssue,
+  PatternRefusal,
+  RecurringScheduleDraft,
+} from '@/features/booking/model/recurring-schedule-form';
 import {
   autoRequirement,
   choiceRequirement,
@@ -38,20 +42,21 @@ const DRAFT: RecurringScheduleDraft = {
 };
 
 type FormProps = Omit<React.ComponentProps<typeof NewRecurringScheduleForm>, 'form'>;
+// The page's Revisar result, which the harness feeds to the feedback hook (the form takes none of it).
+type HarnessProps = FormProps & {
+  readonly issues: readonly DraftIssue[];
+  readonly refusal: PatternRefusal | null;
+};
 
 // What the page does: own the feedback hook and hand it to the form. The "present" button stands
 // for the page's Revisar handler reporting the issues or the refusal.
-function FormWithFeedback(props: FormProps): React.JSX.Element {
+function FormWithFeedback({ issues, refusal, ...props }: HarnessProps): React.JSX.Element {
   const service =
     props.services.find((candidate) => candidate.id === props.draft.serviceId) ?? null;
   const form = useRecurringFormFeedback(service, props.draft);
   return (
     <>
-      <button
-        type="button"
-        data-testid="present"
-        onClick={() => form.present(props.issues, props.refusal)}
-      />
+      <button type="button" data-testid="present" onClick={() => form.present(issues, refusal)} />
       <NewRecurringScheduleForm {...props} form={form} />
     </>
   );
@@ -61,7 +66,7 @@ function present(): void {
   fireEvent.click(screen.getByTestId('present'));
 }
 
-function renderForm(props: Partial<FormProps> = {}) {
+function renderForm(props: Partial<HarnessProps> = {}) {
   const onChange = vi.fn();
   const onReview = vi.fn();
   const queryClient = new QueryClient();
@@ -73,7 +78,6 @@ function renderForm(props: Partial<FormProps> = {}) {
         draft={DRAFT}
         onChange={onChange}
         issues={[]}
-        showIssues={false}
         refusal={null}
         onReview={onReview}
         {...props}
@@ -133,7 +137,6 @@ describe('NewRecurringScheduleForm', () => {
     renderForm({
       draft: { ...DRAFT, daysOfWeek: [] },
       issues: ['WEEKDAY_REQUIRED', 'END_REQUIRED'],
-      showIssues: true,
     });
 
     present();
@@ -187,7 +190,6 @@ describe('NewRecurringScheduleForm', () => {
           draft={DRAFT}
           onChange={vi.fn()}
           issues={[]}
-          showIssues={false}
           refusal={null}
           onReview={vi.fn()}
         />
@@ -217,7 +219,7 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   function renderBundle(
     service: ReturnType<typeof makeHotsiteService>,
-    props: Partial<FormProps> = {},
+    props: Partial<HarnessProps> = {},
   ) {
     const onChange = vi.fn();
     renderWithIntl(
@@ -230,7 +232,6 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
           draft={{ ...DRAFT, resourceIds: ['id-Marina', 'id-Sala Aurora'] }}
           onChange={onChange}
           issues={[]}
-          showIssues={false}
           refusal={null}
           onReview={vi.fn()}
           {...props}
@@ -307,7 +308,6 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
     renderBundle(withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]), {
       draft: { ...DRAFT, resourceIds: [null, 'id-Sala Aurora'] },
       issues: ['RESOURCE_REQUIRED'],
-      showIssues: true,
     });
 
     await screen.findByRole('radiogroup', { name: 'Sala' });
@@ -402,4 +402,21 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
     });
     expect(screen.getAllByTestId('new-schedule-review')[0]).toBeEnabled();
   });
+});
+
+describe('NewRecurringScheduleForm — the action pane holds no caption', () => {
+  it.each([false, true])(
+    'carries no draft or validation caption in either pane (issues presented: %s)',
+    (presented) => {
+      renderForm({ issues: ['WEEKDAY_REQUIRED', 'END_REQUIRED'] });
+      if (presented) present();
+
+      for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(pane));
+        expect(scoped.queryByText(/Escolha o padrão da recorrência/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Nada é reservado até você revisar/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Corrija os campos destacados/)).not.toBeInTheDocument();
+      }
+    },
+  );
 });

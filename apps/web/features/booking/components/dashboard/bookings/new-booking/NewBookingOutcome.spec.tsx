@@ -38,7 +38,7 @@ describe('NewBookingCreatedOutcome', () => {
       'href',
       '/dashboard/bookings/new',
     );
-    expect(screen.getAllByRole('link', { name: 'Voltar à agenda' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Voltar' })[0]).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );
@@ -97,7 +97,7 @@ describe('NewBookingFailureOutcome', () => {
   it('always offers the way back to the agenda, and keeps the recap', () => {
     renderFailure('generic');
 
-    expect(screen.getAllByRole('link', { name: 'Voltar à agenda' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Voltar' })[0]).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );

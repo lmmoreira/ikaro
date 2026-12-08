@@ -7,7 +7,6 @@ import { Button } from '@/shared/components/ui/button';
 import { MOBILE_ACTION_BAR_CLEARANCE_CLASS } from '@/shells/dashboard/utils/mobile-action-bar';
 
 interface ModuleConfigShellProps {
-  readonly moduleLabel: string;
   readonly onBack: () => void;
   readonly onApply: () => void;
   readonly onPreview: () => void;
@@ -25,7 +24,6 @@ interface ModuleConfigShellProps {
 // The discard confirmation is not drawn here: the editor renders one `ModuleConfigDiscardDialog`
 // beside this screen and its preview, since the topbar back arrow and a shell exit open it too.
 export function ModuleConfigShell({
-  moduleLabel,
   onBack,
   onApply,
   onPreview,
@@ -38,18 +36,18 @@ export function ModuleConfigShell({
     <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
-          <CardContent className="p-5 lg:p-6">{children}</CardContent>
+          <CardContent className="p-5 lg:p-6">
+            <p className="mb-4 text-sm text-gray-500" data-testid="module-config-draft-note">
+              {t('description')}
+            </p>
+            {children}
+          </CardContent>
         </Card>
 
         <ActionPane
           mobileOffsetClassName={MOBILE_ACTION_BAR_CLEARANCE_CLASS}
           actions={
             <>
-              <p className="text-sm leading-6 text-gray-500">
-                {t('titlePrefix')}: <strong className="text-gray-700">{moduleLabel}</strong>
-                <br />
-                {t('description')}
-              </p>
               <Button
                 type="button"
                 className="w-full"

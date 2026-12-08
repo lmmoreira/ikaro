@@ -145,8 +145,6 @@ export function BookingDecisionPanel({
           {t('cancelBookingAction')}
         </Button>
       )}
-
-      <p className="text-xs leading-5 text-gray-500">{t('decisionPanelHint')}</p>
     </div>
   );
 

@@ -50,6 +50,30 @@ describe('DeactivateConfirmPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('holds no "revoga o acesso imediatamente" caption in the desktop pane or the mobile bar', () => {
+    renderWithIntl(<DeactivateConfirmPage staff={STAFF} />);
+
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      const scoped = within(screen.getByTestId(pane));
+      expect(scoped.getByRole('button', { name: 'Confirmar desativação' })).toBeInTheDocument();
+      expect(scoped.queryByText(/Esta ação revoga o acesso imediatamente/)).not.toBeInTheDocument();
+    }
+  });
+
+  it('draws the error screen with no aside rail: the way back sits once, in the card', async () => {
+    mockDeactivateStaff.mockRejectedValue(
+      new ForbiddenError('Cannot deactivate self', { code: 'STAFF_SELF_DEACTIVATION' }),
+    );
+    renderWithIntl(<DeactivateConfirmPage staff={STAFF} />);
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Confirmar desativação' })[0]);
+    await screen.findByTestId('page-feedback');
+
+    expect(document.querySelector('aside')).toBeNull();
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Voltar para Equipe' })).toHaveLength(1);
+  });
+
   it('deactivates and redirects to the team list on success', async () => {
     mockDeactivateStaff.mockResolvedValue({ staffId: STAFF.id, isActive: false });
     renderWithIntl(<DeactivateConfirmPage staff={STAFF} />);

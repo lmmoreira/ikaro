@@ -56,7 +56,7 @@ export function BookingDetailPage({
     showInfoFields,
     closedNote,
     hasSidebarAction,
-    hasMobileNotes,
+    hasWindowNotes,
   } = resolveBookingDetailActions({
     status,
     booking,
@@ -90,7 +90,7 @@ export function BookingDetailPage({
     };
   }, [tenantSlug, returnTo, t, setBackHrefOverride, setBackLabelOverride]);
 
-  const rescheduleAction = (part: 'full' | 'button' | 'note') =>
+  const rescheduleAction = (part: 'button' | 'note') =>
     showRescheduleAction && booking.reschedule !== null ? (
       <RescheduleAction
         tenantSlug={tenantSlug}
@@ -100,7 +100,7 @@ export function BookingDetailPage({
         part={part}
       />
     ) : null;
-  const cancelAction = (part: 'full' | 'button' | 'note') =>
+  const cancelAction = (part: 'button' | 'note') =>
     showCancel ? (
       <CancelAction
         tenantSlug={tenantSlug}
@@ -126,12 +126,11 @@ export function BookingDetailPage({
     closedNote === undefined ? (
       <>
         {submitButton}
-        {rescheduleAction('full')}
-        {cancelAction('full')}
+        {rescheduleAction('button')}
+        {cancelAction('button')}
       </>
     ) : (
       <>
-        <p className="text-sm leading-relaxed text-gray-500">{t(closedNote)}</p>
         {canStartBooking && newBookingLink}
         {pointsLink}
       </>
@@ -205,8 +204,17 @@ export function BookingDetailPage({
             />
           )}
 
-          {hasMobileNotes && (
-            <Card className="flex flex-col gap-2 rounded-xl border-gray-100 p-4 shadow-none lg:hidden">
+          {closedNote !== undefined && (
+            <p data-testid="booking-closed-note" className="text-sm leading-relaxed text-gray-500">
+              {t(closedNote)}
+            </p>
+          )}
+
+          {hasWindowNotes && (
+            <Card
+              data-testid="booking-window-notes"
+              className="flex flex-col gap-2 rounded-xl border-gray-100 p-4 shadow-none"
+            >
               {rescheduleAction('note')}
               {cancelAction('note')}
             </Card>

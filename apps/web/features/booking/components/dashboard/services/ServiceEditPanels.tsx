@@ -142,20 +142,14 @@ export function ServiceEditActionPanels({
   const actions = (
     <>
       {showPrimaryAction && (
-        <>
-          {!isActive && (
-            <p className="text-sm leading-6 text-gray-600">{t('editInactiveDescription')}</p>
-          )}
-
-          <ServiceEditPrimaryAction
-            isActive={isActive}
-            isSubmitting={isSubmitting}
-            isActivating={isActivating}
-            onActivate={onActivate}
-            saveTestId="service-desktop-save-button"
-            activateTestId="service-desktop-activate-button"
-          />
-        </>
+        <ServiceEditPrimaryAction
+          isActive={isActive}
+          isSubmitting={isSubmitting}
+          isActivating={isActivating}
+          onActivate={onActivate}
+          saveTestId="service-desktop-save-button"
+          activateTestId="service-desktop-activate-button"
+        />
       )}
 
       {tabAction && (

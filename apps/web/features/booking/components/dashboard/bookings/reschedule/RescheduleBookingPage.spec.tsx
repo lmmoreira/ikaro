@@ -156,7 +156,7 @@ describe('RescheduleBookingPage', () => {
     const desktopAside = container.querySelector('aside.hidden');
     expect(desktopAside).not.toBeNull();
     const desktopAsideText = desktopAside?.textContent ?? '';
-    expect(desktopAsideText.indexOf('Ações')).toBeLessThan(desktopAsideText.indexOf('Resumo'));
+    expect(desktopAsideText).not.toContain('Ações');
     expect(desktopAsideText).toContain('De');
     expect(desktopAsideText).toContain('Para');
     expect(desktopAsideText).toContain('16 de junho');
@@ -173,7 +173,7 @@ describe('RescheduleBookingPage', () => {
     });
     expect(await screen.findByText('Agendamento reagendado')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Ver detalhe atualizado' })).not.toHaveLength(0);
-    expect(screen.getAllByRole('link', { name: 'Voltar à agenda' })).not.toHaveLength(0);
+    expect(screen.getAllByRole('link', { name: 'Voltar' })).not.toHaveLength(0);
     expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
   });
 
@@ -346,12 +346,10 @@ describe('RescheduleBookingPage', () => {
       />,
     );
 
-    const actionsLabels = screen.getAllByText('Ações');
-    expect(actionsLabels).toHaveLength(2);
-    expect(actionsLabels[0].closest('aside')).toHaveClass('hidden');
+    expect(screen.queryByText('Ações')).not.toBeInTheDocument();
+    expect(screen.getByTestId('action-pane-desktop').closest('aside')).toHaveClass('hidden');
 
     const mobileFooter = container.querySelector('.fixed.inset-x-0.bottom-0');
-    expect(mobileFooter).toHaveTextContent('Ações');
     expect(mobileFooter?.querySelector('.rounded-lg.border')).not.toBeNull();
   });
 });

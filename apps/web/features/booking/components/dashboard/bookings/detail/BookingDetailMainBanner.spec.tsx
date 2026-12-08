@@ -9,6 +9,7 @@ const noShowProps = {
   noShowEndLabel: '10:30',
   correctionPoints: 5,
   onRefresh: vi.fn(),
+  canCorrectNoShow: true,
 };
 
 function makeBooking(overrides?: Partial<StaffBookingDetailResponse>): StaffBookingDetailResponse {
@@ -163,6 +164,35 @@ describe('BookingDetailMainBanner', () => {
 
     expect(screen.getByTestId('booking-no-show-title')).toBeInTheDocument();
     expect(screen.getByText(/João Silva/)).toBeInTheDocument();
+  });
+
+  it('tells STAFF on a NO_SHOW booking that only a manager can correct it', () => {
+    renderWithIntl(
+      <BookingDetailMainBanner
+        {...noShowProps}
+        canCorrectNoShow={false}
+        actionState="idle"
+        booking={makeBooking({ status: 'NO_SHOW' })}
+        approvedRangeLabel=""
+      />,
+    );
+
+    expect(screen.getByTestId('booking-no-show-staff-hint')).toHaveTextContent(
+      'Somente um gerente pode corrigir este registro.',
+    );
+  });
+
+  it('does not show that line to a manager, who has the correction button', () => {
+    renderWithIntl(
+      <BookingDetailMainBanner
+        {...noShowProps}
+        actionState="idle"
+        booking={makeBooking({ status: 'NO_SHOW' })}
+        approvedRangeLabel=""
+      />,
+    );
+
+    expect(screen.queryByTestId('booking-no-show-staff-hint')).not.toBeInTheDocument();
   });
 
   it('delegates a no-show outcome state to the no-show banner, whatever the booking status', () => {

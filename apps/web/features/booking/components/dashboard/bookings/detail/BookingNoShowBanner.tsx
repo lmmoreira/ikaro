@@ -116,6 +116,7 @@ export function BookingNoShowBanner({
         <BannerShell tone="violet" testId="booking-no-show-marked" title={t('noShowMarkedTitle')}>
           <p>{t('noShowMarkedBody', { name: booking.contactName })}</p>
           <p>{t('noShowMarkedNote')}</p>
+          <p>{t('noShowMarkedAsideNote')}</p>
         </BannerShell>
       );
     case 'no-show-not-ended':

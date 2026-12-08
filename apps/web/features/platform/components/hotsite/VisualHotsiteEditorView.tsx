@@ -8,6 +8,7 @@ import type {
   HotsiteModuleType,
   HotsiteSeoResponse,
 } from '@ikaro/types';
+import { MobileActionBar } from '@/shared/components/ui/action-pane';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { MOBILE_ACTION_BAR_CLEARANCE_CLASS } from '@/shells/dashboard/utils/mobile-action-bar';
@@ -221,8 +222,9 @@ export function VisualHotsiteEditorView({
         />
       </div>
 
-      <div
-        className={`fixed inset-x-0 ${MOBILE_ACTION_BAR_CLEARANCE_CLASS} z-20 flex gap-3 border-t border-gray-200 bg-white p-4 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] lg:hidden`}
+      <MobileActionBar
+        offsetClassName={MOBILE_ACTION_BAR_CLEARANCE_CLASS}
+        className="flex-row gap-3"
       >
         <Button asChild variant="outline" className="flex-1" data-testid="visual-view-live-mobile">
           <a href={liveSiteHref} target="_blank" rel="noopener noreferrer">
@@ -239,7 +241,7 @@ export function VisualHotsiteEditorView({
         >
           {t('visual.commands.publish')}
         </Button>
-      </div>
+      </MobileActionBar>
     </div>
   );
 }

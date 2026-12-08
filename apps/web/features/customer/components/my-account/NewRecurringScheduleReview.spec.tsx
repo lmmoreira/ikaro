@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecurringScheduleDraft } from '@/features/booking/model/recurring-schedule-form';
 import { makeHotsiteService, renderWithIntl } from '@/test-utils';
@@ -94,5 +94,19 @@ describe('NewRecurringScheduleReview', () => {
     expect(screen.getAllByTestId('new-schedule-confirm')[0]).toBeDisabled();
     expect(screen.getAllByTestId('new-schedule-confirm')[0]).toHaveTextContent('Enviando…');
     expect(screen.getAllByTestId('new-schedule-back')[0]).toBeDisabled();
+  });
+});
+
+describe('NewRecurringScheduleReview — the action pane holds no caption', () => {
+  it('carries the two buttons and no reviewAside line in either pane', () => {
+    renderReview();
+
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      const scoped = within(screen.getByTestId(pane));
+      expect(scoped.getByTestId('new-schedule-confirm')).toBeInTheDocument();
+      expect(scoped.getByTestId('new-schedule-back')).toBeInTheDocument();
+      expect(scoped.queryByText(/Confirme para criar todas as reservas/)).not.toBeInTheDocument();
+      expect(scoped.queryByText(/nada é criado/i)).not.toBeInTheDocument();
+    }
   });
 });

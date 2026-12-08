@@ -11,8 +11,8 @@ interface CancelActionProps {
   readonly bookingId: string;
   readonly status: BookingStatus;
   readonly cancellableUntil: string | null;
-  /** `button` for the mobile bar, `note` for the page below lg; the pane shows `full`. */
-  readonly part?: 'full' | 'button' | 'note';
+  /** `button` for the action pane (desktop card and mobile bar), `note` for the page body: the pane holds no note. */
+  readonly part: 'button' | 'note';
 }
 
 export function CancelAction({
@@ -20,7 +20,7 @@ export function CancelAction({
   bookingId,
   status,
   cancellableUntil,
-  part = 'full',
+  part,
 }: CancelActionProps): React.JSX.Element | null {
   const t = useTranslations('customer.bookingDetail');
   const { formatDateLong, formatTime } = useFormatting();
@@ -44,12 +44,5 @@ export function CancelAction({
     </Button>
   );
 
-  if (part === 'note') return note;
-  if (part === 'button') return button;
-  return (
-    <>
-      {note}
-      {button}
-    </>
-  );
+  return part === 'note' ? note : button;
 }

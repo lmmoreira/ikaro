@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { renderWithIntl } from '@/test-utils';
@@ -53,33 +53,54 @@ function makeBooking(overrides?: Partial<StaffBookingDetailResponse>): StaffBook
 }
 
 describe('BookingOutcomeLayout', () => {
-  it('renders the banner title/body and aside body', () => {
+  it('renders the banner title/body and the rail holds only its buttons', () => {
     renderWithIntl(
       <BookingOutcomeLayout
         booking={makeBooking()}
         bannerTitle="Agendamento concluído"
         bannerBody="O serviço foi finalizado."
-        asideBody="Próximos passos"
         primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
       />,
     );
 
     expect(screen.getByTestId('outcome-banner-title')).toHaveTextContent('Agendamento concluído');
     expect(screen.getByText('O serviço foi finalizado.')).toBeInTheDocument();
-    // asideBody lives inside BookingOutcomeActionRail's `children`, rendered twice (desktop aside
-    // + mobile fixed bar).
-    expect(screen.getAllByText('Próximos passos')).toHaveLength(2);
+    // The rail renders its children twice (desktop aside + mobile fixed bar): two copies of the one
+    // button, and no caption line beside it.
+    expect(screen.getAllByRole('link', { name: 'Ver agendamentos' })).toHaveLength(2);
+    const rail = screen.getAllByRole('link', { name: 'Ver agendamentos' })[0]
+      .parentElement as HTMLElement;
+    expect(rail.querySelectorAll('p')).toHaveLength(0);
+  });
+
+  it('holds no aside caption in the rail or the mobile bar', () => {
+    renderWithIntl(
+      <BookingOutcomeLayout
+        booking={makeBooking()}
+        bannerTitle="Agendamento concluído"
+        bannerBody="O serviço foi finalizado."
+        primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
+      />,
+    );
+
+    const aside = document.querySelector('aside') as HTMLElement;
+    const bar = document.querySelector('div.fixed.inset-x-0.bottom-0') as HTMLElement;
+    for (const rail of [aside, bar]) {
+      expect(rail).not.toBeNull();
+      expect(within(rail).getByRole('link', { name: 'Ver agendamentos' })).toBeInTheDocument();
+      expect(within(rail).queryByText(/Este agendamento foi/)).not.toBeInTheDocument();
+      expect(within(rail).queryByText(/Não há mais ações disponíveis/)).not.toBeInTheDocument();
+    }
   });
 
   it('renders the primary action as a link to its href', () => {
-    // BookingOutcomeActionRail renders `children` twice (a desktop <aside> and a mobile fixed
-    // bottom bar, visibility controlled by CSS) — every action link appears twice in the DOM.
+    // ActionPane renders its buttons twice (a desktop <aside> and a mobile fixed bottom bar,
+    // visibility controlled by CSS) — every action link appears twice in the DOM.
     renderWithIntl(
       <BookingOutcomeLayout
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
       />,
     );
@@ -97,7 +118,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
       />,
     );
@@ -111,7 +131,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
         secondaryAction={{ label: 'Secondary', href: '/b' }}
       />,
@@ -130,7 +149,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
       >
         <div data-testid="outcome-extra">Extra content</div>
@@ -150,7 +168,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="title"
         bannerBody="body"
-        asideBody="aside"
         primaryAction={{ label: 'Primary', href: '/a' }}
         tone={tone}
       />,
@@ -166,7 +183,6 @@ describe('BookingOutcomeLayout', () => {
         booking={makeBooking()}
         bannerTitle="Agendamento concluído"
         bannerBody="O serviço foi finalizado."
-        asideBody="Próximos passos"
         primaryAction={{ label: 'Ver agendamentos', href: '/dashboard/bookings' }}
       />,
     );

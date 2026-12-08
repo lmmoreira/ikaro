@@ -126,27 +126,17 @@ export function AvailabilityAlertDetail({
   const paneActions = (
     <>
       {cancellable ? (
-        <>
-          <p className="text-sm leading-relaxed text-gray-500">
-            {t('activeAside')}
-            <br />
-            <strong className="text-gray-900">{formatDate(expiresAt)}</strong>
-          </p>
-          <Button asChild variant="destructive" className="w-full">
-            <Link href={alertCancelPath(tenantSlug, alert.id)} data-testid="cancel-alert-link">
-              {t('cancelAction')}
-            </Link>
-          </Button>
-        </>
+        <Button asChild variant="destructive" className="w-full">
+          <Link href={alertCancelPath(tenantSlug, alert.id)} data-testid="cancel-alert-link">
+            {t('cancelAction')}
+          </Link>
+        </Button>
       ) : (
-        <>
-          <p className="text-sm leading-relaxed text-gray-500">{t('historyAside')}</p>
-          <Button asChild className="w-full">
-            <Link href={`/${tenantSlug}/booking`} data-testid="alert-new-booking">
-              {t('newBookingButton')}
-            </Link>
-          </Button>
-        </>
+        <Button asChild className="w-full">
+          <Link href={`/${tenantSlug}/booking`} data-testid="alert-new-booking">
+            {t('newBookingButton')}
+          </Link>
+        </Button>
       )}
       {backLink}
     </>
@@ -190,6 +180,17 @@ export function AvailabilityAlertDetail({
               }
             />
           </Card>
+
+          <p className="text-sm leading-relaxed text-gray-500" data-testid="alert-aside-note">
+            {cancellable ? (
+              <>
+                {t('activeAside')}{' '}
+                <strong className="text-gray-900">{formatDate(expiresAt)}</strong>
+              </>
+            ) : (
+              t('historyAside')
+            )}
+          </p>
 
           <Section label={t('sectionService')}>
             <DetailRow label={t('labelService')} value={alert.serviceName} />

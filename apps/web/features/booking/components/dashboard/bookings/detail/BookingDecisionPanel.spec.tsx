@@ -102,6 +102,16 @@ describe('BookingDecisionPanel (M23-S46)', () => {
     expect(desktop().getByRole('button', { name: 'Cancelar agendamento' })).toBeEnabled();
   });
 
+  it('holds no caption line in the desktop pane or the mobile bar', () => {
+    renderPanel('APPROVED');
+
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      const scoped = within(screen.getByTestId(pane));
+      expect(scoped.getByRole('button', { name: 'Reatribuir' })).toBeInTheDocument();
+      expect(scoped.queryByText(/As mesmas ações de Reservas a resolver/)).not.toBeInTheDocument();
+    }
+  });
+
   // Negative guarantee: the resolve contract allows RESCHEDULE only for an APPROVED booking.
   it.each(['PENDING', 'INFO_REQUESTED'])('offers no Reagendar for a %s booking', (status) => {
     renderPanel(status);

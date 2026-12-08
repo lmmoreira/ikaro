@@ -11,8 +11,8 @@ interface RescheduleActionProps {
   readonly bookingId: string;
   readonly eligibleUntil: string;
   readonly returnTo?: string | null;
-  /** `button` for the mobile bar, `note` for the page below lg; the pane shows `full`. */
-  readonly part?: 'full' | 'button' | 'note';
+  /** `button` for the action pane (desktop card and mobile bar), `note` for the page body: the pane holds no note. */
+  readonly part: 'button' | 'note';
 }
 
 export function RescheduleAction({
@@ -20,7 +20,7 @@ export function RescheduleAction({
   bookingId,
   eligibleUntil,
   returnTo = null,
-  part = 'full',
+  part,
 }: RescheduleActionProps): React.JSX.Element {
   const t = useTranslations('customer.bookingDetail');
   const { formatDateLong, formatTime } = useFormatting();
@@ -44,12 +44,5 @@ export function RescheduleAction({
     </Button>
   );
 
-  if (part === 'note') return note;
-  if (part === 'button') return button;
-  return (
-    <>
-      {note}
-      {button}
-    </>
-  );
+  return part === 'note' ? note : button;
 }

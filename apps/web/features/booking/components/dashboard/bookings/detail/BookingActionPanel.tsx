@@ -24,8 +24,7 @@ type ApprovedActionPanelProps = {
 
 type NoShowActionPanelProps = {
   readonly bookingStatus: typeof BOOKING_STATUS.NO_SHOW;
-  // Only a manager can correct a no-show; for staff the button is hidden, not disabled.
-  readonly canCorrect: boolean;
+  // Only a manager reaches this panel: for STAFF the page draws no pane (`hasBookingDetailPane`).
   readonly onOpenCorrect: () => void;
 };
 
@@ -35,12 +34,6 @@ type BookingActionPanelProps = {
   // desktop pane's (both copies are in the DOM; CSS shows one).
   readonly compact?: boolean;
 } & (PendingActionPanelProps | ApprovedActionPanelProps | NoShowActionPanelProps);
-
-function PaneHeading(): React.JSX.Element {
-  const t = useTranslations('dashboard.bookingDetail');
-
-  return <p className="text-sm font-semibold text-gray-900">{t('actionsSection')}</p>;
-}
 
 // The buttons of the booking detail action pane. `BookingDetailAsideCard` puts them inside the shared
 // `ActionPane`, which supplies the card, the sticky desktop placement, the fixed mobile bar and the
@@ -52,18 +45,11 @@ export function BookingActionPanel({
   ...actions
 }: BookingActionPanelProps): React.JSX.Element {
   if (bookingStatus === BOOKING_STATUS.NO_SHOW) {
-    return (
-      <NoShowActions
-        compact={compact}
-        isSubmitting={isSubmitting}
-        {...(actions as NoShowActionPanelProps)}
-      />
-    );
+    return <NoShowActions isSubmitting={isSubmitting} {...(actions as NoShowActionPanelProps)} />;
   }
 
   return (
     <div className="space-y-3">
-      {!compact && <PaneHeading />}
       {bookingStatus === BOOKING_STATUS.APPROVED ? (
         <ApprovedActions
           compact={compact}
@@ -188,34 +174,18 @@ function TriageActions({
 }
 
 function NoShowActions({
-  canCorrect,
-  compact,
   isSubmitting,
   onOpenCorrect,
 }: Omit<NoShowActionPanelProps, 'bookingStatus'> & {
-  readonly compact: boolean;
   readonly isSubmitting: boolean;
 }): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
 
   return (
     <div className="space-y-3">
-      {!compact && <PaneHeading />}
-      {canCorrect ? (
-        <>
-          <Button type="button" className="w-full" onClick={onOpenCorrect} disabled={isSubmitting}>
-            {t('correctNoShowAction')}
-          </Button>
-          <p className="text-xs leading-5 text-gray-500">{t('correctNoShowNote')}</p>
-        </>
-      ) : (
-        <p
-          data-testid={compact ? 'no-show-read-only-note-mobile' : 'no-show-read-only-note'}
-          className="text-sm text-gray-600"
-        >
-          {t('noShowReadOnlyNote')}
-        </p>
-      )}
+      <Button type="button" className="w-full" onClick={onOpenCorrect} disabled={isSubmitting}>
+        {t('correctNoShowAction')}
+      </Button>
     </div>
   );
 }

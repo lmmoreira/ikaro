@@ -10,7 +10,6 @@ import {
   refusalForFirstOccurrence,
   validateDraft,
   type CreateOutcome,
-  type PatternRefusal,
   type RecurringScheduleDraft,
 } from '@/features/booking/model/recurring-schedule-form';
 import { choiceRequirements } from '@/features/booking/model/recurring-requirements';
@@ -74,8 +73,6 @@ export function NewRecurringSchedulePage({
     ...initialDraft,
   }));
   const [step, setStep] = useState<Step>('pattern');
-  const [showIssues, setShowIssues] = useState(false);
-  const [refusal, setRefusal] = useState<PatternRefusal | null>(null);
   const [outcome, setOutcome] = useState<CreateOutcome | null>(null);
   const create = useCreateRecurringSchedule();
 
@@ -95,11 +92,10 @@ export function NewRecurringSchedulePage({
   const feedback = useRecurringFormFeedback(service, draft);
   const { clear: clearFeedback, present } = feedback;
 
-  // Any edit clears the previous refusal and field marks: they described the pattern as it was.
+  // Any edit clears the previous refusal message and field marks: they described the pattern as it was.
   const handleChange = useCallback(
     (patch: Partial<RecurringScheduleDraft>) => {
       setDraft((current) => ({ ...current, ...patch }));
-      setRefusal(null);
       clearFeedback();
     },
     [clearFeedback],
@@ -116,9 +112,6 @@ export function NewRecurringSchedulePage({
         tenantSlug={tenantSlug}
         draft={draft}
         onChange={handleChange}
-        issues={[]}
-        showIssues={false}
-        refusal={null}
         form={feedback}
         onReview={() => undefined}
         header={formHeader}
@@ -134,7 +127,6 @@ export function NewRecurringSchedulePage({
   function handleReview(): void {
     if (service === null) return;
     if (issues.length > 0) {
-      setShowIssues(true);
       present(issues, null);
       return;
     }
@@ -145,11 +137,9 @@ export function NewRecurringSchedulePage({
       : checkFirstOccurrence(draft, service, new Date(), timezone);
     if (firstOccurrenceIssue !== null) {
       const firstOccurrenceRefusal = refusalForFirstOccurrence(firstOccurrenceIssue);
-      setRefusal(firstOccurrenceRefusal);
       present(issues, firstOccurrenceRefusal);
       return;
     }
-    setRefusal(null);
     clearFeedback();
     setStep('review');
   }
@@ -158,8 +148,6 @@ export function NewRecurringSchedulePage({
     if (service === null) return;
     const result = await create.mutateAsync(buildCreateRequest(draft, service, renewing?.id));
     if (result.kind === 'PATTERN_REFUSED') {
-      setRefusal(result.refusal);
-      setShowIssues(true);
       present(issues, result.refusal);
       setStep('pattern');
       return;
@@ -222,9 +210,6 @@ export function NewRecurringSchedulePage({
       tenantSlug={tenantSlug}
       draft={draft}
       onChange={handleChange}
-      issues={issues}
-      showIssues={showIssues}
-      refusal={refusal}
       form={feedback}
       onReview={handleReview}
       header={formHeader}

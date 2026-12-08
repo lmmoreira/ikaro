@@ -22,6 +22,7 @@ export function RescheduleSuccessView({
   agendaHref,
 }: RescheduleSuccessViewProps): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
+  const commonT = useTranslations('common');
   const { formatDateLong, formatTime } = useFormatting();
 
   const oldStart = new Date(lastReschedule.from);
@@ -42,9 +43,8 @@ export function RescheduleSuccessView({
           <p className="mt-2">{t('rescheduledBodyStatus')}</p>
         </>
       }
-      asideBody={t('rescheduledAsideBody')}
       primaryAction={{ label: t('viewUpdatedBooking'), href: backHref }}
-      secondaryAction={{ label: t('backToAgenda'), href: agendaHref }}
+      secondaryAction={{ label: commonT('back'), href: agendaHref }}
     >
       <LabeledSection title={t('rescheduledSummaryLabel')}>
         <Card>

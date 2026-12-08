@@ -16,6 +16,8 @@ interface BookingDetailMainBannerProps {
   readonly noShowEndLabel: string;
   readonly correctionPoints: number | null;
   readonly onRefresh: () => void;
+  // Only a manager can correct a no-show; STAFF is told so here, since the pane draws nothing for them.
+  readonly canCorrectNoShow: boolean;
 }
 
 // Extracted from BookingDetailPage (TD37-S5A) — the status banner is a self-contained switch
@@ -27,6 +29,7 @@ export function BookingDetailMainBanner({
   noShowEndLabel,
   correctionPoints,
   onRefresh,
+  canCorrectNoShow,
 }: BookingDetailMainBannerProps): React.JSX.Element | null {
   const t = useTranslations('dashboard.bookingDetail');
 
@@ -211,6 +214,14 @@ export function BookingDetailMainBanner({
             <p className="mt-2 text-sm leading-6 text-violet-700/90">
               {t('noShowBody', { name: booking.contactName })}
             </p>
+            {!canCorrectNoShow && (
+              <p
+                data-testid="booking-no-show-staff-hint"
+                className="mt-1 text-sm leading-6 text-violet-700/90"
+              >
+                {t('noShowReadOnlyNote')}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>

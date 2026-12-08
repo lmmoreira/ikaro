@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
@@ -7,7 +7,6 @@ import { ModuleConfigShell } from './ModuleConfigShell';
 
 function renderShell(overrides: Partial<Parameters<typeof ModuleConfigShell>[0]> = {}) {
   const props = {
-    moduleLabel: 'Hero',
     onBack: vi.fn(),
     onApply: vi.fn(),
     onPreview: vi.fn(),
@@ -22,11 +21,23 @@ function renderShell(overrides: Partial<Parameters<typeof ModuleConfigShell>[0]>
 }
 
 describe('ModuleConfigShell', () => {
-  it('renders the module label in the aside and children in the content area', () => {
+  it('renders the draft note in the content card, none in the pane, and the children', () => {
     renderShell();
 
-    expect(screen.getByText('Hero', { selector: 'strong' })).toBeInTheDocument();
+    const note = screen.getByTestId('module-config-draft-note');
+    expect(note).toBeInTheDocument();
+    expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
     expect(screen.getByTestId('field')).toBeInTheDocument();
+  });
+
+  it('holds no "Configurar: <módulo>" or draft-note text in the desktop pane or the mobile bar', () => {
+    renderShell();
+
+    for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+      const scoped = within(screen.getByTestId(pane));
+      expect(scoped.queryByText(/Configurar:/)).not.toBeInTheDocument();
+      expect(scoped.queryByText(/As alterações são aplicadas ao rascunho/)).not.toBeInTheDocument();
+    }
   });
 
   it('calls onApply from both the desktop aside and the mobile action bar', async () => {

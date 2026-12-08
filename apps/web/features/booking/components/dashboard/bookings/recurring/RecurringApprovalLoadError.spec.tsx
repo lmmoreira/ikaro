@@ -17,7 +17,7 @@ describe('RecurringApprovalLoadError', () => {
 
     expect(screen.getByText('Este pedido não foi encontrado.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );

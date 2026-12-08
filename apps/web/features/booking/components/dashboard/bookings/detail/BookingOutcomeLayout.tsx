@@ -5,7 +5,7 @@ import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { BookingClientCard } from './BookingClientCard';
-import { BookingOutcomeActionRail } from './BookingOutcomeActionRail';
+import { ActionPane } from '@/shared/components/ui/action-pane';
 
 type OutcomeTone = 'success' | 'danger' | 'info';
 
@@ -18,7 +18,6 @@ interface BookingOutcomeLayoutProps {
   readonly booking: StaffBookingDetailResponse;
   readonly bannerTitle: string;
   readonly bannerBody: React.ReactNode;
-  readonly asideBody: React.ReactNode;
   readonly primaryAction: OutcomeAction;
   readonly secondaryAction?: OutcomeAction;
   readonly tone?: OutcomeTone;
@@ -97,7 +96,6 @@ export function BookingOutcomeLayout({
   booking,
   bannerTitle,
   bannerBody,
-  asideBody,
   primaryAction,
   secondaryAction,
   tone = 'success',
@@ -129,10 +127,9 @@ export function BookingOutcomeLayout({
           {children}
         </div>
 
-        <BookingOutcomeActionRail>
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <p className="text-sm text-gray-600">{asideBody}</p>
+        <ActionPane
+          actions={
+            <div className="space-y-3">
               <Button asChild className="w-full">
                 <Link href={primaryAction.href}>{primaryAction.label}</Link>
               </Button>
@@ -141,9 +138,9 @@ export function BookingOutcomeLayout({
                   <Link href={secondaryAction.href}>{secondaryAction.label}</Link>
                 </Button>
               )}
-            </CardContent>
-          </Card>
-        </BookingOutcomeActionRail>
+            </div>
+          }
+        />
       </div>
     </div>
   );

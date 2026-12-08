@@ -42,6 +42,9 @@ const CUSTOMER = {
   defaultAddress: null,
 };
 
+// The pane draws its buttons twice (a desktop card and the fixed mobile bar); a query names one.
+const desktopPane = () => within(screen.getByTestId('action-pane-desktop'));
+
 function schedule(
   overrides: Partial<RecurringBookingScheduleListItem> = {},
 ): RecurringBookingScheduleListItem {
@@ -86,14 +89,14 @@ function problem(status: number, code: string, extra: Record<string, unknown> = 
 async function decideApprove() {
   const user = userEvent.setup();
   await user.click(
-    screen.getByRole('button', { name: /Aprovar recorrência|Tentar aprovar de novo/ }),
+    desktopPane().getByRole('button', { name: /Aprovar recorrência|Tentar aprovar de novo/ }),
   );
   await user.click(screen.getByRole('button', { name: 'Confirmar aprovação' }));
 }
 
 async function decideReject() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'Recusar' }));
+  await user.click(desktopPane().getByRole('button', { name: 'Recusar' }));
   await user.click(screen.getByRole('button', { name: 'Confirmar recusa' }));
 }
 
@@ -127,6 +130,7 @@ describe('RecurringScheduleApprovalDetail — loading and failure', () => {
       'Carregando pedido…',
     );
     expect(screen.queryByRole('button', { name: /Aprovar/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
   });
 
   it('says the request was not found on a 404, with the way back and no retry', () => {
@@ -142,7 +146,7 @@ describe('RecurringScheduleApprovalDetail — loading and failure', () => {
 
     expect(screen.getByText('Este pedido não foi encontrado.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );
@@ -191,8 +195,8 @@ describe('RecurringScheduleApprovalDetail — a pending request', () => {
     expect(screen.getByTestId('recurring-what-happens')).toHaveTextContent(
       'Nenhuma reserva foi criada ainda.',
     );
-    expect(screen.getByRole('button', { name: 'Aprovar recorrência' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    expect(desktopPane().getByRole('button', { name: 'Aprovar recorrência' })).toBeEnabled();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeEnabled();
   });
 
   it('draws the rows of a bundle: picks by name and the automatic requirement per occurrence', () => {
@@ -282,8 +286,8 @@ describe('RecurringScheduleApprovalDetail — a pending request', () => {
     renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
 
     expect(screen.getByText('Não foi possível ler os dados do cliente.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Aprovar recorrência' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    expect(desktopPane().getByRole('button', { name: 'Aprovar recorrência' })).toBeEnabled();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeEnabled();
   });
 });
 
@@ -292,7 +296,7 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     const user = userEvent.setup();
     renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
 
-    await user.click(screen.getByRole('button', { name: 'Aprovar recorrência' }));
+    await user.click(desktopPane().getByRole('button', { name: 'Aprovar recorrência' }));
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent(
@@ -317,9 +321,11 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByTestId('recurring-hold-banner')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Aprovar recorrência' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(
+      desktopPane().queryByRole('button', { name: 'Aprovar recorrência' }),
+    ).not.toBeInTheDocument();
+    expect(desktopPane().queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
+    expect(desktopPane().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 
   it('reports fewer reservations than asked from the response count (#aprovada-parcial)', async () => {
@@ -345,8 +351,8 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
 
     const banner = await screen.findByTestId('recurring-outcome-conflict');
     expect(within(banner).getAllByTestId('conflict-item')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Tentar aprovar de novo' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    expect(desktopPane().getByRole('button', { name: 'Tentar aprovar de novo' })).toBeEnabled();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeEnabled();
     expect(refreshAfterDecision).not.toHaveBeenCalled();
   });
 
@@ -359,7 +365,9 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     expect(await screen.findByTestId('recurring-outcome-phone')).toHaveTextContent(
       'Ana Costa não tem telefone cadastrado',
     );
-    expect(screen.getByRole('button', { name: 'Tentar aprovar de novo' })).toBeInTheDocument();
+    expect(
+      desktopPane().getByRole('button', { name: 'Tentar aprovar de novo' }),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -372,8 +380,8 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     await decideApprove();
 
     expect(await screen.findByTestId(testId)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Aprovar/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    expect(desktopPane().queryByRole('button', { name: /Aprovar/ })).not.toBeInTheDocument();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeEnabled();
   });
 
   it('says the request is no longer pending on a 409, offers only the way back and refreshes (#expirada)', async () => {
@@ -385,8 +393,13 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     await decideApprove();
 
     expect(await screen.findByTestId('recurring-outcome-not-pending')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Aprovar|Recusar/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+    expect(
+      desktopPane().queryByRole('button', { name: /Aprovar|Recusar/ }),
+    ).not.toBeInTheDocument();
+    expect(desktopPane().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+    // The rail holds the way back only: no "Este pedido não tem mais ações disponíveis" caption.
+    expect(screen.queryByText(/não tem mais ações disponíveis/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recurring-settled-note')).not.toBeInTheDocument();
     expect(refreshAfterDecision).toHaveBeenCalledTimes(1);
   });
 
@@ -397,7 +410,7 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
     await decideApprove();
 
     expect(await screen.findByTestId('recurring-outcome-failure')).toHaveTextContent('Nada mudou.');
-    expect(screen.getByRole('button', { name: 'Tentar aprovar de novo' })).toBeEnabled();
+    expect(desktopPane().getByRole('button', { name: 'Tentar aprovar de novo' })).toBeEnabled();
   });
 
   it('disables both decisions while one is being sent', () => {
@@ -405,8 +418,8 @@ describe('RecurringScheduleApprovalDetail — approving', () => {
 
     renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
 
-    expect(screen.getByRole('button', { name: 'Aprovar recorrência' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeDisabled();
+    expect(desktopPane().getByRole('button', { name: 'Aprovar recorrência' })).toBeDisabled();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeDisabled();
   });
 });
 
@@ -422,8 +435,8 @@ describe('RecurringScheduleApprovalDetail — a request whose hold has passed', 
       'O prazo para decidir terminou às 09:30.',
     );
     expect(screen.queryByTestId('recurring-hold-banner')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Aprovar/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    expect(desktopPane().queryByRole('button', { name: /Aprovar/ })).not.toBeInTheDocument();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeEnabled();
     // The "what happens" card no longer promises an approval that cannot happen.
     expect(screen.getByTestId('recurring-what-happens')).not.toHaveTextContent(
       'cria as reservas do período',
@@ -454,8 +467,8 @@ describe('RecurringScheduleApprovalDetail — a request whose hold has passed', 
 
     expect(await screen.findByTestId('recurring-hold-expired-banner')).toBeInTheDocument();
     expect(screen.queryByTestId('recurring-outcome-not-pending')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: /Aprovar/ })).not.toBeInTheDocument();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    expect(desktopPane().queryByRole('button', { name: /Aprovar/ })).not.toBeInTheDocument();
   });
 
   it('still treats a "not pending" refusal as someone else having decided when the request is no longer pending', async () => {
@@ -468,7 +481,9 @@ describe('RecurringScheduleApprovalDetail — a request whose hold has passed', 
     await decideApprove();
 
     expect(await screen.findByTestId('recurring-outcome-not-pending')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Aprovar|Recusar/ })).not.toBeInTheDocument();
+    expect(
+      desktopPane().queryByRole('button', { name: /Aprovar|Recusar/ }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -485,14 +500,14 @@ describe('RecurringScheduleApprovalDetail — rejecting', () => {
     expect(await screen.findByTestId('recurring-outcome-rejected')).toHaveTextContent(
       'Nenhuma reserva foi criada.',
     );
-    expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
+    expect(desktopPane().queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
   });
 
   it('asks to confirm without any field', async () => {
     const user = userEvent.setup();
     renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
 
-    await user.click(screen.getByRole('button', { name: 'Recusar' }));
+    await user.click(desktopPane().getByRole('button', { name: 'Recusar' }));
 
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Nenhuma reserva foi criada, então não há nada a liberar.',
@@ -520,9 +535,9 @@ describe('RecurringScheduleApprovalDetail — rejecting', () => {
     await decideReject();
 
     expect(await screen.findByTestId('recurring-outcome-failure')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Aprovar recorrência' })).toBeInTheDocument();
+    expect(desktopPane().getByRole('button', { name: 'Aprovar recorrência' })).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Tentar aprovar de novo' }),
+      desktopPane().queryByRole('button', { name: 'Tentar aprovar de novo' }),
     ).not.toBeInTheDocument();
   });
 });
@@ -541,10 +556,10 @@ describe('RecurringScheduleApprovalDetail — a request that is not pending (rea
     expect(screen.getByText('Ana Costa')).toBeInTheDocument();
     expect(screen.queryByTestId('recurring-hold-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('recurring-what-happens')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Aprovar|Recusar/ })).not.toBeInTheDocument();
     expect(
-      screen.getByText('Este pedido já foi decidido e não tem ações disponíveis.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      desktopPane().queryByRole('button', { name: /Aprovar|Recusar/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/já foi decidido e não tem ações/)).not.toBeInTheDocument();
+    expect(desktopPane().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 });

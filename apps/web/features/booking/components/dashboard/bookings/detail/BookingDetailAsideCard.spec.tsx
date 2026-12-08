@@ -107,7 +107,7 @@ describe('BookingDetailAsideCard', () => {
         <BookingDetailAsideCard {...baseProps({ booking: makeBooking({ status }) })} />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toHaveAttribute(
         'href',
         '/dashboard/bookings',
       );
@@ -115,10 +115,47 @@ describe('BookingDetailAsideCard', () => {
     },
   );
 
+  // The pane holds buttons and results only; every caption it used to carry is gone.
+  it.each([
+    ['approved', 'APPROVED'],
+    ['rejected', 'REJECTED'],
+    ['corrected', 'COMPLETED'],
+    ['no-show', 'NO_SHOW'],
+    ['slot-conflict', 'PENDING'],
+    ['cancelled', 'CANCELLED'],
+    ['idle', 'COMPLETED'],
+    ['idle', 'CANCELLED'],
+    ['idle', 'NO_SHOW'],
+  ] as const)(
+    'carries none of the removed captions in either pane for %s / %s',
+    (actionState, status) => {
+      renderWithIntl(
+        <BookingDetailAsideCard
+          {...baseProps({
+            actionState,
+            booking: makeBooking({ status }),
+            canCorrectNoShow: true,
+          })}
+        />,
+      );
+
+      for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(pane));
+        expect(scoped.queryByText(/Aprovando/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Horário solicitado/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Este agendamento foi cancelado/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Se foi um engano/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Somente gerentes podem corrigir/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Nenhuma ação disponível/)).not.toBeInTheDocument();
+        expect(scoped.queryByText('Ações')).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('renders the back-to-agenda card when actionState is approved', () => {
     renderWithIntl(<BookingDetailAsideCard {...baseProps({ actionState: 'approved' })} />);
 
-    expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toHaveAttribute(
+    expect(desktop().getByRole('link', { name: 'Voltar' })).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );
@@ -219,11 +256,12 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().queryByRole('button')).not.toBeInTheDocument();
-      expect(screen.getByTestId('no-show-read-only-note')).toBeInTheDocument();
+      // Nothing to press and no result to show: the card draws no pane at all.
+      expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('action-pane-mobile')).not.toBeInTheDocument();
     });
 
-    it('right after marking, shows back-to-agenda with the manager-correction note, not the correction', () => {
+    it('right after marking, shows only the way back, not the correction', () => {
       renderWithIntl(
         <BookingDetailAsideCard
           {...baseProps({
@@ -234,10 +272,11 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+      // The manager-correction line is page content now (the no-show banner), not pane content.
       expect(
-        desktop().getByText('Se foi um engano, um gerente pode corrigir o registro.'),
-      ).toBeInTheDocument();
+        desktop().queryByText('Se foi um engano, um gerente pode corrigir o registro.'),
+      ).not.toBeInTheDocument();
       expect(
         desktop().queryByRole('button', { name: 'Corrigir para concluído' }),
       ).not.toBeInTheDocument();
@@ -253,7 +292,7 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
     });
 
     it.each(['no-show-not-ended', 'no-show-error', 'no-show-terminal'] as const)(
@@ -291,6 +330,29 @@ describe('BookingDetailAsideCard', () => {
   describe('while the booking needs a decision', () => {
     const marked = (status: StaffBookingDetailResponse['status']) =>
       makeBooking({ status, hasOpenException: true });
+
+    it('keeps only the result for STAFF when an action just failed: the message, no empty card', () => {
+      renderWithIntl(
+        <BookingDetailAsideCard
+          {...baseProps({
+            booking: marked('APPROVED'),
+            canDecide: false,
+            feedback: { variant: 'error', title: 'Não foi possível concluir.', testId: 'fb' },
+          })}
+        />,
+      );
+
+      const pane = screen.getByTestId('action-pane-desktop');
+      expect(within(pane).getByRole('alert')).toHaveTextContent('Não foi possível concluir.');
+      expect(within(pane).queryByRole('button')).not.toBeInTheDocument();
+      expect(pane.children).toHaveLength(1);
+    });
+
+    it('draws no pane for STAFF without a result', () => {
+      renderWithIntl(<BookingDetailAsideCard {...baseProps({ booking: marked('APPROVED') })} />);
+
+      expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+    });
 
     it.each(['PENDING', 'INFO_REQUESTED', 'APPROVED'] as const)(
       'gives a manager the decision panel and none of the normal actions on a %s booking',
@@ -336,7 +398,7 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
       expect(screen.queryByTestId('booking-decision-panel')).not.toBeInTheDocument();
     });
 
@@ -351,7 +413,7 @@ describe('BookingDetailAsideCard', () => {
         />,
       );
 
-      expect(desktop().getByRole('link', { name: 'Voltar à agenda' })).toBeInTheDocument();
+      expect(desktop().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
       expect(screen.queryByTestId('booking-decision-panel')).not.toBeInTheDocument();
     });
 

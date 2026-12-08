@@ -117,4 +117,14 @@ describe('RecurringSchedulePendingView', () => {
     expect(screen.getByTestId('action-pane-mobile').className).toContain('fixed');
     expect(screen.getByTestId('action-pane-desktop').className).toContain('lg:sticky');
   });
+
+  it('holds only the back link in both panes: no pendingAside caption', () => {
+    render(<RecurringSchedulePendingView schedule={schedule} tenantSlug="lavacar" />);
+
+    for (const pane of ['action-pane-mobile', 'action-pane-desktop']) {
+      const scoped = within(screen.getByTestId(pane));
+      expect(scoped.getByRole('link', { name: 'viewMine' })).toBeInTheDocument();
+      expect(scoped.queryByText(/pendingAside/)).not.toBeInTheDocument();
+    }
+  });
 });

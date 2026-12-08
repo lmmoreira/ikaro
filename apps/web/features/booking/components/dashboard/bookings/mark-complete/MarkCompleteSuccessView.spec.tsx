@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
@@ -154,5 +154,33 @@ describe('MarkCompleteSuccessView', () => {
     );
 
     expect(screen.queryByTestId('mark-complete-refresh-error')).not.toBeInTheDocument();
+  });
+
+  it('holds only its buttons in the rail and the mobile bar: no "Este agendamento foi concluído" caption', () => {
+    const booking = makeBooking();
+    renderWithIntl(
+      <MarkCompleteSuccessView
+        booking={booking}
+        completedBookingForDisplay={booking}
+        linePrices={{ 'l-1': '60' }}
+        finalChargedTotal={60}
+        showLoyaltyPanel={false}
+        pointsUsed={0}
+        discountAmount={0}
+        totalEarnedPoints={5}
+        backHref="/dashboard/bookings"
+        refreshFailed={false}
+        onRetryRefresh={vi.fn()}
+      />,
+    );
+
+    const aside = document.querySelector('aside') as HTMLElement;
+    const bar = document.querySelector('div.fixed.inset-x-0.bottom-0') as HTMLElement;
+    for (const rail of [aside, bar]) {
+      expect(rail).not.toBeNull();
+      expect(within(rail).getByRole('link')).toBeInTheDocument();
+      expect(within(rail).queryByText(/Este agendamento foi concluído/)).not.toBeInTheDocument();
+      expect(within(rail).queryByText(/Não há mais ações disponíveis/)).not.toBeInTheDocument();
+    }
   });
 });

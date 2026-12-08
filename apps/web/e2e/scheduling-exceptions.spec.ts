@@ -350,7 +350,9 @@ test.describe('M23-S46 — Precisa de decisão', () => {
       await sheet.getByRole('button', { name: 'Cancelar 1 reserva' }).click();
 
       await expect(page.getByTestId('booking-decision-panel')).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Voltar à agenda' }).first()).toBeVisible();
+      await expect(
+        page.locator('main').getByRole('link', { name: 'Voltar', exact: true }),
+      ).toBeVisible();
       expect((await readBookingDetail(page, booking.bookingId)).status).toBe('CANCELLED');
     } finally {
       await seed.cleanup();

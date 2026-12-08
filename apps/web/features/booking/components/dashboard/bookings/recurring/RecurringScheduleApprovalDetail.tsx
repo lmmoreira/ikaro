@@ -191,20 +191,15 @@ export function RecurringScheduleApprovalDetail({
           ) : null}
         </div>
 
-        <aside className="lg:block">
-          <div className="space-y-4 lg:sticky lg:top-6">
-            <RecurringApprovalActions
-              backHref={AGENDA_HREF}
-              canDecide={canDecide}
-              canApprove={canRetryApproval(shownOutcome) && !holdExpired}
-              isRetry={isApprovalRetry(shownOutcome)}
-              isSubmitting={isSubmitting}
-              settledNote={isPending || settled ? t('noMoreActions') : t('readOnlyNote')}
-              onApprove={() => setSheet('approve')}
-              onReject={() => setSheet('reject')}
-            />
-          </div>
-        </aside>
+        <RecurringApprovalActions
+          backHref={AGENDA_HREF}
+          canDecide={canDecide}
+          canApprove={canRetryApproval(shownOutcome) && !holdExpired}
+          isRetry={isApprovalRetry(shownOutcome)}
+          isSubmitting={isSubmitting}
+          onApprove={() => setSheet('approve')}
+          onReject={() => setSheet('reject')}
+        />
       </div>
 
       <RecurringDecisionSheet

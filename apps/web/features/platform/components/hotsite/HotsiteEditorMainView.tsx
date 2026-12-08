@@ -88,6 +88,9 @@ export function HotsiteEditorMainView({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="space-y-4 lg:space-y-6">
+          <p className="text-sm leading-6 text-gray-500" data-testid="hotsite-unpublished-hint">
+            {t('unpublishedHint')}
+          </p>
           <TabsContent value="templates">
             <HotsiteTemplateGalleryTab controller={templates} />
           </TabsContent>
@@ -160,8 +163,6 @@ export function HotsiteEditorMainView({
                   {t('viewLiveSite')}
                 </a>
               </Button>
-              <hr className="border-t border-gray-200" />
-              <p className="text-sm leading-6 text-gray-500">{t('unpublishedHint')}</p>
             </>
           }
           mobileActions={

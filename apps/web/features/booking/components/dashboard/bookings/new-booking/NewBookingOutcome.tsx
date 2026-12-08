@@ -6,7 +6,7 @@ import type { BookingResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import type { StaffBookingFailureKind } from '@/features/booking/model/staff-booking-failure';
-import { BookingOutcomeActionRail } from '../detail/BookingOutcomeActionRail';
+import { ActionPane } from '@/shared/components/ui/action-pane';
 
 type OutcomeTone = 'success' | 'danger';
 
@@ -44,11 +44,7 @@ function OutcomeShell({ tone, title, body, recap, actions }: OutcomeShellProps):
         </Card>
         {recap}
       </div>
-      <BookingOutcomeActionRail>
-        <Card>
-          <CardContent className="space-y-3 p-4">{actions}</CardContent>
-        </Card>
-      </BookingOutcomeActionRail>
+      <ActionPane actions={<div className="space-y-3">{actions}</div>} />
     </div>
   );
 }
@@ -68,6 +64,7 @@ export function NewBookingCreatedOutcome({
   whenText,
 }: CreatedOutcomeProps): React.JSX.Element {
   const t = useTranslations('dashboard.newBooking.outcome');
+  const commonT = useTranslations('common');
 
   return (
     <OutcomeShell
@@ -84,7 +81,7 @@ export function NewBookingCreatedOutcome({
             <Link href="/dashboard/bookings/new">{t('createAnother')}</Link>
           </Button>
           <Button asChild variant="surface" className="w-full">
-            <Link href="/dashboard/bookings">{t('backToAgenda')}</Link>
+            <Link href="/dashboard/bookings">{commonT('back')}</Link>
           </Button>
         </>
       }
@@ -112,6 +109,7 @@ export function NewBookingFailureOutcome({
   onRetry,
 }: FailureOutcomeProps): React.JSX.Element {
   const t = useTranslations('dashboard.newBooking.outcome');
+  const commonT = useTranslations('common');
   const customerProblem = kind === 'phone' || kind === 'customerNotFound';
 
   return (
@@ -145,7 +143,7 @@ export function NewBookingFailureOutcome({
             </Button>
           )}
           <Button asChild variant="surface" className="w-full">
-            <Link href="/dashboard/bookings">{t('backToAgenda')}</Link>
+            <Link href="/dashboard/bookings">{commonT('back')}</Link>
           </Button>
         </>
       }

@@ -62,12 +62,7 @@ export function RecurringSchedulePendingView({
       <Link href={listHref}>{t('viewMine')}</Link>
     </Button>
   );
-  const paneActions = (
-    <>
-      <p className="text-sm leading-relaxed text-gray-500">{t('pendingAside')}</p>
-      {viewMine}
-    </>
-  );
+  const paneActions = viewMine;
 
   return (
     <div className="w-full pb-40 lg:pb-0" data-testid="recurring-schedule-pending">

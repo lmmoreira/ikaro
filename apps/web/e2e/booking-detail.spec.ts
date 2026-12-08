@@ -190,9 +190,7 @@ test.describe('full booking detail (staff and customer)', () => {
     const card = page.getByTestId('booking-cancellation-card');
     await expect(card).toContainText('Cancelado por');
     await expect(card).toContainText('Equipamento em manutenção');
-    await expect(
-      page.locator('main aside').getByRole('link', { name: 'Voltar à agenda' }),
-    ).toBeVisible();
+    await expect(page.locator('main aside').getByRole('link', { name: 'Voltar' })).toBeVisible();
 
     const customerContext = await browser.newContext();
     const customerPage = await customerContext.newPage();

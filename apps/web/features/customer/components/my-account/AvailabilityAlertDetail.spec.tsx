@@ -173,3 +173,36 @@ describe('AvailabilityAlertDetail', () => {
     expect(screen.getByTestId('action-pane-desktop').className).toContain('lg:sticky');
   });
 });
+
+describe('AvailabilityAlertDetail — aside note', () => {
+  it.each([
+    ['ACTIVE', 'activeAside'],
+    ['EXPIRED', 'historyAside'],
+  ] as const)(
+    'shows the %s aside note in the page body, outside both action panes',
+    (status, key) => {
+      render(<AvailabilityAlertDetail alert={makeAlert({ status })} tenantSlug="vitta" />);
+
+      const note = screen.getByTestId('alert-aside-note');
+      expect(note).toHaveTextContent(key);
+      expect(screen.getByTestId('action-pane-desktop')).not.toContainElement(note);
+      expect(screen.getByTestId('action-pane-mobile')).not.toContainElement(note);
+    },
+  );
+});
+
+describe('AvailabilityAlertDetail — the panes hold no caption text', () => {
+  it.each(['ACTIVE', 'EXPIRED'] as const)(
+    '%s: neither activeAside nor historyAside appears in the desktop pane or the mobile bar',
+    (status) => {
+      render(<AvailabilityAlertDetail alert={makeAlert({ status })} tenantSlug="vitta" />);
+
+      for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(pane));
+        expect(scoped.getByRole('link', { name: 'backButton' })).toBeInTheDocument();
+        expect(scoped.queryByText(/activeAside/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/historyAside/)).not.toBeInTheDocument();
+      }
+    },
+  );
+});

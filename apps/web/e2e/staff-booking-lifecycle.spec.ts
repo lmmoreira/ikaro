@@ -66,9 +66,7 @@ test.describe('staff booking lifecycle coverage', () => {
     await expect(page.getByTestId('booking-rejected-title')).toBeVisible();
     await expect(page.getByTestId('booking-rejected-reason')).toBeVisible();
     await expect(page.getByTestId('booking-rejected-notification')).toBeVisible();
-    await expect(
-      page.locator('main aside').getByRole('link', { name: 'Voltar à agenda' }),
-    ).toBeVisible();
+    await expect(page.locator('main aside').getByRole('link', { name: 'Voltar' })).toBeVisible();
   });
 
   test('request info happy path shows the inline info-request summary and the right-side action panel', async ({
@@ -113,9 +111,7 @@ test.describe('staff booking lifecycle coverage', () => {
     await page.getByRole('button', { name: 'Confirmar conclusão' }).click();
 
     await expect(page.getByTestId('outcome-banner-title')).toBeVisible();
-    await expect(
-      page.locator('main aside').getByRole('link', { name: 'Voltar à agenda' }),
-    ).toBeVisible();
+    await expect(page.locator('main aside').getByRole('link', { name: 'Voltar' })).toBeVisible();
     await expect(page.getByTestId('complete-email-summary')).toBeVisible();
   });
 
@@ -190,7 +186,9 @@ test.describe('staff booking lifecycle coverage', () => {
     await expect(page.getByTestId('complete-loyalty-discount-applied')).toHaveText(
       'Desconto fidelidade: -R$ 1,00',
     );
-    await expect(page.getByRole('link', { name: 'Voltar à agenda' })).toBeVisible();
+    await expect(
+      page.locator('main').getByRole('link', { name: 'Voltar', exact: true }),
+    ).toBeVisible();
   });
 
   test('reschedule success shows a full De/Para summary and the action panel on the right', async ({
@@ -215,9 +213,7 @@ test.describe('staff booking lifecycle coverage', () => {
     await expect(page.getByTestId('outcome-banner-title')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver detalhe atualizado' })).toBeVisible();
     await expect(page.getByTestId('reschedule-body-email')).toBeVisible();
-    await expect(
-      page.locator('main aside').getByRole('link', { name: 'Voltar à agenda' }),
-    ).toBeVisible();
+    await expect(page.locator('main aside').getByRole('link', { name: 'Voltar' })).toBeVisible();
   });
 
   test('cancel success keeps the message centered and the back action in the right panel', async ({
@@ -233,8 +229,6 @@ test.describe('staff booking lifecycle coverage', () => {
 
     await expect(page.getByTestId('booking-cancelled-title')).toBeVisible();
     await expect(page.getByTestId('booking-cancelled-email')).toBeVisible();
-    await expect(
-      page.locator('main aside').getByRole('link', { name: 'Voltar à agenda' }),
-    ).toBeVisible();
+    await expect(page.locator('main aside').getByRole('link', { name: 'Voltar' })).toBeVisible();
   });
 });

@@ -62,30 +62,18 @@ function DeactivateErrorScreen({
   const t = useTranslations('dashboard.teamPage');
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-      <Card>
-        <CardContent className="space-y-4 p-5 lg:p-6">
-          <FeedbackMessage title={t(titleKey)} testId="page-feedback">
-            {bodyMessage}
-          </FeedbackMessage>
-          <p className="text-sm leading-6 text-gray-600">{t(hintKey)}</p>
-          <Button asChild variant="outline" className="w-full">
-            <Link href="/dashboard/team">{t('backToTeam')}</Link>
-          </Button>
-        </CardContent>
-      </Card>
-
-      <aside className="hidden lg:block lg:sticky lg:top-6">
-        <Card>
-          <CardContent className="space-y-4 p-4">
-            <p className="text-sm leading-6 text-gray-600">{t(hintKey)}</p>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/dashboard/team">{t('backToTeam')}</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </aside>
-    </div>
+    // No action pane: the one way out ("Voltar para Equipe") sits in the card, once.
+    <Card>
+      <CardContent className="space-y-4 p-5 lg:p-6">
+        <FeedbackMessage title={t(titleKey)} testId="page-feedback">
+          {bodyMessage}
+        </FeedbackMessage>
+        <p className="text-sm leading-6 text-gray-600">{t(hintKey)}</p>
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/dashboard/team">{t('backToTeam')}</Link>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -181,12 +169,7 @@ export function DeactivateConfirmPage({ staff }: DeactivateConfirmPageProps): Re
         </Card>
 
         <ActionPane
-          actions={
-            <>
-              <p className="text-sm leading-6 text-gray-600">{t('deactivateAsideHint')}</p>
-              <DeactivateActions isSubmitting={isSubmitting} className="space-y-4" />
-            </>
-          }
+          actions={<DeactivateActions isSubmitting={isSubmitting} className="space-y-4" />}
           mobileActions={
             <DeactivateActions isSubmitting={isSubmitting} className="grid grid-cols-2 gap-3" />
           }

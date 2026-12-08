@@ -164,7 +164,7 @@ describe('MarkCompleteBookingPage', () => {
     expect(await screen.findByText('Serviço concluído')).toBeInTheDocument();
     expect(
       screen
-        .getAllByRole('link', { name: 'Voltar à agenda' })
+        .getAllByRole('link', { name: 'Voltar' })
         .every((link) => link.getAttribute('href') === '/dashboard/bookings'),
     ).toBe(true);
     expect(await screen.findByRole('img', { name: 'Foto antes do serviço 1' })).toHaveAttribute(
@@ -267,13 +267,11 @@ describe('MarkCompleteBookingPage', () => {
       />,
     );
 
-    const actionsLabels = screen.getAllByText('Ações');
-    expect(actionsLabels).toHaveLength(2);
-    expect(actionsLabels[0].closest('aside')).toHaveClass('hidden');
+    expect(screen.queryByText('Ações')).not.toBeInTheDocument();
+    expect(screen.getByTestId('action-pane-desktop').closest('aside')).toHaveClass('hidden');
 
     const mobileFooter = container.querySelector('.fixed.inset-x-0.bottom-0');
     expect(mobileFooter).toBe(screen.getByTestId('action-pane-mobile'));
-    expect(mobileFooter).toHaveTextContent('Ações');
   });
 
   it('shows the loyalty panel before pricing and sends discountByPoints when using all points', async () => {
@@ -435,7 +433,7 @@ describe('MarkCompleteBookingPage unsaved-changes guard', () => {
     expect(unload.defaultPrevented).toBe(false);
     expect(
       screen
-        .getAllByRole('link', { name: 'Voltar à agenda' })
+        .getAllByRole('link', { name: 'Voltar' })
         .every((link) => link.getAttribute('href') === '/dashboard/bookings'),
     ).toBe(true);
   });

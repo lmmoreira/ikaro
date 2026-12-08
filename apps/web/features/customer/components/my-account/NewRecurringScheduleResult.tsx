@@ -87,7 +87,7 @@ export function NewRecurringScheduleResult({
       <NewRecurringScheduleLayout
         testId="new-schedule-created"
         pane={
-          <ActionPane aside={tn('createdAside')}>
+          <ActionPane>
             <Button asChild className="w-full">
               <Link href={detailHref} data-testid="new-schedule-view">
                 {tn('viewSchedule')}
@@ -122,7 +122,7 @@ export function NewRecurringScheduleResult({
       <NewRecurringScheduleLayout
         testId="new-schedule-conflict"
         pane={
-          <ActionPane aside={tn('conflictAside')}>
+          <ActionPane>
             <Button
               type="button"
               data-testid="new-schedule-change-pattern"
@@ -137,6 +137,9 @@ export function NewRecurringScheduleResult({
       >
         <Heading eyebrow={service.name} title={tn('conflictTitle')} />
         <p className="text-sm text-gray-500">{tn('conflictIntro', { start, end, count })}</p>
+        <p className="text-sm text-gray-500" data-testid="new-schedule-conflict-note">
+          {tn('conflictAside')}
+        </p>
         <FeedbackMessage title={lead} testId="new-schedule-conflict-message" />
         {hasList && (
           <NewRecurringScheduleConflictList
@@ -160,7 +163,7 @@ export function NewRecurringScheduleResult({
       <NewRecurringScheduleLayout
         testId="new-schedule-cap"
         pane={
-          <ActionPane aside={tn('capAside')}>
+          <ActionPane>
             <Button
               type="button"
               data-testid="new-schedule-change-pattern"
@@ -192,7 +195,7 @@ export function NewRecurringScheduleResult({
         testId: 'new-schedule-failure-message',
       }}
       pane={
-        <ActionPane aside={tn('failureAside')}>
+        <ActionPane>
           <Button
             type="button"
             data-testid="new-schedule-retry"

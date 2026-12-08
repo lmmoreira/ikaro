@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
@@ -36,6 +36,16 @@ describe('BookingNoShowBanner', () => {
     expect(
       screen.getByText(
         'João Silva foi avisado por email. Nenhum ponto de fidelidade foi concedido.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('adds the manager-can-correct aside sentence to the no-show banner', () => {
+    renderBanner('no-show');
+
+    expect(
+      within(screen.getByTestId('booking-no-show-marked')).getByText(
+        'Se foi um engano, um gerente pode corrigir o registro.',
       ),
     ).toBeInTheDocument();
   });

@@ -9,7 +9,7 @@ import { findContactError } from '@/features/booking/model/contact-validation';
 import type { StaffBookingRecipient } from '@/features/booking/model/staff-booking-payload';
 import type { StaffGuestContact } from '@/features/booking/hooks/useStaffGuestContact';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { BookingOutcomeActionRail } from '../detail/BookingOutcomeActionRail';
+import { ActionPane } from '@/shared/components/ui/action-pane';
 import { CustomerSearchPanel } from './CustomerSearchPanel';
 import { GuestContactForm } from './GuestContactForm';
 
@@ -91,6 +91,9 @@ export function CustomerChooserStep({
         <div>
           <h2 className="text-xl font-bold text-gray-900">{t('heading')}</h2>
           <p className="mt-1 text-sm text-gray-600">{t('description')}</p>
+          <p className="mt-1 text-sm text-gray-600" data-testid="chooser-footer-hint">
+            {t('footerHint')}
+          </p>
         </div>
 
         <Tabs
@@ -126,10 +129,9 @@ export function CustomerChooserStep({
         </Tabs>
       </div>
 
-      <BookingOutcomeActionRail>
-        <Card>
-          <CardContent className="space-y-3 p-4">
-            <p className="text-sm text-gray-600">{t('footerHint')}</p>
+      <ActionPane
+        actions={
+          <div className="space-y-3">
             <Button
               type="button"
               className="w-full"
@@ -142,9 +144,9 @@ export function CustomerChooserStep({
             <Button type="button" variant="surface" className="w-full" onClick={onCancel}>
               {tc('cancel')}
             </Button>
-          </CardContent>
-        </Card>
-      </BookingOutcomeActionRail>
+          </div>
+        }
+      />
     </div>
   );
 }

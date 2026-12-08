@@ -59,6 +59,10 @@ describe('NewRecurringScheduleForStaffResult', () => {
       'href',
       '/dashboard/bookings',
     );
+    expect(pane().getByRole('link', { name: 'Voltar' })).toBe(
+      pane().getByTestId('staff-schedule-back-to-agenda'),
+    );
+    expect(screen.queryByText('Voltar à agenda')).not.toBeInTheDocument();
     expect(pane().getByTestId('staff-schedule-create-another')).toHaveAttribute(
       'href',
       '/dashboard/bookings/new?tipo=recorrencia',
@@ -76,6 +80,8 @@ describe('NewRecurringScheduleForStaffResult', () => {
     expect(within(panel).getByRole('alert')).toBeInTheDocument();
     expect(panel).toHaveTextContent('Não foi possível criar esta recorrência');
     expect(screen.getAllByTestId('conflict-item')).toHaveLength(1);
+    // The assurance the pane caption used to carry now sits in the body.
+    expect(panel).toHaveTextContent('O padrão que você montou foi mantido');
 
     fireEvent.click(pane().getByTestId('staff-schedule-change-pattern'));
     expect(onChangePattern).toHaveBeenCalledTimes(1);
@@ -96,6 +102,7 @@ describe('NewRecurringScheduleForStaffResult', () => {
     const panel = screen.getByTestId('staff-schedule-outcome');
     expect(panel).toHaveTextContent('Limite de reservas recorrentes atingido');
     expect(panel).not.toHaveTextContent('Sala Aurora');
+    expect(panel).toHaveTextContent('O padrão que você montou foi mantido');
     expect(pane().getByTestId('staff-schedule-change-pattern')).toBeVisible();
   });
 
@@ -123,4 +130,26 @@ describe('NewRecurringScheduleForStaffResult', () => {
     fireEvent.click(pane().getByTestId('staff-schedule-change-pattern'));
     expect(onChangePattern).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [{ kind: 'ACTIVE', schedule: { id: 'sch-1', status: 'ACTIVE' } }],
+    [{ kind: 'CONFLICT', conflicts: [] }],
+    [{ kind: 'CAP_REACHED' }],
+    [{ kind: 'PHONE_NOT_SET' }],
+    [{ kind: 'CUSTOMER_NOT_FOUND' }],
+    [{ kind: 'FAILURE' }],
+  ] as unknown as [Outcome][])(
+    'holds only buttons in both panes for %j: no aside caption',
+    (outcome) => {
+      renderResult(outcome);
+
+      for (const testId of ['action-pane-desktop', 'action-pane-mobile']) {
+        const scoped = within(screen.getByTestId(testId));
+        expect(scoped.queryByText(/A recorrência foi registrada/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Não há mais ações neste pedido/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/Altere o padrão e tente de novo/)).not.toBeInTheDocument();
+        expect(scoped.queryByText(/^Nada foi criado\.?$/)).not.toBeInTheDocument();
+      }
+    },
+  );
 });

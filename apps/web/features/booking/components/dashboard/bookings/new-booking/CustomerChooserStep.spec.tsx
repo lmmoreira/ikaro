@@ -199,3 +199,21 @@ describe('CustomerChooserStep — for a recurrence', () => {
     expect(screen.queryByTestId('guest-disabled-reason')).not.toBeInTheDocument();
   });
 });
+describe('CustomerChooserStep — footer hint', () => {
+  it('shows the Novo contato hint in the page body, not in the action pane', () => {
+    setup();
+
+    const hint = screen.getByTestId('chooser-footer-hint');
+    expect(hint).toHaveTextContent(
+      'Quem ainda não tem cadastro entra em Novo contato. No próximo passo você monta o agendamento.',
+    );
+    // The step's action rail renders its children twice: the desktop <aside> and the mobile bar.
+    const rails = [
+      document.querySelector('aside'),
+      document.querySelector('div.fixed.inset-x-0.bottom-0'),
+    ];
+    expect(rails.every((rail) => rail !== null)).toBe(true);
+    for (const rail of rails) expect(rail).not.toContainElement(hint);
+    expect(document.querySelector('aside')).not.toHaveTextContent('Novo contato. No próximo');
+  });
+});

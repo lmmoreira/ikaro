@@ -164,7 +164,6 @@ export function ModuleConfigView({
   type,
   layout,
   localData,
-  moduleLabel,
   onBack,
   onApply,
   onPreview,
@@ -173,7 +172,6 @@ export function ModuleConfigView({
   readonly type: HotsiteModuleType;
   readonly layout: HotsiteAdminContentResponse['layout'];
   readonly localData: Record<string, unknown>;
-  readonly moduleLabel: string;
   readonly onBack: () => void;
   readonly onApply: () => void;
   readonly onPreview: () => void;
@@ -182,14 +180,12 @@ export function ModuleConfigView({
   const Panel = MODULE_CONFIG_PANELS[type];
   const lockedPanel = useLockedModulePanel(type);
   if (!Panel) return <></>;
+  // A module the plan does not hold has nothing to apply, preview or discard: the locked card is
+  // the whole screen (the topbar already carries the way back), not content beside a button pane.
+  if (lockedPanel) return <>{lockedPanel}</>;
   return (
-    <ModuleConfigShell
-      moduleLabel={moduleLabel}
-      onBack={onBack}
-      onApply={onApply}
-      onPreview={onPreview}
-    >
-      {lockedPanel ?? <Panel data={localData} onChange={onChange} layout={layout} />}
+    <ModuleConfigShell onBack={onBack} onApply={onApply} onPreview={onPreview}>
+      <Panel data={localData} onChange={onChange} layout={layout} />
     </ModuleConfigShell>
   );
 }

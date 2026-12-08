@@ -15,7 +15,6 @@ import {
 interface RescheduleActionPaneProps {
   readonly from: BookingWindowFacts;
   readonly to: BookingWindowFacts | null;
-  readonly eligibleUntil: Date;
   readonly isSubmitting: boolean;
   readonly backHref: string;
   readonly onConfirm: () => void;
@@ -41,12 +40,22 @@ function ChangeSummary({
   );
 }
 
+function RescheduleSidebarNote(): React.JSX.Element {
+  const t = useTranslations('customer.reschedule');
+
+  return (
+    <p className="text-sm leading-relaxed text-gray-500" data-testid="reschedule-sidebar-note">
+      {t('sidebarNote')}
+    </p>
+  );
+}
+
 function DeadlineNote({ eligibleUntil }: Readonly<{ eligibleUntil: Date }>): React.JSX.Element {
   const t = useTranslations('customer.reschedule');
   const { formatDateLong, formatTime } = useFormatting();
 
   return (
-    <p className="text-center text-xs text-gray-500">
+    <p className="text-xs text-gray-500" data-testid="reschedule-deadline-note">
       {t('deadlineNote', {
         date: formatDateLong(eligibleUntil),
         time: formatTime(eligibleUntil),
@@ -56,10 +65,11 @@ function DeadlineNote({ eligibleUntil }: Readonly<{ eligibleUntil: Date }>): Rea
 }
 
 /**
- * What the fixed mobile bar has no room for: the change summary and the deadline, shown in the
- * page itself below `lg`. On desktop the pane carries both.
+ * What the pane does not hold: the status and e-mail assurance and the deadline, in the page at
+ * every width, and below `lg` the change summary too (the fixed mobile bar has no room for it; on
+ * desktop the pane carries it).
  */
-export function RescheduleMobileDetails({
+export function RescheduleDetails({
   from,
   to,
   eligibleUntil,
@@ -69,8 +79,13 @@ export function RescheduleMobileDetails({
   eligibleUntil: Date;
 }>): React.JSX.Element {
   return (
-    <Card className="flex flex-col gap-3 rounded-xl border-gray-100 p-4 shadow-none lg:hidden">
-      {to !== null && <ChangeSummary from={from} to={to} />}
+    <Card className="flex flex-col gap-3 rounded-xl border-gray-100 p-4 shadow-none">
+      <RescheduleSidebarNote />
+      {to !== null && (
+        <div className="lg:hidden">
+          <ChangeSummary from={from} to={to} />
+        </div>
+      )}
       <DeadlineNote eligibleUntil={eligibleUntil} />
     </Card>
   );
@@ -79,7 +94,6 @@ export function RescheduleMobileDetails({
 export function RescheduleActionPane({
   from,
   to,
-  eligibleUntil,
   isSubmitting,
   backHref,
   onConfirm,
@@ -107,11 +121,9 @@ export function RescheduleActionPane({
     <ActionPane
       actions={
         <>
-          <p className="text-sm leading-relaxed text-gray-500">{t('sidebarNote')}</p>
           {to !== null && <ChangeSummary from={from} to={to} />}
           {confirm}
           {back}
-          <DeadlineNote eligibleUntil={eligibleUntil} />
         </>
       }
       mobileActions={
