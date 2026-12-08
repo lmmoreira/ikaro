@@ -94,8 +94,8 @@ describe('BookingOutcomeLayout', () => {
   });
 
   it('renders the primary action as a link to its href', () => {
-    // BookingOutcomeActionRail renders `children` twice (a desktop <aside> and a mobile fixed
-    // bottom bar, visibility controlled by CSS) — every action link appears twice in the DOM.
+    // ActionPane renders its buttons twice (a desktop <aside> and a mobile fixed bottom bar,
+    // visibility controlled by CSS) — every action link appears twice in the DOM.
     renderWithIntl(
       <BookingOutcomeLayout
         booking={makeBooking()}

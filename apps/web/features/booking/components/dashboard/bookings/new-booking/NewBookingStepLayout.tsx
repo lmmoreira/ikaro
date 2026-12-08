@@ -3,8 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent } from '@/shared/components/ui/card';
-import { BookingOutcomeActionRail } from '../detail/BookingOutcomeActionRail';
+import { ActionPane } from '@/shared/components/ui/action-pane';
 
 interface NewBookingStepLayoutProps {
   readonly children: ReactNode;
@@ -32,9 +31,10 @@ export function NewBookingStepLayout({
   return (
     <div className="grid gap-6 pb-28 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-0">
       <div className="min-w-0 space-y-4">{children}</div>
-      <BookingOutcomeActionRail desktopTop={summary}>
-        <Card>
-          <CardContent className="space-y-3 p-4">
+      <ActionPane
+        desktopTop={summary}
+        actions={
+          <div className="space-y-3">
             <Button
               type="button"
               className="w-full"
@@ -55,9 +55,9 @@ export function NewBookingStepLayout({
                 {t('back')}
               </Button>
             )}
-          </CardContent>
-        </Card>
-      </BookingOutcomeActionRail>
+          </div>
+        }
+      />
     </div>
   );
 }

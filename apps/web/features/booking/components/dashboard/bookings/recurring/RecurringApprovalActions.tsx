@@ -3,12 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent } from '@/shared/components/ui/card';
-
-// The action panel sits in a fixed bar at the bottom of the screen on mobile and in the right column
-// on desktop — the same shape as the booking detail's panels.
-const ACTION_BAR_CLASSES =
-  'fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white p-4 lg:static lg:z-auto lg:border-0 lg:bg-transparent lg:p-0';
+import { ActionPane } from '@/shared/components/ui/action-pane';
 
 interface RecurringApprovalActionsProps {
   readonly backHref: string;
@@ -36,9 +31,9 @@ export function RecurringApprovalActions({
   const commonT = useTranslations('common');
 
   return (
-    <div className={ACTION_BAR_CLASSES}>
-      <Card>
-        <CardContent className="space-y-3 p-4">
+    <ActionPane
+      actions={
+        <div className="space-y-3">
           {canDecide ? (
             <>
               {canApprove ? (
@@ -65,8 +60,8 @@ export function RecurringApprovalActions({
           <Button asChild variant={canDecide ? 'surface' : 'default'} className="w-full">
             <Link href={backHref}>{commonT('back')}</Link>
           </Button>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      }
+    />
   );
 }

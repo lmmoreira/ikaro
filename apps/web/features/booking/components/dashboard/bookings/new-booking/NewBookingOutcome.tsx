@@ -6,7 +6,7 @@ import type { BookingResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import type { StaffBookingFailureKind } from '@/features/booking/model/staff-booking-failure';
-import { BookingOutcomeActionRail } from '../detail/BookingOutcomeActionRail';
+import { ActionPane } from '@/shared/components/ui/action-pane';
 
 type OutcomeTone = 'success' | 'danger';
 
@@ -44,11 +44,7 @@ function OutcomeShell({ tone, title, body, recap, actions }: OutcomeShellProps):
         </Card>
         {recap}
       </div>
-      <BookingOutcomeActionRail>
-        <Card>
-          <CardContent className="space-y-3 p-4">{actions}</CardContent>
-        </Card>
-      </BookingOutcomeActionRail>
+      <ActionPane actions={<div className="space-y-3">{actions}</div>} />
     </div>
   );
 }

@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
 import { RecurringApprovalActions } from './RecurringApprovalActions';
+
+// The pane draws its buttons twice (a desktop card and the fixed mobile bar); a query names one.
+const desktopPane = () => within(screen.getByTestId('action-pane-desktop'));
+const mobileBar = () => within(screen.getByTestId('action-pane-mobile'));
 
 function props(overrides: Partial<Parameters<typeof RecurringApprovalActions>[0]> = {}) {
   return {
@@ -24,12 +28,12 @@ describe('RecurringApprovalActions', () => {
     const actions = props();
     renderWithIntl(<RecurringApprovalActions {...actions} />);
 
-    await user.click(screen.getByRole('button', { name: 'Aprovar recorrência' }));
-    await user.click(screen.getByRole('button', { name: 'Recusar' }));
+    await user.click(desktopPane().getByRole('button', { name: 'Aprovar recorrência' }));
+    await user.click(desktopPane().getByRole('button', { name: 'Recusar' }));
 
     expect(actions.onApprove).toHaveBeenCalledTimes(1);
     expect(actions.onReject).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute(
+    expect(desktopPane().getByRole('link', { name: 'Voltar' })).toHaveAttribute(
       'href',
       '/dashboard/bookings',
     );
@@ -39,31 +43,35 @@ describe('RecurringApprovalActions', () => {
   it('reads "Tentar aprovar de novo" after a refused approval', () => {
     renderWithIntl(<RecurringApprovalActions {...props({ isRetry: true })} />);
 
-    expect(screen.getByRole('button', { name: 'Tentar aprovar de novo' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Aprovar recorrência' })).not.toBeInTheDocument();
+    expect(
+      desktopPane().getByRole('button', { name: 'Tentar aprovar de novo' }),
+    ).toBeInTheDocument();
+    expect(
+      desktopPane().queryByRole('button', { name: 'Aprovar recorrência' }),
+    ).not.toBeInTheDocument();
   });
 
   it('leaves only "Recusar" when approving can no longer work (every date passed, service changed)', () => {
     renderWithIntl(<RecurringApprovalActions {...props({ canApprove: false })} />);
 
     expect(
-      screen.queryByRole('button', { name: /Aprovar|Tentar aprovar/ }),
+      desktopPane().queryByRole('button', { name: /Aprovar|Tentar aprovar/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeInTheDocument();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeInTheDocument();
   });
 
   it('disables both decisions while one is in flight', () => {
     renderWithIntl(<RecurringApprovalActions {...props({ isSubmitting: true })} />);
 
-    expect(screen.getByRole('button', { name: 'Aprovar recorrência' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeDisabled();
+    expect(desktopPane().getByRole('button', { name: 'Aprovar recorrência' })).toBeDisabled();
+    expect(desktopPane().getByRole('button', { name: 'Recusar' })).toBeDisabled();
   });
 
   it('shows only the way back once the request is settled', () => {
     renderWithIntl(<RecurringApprovalActions {...props({ canDecide: false })} />);
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+    expect(desktopPane().queryByRole('button')).not.toBeInTheDocument();
+    expect(desktopPane().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
   });
 
   it.each([true, false])(
@@ -71,7 +79,7 @@ describe('RecurringApprovalActions', () => {
     (canDecide) => {
       const { container } = renderWithIntl(<RecurringApprovalActions {...props({ canDecide })} />);
 
-      expect(screen.getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+      expect(desktopPane().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
       expect(screen.queryByTestId('recurring-settled-note')).not.toBeInTheDocument();
       expect(container).not.toHaveTextContent(/Este pedido não tem mais ações disponíveis/);
       expect(container).not.toHaveTextContent(/Este pedido já foi decidido/);
@@ -79,4 +87,12 @@ describe('RecurringApprovalActions', () => {
       expect(container).not.toHaveTextContent('Ações');
     },
   );
+
+  it('puts the same decisions in the fixed mobile bar', () => {
+    renderWithIntl(<RecurringApprovalActions {...props()} />);
+
+    expect(mobileBar().getByRole('button', { name: 'Aprovar recorrência' })).toBeEnabled();
+    expect(mobileBar().getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    expect(mobileBar().getByRole('link', { name: 'Voltar' })).toBeInTheDocument();
+  });
 });

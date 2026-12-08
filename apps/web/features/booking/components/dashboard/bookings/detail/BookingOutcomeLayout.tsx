@@ -5,7 +5,7 @@ import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { BookingClientCard } from './BookingClientCard';
-import { BookingOutcomeActionRail } from './BookingOutcomeActionRail';
+import { ActionPane } from '@/shared/components/ui/action-pane';
 
 type OutcomeTone = 'success' | 'danger' | 'info';
 
@@ -127,9 +127,9 @@ export function BookingOutcomeLayout({
           {children}
         </div>
 
-        <BookingOutcomeActionRail>
-          <Card>
-            <CardContent className="space-y-3 p-4">
+        <ActionPane
+          actions={
+            <div className="space-y-3">
               <Button asChild className="w-full">
                 <Link href={primaryAction.href}>{primaryAction.label}</Link>
               </Button>
@@ -138,9 +138,9 @@ export function BookingOutcomeLayout({
                   <Link href={secondaryAction.href}>{secondaryAction.label}</Link>
                 </Button>
               )}
-            </CardContent>
-          </Card>
-        </BookingOutcomeActionRail>
+            </div>
+          }
+        />
       </div>
     </div>
   );
