@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
 import { cn } from '@/shared/utils/cn';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { recurringScheduleNewPath } from '../recurring-schedule-model';
 import { useCustomerCapabilities } from './customer-tenant-access-context';
 
@@ -87,7 +87,7 @@ export function NewReservationMenu({
         data-testid="new-menu"
       >
         {items.map((item) => (
-          <Link
+          <ShellNavLink
             key={item.testId}
             href={item.href}
             role="menuitem"
@@ -97,7 +97,7 @@ export function NewReservationMenu({
           >
             <strong className="block text-sm text-gray-900">{item.title}</strong>
             <span className="mt-0.5 block text-xs leading-snug text-gray-500">{item.hint}</span>
-          </Link>
+          </ShellNavLink>
         ))}
       </PopoverContent>
     </Popover>

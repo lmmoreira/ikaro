@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { BookingStatus, StaffRole } from '@ikaro/types';
-import { NavigationGuardProvider } from './navigation-guard-context';
+import { NavigationGuardProvider } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 
 export type DashboardServiceStatus = 'ACTIVE' | 'INACTIVE';
 

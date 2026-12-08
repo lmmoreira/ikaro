@@ -32,5 +32,5 @@ flowchart TD
 
 ## Open questions / gaps
 
-- [ ] The customer account's own navigation (tab nav, `+ Novo` menu, avatar menu) with unsaved edits: TD75 Story 8.
+- [x] The customer account's own navigation (tab nav, `+ Novo` menu, avatar menu) with unsaved edits asks with the same dialog (decided 2026-12-08, shipped by TD75 Story 8; logout keeps the browser prompt).
 - [x] Reschedule with only a slot picked is a step: Voltar, no guard (decided 2026-12-05).

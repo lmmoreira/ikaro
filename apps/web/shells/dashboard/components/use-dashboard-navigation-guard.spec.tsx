@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useNavigationGuardRegistry } from './navigation-guard-context';
+import { useNavigationGuardRegistry } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 import { DashboardTopbarStatusProvider, useDashboardTopbarStatus } from './topbar-status-context';
 import { useDashboardNavigationGuard } from './use-dashboard-navigation-guard';
 

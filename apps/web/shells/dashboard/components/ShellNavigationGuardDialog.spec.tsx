@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from '@/axe-helper';
 import { renderWithIntl } from '@/test-utils';
-import { NavigationGuardProvider } from './navigation-guard-context';
-import { ShellNavLink } from './ShellNavLink';
+import { NavigationGuardProvider } from '@/shared/lib/unsaved-changes/navigation-guard-context';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { ShellNavigationGuardDialog } from './ShellNavigationGuardDialog';
 
 const push = vi.fn();

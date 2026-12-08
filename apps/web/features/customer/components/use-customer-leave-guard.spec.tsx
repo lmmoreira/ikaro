@@ -5,6 +5,7 @@ import {
   CustomerTopbarStatusProvider,
   useCustomerTopbarStatus,
 } from './customer-topbar-status-context';
+import { useNavigationGuardRegistry } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 import { useCustomerLeaveGuard } from './use-customer-leave-guard';
 
 const push = vi.fn();
@@ -84,5 +85,37 @@ describe('useCustomerLeaveGuard', () => {
   it('works_without_a_topbar_provider', () => {
     const { result } = renderHook(() => useCustomerLeaveGuard(false, '/lavacar/my-account'));
     expect(result.current.discardConfirmOpen).toBe(false);
+  });
+
+  it('registers_the_interceptor_and_a_dirty_click_asks', () => {
+    const { result } = renderHook(
+      () => ({
+        guard: useCustomerLeaveGuard(true, '/lavacar/my-account/bookings'),
+        registry: useNavigationGuardRegistry(),
+      }),
+      { wrapper },
+    );
+    let taken = false;
+    act(() => {
+      taken = result.current.registry?.intercept('/lavacar/my-account/loyalty') ?? false;
+    });
+    expect(taken).toBe(true);
+    expect(result.current.guard.discardConfirmOpen).toBe(true);
+
+    push.mockClear();
+    act(() => result.current.guard.handleConfirmDiscard());
+    expect(push).toHaveBeenCalledWith('/lavacar/my-account/loyalty');
+  });
+
+  it('a_clean_page_does_not_take_the_click_over (negative guarantee)', () => {
+    const { result } = renderHook(
+      () => ({
+        guard: useCustomerLeaveGuard(false, '/lavacar/my-account/bookings'),
+        registry: useNavigationGuardRegistry(),
+      }),
+      { wrapper },
+    );
+    expect(result.current.registry?.intercept('/lavacar/my-account/loyalty')).toBe(false);
+    expect(result.current.guard.discardConfirmOpen).toBe(false);
   });
 });

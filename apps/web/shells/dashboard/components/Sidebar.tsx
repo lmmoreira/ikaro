@@ -11,7 +11,7 @@ import { getPublicEnv } from '@/shared/lib/runtime-env/public-env';
 import { cn } from '@/shared/utils/cn';
 import type { DashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { NavLockMark } from './NavLockMark';
-import { ShellNavLink } from './ShellNavLink';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { SchedulingExceptionsSidebarItem } from './SchedulingExceptionsNavItem';
 import { getInitials } from '@/shared/utils/initials';
 

@@ -8,6 +8,7 @@ import {
   useCustomerTopbarStatus,
 } from '../customer-topbar-status-context';
 import { CustomerTenantAccessProvider } from '../customer-tenant-access-context';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { BookingDetailPage } from './BookingDetailPage';
 
 function TopbarStatusProbe(): React.JSX.Element {
@@ -40,7 +41,10 @@ function renderWithTopbarStatus(ui: React.ReactElement): ReturnType<typeof rende
 
 // A stable router, as next's own: the leave guard re-registers the topbar back when it changes.
 const router = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/lavacar-bh/my-account/bookings/b1',
+}));
 
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, params?: Record<string, unknown>) => {
@@ -116,21 +120,14 @@ vi.mock('@/shared/lib/formatting/use-formatting', () => ({
   }),
 }));
 
-vi.mock('next/link', () => ({
-  default: ({
-    href,
-    children,
-    ...rest
-  }: React.PropsWithChildren<{ href: string } & Record<string, unknown>>) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
-
 const submitInfoMock = vi.fn();
+const createAttachmentUrlMock = vi.fn();
 vi.mock('@/features/booking/api/customer', () => ({
   submitBookingInfoAsCustomer: (...args: unknown[]) => submitInfoMock(...args),
+  createCustomerAttachmentSignedUrl: (...args: unknown[]) => createAttachmentUrlMock(...args),
+}));
+vi.mock('@/shared/utils/compress-image', () => ({
+  compressImage: (file: File) => Promise.resolve(file),
 }));
 
 function makeBooking(
@@ -660,6 +657,91 @@ describe('BookingDetailPage — the unsaved info response', () => {
     expect(router.push).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
     expect(router.push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
+  });
+
+  it('dirty_nav_item_click_shows_dialog_and_discard_goes_to_the_clicked_href', async () => {
+    const user = userEvent.setup();
+    renderWithTopbarStatus(
+      <>
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
+        <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" />
+      </>,
+    );
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }));
+
+    expect(await screen.findByText('Descartar alterações?')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
+    expect(router.push).toHaveBeenCalledWith('/lavacar-bh/my-account/loyalty');
+  });
+
+  it('keep_editing_after_a_nav_item_click_keeps_the_typed_answer_and_stays', async () => {
+    const user = userEvent.setup();
+    renderWithTopbarStatus(
+      <>
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
+        <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" />
+      </>,
+    );
+    await user.type(screen.getByLabelText('Mensagem'), 'Sim, pode');
+    fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar editando' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Mensagem')).toHaveValue('Sim, pode');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('keep_editing_after_a_nav_item_click_keeps_an_uploaded_photo_and_stays', async () => {
+    const user = userEvent.setup();
+    createAttachmentUrlMock.mockResolvedValue({
+      signedUrl: 'https://storage.example.com/upload?sig=abc',
+      filePath: 'tenants/t1/bookings/b1/a.jpg',
+      expiresAt: '2026-06-15T12:00:00.000Z',
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    renderWithTopbarStatus(
+      <>
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
+        <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" />
+      </>,
+    );
+    // A photo alone, with no typed text, makes the form dirty.
+    await user.upload(
+      screen.getByLabelText('photoUploadTitle'),
+      new File(['fake-image-content'], 'a.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await screen.findByText('photoUploaded')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar editando' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('img', { name: 'a.jpg' })).toBeInTheDocument();
+    expect(screen.getByText('photoUploaded')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('clean_nav_item_click_is_not_intercepted (negative guarantee)', () => {
+    renderWithTopbarStatus(
+      <>
+        <ShellNavLink href="/lavacar-bh/my-account/loyalty">Fidelidade</ShellNavLink>
+        <BookingDetailPage booking={infoRequested()} tenantSlug="lavacar-bh" />
+      </>,
+    );
+
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Fidelidade' }))).toBe(true);
+    expect(screen.queryByText('Descartar alterações?')).not.toBeInTheDocument();
   });
 
   it('clean_topbar_back_leaves_at_once', async () => {

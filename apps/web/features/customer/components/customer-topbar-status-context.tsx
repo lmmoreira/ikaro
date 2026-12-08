@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { BookingStatus } from '@ikaro/types';
+import { NavigationGuardProvider } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 
 interface CustomerTopbarStatusContextValue {
   readonly bookingStatus: BookingStatus | null;
@@ -45,7 +46,7 @@ export function CustomerTopbarStatusProvider({
 
   return (
     <CustomerTopbarStatusContext.Provider value={value}>
-      {children}
+      <NavigationGuardProvider>{children}</NavigationGuardProvider>
     </CustomerTopbarStatusContext.Provider>
   );
 }

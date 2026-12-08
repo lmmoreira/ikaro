@@ -32,6 +32,9 @@ test.describe('customer my-account: creating a recurring reservation (M23-S17, U
     await loginAsStaff(page, MANAGER_EMAIL, TENANT_SLUG);
     const service = await seedRecurrenceEligibleService(page);
     const customer = await newLoggedInCustomerPage(browser);
+    // Two guarded-leave steps (the topbar back and the tab nav) each fill the form and reach the
+    // review step, on top of the creation: one run takes about 27s against the dev stack.
+    test.setTimeout(120_000);
 
     try {
       // Runs first: the empty list and its call to action exist only while the customer has no
@@ -88,6 +91,40 @@ test.describe('customer my-account: creating a recurring reservation (M23-S17, U
         await customer.page.getByTestId('topbar-back-link').click();
         await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
         await expect(customer.page).toHaveURL(LIST_URL);
+        await expect(customer.page.getByTestId('recurring-schedules-empty')).toBeVisible();
+      });
+
+      // TD75 Story 8: the account's own navigation asks too. The same dirty review step, left through
+      // the tab nav; discarding ends on the bookings tab, and the recurring list proves nothing was created.
+      await test.step('a tab click asks on the review step, keeps the draft, and discards without creating', async () => {
+        await customer.page.goto(NEW_SCHEDULE_PATH);
+        await fillRecurringForm(customer.page, {
+          service,
+          weekdays: WEEKDAYS,
+          startTime: '11:00',
+          startsOn: termDate(5),
+          endsOn: termDate(18),
+        });
+        await desktopPane(customer.page).getByTestId('new-schedule-review').click();
+        await expect(desktopPane(customer.page).getByTestId('new-schedule-confirm')).toBeVisible();
+
+        const tab = customer.page
+          .getByRole('navigation', { name: 'customer-tabs' })
+          .getByRole('link', { name: 'Agendamentos' });
+        await tab.click();
+        const dialog = customer.page.getByRole('alertdialog');
+        await expect(dialog).toBeVisible();
+        await expect(customer.page).toHaveURL(NEW_SCHEDULE_PATH);
+
+        await dialog.getByRole('button', { name: 'Continuar editando' }).click();
+        await expect(dialog).not.toBeVisible();
+        await expect(desktopPane(customer.page).getByTestId('new-schedule-confirm')).toBeVisible();
+
+        await tab.click();
+        await dialog.getByRole('button', { name: 'Descartar alterações' }).click();
+        await expect(customer.page).toHaveURL(/\/my-account\/bookings$/);
+
+        await customer.page.goto(LIST_URL);
         await expect(customer.page.getByTestId('recurring-schedules-empty')).toBeVisible();
       });
 

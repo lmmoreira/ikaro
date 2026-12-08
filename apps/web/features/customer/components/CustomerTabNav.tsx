@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { CustomerFeatureKey } from '@ikaro/types';
 import { cn } from '@/shared/utils/cn';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 import { getCustomerNavItems, getNavIconClass, isCustomerNavActive } from './customer-nav-items';
 
 interface CustomerTabNavProps {
@@ -38,13 +38,13 @@ export function CustomerTabNav({
       {navItems.map(({ href, labelKey, Icon, iconColorClass }) => {
         const active = isCustomerNavActive(pathname, href, homeHref);
         return (
-          <Link key={href} href={href} className={linkClass(active)}>
+          <ShellNavLink key={href} href={href} className={linkClass(active)}>
             <Icon
               className={getNavIconClass('h-4 w-4', iconColorClass, active)}
               aria-hidden="true"
             />
             <span className={labelClass(active)}>{t(labelKey)}</span>
-          </Link>
+          </ShellNavLink>
         );
       })}
     </nav>

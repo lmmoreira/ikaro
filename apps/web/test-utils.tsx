@@ -20,8 +20,8 @@ import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feed
 import {
   NavigationGuardProvider,
   useRegisterNavigationInterceptor,
-} from '@/shells/dashboard/components/navigation-guard-context';
-import { ShellNavLink } from '@/shells/dashboard/components/ShellNavLink';
+} from '@/shared/lib/unsaved-changes/navigation-guard-context';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 
 // The query client of a spec: the app's own defaults (`QUERY_DEFAULT_OPTIONS`, a 30 s `staleTime`),
 // except that a failed read does not retry, so a spec sees the error at once. A spec never builds a

@@ -1,8 +1,42 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  NavigationGuardProvider,
+  useRegisterNavigationInterceptor,
+} from '@/shared/lib/unsaved-changes/navigation-guard-context';
 import { renderWithIntl, renderWithIntlInCustomerTenantAccess } from '@/test-utils';
 import { NewReservationMenu } from './NewReservationMenu';
+
+let mockPathname = '/lavacar-bh/my-account/bookings';
+vi.mock('next/navigation', () => ({ usePathname: () => mockPathname }));
+
+function HeldPage({ interceptor }: Readonly<{ interceptor: (href: string) => boolean }>): null {
+  useRegisterNavigationInterceptor(interceptor);
+  return null;
+}
+
+// A page holding unsaved edits (or not) above the menu, as a guarded form is above the shell.
+function underPage(interceptor: (href: string) => boolean) {
+  return function Wrapper({ children }: Readonly<{ children: React.ReactNode }>) {
+    return (
+      <NavigationGuardProvider>
+        <HeldPage interceptor={interceptor} />
+        {children}
+      </NavigationGuardProvider>
+    );
+  };
+}
+
+function clickWasCancelled(element: Element): boolean {
+  let notCancelled = true;
+  act(() => {
+    notCancelled = element.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
+    );
+  });
+  return !notCancelled;
+}
 
 function open(): void {
   fireEvent.click(screen.getByTestId('new-menu-trigger'));
@@ -46,6 +80,47 @@ describe('NewReservationMenu', () => {
   it('stretches across its container when asked', () => {
     renderWithIntl(<NewReservationMenu tenantSlug="lavacar-bh" fullWidth />);
     expect(screen.getByTestId('new-menu-trigger').className).toContain('w-full');
+  });
+});
+
+describe('NewReservationMenu with unsaved edits on the page (TD75 Story 8)', () => {
+  it('dirty_item_click_asks_and_closes_the_popover', () => {
+    mockPathname = '/lavacar-bh/my-account/bookings';
+    const interceptor = vi.fn(() => true);
+    renderWithIntl(<NewReservationMenu tenantSlug="lavacar-bh" />, {
+      contextWrapper: underPage(interceptor),
+    });
+
+    open();
+    expect(clickWasCancelled(screen.getByTestId('new-menu-booking'))).toBe(true);
+    expect(interceptor).toHaveBeenLastCalledWith('/lavacar-bh/booking');
+    expect(screen.queryByTestId('new-menu')).toBeNull();
+
+    open();
+    expect(clickWasCancelled(screen.getByTestId('new-menu-recurring'))).toBe(true);
+    expect(interceptor).toHaveBeenLastCalledWith('/lavacar-bh/my-account/recurring-schedules/new');
+  });
+
+  it('clean_item_click_navigates (negative guarantee)', () => {
+    mockPathname = '/lavacar-bh/my-account/bookings';
+    renderWithIntl(<NewReservationMenu tenantSlug="lavacar-bh" />, {
+      contextWrapper: underPage(() => false),
+    });
+
+    open();
+    expect(clickWasCancelled(screen.getByTestId('new-menu-booking'))).toBe(false);
+  });
+
+  it('the_current_page_is_not_a_leave', () => {
+    mockPathname = '/lavacar-bh/my-account/recurring-schedules/new';
+    const interceptor = vi.fn(() => true);
+    renderWithIntl(<NewReservationMenu tenantSlug="lavacar-bh" />, {
+      contextWrapper: underPage(interceptor),
+    });
+
+    open();
+    expect(clickWasCancelled(screen.getByTestId('new-menu-recurring'))).toBe(false);
+    expect(interceptor).not.toHaveBeenCalled();
   });
 });
 

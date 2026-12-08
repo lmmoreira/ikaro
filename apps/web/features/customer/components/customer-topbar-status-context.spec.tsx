@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { useNavigationGuardRegistry } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 import {
   CustomerTopbarStatusProvider,
   useCustomerTopbarStatus,
@@ -113,5 +114,17 @@ describe('CustomerTopbarStatusProvider', () => {
     render(<OutsideProbe />);
 
     expect(screen.getByText('null')).toBeInTheDocument();
+  });
+
+  it('the_provider_supplies_the_navigation_slot', () => {
+    function SlotProbe(): React.JSX.Element {
+      return <p>{useNavigationGuardRegistry() === null ? 'no-slot' : 'slot'}</p>;
+    }
+    render(
+      <CustomerTopbarStatusProvider>
+        <SlotProbe />
+      </CustomerTopbarStatusProvider>,
+    );
+    expect(screen.getByText('slot')).toBeInTheDocument();
   });
 });

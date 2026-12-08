@@ -6,7 +6,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useOpenSchedulingExceptionsCount } from '@/features/booking/hooks/useSchedulingExceptions';
 import { cn } from '@/shared/utils/cn';
 import { NavLockMark } from './NavLockMark';
-import { ShellNavLink } from './ShellNavLink';
+import { ShellNavLink } from '@/shared/components/ShellNavLink';
 
 const HREF = '/dashboard/scheduling-exceptions';
 

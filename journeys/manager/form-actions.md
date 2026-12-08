@@ -48,7 +48,7 @@ Each screen below is drawn in `prototypes/form-actions/` with the rule it shows.
 
 ## Open questions / gaps
 
-- [x] Shell navigation (Sidebar, BottomNav, MoreSheet) with unsaved edits is guarded (decided 2026-12-06, shipped by TD75 Story 5 through `ShellNavLink` and one registered interceptor per page; logout keeps the browser prompt). Customer-account navigation (Story 8) is still open.
+- [x] Shell navigation (Sidebar, BottomNav, MoreSheet) with unsaved edits is guarded (decided 2026-12-06, shipped by TD75 Story 5 through `ShellNavLink` and one registered interceptor per page; logout keeps the browser prompt). Customer-account navigation is guarded too (Story 8).
 - [x] Dismiss label next to a cancelling primary: "Voltar" (decided 2026-12-05, TD75-S01).
 - [x] Sheets and dialogs never ask before closing (decided 2026-12-05).
 - [x] The pane may hold a live summary and a disabled-button reason, never a static caption (decided 2026-12-05).
