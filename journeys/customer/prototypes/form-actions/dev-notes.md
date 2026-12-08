@@ -13,7 +13,7 @@
 | `05-new-recurring-dirty-dialog` | guarded form, also on the review step; "Cancelar" and the topbar back ask | `NewRecurringSchedulePage` (the guard) and `NewRecurringScheduleForm` (the Cancelar link) | shipped (TD75 Story 7) |
 | `06-info-response-dirty-dialog` | guarded form with text and photos: the topbar back asks; `Cancelar solicitação` does not | `InfoResponseLeaveGuard` in `InfoSubmitForm.tsx` | shipped (TD75 Story 7) |
 | `07-recurring-result-states` | result pages say "Voltar" | `NewRecurringScheduleResult` | shipped (TD75 Story 4) |
-| `08-detail-pane-no-caption` | pane has only buttons; deadline text in the body | `CancelAction` (deadline note in the pane) | TD75 Story 6 |
+| `08-detail-pane-no-caption` | pane has only buttons; deadline text in the body | `CancelAction` (deadline note in the pane) | shipped (TD75 Story 6) |
 
 ## Known limitations
 

@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER and STAFF (dashboard); the customer account follows the same rules in `customer/form-actions.md`
 **Goal:** Every dashboard screen that has a primary action says, with the same words, what its secondary button does to the screen and to the edits, asks before losing unsaved edits only where that matters, and keeps the action pane to what belongs to the action.
 **UCs covered:** none — a cross-cutting UI pattern (TD75), not a use case. Source of truth once Story 1 ships: the "Form actions and unsaved changes" section of `docs/ENGINEERING_RULES_FRONTEND.md`. Lives under `manager/` because the dashboard is its main surface.
-**Status:** Draft — prototypes drawn for review (TD75-S01, 2026-12-05). Nothing here is built as a rule yet: the screens in `apps/web` still deviate (Stories 2 to 8 of TD75 align them).
+**Status:** ✅ Built — TD75 Stories 2 to 8 aligned the dashboard screens (prototypes drawn in TD75-S01, 2026-12-05; the pattern is in `docs/ENGINEERING_RULES_FRONTEND.md`).
 
 ## Flow
 

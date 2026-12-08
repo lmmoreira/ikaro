@@ -3,7 +3,7 @@
 **Actor(s):** CUSTOMER (`/[slug]/my-account/**`)
 **Goal:** The customer account says the same things as the dashboard: the same secondary-button words, a guard only on the two screens where the customer types something, and a pane that holds only buttons, results, a live summary or a disabled-button reason.
 **UCs covered:** none — a cross-cutting UI pattern (TD75). The rules and the dashboard screens are in `manager/form-actions.md`; this journey draws the customer-account kinds.
-**Status:** Draft — prototypes drawn for review (TD75-S01, 2026-12-05). The screens in `apps/web` still deviate (TD75 Stories 4, 6 and 7 align them).
+**Status:** ✅ Built — TD75 Stories 4, 6, 7 and 8 aligned the customer-account screens (prototypes drawn in TD75-S01, 2026-12-05; the pattern is in `docs/ENGINEERING_RULES_FRONTEND.md`).
 
 ## Flow
 
