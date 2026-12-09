@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getCustomerNavItems,
   getNavIconClass,
+  isCustomerNavActive,
   shouldShowCustomerBottomNav,
 } from './customer-nav-items';
 
@@ -46,6 +47,20 @@ describe('shouldShowCustomerBottomNav', () => {
     expect(
       shouldShowCustomerBottomNav('/lavacar-bh/my-account/bookings/abc-123/cancel/error'),
     ).toBe(false);
+  });
+
+  // The two lists and everything under them are drill-downs reached from Agendamentos: they show a
+  // topbar back, never the bar (negative guarantee; the tab's `activePaths` must not leak here).
+  it.each([
+    '/lavacar-bh/my-account/recurring-schedules',
+    '/lavacar-bh/my-account/recurring-schedules/new',
+    '/lavacar-bh/my-account/recurring-schedules/abc-123',
+    '/lavacar-bh/my-account/recurring-schedules/abc-123/end',
+    '/lavacar-bh/my-account/alerts',
+    '/lavacar-bh/my-account/alerts/abc-123',
+    '/lavacar-bh/my-account/alerts/abc-123/cancel',
+  ])('hides the nav on the drill-down route "%s"', (pathname) => {
+    expect(shouldShowCustomerBottomNav(pathname)).toBe(false);
   });
 
   // The tab routes are the registry's own items, so a new tab is covered without another edit.
@@ -94,5 +109,44 @@ describe('getCustomerNavItems', () => {
 
   it('always keeps Início, even for a tenant holding none', () => {
     expect(hrefs(getCustomerNavItems('t', []))).toEqual(['/']);
+  });
+});
+
+describe('isCustomerNavActive', () => {
+  const [home, bookings, loyalty] = getCustomerNavItems('lavacar-bh');
+  const homeHref = home.href;
+  const activeTab = (pathname: string) =>
+    [home, bookings, loyalty].filter((item) => isCustomerNavActive(pathname, item, homeHref));
+
+  it.each([
+    '/lavacar-bh/my-account/bookings',
+    '/lavacar-bh/my-account/bookings/abc-123',
+    '/lavacar-bh/my-account/recurring-schedules',
+    '/lavacar-bh/my-account/recurring-schedules/new',
+    '/lavacar-bh/my-account/recurring-schedules/abc-123/end',
+    '/lavacar-bh/my-account/alerts',
+    '/lavacar-bh/my-account/alerts/abc-123/cancel',
+  ])('marks only Agendamentos active on "%s"', (pathname) => {
+    expect(activeTab(pathname)).toEqual([bookings]);
+  });
+
+  it('marks Início active on its own page only, and Fidelidade on its page', () => {
+    expect(activeTab('/lavacar-bh/my-account')).toEqual([home]);
+    expect(activeTab('/lavacar-bh/my-account/loyalty')).toEqual([loyalty]);
+  });
+
+  it.each([
+    '/lavacar-bh/my-account/alerts-extra',
+    '/lavacar-bh/my-account/recurring-schedules-old',
+    '/lavacar-bh/my-account/alert',
+  ])(
+    'does not mark Agendamentos active on the sibling route "%s" (segment boundary)',
+    (pathname) => {
+      expect(isCustomerNavActive(pathname, bookings, homeHref)).toBe(false);
+    },
+  );
+
+  it('owns the lists of its own tenant only', () => {
+    expect(isCustomerNavActive('/outro/my-account/alerts', bookings, homeHref)).toBe(false);
   });
 });

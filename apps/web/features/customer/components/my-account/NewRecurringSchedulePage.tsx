@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { HotsiteServiceResponse, RecurringBookingScheduleListItem } from '@ikaro/types';
 import {
@@ -18,7 +18,7 @@ import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { useCreateRecurringSchedule } from '../../hooks/useCreateRecurringSchedule';
 import { useRecurringResourceOptions } from '@/features/booking/hooks/useRecurringResourceOptions';
 import { recurringScheduleListPath } from '../../recurring-schedule-model';
-import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { useCustomerLeaveGuard } from '../use-customer-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { useRecurringPatternDirty } from '@/features/booking/hooks/useRecurringPatternDirty';
@@ -67,9 +67,6 @@ export function NewRecurringSchedulePage({
 }: NewRecurringSchedulePageProps): React.JSX.Element {
   const t = useTranslations('customer.recurringSchedules');
   const { timezone } = useFormatting();
-  const topbarStatus = useCustomerTopbarStatus();
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
   const listHref = recurringScheduleListPath(tenantSlug);
 
   // The form opens with defaults (the first service, 09:00, the earliest start date) or a renewal's
@@ -88,14 +85,7 @@ export function NewRecurringSchedulePage({
   const [outcome, setOutcome] = useState<CreateOutcome | null>(null);
   const create = useCreateRecurringSchedule();
 
-  useEffect(() => {
-    setBackHrefOverride?.(listHref);
-    setBackLabelOverride?.(t('backToList'));
-    return () => {
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
-    };
-  }, [listHref, setBackHrefOverride, setBackLabelOverride, t]);
+  useCustomerTopbarBack(listHref, t('backToList'));
 
   const service = services.find((candidate) => candidate.id === draft.serviceId) ?? null;
   const needsResource = service !== null && choiceRequirements(service).length > 0;

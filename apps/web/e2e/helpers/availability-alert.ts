@@ -104,3 +104,26 @@ export async function createAlertViaApi(
   expect(res.status(), `create alert ${index}: ${await res.text()}`).toBe(201);
   return (await res.json()) as AvailabilityAlertResponse;
 }
+
+// TD76: on a phone an account list page (recurring reservations, alerts) has no bottom nav, so its
+// way back is the topbar's "Agendamentos". The customer page lives in its own browser context, so
+// the phone size is set on the page itself, not through `test.use`.
+export async function expectPhoneListBackToBookings(
+  page: Page,
+  listUrl: string,
+  bookingsUrl: string,
+  listTestId: string,
+): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(listUrl);
+  expect(page.viewportSize()?.width).toBe(390);
+  // The route's error view shows the same back and hides the bar too, so the list itself must be
+  // on screen before its navigation counts.
+  await expect(page.getByTestId(listTestId)).toBeVisible();
+
+  await expect(page.getByTestId('topbar-back-link')).toHaveText('Agendamentos');
+  await expect(page.getByRole('navigation', { name: 'customer-bottom-nav' })).toHaveCount(0);
+
+  await page.getByTestId('topbar-back-link').click();
+  await expect(page).toHaveURL(bookingsUrl);
+}

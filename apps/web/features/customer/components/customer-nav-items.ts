@@ -9,6 +9,12 @@ export interface CustomerNavItem {
   readonly iconColorClass: string;
   /** The feature a tenant must hold for this tab to be offered; absent for Início. */
   readonly feature?: CustomerFeatureKey;
+  /**
+   * Routes under this tab that are not below its `href` (the recurring reservations and the alerts
+   * are reached from Agendamentos): the tab is the active one there. They never show the bottom
+   * nav, which only `href` itself does (M13-S28).
+   */
+  readonly activePaths?: readonly string[];
 }
 
 // Fixed per-tab accent — always visible, independent of active/inactive state (only opacity
@@ -28,6 +34,10 @@ export function getCustomerNavItems(
       Icon: Calendar,
       iconColorClass: 'text-blue-600',
       feature: 'BOOKING',
+      activePaths: [
+        `/${tenantSlug}/my-account/recurring-schedules`,
+        `/${tenantSlug}/my-account/alerts`,
+      ],
     },
     {
       href: `/${tenantSlug}/my-account/loyalty`,
@@ -53,9 +63,17 @@ export function getNavIconClass(
   return cn(sizeClass, 'shrink-0', iconColorClass, active ? 'opacity-100' : 'opacity-60');
 }
 
-export function isCustomerNavActive(pathname: string, href: string, homeHref: string): boolean {
+export function isCustomerNavActive(
+  pathname: string,
+  { href, activePaths = [] }: Pick<CustomerNavItem, 'href' | 'activePaths'>,
+  homeHref: string,
+): boolean {
   if (href === homeHref) return pathname === homeHref;
-  return pathname.startsWith(href);
+  // An owned path matches on a segment boundary, so `/alerts-extra` is not an alerts page.
+  return (
+    pathname.startsWith(href) ||
+    activePaths.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  );
 }
 
 // The tab routes only — the href of each nav item (Início, Agendamentos, Fidelidade). Anything

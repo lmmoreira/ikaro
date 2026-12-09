@@ -35,8 +35,9 @@ export function CustomerTabNav({
       className="sticky top-[3.375rem] z-[5] hidden border-b border-gray-100 bg-white px-6 lg:flex"
       aria-label="customer-tabs"
     >
-      {navItems.map(({ href, labelKey, Icon, iconColorClass }) => {
-        const active = isCustomerNavActive(pathname, href, homeHref);
+      {navItems.map((item) => {
+        const { href, labelKey, Icon, iconColorClass } = item;
+        const active = isCustomerNavActive(pathname, item, homeHref);
         return (
           <ShellNavLink key={href} href={href} className={linkClass(active)}>
             <Icon

@@ -3,10 +3,13 @@
 import { PageHeader } from '@/shared/components/ui/page-header';
 import { useTranslations } from 'next-intl';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
+import { useTenant } from '@/providers/tenant-provider';
+import { useCustomerBackToBookings } from '../use-customer-topbar-back';
 
 /** `07c` — the route's loading UI while the alerts are read. */
 export function AvailabilityAlertListSkeleton(): React.JSX.Element {
   const t = useTranslations('customer.alerts');
+  useCustomerBackToBookings(useTenant().tenantSlug);
 
   return (
     <div className="w-full" data-testid="alerts-loading">
@@ -25,6 +28,7 @@ export function AvailabilityAlertListError({
   onRetry,
 }: AvailabilityAlertListErrorProps): React.JSX.Element {
   const t = useTranslations('customer.alerts');
+  useCustomerBackToBookings(useTenant().tenantSlug);
 
   return (
     <div className="w-full" data-testid="alerts-load-error">

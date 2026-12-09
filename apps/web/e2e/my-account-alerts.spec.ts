@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {
   createAlertViaApi,
+  expectPhoneListBackToBookings,
   newLoggedInCustomerPage,
   seedAlertEligibleService,
 } from './helpers/availability-alert';
@@ -53,6 +54,15 @@ test.describe('customer my-account: availability alerts (M23-S43, UC-076)', () =
         await expect(customer.page).toHaveURL(LIST_URL);
         await expect(customer.page.getByTestId('alerts-empty')).toBeVisible();
         await expect(customer.page.getByTestId('alert-row')).toHaveCount(0);
+      });
+
+      await test.step('on a phone the list has no bottom nav and its topbar goes back to Agendamentos', async () => {
+        await expectPhoneListBackToBookings(
+          customer.page,
+          LIST_URL,
+          `${ACCOUNT}/bookings`,
+          'alerts-list',
+        );
       });
     } finally {
       await customer.close();

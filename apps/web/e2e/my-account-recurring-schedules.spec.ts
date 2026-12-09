@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { MANAGER_EMAIL, TENANT_SLUG } from './helpers/booking-form';
-import { newLoggedInCustomerPage } from './helpers/availability-alert';
+import {
+  expectPhoneListBackToBookings,
+  newLoggedInCustomerPage,
+} from './helpers/availability-alert';
 import {
   createRecurringScheduleViaApi,
   seedRecurrenceEligibleService,
@@ -37,6 +40,15 @@ test.describe('customer my-account: recurring reservations (M23-S12, UC-070)', (
       await expect(customer.page.getByTestId('recurring-occurrence')).toHaveCount(5);
       await expect(customer.page.getByTestId('occurrence-pager')).toBeVisible();
       await expect(customer.page.getByTestId('pager-previous')).toHaveJSProperty('tagName', 'SPAN');
+
+      await test.step('on a phone the list has no bottom nav and its topbar goes back to Agendamentos', async () => {
+        await expectPhoneListBackToBookings(
+          customer.page,
+          LIST_URL,
+          `/${TENANT_SLUG}/my-account/bookings`,
+          'section-active',
+        );
+      });
     } finally {
       await customer.close();
     }
