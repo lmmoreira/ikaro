@@ -7,7 +7,7 @@
 - **Context**: `apps/backend`, `apps/bff` and `apps/web` Dockerfiles, `.github/workflows/pr-tests.yml`, `.github/workflows/deploy-staging.yml`, the repo-root `.trivyignore`
 - **Created**: 2026-12-01 (widened 2026-12-02: two more CVEs on the same image, PR #876)
 - **Discovered**: PR #873 (M26-S40), round 1: the three `Trivy Image Scan` jobs failed on a base-image CVE that nothing in the PR touches. The owner decided the same day to add a temporary, expiring ignore in that PR and to track its removal here.
-- **State**: Open — one story, unblocked and discovered (2026-12-09). The fixed image exists, on the next Alpine minor: `node:22-alpine3.25` (digest `sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694`, published 2026-12-04). No rebuilt `22-alpine3.24` exists.
+- **State**: ✅ Done — implemented and merged via PR #901 (2026-12-09, `92b46a0cde`): the six `FROM` pins moved to `node:22-alpine3.25`, `.trivyignore` and both `trivyignores` inputs deleted. The `deploy-staging.yml` run on the merge commit (run 48313244782) passed its three Trivy scans, pushes, migrate and deploy, and smoke test.
 - **Related**: PR #873 / M26-S40 (adds the `.trivyignore` entry this TD removes), `docs/GITHUB_WORKFLOWS_GUIDELINES.md` § Docker base-image digest pinning (Dependabot), `docs/CI_TRAPS.md` § A `Trivy Image Scan` that fails on every PR at once is usually a newly published CVE in a transitive package
 
 ## Problem
@@ -30,7 +30,7 @@ Rejected: `apk upgrade` in the runner stages (contradicts the Dockerfile's docum
 
 ## Stories
 
-### Story 0 — Bump the node base image digest and remove the temporary Trivy ignore
+### Story 0 — Bump the node base image digest and remove the temporary Trivy ignore ✅ Done
 
 **Agent:** devops
 **Complexity:** S
@@ -64,17 +64,17 @@ Then: bump the six digests to the same value, delete `.trivyignore`, delete the 
 - `.github/dependabot.yml`, `.coderabbit.yaml` (verify-only: docker entries and the digest-only rule are unchanged)
 
 **Acceptance criteria — product:**
-- [ ] A PR and a staging deploy pass the Trivy image gate with no exemption for CVE-2026-124709, CVE-2026-107494 or CVE-2026-140044.
-- [ ] The base image of all three services is one and the same digest, of the same Alpine and Node 22 variant as before.
+- [x] A PR and a staging deploy pass the Trivy image gate with no exemption for CVE-2026-124709, CVE-2026-107494 or CVE-2026-140044.
+- [x] The base image of all three services is one and the same digest, of the same Alpine and Node 22 variant as before.
 
 **Acceptance criteria — technical:**
-- [ ] Candidate versions (PR body, command output quoted): `libcrypto3` and `libssl3` at or above `3.5.10-r0`, `busybox` and `ssl_client` at or above `1.37.0-r32`; the base image scans with zero HIGH/CRITICAL OS findings (`docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --pkg-types os <image>`).
-- [ ] Variant check (PR body): Alpine family (`cat /etc/alpine-release` is 3.25.x), Node 22 major, image size close to the previous pin (239,148,387 B vs 239,056,363 B on 2026-12-09), never the Debian image (PR #309).
-- [ ] `grep -rn "node@sha256" apps/*/Dockerfile` shows one digest on all six lines (output in the PR body); the three `# node:22-alpine` comments read `# node:22-alpine3.25`.
-- [ ] `test ! -e .trivyignore` and `grep -rn "trivyignores\|\.trivyignore" .github` finds nothing.
-- [ ] PR CI, per service (backend, bff, web): the `Trivy scan` step and the `Boot smoke test` step each show as executed and successful in the job's step list, not merely a green matrix leg (both steps carry `if: needs.detect-changes.outputs.app == 'true'` at `pr-tests.yml:715-750` and can no-op).
-- [ ] Post-merge: the `deploy-staging.yml` run on the merge commit shows the three `Trivy scan` jobs, `push` and the deploy green; the run id and commit are recorded on the PR.
-- [ ] `docs/CI_TRAPS.md` has no present-tense claim that a `.trivyignore` exists or that the Trivy steps read one.
+- [x] Candidate versions (PR body, command output quoted): `libcrypto3` and `libssl3` at or above `3.5.10-r0`, `busybox` and `ssl_client` at or above `1.37.0-r32`; the base image scans with zero HIGH/CRITICAL OS findings (`docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --pkg-types os <image>`).
+- [x] Variant check (PR body): Alpine family (`cat /etc/alpine-release` is 3.25.x), Node 22 major, image size close to the previous pin (239,148,387 B vs 239,056,363 B on 2026-12-09), never the Debian image (PR #309).
+- [x] `grep -rn "node@sha256" apps/*/Dockerfile` shows one digest on all six lines (output in the PR body); the three `# node:22-alpine` comments read `# node:22-alpine3.25`.
+- [x] `test ! -e .trivyignore` and `grep -rn "trivyignores\|\.trivyignore" .github` finds nothing.
+- [x] PR CI, per service (backend, bff, web): the `Trivy scan` step and the `Boot smoke test` step each show as executed and successful in the job's step list, not merely a green matrix leg (both steps carry `if: needs.detect-changes.outputs.app == 'true'` at `pr-tests.yml:715-750` and can no-op).
+- [x] Post-merge: the `deploy-staging.yml` run on the merge commit shows the three `Trivy scan` jobs, `push` and the deploy green; the run id and commit are recorded on the PR.
+- [x] `docs/CI_TRAPS.md` has no present-tense claim that a `.trivyignore` exists or that the Trivy steps read one.
 - Unit / integration / tenant-isolation / E2E: n/a, no application code changes. Checkov: n/a, its step scans `infra/terraform` only.
 
 **Live-verification check:** the PR's own CI run shows `Trivy Image Scan (backend)`, `(bff)` and `(web)` green with the exemption gone, with the scan and boot-smoke steps actually executed (the `app` filter of `detect-changes` triggers on `apps/**`, `pr-tests.yml:42`, so a Dockerfile change runs them). After the merge, the `deploy-staging.yml` run on the merge commit passes its three Trivy scans, push and deploy (post-merge evidence, recorded on the PR).
