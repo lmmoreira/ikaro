@@ -1,6 +1,6 @@
 # ─── Stage 1: Build ──────────────────────────────────────────────────────────
-# node:22-alpine
-FROM node@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 AS builder
+# node:22-alpine3.25
+FROM node@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS builder
 
 RUN npm install -g pnpm@11.1.1 --ignore-scripts --no-audit --no-fund
 
@@ -21,8 +21,8 @@ RUN pnpm --filter @ikaro/web build \
 
 
 # ─── Stage 2: Run ────────────────────────────────────────────────────────────
-# node:22-alpine
-FROM node@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 AS runner
+# node:22-alpine3.25
+FROM node@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS runner
 
 WORKDIR /app
 
