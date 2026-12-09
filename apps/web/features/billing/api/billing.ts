@@ -1,4 +1,5 @@
 import type {
+  BillingCancelResponse,
   BillingChargesResponse,
   BillingIdentityReadyResponse,
   BillingIdentityResponse,
@@ -9,6 +10,7 @@ import type {
   BillingPlanResponse,
   BillingPlanSaveResponse,
   BillingPlanSelectionRequest,
+  BillingReactivateResponse,
   BillingSummaryResponse,
 } from '@ikaro/types';
 import { bffClient } from '@/shared/lib/api/bff-client';
@@ -96,5 +98,20 @@ export async function saveBillingPlan(
   body: BillingPlanSelectionRequest,
 ): Promise<BillingPlanSaveResponse> {
   const res = await bffClient.put<BillingPlanSaveResponse>('/billing/plan', body);
+  return res.data;
+}
+
+// POST /v1/billing/cancel (UC-133, MANAGER, no body): schedules the cancel at the end of the last paid
+// period (`{ cancelAt }`) or suspends at once (`{ status: 'SUSPENDED', cancelAt: null }`). The page's
+// wording is chosen before the click; this answer is the authoritative outcome.
+export async function cancelBillingSubscription(): Promise<BillingCancelResponse> {
+  const res = await bffClient.post<BillingCancelResponse>('/billing/cancel');
+  return res.data;
+}
+
+// POST /v1/billing/reactivate (UC-134, MANAGER, no body): undoes a scheduled cancel (`openCharge: null`)
+// or issues the one-month recovery charge. It never returns a URL: the web then calls `payment-link`.
+export async function reactivateBillingSubscription(): Promise<BillingReactivateResponse> {
+  const res = await bffClient.post<BillingReactivateResponse>('/billing/reactivate');
   return res.data;
 }

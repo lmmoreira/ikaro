@@ -3196,7 +3196,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ### **UC-133: Manager Cancels the Subscription**
 
-> **Built (M26-S20):** `POST /v1/billing/cancel` (the backend route is `POST /billing/cancel`), `CancelSubscriptionUseCase`; the page is planned (M26-S31). `cancelAt` is the later of the subscription's `current_period_end` and the latest paid `PERIOD` charge's end (a paid `RECOVERY` month lives only on `current_period_end`, and a trial payment leaves it empty); an immediate cancel is used whenever that is not in the future. A payment that lands on an invoice the cancel closed (the provider cancel failing, a racing payment) moves `cancelAt` to the end of what was paid, and the cancel stays scheduled.
+> **Built (M26-S20):** `POST /v1/billing/cancel` (the backend route is `POST /billing/cancel`), `CancelSubscriptionUseCase`; the page is built (M26-S31, `/dashboard/billing/cancel`). `cancelAt` is the later of the subscription's `current_period_end` and the latest paid `PERIOD` charge's end (a paid `RECOVERY` month lives only on `current_period_end`, and a trial payment leaves it empty); an immediate cancel is used whenever that is not in the future. A payment that lands on an invoice the cancel closed (the provider cancel failing, a racing payment) moves `cancelAt` to the end of what was paid, and the cancel stays scheduled.
 
 - **Actor:** Staff (`MANAGER`) — any manager; the billing email is notified
 - **Preconditions:** `ACTIVE`, `PAST_DUE` or `TRIALING`.
@@ -3215,7 +3215,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ### **UC-134: Manager Reactivates a Cancelled or Suspended Subscription**
 
-> **Built (M26-S20):** `POST /v1/billing/reactivate` (the backend route is `POST /billing/reactivate`), `ReactivateSubscriptionUseCase`; the page is planned (M26-S31). Undoing a scheduled cancel moves `next_due_date` back to the first day after the paid period (only when no live charge holds that period) and `PeriodChargeIssuer` issues it after commit; no event, no email. Reactivate with a recovery charge already open returns it (and retries its provider creation after commit); with the billing address missing it is `BILLING_ADDRESS_REQUIRED`.
+> **Built (M26-S20):** `POST /v1/billing/reactivate` (the backend route is `POST /billing/reactivate`), `ReactivateSubscriptionUseCase`; the page is built (M26-S31: "Reativar assinatura" in the Resumo pane, then the hosted page). Undoing a scheduled cancel moves `next_due_date` back to the first day after the paid period (only when no live charge holds that period) and `PeriodChargeIssuer` issues it after commit; no event, no email. Reactivate with a recovery charge already open returns it (and retries its provider creation after commit); with the billing address missing it is `BILLING_ADDRESS_REQUIRED`.
 
 - **Actor:** Staff (`MANAGER`)
 - **Preconditions:** Cancelling with `cancelAt` still ahead, or `SUSPENDED` (either payment-based reason or `CANCELED`), before the purge. An `OPERATOR` suspension is lifted only by the operator (UC-111).
@@ -3579,8 +3579,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-130 | Trial banner and first charge *(first invoice from the confirmed plan built, M26-S05 and M26-S19b; the banner UI is planned)* | Manager | `SubscriptionBanner` for the trial, past-due and missing-address states; first invoice from the confirmed plan |
 | UC-131 | Manager configures the `TRIAL_SIGNUP_CTA` module *(contract built M26-S26; editor and component planned M26-S34)* | Manager (Ikaro tenant) | 13th module type, platform-owner tenant only; always links to `/ikaro-trial` |
 | UC-132 | System erases tenants left suspended too long *(planned, slice G, deferred)* | System | 90/180-day clean-up: 30/7-day warnings, a durable `TenantPurgeJob`, every context deletes idempotently, Platform removes the tenant root last |
-| UC-133 | Manager cancels the subscription *(built, M26-S20: the route and the use case; the cancel page is planned, M26-S31)* | Manager | `cancelAt` set (`ACTIVE`, paid trial) or immediate `SUSPENDED` (`PAST_DUE`, unpaid trial); `SubscriptionCancelled` |
-| UC-134 | Manager reactivates a cancelled or suspended subscription *(built, M26-S20: the route and the use case; the page is planned, M26-S31)* | Manager | `cancelAt` cleared, or stale charge cancelled and a one-month `RECOVERY` charge issued |
+| UC-133 | Manager cancels the subscription *(built: the route and the use case, M26-S20; the cancel page, M26-S31)* | Manager | `cancelAt` set (`ACTIVE`, paid trial) or immediate `SUSPENDED` (`PAST_DUE`, unpaid trial); `SubscriptionCancelled` |
+| UC-134 | Manager reactivates a cancelled or suspended subscription *(built: the route and the use case, M26-S20; the "Reativar assinatura" action, M26-S31)* | Manager | `cancelAt` cleared, or stale charge cancelled and a one-month `RECOVERY` charge issued |
 | UC-135 | Manager enables or disables automatic charging, Pix Automático *(planned, deferred release gate)* | Manager | Provider-hosted authorization; Ikaro keeps issuing each charge |
 | UC-136 | Manager changes the plan *(plan reads and preview built, M26-S17: `GET /v1/billing/plan`, `POST /v1/billing/plan/preview`; save and trial confirm built, M26-S19b; the Plano tab UI built, M26-S30)* | Manager | Next-period selection validated and scheduled; trial "Confirmar plano"; unpaid invoice re-issued; a payment-suspended tenant chooses its plan before paying (the recovery charge is re-issued); `PlanChanged` |
 | UC-143 | Manager enables automatic card collection *(planned, slice F2, gated)* | Manager | Provider-hosted recurring card checkout; provider generates each period charge |

@@ -11,7 +11,12 @@ export interface SummaryActionLabels {
   readonly preparing: string;
   readonly refresh: string;
   readonly identity: string;
+  readonly reactivate: string;
+  readonly cancel: string;
 }
+
+// The cancel confirmation page (M26-S31), reached only from the Resumo's "Cancelar assinatura" button.
+export const BILLING_CANCEL_HREF = '/dashboard/billing/cancel';
 
 interface SummaryActionContext {
   readonly labels: SummaryActionLabels;
@@ -24,8 +29,12 @@ interface SummaryActionContext {
   readonly payPending: boolean;
   readonly onRefresh: () => void;
   readonly refreshing: boolean;
-  // A payment-link answer asked for the billing address: the pane offers the Dados tab.
+  // A payment-link or reactivate answer asked for the billing address: the pane offers the Dados tab.
   readonly offerIdentity: boolean;
+  // "Reativar assinatura" (UC-134); `pending` while the reactivate call, or the payment-link call it
+  // chains, runs.
+  readonly onReactivate: () => void;
+  readonly reactivatePending: boolean;
 }
 
 type PaymentPrimary = Extract<BillingPrimaryKind, 'PAY' | 'GENERATE_LINK' | 'RETRY'>;
@@ -66,29 +75,25 @@ function primaryButton(view: BillingView, ctx: SummaryActionContext): BillingPan
       }
       // The charge has no link at the provider yet: there is nothing to open, and no call is made.
       return { key: 'preparing', label: labels.preparing, variant: 'default', disabled: true };
+    case 'REACTIVATE':
+      // A scheduled cancel (undo) or a canceled suspension (the one-month recovery charge): one label
+      // for the one endpoint (UC-134). The click is the hook's, which then opens the hosted page.
+      return {
+        key: 'reactivate',
+        label: labels.reactivate,
+        variant: 'default',
+        onClick: ctx.onReactivate,
+        pending: ctx.reactivatePending,
+      };
     default:
       return null;
   }
 }
 
-// The buttons of the Resumo pane, in the one order every state uses (owner decision 2026-12-01,
-// `journeys/manager/billing.md` § Action pane pattern): the filled primary, then the outlined
-// secondaries. Every action is a button, none is a loose link, and no label carries an arrow. There is
-// no "Ver plano": the Plano tab is one click away in the tab bar (owner decision 2026-12-03).
-//
-// S31 adds "Reativar assinatura" and the outlined red "Cancelar assinatura" (`view.showCancel`) together
-// with the cancel page they open; they register the same way, so no dead or disabled button ships in
-// between.
-export function buildSummaryButtons(
-  view: BillingView,
-  ctx: SummaryActionContext,
-): BillingPaneButton[] {
-  // An exempt account has no action at all (UC-117 A7).
-  if (view.state === 'EXEMPT') return [];
-
+// The outlined secondaries, in their one order: "Atualizar agora", the Dados tab after a refusal that
+// asked for the address, "Falar com a gente".
+function secondaryButtons(view: BillingView, ctx: SummaryActionContext): BillingPaneButton[] {
   const buttons: BillingPaneButton[] = [];
-  const primary = primaryButton(view, ctx);
-  if (primary !== null) buttons.push(primary);
   if (view.showRefresh) {
     buttons.push({
       key: 'refresh',
@@ -115,4 +120,34 @@ export function buildSummaryButtons(
     });
   }
   return buttons;
+}
+
+// The buttons of the Resumo pane, in the one order every state uses (owner decision 2026-12-01,
+// `journeys/manager/billing.md` § Action pane pattern): the filled primary, then the outlined
+// secondaries, then the one destructive button. Every action is a button, none is a loose link, and no
+// label carries an arrow. There is no "Ver plano": the Plano tab is one click away in the tab bar (owner
+// decision 2026-12-03).
+//
+// "Reativar assinatura" is the filled primary of a scheduled cancel (while its date is ahead) and of a
+// canceled suspension; the outlined red "Cancelar assinatura" (`view.showCancel`) opens the cancel page:
+// the pane draws a rule above it, and the summary decides whether a cancel is possible.
+export function buildSummaryButtons(
+  view: BillingView,
+  ctx: SummaryActionContext,
+): BillingPaneButton[] {
+  // An exempt account has no action at all (UC-117 A7).
+  if (view.state === 'EXEMPT') return [];
+
+  const primary = primaryButton(view, ctx);
+  const cancel: BillingPaneButton[] = view.showCancel
+    ? [
+        {
+          key: 'cancel',
+          label: ctx.labels.cancel,
+          variant: 'destructive-outline',
+          href: BILLING_CANCEL_HREF,
+        },
+      ]
+    : [];
+  return [...(primary === null ? [] : [primary]), ...secondaryButtons(view, ctx), ...cancel];
 }

@@ -41,7 +41,7 @@ function dateRowOf(
   state: BillingStateKey,
   f: BillingFormatters,
 ): { readonly labelKey: DateRowKey; readonly value: string } | null {
-  if (state === 'ACTIVE_CANCELING' && summary.cancelAt !== null)
+  if (state === 'CANCELING' && summary.cancelAt !== null)
     return { labelKey: 'accessUntil', value: f.instant(summary.cancelAt) };
   if (summary.status === 'TRIALING' && summary.trialEndsAt !== null)
     return { labelKey: 'trialEnd', value: f.instant(summary.trialEndsAt) };

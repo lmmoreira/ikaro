@@ -16,6 +16,7 @@ const getBillingSummary = vi.hoisted(() => vi.fn());
 vi.mock('@/features/billing/api/billing', () => ({
   getBillingSummary,
   createPaymentLink: vi.fn(),
+  reactivateBillingSubscription: vi.fn(),
   reportPaymentReturn: vi.fn(),
   getBillingIdentity: vi.fn().mockResolvedValue({ provisioning: true }),
   updateBillingIdentity: vi.fn(),

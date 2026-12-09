@@ -14,6 +14,8 @@ const labels: SummaryActionLabels = {
   preparing: 'Preparando o link…',
   refresh: 'Atualizar agora',
   identity: 'Dados de cobrança',
+  reactivate: 'Reativar assinatura',
+  cancel: 'Cancelar assinatura',
 };
 
 const TALK = '/ikaro/booking';
@@ -28,19 +30,27 @@ interface Options {
   readonly onRefresh?: () => void;
   readonly onSelectTab?: (tab: BillingTab) => void;
   readonly payPending?: boolean;
+  readonly onReactivate?: () => void;
+  readonly reactivatePending?: boolean;
+  readonly cancelWindowEnded?: boolean;
 }
 
 function buttonsFor(summary: Partial<BillingSummaryReadyResponse>, options: Options = {}) {
-  return buildSummaryButtons(buildBillingView(makeBillingSummary(summary), options.flow), {
-    labels,
-    onSelectTab: options.onSelectTab ?? vi.fn(),
-    talkToUsHref: options.talkToUsHref === undefined ? TALK : options.talkToUsHref,
-    onPay: options.onPay ?? vi.fn(),
-    payPending: options.payPending ?? false,
-    onRefresh: options.onRefresh ?? vi.fn(),
-    refreshing: false,
-    offerIdentity: options.offerIdentity ?? false,
-  });
+  return buildSummaryButtons(
+    buildBillingView(makeBillingSummary(summary), options.flow, options.cancelWindowEnded),
+    {
+      labels,
+      onSelectTab: options.onSelectTab ?? vi.fn(),
+      talkToUsHref: options.talkToUsHref === undefined ? TALK : options.talkToUsHref,
+      onPay: options.onPay ?? vi.fn(),
+      payPending: options.payPending ?? false,
+      onRefresh: options.onRefresh ?? vi.fn(),
+      refreshing: false,
+      offerIdentity: options.offerIdentity ?? false,
+      onReactivate: options.onReactivate ?? vi.fn(),
+      reactivatePending: options.reactivatePending ?? false,
+    },
+  );
 }
 
 const labelsOf = (buttons: ReturnType<typeof buttonsFor>) => buttons.map((b) => b.label);
@@ -53,33 +63,39 @@ const PREPARING = {
 };
 
 describe('buildSummaryButtons', () => {
-  // One row per state: the order is always primary, "Atualizar agora", then "Falar com a gente".
+  // One row per state: the order is always primary, "Atualizar agora", "Falar com a gente", then the
+  // destructive "Cancelar assinatura" when a cancel is possible.
   it.each([
-    ['active, nothing open', {}, undefined, ['Falar com a gente']],
+    ['active, nothing open', {}, undefined, ['Falar com a gente', 'Cancelar assinatura']],
     [
       'trial, plan not confirmed',
       { status: 'TRIALING' as const, planConfirmationRequired: true, hasEverPaid: false },
       undefined,
-      ['Confirmar plano', 'Falar com a gente'],
+      ['Confirmar plano', 'Falar com a gente', 'Cancelar assinatura'],
     ],
-    ['trial, plan confirmed', { status: 'TRIALING' as const }, undefined, ['Falar com a gente']],
+    [
+      'trial, plan confirmed',
+      { status: 'TRIALING' as const },
+      undefined,
+      ['Falar com a gente', 'Cancelar assinatura'],
+    ],
     [
       'an open charge with a live link (01, 01c, 01d, 01m)',
       OPEN,
       undefined,
-      ['Pagar agora', 'Falar com a gente'],
+      ['Pagar agora', 'Falar com a gente', 'Cancelar assinatura'],
     ],
     [
       'an open charge whose link expired (01j)',
       NO_LINK,
       undefined,
-      ['Gerar novo link', 'Falar com a gente'],
+      ['Gerar novo link', 'Falar com a gente', 'Cancelar assinatura'],
     ],
     [
       'past due',
       { status: 'PAST_DUE' as const, openCharge: makeOpenCharge({ status: 'OVERDUE' }) },
       undefined,
-      ['Pagar agora', 'Falar com a gente'],
+      ['Pagar agora', 'Falar com a gente', 'Cancelar assinatura'],
     ],
     [
       'suspended, non-payment, with the recovery charge',
@@ -104,35 +120,47 @@ describe('buildSummaryButtons', () => {
       ['Falar com a gente'],
     ],
     [
-      'cancel already scheduled',
+      'cancel already scheduled: the undo, and no second cancel',
       { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false },
       undefined,
-      ['Falar com a gente'],
+      ['Reativar assinatura', 'Falar com a gente'],
+    ],
+    [
+      'a paid trial with a scheduled cancel',
+      { status: 'TRIALING' as const, cancelAt: '2026-12-03T02:59:59.999Z', canCancel: false },
+      undefined,
+      ['Reativar assinatura', 'Falar com a gente'],
+    ],
+    [
+      'a canceled suspension with no charge yet (01e)',
+      { status: 'SUSPENDED' as const, suspensionReason: 'CANCELED' as const, canCancel: false },
+      undefined,
+      ['Reativar assinatura', 'Falar com a gente'],
     ],
     ['exempt: no action at all', { exempt: true, canCancel: false }, undefined, []],
     [
       'a link still being created: the disabled button only',
       PREPARING,
       undefined,
-      ['Preparando o link…', 'Falar com a gente'],
+      ['Preparando o link…', 'Falar com a gente', 'Cancelar assinatura'],
     ],
     [
       'waiting for the confirmation, polling: no button of its own',
       WAITING,
       POLLING,
-      ['Falar com a gente'],
+      ['Falar com a gente', 'Cancelar assinatura'],
     ],
     [
       'waiting, the wait is over (01o)',
       WAITING,
       ENDED,
-      ['Tentar pagar novamente', 'Atualizar agora', 'Falar com a gente'],
+      ['Tentar pagar novamente', 'Atualizar agora', 'Falar com a gente', 'Cancelar assinatura'],
     ],
     [
       'a link still being created, the wait is over',
       PREPARING,
       ENDED,
-      ['Preparando o link…', 'Atualizar agora', 'Falar com a gente'],
+      ['Preparando o link…', 'Atualizar agora', 'Falar com a gente', 'Cancelar assinatura'],
     ],
   ])('%s', (_name, summary, flow, expected) => {
     expect(labelsOf(buttonsFor(summary, { flow }))).toEqual(expected);
@@ -164,14 +192,22 @@ describe('buildSummaryButtons', () => {
   });
 
   it('hides "Falar com a gente" without an owner slug', () => {
-    expect(labelsOf(buttonsFor({}, { talkToUsHref: null }))).toEqual([]);
-    expect(labelsOf(buttonsFor(OPEN, { talkToUsHref: null }))).toEqual(['Pagar agora']);
+    expect(labelsOf(buttonsFor({}, { talkToUsHref: null }))).toEqual(['Cancelar assinatura']);
+    expect(labelsOf(buttonsFor(OPEN, { talkToUsHref: null }))).toEqual([
+      'Pagar agora',
+      'Cancelar assinatura',
+    ]);
   });
 
   it('draws the primary filled and the rest outlined', () => {
     const buttons = buttonsFor(WAITING, { flow: ENDED });
 
-    expect(buttons.map((b) => b.variant)).toEqual(['default', 'outline', 'outline']);
+    expect(buttons.map((b) => b.variant)).toEqual([
+      'default',
+      'outline',
+      'outline',
+      'destructive-outline',
+    ]);
   });
 
   it('opens the hosted page from the three payment buttons, and the Plano tab from "Confirmar plano"', () => {
@@ -213,7 +249,7 @@ describe('buildSummaryButtons', () => {
     buttons.find((b) => b.key === 'refresh')?.onClick?.();
 
     expect(onRefresh).toHaveBeenCalledOnce();
-    expect(buttons.at(-1)?.href).toBe(TALK);
+    expect(buttons.find((b) => b.key === 'talk-to-us')?.href).toBe(TALK);
   });
 
   it('offers the Dados tab only after a refusal that asked for the billing address', () => {
@@ -223,32 +259,76 @@ describe('buildSummaryButtons', () => {
     const buttons = buttonsFor(OPEN, { offerIdentity: true, onSelectTab });
     buttons.find((b) => b.key === 'identity')?.onClick?.();
 
-    expect(labelsOf(buttons)).toEqual(['Pagar agora', 'Dados de cobrança', 'Falar com a gente']);
+    expect(labelsOf(buttons)).toEqual([
+      'Pagar agora',
+      'Dados de cobrança',
+      'Falar com a gente',
+      'Cancelar assinatura',
+    ]);
     expect(onSelectTab).toHaveBeenCalledWith('dados');
   });
 
-  // Its page is built by S31, which adds the button with it: a link to a page that does not exist
-  // yet is a 404 for the manager, so an account that can cancel still gets no cancel button here.
-  it('never mounts "Cancelar assinatura" while the cancel page is not built, even when a cancel is possible', () => {
+  it('draws "Cancelar assinatura" last, outlined red, as a link to the cancel page, whenever a cancel is possible (named)', () => {
     const cancellable = [{}, { status: 'TRIALING' as const }, { status: 'PAST_DUE' as const }];
     for (const summary of cancellable) {
-      expect(buildBillingView(makeBillingSummary({ ...summary, canCancel: true })).showCancel).toBe(
-        true,
-      );
       const buttons = buttonsFor({ ...summary, canCancel: true });
-      expect(labelsOf(buttons)).not.toContain('Cancelar assinatura');
-      expect(buttons.some((b) => b.href?.includes('/cancel'))).toBe(false);
+      const cancel = buttons.at(-1);
+
+      expect(cancel).toMatchObject({
+        key: 'cancel',
+        label: 'Cancelar assinatura',
+        variant: 'destructive-outline',
+        href: '/dashboard/billing/cancel',
+      });
+      expect(cancel?.onClick).toBeUndefined();
     }
   });
 
-  it('never mounts the reactivation button (S31 registers it)', () => {
-    const states = [
-      { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false },
-      { status: 'SUSPENDED' as const, suspensionReason: 'CANCELED' as const, canCancel: false },
+  it('draws no cancel button when the summary says a cancel is not possible (exempt, suspended, already scheduled)', () => {
+    const refused = [
+      { exempt: true },
+      { status: 'SUSPENDED' as const, suspensionReason: 'NON_PAYMENT' as const },
+      { cancelAt: '2026-11-09T02:59:59.999Z' },
     ];
-    for (const summary of states) {
-      expect(labelsOf(buttonsFor(summary))).not.toContain('Reativar assinatura');
+    for (const summary of refused) {
+      expect(labelsOf(buttonsFor({ ...summary, canCancel: false }))).not.toContain(
+        'Cancelar assinatura',
+      );
     }
+  });
+
+  it('offers neither reactivation nor cancel to an operator suspension (named: only Ikaro lifts it)', () => {
+    const buttons = buttonsFor({
+      status: 'SUSPENDED',
+      suspensionReason: 'OPERATOR',
+      canCancel: false,
+    });
+
+    expect(labelsOf(buttons)).toEqual(['Falar com a gente']);
+  });
+
+  it('draws the reactivation as the filled primary and calls the hook, with its pending state', () => {
+    const onReactivate = vi.fn();
+    const scheduled = { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false };
+
+    const [primary] = buttonsFor(scheduled, { onReactivate, reactivatePending: true });
+    primary?.onClick?.();
+
+    expect(primary).toMatchObject({
+      key: 'reactivate',
+      label: 'Reativar assinatura',
+      variant: 'default',
+      pending: true,
+    });
+    expect(onReactivate).toHaveBeenCalledOnce();
+  });
+
+  it('offers no reactivation once the scheduled cancel date has been reached (UC-134 A7)', () => {
+    const scheduled = { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false };
+
+    expect(labelsOf(buttonsFor(scheduled, { cancelWindowEnded: true }))).toEqual([
+      'Falar com a gente',
+    ]);
   });
 
   it('has no label with an arrow and no loose text link (every entry is a button)', () => {

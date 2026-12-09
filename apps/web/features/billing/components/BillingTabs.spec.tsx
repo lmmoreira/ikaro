@@ -27,6 +27,7 @@ vi.mock('@/features/billing/api/billing', () => ({
   updateBillingIdentity: vi.fn(),
   getBillingSummary: vi.fn(),
   createPaymentLink: vi.fn(),
+  reactivateBillingSubscription: vi.fn(),
   reportPaymentReturn: vi.fn(),
 }));
 vi.mock('@/providers/tenant-provider', () => ({

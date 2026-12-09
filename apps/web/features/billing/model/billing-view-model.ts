@@ -14,7 +14,7 @@ export type BillingStateKey =
   | 'TRIAL_INVOICE_OPEN'
   | 'ACTIVE_OPEN'
   | 'ACTIVE_NOTHING_OPEN'
-  | 'ACTIVE_CANCELING'
+  | 'CANCELING'
   | 'PAST_DUE'
   | 'SUSPENDED_NON_PAYMENT'
   | 'SUSPENDED_CANCELED'
@@ -55,6 +55,14 @@ export interface BillingPaymentFlow {
 
 const NO_PAYMENT_FLOW: BillingPaymentFlow = { confirming: false, windowEnded: false };
 
+// Whether a scheduled cancel's date has been reached (UC-134 A7): from `cancelAt` until the status
+// sweep suspends the subscription the undo is refused, so the page offers none. Instants, not days:
+// the comparison needs no timezone, and `>=` is the backend's own boundary (`isCancelDue`). The caller
+// passes the result into `buildBillingView` as a boolean, so the view is recomputed only when it flips.
+export function isCancelWindowEnded(cancelAt: string | null, now: Date): boolean {
+  return cancelAt !== null && Date.parse(cancelAt) <= now.getTime();
+}
+
 export interface BillingView {
   readonly state: BillingStateKey;
   readonly badge: BillingBadgeKey;
@@ -67,6 +75,9 @@ export interface BillingView {
   // pending or a link that is still being created.
   readonly showRefresh: boolean;
   readonly showCancel: boolean;
+  // A scheduled cancel whose date has been reached and which the status sweep has not suspended yet:
+  // no undo any more (UC-134 A7), and the notice says the account is about to be suspended.
+  readonly cancelWindowEnded: boolean;
   // The billing address is missing (and the account pays): the Resumo asks for it (UC-118). A charge
   // with no link is only blamed on it when the address is the reason, `linkNeedsAddress`.
   readonly addressRequired: boolean;
@@ -95,7 +106,7 @@ const BADGE_BY_STATE: Readonly<Record<BillingStateKey, BillingBadgeKey>> = {
   TRIAL_INVOICE_OPEN: 'TRIAL',
   ACTIVE_OPEN: 'ACTIVE',
   ACTIVE_NOTHING_OPEN: 'ACTIVE',
-  ACTIVE_CANCELING: 'CANCELING',
+  CANCELING: 'CANCELING',
   PAST_DUE: 'PAST_DUE',
   SUSPENDED_NON_PAYMENT: 'SUSPENDED',
   SUSPENDED_CANCELED: 'SUSPENDED',
@@ -119,12 +130,22 @@ function trialState(summary: Summary): BillingStateKey {
 }
 
 function activeState(summary: Summary): BillingStateKey {
-  if (summary.cancelAt !== null) return 'ACTIVE_CANCELING';
   return summary.openCharge ? 'ACTIVE_OPEN' : 'ACTIVE_NOTHING_OPEN';
+}
+
+// A scheduled cancel (`cancelAt`) lives on any non-suspended, non-exempt subscription, a paid trial
+// included (UC-133: a trial whose first month is paid is cancelled at the end of that month and stays
+// `TRIALING` until then), so it takes precedence over the trial and active states. `PAST_DUE` keeps its
+// pay state: a payment owed outranks the cancel notice, and no flow schedules a cancel for it.
+function isCancelScheduled(summary: Summary): boolean {
+  return (
+    summary.cancelAt !== null && (summary.status === 'ACTIVE' || summary.status === 'TRIALING')
+  );
 }
 
 export function resolveBillingState(summary: Summary): BillingStateKey {
   if (summary.exempt) return 'EXEMPT';
+  if (isCancelScheduled(summary)) return 'CANCELING';
   switch (summary.status) {
     case 'TRIALING':
       return trialState(summary);
@@ -141,21 +162,41 @@ function isPaymentPending(summary: Summary, flow: BillingPaymentFlow): boolean {
   return summary.openCharge !== null && (summary.paymentConfirmationPending || flow.confirming);
 }
 
+// A canceled suspension whose recovery charge exists but has no link at the provider: a reactivate whose
+// provider call failed (UC-134 A3) leaves the charge `PENDING` for the creation retry. "Reativar
+// assinatura" again is the retry the manager is owed: the backend returns the open charge and attempts
+// its creation again, and the click then opens the hosted page. Without this the refreshed summary
+// would swap the button for a disabled "Preparando o link…" and the retry would vanish. Not while the
+// billing address is missing (the Dados tab is the way forward, `linkNeedsAddress`) and only for the
+// canceled suspension: the other payment suspensions pay the charge the sweep issued.
+function isRecoveryCreationRetry(summary: Summary, state: BillingStateKey): boolean {
+  const { openCharge } = summary;
+  return (
+    state === 'SUSPENDED_CANCELED' &&
+    openCharge !== null &&
+    chargeLinkState(openCharge) === 'PREPARING' &&
+    !summary.addressRequired
+  );
+}
+
 // Which filled button the state offers, in the order the rules apply. An exempt tenant and an
 // operator suspension have nothing to press (only Ikaro lifts the latter); a payment already
 // returned from shows no button while it is confirmed, and "Tentar pagar novamente" once the wait is
-// over; a scheduled cancel offers the undo before any open charge; an open charge offers its link
-// action; a canceled suspension with no charge yet offers reactivation; an unconfirmed trial with
-// nothing open asks to confirm the plan.
+// over; a scheduled cancel offers the undo before any open charge, until its date (UC-134 A7: after
+// it the backend refuses the undo, so no button); an open charge offers its link action; a canceled
+// suspension with no charge yet offers reactivation; an unconfirmed trial with nothing open asks to
+// confirm the plan.
 function primaryKind(
   summary: Summary,
   state: BillingStateKey,
   flow: BillingPaymentFlow,
+  cancelWindowEnded: boolean,
 ): BillingPrimaryKind | null {
   const { openCharge } = summary;
   if (state === 'EXEMPT' || state === 'SUSPENDED_OPERATOR') return null;
   if (openCharge && isPaymentPending(summary, flow)) return flow.windowEnded ? 'RETRY' : null;
-  if (state === 'ACTIVE_CANCELING') return 'REACTIVATE';
+  if (state === 'CANCELING') return cancelWindowEnded ? null : 'REACTIVATE';
+  if (isRecoveryCreationRetry(summary, state)) return 'REACTIVATE';
   if (openCharge) return LINK_PRIMARY[chargeLinkState(openCharge)];
   if (state === 'SUSPENDED_CANCELED') return 'REACTIVATE';
   return state === 'TRIAL_UNCONFIRMED' ? 'CONFIRM_PLAN' : null;
@@ -181,6 +222,7 @@ function discardInterimOf(summary: Summary): boolean {
 export function buildBillingView(
   summary: Summary,
   flow: BillingPaymentFlow = NO_PAYMENT_FLOW,
+  cancelWindowEnded = false,
 ): BillingView {
   const state = resolveBillingState(summary);
   const linkState = summary.openCharge ? chargeLinkState(summary.openCharge) : null;
@@ -189,13 +231,14 @@ export function buildBillingView(
   return {
     state,
     badge: BADGE_BY_STATE[state],
-    primary: primaryKind(summary, state, flow),
+    primary: primaryKind(summary, state, flow, cancelWindowEnded),
     linkState,
     paymentPending,
     paymentWindowEnded: paymentPending && flow.windowEnded,
     showRefresh:
       flow.windowEnded && state !== 'EXEMPT' && (paymentPending || linkState === 'PREPARING'),
     showCancel: summary.canCancel,
+    cancelWindowEnded: state === 'CANCELING' && cancelWindowEnded,
     addressRequired,
     linkNeedsAddress: addressRequired && linkState === 'PREPARING',
     discardInterim: discardInterimOf(summary),
