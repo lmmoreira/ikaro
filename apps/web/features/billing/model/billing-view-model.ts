@@ -162,6 +162,23 @@ function isPaymentPending(summary: Summary, flow: BillingPaymentFlow): boolean {
   return summary.openCharge !== null && (summary.paymentConfirmationPending || flow.confirming);
 }
 
+// A canceled suspension whose recovery charge exists but has no link at the provider: a reactivate whose
+// provider call failed (UC-134 A3) leaves the charge `PENDING` for the creation retry. "Reativar
+// assinatura" again is the retry the manager is owed: the backend returns the open charge and attempts
+// its creation again, and the click then opens the hosted page. Without this the refreshed summary
+// would swap the button for a disabled "Preparando o link…" and the retry would vanish. Not while the
+// billing address is missing (the Dados tab is the way forward, `linkNeedsAddress`) and only for the
+// canceled suspension: the other payment suspensions pay the charge the sweep issued.
+function isRecoveryCreationRetry(summary: Summary, state: BillingStateKey): boolean {
+  const { openCharge } = summary;
+  return (
+    state === 'SUSPENDED_CANCELED' &&
+    openCharge !== null &&
+    chargeLinkState(openCharge) === 'PREPARING' &&
+    !summary.addressRequired
+  );
+}
+
 // Which filled button the state offers, in the order the rules apply. An exempt tenant and an
 // operator suspension have nothing to press (only Ikaro lifts the latter); a payment already
 // returned from shows no button while it is confirmed, and "Tentar pagar novamente" once the wait is
@@ -179,6 +196,7 @@ function primaryKind(
   if (state === 'EXEMPT' || state === 'SUSPENDED_OPERATOR') return null;
   if (openCharge && isPaymentPending(summary, flow)) return flow.windowEnded ? 'RETRY' : null;
   if (state === 'CANCELING') return cancelWindowEnded ? null : 'REACTIVATE';
+  if (isRecoveryCreationRetry(summary, state)) return 'REACTIVATE';
   if (openCharge) return LINK_PRIMARY[chargeLinkState(openCharge)];
   if (state === 'SUSPENDED_CANCELED') return 'REACTIVATE';
   return state === 'TRIAL_UNCONFIRMED' ? 'CONFIRM_PLAN' : null;

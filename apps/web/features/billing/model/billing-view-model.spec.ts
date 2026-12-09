@@ -236,6 +236,61 @@ describe('the cancel rule', () => {
   });
 });
 
+describe('the retry of a recovery charge the provider could not create (UC-134 A3)', () => {
+  const CANCELED = { status: 'SUSPENDED' as const, suspensionReason: 'CANCELED' as const };
+  const NO_LINK = makeOpenCharge({
+    kind: 'RECOVERY',
+    hasPaymentLink: false,
+    paymentLinkExpiresAt: null,
+  });
+
+  it('keeps "Reativar assinatura" as the primary while the recovery charge has no link, so the retry survives the refresh (named)', () => {
+    const view = buildBillingView(makeBillingSummary({ ...CANCELED, openCharge: NO_LINK }));
+
+    expect(view.state).toBe('SUSPENDED_CANCELED');
+    expect(view.primary).toBe('REACTIVATE');
+  });
+
+  it('pays a canceled suspension whose recovery charge has a live link, and regenerates an expired one', () => {
+    const live = makeOpenCharge({ kind: 'RECOVERY', hasPaymentLink: true });
+    const expired = makeOpenCharge({
+      kind: 'RECOVERY',
+      hasPaymentLink: false,
+      paymentLinkExpiresAt: '2026-11-01T12:00:00.000Z',
+    });
+
+    expect(buildBillingView(makeBillingSummary({ ...CANCELED, openCharge: live })).primary).toBe(
+      'PAY',
+    );
+    expect(buildBillingView(makeBillingSummary({ ...CANCELED, openCharge: expired })).primary).toBe(
+      'GENERATE_LINK',
+    );
+  });
+
+  it('leaves the Dados button to the missing billing address instead (the retry would be refused)', () => {
+    const summary = makeBillingSummary({
+      ...CANCELED,
+      addressRequired: true,
+      openCharge: NO_LINK,
+    });
+
+    expect(buildBillingView(summary).primary).toBe('PREPARING');
+  });
+
+  it.each(['NON_PAYMENT', 'PAYMENT_REVERSED'] as const)(
+    'keeps the disabled "preparing" button for a %s suspension: the charge is the sweep\'s, not a reactivate\'s',
+    (suspensionReason) => {
+      const summary = makeBillingSummary({
+        status: 'SUSPENDED',
+        suspensionReason,
+        openCharge: NO_LINK,
+      });
+
+      expect(buildBillingView(summary).primary).toBe('PREPARING');
+    },
+  );
+});
+
 describe('the undo window of a scheduled cancel (UC-134 A7)', () => {
   const CANCEL_AT = '2026-11-09T02:59:59.999Z';
   const scheduled = makeBillingSummary({ cancelAt: CANCEL_AT, canCancel: false });

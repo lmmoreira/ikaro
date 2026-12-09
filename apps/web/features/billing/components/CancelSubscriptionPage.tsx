@@ -128,11 +128,25 @@ function CancelButtons({
       >
         {pending ? t('confirming') : t('confirm')}
       </Button>
-      <Button asChild variant="outline" className="w-full">
-        <Link href={BILLING_PAGE} data-testid={backTestId}>
+      {/* A link cannot be disabled: while the request runs "Voltar" is a disabled button, so the manager
+          cannot leave before the answer and miss a failure or the outcome. */}
+      {pending ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled
+          data-testid={backTestId}
+        >
           {t('back')}
-        </Link>
-      </Button>
+        </Button>
+      ) : (
+        <Button asChild variant="outline" className="w-full">
+          <Link href={BILLING_PAGE} data-testid={backTestId}>
+            {t('back')}
+          </Link>
+        </Button>
+      )}
     </div>
   );
 }

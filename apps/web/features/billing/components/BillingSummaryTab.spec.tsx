@@ -462,6 +462,45 @@ describe('BillingSummaryTab cancel entry and reactivation (UC-133, UC-134)', () 
     expect(onSelectTab).toHaveBeenCalledWith('dados');
   });
 
+  it('keeps "Reativar assinatura" as the retry once the summary holds the recovery charge the provider could not create (named)', async () => {
+    api.reactivateBillingSubscription.mockRejectedValueOnce(
+      new ApiError(503, 'x', { code: 'BILLING_PROVIDER_UNAVAILABLE' }),
+    );
+    const suspended = {
+      status: 'SUSPENDED' as const,
+      suspensionReason: 'CANCELED' as const,
+      canCancel: false,
+    };
+    const stillPending = makeOpenCharge({
+      id: RECOVERY_ID,
+      kind: 'RECOVERY',
+      hasPaymentLink: false,
+      paymentLinkExpiresAt: null,
+    });
+    const view = renderWithIntl(<Harness summary={makeBillingSummary(suspended)} />);
+
+    await userEvent.click(paneButton('Reativar assinatura'));
+    await screen.findAllByTestId('billing-reactivate-feedback');
+    // The refresh after the failure brings the charge the backend left PENDING for its creation retry.
+    view.rerender(
+      <Harness summary={makeBillingSummary({ ...suspended, openCharge: stillPending })} />,
+    );
+
+    expect(paneLabels()).not.toContain('Preparando o link…');
+    expect(paneButton('Reativar assinatura')).toBeEnabled();
+
+    // The retry: the backend returns the charge with its link created this time, and the page opens it.
+    api.reactivateBillingSubscription.mockResolvedValueOnce({
+      cancelAt: null,
+      openCharge: makeOpenCharge({ id: RECOVERY_ID, kind: 'RECOVERY' }),
+    });
+    await userEvent.click(paneButton('Reativar assinatura'));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(URL_OF_THE_PROVIDER));
+    expect(api.reactivateBillingSubscription).toHaveBeenCalledTimes(2);
+    expect(api.createPaymentLink.mock.calls[0]?.[0]).toBe(RECOVERY_ID);
+  });
+
   it('shows the scheduled copy of a paid trial, with the date and the undo (a trial can hold a cancel)', () => {
     renderWithIntl(
       <Harness

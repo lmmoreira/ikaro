@@ -211,6 +211,9 @@ describe('CancelSubscriptionPage cancelling (UC-133)', () => {
     await userEvent.dblClick(confirm);
 
     expect(pane().getByRole('button', { name: 'Cancelando…' })).toBeDisabled();
+    // Both controls are off while the request runs: "Voltar" is no longer a link to leave through.
+    expect(pane().getByRole('button', { name: 'Voltar' })).toBeDisabled();
+    expect(pane().queryByRole('link', { name: 'Voltar' })).not.toBeInTheDocument();
     expect(api.cancelBillingSubscription).toHaveBeenCalledOnce();
     await act(async () => answer({ status: 'SUSPENDED', cancelAt: null }));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
