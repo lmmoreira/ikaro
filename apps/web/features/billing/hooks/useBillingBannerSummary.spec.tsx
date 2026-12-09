@@ -38,8 +38,8 @@ describe('useBillingBannerSummary', () => {
     expect(getBillingSummary).toHaveBeenCalledOnce();
   });
 
-  it('observes it with its own minute of freshness, not the page’s never-fresh read', () => {
-    expect(BANNER_STALE_MS).toBe(60_000);
+  it('observes it with its own hour of freshness, not the page’s never-fresh read', () => {
+    expect(BANNER_STALE_MS).toBe(3_600_000);
     const { client, wrapper } = setup();
     client.setQueryData(billingSummaryKey('t-1'), makeBillingSummary());
     renderHook(() => useBillingBannerSummary(), { wrapper });
@@ -73,7 +73,9 @@ describe('useBillingBannerSummary', () => {
   it('never retries a failed read and keeps the answer it already holds', async () => {
     const earlier = makeBillingSummary({ status: 'PAST_DUE' });
     const { client, wrapper } = setup();
-    client.setQueryData(billingSummaryKey('t-1'), earlier, { updatedAt: Date.now() - 120_000 });
+    client.setQueryData(billingSummaryKey('t-1'), earlier, {
+      updatedAt: Date.now() - BANNER_STALE_MS - 120_000,
+    });
     getBillingSummary.mockRejectedValue(new Error('boom'));
 
     const { result } = renderHook(() => useBillingBannerSummary(), { wrapper });

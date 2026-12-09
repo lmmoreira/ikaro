@@ -8,6 +8,7 @@ import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { axe } from '@/axe-helper';
 import { TenantProvider } from '@/providers/tenant-provider';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
+import { BANNER_STALE_MS } from '../hooks/useBillingBannerSummary';
 import { billingSummaryKey } from '../hooks/useBillingSummary';
 import { makeBillingSummary, makeOpenCharge } from '../test/billing-test-data';
 import { DismissedBannersProvider } from './DismissedBannersProvider';
@@ -335,7 +336,9 @@ describe('SubscriptionBanner: nothing to say, and fail silent', () => {
   it('keeps the answer it already holds when a refresh fails', async () => {
     getBillingSummary.mockRejectedValue(new Error('boom'));
     const client = makeTestQueryClient();
-    client.setQueryData(billingSummaryKey('t-1'), PAST_DUE, { updatedAt: Date.now() - 120_000 });
+    client.setQueryData(billingSummaryKey('t-1'), PAST_DUE, {
+      updatedAt: Date.now() - BANNER_STALE_MS - 120_000,
+    });
     function Providers({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
       return (
         <QueryClientProvider client={client}>
