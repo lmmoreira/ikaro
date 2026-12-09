@@ -3205,7 +3205,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Alternative Flows:**
    - **A1: Already cancelling** → `409 BILLING_ALREADY_CANCELLING`; the page shows the scheduled state.
    - **A2: The provider cancel fails** → the local state is saved and reconciled later (UC-116); the manager sees success only after the local save.
-   - **A3: Trial tenant with nothing paid, or `PAST_DUE`** → immediate suspension, with the wording that nothing was paid.
+   - **A3: Immediate cancel (a trial with nothing paid, `PAST_DUE`, or an `ACTIVE` subscription whose paid period already ended)** → immediate suspension. The page says nothing was charged only for a trial with nothing paid; every other case says there is no paid period in progress (the wording follows `cancelEffectiveAt`, then `firstChargePaid`, M26-S31).
    - **A4: Cancel error** → error message, retry.
    - **A5: Annual subscription** *(slice H)* → "the end of the last paid period" is a year, with no refund (UC-144).
 - **Postconditions:** Cancellation scheduled (`ACTIVE`, or a paid trial) or the subscription suspended (`PAST_DUE`, or an unpaid `TRIALING`).
