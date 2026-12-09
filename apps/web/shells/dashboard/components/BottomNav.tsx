@@ -78,10 +78,11 @@ export function BottomNav({
   // A locked tab keeps the label colour of any inactive tab: dimming the whole link would stack on
   // the already muted label and fall below readable contrast. The padlock and the dimmed icon carry
   // the locked cue.
-  const itemClass = (active: boolean) =>
+  const itemClass = (active: boolean, disabled = false) =>
     cn(
       'relative flex flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[0.625rem] font-semibold tracking-[0.02em] transition-colors',
       active ? 'text-blue-600' : 'text-gray-900/40',
+      disabled && 'cursor-not-allowed opacity-50',
     );
 
   return (
@@ -89,14 +90,15 @@ export function BottomNav({
       className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-white lg:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0)' }}
     >
-      {nav.bottomTabs.map(({ href, labelKey, Icon, locked }) => {
-        const isActive = pathname.startsWith(href);
+      {nav.bottomTabs.map(({ href, labelKey, Icon, locked, disabled }) => {
+        const isActive = pathname.startsWith(href) && !disabled;
         return (
           <ShellNavLink
             key={href}
             href={href}
+            disabled={disabled}
             data-locked={locked ? 'true' : undefined}
-            className={itemClass(isActive)}
+            className={itemClass(isActive, disabled)}
           >
             <Icon className={cn('h-[1.375rem] w-[1.375rem] shrink-0', locked && 'opacity-60')} />
             {t(labelKey)}

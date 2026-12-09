@@ -56,6 +56,9 @@ interface DashboardNavEntry {
     readonly sheet: boolean;
   };
   readonly toggle?: DashboardNavToggle;
+  // The item stays a link while the tenant is suspended (the subscription page: the one page a
+  // suspended manager works in). Every item without it is drawn disabled then.
+  readonly reachableWhenSuspended?: boolean;
   // Read by the sidebar only (the E2E specs click these).
   readonly testId?: string;
 }
@@ -139,8 +142,8 @@ export const DASHBOARD_NAV: readonly DashboardNavEntry[] = [
     roles: MANAGER_ONLY,
     surfaces: { sidebar: true, bottomTab: false, sheet: true },
   },
-  // The subscription page (M26-S27). Manager only, and deliberately ungated in `UNGATED_ROUTES`: it
-  // is the one page a suspended manager still reaches.
+  // The subscription page. Manager only, and deliberately ungated in `UNGATED_ROUTES`: it is the one
+  // page a suspended manager still reaches.
   {
     href: '/dashboard/billing',
     labelKey: 'nav.billing',
@@ -148,13 +151,18 @@ export const DASHBOARD_NAV: readonly DashboardNavEntry[] = [
     group: 'manager',
     roles: MANAGER_ONLY,
     surfaces: { sidebar: true, bottomTab: false, sheet: true },
+    reachableWhenSuspended: true,
     testId: 'sidebar-nav-billing',
   },
 ];
 
 export interface ResolvedDashboardNavItem extends DashboardNavEntry {
   // The route's feature is one the tenant does not hold (UC-125): the item is drawn with a padlock.
+  // Never true for a disabled item: a suspended tenant has not lost its features, it is suspended.
   readonly locked: boolean;
+  // The tenant is suspended and the item is not one a suspended manager can still reach (UC-121):
+  // drawn as a disabled link, never followed.
+  readonly disabled: boolean;
 }
 
 export interface DashboardNav {
@@ -167,8 +175,8 @@ export interface DashboardNav {
   // Whether the "Mais" button and the sheet exist for this caller: a manager always has items in
   // it, staff only when a toggled module's item is shown (or locked).
   readonly hasSheet: boolean;
-  // False while the tenant is suspended. The disabled entries themselves are M26-S32's; the flag
-  // travels with the resolved nav so that story reads it from the one place.
+  // False while the tenant is suspended. The items composed by the shell outside this registry (the
+  // scheduling-exceptions entries) read it from here to draw themselves disabled.
   readonly operational: boolean;
 }
 
@@ -192,10 +200,12 @@ export function resolveDashboardNav({
   operational = true,
 }: ResolveInput): DashboardNav {
   const visible = DASHBOARD_NAV.filter((entry) => entry.roles.includes(role))
-    .map((entry): ResolvedDashboardNavItem => ({
-      ...entry,
-      locked: isRouteLocked(entry.href, lockedFeatures),
-    }))
+    .map((entry): ResolvedDashboardNavItem => {
+      const disabled = !operational && entry.reachableWhenSuspended !== true;
+      // A suspended account still holds what it bought (its access answer lists no feature, so every
+      // route reads as locked): a disabled item never wears the padlock of a feature not bought.
+      return { ...entry, locked: !disabled && isRouteLocked(entry.href, lockedFeatures), disabled };
+    })
     .filter((item) => item.toggle === undefined || toggles[item.toggle] || item.locked);
 
   const on = (surface: keyof DashboardNavEntry['surfaces'], group?: DashboardNavEntry['group']) =>

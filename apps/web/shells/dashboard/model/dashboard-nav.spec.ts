@@ -178,6 +178,68 @@ describe('resolveDashboardNav: the operational flag', () => {
   });
 });
 
+describe('resolveDashboardNav: a suspended tenant (UC-121)', () => {
+  const suspended = (lockedFeatures: readonly FeatureKey[] = []): DashboardNav =>
+    resolveDashboardNav({
+      role: 'MANAGER',
+      lockedFeatures,
+      toggles: { leadForm: true },
+      operational: false,
+    });
+
+  const everyItem = (nav: DashboardNav) => [
+    ...nav.sidebarMain,
+    ...nav.sidebarManager,
+    ...nav.bottomTabs,
+    ...nav.sheetMain,
+    ...nav.sheetManager,
+  ];
+
+  it('disables every item but the subscription page, on every surface', () => {
+    const nav = suspended();
+
+    for (const item of everyItem(nav)) {
+      expect(item.disabled, `${item.href} on a suspended tenant`).toBe(
+        item.href !== '/dashboard/billing',
+      );
+    }
+    expect(everyItem(nav).some((item) => item.href === '/dashboard/billing')).toBe(true);
+  });
+
+  it('keeps the subscription page reachable even while features are locked', () => {
+    for (const locked of LOCK_SETS) {
+      const billing = suspended(locked).sidebarManager.find(
+        (item) => item.href === '/dashboard/billing',
+      );
+
+      expect(billing?.disabled).toBe(false);
+    }
+  });
+
+  it('never draws a disabled item locked, whatever the access answer lists as not held', () => {
+    for (const locked of LOCK_SETS) {
+      for (const item of everyItem(suspended(locked))) {
+        expect(item.locked && item.disabled, `${item.href} locked and disabled`).toBe(false);
+      }
+    }
+    expect(
+      everyItem(suspended([...ALL_FEATURES])).filter((item) => item.disabled && item.locked),
+    ).toEqual([]);
+  });
+
+  it('disables nothing for an operational tenant, whatever it is locked out of', () => {
+    for (const locked of LOCK_SETS) {
+      expect(everyItem(resolve('MANAGER', true, locked)).some((item) => item.disabled)).toBe(false);
+    }
+  });
+
+  it('names the one reachable item in the registry, so no component has to', () => {
+    expect(
+      DASHBOARD_NAV.filter((entry) => entry.reachableWhenSuspended).map(({ href }) => href),
+    ).toEqual(['/dashboard/billing']);
+  });
+});
+
 describe('resolveDashboardNav: Leads has three states', () => {
   const leads = (nav: DashboardNav) => nav.sidebarMain.find((i) => i.href === '/dashboard/leads');
 

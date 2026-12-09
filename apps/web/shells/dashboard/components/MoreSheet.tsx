@@ -24,6 +24,14 @@ interface MoreSheetProps {
   readonly lockedFeatures: readonly FeatureKey[];
 }
 
+// A disabled item keeps the row but loses the press feedback and dims, like the sidebar's.
+function sheetItemClass(disabled: boolean): string {
+  return cn(
+    'flex items-center gap-[0.875rem] px-5 py-[0.875rem] text-[0.9375rem] font-medium text-gray-900 transition-colors',
+    disabled ? 'cursor-not-allowed opacity-40' : 'active:bg-blue-50',
+  );
+}
+
 // Renamed from ManagerSheet (M20-S10) — this sheet also serves STAFF once a toggled module such as
 // the lead form is shown (BottomNav's "Mais" trigger opens it for STAFF too in that case), so its
 // content is no longer manager-exclusive. The header-less items (Leads) render for either role; the
@@ -75,16 +83,14 @@ export function MoreSheet({
         <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-gray-900/15 lg:hidden" />
 
         {/* Header-less items (Leads) — visible to either role once the module is enabled */}
-        {nav.sheetMain.map(({ href, labelKey, Icon, locked }, index) => (
+        {nav.sheetMain.map(({ href, labelKey, Icon, locked, disabled }, index) => (
           <ShellNavLink
             key={href}
             href={href}
+            disabled={disabled}
             onClick={onClose}
             data-locked={locked ? 'true' : undefined}
-            className={cn(
-              'flex items-center gap-[0.875rem] px-5 py-[0.875rem] text-[0.9375rem] font-medium text-gray-900 transition-colors active:bg-blue-50',
-              index === 0 && 'mt-2',
-            )}
+            className={cn(sheetItemClass(disabled), index === 0 && 'mt-2')}
           >
             <Icon className="h-5 w-5 shrink-0 opacity-60" />
             {t(labelKey)}
@@ -103,15 +109,17 @@ export function MoreSheet({
             <SchedulingExceptionsSheetItem
               onClose={onClose}
               locked={isRouteLocked('/dashboard/scheduling-exceptions', lockedFeatures)}
+              disabled={!nav.operational}
             />
-            {nav.sheetManager.map(({ href, labelKey, Icon, locked }) => {
+            {nav.sheetManager.map(({ href, labelKey, Icon, locked, disabled }) => {
               return (
                 <ShellNavLink
                   key={href}
                   href={href}
+                  disabled={disabled}
                   onClick={onClose}
                   data-locked={locked ? 'true' : undefined}
-                  className="flex items-center gap-[0.875rem] px-5 py-[0.875rem] text-[0.9375rem] font-medium text-gray-900 transition-colors active:bg-blue-50"
+                  className={sheetItemClass(disabled)}
                 >
                   <Icon className="h-5 w-5 shrink-0 opacity-60" />
                   {t(labelKey)}

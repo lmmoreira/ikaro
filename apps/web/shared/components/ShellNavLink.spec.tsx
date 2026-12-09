@@ -3,6 +3,7 @@ import { Profiler, useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { axe } from '@/axe-helper';
 import {
   NavigationGuardProvider,
   useRegisterNavigationInterceptor,
@@ -106,5 +107,84 @@ describe('ShellNavLink', () => {
     const link = screen.getByTestId('item');
     expect(link).toHaveAttribute('href', '/dashboard/schedule');
     expect(link).toHaveClass('nav');
+  });
+
+  describe('disabled', () => {
+    function renderDisabled(onClick = vi.fn(), interceptor = vi.fn(() => true)) {
+      const view = render(
+        <NavigationGuardProvider>
+          <Page interceptor={interceptor} />
+          <ShellNavLink
+            href="/dashboard/schedule"
+            disabled
+            className="nav"
+            data-testid="item"
+            data-locked="true"
+            onClick={onClick}
+          >
+            Agenda
+          </ShellNavLink>
+        </NavigationGuardProvider>,
+      );
+      return { view, onClick, interceptor };
+    }
+
+    it('draws a disabled item with no href and no role, keeping the class and the data attributes', () => {
+      renderDisabled();
+
+      const item = screen.getByTestId('item');
+      expect(item.tagName).toBe('SPAN');
+      expect(item).not.toHaveAttribute('href');
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(item).not.toHaveAttribute('role');
+      expect(item).toHaveAttribute('data-locked', 'true');
+      expect(item).toHaveClass('nav');
+      expect(item).toHaveTextContent('Agenda');
+    });
+
+    it('is not in the tab order and does nothing when clicked, asking no page', async () => {
+      const { onClick, interceptor } = renderDisabled();
+
+      await userEvent.click(screen.getByTestId('item'));
+      await userEvent.tab();
+
+      expect(screen.getByTestId('item')).not.toHaveFocus();
+      expect(onClick).not.toHaveBeenCalled();
+      expect(interceptor).not.toHaveBeenCalled();
+    });
+
+    it('carries none of the navigation props of a link', () => {
+      render(
+        <ShellNavLink href="/dashboard/schedule" disabled prefetch replace data-testid="item">
+          Agenda
+        </ShellNavLink>,
+      );
+
+      const item = screen.getByTestId('item');
+      expect(item.getAttributeNames().sort()).toEqual(['aria-disabled', 'data-testid'].sort());
+    });
+
+    it('is a link again once it is no longer disabled', () => {
+      const { rerender } = render(
+        <ShellNavLink href="/dashboard/schedule" disabled data-testid="item">
+          Agenda
+        </ShellNavLink>,
+      );
+      expect(screen.getByTestId('item')).not.toHaveAttribute('href');
+
+      rerender(
+        <ShellNavLink href="/dashboard/schedule" data-testid="item">
+          Agenda
+        </ShellNavLink>,
+      );
+
+      expect(screen.getByTestId('item')).toHaveAttribute('href', '/dashboard/schedule');
+    });
+
+    it('has no accessibility violations', async () => {
+      const { view } = renderDisabled();
+
+      expect(await axe(view.container)).toHaveNoViolations();
+    });
   });
 });

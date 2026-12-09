@@ -17,47 +17,60 @@ function useBadge(): number {
   return data ?? 0;
 }
 
-// Sidebar entry: right below "Agenda", with the open-entries badge. While BOOKING is locked the
-// count read would only be denied, so a locked entry is a plain padlocked link and mounts no query.
+// Sidebar entry: right below "Agenda", with the open-entries badge. While BOOKING is locked, or the
+// tenant is suspended, the count read would only be denied, so such an entry mounts no query: a
+// locked one is a padlocked link and a disabled one is not a link at all.
 export function SchedulingExceptionsSidebarItem({
   locked = false,
+  disabled = false,
 }: {
   readonly locked?: boolean;
+  readonly disabled?: boolean;
 }): React.JSX.Element {
-  return locked ? <SidebarLink locked count={0} /> : <LiveSidebarItem />;
+  return locked || disabled ? (
+    <SidebarLink locked={locked} disabled={disabled} count={0} />
+  ) : (
+    <LiveSidebarItem />
+  );
 }
 
 function LiveSidebarItem(): React.JSX.Element {
   const count = useBadge();
-  return <SidebarLink locked={false} count={count} />;
+  return <SidebarLink locked={false} disabled={false} count={count} />;
 }
 
 function SidebarLink({
   locked,
+  disabled,
   count,
 }: {
   readonly locked: boolean;
+  readonly disabled: boolean;
   readonly count: number;
 }): React.JSX.Element {
   const t = useTranslations('dashboard');
   const pathname = usePathname();
-  const active = pathname.startsWith(HREF);
+  const active = pathname.startsWith(HREF) && !disabled;
+  const padlocked = locked && !disabled;
 
   return (
     <ShellNavLink
       href={HREF}
+      disabled={disabled}
       data-testid="sidebar-nav-scheduling-exceptions"
-      data-locked={locked ? 'true' : undefined}
+      data-locked={padlocked ? 'true' : undefined}
       className={cn(
         'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-        active
-          ? 'bg-blue-600 text-white'
-          : 'text-white/60 hover:bg-white/[0.07] hover:text-white/90',
+        disabled && 'cursor-not-allowed text-white/60 opacity-40',
+        !disabled &&
+          (active
+            ? 'bg-blue-600 text-white'
+            : 'text-white/60 hover:bg-white/[0.07] hover:text-white/90'),
       )}
     >
-      <AlertTriangle className={cn('h-4 w-4 shrink-0', locked && 'opacity-60')} />
+      <AlertTriangle className={cn('h-4 w-4 shrink-0', padlocked && 'opacity-60')} />
       {t('nav.schedulingExceptions')}
-      {locked ? <NavLockMark className="ml-auto" /> : null}
+      {padlocked ? <NavLockMark className="ml-auto" /> : null}
       {count > 0 ? (
         <span
           data-testid="scheduling-exceptions-badge"
@@ -78,12 +91,14 @@ function SidebarLink({
 export function SchedulingExceptionsSheetItem({
   onClose,
   locked = false,
+  disabled = false,
 }: {
   readonly onClose: () => void;
   readonly locked?: boolean;
+  readonly disabled?: boolean;
 }): React.JSX.Element {
-  return locked ? (
-    <SheetLink onClose={onClose} locked count={0} />
+  return locked || disabled ? (
+    <SheetLink onClose={onClose} locked={locked} disabled={disabled} count={0} />
   ) : (
     <LiveSheetItem onClose={onClose} />
   );
@@ -91,31 +106,38 @@ export function SchedulingExceptionsSheetItem({
 
 function LiveSheetItem({ onClose }: { readonly onClose: () => void }): React.JSX.Element {
   const count = useBadge();
-  return <SheetLink onClose={onClose} locked={false} count={count} />;
+  return <SheetLink onClose={onClose} locked={false} disabled={false} count={count} />;
 }
 
 function SheetLink({
   onClose,
   locked,
+  disabled,
   count,
 }: {
   readonly onClose: () => void;
   readonly locked: boolean;
+  readonly disabled: boolean;
   readonly count: number;
 }): React.JSX.Element {
   const t = useTranslations('dashboard');
+  const padlocked = locked && !disabled;
 
   return (
     <ShellNavLink
       href={HREF}
+      disabled={disabled}
       onClick={onClose}
       data-testid="more-sheet-scheduling-exceptions"
-      data-locked={locked ? 'true' : undefined}
-      className="flex items-center gap-[0.875rem] px-5 py-[0.875rem] text-[0.9375rem] font-medium text-gray-900 transition-colors active:bg-blue-50"
+      data-locked={padlocked ? 'true' : undefined}
+      className={cn(
+        'flex items-center gap-[0.875rem] px-5 py-[0.875rem] text-[0.9375rem] font-medium text-gray-900 transition-colors',
+        disabled ? 'cursor-not-allowed opacity-40' : 'active:bg-blue-50',
+      )}
     >
       <AlertTriangle className="h-5 w-5 shrink-0 opacity-60" />
       {t('nav.schedulingExceptions')}
-      {locked ? <NavLockMark className="ml-auto" /> : null}
+      {padlocked ? <NavLockMark className="ml-auto" /> : null}
       {count > 0 ? (
         <span
           data-testid="scheduling-exceptions-badge"

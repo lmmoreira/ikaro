@@ -12,13 +12,15 @@ import { MoreSheet as MoreSheetView } from './MoreSheet';
 // does.
 type MoreSheetProps = Omit<ComponentProps<typeof MoreSheetView>, 'nav'> & {
   readonly leadFormEnabled: boolean;
+  readonly operational?: boolean;
 };
 
-function MoreSheet({ leadFormEnabled, ...props }: MoreSheetProps): React.JSX.Element {
+function MoreSheet({ leadFormEnabled, operational, ...props }: MoreSheetProps): React.JSX.Element {
   const nav = resolveDashboardNav({
     role: props.role,
     lockedFeatures: props.lockedFeatures,
     toggles: { leadForm: leadFormEnabled },
+    operational,
   });
   return <MoreSheetView {...props} nav={nav} />;
 }
@@ -416,5 +418,57 @@ describe('MoreSheet and unsaved edits', () => {
     expect(fireEvent.click(screen.getByRole('link', { name: /Sair/ }))).toBe(true);
     expect(interceptor).not.toHaveBeenCalled();
     clearPublicEnv();
+  });
+});
+
+describe('MoreSheet for a suspended tenant (UC-121)', () => {
+  it('keeps the subscription page a link and disables the rest, the Leads item included', () => {
+    render(
+      <MoreSheet
+        open
+        onClose={vi.fn()}
+        tenantSlug="lavacar-bh"
+        role={MANAGER}
+        leadFormEnabled
+        lockedFeatures={[]}
+        operational={false}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: /Assinatura/ })).toHaveAttribute(
+      'href',
+      '/dashboard/billing',
+    );
+    for (const name of [
+      'Leads',
+      'Reservas a resolver',
+      'Recursos',
+      'Equipe',
+      'Configurações',
+      'Hotsite',
+    ]) {
+      const item = screen.getByText(name);
+      expect(item, name).toHaveAttribute('aria-disabled', 'true');
+      expect(item, name).not.toHaveAttribute('href');
+    }
+  });
+
+  it('does not close the sheet for a click on a disabled entry', async () => {
+    const onClose = vi.fn();
+    render(
+      <MoreSheet
+        open
+        onClose={onClose}
+        tenantSlug="lavacar-bh"
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        operational={false}
+      />,
+    );
+
+    await userEvent.click(screen.getByText('Equipe'));
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

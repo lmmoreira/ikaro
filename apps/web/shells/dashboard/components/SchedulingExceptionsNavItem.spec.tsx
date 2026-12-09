@@ -9,9 +9,13 @@ import {
 } from './SchedulingExceptionsNavItem';
 
 const count = vi.hoisted(() => ({ value: 3 as number | undefined }));
+const countQuery = vi.hoisted(() => vi.fn());
 
 vi.mock('@/features/booking/hooks/useSchedulingExceptions', () => ({
-  useOpenSchedulingExceptionsCount: () => ({ data: count.value }),
+  useOpenSchedulingExceptionsCount: () => {
+    countQuery();
+    return { data: count.value };
+  },
 }));
 
 vi.mock('next-intl', () => ({
@@ -23,6 +27,7 @@ vi.mock('next/navigation', () => ({ usePathname: vi.fn() }));
 import { usePathname } from 'next/navigation';
 
 beforeEach(() => {
+  countQuery.mockClear();
   count.value = 3;
   vi.mocked(usePathname).mockReturnValue('/dashboard/bookings');
 });
@@ -141,5 +146,71 @@ describe('the scheduling-exceptions items and unsaved edits', () => {
   it('both items navigate at once when the page holds nothing to lose', () => {
     renderUnderNavigationGuard(<SchedulingExceptionsSidebarItem />, () => false);
     expect(fireEvent.click(screen.getByTestId('sidebar-nav-scheduling-exceptions'))).toBe(true);
+  });
+});
+
+describe('the disabled items of a suspended tenant (UC-121)', () => {
+  it('draws the sidebar item as a disabled link with no href, and no badge', () => {
+    render(<SchedulingExceptionsSidebarItem disabled />);
+
+    const item = screen.getByTestId('sidebar-nav-scheduling-exceptions');
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).not.toHaveAttribute('href');
+    expect(item).toHaveTextContent('Reservas a resolver');
+    expect(screen.queryByTestId('scheduling-exceptions-badge')).not.toBeInTheDocument();
+  });
+
+  it('draws the sheet item as a disabled link and leaves the sheet open on a click', async () => {
+    const onClose = vi.fn();
+    render(<SchedulingExceptionsSheetItem onClose={onClose} disabled />);
+
+    const item = screen.getByTestId('more-sheet-scheduling-exceptions');
+    await userEvent.click(item);
+
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).not.toHaveAttribute('href');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('mounts no count query for either item, which the backend would refuse', () => {
+    render(
+      <>
+        <SchedulingExceptionsSidebarItem disabled />
+        <SchedulingExceptionsSheetItem onClose={vi.fn()} disabled />
+      </>,
+    );
+
+    expect(countQuery).not.toHaveBeenCalled();
+  });
+
+  it('draws no padlock when the feature reads as locked: a suspended tenant has not lost it', () => {
+    render(
+      <>
+        <SchedulingExceptionsSidebarItem locked disabled />
+        <SchedulingExceptionsSheetItem onClose={vi.fn()} locked disabled />
+      </>,
+    );
+
+    for (const testId of [
+      'sidebar-nav-scheduling-exceptions',
+      'more-sheet-scheduling-exceptions',
+    ]) {
+      const item = screen.getByTestId(testId);
+      expect(item).not.toHaveAttribute('data-locked');
+      expect(item.querySelector('[data-testid="nav-lock"]')).toBeNull();
+    }
+  });
+
+  it('is never the active page while disabled', () => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard/scheduling-exceptions');
+    render(<SchedulingExceptionsSidebarItem disabled />);
+
+    expect(screen.getByTestId('sidebar-nav-scheduling-exceptions')).not.toHaveClass('bg-blue-600');
+  });
+
+  it('still queries the count for an enabled item', () => {
+    render(<SchedulingExceptionsSidebarItem />);
+
+    expect(countQuery).toHaveBeenCalled();
   });
 });

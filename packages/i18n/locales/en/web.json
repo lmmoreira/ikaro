@@ -3107,12 +3107,35 @@
           "title": "Your account is suspended",
           "body": "Access to the dashboard is unavailable while the subscription is suspended. Your data and settings were kept.",
           "billingHint": "The next step is the subscription area, where you settle the account to reactivate it.",
+          "billingLink": "Go to subscription",
           "signOut": "Sign out"
         },
         "staff": {
           "title": "Account suspended",
           "body": "This account is suspended. Talk to your manager.",
           "signOut": "Sign out"
+        }
+      },
+      "banner": {
+        "dismiss": "Dismiss notice",
+        "countdown": "{days, plural, =0 {Your trial ends today.} one {# day left in your trial.} other {# days left in your trial.}}",
+        "lastDays": "Your account will be suspended if the first charge is not paid.",
+        "planUnconfirmed": "Your free trial ends on {date}. Confirm your plan so we can generate the first charge, which is due at the end of the trial: it is only generated after you confirm (or automatically, with all features, 3 days before the end). Without the payment, the account is suspended 24 hours after the trial ends.",
+        "planConfirmedTitle": "Plan confirmed.",
+        "planConfirmed": "Your first charge, {amount}, will be generated on {date}.",
+        "invoiceOpen": "Your first charge of {amount} is due on {date}.",
+        "trialEndedTitle": "Your trial has ended.",
+        "trialEnded": "Pay the first charge of {amount} to keep your access.",
+        "addressRequiredTitle": "Add your billing address.",
+        "addressRequired": "Without it, your account will be suspended on {date}.",
+        "pastDueTitle": "Payment overdue.",
+        "pastDue": "We did not find the payment of {amount} due on {dueDate}. You keep full access until {suspendsAt} ({days, plural, =0 {today} one {# day left} other {# days left}}); after that the account will be suspended.",
+        "pastDueNoCharge": "You keep full access until {suspendsAt} ({days, plural, =0 {today} one {# day left} other {# days left}}); after that the account will be suspended.",
+        "actions": {
+          "confirmPlan": "Confirm plan",
+          "fillAddress": "Add address",
+          "payNow": "Pay now",
+          "viewSubscription": "View subscription"
         }
       },
       "page": {
