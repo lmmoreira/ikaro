@@ -7,7 +7,7 @@
 - **Context**: `apps/web` only: the customer shell's navigation (`features/customer/components/customer-nav-items.ts`, `CustomerBottomNav.tsx`, `CustomerTabNav.tsx`)
 - **Created**: 2026-12-08
 - **Discovered**: user report while testing TD75-S08 by hand, 2026-12-08: after "Voltar" from the New recurring form the phone showed `Reservas recorrentes` with no navigation at all
-- **State**: Discovered 2026-12-08 (contract below); next `/implement-story TD76`
+- **State**: ✅ Done — implemented and merged via PR #899 (2026-12-09)
 - **Related**: `archive/td/TD75-DASHBOARD-FORM-ACTION-PATTERN.md` Story 8 (the nav links are `ShellNavLink`, so a guarded page already asks before they navigate), `plan/M13-DASHBOARD-FRONTEND.md` § M13-S28 (the rule that hid the bar on drill-down routes)
 
 ## Problem
@@ -18,7 +18,7 @@ On a phone the customer account's only way to switch tabs is `CustomerBottomNav`
 
 The behaviour is pre-existing on `main` (M13-S28 hid the bar on drill-down routes; the registry never learned about these list routes) and was not introduced by TD75 Story 8. The recurring list was seen on a device; the alerts list is the same by code, not seen on a device.
 
-## Story 0 — Give the customer list pages a topbar back to Agendamentos and highlight the Agendamentos tab
+## Story 0 — Give the customer list pages a topbar back to Agendamentos and highlight the Agendamentos tab ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** M
