@@ -57,6 +57,23 @@ describe('resolveBanner: the trial countdown', () => {
     expect(banner?.lastDays).toBe(lastDays);
   });
 
+  // The trial ends at the midnight that closes its last day, so a calendar count of one is that last
+  // day and reads zero: the countdown goes from two days straight to "ends today", never to one.
+  it('counts a whole trial down from 14 to 2 and then reads zero, never one', () => {
+    const nowOf = (index: number): Date =>
+      day(`2026-10-${String(21 + index).padStart(2, '0')}T15:00:00.000Z`);
+    const october = Array.from({ length: 11 }, (_, index) => nowOf(index));
+    const november = ['2026-11-01', '2026-11-02', '2026-11-03'].map((date) =>
+      day(`${date}T15:00:00.000Z`),
+    );
+
+    const counts = [...october, ...november].map(
+      (now) => resolveBanner(trial(), now, SAO_PAULO)?.daysLeft,
+    );
+
+    expect(counts).toEqual([14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 0]);
+  });
+
   it('puts the last-days threshold at three days', () => {
     expect(LAST_DAYS_THRESHOLD).toBe(3);
   });
