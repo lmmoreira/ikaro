@@ -4,6 +4,7 @@ import { makeBillingSummary, makeOpenCharge } from '../test/billing-test-data';
 import {
   buildBillingView,
   chargeLinkState,
+  isCancelWindowEnded,
   resolveBillingState,
   type BillingBadgeKey,
   type BillingPrimaryKind,
@@ -69,9 +70,43 @@ const ROWS: readonly Row[] = [
   {
     name: 'active with a scheduled cancel (06b)',
     summary: { cancelAt: '2026-11-09T02:59:59.999Z', canCancel: false },
-    state: 'ACTIVE_CANCELING',
+    state: 'CANCELING',
     badge: 'CANCELING',
     primary: 'REACTIVATE',
+  },
+  {
+    // A trial whose first month is paid is cancelled at the end of that month and stays TRIALING until
+    // then (UC-133), so the Resumo must show the scheduled cancel, not a plain trial.
+    name: 'a paid trial with a scheduled cancel',
+    summary: {
+      status: 'TRIALING',
+      cancelAt: '2026-12-03T02:59:59.999Z',
+      canCancel: false,
+      firstChargePaid: true,
+    },
+    state: 'CANCELING',
+    badge: 'CANCELING',
+    primary: 'REACTIVATE',
+  },
+  {
+    // No flow schedules a cancel for a PAST_DUE subscription; the code allows the combination, and a
+    // payment owed outranks the cancel notice.
+    name: 'past due that holds a cancelAt keeps its pay state',
+    summary: {
+      status: 'PAST_DUE',
+      cancelAt: '2026-11-09T02:59:59.999Z',
+      openCharge: makeOpenCharge({ status: 'OVERDUE' }),
+    },
+    state: 'PAST_DUE',
+    badge: 'PAST_DUE',
+    primary: 'PAY',
+  },
+  {
+    name: 'an exempt tenant never shows a cancel state',
+    summary: { exempt: true, cancelAt: '2026-11-09T02:59:59.999Z' },
+    state: 'EXEMPT',
+    badge: 'EXEMPT',
+    primary: null,
   },
   {
     name: 'past due (01c)',
@@ -198,6 +233,54 @@ describe('the cancel rule', () => {
   it('follows summary.canCancel for the cancel button, whatever the state', () => {
     expect(buildBillingView(makeBillingSummary({ canCancel: true })).showCancel).toBe(true);
     expect(buildBillingView(makeBillingSummary({ canCancel: false })).showCancel).toBe(false);
+  });
+});
+
+describe('the undo window of a scheduled cancel (UC-134 A7)', () => {
+  const CANCEL_AT = '2026-11-09T02:59:59.999Z';
+  const scheduled = makeBillingSummary({ cancelAt: CANCEL_AT, canCancel: false });
+
+  it('offers the undo while the date is ahead and none once it was reached', () => {
+    const open = buildBillingView(scheduled, undefined, false);
+    const ended = buildBillingView(scheduled, undefined, true);
+
+    expect(open.primary).toBe('REACTIVATE');
+    expect(open.cancelWindowEnded).toBe(false);
+    expect(ended.primary).toBeNull();
+    expect(ended.cancelWindowEnded).toBe(true);
+  });
+
+  it('keeps the canceling state, and the badge, while the window is over (the sweep has not run yet)', () => {
+    const ended = buildBillingView(scheduled, undefined, true);
+
+    expect(ended.state).toBe('CANCELING');
+    expect(ended.badge).toBe('CANCELING');
+  });
+
+  it('never marks a window as ended for a state that is not a scheduled cancel', () => {
+    expect(buildBillingView(makeBillingSummary(), undefined, true).cancelWindowEnded).toBe(false);
+  });
+
+  it('keeps reactivation for a canceled suspension whatever the flag says (it is the recovery path)', () => {
+    const suspended = makeBillingSummary({ status: 'SUSPENDED', suspensionReason: 'CANCELED' });
+
+    expect(buildBillingView(suspended, undefined, true).primary).toBe('REACTIVATE');
+  });
+
+  describe('isCancelWindowEnded', () => {
+    const at = Date.parse(CANCEL_AT);
+
+    it.each([
+      ['one millisecond before the date', new Date(at - 1), false],
+      ['the exact instant (the backend sweep boundary is >=)', new Date(at), true],
+      ['after the date', new Date(at + 60_000), true],
+    ] as const)('%s → %s', (_name, now, expected) => {
+      expect(isCancelWindowEnded(CANCEL_AT, now)).toBe(expected);
+    });
+
+    it('is never ended without a scheduled cancel', () => {
+      expect(isCancelWindowEnded(null, new Date(at))).toBe(false);
+    });
   });
 });
 

@@ -4,12 +4,14 @@ import { bffClient } from '@/shared/lib/api/bff-client';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeBillingCharge, makeBillingSummary } from '../test/billing-test-data';
 import {
+  cancelBillingSubscription,
   createPaymentLink,
   getBillingCharges,
   getBillingIdentity,
   getBillingPlan,
   getBillingSummary,
   previewBillingPlan,
+  reactivateBillingSubscription,
   reportPaymentReturn,
   saveBillingPlan,
   updateBillingIdentity,
@@ -167,5 +169,50 @@ describe('the plan calls (UC-136)', () => {
     mock.onPost('/billing/plan/preview').reply(422, { code: 'BILLING_PLAN_EMPTY' });
 
     await expect(previewBillingPlan(body)).rejects.toMatchObject({ status: 422 });
+  });
+});
+
+describe('cancelBillingSubscription', () => {
+  it('posts to /billing/cancel with no body and returns a scheduled cancel', async () => {
+    mock.onPost('/billing/cancel').reply(200, { cancelAt: '2026-11-10T02:59:59.999Z' });
+
+    await expect(cancelBillingSubscription()).resolves.toEqual({
+      cancelAt: '2026-11-10T02:59:59.999Z',
+    });
+    expect(mock.history.post[0]?.data).toBeUndefined();
+  });
+
+  it('returns an immediate cancel as data', async () => {
+    mock.onPost('/billing/cancel').reply(200, { status: 'SUSPENDED', cancelAt: null });
+
+    await expect(cancelBillingSubscription()).resolves.toEqual({
+      status: 'SUSPENDED',
+      cancelAt: null,
+    });
+  });
+
+  it('rejects a 409 with an ApiError', async () => {
+    mock.onPost('/billing/cancel').reply(409, { code: 'BILLING_ALREADY_CANCELLING' });
+
+    await expect(cancelBillingSubscription()).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('reactivateBillingSubscription', () => {
+  it('posts to /billing/reactivate with no body and returns the open recovery charge', async () => {
+    const answer = { cancelAt: null, openCharge: { id: 'c1', kind: 'RECOVERY' } };
+    mock.onPost('/billing/reactivate').reply(200, answer);
+
+    await expect(reactivateBillingSubscription()).resolves.toEqual(answer);
+    expect(mock.history.post[0]?.data).toBeUndefined();
+  });
+
+  it('answers an undone scheduled cancel with no charge', async () => {
+    mock.onPost('/billing/reactivate').reply(200, { cancelAt: null, openCharge: null });
+
+    await expect(reactivateBillingSubscription()).resolves.toEqual({
+      cancelAt: null,
+      openCharge: null,
+    });
   });
 });

@@ -8,9 +8,13 @@ import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { useBillingFormatters } from '../hooks/useBillingFormatters';
 import { useNow } from '../hooks/useNow';
-import { usePayCharge } from '../hooks/usePayCharge';
+import { usePayCharge, type PayFailureState } from '../hooks/usePayCharge';
 import { usePaymentConfirmationPolling } from '../hooks/usePaymentConfirmationPolling';
 import { usePaymentReturn } from '../hooks/usePaymentReturn';
+import {
+  useReactivateSubscription,
+  type ReactivateFailureState,
+} from '../hooks/useReactivateSubscription';
 import { buildSummaryButtons, type SummaryActionLabels } from '../model/billing-summary-actions';
 import {
   useRegisterTabAction,
@@ -18,7 +22,7 @@ import {
   type BillingTabActionChange,
 } from '../model/billing-tab-action';
 import type { BillingTab } from '../model/billing-tabs';
-import { buildBillingView } from '../model/billing-view-model';
+import { buildBillingView, isCancelWindowEnded } from '../model/billing-view-model';
 import { BillingSummaryNotices } from './BillingSummaryNotices';
 import { OpenChargeCard, PlanCard, SituationCard } from './BillingSummaryCards';
 
@@ -43,10 +47,64 @@ function useSummaryActionLabels(): SummaryActionLabels {
   const preparing = tPay('preparing');
   const refresh = tPay('refresh');
   const identity = tPay('identity');
+  const reactivate = t('reactivate');
+  const cancel = t('cancel');
   return useMemo(
-    () => ({ confirmPlan, talkToUs, pay, generateLink, retry, preparing, refresh, identity }),
-    [confirmPlan, talkToUs, pay, generateLink, retry, preparing, refresh, identity],
+    () => ({
+      confirmPlan,
+      talkToUs,
+      pay,
+      generateLink,
+      retry,
+      preparing,
+      refresh,
+      identity,
+      reactivate,
+      cancel,
+    }),
+    [
+      confirmPlan,
+      talkToUs,
+      pay,
+      generateLink,
+      retry,
+      preparing,
+      refresh,
+      identity,
+      reactivate,
+      cancel,
+    ],
   );
+}
+
+// The pane message of the Resumo: the failure of the last "Reativar assinatura" (the newer action), else
+// the failure of a payment-link call for the open charge. Each keeps its own title and test id.
+function useSummaryFeedback(
+  payFailure: PayFailureState | null,
+  reactivateFailure: ReactivateFailureState | null,
+  locale: ReturnType<typeof useResolvedLocale>,
+): FeedbackModel | null {
+  const tPay = useTranslations('dashboard.billing.pay');
+  const tReactivate = useTranslations('dashboard.billing.reactivate');
+  const payTitle = tPay('failureTitle');
+  const reactivateTitle = tReactivate('failureTitle');
+  return useMemo<FeedbackModel | null>(() => {
+    if (reactivateFailure !== null) {
+      return {
+        variant: 'error',
+        title: reactivateTitle,
+        body: resolveErrorMessageFromApiError(reactivateFailure.error, locale),
+        testId: 'billing-reactivate-feedback',
+      };
+    }
+    if (payFailure === null) return null;
+    return {
+      variant: 'error',
+      title: payTitle,
+      body: resolveErrorMessageFromApiError(payFailure.error, locale),
+      testId: 'billing-pay-feedback',
+    };
+  }, [payFailure, reactivateFailure, payTitle, reactivateTitle, locale]);
 }
 
 // The Resumo (UC-117): what the account is, what is owed and what is held. Pure drawing over the
@@ -59,18 +117,19 @@ export function BillingSummaryTab({
   onActionChange,
   talkToUsHref,
 }: BillingSummaryTabProps): React.JSX.Element {
-  const tPay = useTranslations('dashboard.billing.pay');
   const locale = useResolvedLocale();
   const labels = useSummaryActionLabels();
   const returned = usePaymentReturn();
   const wait = usePaymentConfirmationPolling({ summary, returned });
   const { confirming, windowEnded, refresh, refreshing } = wait;
+  const now = useNow();
+  // A boolean, not the clock: the view and the pane are rebuilt only when the undo window closes.
+  const cancelWindowEnded = isCancelWindowEnded(summary.cancelAt, now);
   const view = useMemo(
-    () => buildBillingView(summary, { confirming, windowEnded }),
-    [summary, confirming, windowEnded],
+    () => buildBillingView(summary, { confirming, windowEnded }, cancelWindowEnded),
+    [summary, confirming, windowEnded, cancelWindowEnded],
   );
   const f = useBillingFormatters(summary.currency, summary.timezone);
-  const now = useNow();
 
   const openChargeId = summary.openCharge?.id ?? null;
   const { pay, isPending: payPending, failure: payFailure } = usePayCharge();
@@ -79,21 +138,17 @@ export function BillingSummaryTab({
   }, [openChargeId, pay]);
   // A failure belongs to the charge it was for; once another charge is open it is not shown.
   const failure = payFailure?.chargeId === openChargeId ? payFailure : null;
-  const failureTitle = tPay('failureTitle');
-  const feedback = useMemo<FeedbackModel | null>(
-    () =>
-      failure === null
-        ? null
-        : {
-            variant: 'error',
-            title: failureTitle,
-            body: resolveErrorMessageFromApiError(failure.error, locale),
-            testId: 'billing-pay-feedback',
-          },
-    [failure, failureTitle, locale],
-  );
+  // "Reativar assinatura" calls this same single `pay` for the recovery charge it opens.
+  const {
+    reactivate,
+    isPending: reactivating,
+    failure: reactivateFailure,
+  } = useReactivateSubscription(pay);
+  const onReactivate = useCallback(() => reactivate(), [reactivate]);
+  const feedback = useSummaryFeedback(failure, reactivateFailure, locale);
 
-  const offerIdentity = failure?.kind === 'ADDRESS_REQUIRED';
+  const offerIdentity =
+    failure?.kind === 'ADDRESS_REQUIRED' || reactivateFailure?.kind === 'ADDRESS_REQUIRED';
   const action = useMemo<BillingTabAction>(
     () => ({
       buttons: buildSummaryButtons(view, {
@@ -105,6 +160,8 @@ export function BillingSummaryTab({
         onRefresh: refresh,
         refreshing,
         offerIdentity,
+        onReactivate,
+        reactivatePending: reactivating || payPending,
       }),
       feedback,
       dirty: false,
@@ -119,6 +176,8 @@ export function BillingSummaryTab({
       refresh,
       refreshing,
       offerIdentity,
+      onReactivate,
+      reactivating,
       feedback,
     ],
   );

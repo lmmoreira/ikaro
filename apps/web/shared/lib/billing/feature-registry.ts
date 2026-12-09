@@ -41,6 +41,9 @@ export const UNGATED_ROUTES: readonly string[] = [
   '/dashboard/login',
   '/dashboard/suspended',
   '/dashboard/billing',
+  // The cancel confirmation (M26-S31) is a page of its own, and the registry spec requires every
+  // `page.tsx` to be listed exactly: the prefix match of `featureForPath` is not enough for it.
+  '/dashboard/billing/cancel',
 ];
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

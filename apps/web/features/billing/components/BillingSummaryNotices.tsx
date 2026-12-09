@@ -190,7 +190,10 @@ function SuspendedNotices({ summary, view, f }: Omit<NoticeProps, 'now'>) {
   );
 }
 
-function CancelingNotice({ summary, f }: Pick<NoticeProps, 'summary' | 'f'>) {
+// A scheduled cancel (UC-133). Until `cancelAt` the undo is free; from `cancelAt` until the status
+// sweep suspends the account it is refused (UC-134 A7), so the body says the account is about to be
+// suspended and offers no undo (the Resumo draws no reactivate button either).
+function CancelingNotice({ summary, view, f }: Pick<NoticeProps, 'summary' | 'view' | 'f'>) {
   const t = useTranslations('dashboard.billing.summary');
   if (summary.cancelAt === null) return null;
   return (
@@ -199,7 +202,7 @@ function CancelingNotice({ summary, f }: Pick<NoticeProps, 'summary' | 'f'>) {
       title={t('canceling', { date: f.instant(summary.cancelAt) })}
       testId="billing-notice-canceling"
     >
-      {t('cancelingBody')}
+      {view.cancelWindowEnded ? t('cancelingEndedBody') : t('cancelingBody')}
     </Notice>
   );
 }
@@ -208,7 +211,7 @@ function StateNotices(props: NoticeProps) {
   const { view } = props;
   if (view.state === 'PAST_DUE') return <PastDueNotice {...props} />;
   if (view.badge === 'SUSPENDED') return <SuspendedNotices {...props} />;
-  if (view.state === 'ACTIVE_CANCELING') return <CancelingNotice {...props} />;
+  if (view.state === 'CANCELING') return <CancelingNotice {...props} />;
   if (view.badge === 'TRIAL') return <TrialNotices {...props} />;
   return null;
 }

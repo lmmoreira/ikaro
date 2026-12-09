@@ -58,6 +58,46 @@ test.describe('billing page smoke', () => {
     await expect(page.getByTestId('billing-auto-soon')).toHaveText('Em breve');
   });
 
+  // M26-S31: the cancel route against the real proxy, BFF and backend. It is a scenario of its own on
+  // its own provisioned tenant because a cancel is terminal (the tenant ends suspended), so it cannot
+  // be a step of the scenarios above. S35's `billing-cancel-reactivate.spec.ts` owns the money loop
+  // (a paid cancel, the recovery charge, the payment on the fake provider).
+  test('a trial manager cancels from the Resumo and lands on the canceled suspension with "Reativar assinatura"', async ({
+    browser,
+  }) => {
+    const tenant = await provisionTenant({ exempt: false, prefix: 'e2e-bill-cancel' });
+    const page = await newActorPage(browser);
+    await signInManager(page, tenant);
+
+    await page.goto('/dashboard/billing');
+    await page
+      .getByTestId('action-pane-desktop')
+      .getByRole('link', { name: 'Cancelar assinatura' })
+      .click();
+
+    await expect(page).toHaveURL(/\/dashboard\/billing\/cancel$/);
+    await expect(page.locator('header')).toContainText('Cancelar assinatura');
+    // A trial that never paid: the wording says nothing was charged, and the pane holds two buttons.
+    await expect(page.getByTestId('cancel-refund')).toContainText('nada foi cobrado');
+    const pane = page.getByTestId('action-pane-desktop');
+    await expect(pane.getByRole('button')).toHaveCount(1);
+    await expect(pane.getByRole('link', { name: 'Voltar' })).toBeVisible();
+
+    await pane.getByRole('button', { name: 'Cancelar assinatura' }).click();
+
+    await expect(page).toHaveURL(/\/dashboard\/billing$/);
+    await expect(page.locator('header').getByTestId('billing-status-badge')).toHaveText('Suspensa');
+    await expect(page.getByTestId('billing-notice-suspended')).toContainText(
+      'Conta suspensa por cancelamento',
+    );
+    await expect(
+      page.getByTestId('action-pane-desktop').getByRole('button', { name: 'Reativar assinatura' }),
+    ).toBeVisible();
+    // Nothing left to cancel: the cancel page now sends the manager back to the Resumo.
+    await page.goto('/dashboard/billing/cancel');
+    await expect(page).toHaveURL(/\/dashboard\/billing$/);
+  });
+
   test('an operator-suspended manager keeps the billing page while every other page redirects', async ({
     browser,
   }) => {

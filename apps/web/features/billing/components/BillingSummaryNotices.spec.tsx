@@ -21,12 +21,13 @@ function renderNotices(
   options?: Parameters<typeof renderWithIntl>[1],
   now: Date = NOW,
   flow?: Parameters<typeof buildBillingView>[1],
+  cancelWindowEnded = false,
 ) {
   const summary = makeBillingSummary(overrides);
   return renderWithIntl(
     <BillingSummaryNotices
       summary={summary}
-      view={buildBillingView(summary, flow)}
+      view={buildBillingView(summary, flow, cancelWindowEnded)}
       f={f}
       now={now}
     />,
@@ -391,5 +392,69 @@ describe('BillingSummaryNotices — the billing address', () => {
     await userEvent.click(screen.getByTestId('billing-address-required-action'));
 
     expect(onSelectTab).toHaveBeenCalledWith('dados');
+  });
+
+  describe('a scheduled cancel (UC-133, UC-134 A7)', () => {
+    const CANCEL_AT = '2026-11-24T02:59:59.999Z';
+    const SCHEDULED = { cancelAt: CANCEL_AT, canCancel: false };
+
+    it('says the undo is free until the date, and what happens after it, for an active subscription', () => {
+      renderNotices(SCHEDULED);
+
+      const notice = screen.getByTestId('billing-notice-canceling');
+      expect(notice).toHaveTextContent('Cancelada — acesso até 23/11/2026');
+      expect(notice).toHaveTextContent(
+        'Nenhum valor será reembolsado e nenhuma nova cobrança será gerada',
+      );
+      expect(notice).toHaveTextContent(
+        'Você pode reativar a assinatura até essa data, sem pagar nada',
+      );
+      expect(notice).toHaveTextContent('pelo menos 90 dias (180 se já houve pagamento)');
+      expect(notice).toHaveTextContent('reativar passa a custar 1 mês');
+    });
+
+    it('draws the same scheduled notice for a paid trial, and none of the trial notices', () => {
+      renderNotices({
+        ...SCHEDULED,
+        status: 'TRIALING',
+        trialEndsAt: '2026-11-25T20:00:00.000Z',
+        firstChargePaid: true,
+      });
+
+      expect(screen.getByTestId('billing-notice-canceling')).toHaveTextContent(
+        'Cancelada — acesso até 23/11/2026',
+      );
+      expect(screen.queryByTestId('billing-notice-trial')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('billing-notice-first-charge')).not.toBeInTheDocument();
+    });
+
+    it('swaps the body once the date is reached and keeps the title and the date (named)', () => {
+      renderNotices(SCHEDULED, undefined, NOW, undefined, true);
+
+      const notice = screen.getByTestId('billing-notice-canceling');
+      expect(notice).toHaveTextContent('Cancelada — acesso até 23/11/2026');
+      expect(notice).toHaveTextContent('O acesso terminou e a conta será suspensa em instantes');
+      expect(notice).toHaveTextContent('Depois disso você poderá reativar pagando 1 mês');
+      expect(notice).not.toHaveTextContent('sem pagar nada');
+    });
+
+    it('is in English too', () => {
+      renderNotices(SCHEDULED, { locale: 'en' });
+
+      expect(screen.getByTestId('billing-notice-canceling')).toHaveTextContent(
+        'You can reactivate the subscription until that date, at no cost',
+      );
+    });
+
+    it('draws nothing for it on a past-due subscription, which keeps its own notice', () => {
+      renderNotices({
+        status: 'PAST_DUE',
+        cancelAt: CANCEL_AT,
+        suspendsAt: '2026-12-10T00:00:00.000Z',
+      });
+
+      expect(screen.queryByTestId('billing-notice-canceling')).not.toBeInTheDocument();
+      expect(screen.getByTestId('billing-notice-past-due')).toBeInTheDocument();
+    });
   });
 });

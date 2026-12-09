@@ -3147,7 +3147,8 @@
       "actions": {
         "confirmPlan": "Confirmar plano",
         "talkToUs": "Falar com a gente",
-        "cancel": "Cancelar assinatura"
+        "cancel": "Cancelar assinatura",
+        "reactivate": "Reativar assinatura"
       },
       "pay": {
         "pay": "Pagar agora",
@@ -3379,7 +3380,8 @@
         "suspendedOn": "Suspensa em {date}.",
         "retention": "Seus dados são mantidos por pelo menos {days} dias; depois dessa data (a partir de {date}) podem ser apagados.",
         "canceling": "Cancelada — acesso até {date}",
-        "cancelingBody": "Você pode reativar a assinatura antes dessa data, sem pagar nada.",
+        "cancelingBody": "Nenhum valor será reembolsado e nenhuma nova cobrança será gerada. Você pode reativar a assinatura até essa data, sem pagar nada. Depois dela a conta é suspensa, seus dados são mantidos por pelo menos 90 dias (180 se já houve pagamento) e reativar passa a custar 1 mês.",
+        "cancelingEndedBody": "O acesso terminou e a conta será suspensa em instantes. Depois disso você poderá reativar pagando 1 mês.",
         "chargeTitle": {
           "PERIOD": "Cobrança em aberto",
           "OVERDUE": "Cobrança em atraso",
@@ -3475,7 +3477,36 @@
         "refreshErrorBody": "Mostramos a última leitura, que pode estar desatualizada. Tente novamente em instantes."
       },
       "cancel": {
-        "pageTitle": "Cancelar assinatura"
+        "pageTitle": "Cancelar assinatura",
+        "heading": "Cancelar a assinatura de {name}?",
+        "headingAnonymous": "Cancelar a assinatura?",
+        "subtitle": "Revise o que muda antes de confirmar.",
+        "whenTitle": "Quando termina",
+        "refundTitle": "Reembolso",
+        "dataTitle": "E os seus dados?",
+        "when": {
+          "scheduled": "Você continua usando tudo até <strong>{date}</strong>, o fim do período já pago. Depois dessa data a conta é suspensa: o hotsite sai do ar e clientes não conseguem agendar.",
+          "scheduledTrial": "O cancelamento vale <strong>ao fim do primeiro período pago, em {date}</strong>: você continua usando tudo até lá (o teste termina em {trialEnd} e o primeiro mês já foi pago). Nenhuma cobrança nova será emitida. Depois da data a conta é suspensa e o hotsite sai do ar.",
+          "immediateTrial": "O cancelamento vale <strong>agora</strong>: a conta é suspensa imediatamente, o hotsite sai do ar e clientes não conseguem agendar. Como o teste não teve nenhuma cobrança paga, nada mais é cobrado e qualquer cobrança em aberto é cancelada.",
+          "immediateNeutral": "O cancelamento vale <strong>agora</strong>: a conta é suspensa imediatamente, o hotsite sai do ar e clientes não conseguem agendar. Como não há período pago em andamento, nada mais é cobrado e qualquer cobrança em aberto é cancelada."
+        },
+        "refund": {
+          "scheduled": "<strong>Nenhum valor será reembolsado</strong>, inclusive do período em andamento.",
+          "scheduledTrial": "Não há reembolso: a cobrança paga cobre o primeiro período, que você usa até o fim. Para manter o serviço, basta <strong>reativar a assinatura</strong> antes de {date}, sem pagar nada.",
+          "immediateTrial": "Não há valor a reembolsar: <strong>nada foi cobrado</strong> durante o teste.",
+          "immediateNeutral": "Não há valor a reembolsar: <strong>não há período pago em andamento</strong>. Os períodos anteriores, já pagos, não são reembolsados."
+        },
+        "data": {
+          "retention": "Seus dados são mantidos por pelo menos <strong>90 dias</strong> (<strong>180</strong> se já houve pagamento); depois disso <strong>podem ser apagados</strong>.",
+          "reactivate": "Você pode <strong>reativar</strong> pagando 1 mês, quando quiser antes disso."
+        },
+        "confirm": "Cancelar assinatura",
+        "confirming": "Cancelando…",
+        "back": "Voltar",
+        "failureTitle": "Não foi possível cancelar a assinatura"
+      },
+      "reactivate": {
+        "failureTitle": "Não foi possível reativar a assinatura"
       }
     }
   }

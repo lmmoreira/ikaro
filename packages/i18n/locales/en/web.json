@@ -3147,7 +3147,8 @@
       "actions": {
         "confirmPlan": "Confirm plan",
         "talkToUs": "Talk to us",
-        "cancel": "Cancel subscription"
+        "cancel": "Cancel subscription",
+        "reactivate": "Reactivate subscription"
       },
       "pay": {
         "pay": "Pay now",
@@ -3379,7 +3380,8 @@
         "suspendedOn": "Suspended on {date}.",
         "retention": "Your data is kept for at least {days} days; after that date (from {date}) it may be erased.",
         "canceling": "Canceled — access until {date}",
-        "cancelingBody": "You can reactivate the subscription before that date without paying anything.",
+        "cancelingBody": "Nothing will be refunded and no new charge will be issued. You can reactivate the subscription until that date, at no cost. After it the account is suspended, your data is kept for at least 90 days (180 if you have ever paid) and reactivating costs 1 month.",
+        "cancelingEndedBody": "Access has ended and the account will be suspended shortly. After that you can reactivate by paying 1 month.",
         "chargeTitle": {
           "PERIOD": "Open charge",
           "OVERDUE": "Overdue charge",
@@ -3475,7 +3477,36 @@
         "refreshErrorBody": "We are showing the last reading, which may be out of date. Try again in a moment."
       },
       "cancel": {
-        "pageTitle": "Cancel subscription"
+        "pageTitle": "Cancel subscription",
+        "heading": "Cancel the subscription of {name}?",
+        "headingAnonymous": "Cancel the subscription?",
+        "subtitle": "Review what changes before you confirm.",
+        "whenTitle": "When it ends",
+        "refundTitle": "Refund",
+        "dataTitle": "What happens to your data?",
+        "when": {
+          "scheduled": "You keep using everything until <strong>{date}</strong>, the end of the period you already paid. After that date the account is suspended: the hotsite goes offline and customers cannot book.",
+          "scheduledTrial": "The cancellation takes effect <strong>at the end of the first paid period, on {date}</strong>: you keep using everything until then (the trial ends on {trialEnd} and the first month is already paid). No new charge will be issued. After that date the account is suspended and the hotsite goes offline.",
+          "immediateTrial": "The cancellation takes effect <strong>now</strong>: the account is suspended immediately, the hotsite goes offline and customers cannot book. Since the trial had no paid charge, nothing more is charged and any open charge is cancelled.",
+          "immediateNeutral": "The cancellation takes effect <strong>now</strong>: the account is suspended immediately, the hotsite goes offline and customers cannot book. Since there is no paid period in progress, nothing more is charged and any open charge is cancelled."
+        },
+        "refund": {
+          "scheduled": "<strong>Nothing will be refunded</strong>, including the period in progress.",
+          "scheduledTrial": "There is no refund: the paid charge covers the first period, which you use until the end. To keep the service, just <strong>reactivate the subscription</strong> before {date}, at no cost.",
+          "immediateTrial": "There is nothing to refund: <strong>nothing was charged</strong> during the trial.",
+          "immediateNeutral": "There is nothing to refund: <strong>there is no paid period in progress</strong>. Earlier periods that were already paid are not refunded."
+        },
+        "data": {
+          "retention": "Your data is kept for at least <strong>90 days</strong> (<strong>180</strong> if you have ever paid); after that it <strong>may be deleted</strong>.",
+          "reactivate": "You can <strong>reactivate</strong> by paying 1 month, whenever you like before then."
+        },
+        "confirm": "Cancel subscription",
+        "confirming": "Cancelling…",
+        "back": "Back",
+        "failureTitle": "Could not cancel the subscription"
+      },
+      "reactivate": {
+        "failureTitle": "Could not reactivate the subscription"
       }
     }
   }
