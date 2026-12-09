@@ -58,7 +58,8 @@
 | Dashboard shell | `dashboard-shell-context.ts` (`buildDashboardShellContext`/`loadDashboardShellContext` — reads `tenantName`/`userName`/`role`/`locale` **directly from JWT**, no extra fetch) | `shells/dashboard/model/` |
 | Dashboard shell | Route-matching helpers: `booking-route.ts`, `service-route{,.server}.ts`, `team-route.ts` (all reused by both `Topbar` and `BottomNav` to decide drill-down chrome) | `shells/dashboard/model/` |
 | Customer shell | `CustomerShell`, `CustomerTopbar`, `CustomerTabNav`, `CustomerBottomNav` | `features/customer/components/` |
-| Customer shell | `customer-nav-items.ts` (`shouldShowCustomerBottomNav`, `isCustomerNavActive`) | `features/customer/` |
+| Customer shell | `customer-nav-items.ts` (`shouldShowCustomerBottomNav`, `isCustomerNavActive(pathname, item, homeHref)`; an item's `activePaths` extend its active tab, TD76) | `features/customer/` |
+| Customer shell | `use-customer-topbar-back.ts` (`useCustomerTopbarBack`, `useCustomerBackToBookings`: the one way a customer page sets the topbar back, TD76) | `features/customer/components/` |
 | Booking dashboard | `BookingQueuePage`, `BookingCard`, `WeekNav`, `BookingDetailPage`, `BookingDetailMain`, `BookingActionPanel`, `RejectBookingSheet`, `RequestInfoSheet`, `AdminCancelBookingSheet`, `SlotConflictAlert`, `RescheduleBookingPage`, `MarkCompleteBookingPage`, `AfterServicePhotoUpload`, `BookingActionSheetShell`, `BookingCompletionSummary`, `BookingOutcomeActionRail` | `features/booking/components/dashboard/bookings/` |
 | Booking dashboard | ~~`use-modal-dialog.ts` (native `<dialog>` focus-trap)~~ — deleted by TD58-S04; every action sheet now goes through `BookingActionSheetShell` on `shared/components/ui/dialog.tsx` (Radix) | `features/booking/components/dashboard/bookings/` |
 | Booking dashboard | `useBookingMutations.ts` (`useInvalidateBookings()` → `['bookings', tenantId]`) | `features/booking/hooks/` |
