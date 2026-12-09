@@ -163,8 +163,8 @@ function trial(summary: Summary, now: Date, f: DayCounter): BannerView | null {
 
 // The one banner for this summary, or `null`. An exempt account, an active one and a suspended one
 // (the manager is on the billing page) have nothing to say, and neither has a trial whose first
-// charge is paid. Precedence, highest first: past due, address missing, trial ended, plan not
-// confirmed, invoice open, plan confirmed, plain countdown.
+// charge is paid. Precedence, highest first: past due, address missing, trial ended, invoice open,
+// plan not confirmed (the ask ends once an invoice is open), plan confirmed, plain countdown.
 export function resolveBanner(summary: Summary, now: Date, f: DayCounter): BannerView | null {
   if (summary.exempt) return null;
   if (summary.status === 'PAST_DUE') return pastDue(summary, now, f);
