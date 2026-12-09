@@ -55,6 +55,10 @@ test.describe('service management flows', () => {
     await expect(serviceCard).toBeVisible();
     await expect(serviceCard).toContainText('Inativo');
 
+    await test.step('the list shows no status badge left over from the deactivate page', async () => {
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveCount(0);
+    });
+
     await serviceCard.click();
     await expect(page.getByRole('button', { name: 'Ativar serviço' })).toBeVisible();
     await expect(page.locator('header')).toContainText('Inativo');

@@ -3,6 +3,7 @@ import type {
   BillingSuspensionReason,
   BillingSummaryReadyResponse,
 } from '@ikaro/types';
+import type { BadgeTone } from '@/shared/components/ui/badge';
 
 // The pure mapping from the summary to what the Resumo draws (UC-117). Every state of the page is a
 // row of the tables below, so a new summary field or state changes this file and its table-driven
@@ -24,6 +25,16 @@ export type BillingStateKey =
 
 export type BillingBadgeKey =
   'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELING' | 'EXEMPT';
+
+// The tone the subscription status is drawn in at the right of the dashboard topbar.
+export const BILLING_BADGE_TONE: Readonly<Record<BillingBadgeKey, BadgeTone>> = {
+  TRIAL: 'info',
+  ACTIVE: 'success',
+  PAST_DUE: 'warning',
+  SUSPENDED: 'destructive',
+  CANCELING: 'neutral',
+  EXEMPT: 'neutral',
+};
 
 // What an open charge's link allows. `hasPaymentLink` is the backend's answer at its own clock (a
 // stored link that has not expired); the web never compares dates. A link with an expiry date that

@@ -1185,12 +1185,8 @@ A feature screen whose state outgrows its markup (a form draft, the active tab, 
 
 export function ThingEditPage({ thing }: ThingEditPageProps): React.JSX.Element {
   const form = useFormFeedback();
-  const topbarStatus = useDashboardTopbarStatus(); // the PAGE reads the shell context …
-  const session = useThingEditSession({            // … and hands the hook only what it needs
-    thing,
-    feedback: form,
-    onStatusChange: topbarStatus?.setThingStatus,
-  });
+  const session = useThingEditSession({ thing, feedback: form });
+  useThingTopbarBadge(session.isActive); // the PAGE shows its status badge through the shell's hook
   const details = useThingDetailsForm({
     thing,
     feedback: form,
@@ -1209,7 +1205,7 @@ export function ThingEditPage({ thing }: ThingEditPageProps): React.JSX.Element 
 }
 ```
 
-- **Hooks** live in `features/<domain>/hooks/` (pure helpers in `model/`) and import nothing from a `components/` directory (ESLint): a value the page owns, such as a topbar setter, arrives as a parameter, as `onStatusChange` does above.
+- **Hooks** live in `features/<domain>/hooks/` (pure helpers in `model/`) and import nothing from a `components/` directory (ESLint): a value the page owns arrives as a parameter. A status badge in the dashboard topbar is not one of them: the page calls `useTopbarBadge` (`shells/dashboard/components/use-topbar-badge.ts`) with a label it has translated and a tone, and that one hook sets the badge and clears it when the page unmounts (a feature wraps it as `useServiceTopbarBadge` or `useBookingTopbarBadge`, building the badge in a pure `model/` function the server layout shares).
 - **A hook over the 40-line function cap** is split from the start into module-level sub-hooks and helpers inside the same file (`useDetailsFields` and `useDetailsSave` inside `useServiceDetailsForm.ts`), never an `eslint-disable`. Each hook ships its own `renderHook` spec.
 - **Panels** (`ServiceEditDetailsTab`, `ServiceEditTabBar`, `ServiceEditActionPanels`) take plain values and callbacks, compose `ui/` primitives, and fetch nothing.
 - **The page stays small:** the 200-line `.tsx` function cap and the 300-line file cap are ESLint errors (`ServiceEditPage` is 162 lines). A page that approaches them has a hook or a panel still inside it.

@@ -38,6 +38,12 @@ test.describe('full booking detail (staff and customer)', () => {
     for (const testId of NEW_CARD_TEST_IDS) {
       await expect(page.getByTestId(testId)).toHaveCount(0);
     }
+
+    await test.step('the topbar shows the booking status', async () => {
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText(
+        'Aprovado',
+      );
+    });
   });
 
   test('a bundle with participants and an intake form: staff see everything, the customer sees their subset, and the resources outlive a cancellation', async ({

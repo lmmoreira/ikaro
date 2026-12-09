@@ -5,6 +5,7 @@ import { Button } from '@/shared/components/ui/button';
 import { DashboardLayoutShell } from '@/shells/dashboard/components/DashboardLayoutShell';
 import { getAccessToken } from '@/features/auth/get-access-token';
 import { decodeJwtPayload } from '@/features/auth/decode-jwt';
+import { buildStaffRoleTopbarBadge } from '@/features/staff/model/staff-role-badge';
 import { loadDashboardShellContext } from '@/shells/dashboard/model/dashboard-shell-context';
 import { resolveTeamLayoutPlan } from '@/shells/dashboard/model/team-route';
 
@@ -30,7 +31,11 @@ export default async function TeamLayout({
   return (
     <DashboardLayoutShell
       shell={shell}
-      topbarStatusProps={{ initialStaffRoleStatus }}
+      topbarStatusProps={{
+        initialTopbarBadge: initialStaffRoleStatus
+          ? buildStaffRoleTopbarBadge(initialStaffRoleStatus, t)
+          : null,
+      }}
       topbarAction={
         createAction ? (
           <Button asChild size="sm" className="topbar-create-btn hidden lg:inline-flex">

@@ -37,6 +37,7 @@ import { BookingDetailMain } from './BookingDetailMain';
 import { BookingDetailMainBanner } from './BookingDetailMainBanner';
 import { BookingDetailSheets } from './BookingDetailSheets';
 import { SlotConflictAlert } from '../reschedule/SlotConflictAlert';
+import { useBookingTopbarBadge } from '../use-booking-topbar-badge';
 import {
   BOOKING_STATUS_CLASSES,
   buildBookingStatusLabels,
@@ -100,7 +101,8 @@ export function BookingDetailPage({
     setActionState,
     setSheetState,
   });
-  useBookingDetailTopbarSync(booking.status, returnTo, useDashboardTopbarStatus());
+  useBookingTopbarBadge(booking.status);
+  useBookingDetailTopbarSync(returnTo, useDashboardTopbarStatus());
   const backHref = returnTo ?? '/dashboard/bookings';
   // A state with no button and no result draws no pane, so the page drops the 22rem column and the
   // room kept for the mobile bar (the same decision the aside card makes, from one predicate).

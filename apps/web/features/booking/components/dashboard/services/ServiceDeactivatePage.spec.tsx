@@ -9,9 +9,14 @@ import { ServiceDeactivatePage } from './ServiceDeactivatePage';
 
 const routerPush = vi.fn();
 const mockDeactivateService = vi.fn();
+const mockSetTopbarBadge = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
+}));
+
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ setTopbarBadge: mockSetTopbarBadge }),
 }));
 
 vi.mock('@/features/booking/services/useServices', () => ({
@@ -67,6 +72,7 @@ describe('ServiceDeactivatePage', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockDeactivateService.mockReset();
+    mockSetTopbarBadge.mockReset();
   });
 
   it('renders the confirmation content and cancel link', () => {
@@ -95,6 +101,26 @@ describe('ServiceDeactivatePage', () => {
     for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
       expect(screen.getByTestId(pane)).not.toHaveTextContent(intro);
     }
+  });
+
+  it('shows the service as Ativo in the topbar and Inativo once it is deactivated', async () => {
+    const user = userEvent.setup();
+    mockDeactivateService.mockResolvedValue(undefined);
+
+    renderWithIntl(<ServiceDeactivatePage service={service} />);
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Ativo', tone: 'success' });
+
+    await user.click(screen.getAllByRole('button', { name: 'Confirmar desativação' })[0]);
+
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Inativo', tone: 'slate' });
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(<ServiceDeactivatePage service={service} />);
+
+    unmount();
+
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith(null);
   });
 
   it('submits the deactivation and redirects back to the list', async () => {

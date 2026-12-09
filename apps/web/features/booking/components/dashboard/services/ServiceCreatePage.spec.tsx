@@ -8,7 +8,7 @@ import { ServiceCreatePage } from './ServiceCreatePage';
 
 const routerPush = vi.fn();
 const mockCreateService = vi.fn();
-const mockSetServiceStatus = vi.fn();
+const mockSetTopbarBadge = vi.fn();
 
 const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -24,7 +24,7 @@ vi.mock('@/features/booking/services/useServices', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setServiceStatus: mockSetServiceStatus,
+    setTopbarBadge: mockSetTopbarBadge,
     setOnBackOverride,
   }),
 }));
@@ -37,7 +37,7 @@ describe('ServiceCreatePage', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockCreateService.mockReset();
-    mockSetServiceStatus.mockReset();
+    mockSetTopbarBadge.mockReset();
   });
 
   it('renders the create form with the expected defaults', () => {
@@ -56,7 +56,15 @@ describe('ServiceCreatePage', () => {
       'aria-checked',
       'true',
     );
-    expect(mockSetServiceStatus).toHaveBeenCalledWith('ACTIVE');
+    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Ativo', tone: 'success' });
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(<ServiceCreatePage />);
+
+    unmount();
+
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith(null);
   });
 
   it('keeps the topbar service status in sync with the active toggle', async () => {
@@ -66,7 +74,7 @@ describe('ServiceCreatePage', () => {
 
     await user.click(screen.getByRole('switch', { name: /Criar como ativo/i }));
 
-    expect(mockSetServiceStatus).toHaveBeenLastCalledWith('INACTIVE');
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Inativo', tone: 'slate' });
   });
 
   it('validates required fields inline', async () => {

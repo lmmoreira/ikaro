@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import type { ServiceBookingModel } from '@ikaro/types';
@@ -11,8 +11,8 @@ import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { ServiceFormFields } from './ServiceFormFields';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
+import { useServiceTopbarBadge } from './use-service-topbar-badge';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { SectionLabel } from '@/shared/components/ui/section-label';
 import { SwitchField } from '@/shared/components/ui/switch-field';
@@ -23,8 +23,6 @@ export function ServiceCreatePage(): React.JSX.Element {
   const locale = useResolvedLocale();
   const router = useRouter();
   const createServiceMutation = useCreateService();
-  const topbarStatus = useDashboardTopbarStatus();
-  const setTopbarServiceStatus = topbarStatus?.setServiceStatus;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [priceAmount, setPriceAmount] = useState('');
@@ -48,9 +46,7 @@ export function ServiceCreatePage(): React.JSX.Element {
     !isActive;
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/services');
 
-  useEffect(() => {
-    setTopbarServiceStatus?.(isActive ? 'ACTIVE' : 'INACTIVE');
-  }, [isActive, setTopbarServiceStatus]);
+  useServiceTopbarBadge(isActive);
 
   function handleSelectBookingModel(nextModel: ServiceBookingModel): void {
     setBookingModel(nextModel);

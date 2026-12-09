@@ -49,7 +49,7 @@ vi.mock('@/features/booking/api/availability', () => ({
 }));
 
 const rescheduleBookingMutateAsync = vi.hoisted(() => vi.fn());
-const setBookingStatus = vi.hoisted(() => vi.fn());
+const setTopbarBadge = vi.hoisted(() => vi.fn());
 
 vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
   useRescheduleBooking: () => ({
@@ -60,8 +60,7 @@ vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    bookingStatus: null,
-    setBookingStatus,
+    setTopbarBadge,
     setOnBackOverride,
   }),
 }));
@@ -125,10 +124,27 @@ function makeBooking(): StaffBookingDetailResponse {
 
 beforeEach(() => {
   rescheduleBookingMutateAsync.mockReset();
-  setBookingStatus.mockReset();
+  setTopbarBadge.mockReset();
 });
 
 describe('RescheduleBookingPage', () => {
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(
+      <RescheduleBookingPage
+        booking={makeBooking()}
+        tenantSlug="lavacar-bh"
+        maxBookingAdvanceDays={90}
+        timezone="UTC"
+        backHref="/dashboard/bookings/b-1"
+        agendaHref="/dashboard/schedule?weekStart=2026-06-16&date=2026-06-16"
+      />,
+    );
+
+    unmount();
+
+    expect(setTopbarBadge).toHaveBeenLastCalledWith(null);
+  });
+
   it('submits the selected new slot and shows the success state', async () => {
     const user = userEvent.setup();
     rescheduleBookingMutateAsync.mockResolvedValue(undefined);
@@ -144,7 +160,7 @@ describe('RescheduleBookingPage', () => {
       />,
     );
 
-    expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
+    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Aprovado', tone: 'success' });
     expect(screen.getAllByText('Cliente')).toHaveLength(2);
     await user.type(screen.getByRole('textbox'), 'Deixar carro na parte da frente');
     await user.click(screen.getByRole('button', { name: 'choose date' }));
@@ -174,7 +190,7 @@ describe('RescheduleBookingPage', () => {
     expect(await screen.findByText('Agendamento reagendado')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Ver detalhe atualizado' })).not.toHaveLength(0);
     expect(screen.getAllByRole('link', { name: 'Voltar' })).not.toHaveLength(0);
-    expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
+    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Aprovado', tone: 'success' });
   });
 
   it('shows an error when the form is submitted without a selected slot', async () => {

@@ -3,34 +3,30 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { DashboardTopbarStatusProvider, useDashboardTopbarStatus } from './topbar-status-context';
+import { useTopbarBadge } from './use-topbar-badge';
 
 function Probe(): React.JSX.Element {
   const status = useDashboardTopbarStatus();
 
   return (
     <div>
-      <p>{status?.bookingStatus ?? 'none'}</p>
-      <p>{status?.serviceStatus ?? 'none'}</p>
-      <p>{status?.staffRoleStatus ?? 'none'}</p>
-      <p data-testid="billing-status">{status?.billingStatus ?? 'billing-none'}</p>
-      <button type="button" onClick={() => status?.setBillingStatus('SUSPENDED')}>
-        billing-set
+      <p data-testid="badge">
+        {status?.topbarBadge
+          ? `${status.topbarBadge.label}|${status.topbarBadge.tone}`
+          : 'badge-none'}
+      </p>
+      <button
+        type="button"
+        onClick={() => status?.setTopbarBadge({ label: 'Suspensa', tone: 'destructive' })}
+      >
+        badge-set
       </button>
-      <button type="button" onClick={() => status?.setBillingStatus(null)}>
-        billing-clear
+      <button type="button" onClick={() => status?.setTopbarBadge(null)}>
+        badge-clear
       </button>
       <p>{status?.backLabelOverride ?? 'back-none'}</p>
       <p>{status?.pageTitleOverride ?? 'title-none'}</p>
       <p>{status?.onBackOverride ? 'onback-set' : 'onback-none'}</p>
-      <button type="button" onClick={() => status?.setBookingStatus('APPROVED')}>
-        booking
-      </button>
-      <button type="button" onClick={() => status?.setServiceStatus('ACTIVE')}>
-        service
-      </button>
-      <button type="button" onClick={() => status?.setStaffRoleStatus('MANAGER')}>
-        staff-role
-      </button>
       <button type="button" onClick={() => status?.setBackLabelOverride('Fidelidade')}>
         back-label
       </button>
@@ -47,102 +43,85 @@ function Probe(): React.JSX.Element {
   );
 }
 
+function BadgePage({
+  label,
+  tone,
+}: {
+  label: string;
+  tone: 'success' | 'slate';
+}): React.JSX.Element {
+  useTopbarBadge({ label, tone });
+
+  return <p>{label}-page</p>;
+}
+
 describe('DashboardTopbarStatusProvider', () => {
-  it('exposes the initial booking status to consumers', () => {
-    render(
-      <DashboardTopbarStatusProvider initialBookingStatus="INFO_REQUESTED">
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    expect(screen.getByText('INFO_REQUESTED')).toBeInTheDocument();
-  });
-
-  it('exposes the initial service status to consumers', () => {
-    render(
-      <DashboardTopbarStatusProvider initialServiceStatus="INACTIVE">
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    expect(screen.getByText('INACTIVE')).toBeInTheDocument();
-  });
-
-  it('lets consumers update the booking status', async () => {
-    render(
-      <DashboardTopbarStatusProvider initialBookingStatus="PENDING">
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'booking' }));
-
-    expect(screen.getByText('APPROVED')).toBeInTheDocument();
-  });
-
-  it('lets consumers update the service status', async () => {
-    render(
-      <DashboardTopbarStatusProvider initialServiceStatus="INACTIVE">
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'service' }));
-
-    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
-  });
-
-  it('exposes the initial staff role status to consumers', () => {
-    render(
-      <DashboardTopbarStatusProvider initialStaffRoleStatus="STAFF">
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    expect(screen.getByText('STAFF')).toBeInTheDocument();
-  });
-
-  it('lets consumers update the staff role status', async () => {
-    render(
-      <DashboardTopbarStatusProvider initialStaffRoleStatus="STAFF">
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'staff-role' }));
-
-    expect(screen.getByText('MANAGER')).toBeInTheDocument();
-  });
-
-  it('has no billing status by default and seeds it from initialBillingStatus', () => {
+  it('has no badge by default and seeds it from initialTopbarBadge', () => {
     const { unmount } = render(
       <DashboardTopbarStatusProvider>
         <Probe />
       </DashboardTopbarStatusProvider>,
     );
-    expect(screen.getByTestId('billing-status')).toHaveTextContent('billing-none');
+    expect(screen.getByTestId('badge')).toHaveTextContent('badge-none');
     unmount();
 
     render(
-      <DashboardTopbarStatusProvider initialBillingStatus="PAST_DUE">
+      <DashboardTopbarStatusProvider initialTopbarBadge={{ label: 'Aprovado', tone: 'success' }}>
         <Probe />
       </DashboardTopbarStatusProvider>,
     );
-    expect(screen.getByTestId('billing-status')).toHaveTextContent('PAST_DUE');
+    expect(screen.getByTestId('badge')).toHaveTextContent('Aprovado|success');
   });
 
-  it('lets consumers set and clear the billing status', async () => {
+  it('lets consumers set and clear the badge', async () => {
     render(
       <DashboardTopbarStatusProvider>
         <Probe />
       </DashboardTopbarStatusProvider>,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'billing-set' }));
-    expect(screen.getByTestId('billing-status')).toHaveTextContent('SUSPENDED');
+    await userEvent.click(screen.getByRole('button', { name: 'badge-set' }));
+    expect(screen.getByTestId('badge')).toHaveTextContent('Suspensa|destructive');
 
-    await userEvent.click(screen.getByRole('button', { name: 'billing-clear' }));
-    expect(screen.getByTestId('billing-status')).toHaveTextContent('billing-none');
+    await userEvent.click(screen.getByRole('button', { name: 'badge-clear' }));
+    expect(screen.getByTestId('badge')).toHaveTextContent('badge-none');
+  });
+
+  it("keeps the next page's badge when the previous page unmounts in the same render", () => {
+    const { rerender } = render(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+        <BadgePage key="detail" label="Aprovado" tone="success" />
+      </DashboardTopbarStatusProvider>,
+    );
+    expect(screen.getByTestId('badge')).toHaveTextContent('Aprovado|success');
+
+    rerender(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+        <BadgePage key="mark-complete" label="Concluído" tone="slate" />
+      </DashboardTopbarStatusProvider>,
+    );
+
+    expect(screen.getByTestId('badge')).toHaveTextContent('Concluído|slate');
+  });
+
+  it('clears the badge when the page that set it unmounts', () => {
+    const { rerender } = render(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+        <BadgePage label="Aprovado" tone="success" />
+      </DashboardTopbarStatusProvider>,
+    );
+    expect(screen.getByTestId('badge')).toHaveTextContent('Aprovado|success');
+
+    rerender(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+      </DashboardTopbarStatusProvider>,
+    );
+
+    expect(screen.getByTestId('badge')).toHaveTextContent('badge-none');
   });
 
   it('lets consumers update the back label and page title overrides', async () => {

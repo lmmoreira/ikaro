@@ -48,7 +48,7 @@ test.describe('billing page smoke', () => {
     await expect(page.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
     // The status badge is the topbar's, like the service pages'; the body starts with the tabs and
     // carries no title of its own (the one `h1` is the topbar's).
-    await expect(page.locator('header').getByTestId('billing-status-badge')).toHaveText('Em teste');
+    await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText('Em teste');
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(0);
     await expect(page.getByTestId('billing-tab-resumo')).toBeVisible();
 
@@ -86,7 +86,7 @@ test.describe('billing page smoke', () => {
     await pane.getByRole('button', { name: 'Cancelar assinatura' }).click();
 
     await expect(page).toHaveURL(/\/dashboard\/billing$/);
-    await expect(page.locator('header').getByTestId('billing-status-badge')).toHaveText('Suspensa');
+    await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText('Suspensa');
     await expect(page.getByTestId('billing-notice-suspended')).toContainText(
       'Conta suspensa por cancelamento',
     );
@@ -112,7 +112,7 @@ test.describe('billing page smoke', () => {
     // No redirect: the shell loaded (the settings read is admitted for a suspended manager) and the
     // summary came from the real BFF and backend.
     await expect(page).toHaveURL(/\/dashboard\/billing$/);
-    await expect(page.locator('header').getByTestId('billing-status-badge')).toHaveText('Suspensa');
+    await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText('Suspensa');
     await expect(page.getByTestId('billing-notice-suspended')).toContainText(
       'Conta suspensa pela Ikaro',
     );
@@ -135,7 +135,7 @@ test.describe('billing page smoke', () => {
 
     await expect(staffPage).not.toHaveURL(/billing/);
     await expect(staffPage).toHaveURL(/\/dashboard/);
-    await expect(staffPage.getByTestId('billing-status-badge')).toHaveCount(0);
+    await expect(staffPage.getByTestId('topbar-status-badge')).toHaveCount(0);
     await expect(staffPage.getByTestId('sidebar-nav-billing')).toHaveCount(0);
   });
 });

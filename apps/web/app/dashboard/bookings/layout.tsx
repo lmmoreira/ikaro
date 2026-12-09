@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { getAccessToken } from '@/features/auth/get-access-token';
 import { notFound } from 'next/navigation';
+import { createTranslator } from 'next-intl';
 import { decodeJwtPayload } from '@/features/auth/decode-jwt';
 import { FeatureGate } from '@/features/billing/components/FeatureGate';
 import { getTalkToUsHref } from '@/features/billing/utils/talk-to-us';
@@ -13,8 +14,9 @@ import {
   BookingDetailFetchError,
   fetchStaffBookingDetail,
 } from '@/features/booking/api/booking.server';
+import { buildBookingTopbarBadge } from '@/features/booking/model/topbar-badge';
 import { matchBookingDetailRoute } from '@/shells/dashboard/model/booking-route';
-import type { BookingStatus } from '@ikaro/types';
+import type { DashboardTopbarBadge } from '@/shells/dashboard/components/topbar-status-context';
 import {
   isShellRouteLocked,
   loadDashboardShellContext,
@@ -34,7 +36,7 @@ export default async function ProtectedLayout({
   const hdrs = await headers();
   const pathname = hdrs.get('x-pathname') ?? '/';
   const bookingRouteMatch = matchBookingDetailRoute(pathname);
-  let bookingStatus: BookingStatus | null = null;
+  let initialTopbarBadge: DashboardTopbarBadge | null = null;
 
   const shell = await loadDashboardShellContext(token, payload);
   // A tenant without BOOKING gets the locked page: the detail read would be refused and its
@@ -42,7 +44,12 @@ export default async function ProtectedLayout({
   if (bookingRouteMatch && !isShellRouteLocked(shell)) {
     try {
       const booking = await fetchStaffBookingDetail(token, bookingRouteMatch.bookingId);
-      bookingStatus = booking.status;
+      const t = createTranslator<IntlMessages, 'dashboard.bookingDetail'>({
+        locale: shell.locale,
+        messages: shell.messages as IntlMessages,
+        namespace: 'dashboard.bookingDetail',
+      });
+      initialTopbarBadge = buildBookingTopbarBadge(booking.status, t);
     } catch (err) {
       if (err instanceof BookingDetailFetchError && err.status === 404) {
         notFound();
@@ -63,7 +70,7 @@ export default async function ProtectedLayout({
         <TenantProvider tenantId={shell.tenantId} tenantSlug={shell.tenantSlug} role={shell.role}>
           <DashboardTopbarStatusProvider
             key={bookingRouteMatch?.bookingId ?? 'dashboard-shell'}
-            initialBookingStatus={bookingStatus}
+            initialTopbarBadge={initialTopbarBadge}
           >
             <DashboardShell
               tenantName={shell.tenantName}

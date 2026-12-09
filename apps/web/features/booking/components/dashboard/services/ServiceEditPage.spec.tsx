@@ -10,7 +10,7 @@ import { ServiceEditPage } from './ServiceEditPage';
 const routerPush = vi.fn();
 const mockUpdateService = vi.fn();
 const mockActivateService = vi.fn();
-const mockSetServiceStatus = vi.fn();
+const mockSetTopbarBadge = vi.fn();
 const mockSetOnBackOverride = vi.fn();
 
 const mockRouterReplace = vi.fn();
@@ -41,7 +41,7 @@ vi.mock('@/features/booking/hooks/useResources', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setServiceStatus: mockSetServiceStatus,
+    setTopbarBadge: mockSetTopbarBadge,
     setOnBackOverride: mockSetOnBackOverride,
   }),
 }));
@@ -108,7 +108,7 @@ describe('ServiceEditPage', () => {
     mockRouterReplace.mockReset();
     mockUpdateService.mockReset();
     mockActivateService.mockReset();
-    mockSetServiceStatus.mockReset();
+    mockSetTopbarBadge.mockReset();
     mockSetOnBackOverride.mockReset();
   });
 
@@ -124,7 +124,17 @@ describe('ServiceEditPage', () => {
     const deactivateLinks = screen.getAllByRole('link', { name: 'Desativar serviço' });
     expect(deactivateLinks).toHaveLength(1);
     expect(deactivateLinks[0]).toHaveAttribute('href', '/dashboard/services/svc-1/deactivate');
-    expect(mockSetServiceStatus).toHaveBeenCalledWith('ACTIVE');
+    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Ativo', tone: 'success' });
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(
+      <ServiceEditPage service={service} intakeSchema={intakeSchema} />,
+    );
+
+    unmount();
+
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith(null);
   });
 
   it('shows a legged service duration as read-only, computed from its legs', () => {
@@ -305,7 +315,7 @@ describe('ServiceEditPage', () => {
     await user.click(screen.getAllByRole('button', { name: 'Ativar serviço' })[0]);
 
     expect(mockActivateService).toHaveBeenCalledWith('svc-1');
-    expect(mockSetServiceStatus).toHaveBeenCalledWith('ACTIVE');
+    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Ativo', tone: 'success' });
     expect(screen.getAllByRole('button', { name: 'Salvar alterações' })[0]).toBeInTheDocument();
   });
 

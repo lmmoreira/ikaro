@@ -6,10 +6,9 @@ import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { useTenant } from '@/providers/tenant-provider';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useTopbarBadge } from '@/shells/dashboard/components/use-topbar-badge';
 import { useBillingSummary } from '../hooks/useBillingSummary';
-import { useBillingTopbarStatus } from '../hooks/useBillingTopbarStatus';
-import { buildBillingView } from '../model/billing-view-model';
+import { BILLING_BADGE_TONE, buildBillingView } from '../model/billing-view-model';
 import { BillingProvisioning } from './BillingProvisioning';
 import { BillingSkeleton } from './BillingSkeleton';
 import { BillingTabs } from './BillingTabs';
@@ -66,9 +65,10 @@ function BillingReadyPage({
   talkToUsHref: string | null;
 }>): React.JSX.Element {
   // The title is the topbar's and so is the status badge (like the service pages): the body starts
-  // with the tab bar. The setter is passed in because a hook may not import the shell's context.
-  const topbarStatus = useDashboardTopbarStatus();
-  useBillingTopbarStatus(buildBillingView(summary).badge, topbarStatus?.setBillingStatus);
+  // with the tab bar.
+  const t = useTranslations('dashboard.billing.status');
+  const badge = buildBillingView(summary).badge;
+  useTopbarBadge({ label: t(badge), tone: BILLING_BADGE_TONE[badge] });
   return <BillingTabs summary={summary} talkToUsHref={talkToUsHref} />;
 }
 

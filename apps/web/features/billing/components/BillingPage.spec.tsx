@@ -47,10 +47,16 @@ vi.mock('next/navigation', () => ({
 // A spec that needs an earlier answer in the cache puts its client here before it renders.
 let seededClient: QueryClient | null = null;
 
-// Stands in for the dashboard topbar: it shows the status the page registered in the shell's context.
+// Stands in for the dashboard topbar: it shows the badge (label and tone) the page registered in
+// the shell's context.
 function TopbarStatusProbe(): React.JSX.Element {
   const status = useDashboardTopbarStatus();
-  return <span data-testid="topbar-billing-status">{status?.billingStatus ?? 'none'}</span>;
+  const badge = status?.topbarBadge;
+  return (
+    <span data-testid="topbar-billing-status">
+      {badge ? `${badge.label}|${badge.tone}` : 'none'}
+    </span>
+  );
 }
 
 function Providers({ children }: Readonly<{ children: React.ReactNode }>): React.JSX.Element {
@@ -101,18 +107,21 @@ describe('BillingPage', () => {
     expect(screen.queryByTestId('billing-skeleton')).not.toBeInTheDocument();
     // The title and the status badge are the topbar's: the body draws neither.
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
-    expect(topbarStatus()).toHaveTextContent('ACTIVE');
+    expect(screen.queryByTestId('topbar-status-badge')).not.toBeInTheDocument();
+    expect(topbarStatus()).toHaveTextContent('Ativa|success');
   });
 
-  // The six badge keys, each reached from the summary state that produces it.
+  // The six badges (label and tone), each reached from the summary state that produces it.
   it.each([
-    ['TRIAL', { status: 'TRIALING' as const, planConfirmationRequired: true }],
-    ['ACTIVE', { status: 'ACTIVE' as const }],
-    ['PAST_DUE', { status: 'PAST_DUE' as const }],
-    ['SUSPENDED', { status: 'SUSPENDED' as const, suspensionReason: 'NON_PAYMENT' as const }],
-    ['CANCELING', { status: 'ACTIVE' as const, cancelAt: '2026-11-09T02:59:59.999Z' }],
-    ['EXEMPT', { exempt: true }],
+    ['Em teste|info', { status: 'TRIALING' as const, planConfirmationRequired: true }],
+    ['Ativa|success', { status: 'ACTIVE' as const }],
+    ['Em atraso|warning', { status: 'PAST_DUE' as const }],
+    [
+      'Suspensa|destructive',
+      { status: 'SUSPENDED' as const, suspensionReason: 'NON_PAYMENT' as const },
+    ],
+    ['Cancelando|neutral', { status: 'ACTIVE' as const, cancelAt: '2026-11-09T02:59:59.999Z' }],
+    ['Isenta|neutral', { exempt: true }],
   ])('registers %s in the topbar for its summary', async (badge, overrides) => {
     getBillingSummary.mockResolvedValue(makeBillingSummary(overrides));
     renderPage();
@@ -138,7 +147,7 @@ describe('BillingPage', () => {
     getBillingSummary.mockResolvedValue(makeBillingSummary({ status: 'PAST_DUE' }));
     renderWithIntl(<Toggle />, { locale: 'pt-BR', contextWrapper: Providers });
     await screen.findByRole('tab', { name: 'Resumo' });
-    expect(topbarStatus()).toHaveTextContent('PAST_DUE');
+    expect(topbarStatus()).toHaveTextContent('Em atraso|warning');
 
     await userEvent.click(screen.getByRole('button', { name: 'hide page' }));
 
@@ -185,12 +194,12 @@ describe('BillingPage', () => {
         'Não foi possível atualizar a assinatura',
       );
       // The page was already loaded, so its last reading, and the status badge it set, stay.
-      expect(topbarStatus()).toHaveTextContent('ACTIVE');
+      expect(topbarStatus()).toHaveTextContent('Ativa|success');
 
       getBillingSummary.mockResolvedValue(makeBillingSummary({ status: 'PAST_DUE' }));
       await userEvent.click(retryButton('billing-refresh-error'));
 
-      await waitFor(() => expect(topbarStatus()).toHaveTextContent('PAST_DUE'));
+      await waitFor(() => expect(topbarStatus()).toHaveTextContent('Em atraso|warning'));
       expect(screen.queryByTestId('billing-refresh-error')).not.toBeInTheDocument();
     });
 
@@ -244,7 +253,7 @@ describe('BillingPage', () => {
 
     expect(await screen.findByRole('tab', { name: 'Summary' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    expect(topbarStatus()).toHaveTextContent('ACTIVE');
+    expect(topbarStatus()).toHaveTextContent('Active|success');
   });
 
   // Named negative guarantee: without the MANAGER role the page draws nothing and asks for nothing,

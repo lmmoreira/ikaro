@@ -14,6 +14,7 @@ import {
 } from '@/shells/dashboard/model/service-route.server';
 import { matchServiceRoute } from '@/shells/dashboard/model/service-route';
 import { createTranslator } from 'next-intl';
+import { buildServiceTopbarBadge } from '@/features/booking/model/topbar-badge';
 
 interface ServicesLayoutProps {
   readonly children: React.ReactNode;
@@ -33,8 +34,8 @@ export default async function ServicesLayout({
     namespace: 'dashboard.servicesPage',
   });
   const serviceRouteMatch = matchServiceRoute(pathname);
-  let initialServiceStatus: 'ACTIVE' | 'INACTIVE' | null =
-    pathname === '/dashboard/services/new' ? 'ACTIVE' : null;
+  // A new service starts active; an existing one shows its own status.
+  let initialServiceActive: boolean | null = pathname === '/dashboard/services/new' ? true : null;
   const createAction =
     pathname === '/dashboard/services'
       ? { href: '/dashboard/services/new', label: t('create') }
@@ -49,14 +50,17 @@ export default async function ServicesLayout({
       serviceRouteMatch.action === 'edit'
         ? await loadServiceEditRouteData(token, serviceRouteMatch.serviceId)
         : await loadServiceDetailRouteData(token, serviceRouteMatch.serviceId);
-    initialServiceStatus = service.isActive ? 'ACTIVE' : 'INACTIVE';
+    initialServiceActive = service.isActive;
   }
 
   return (
     <DashboardLayoutShell
       key={serviceRouteMatch?.serviceId ?? 'dashboard-shell'}
       shell={shell}
-      topbarStatusProps={{ initialServiceStatus }}
+      topbarStatusProps={{
+        initialTopbarBadge:
+          initialServiceActive === null ? null : buildServiceTopbarBadge(initialServiceActive, t),
+      }}
       topbarAction={
         createAction ? (
           <Button asChild size="sm" className="topbar-create-btn hidden lg:inline-flex">

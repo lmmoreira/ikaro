@@ -82,7 +82,7 @@ const requestMoreInfoMutateAsync = vi.hoisted(() => vi.fn());
 const rescheduleBookingMutateAsync = vi.hoisted(() => vi.fn());
 const markNoShowMutateAsync = vi.hoisted(() => vi.fn());
 const correctNoShowMutateAsync = vi.hoisted(() => vi.fn());
-const setBookingStatus = vi.hoisted(() => vi.fn());
+const setTopbarBadge = vi.hoisted(() => vi.fn());
 
 vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
   useApproveBooking: () => ({ mutateAsync: approveBookingMutateAsync }),
@@ -97,8 +97,7 @@ vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    bookingStatus: null,
-    setBookingStatus,
+    setTopbarBadge,
   }),
 }));
 
@@ -169,13 +168,24 @@ beforeEach(() => {
   rejectBookingMutateAsync.mockReset();
   requestMoreInfoMutateAsync.mockReset();
   rescheduleBookingMutateAsync.mockReset();
-  setBookingStatus.mockReset();
+  setTopbarBadge.mockReset();
   markNoShowMutateAsync.mockReset();
   correctNoShowMutateAsync.mockReset();
   vi.mocked(getBooking).mockReset();
 });
 
 describe('BookingDetailPage', () => {
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(
+      <BookingDetailPage booking={makeBooking()} tenantSlug="lavacar-bh" />,
+    );
+    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Pendente', tone: 'yellow' });
+
+    unmount();
+
+    expect(setTopbarBadge).toHaveBeenLastCalledWith(null);
+  });
+
   it('updates the topbar booking status after approval', async () => {
     approveBookingMutateAsync.mockResolvedValue({
       bookingId: 'b-1',
@@ -188,7 +198,7 @@ describe('BookingDetailPage', () => {
     await userEvent.click(desktop().getByRole('button', { name: 'Aprovar' }));
 
     expect(await screen.findByText('Agendamento aprovado!')).toBeInTheDocument();
-    expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
+    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Aprovado', tone: 'success' });
   });
 
   it('approves inline and updates the badge', async () => {

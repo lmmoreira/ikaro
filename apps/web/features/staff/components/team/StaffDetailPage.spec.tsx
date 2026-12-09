@@ -9,7 +9,7 @@ import { StaffDetailPage } from './StaffDetailPage';
 
 const routerPush = vi.fn();
 const mockUpdateStaff = vi.fn();
-const mockSetStaffRoleStatus = vi.fn();
+const mockSetTopbarBadge = vi.fn();
 
 const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -25,7 +25,7 @@ vi.mock('@/features/staff/hooks/useStaff', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setStaffRoleStatus: mockSetStaffRoleStatus,
+    setTopbarBadge: mockSetTopbarBadge,
     setOnBackOverride,
   }),
 }));
@@ -55,7 +55,7 @@ describe('StaffDetailPage', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockUpdateStaff.mockReset();
-    mockSetStaffRoleStatus.mockReset();
+    mockSetTopbarBadge.mockReset();
   });
 
   it('renders the current name, read-only email, and role selection', () => {
@@ -66,7 +66,15 @@ describe('StaffDetailPage', () => {
     expect(screen.getByTestId('staff-detail-email-input')).toBeDisabled();
     expect(getRoleOption('STAFF')).toHaveAttribute('aria-pressed', 'true');
     expect(getRoleOption('MANAGER')).toHaveAttribute('aria-pressed', 'false');
-    expect(mockSetStaffRoleStatus).toHaveBeenCalledWith('STAFF');
+    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Equipe', tone: 'slate' });
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    unmount();
+
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith(null);
   });
 
   it('keeps the topbar role status in sync with the selected role', async () => {
@@ -75,7 +83,7 @@ describe('StaffDetailPage', () => {
 
     await user.click(getRoleOption('MANAGER'));
 
-    expect(mockSetStaffRoleStatus).toHaveBeenLastCalledWith('MANAGER');
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Gerente', tone: 'slate' });
     expect(getRoleOption('MANAGER')).toHaveAttribute('aria-pressed', 'true');
   });
 

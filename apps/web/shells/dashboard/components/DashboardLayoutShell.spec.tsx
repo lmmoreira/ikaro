@@ -60,9 +60,9 @@ vi.mock('./DashboardShell', () => ({
   ),
 }));
 
-function StaffRoleStatusProbe() {
+function TopbarBadgeProbe() {
   const status = useDashboardTopbarStatus();
-  return <span data-testid="staff-role-status">{status?.staffRoleStatus ?? 'null'}</span>;
+  return <span data-testid="topbar-badge">{status?.topbarBadge?.label ?? 'null'}</span>;
 }
 
 const SHELL: DashboardShellContext = {
@@ -187,11 +187,14 @@ describe('DashboardLayoutShell', () => {
 
   it('seeds the topbar status provider from topbarStatusProps', () => {
     render(
-      <DashboardLayoutShell shell={SHELL} topbarStatusProps={{ initialStaffRoleStatus: 'STAFF' }}>
-        <StaffRoleStatusProbe />
+      <DashboardLayoutShell
+        shell={SHELL}
+        topbarStatusProps={{ initialTopbarBadge: { label: 'Equipe', tone: 'slate' } }}
+      >
+        <TopbarBadgeProbe />
       </DashboardLayoutShell>,
     );
 
-    expect(screen.getByTestId('staff-role-status')).toHaveTextContent('STAFF');
+    expect(screen.getByTestId('topbar-badge')).toHaveTextContent('Equipe');
   });
 });

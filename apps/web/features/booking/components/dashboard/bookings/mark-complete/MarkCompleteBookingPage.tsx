@@ -1,7 +1,7 @@
 'use client';
 
 import { Textarea } from '@/shared/components/ui/textarea';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { BOOKING_STATUS, type StaffBookingDetailResponse } from '@ikaro/types';
 import { useMarkCompleteLoyalty } from '@/features/booking/hooks/useMarkCompleteLoyalty';
@@ -17,7 +17,7 @@ import { MarkCompleteLineFields } from './MarkCompleteLineFields';
 import { MarkCompleteLoyaltyPanel } from './MarkCompleteLoyaltyPanel';
 import { MarkCompleteSuccessView } from './MarkCompleteSuccessView';
 import { MarkCompleteSummaryCard } from './MarkCompleteSummaryCard';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useBookingTopbarBadge } from '../use-booking-topbar-badge';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { isMarkCompleteDirty } from '@/features/booking/model/mark-complete-dirty';
@@ -43,21 +43,9 @@ export function MarkCompleteBookingPage({
 }: MarkCompleteBookingPageProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
-  const topbarStatus = useDashboardTopbarStatus();
-  const setTopbarBookingStatus = topbarStatus?.setBookingStatus;
+  const setTopbarBookingStatus = useBookingTopbarBadge(booking.status);
   const scheduledAt = new Date(booking.scheduledAt);
   const scheduledEnd = new Date(scheduledAt.getTime() + booking.totalDurationMins * 60_000);
-
-  useEffect(() => {
-    setTopbarBookingStatus?.(booking.status);
-  }, [booking.status, setTopbarBookingStatus]);
-
-  useEffect(
-    () => () => {
-      setTopbarBookingStatus?.(null);
-    },
-    [setTopbarBookingStatus],
-  );
 
   const loyalty = useMarkCompleteLoyalty(booking, pointsPerCurrencyUnit);
   const submission = useMarkCompleteSubmission({
@@ -68,7 +56,7 @@ export function MarkCompleteBookingPage({
     discountAmount: loyalty.discountAmount,
     loyaltyBalance: loyalty.loyaltyBalance,
     totalEarnedPoints: loyalty.totalEarnedPoints,
-    onCompletedStatus: () => setTopbarBookingStatus?.(BOOKING_STATUS.COMPLETED),
+    onCompletedStatus: () => setTopbarBookingStatus(BOOKING_STATUS.COMPLETED),
   });
 
   // A chosen photo that is still uploading is not in the photo list yet, but it is work to redo.

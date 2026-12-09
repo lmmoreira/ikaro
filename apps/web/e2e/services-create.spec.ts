@@ -61,6 +61,9 @@ test.describe('service creation flows', () => {
       page.getByTestId('action-pane-desktop').getByTestId('form-feedback'),
     ).toContainText('Serviço criado!');
     await expect(page.getByTestId('service-name-input')).toHaveValue(serviceName);
+    await test.step('the topbar shows Ativo on the new service, handed over from the create page', async () => {
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText('Ativo');
+    });
     for (const tab of ['Recursos', 'Políticas de reserva', 'Formulário de reserva']) {
       await expect(page.getByRole('tab', { name: tab })).toBeVisible();
     }

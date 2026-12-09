@@ -45,6 +45,7 @@ test.describe('team invite flow', () => {
       await page.getByRole('button', { name: 'Enviar convite' }).click();
 
       await expect(page).toHaveURL(`/dashboard/team?invited=${encodeURIComponent(email)}`);
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveCount(0);
       const row = getMemberRow(page, email);
       await expect(row).toContainText('Gerente');
       await expect(row).toContainText('Convite pendente');

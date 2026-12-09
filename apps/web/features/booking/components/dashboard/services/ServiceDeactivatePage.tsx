@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
@@ -14,7 +14,7 @@ import { formatDuration } from '@/shared/lib/formatting/format-duration';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useServiceTopbarBadge } from './use-service-topbar-badge';
 
 interface ServiceDeactivatePageProps {
   readonly service: StaffServiceResponse;
@@ -60,16 +60,11 @@ export function ServiceDeactivatePage({ service }: ServiceDeactivatePageProps): 
   const locale = useResolvedLocale();
   const router = useRouter();
   const deactivateServiceMutation = useDeactivateService();
-  const topbarStatus = useDashboardTopbarStatus();
-  const setTopbarServiceStatus = topbarStatus?.setServiceStatus;
+  const setTopbarServiceActive = useServiceTopbarBadge(service.isActive);
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
   const feedback = useFormFeedback();
 
   const isSubmitting = isSubmittingLocal || deactivateServiceMutation.isPending;
-
-  useEffect(() => {
-    setTopbarServiceStatus?.(service.isActive ? 'ACTIVE' : 'INACTIVE');
-  }, [service.isActive, setTopbarServiceStatus]);
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -78,7 +73,7 @@ export function ServiceDeactivatePage({ service }: ServiceDeactivatePageProps): 
     setIsSubmittingLocal(true);
     try {
       await deactivateServiceMutation.mutateAsync(service.serviceId);
-      setTopbarServiceStatus?.('INACTIVE');
+      setTopbarServiceActive(false);
       router.push('/dashboard/services');
     } catch (err) {
       feedback.setFromApiError(err, locale);

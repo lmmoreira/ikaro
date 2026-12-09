@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BOOKING_STATUS } from '@ikaro/types';
+import { badgeVariants } from '@/shared/components/ui/badge';
 import {
   BOOKING_STATUS_CLASSES,
+  BOOKING_STATUS_TONE,
   SCHEDULE_BOOKING_STATUS_ALL,
   SCHEDULE_BOOKING_STATUS_DEFAULT,
   SCHEDULE_BOOKING_STATUS_FILTER,
@@ -20,6 +22,17 @@ describe('booking-status model', () => {
     }
     expect(labels[BOOKING_STATUS.NO_SHOW]).toBe('statusNoShow');
   });
+
+  it.each(Object.values(BOOKING_STATUS))(
+    'names a badge tone for %s that paints the same colours as BOOKING_STATUS_CLASSES',
+    (status) => {
+      const toneClasses = badgeVariants({ variant: BOOKING_STATUS_TONE[status] }).split(' ');
+
+      for (const colourClass of BOOKING_STATUS_CLASSES[status].split(' ')) {
+        expect(toneClasses).toContain(colourClass);
+      }
+    },
+  );
 
   it('keeps NO_SHOW bookings visible in the default schedule status filter', () => {
     expect(SCHEDULE_BOOKING_STATUS_DEFAULT).toContain(BOOKING_STATUS.NO_SHOW);

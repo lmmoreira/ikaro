@@ -5,19 +5,10 @@ import { useTranslations, useLocale } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/shared/components/ui/avatar';
-import { Badge } from '@/shared/components/ui/badge';
-import { cn } from '@/shared/utils/cn';
 import { formatTodayLabel } from '@/shells/dashboard/utils/format-today';
 import { getInitials } from '@/shared/utils/initials';
-import { isBillingPageRoute } from '@/shells/dashboard/model/billing-route';
-import { matchServiceRoute } from '@/shells/dashboard/model/service-route';
-import { matchTeamRoute } from '@/shells/dashboard/model/team-route';
 import { resolveTopbarRouteState } from '@/shells/dashboard/model/topbar-route';
-import {
-  BOOKING_STATUS_CLASSES,
-  buildBookingStatusLabels,
-} from '@/features/booking/model/booking-status';
-import { TopbarBillingBadge } from './TopbarBillingBadge';
+import { TopbarStatusBadge } from './TopbarStatusBadge';
 import { useDashboardTopbarStatus } from './topbar-status-context';
 
 interface TopbarProps {
@@ -41,20 +32,11 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
   const pathname = usePathname();
   const topbarStatus = useDashboardTopbarStatus();
   const initials = getInitials(userName);
-  const serviceRouteMatch = matchServiceRoute(pathname);
-  const teamRouteMatch = matchTeamRoute(pathname);
   const returnTo = topbarStatus?.backHrefOverride ?? null;
   const backLabelOverride = topbarStatus?.backLabelOverride ?? null;
   const pageTitleOverride = topbarStatus?.pageTitleOverride ?? null;
   const onBackOverride = topbarStatus?.onBackOverride ?? null;
-  const {
-    pageTitle,
-    backHref,
-    backLabel,
-    isBookingRoute,
-    isServicesCreateRoute,
-    isTeamInviteRoute,
-  } = resolveTopbarRouteState({
+  const { pageTitle, backHref, backLabel } = resolveTopbarRouteState({
     pathname,
     commonBackLabel: commonT('back'),
     dashboardT: t,
@@ -68,7 +50,6 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
     newRecurringT,
     returnTo,
   });
-  const bookingStatusLabels = buildBookingStatusLabels(bookingT);
   const showBackLink = Boolean(backHref) || Boolean(onBackOverride);
   const effectivePageTitle = pageTitleOverride ?? pageTitle;
   const effectiveBackLabel = backLabelOverride ?? backLabel;
@@ -116,44 +97,12 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
 
       <div className="ml-auto flex items-center gap-3">
         {action}
-        {topbarStatus?.bookingStatus && isBookingRoute && (
-          <Badge
-            className={cn(
-              'shrink-0 rounded-full border-0 px-3.5 py-2 text-[0.875rem] font-semibold',
-              BOOKING_STATUS_CLASSES[topbarStatus.bookingStatus] ?? 'bg-gray-100 text-gray-600',
-            )}
-          >
-            {bookingStatusLabels[topbarStatus.bookingStatus]}
-          </Badge>
+        {topbarStatus?.topbarBadge && (
+          <TopbarStatusBadge
+            label={topbarStatus.topbarBadge.label}
+            tone={topbarStatus.topbarBadge.tone}
+          />
         )}
-        {topbarStatus?.serviceStatus && (serviceRouteMatch || isServicesCreateRoute) && (
-          <Badge
-            className={cn(
-              'shrink-0 rounded-full border-0 px-3.5 py-2 text-[0.875rem] font-semibold',
-              topbarStatus.serviceStatus === 'ACTIVE'
-                ? 'bg-emerald-100 text-emerald-700'
-                : 'bg-slate-100 text-slate-600',
-            )}
-          >
-            {topbarStatus.serviceStatus === 'ACTIVE'
-              ? servicesT('statusActive')
-              : servicesT('statusInactive')}
-          </Badge>
-        )}
-        {topbarStatus?.billingStatus && isBillingPageRoute(pathname) && (
-          <TopbarBillingBadge status={topbarStatus.billingStatus} />
-        )}
-        {topbarStatus?.staffRoleStatus &&
-          (isTeamInviteRoute || teamRouteMatch?.action === 'edit') && (
-            <Badge
-              data-testid="team-role-badge"
-              className="shrink-0 rounded-full border-0 bg-slate-100 px-3.5 py-2 text-[0.875rem] font-semibold text-slate-600"
-            >
-              {topbarStatus.staffRoleStatus === 'MANAGER'
-                ? teamT('roleManager')
-                : teamT('roleStaff')}
-            </Badge>
-          )}
 
         {/* suppressHydrationWarning: date may differ between server TZ and client TZ at midnight */}
         <span

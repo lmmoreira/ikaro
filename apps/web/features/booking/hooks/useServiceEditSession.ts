@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { StaffServiceResponse } from '@ikaro/types';
 import { useActivateService } from '@/features/booking/services/useServices';
 import type { ServiceEditTabKey, ServiceTabAction } from '@/features/booking/types/service';
@@ -7,7 +7,6 @@ import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 
 type FormFeedback = ReturnType<typeof useFormFeedback>;
-type ServiceStatusListener = (status: 'ACTIVE' | 'INACTIVE') => void;
 
 // Which tab is open, which tabs hold unsaved edits and the primary action each config tab
 // registers with the page.
@@ -62,20 +61,12 @@ function useConfigTabFacts(service: StaffServiceResponse) {
   return { hasLegs, markHasLegs, savedRequirements, setSavedRequirements };
 }
 
-// Whether the service is active, the activation request, and the topbar's status badge.
-function useServiceActivation(
-  service: StaffServiceResponse,
-  feedback: FormFeedback,
-  onStatusChange: ServiceStatusListener | undefined,
-) {
+// Whether the service is active and the activation request.
+function useServiceActivation(service: StaffServiceResponse, feedback: FormFeedback) {
   const locale = useResolvedLocale();
   const activateServiceMutation = useActivateService();
   const [isActive, setIsActive] = useState(service.isActive);
   const [isActivatingLocal, setIsActivatingLocal] = useState(false);
-
-  useEffect(() => {
-    onStatusChange?.(isActive ? 'ACTIVE' : 'INACTIVE');
-  }, [isActive, onStatusChange]);
 
   async function activate(): Promise<void> {
     feedback.clear();
@@ -99,8 +90,6 @@ interface UseServiceEditSessionParams {
   readonly service: StaffServiceResponse;
   readonly feedback: FormFeedback;
   readonly dismissCreatedNotice: () => void;
-  // Told the service's status on mount and after an activation (the dashboard topbar's badge).
-  readonly onStatusChange?: ServiceStatusListener;
 }
 
 // What ServiceEditPage coordinates across its five tabs.
@@ -108,11 +97,10 @@ export function useServiceEditSession({
   service,
   feedback,
   dismissCreatedNotice,
-  onStatusChange,
 }: UseServiceEditSessionParams) {
   const tabs = useEditTabs(dismissCreatedNotice);
   const facts = useConfigTabFacts(service);
-  const activation = useServiceActivation(service, feedback, onStatusChange);
+  const activation = useServiceActivation(service, feedback);
 
   return { ...tabs, ...facts, ...activation };
 }

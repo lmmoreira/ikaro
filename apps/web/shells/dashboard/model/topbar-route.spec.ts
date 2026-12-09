@@ -69,10 +69,4 @@ describe('resolveTopbarRouteState: the other sections still resolve as before', 
   ])('titles %s with %s', (pathname, key) => {
     expect(resolve(pathname).pageTitle).toBe(key);
   });
-
-  it('flags the team invite and the services create routes', () => {
-    expect(resolve('/dashboard/team/invite').isTeamInviteRoute).toBe(true);
-    expect(resolve('/dashboard/services/new').isServicesCreateRoute).toBe(true);
-    expect(resolve('/dashboard/billing').isTeamInviteRoute).toBe(false);
-  });
 });

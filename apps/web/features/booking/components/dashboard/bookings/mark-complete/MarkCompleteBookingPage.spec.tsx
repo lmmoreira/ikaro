@@ -29,7 +29,7 @@ const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const completeBookingMutateAsync = vi.hoisted(() => vi.fn());
-const setBookingStatus = vi.hoisted(() => vi.fn());
+const setTopbarBadge = vi.hoisted(() => vi.fn());
 let fetchSpy: ReturnType<typeof vi.spyOn> | null = null;
 
 vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
@@ -46,8 +46,7 @@ vi.mock('@/features/booking/api/booking', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    bookingStatus: null,
-    setBookingStatus,
+    setTopbarBadge,
     setOnBackOverride,
   }),
 }));
@@ -121,7 +120,7 @@ function makeBooking(): StaffBookingDetailResponse {
 
 beforeEach(() => {
   completeBookingMutateAsync.mockReset();
-  setBookingStatus.mockReset();
+  setTopbarBadge.mockReset();
   vi.mocked(createAttachmentSignedUrl).mockReset();
   vi.mocked(getBooking).mockReset();
   fetchSpy?.mockRestore();
@@ -129,6 +128,22 @@ beforeEach(() => {
 });
 
 describe('MarkCompleteBookingPage', () => {
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(
+      <MarkCompleteBookingPage
+        booking={makeBooking()}
+        tenantSlug="lavacar-beloauto"
+        backHref="/dashboard/bookings"
+        agendaHref="/dashboard/bookings"
+        pointsPerCurrencyUnit={10}
+      />,
+    );
+
+    unmount();
+
+    expect(setTopbarBadge).toHaveBeenLastCalledWith(null);
+  });
+
   it('submits the charged amounts and shows the success state', async () => {
     const user = userEvent.setup();
     completeBookingMutateAsync.mockResolvedValue(undefined);
@@ -148,7 +163,7 @@ describe('MarkCompleteBookingPage', () => {
       />,
     );
 
-    expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
+    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Aprovado', tone: 'success' });
     await user.clear(screen.getAllByRole('spinbutton')[1]);
     await user.type(screen.getAllByRole('spinbutton')[1], '70');
     await user.click(screen.getAllByRole('button', { name: 'Confirmar conclusão' })[0]);
@@ -171,7 +186,7 @@ describe('MarkCompleteBookingPage', () => {
       'src',
       'https://cdn.example.com/before.jpg',
     );
-    expect(setBookingStatus).toHaveBeenCalledWith('COMPLETED');
+    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Concluído', tone: 'slate' });
   });
 
   it('blocks empty charged amounts before submitting', async () => {

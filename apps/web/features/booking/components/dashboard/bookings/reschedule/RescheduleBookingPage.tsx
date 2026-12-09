@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type SubmitEvent } from 'react';
+import { useMemo, useState, type SubmitEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   BOOKING_STATUS,
@@ -22,7 +22,7 @@ import {
   resolveErrorMessageFromApiError,
 } from '@/shared/lib/i18n/resolve-error-message';
 import { useRescheduleBooking } from '@/features/booking/hooks/useBookingMutations';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { useBookingTopbarBadge } from '../use-booking-topbar-badge';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { SlotConflictAlert } from './SlotConflictAlert';
@@ -63,8 +63,7 @@ export function RescheduleBookingPage({
   const locale = useResolvedLocale();
   const { formatDateLong, formatCalendarDateLong, formatTime } = useFormatting();
   const rescheduleBookingMutation = useRescheduleBooking();
-  const topbarStatus = useDashboardTopbarStatus();
-  const setTopbarBookingStatus = topbarStatus?.setBookingStatus;
+  const setTopbarBookingStatus = useBookingTopbarBadge(booking.status);
   const initialDate = booking.scheduledAt.slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
@@ -89,17 +88,6 @@ export function RescheduleBookingPage({
     !rescheduled && (selectedSlot !== null || adminNotes !== '' || selectedDate !== initialDate);
   const leaveGuard = useDashboardLeaveGuard(isDirty, backHref);
 
-  useEffect(() => {
-    setTopbarBookingStatus?.(booking.status);
-  }, [booking.status, setTopbarBookingStatus]);
-
-  useEffect(
-    () => () => {
-      setTopbarBookingStatus?.(null);
-    },
-    [setTopbarBookingStatus],
-  );
-
   async function performReschedule(startsAt: string): Promise<void> {
     setIsSubmittingLocal(true);
     setError(null);
@@ -114,7 +102,7 @@ export function RescheduleBookingPage({
           body: { scheduledAt: startsAt, ...(notes ? { adminNotes: notes } : {}) },
         });
       }
-      setTopbarBookingStatus?.(BOOKING_STATUS.APPROVED);
+      setTopbarBookingStatus(BOOKING_STATUS.APPROVED);
       if (onRescheduled) {
         onRescheduled();
         return;
