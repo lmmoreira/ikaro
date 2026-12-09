@@ -6,6 +6,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ApiError } from '@/shared/lib/api/errors';
 import { fetchBookingAvailability } from '@/features/booking/api/availability';
+import { BOOKING_TOPBAR_BADGE_CASES } from '../topbar-badge.fixture';
 import { RescheduleBookingPage } from './RescheduleBookingPage';
 
 const setOnBackOverride = vi.fn();
@@ -128,6 +129,43 @@ beforeEach(() => {
 });
 
 describe('RescheduleBookingPage', () => {
+  it.each(BOOKING_TOPBAR_BADGE_CASES)(
+    'shows a %s booking in the topbar as its label and tone (%s)',
+    (status, locale, label, tone) => {
+      renderWithIntl(
+        <RescheduleBookingPage
+          booking={{ ...makeBooking(), status }}
+          tenantSlug="lavacar-bh"
+          maxBookingAdvanceDays={90}
+          timezone="UTC"
+          backHref="/dashboard/bookings/b-1"
+          agendaHref="/dashboard/schedule?weekStart=2026-06-16&date=2026-06-16"
+        />,
+        { locale },
+      );
+
+      expect(setTopbarBadge).toHaveBeenCalledWith({ label, tone });
+    },
+  );
+
+  it('shows no badge, and ignores a status change, when the topbar badge is turned off', () => {
+    renderWithIntl(
+      <RescheduleBookingPage
+        booking={makeBooking()}
+        tenantSlug="lavacar-bh"
+        maxBookingAdvanceDays={90}
+        timezone="UTC"
+        backHref="/dashboard/bookings/b-1"
+        agendaHref="/dashboard/schedule?weekStart=2026-06-16&date=2026-06-16"
+        showTopbarBadge={false}
+      />,
+    );
+
+    expect(setTopbarBadge).not.toHaveBeenCalledWith(
+      expect.objectContaining({ tone: expect.anything() }),
+    );
+  });
+
   it('clears the topbar badge when it unmounts', () => {
     const { unmount } = renderWithIntl(
       <RescheduleBookingPage

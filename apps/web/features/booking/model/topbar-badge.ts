@@ -18,11 +18,19 @@ export function buildBookingTopbarBadge(
   return { label: buildBookingStatusLabels(t)[status], tone: BOOKING_STATUS_TONE[status] };
 }
 
-type ServiceStatusTranslate = (key: 'statusActive' | 'statusInactive') => string;
+type ServiceStatusKey = 'statusActive' | 'statusInactive';
+type ServiceStatusTranslate = (key: ServiceStatusKey) => string;
 
-// The dashboard topbar's badge for a service: Ativo (green) or Inativo (slate).
+// Ativo (green) or Inativo (slate), looked up by the service's `isActive` rather than branched on.
+const SERVICE_TOPBAR_BADGE: Record<`${boolean}`, { labelKey: ServiceStatusKey; tone: BadgeTone }> =
+  {
+    true: { labelKey: 'statusActive', tone: 'success' },
+    false: { labelKey: 'statusInactive', tone: 'slate' },
+  };
+
+// The dashboard topbar's badge for a service.
 export function buildServiceTopbarBadge(isActive: boolean, t: ServiceStatusTranslate): TopbarBadge {
-  return isActive
-    ? { label: t('statusActive'), tone: 'success' }
-    : { label: t('statusInactive'), tone: 'slate' };
+  const { labelKey, tone } = SERVICE_TOPBAR_BADGE[`${isActive}`];
+
+  return { label: t(labelKey), tone };
 }

@@ -25,9 +25,15 @@ export function isTeamInviteRoute(pathname: string): boolean {
   return pathname === '/dashboard/team/invite';
 }
 
-export function resolveTeamLayoutPlan(pathname: string, inviteLabel: string): TeamLayoutPlan {
+// The invite form's role badge is seeded only when the form will mount: a locked tenant gets the
+// gate instead, so nothing would ever clear it.
+export function resolveTeamLayoutPlan(
+  pathname: string,
+  inviteLabel: string,
+  locked: boolean,
+): TeamLayoutPlan {
   return {
-    initialStaffRoleStatus: isTeamInviteRoute(pathname) ? 'STAFF' : null,
+    initialStaffRoleStatus: isTeamInviteRoute(pathname) && !locked ? 'STAFF' : null,
     createAction:
       pathname === '/dashboard/team'
         ? { href: '/dashboard/team/invite', label: inviteLabel }

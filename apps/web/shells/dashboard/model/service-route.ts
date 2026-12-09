@@ -18,3 +18,9 @@ export function matchServiceRoute(pathname: string): ServiceRouteMatch | null {
 export function isServiceCreateRoute(pathname: string): boolean {
   return pathname === '/dashboard/services/new';
 }
+
+// A new service starts active, but only when its form will mount: a locked tenant gets the gate
+// instead, so nothing would ever clear a badge seeded for it.
+export function resolveServiceCreateSeed(pathname: string, locked: boolean): true | null {
+  return isServiceCreateRoute(pathname) && !locked ? true : null;
+}

@@ -111,22 +111,46 @@ describe('BillingPage', () => {
     expect(topbarStatus()).toHaveTextContent('Ativa|success');
   });
 
-  // The six badges (label and tone), each reached from the summary state that produces it.
-  it.each([
-    ['Em teste|info', { status: 'TRIALING' as const, planConfirmationRequired: true }],
-    ['Ativa|success', { status: 'ACTIVE' as const }],
-    ['Em atraso|warning', { status: 'PAST_DUE' as const }],
+  // The six badges (label and tone, in both locales), each reached from the summary state that
+  // produces it.
+  const BADGE_CASES = [
+    [
+      'Em teste|info',
+      'Trial|info',
+      { status: 'TRIALING' as const, planConfirmationRequired: true },
+    ],
+    ['Ativa|success', 'Active|success', { status: 'ACTIVE' as const }],
+    ['Em atraso|warning', 'Past due|warning', { status: 'PAST_DUE' as const }],
     [
       'Suspensa|destructive',
+      'Suspended|destructive',
       { status: 'SUSPENDED' as const, suspensionReason: 'NON_PAYMENT' as const },
     ],
-    ['Cancelando|neutral', { status: 'ACTIVE' as const, cancelAt: '2026-11-09T02:59:59.999Z' }],
-    ['Isenta|neutral', { exempt: true }],
-  ])('registers %s in the topbar for its summary', async (badge, overrides) => {
-    getBillingSummary.mockResolvedValue(makeBillingSummary(overrides));
-    renderPage();
+    [
+      'Cancelando|neutral',
+      'Canceling|neutral',
+      { status: 'ACTIVE' as const, cancelAt: '2026-11-09T02:59:59.999Z' },
+    ],
+    ['Isenta|neutral', 'Exempt|neutral', { exempt: true }],
+  ] as const;
 
-    await screen.findByRole('tab', { name: 'Resumo' });
+  it.each(BADGE_CASES)(
+    'registers %s in the topbar for its summary',
+    async (badge, _en, overrides) => {
+      getBillingSummary.mockResolvedValue(makeBillingSummary(overrides));
+      renderPage();
+
+      await screen.findByRole('tab', { name: 'Resumo' });
+
+      expect(topbarStatus()).toHaveTextContent(badge);
+    },
+  );
+
+  it.each(BADGE_CASES)('registers %s in English: %s', async (_pt, badge, overrides) => {
+    getBillingSummary.mockResolvedValue(makeBillingSummary(overrides));
+    renderPage(null, 'en');
+
+    await screen.findByRole('tab', { name: 'Summary' });
 
     expect(topbarStatus()).toHaveTextContent(badge);
   });

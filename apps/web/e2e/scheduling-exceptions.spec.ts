@@ -149,6 +149,9 @@ test.describe('M23-S14 — Reservas a resolver', () => {
       await cardOf(group, confirmed.contactName).getByRole('link', { name: 'Reagendar' }).click();
       await expect(page).toHaveURL(/\/dashboard\/scheduling-exceptions\/[^/]+\/reschedule$/);
       // The staff reschedule page itself: the day strip and the slot grid.
+      await test.step('the worklist reschedule shows no booking status badge in the topbar', async () => {
+        await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveCount(0);
+      });
       await page.locator('[data-testid="day-option"]:not([disabled])').last().click();
       await page.locator('[data-testid="time-slot"]').first().click();
       await page.getByRole('button', { name: 'Reagendar' }).first().click();

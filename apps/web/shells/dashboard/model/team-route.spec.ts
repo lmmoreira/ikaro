@@ -39,21 +39,28 @@ describe('isTeamInviteRoute', () => {
 
 describe('resolveTeamLayoutPlan', () => {
   it('seeds STAFF as the initial role status and no create action on the invite route', () => {
-    expect(resolveTeamLayoutPlan('/dashboard/team/invite', 'Convidar membro')).toEqual({
+    expect(resolveTeamLayoutPlan('/dashboard/team/invite', 'Convidar membro', false)).toEqual({
       initialStaffRoleStatus: 'STAFF',
       createAction: null,
     });
   });
 
   it('provides a create action and no initial role status on the list route', () => {
-    expect(resolveTeamLayoutPlan('/dashboard/team', 'Convidar membro')).toEqual({
+    expect(resolveTeamLayoutPlan('/dashboard/team', 'Convidar membro', false)).toEqual({
       initialStaffRoleStatus: null,
       createAction: { href: '/dashboard/team/invite', label: 'Convidar membro' },
     });
   });
 
   it('returns no action and no initial role status on the detail route', () => {
-    expect(resolveTeamLayoutPlan('/dashboard/team/staff-1', 'Convidar membro')).toEqual({
+    expect(resolveTeamLayoutPlan('/dashboard/team/staff-1', 'Convidar membro', false)).toEqual({
+      initialStaffRoleStatus: null,
+      createAction: null,
+    });
+  });
+
+  it('seeds no role status on the invite route of a locked tenant, whose form never mounts', () => {
+    expect(resolveTeamLayoutPlan('/dashboard/team/invite', 'Convidar membro', true)).toEqual({
       initialStaffRoleStatus: null,
       createAction: null,
     });

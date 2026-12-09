@@ -12,7 +12,10 @@ import {
   loadServiceDetailRouteData,
   loadServiceEditRouteData,
 } from '@/shells/dashboard/model/service-route.server';
-import { matchServiceRoute } from '@/shells/dashboard/model/service-route';
+import {
+  matchServiceRoute,
+  resolveServiceCreateSeed,
+} from '@/shells/dashboard/model/service-route';
 import { createTranslator } from 'next-intl';
 import { buildServiceTopbarBadge } from '@/features/booking/model/topbar-badge';
 
@@ -35,7 +38,10 @@ export default async function ServicesLayout({
   });
   const serviceRouteMatch = matchServiceRoute(pathname);
   // A new service starts active; an existing one shows its own status.
-  let initialServiceActive: boolean | null = pathname === '/dashboard/services/new' ? true : null;
+  let initialServiceActive: boolean | null = resolveServiceCreateSeed(
+    pathname,
+    isShellRouteLocked(shell),
+  );
   const createAction =
     pathname === '/dashboard/services'
       ? { href: '/dashboard/services/new', label: t('create') }

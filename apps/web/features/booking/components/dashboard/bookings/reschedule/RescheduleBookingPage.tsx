@@ -47,6 +47,9 @@ interface RescheduleBookingPageProps {
     readonly adminNotes?: string;
   }) => Promise<void>;
   readonly onRescheduled?: () => void;
+  // The booking's status badge in the topbar belongs to the booking's own routes; the "Reservas a
+  // resolver" route is not one, and its topbar never showed it.
+  readonly showTopbarBadge?: boolean;
 }
 
 export function RescheduleBookingPage({
@@ -58,12 +61,13 @@ export function RescheduleBookingPage({
   agendaHref,
   confirmReschedule,
   onRescheduled,
+  showTopbarBadge = true,
 }: RescheduleBookingPageProps): React.JSX.Element {
   const t = useTranslations('dashboard.bookingDetail');
   const locale = useResolvedLocale();
   const { formatDateLong, formatCalendarDateLong, formatTime } = useFormatting();
   const rescheduleBookingMutation = useRescheduleBooking();
-  const setTopbarBookingStatus = useBookingTopbarBadge(booking.status);
+  const setTopbarBookingStatus = useBookingTopbarBadge(showTopbarBadge ? booking.status : null);
   const initialDate = booking.scheduledAt.slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);

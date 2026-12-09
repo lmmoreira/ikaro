@@ -6,6 +6,7 @@ import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { createAttachmentSignedUrl } from '@/features/booking/api/public';
 import { getBooking } from '@/features/booking/api/booking';
+import { BOOKING_TOPBAR_BADGE_CASES } from '../topbar-badge.fixture';
 import { MarkCompleteBookingPage } from './MarkCompleteBookingPage';
 
 const setOnBackOverride = vi.fn();
@@ -128,6 +129,24 @@ beforeEach(() => {
 });
 
 describe('MarkCompleteBookingPage', () => {
+  it.each(BOOKING_TOPBAR_BADGE_CASES)(
+    'shows a %s booking in the topbar as its label and tone (%s)',
+    (status, locale, label, tone) => {
+      renderWithIntl(
+        <MarkCompleteBookingPage
+          booking={{ ...makeBooking(), status }}
+          tenantSlug="lavacar-beloauto"
+          backHref="/dashboard/bookings"
+          agendaHref="/dashboard/bookings"
+          pointsPerCurrencyUnit={10}
+        />,
+        { locale },
+      );
+
+      expect(setTopbarBadge).toHaveBeenCalledWith({ label, tone });
+    },
+  );
+
   it('clears the topbar badge when it unmounts', () => {
     const { unmount } = renderWithIntl(
       <MarkCompleteBookingPage

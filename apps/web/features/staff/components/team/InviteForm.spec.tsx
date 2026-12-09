@@ -59,6 +59,16 @@ describe('InviteForm', () => {
     expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Equipe', tone: 'slate' });
   });
 
+  it('shows the role badge in English too', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<InviteForm />, { locale: 'en' });
+    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Staff', tone: 'slate' });
+
+    await user.click(getRoleOption('MANAGER'));
+
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Manager', tone: 'slate' });
+  });
+
   it('clears the topbar badge when it unmounts', () => {
     const { unmount } = renderWithIntl(<InviteForm />);
 

@@ -59,6 +59,12 @@ describe('ServiceCreatePage', () => {
     expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Ativo', tone: 'success' });
   });
 
+  it('shows the new service as Active in the topbar in English too', () => {
+    renderWithIntl(<ServiceCreatePage />, { locale: 'en' });
+
+    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Active', tone: 'success' });
+  });
+
   it('clears the topbar badge when it unmounts', () => {
     const { unmount } = renderWithIntl(<ServiceCreatePage />);
 

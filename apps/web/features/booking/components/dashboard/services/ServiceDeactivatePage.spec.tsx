@@ -115,6 +115,18 @@ describe('ServiceDeactivatePage', () => {
     expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Inativo', tone: 'slate' });
   });
 
+  it('shows the service as Active, then Inactive once deactivated, in English too', async () => {
+    const user = userEvent.setup();
+    mockDeactivateService.mockResolvedValue(undefined);
+
+    renderWithIntl(<ServiceDeactivatePage service={service} />, { locale: 'en' });
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Active', tone: 'success' });
+
+    await user.click(screen.getAllByRole('button', { name: 'Confirm deactivation' })[0]);
+
+    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Inactive', tone: 'slate' });
+  });
+
   it('clears the topbar badge when it unmounts', () => {
     const { unmount } = renderWithIntl(<ServiceDeactivatePage service={service} />);
 

@@ -7,6 +7,7 @@ import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { ApiError, ForbiddenError } from '@/shared/lib/api/errors';
 import { TenantProvider } from '@/providers/tenant-provider';
 import { getBooking } from '@/features/booking/api/booking';
+import { BOOKING_TOPBAR_BADGE_CASES } from '@/features/booking/components/dashboard/bookings/topbar-badge.fixture';
 import { fetchBookingAvailability } from '@/features/booking/api/availability';
 import { BookingDetailPage } from './BookingDetailPage';
 
@@ -175,6 +176,18 @@ beforeEach(() => {
 });
 
 describe('BookingDetailPage', () => {
+  it.each(BOOKING_TOPBAR_BADGE_CASES)(
+    'shows a %s booking in the topbar as its label and tone (%s)',
+    (status, locale, label, tone) => {
+      renderWithIntl(
+        <BookingDetailPage booking={makeBooking({ status })} tenantSlug="lavacar-bh" />,
+        { locale },
+      );
+
+      expect(setTopbarBadge).toHaveBeenCalledWith({ label, tone });
+    },
+  );
+
   it('clears the topbar badge when it unmounts', () => {
     const { unmount } = renderWithIntl(
       <BookingDetailPage booking={makeBooking()} tenantSlug="lavacar-bh" />,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, renderHook, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   DashboardTopbarStatusProvider,
@@ -85,6 +86,40 @@ describe('useTopbarBadge', () => {
     expect(screen.getByTestId('badge')).toHaveTextContent('Concluído|slate');
 
     unmount();
+  });
+
+  it('ignores the setter once the page is gone, so a request settling late cannot badge the next page', () => {
+    let setLate: (next: DashboardTopbarBadge | null) => void = () => undefined;
+    function CapturingPage({
+      onSetter,
+    }: {
+      readonly onSetter: (setter: (next: DashboardTopbarBadge | null) => void) => void;
+    }): React.JSX.Element {
+      const setter = useTopbarBadge(APPROVED);
+      useEffect(() => onSetter(setter), [onSetter, setter]);
+
+      return <p>page</p>;
+    }
+    const { rerender } = render(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+        <CapturingPage
+          onSetter={(setter) => {
+            setLate = setter;
+          }}
+        />
+      </DashboardTopbarStatusProvider>,
+    );
+    rerender(
+      <DashboardTopbarStatusProvider>
+        <Probe />
+      </DashboardTopbarStatusProvider>,
+    );
+    expect(screen.getByTestId('badge')).toHaveTextContent('none');
+
+    act(() => setLate(COMPLETED));
+
+    expect(screen.getByTestId('badge')).toHaveTextContent('none');
   });
 
   it('does nothing outside the dashboard topbar provider', () => {

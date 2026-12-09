@@ -127,6 +127,14 @@ describe('ServiceEditPage', () => {
     expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Ativo', tone: 'success' });
   });
 
+  it('shows the service as Active in the topbar in English too', () => {
+    renderWithIntl(<ServiceEditPage service={service} intakeSchema={intakeSchema} />, {
+      locale: 'en',
+    });
+
+    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Active', tone: 'success' });
+  });
+
   it('clears the topbar badge when it unmounts', () => {
     const { unmount } = renderWithIntl(
       <ServiceEditPage service={service} intakeSchema={intakeSchema} />,

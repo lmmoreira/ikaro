@@ -6,7 +6,10 @@ import { DashboardLayoutShell } from '@/shells/dashboard/components/DashboardLay
 import { getAccessToken } from '@/features/auth/get-access-token';
 import { decodeJwtPayload } from '@/features/auth/decode-jwt';
 import { buildStaffRoleTopbarBadge } from '@/features/staff/model/staff-role-badge';
-import { loadDashboardShellContext } from '@/shells/dashboard/model/dashboard-shell-context';
+import {
+  isShellRouteLocked,
+  loadDashboardShellContext,
+} from '@/shells/dashboard/model/dashboard-shell-context';
 import { resolveTeamLayoutPlan } from '@/shells/dashboard/model/team-route';
 
 interface TeamLayoutProps {
@@ -26,7 +29,11 @@ export default async function TeamLayout({
     messages: shell.messages as IntlMessages,
     namespace: 'dashboard.teamPage',
   });
-  const { initialStaffRoleStatus, createAction } = resolveTeamLayoutPlan(pathname, t('invite'));
+  const { initialStaffRoleStatus, createAction } = resolveTeamLayoutPlan(
+    pathname,
+    t('invite'),
+    isShellRouteLocked(shell),
+  );
 
   return (
     <DashboardLayoutShell
