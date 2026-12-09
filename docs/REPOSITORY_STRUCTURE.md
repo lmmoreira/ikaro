@@ -167,7 +167,7 @@ apps/web/
 ├── proxy.ts                 # route protection (Next.js 16 proxy, formerly middleware)
 ├── features/
 │   ├── auth/
-│   ├── billing/              # partly built (M25-S29): components/ FeatureGate, LockedFeaturePage, LockedFeatureCard, ManagerSuspendedNotice, StaffSuspendedNotice; the manager billing page and banner are planned (M26)
+│   ├── billing/              # partly built: components/ the Assinatura page (BillingPage and its tabs), FeatureGate and the locked screens, SubscriptionBanner, DismissedBannersProvider, the suspended notices; hooks/ (summary, plan, pay, banner dismissal); model/ (view model, banner-state); api/
 │   ├── booking/
 │   ├── customer/
 │   ├── loyalty/
