@@ -337,6 +337,27 @@ describe('CancelSubscriptionPage states', () => {
     expect(when).not.toHaveTextContent('Você continua usando tudo até');
   });
 
+  it('shows the load error, never a confirmation from the cached reading, when the refresh fails, and recovers on retry (named)', async () => {
+    // The cache says "an unpaid trial": a payment may have landed since, so its terms must not be offered.
+    seeded = UNPAID_TRIAL;
+    api.getBillingSummary.mockRejectedValueOnce(new ApiError(500, 'x'));
+    renderPage();
+
+    const error = await screen.findByTestId('billing-cancel-load-error');
+    expect(error).toHaveTextContent('Não foi possível carregar sua assinatura');
+    expect(screen.queryByTestId('cancel-when')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('nada foi cobrado');
+
+    // The retry reads again; the fresh reading (a paid trial now) is the one the page words.
+    api.getBillingSummary.mockResolvedValueOnce(PAID_TRIAL);
+    await userEvent.click(within(error).getByRole('button', { name: 'Tentar novamente' }));
+
+    const when = await screen.findByTestId('cancel-when');
+    expect(when).toHaveTextContent('ao fim do primeiro período pago');
+    expect(screen.queryByTestId('billing-cancel-load-error')).not.toBeInTheDocument();
+  });
+
   it('draws nothing and makes no request for a non-manager session', () => {
     tenant.value = { tenantId: 't-1', tenantSlug: 'lavacar', role: 'STAFF' };
     renderPage();

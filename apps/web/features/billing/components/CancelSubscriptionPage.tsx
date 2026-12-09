@@ -247,10 +247,11 @@ function CancelLoadError({ onRetry }: Readonly<{ onRetry: () => void }>): React.
 function CancelPageContent({ tenantName }: CancelSubscriptionPageProps): React.JSX.Element | null {
   const router = useRouter();
   const query = useBillingSummary();
-  // The wording must come from a reading taken after this page opened, not from a cache that an earlier
-  // visit left behind: the page waits for the refetch. A refetch that failed falls back to what is
-  // cached (the cancel's own answer stays authoritative).
-  const reading = query.isFetchedAfterMount || query.isError ? query.data : undefined;
+  // The wording must come from a reading taken after this page opened and that SUCCEEDED, never from a
+  // cache that an earlier visit left behind: a failed refetch keeps the old data and sets `isError`, and
+  // an old reading can state terms that are no longer true (a payment landed since). So the page waits
+  // for the refetch, and when it fails it shows the load error with a retry instead of a confirmation.
+  const reading = query.isFetchedAfterMount && !query.isError ? query.data : undefined;
   const summary = useFirstValue(reading);
   const nothingToCancel = summary !== undefined && (summary.provisioning || !summary.canCancel);
 
