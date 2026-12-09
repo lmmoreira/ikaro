@@ -68,8 +68,12 @@ test.describe('service creation flows', () => {
       await expect(page.getByRole('tab', { name: tab })).toBeVisible();
     }
 
-    await page.goto('/dashboard/services');
-    await expect(page.getByRole('link', { name: new RegExp(serviceName) })).toBeVisible();
+    await test.step('the in-app trip back to the list leaves no badge in the topbar', async () => {
+      await page.getByTestId('topbar-back-button').click();
+      await expect(page).toHaveURL(/\/dashboard\/services$/);
+      await expect(page.getByRole('link', { name: new RegExp(serviceName) })).toBeVisible();
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveCount(0);
+    });
     await expect(page.getByRole('link', { name: new RegExp(serviceName) })).toContainText('Ativo');
   });
 

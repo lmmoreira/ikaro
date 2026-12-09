@@ -10,7 +10,7 @@ export interface BookingDetailTopbarHandle {
 
 // Keeps the dashboard topbar's back link in step with the booking detail page and clears it when
 // the page unmounts (extracted from BookingDetailPage for the file-length cap). The status badge is
-// `useBookingTopbarBadge`'s.
+// `BookingTopbarBadge`'s.
 export function useBookingDetailTopbarSync(
   returnTo: string | null,
   topbar: BookingDetailTopbarHandle | null,
