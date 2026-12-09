@@ -46,6 +46,7 @@ test.describe('customer my-account: recurring reservations (M23-S12, UC-070)', (
           customer.page,
           LIST_URL,
           `/${TENANT_SLUG}/my-account/bookings`,
+          'section-active',
         );
       });
     } finally {

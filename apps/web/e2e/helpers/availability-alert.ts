@@ -112,10 +112,14 @@ export async function expectPhoneListBackToBookings(
   page: Page,
   listUrl: string,
   bookingsUrl: string,
+  listTestId: string,
 ): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(listUrl);
   expect(page.viewportSize()?.width).toBe(390);
+  // The route's error view shows the same back and hides the bar too, so the list itself must be
+  // on screen before its navigation counts.
+  await expect(page.getByTestId(listTestId)).toBeVisible();
 
   await expect(page.getByTestId('topbar-back-link')).toHaveText('Agendamentos');
   await expect(page.getByRole('navigation', { name: 'customer-bottom-nav' })).toHaveCount(0);
