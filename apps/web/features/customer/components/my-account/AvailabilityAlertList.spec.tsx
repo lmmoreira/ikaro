@@ -3,6 +3,10 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AvailabilityAlertList } from './AvailabilityAlertList';
 import { makeAlert } from './availability-alert.fixture';
+import {
+  CustomerTopbarStatusProvider,
+  useCustomerTopbarStatus,
+} from '../customer-topbar-status-context';
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'pt-BR',
@@ -29,7 +33,30 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+function BackProbe(): React.JSX.Element {
+  const status = useCustomerTopbarStatus();
+  return (
+    <p data-testid="back">
+      {status?.backHrefOverride ?? 'none'}|{status?.backLabelOverride ?? 'none'}
+    </p>
+  );
+}
+
 describe('AvailabilityAlertList', () => {
+  it.each([
+    ['with alerts', [makeAlert({ id: 'a', status: 'ACTIVE' })]],
+    ['empty', []],
+  ])('shows the back to Agendamentos, %s', (_state, alerts) => {
+    render(
+      <CustomerTopbarStatusProvider>
+        <BackProbe />
+        <AvailabilityAlertList tenantSlug="vitta" alerts={alerts} />
+      </CustomerTopbarStatusProvider>,
+    );
+
+    expect(screen.getByTestId('back')).toHaveTextContent('/vitta/my-account/bookings|nav.bookings');
+  });
+
   it('puts active alerts first and the finished ones under the history, each with its badge', () => {
     render(
       <AvailabilityAlertList

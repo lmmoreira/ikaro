@@ -3,6 +3,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecurringBookingScheduleListItem } from '@ikaro/types';
 import { RecurringScheduleList } from './RecurringScheduleList';
+import {
+  CustomerTopbarStatusProvider,
+  useCustomerTopbarStatus,
+} from '../customer-topbar-status-context';
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'pt-BR',
@@ -53,7 +57,32 @@ function makeSchedule(
   };
 }
 
+function BackProbe(): React.JSX.Element {
+  const status = useCustomerTopbarStatus();
+  return (
+    <p data-testid="back">
+      {status?.backHrefOverride ?? 'none'}|{status?.backLabelOverride ?? 'none'}
+    </p>
+  );
+}
+
 describe('RecurringScheduleList', () => {
+  it.each([
+    ['with schedules', [makeSchedule()]],
+    ['empty', []],
+  ])('shows the back to Agendamentos, %s', (_state, schedules) => {
+    render(
+      <CustomerTopbarStatusProvider>
+        <BackProbe />
+        <RecurringScheduleList tenantSlug="lavacar" schedules={schedules} />
+      </CustomerTopbarStatusProvider>,
+    );
+
+    expect(screen.getByTestId('back')).toHaveTextContent(
+      '/lavacar/my-account/bookings|nav.bookings',
+    );
+  });
+
   it('puts each status in its section with its badge', () => {
     render(
       <RecurringScheduleList

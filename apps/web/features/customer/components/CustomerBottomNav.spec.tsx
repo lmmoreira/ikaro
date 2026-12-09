@@ -65,6 +65,19 @@ describe('CustomerBottomNav', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it.each([
+    '/lavacar-bh/my-account/recurring-schedules',
+    '/lavacar-bh/my-account/recurring-schedules/new',
+    '/lavacar-bh/my-account/recurring-schedules/abc-123',
+    '/lavacar-bh/my-account/alerts',
+    '/lavacar-bh/my-account/alerts/abc-123',
+  ])('renders nothing on the drill-down route "%s" (negative guarantee)', (pathname) => {
+    vi.mocked(usePathname).mockReturnValue(pathname);
+    render(<CustomerBottomNav tenantSlug="lavacar-bh" />);
+
+    expect(screen.queryByRole('navigation', { name: 'customer-bottom-nav' })).toBeNull();
+  });
+
   it('uses the provided tenantSlug in all href values', () => {
     vi.mocked(usePathname).mockReturnValue('/outro-tenant/my-account');
     render(<CustomerBottomNav tenantSlug="outro-tenant" />);

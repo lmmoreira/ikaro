@@ -1,7 +1,6 @@
 'use client';
 
 import { PageHeader } from '@/shared/components/ui/page-header';
-import { useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { CustomerBookingListItem, RecurringBookingScheduleListItem } from '@ikaro/types';
@@ -20,7 +19,7 @@ import {
   recurringScheduleListPath,
   recurringScheduleRenewPath,
 } from '../../recurring-schedule-model';
-import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { DetailSection } from './DetailSection';
 import { RecurringScheduleOccurrences } from './RecurringScheduleOccurrences';
 import { RecurringSchedulePendingView } from './RecurringSchedulePendingView';
@@ -95,23 +94,13 @@ function ScheduleDetailBody({
   const t = useTranslations('customer.recurringSchedules');
   const { formatMoney } = useFormatting();
   const { recurrenceLine, formatDateKey } = useRecurrenceText();
-  const topbarStatus = useCustomerTopbarStatus();
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
   const listHref = recurringScheduleListPath(tenantSlug);
   const terminal = isTerminalRecurringSchedule(schedule.status);
 
   const backHref = returnTo ?? listHref;
   const backLabel = returnTo === null ? t('backToList') : t('backToBooking');
 
-  useEffect(() => {
-    setBackHrefOverride?.(backHref);
-    setBackLabelOverride?.(backLabel);
-    return () => {
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
-    };
-  }, [backHref, backLabel, setBackHrefOverride, setBackLabelOverride]);
+  useCustomerTopbarBack(backHref, backLabel);
 
   // The schedule item carries no price or booking count, so both come from the loaded bookings.
   const firstPrice = occurrences?.items[0]?.totalPrice.amount;

@@ -7,6 +7,7 @@ import { Card } from '@/shared/components/ui/card';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { OutcomePage, whatsappAction } from './OutcomePage';
 
 interface CancelErrorPageProps {
@@ -27,8 +28,6 @@ export function CancelErrorPage({
   const { formatMoney, formatTime, formatDateLong } = useFormatting();
   const topbarStatus = useCustomerTopbarStatus();
   const setBookingStatus = topbarStatus?.setBookingStatus;
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
 
   const serviceNames = booking.lines.map((line) => line.serviceName).join(', ');
   const scheduledAt = booking.scheduledAt === null ? null : new Date(booking.scheduledAt);
@@ -37,23 +36,12 @@ export function CancelErrorPage({
 
   useEffect(() => {
     setBookingStatus?.(booking.status);
-    setBackHrefOverride?.(backHref);
-    setBackLabelOverride?.(returnTo === null ? t('backToBooking') : t('backToSchedule'));
     return () => {
       setBookingStatus?.(null);
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
     };
-  }, [
-    backHref,
-    booking.status,
-    returnTo,
-    setBackHrefOverride,
-    setBackLabelOverride,
-    setBookingStatus,
-    t,
-    tenantSlug,
-  ]);
+  }, [booking.status, setBookingStatus]);
+
+  useCustomerTopbarBack(backHref, returnTo === null ? t('backToBooking') : t('backToSchedule'));
 
   return (
     <OutcomePage

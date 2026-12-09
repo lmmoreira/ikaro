@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { BookingErrorCode, type AvailabilityAlertResponse } from '@ikaro/types';
 import { cancelAvailabilityAlertAsCustomer } from '@/features/booking/api/availability-alerts';
 import { extractProblemCode } from '@/shared/lib/i18n/resolve-error-message';
 import { alertDetailPath, alertListPath } from '../../alert-model';
-import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { ConfirmPage } from './ConfirmPage';
 import { useAlertText } from './use-alert-text';
 
@@ -32,20 +32,10 @@ export function AvailabilityAlertCancelConfirm({
   const text = useAlertText();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
-  const topbarStatus = useCustomerTopbarStatus();
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
   const detailHref = alertDetailPath(tenantSlug, alert.id);
   const listHref = alertListPath(tenantSlug);
 
-  useEffect(() => {
-    setBackHrefOverride?.(detailHref);
-    setBackLabelOverride?.(t('backToAlert'));
-    return () => {
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
-    };
-  }, [detailHref, setBackHrefOverride, setBackLabelOverride, t]);
+  useCustomerTopbarBack(detailHref, t('backToAlert'));
 
   async function handleConfirm(): Promise<void> {
     setIsSubmitting(true);

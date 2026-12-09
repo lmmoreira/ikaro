@@ -51,6 +51,27 @@ describe('CustomerTabNav', () => {
     );
   });
 
+  it.each([
+    '/lavacar-bh/my-account/recurring-schedules',
+    '/lavacar-bh/my-account/recurring-schedules/abc-123',
+    '/lavacar-bh/my-account/alerts',
+    '/lavacar-bh/my-account/alerts/abc-123/cancel',
+  ])('marks bookings as the active tab on "%s"', (pathname) => {
+    vi.mocked(usePathname).mockReturnValue(pathname);
+    render(<CustomerTabNav tenantSlug="lavacar-bh" />);
+
+    const nav = screen.getByRole('navigation', { name: 'customer-tabs' });
+    expect(nav.querySelector('a[href="/lavacar-bh/my-account/bookings"]')?.className).toContain(
+      'border-blue-600',
+    );
+    expect(nav.querySelector('a[href="/lavacar-bh/my-account"]')?.className).not.toContain(
+      'border-blue-600',
+    );
+    expect(nav.querySelector('a[href="/lavacar-bh/my-account/loyalty"]')?.className).not.toContain(
+      'border-blue-600',
+    );
+  });
+
   it('uses the provided tenantSlug in all href values', () => {
     render(<CustomerTabNav tenantSlug="outro-tenant" />);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { RecurringBookingScheduleListItem } from '@ikaro/types';
@@ -11,7 +11,7 @@ import {
   recurringScheduleDetailPath,
   recurringScheduleListPath,
 } from '../../recurring-schedule-model';
-import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { ConfirmPage } from './ConfirmPage';
 import { useRecurrenceText } from './use-recurrence-text';
 
@@ -32,19 +32,9 @@ export function RecurringScheduleEndConfirm({
   const { recurrenceLine, termText } = useRecurrenceText();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const feedback = useFormFeedback();
-  const topbarStatus = useCustomerTopbarStatus();
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
   const detailHref = recurringScheduleDetailPath(tenantSlug, schedule.id);
 
-  useEffect(() => {
-    setBackHrefOverride?.(detailHref);
-    setBackLabelOverride?.(t('backToSchedule'));
-    return () => {
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
-    };
-  }, [detailHref, setBackHrefOverride, setBackLabelOverride, t]);
+  useCustomerTopbarBack(detailHref, t('backToSchedule'));
 
   async function handleConfirm(): Promise<void> {
     setIsSubmitting(true);

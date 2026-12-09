@@ -1,7 +1,6 @@
 'use client';
 
 import { PageHeader } from '@/shared/components/ui/page-header';
-import { useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { RecurringBookingScheduleListItem } from '@ikaro/types';
@@ -10,7 +9,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Card } from '@/shared/components/ui/card';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { recurringScheduleListPath } from '../../recurring-schedule-model';
-import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { useRecurrenceText } from './use-recurrence-text';
 
 // Only what the view shows, so the creation flow can render it from the pattern it just sent and
@@ -36,19 +35,9 @@ export function RecurringSchedulePendingView({
   const t = useTranslations('customer.recurringSchedules');
   const { formatDate, formatTime } = useFormatting();
   const { recurrenceLine, formatDateKey } = useRecurrenceText();
-  const topbarStatus = useCustomerTopbarStatus();
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
   const listHref = recurringScheduleListPath(tenantSlug);
 
-  useEffect(() => {
-    setBackHrefOverride?.(listHref);
-    setBackLabelOverride?.(t('backToList'));
-    return () => {
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
-    };
-  }, [listHref, setBackHrefOverride, setBackLabelOverride, t]);
+  useCustomerTopbarBack(listHref, t('backToList'));
 
   const hold =
     schedule.approvalHoldExpiresAt === null ? null : new Date(schedule.approvalHoldExpiresAt);

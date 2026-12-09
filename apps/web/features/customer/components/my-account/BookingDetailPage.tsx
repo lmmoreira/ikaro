@@ -12,6 +12,7 @@ import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feed
 import { returnBackLabelKey } from '../../booking-navigation';
 import { resolveBookingDetailActions } from '../../booking-detail-actions';
 import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { useCustomerCapabilities } from '../customer-tenant-access-context';
 import { BookingDetailMain } from './BookingDetailMain';
 import { CancelAction } from './CancelAction';
@@ -52,8 +53,6 @@ export function BookingDetailPage({
   });
   const topbarStatus = useCustomerTopbarStatus();
   const setTopbarBookingStatus = topbarStatus?.setBookingStatus;
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
 
   const {
     showCancel,
@@ -85,15 +84,7 @@ export function BookingDetailPage({
   }, [status, setTopbarBookingStatus]);
 
   const backHref = returnTo ?? `/${tenantSlug}/my-account/bookings`;
-  useEffect(() => {
-    const backLabel = t(returnBackLabelKey(returnTo));
-    setBackHrefOverride?.(backHref);
-    setBackLabelOverride?.(backLabel);
-    return () => {
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
-    };
-  }, [backHref, returnTo, t, setBackHrefOverride, setBackLabelOverride]);
+  useCustomerTopbarBack(backHref, t(returnBackLabelKey(returnTo)));
 
   const rescheduleAction = (part: 'button' | 'note') =>
     showRescheduleAction && booking.reschedule !== null ? (

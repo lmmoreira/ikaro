@@ -16,6 +16,7 @@ import {
   splitAlertSections,
 } from '../../alert-model';
 import { AccountListRow } from './AccountListRow';
+import { useCustomerBackToBookings } from '../use-customer-topbar-back';
 import { useAlertText } from './use-alert-text';
 import { Button } from '@/shared/components/ui/button';
 
@@ -112,6 +113,7 @@ export function AvailabilityAlertList({
   const t = useTranslations('customer.alerts');
   const { active, history } = splitAlertSections(alerts);
   const isEmpty = active.length === 0 && history.length === 0;
+  useCustomerBackToBookings(tenantSlug);
 
   return (
     <div className="w-full" data-testid="alerts-list">

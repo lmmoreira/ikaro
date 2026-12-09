@@ -23,6 +23,7 @@ import { appendReturnTo } from '../../booking-navigation';
 import type { BookingWindowFacts } from '../../hooks/useDescribeBookingWindow';
 import { canRescheduleBooking } from '../../booking-sections';
 import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { RescheduleActionPane, RescheduleDetails } from './RescheduleActionPane';
 import { RescheduleBookingFacts } from './RescheduleBookingFacts';
 import { RescheduleKeptPicks } from './RescheduleKeptPicks';
@@ -60,8 +61,6 @@ export function CustomerReschedulePage({
   const { timezone } = useFormatting();
   const topbarStatus = useCustomerTopbarStatus();
   const setBookingStatus = topbarStatus?.setBookingStatus;
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
 
   const start = new Date(scheduledAt);
   const durationMins = booking.lines.reduce((sum, line) => sum + line.durationMinsAtBooking, 0);
@@ -93,14 +92,12 @@ export function CustomerReschedulePage({
 
   useEffect(() => {
     setBookingStatus?.(booking.status);
-    setBackHrefOverride?.(bookingHref);
-    setBackLabelOverride?.(t('backToBooking'));
     return () => {
       setBookingStatus?.(null);
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
     };
-  }, [booking.status, bookingHref, setBackHrefOverride, setBackLabelOverride, setBookingStatus, t]);
+  }, [booking.status, setBookingStatus]);
+
+  useCustomerTopbarBack(bookingHref, t('backToBooking'));
 
   function describeFailure(failure: RescheduleFailure): FailureNotice {
     if (failure.kind === 'generic') {

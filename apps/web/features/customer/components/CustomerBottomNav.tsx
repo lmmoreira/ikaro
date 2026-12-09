@@ -38,8 +38,9 @@ export function CustomerBottomNav({
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0)' }}
       aria-label="customer-bottom-nav"
     >
-      {navItems.map(({ href, labelKey, Icon, iconColorClass }) => {
-        const active = isCustomerNavActive(pathname, href, homeHref);
+      {navItems.map((item) => {
+        const { href, labelKey, Icon, iconColorClass } = item;
+        const active = isCustomerNavActive(pathname, item, homeHref);
         return (
           <ShellNavLink key={href} href={href} className={linkClass}>
             <Icon

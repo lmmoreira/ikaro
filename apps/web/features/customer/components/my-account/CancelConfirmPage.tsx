@@ -8,6 +8,7 @@ import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { cancelBookingAsCustomer } from '@/features/booking/api/customer';
 import { appendReturnTo } from '../../booking-navigation';
 import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { extractProblemCode } from '@/shared/lib/i18n/resolve-error-message';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { ConfirmPage } from './ConfirmPage';
@@ -33,8 +34,6 @@ export function CancelConfirmPage({
   const feedback = useFormFeedback();
   const topbarStatus = useCustomerTopbarStatus();
   const setBookingStatus = topbarStatus?.setBookingStatus;
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
 
   const serviceNames = booking.lines.map((line) => line.serviceName).join(', ');
   const scheduledAt = booking.scheduledAt === null ? null : new Date(booking.scheduledAt);
@@ -44,23 +43,15 @@ export function CancelConfirmPage({
 
   useEffect(() => {
     setBookingStatus?.(booking.status);
-    setBackHrefOverride?.(returnTo ?? `/${tenantSlug}/my-account/bookings/${booking.bookingId}`);
-    setBackLabelOverride?.(returnTo === null ? t('backToBooking') : t('backToSchedule'));
     return () => {
       setBookingStatus?.(null);
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
     };
-  }, [
-    booking.bookingId,
-    booking.status,
-    returnTo,
-    setBackHrefOverride,
-    setBackLabelOverride,
-    setBookingStatus,
-    t,
-    tenantSlug,
-  ]);
+  }, [booking.status, setBookingStatus]);
+
+  useCustomerTopbarBack(
+    returnTo ?? `/${tenantSlug}/my-account/bookings/${booking.bookingId}`,
+    returnTo === null ? t('backToBooking') : t('backToSchedule'),
+  );
 
   async function handleConfirm(): Promise<void> {
     setIsSubmitting(true);

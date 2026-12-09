@@ -1,7 +1,6 @@
 'use client';
 
 import { PageHeader } from '@/shared/components/ui/page-header';
-import { useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { AvailabilityAlertResponse, AvailabilityAlertStatus } from '@ikaro/types';
@@ -18,7 +17,7 @@ import {
   alertListPath,
   canCancelAlert,
 } from '../../alert-model';
-import { useCustomerTopbarStatus } from '../customer-topbar-status-context';
+import { useCustomerTopbarBack } from '../use-customer-topbar-back';
 import { DetailSection } from './DetailSection';
 import { useAlertText } from './use-alert-text';
 
@@ -77,20 +76,10 @@ export function AvailabilityAlertDetail({
   const t = useTranslations('customer.alerts');
   const { formatDate, formatTime } = useFormatting();
   const text = useAlertText();
-  const topbarStatus = useCustomerTopbarStatus();
-  const setBackHrefOverride = topbarStatus?.setBackHrefOverride;
-  const setBackLabelOverride = topbarStatus?.setBackLabelOverride;
   const listHref = alertListPath(tenantSlug);
   const cancellable = canCancelAlert(alert.status);
 
-  useEffect(() => {
-    setBackHrefOverride?.(listHref);
-    setBackLabelOverride?.(t('backToList'));
-    return () => {
-      setBackHrefOverride?.(null);
-      setBackLabelOverride?.(null);
-    };
-  }, [listHref, setBackHrefOverride, setBackLabelOverride, t]);
+  useCustomerTopbarBack(listHref, t('backToList'));
 
   const isRange = alert.criteriaType === 'ONE_TIME_RANGE';
   const expiresAt = new Date(alert.expiresAt);

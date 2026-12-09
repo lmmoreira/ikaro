@@ -18,6 +18,7 @@ import {
   splitRecurringScheduleSections,
 } from '../../recurring-schedule-model';
 import { NewReservationMenu } from '../NewReservationMenu';
+import { useCustomerBackToBookings } from '../use-customer-topbar-back';
 import { AccountListRow } from './AccountListRow';
 import { useRecurrenceText } from './use-recurrence-text';
 import { Button } from '@/shared/components/ui/button';
@@ -128,6 +129,7 @@ export function RecurringScheduleList({
   const t = useTranslations('customer.recurringSchedules');
   const { active, pending, ended } = splitRecurringScheduleSections(schedules);
   const isEmpty = schedules.length === 0;
+  useCustomerBackToBookings(tenantSlug);
 
   return (
     <div className="w-full">

@@ -72,7 +72,8 @@ function topbarProbe(): React.JSX.Element {
     const status = useCustomerTopbarStatus();
     return (
       <p data-testid="probe">
-        {status?.bookingStatus ?? 'none'}|{status?.backHrefOverride ?? 'none'}
+        {status?.bookingStatus ?? 'none'}|{status?.backHrefOverride ?? 'none'}|
+        {status?.backLabelOverride ?? 'none'}
       </p>
     );
   }
@@ -223,7 +224,42 @@ describe('CustomerReschedulePage', () => {
     renderPage(makeReschedule(), '/lavacar-bh/my-account/loyalty');
 
     expect(screen.getByTestId('probe')).toHaveTextContent(
-      'APPROVED|/lavacar-bh/my-account/bookings/b1?returnTo=%2Flavacar-bh%2Fmy-account%2Floyalty',
+      'APPROVED|/lavacar-bh/my-account/bookings/b1?returnTo=%2Flavacar-bh%2Fmy-account%2Floyalty|Agendamento',
+    );
+  });
+
+  it('clears the status, the back link and its label when the page unmounts', () => {
+    const view = renderPage();
+    expect(screen.getByTestId('probe')).toHaveTextContent(
+      'APPROVED|/lavacar-bh/my-account/bookings/b1|Agendamento',
+    );
+
+    view.rerender(<CustomerTopbarStatusProvider>{topbarProbe()}</CustomerTopbarStatusProvider>);
+
+    expect(screen.getByTestId('probe')).toHaveTextContent('none|none|none');
+  });
+
+  it('keeps the status while the back link follows a changed returnTo', () => {
+    const reschedule = makeReschedule();
+    const view = renderPage(reschedule, null);
+    const page = (returnTo: string | null) => (
+      <CustomerTopbarStatusProvider>
+        {topbarProbe()}
+        <CustomerReschedulePage
+          booking={makeBooking(reschedule, { scheduledAt: SCHEDULED_AT })}
+          reschedule={reschedule}
+          scheduledAt={SCHEDULED_AT}
+          tenantSlug="lavacar-bh"
+          whatsapp="+55 11 99999-0000"
+          returnTo={returnTo}
+        />
+      </CustomerTopbarStatusProvider>
+    );
+
+    view.rerender(page('/lavacar-bh/my-account/loyalty'));
+
+    expect(screen.getByTestId('probe')).toHaveTextContent(
+      'APPROVED|/lavacar-bh/my-account/bookings/b1?returnTo=%2Flavacar-bh%2Fmy-account%2Floyalty|Agendamento',
     );
   });
 
