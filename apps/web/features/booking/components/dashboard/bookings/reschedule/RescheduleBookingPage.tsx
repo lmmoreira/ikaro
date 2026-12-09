@@ -22,7 +22,7 @@ import {
   resolveErrorMessageFromApiError,
 } from '@/shared/lib/i18n/resolve-error-message';
 import { useRescheduleBooking } from '@/features/booking/hooks/useBookingMutations';
-import { useBookingTopbarBadge } from '../use-booking-topbar-badge';
+import { BookingTopbarBadge } from '../BookingTopbarBadge';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { SlotConflictAlert } from './SlotConflictAlert';
@@ -67,7 +67,6 @@ export function RescheduleBookingPage({
   const locale = useResolvedLocale();
   const { formatDateLong, formatCalendarDateLong, formatTime } = useFormatting();
   const rescheduleBookingMutation = useRescheduleBooking();
-  const setTopbarBookingStatus = useBookingTopbarBadge(showTopbarBadge ? booking.status : null);
   const initialDate = booking.scheduledAt.slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
@@ -106,7 +105,6 @@ export function RescheduleBookingPage({
           body: { scheduledAt: startsAt, ...(notes ? { adminNotes: notes } : {}) },
         });
       }
-      setTopbarBookingStatus(BOOKING_STATUS.APPROVED);
       if (onRescheduled) {
         onRescheduled();
         return;
@@ -143,19 +141,28 @@ export function RescheduleBookingPage({
     await performReschedule(selectedSlot.startsAt);
   }
 
+  // A rescheduled booking is approved, so the badge follows it to its new status.
+  const topbarBadge = showTopbarBadge ? (
+    <BookingTopbarBadge status={rescheduled ? BOOKING_STATUS.APPROVED : booking.status} />
+  ) : null;
+
   if (rescheduled && lastReschedule) {
     return (
-      <RescheduleSuccessView
-        booking={booking}
-        lastReschedule={lastReschedule}
-        backHref={backHref}
-        agendaHref={agendaHref}
-      />
+      <>
+        {topbarBadge}
+        <RescheduleSuccessView
+          booking={booking}
+          lastReschedule={lastReschedule}
+          backHref={backHref}
+          agendaHref={agendaHref}
+        />
+      </>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      {topbarBadge}
       {conflictStartsAt && (
         <SlotConflictAlert
           requestedAt={conflictStartsAt}

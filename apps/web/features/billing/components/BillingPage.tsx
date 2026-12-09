@@ -6,7 +6,7 @@ import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { useTenant } from '@/providers/tenant-provider';
-import { useTopbarBadge } from '@/shells/dashboard/components/use-topbar-badge';
+import { TopbarStatusBadge } from '@/shells/dashboard/components/TopbarStatusBadge';
 import { useBillingSummary } from '../hooks/useBillingSummary';
 import { BILLING_BADGE_TONE, buildBillingView } from '../model/billing-view-model';
 import { BillingProvisioning } from './BillingProvisioning';
@@ -68,8 +68,12 @@ function BillingReadyPage({
   // with the tab bar.
   const t = useTranslations('dashboard.billing.status');
   const badge = buildBillingView(summary).badge;
-  useTopbarBadge({ label: t(badge), tone: BILLING_BADGE_TONE[badge] });
-  return <BillingTabs summary={summary} talkToUsHref={talkToUsHref} />;
+  return (
+    <>
+      <TopbarStatusBadge label={t(badge)} tone={BILLING_BADGE_TONE[badge]} />
+      <BillingTabs summary={summary} talkToUsHref={talkToUsHref} />
+    </>
+  );
 }
 
 function BillingPageContent({ talkToUsHref }: BillingPageProps): React.JSX.Element {

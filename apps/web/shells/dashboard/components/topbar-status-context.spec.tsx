@@ -3,27 +3,12 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { DashboardTopbarStatusProvider, useDashboardTopbarStatus } from './topbar-status-context';
-import { useTopbarBadge } from './use-topbar-badge';
 
 function Probe(): React.JSX.Element {
   const status = useDashboardTopbarStatus();
 
   return (
     <div>
-      <p data-testid="badge">
-        {status?.topbarBadge
-          ? `${status.topbarBadge.label}|${status.topbarBadge.tone}`
-          : 'badge-none'}
-      </p>
-      <button
-        type="button"
-        onClick={() => status?.setTopbarBadge({ label: 'Suspensa', tone: 'destructive' })}
-      >
-        badge-set
-      </button>
-      <button type="button" onClick={() => status?.setTopbarBadge(null)}>
-        badge-clear
-      </button>
       <p>{status?.backLabelOverride ?? 'back-none'}</p>
       <p>{status?.pageTitleOverride ?? 'title-none'}</p>
       <p>{status?.onBackOverride ? 'onback-set' : 'onback-none'}</p>
@@ -43,85 +28,32 @@ function Probe(): React.JSX.Element {
   );
 }
 
-function BadgePage({
-  label,
-  tone,
-}: {
-  label: string;
-  tone: 'success' | 'slate';
-}): React.JSX.Element {
-  useTopbarBadge({ label, tone });
+function SlotProbe(): React.JSX.Element {
+  const status = useDashboardTopbarStatus();
 
-  return <p>{label}-page</p>;
+  return (
+    <>
+      <p data-testid="slot">{status?.badgeSlot ? 'slot-registered' : 'slot-none'}</p>
+      <span ref={status?.setBadgeSlot} />
+    </>
+  );
 }
 
 describe('DashboardTopbarStatusProvider', () => {
-  it('has no badge by default and seeds it from initialTopbarBadge', () => {
-    const { unmount } = render(
-      <DashboardTopbarStatusProvider>
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-    expect(screen.getByTestId('badge')).toHaveTextContent('badge-none');
-    unmount();
-
-    render(
-      <DashboardTopbarStatusProvider initialTopbarBadge={{ label: 'Aprovado', tone: 'success' }}>
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-    expect(screen.getByTestId('badge')).toHaveTextContent('Aprovado|success');
-  });
-
-  it('lets consumers set and clear the badge', async () => {
-    render(
-      <DashboardTopbarStatusProvider>
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'badge-set' }));
-    expect(screen.getByTestId('badge')).toHaveTextContent('Suspensa|destructive');
-
-    await userEvent.click(screen.getByRole('button', { name: 'badge-clear' }));
-    expect(screen.getByTestId('badge')).toHaveTextContent('badge-none');
-  });
-
-  it("keeps the next page's badge when the previous page unmounts in the same render", () => {
+  it('offers the badge slot once the topbar registers its node, and drops it when the topbar goes', () => {
     const { rerender } = render(
       <DashboardTopbarStatusProvider>
-        <Probe />
-        <BadgePage key="detail" label="Aprovado" tone="success" />
+        <SlotProbe />
       </DashboardTopbarStatusProvider>,
     );
-    expect(screen.getByTestId('badge')).toHaveTextContent('Aprovado|success');
+    expect(screen.getByTestId('slot')).toHaveTextContent('slot-registered');
 
     rerender(
       <DashboardTopbarStatusProvider>
-        <Probe />
-        <BadgePage key="mark-complete" label="Concluído" tone="slate" />
+        <p data-testid="slot">no topbar</p>
       </DashboardTopbarStatusProvider>,
     );
-
-    expect(screen.getByTestId('badge')).toHaveTextContent('Concluído|slate');
-  });
-
-  it('clears the badge when the page that set it unmounts', () => {
-    const { rerender } = render(
-      <DashboardTopbarStatusProvider>
-        <Probe />
-        <BadgePage label="Aprovado" tone="success" />
-      </DashboardTopbarStatusProvider>,
-    );
-    expect(screen.getByTestId('badge')).toHaveTextContent('Aprovado|success');
-
-    rerender(
-      <DashboardTopbarStatusProvider>
-        <Probe />
-      </DashboardTopbarStatusProvider>,
-    );
-
-    expect(screen.getByTestId('badge')).toHaveTextContent('badge-none');
+    expect(screen.getByTestId('slot')).toHaveTextContent('no topbar');
   });
 
   it('lets consumers update the back label and page title overrides', async () => {

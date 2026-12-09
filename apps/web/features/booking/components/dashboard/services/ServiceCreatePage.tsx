@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/shared/components/ui/card';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { ServiceFormFields } from './ServiceFormFields';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
-import { useServiceTopbarBadge } from './use-service-topbar-badge';
+import { ServiceTopbarBadge } from './ServiceTopbarBadge';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { SectionLabel } from '@/shared/components/ui/section-label';
 import { SwitchField } from '@/shared/components/ui/switch-field';
@@ -45,8 +45,6 @@ export function ServiceCreatePage(): React.JSX.Element {
     bookingModel !== 'APPOINTMENT' ||
     !isActive;
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/services');
-
-  useServiceTopbarBadge(isActive);
 
   function handleSelectBookingModel(nextModel: ServiceBookingModel): void {
     setBookingModel(nextModel);
@@ -91,6 +89,7 @@ export function ServiceCreatePage(): React.JSX.Element {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      <ServiceTopbarBadge isActive={isActive} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
           <CardContent className="space-y-5 p-5 lg:p-6">

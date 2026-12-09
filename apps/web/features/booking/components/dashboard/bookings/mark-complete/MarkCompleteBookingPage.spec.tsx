@@ -7,6 +7,7 @@ import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { createAttachmentSignedUrl } from '@/features/booking/api/public';
 import { getBooking } from '@/features/booking/api/booking';
 import { BOOKING_TOPBAR_BADGE_CASES } from '../topbar-badge.fixture';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { MarkCompleteBookingPage } from './MarkCompleteBookingPage';
 
 const setOnBackOverride = vi.fn();
@@ -30,7 +31,7 @@ const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const completeBookingMutateAsync = vi.hoisted(() => vi.fn());
-const setTopbarBadge = vi.hoisted(() => vi.fn());
+const badgeSlot = vi.hoisted(() => document.createElement('div'));
 let fetchSpy: ReturnType<typeof vi.spyOn> | null = null;
 
 vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
@@ -47,7 +48,7 @@ vi.mock('@/features/booking/api/booking', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setTopbarBadge,
+    badgeSlot,
     setOnBackOverride,
   }),
 }));
@@ -121,7 +122,7 @@ function makeBooking(): StaffBookingDetailResponse {
 
 beforeEach(() => {
   completeBookingMutateAsync.mockReset();
-  setTopbarBadge.mockReset();
+  badgeSlot.replaceChildren();
   vi.mocked(createAttachmentSignedUrl).mockReset();
   vi.mocked(getBooking).mockReset();
   fetchSpy?.mockRestore();
@@ -143,7 +144,7 @@ describe('MarkCompleteBookingPage', () => {
         { locale },
       );
 
-      expect(setTopbarBadge).toHaveBeenCalledWith({ label, tone });
+      expectTopbarBadge(badgeSlot, label, tone);
     },
   );
 
@@ -160,7 +161,7 @@ describe('MarkCompleteBookingPage', () => {
 
     unmount();
 
-    expect(setTopbarBadge).toHaveBeenLastCalledWith(null);
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('submits the charged amounts and shows the success state', async () => {
@@ -182,7 +183,7 @@ describe('MarkCompleteBookingPage', () => {
       />,
     );
 
-    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Aprovado', tone: 'success' });
+    expect(badgeSlot).toHaveTextContent('Aprovado');
     await user.clear(screen.getAllByRole('spinbutton')[1]);
     await user.type(screen.getAllByRole('spinbutton')[1], '70');
     await user.click(screen.getAllByRole('button', { name: 'Confirmar conclusão' })[0]);
@@ -205,7 +206,7 @@ describe('MarkCompleteBookingPage', () => {
       'src',
       'https://cdn.example.com/before.jpg',
     );
-    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Concluído', tone: 'slate' });
+    expect(badgeSlot).toHaveTextContent('Concluído');
   });
 
   it('blocks empty charged amounts before submitting', async () => {

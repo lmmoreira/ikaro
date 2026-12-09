@@ -1,19 +1,13 @@
 'use client';
 
 import { createContext, useContext, useMemo, useState } from 'react';
-import type { BadgeTone } from '@/shared/components/ui/badge';
 import { NavigationGuardProvider } from '@/shared/lib/unsaved-changes/navigation-guard-context';
 
-// The status badge at the right of the topbar: a label the page has already translated and the
-// tone it is drawn in. The shell knows no feature's status vocabulary.
-export interface DashboardTopbarBadge {
-  readonly label: string;
-  readonly tone: BadgeTone;
-}
-
 interface DashboardTopbarStatusContextValue {
-  readonly topbarBadge: DashboardTopbarBadge | null;
-  readonly setTopbarBadge: (badge: DashboardTopbarBadge | null) => void;
+  // The node at the right of the topbar a page's status badge is drawn into (`TopbarStatusBadge`).
+  // The shell knows no feature's status vocabulary: it only offers the place.
+  readonly badgeSlot: HTMLElement | null;
+  readonly setBadgeSlot: (node: HTMLElement | null) => void;
   readonly backHrefOverride: string | null;
   readonly setBackHrefOverride: (href: string | null) => void;
   readonly backLabelOverride: string | null;
@@ -28,26 +22,23 @@ interface DashboardTopbarStatusContextValue {
 }
 
 export interface DashboardTopbarStatusProviderProps {
-  // The badge a layout seeds on the server so the first paint already has it.
-  readonly initialTopbarBadge?: DashboardTopbarBadge | null;
   readonly children: React.ReactNode;
 }
 
 const DashboardTopbarStatusContext = createContext<DashboardTopbarStatusContextValue | null>(null);
 
 export function DashboardTopbarStatusProvider({
-  initialTopbarBadge = null,
   children,
 }: DashboardTopbarStatusProviderProps): React.JSX.Element {
-  const [topbarBadge, setTopbarBadge] = useState<DashboardTopbarBadge | null>(initialTopbarBadge);
+  const [badgeSlot, setBadgeSlot] = useState<HTMLElement | null>(null);
   const [backHrefOverride, setBackHrefOverride] = useState<string | null>(null);
   const [backLabelOverride, setBackLabelOverride] = useState<string | null>(null);
   const [pageTitleOverride, setPageTitleOverride] = useState<string | null>(null);
   const [onBackOverride, setOnBackOverride] = useState<(() => void) | null>(null);
   const value = useMemo(
     () => ({
-      topbarBadge,
-      setTopbarBadge,
+      badgeSlot,
+      setBadgeSlot,
       backHrefOverride,
       setBackHrefOverride,
       backLabelOverride,
@@ -62,12 +53,12 @@ export function DashboardTopbarStatusProvider({
       backLabelOverride,
       onBackOverride,
       pageTitleOverride,
-      topbarBadge,
+      badgeSlot,
       setBackHrefOverride,
       setBackLabelOverride,
       setOnBackOverride,
       setPageTitleOverride,
-      setTopbarBadge,
+      setBadgeSlot,
     ],
   );
 

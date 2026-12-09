@@ -15,7 +15,7 @@ const CHARGE_VARIANT: Readonly<Record<BillingChargeStatus, BadgeVariant>> = {
 };
 
 // The status of one charge in the history and in the open-charge card. The subscription's own status
-// is the topbar badge (`BillingPage` registers it through `useTopbarBadge`), not drawn here.
+// is the topbar badge (`BillingPage` renders it through `TopbarStatusBadge`), not drawn here.
 export function ChargeStatusBadge({
   status,
 }: Readonly<{ status: BillingChargeStatus }>): React.JSX.Element {

@@ -37,7 +37,7 @@ import { BookingDetailMain } from './BookingDetailMain';
 import { BookingDetailMainBanner } from './BookingDetailMainBanner';
 import { BookingDetailSheets } from './BookingDetailSheets';
 import { SlotConflictAlert } from '../reschedule/SlotConflictAlert';
-import { useBookingTopbarBadge } from '../use-booking-topbar-badge';
+import { BookingTopbarBadge } from '../BookingTopbarBadge';
 import {
   BOOKING_STATUS_CLASSES,
   buildBookingStatusLabels,
@@ -101,7 +101,6 @@ export function BookingDetailPage({
     setActionState,
     setSheetState,
   });
-  useBookingTopbarBadge(booking.status);
   useBookingDetailTopbarSync(returnTo, useDashboardTopbarStatus());
   const backHref = returnTo ?? '/dashboard/bookings';
   // A state with no button and no result draws no pane, so the page drops the 22rem column and the
@@ -156,6 +155,7 @@ export function BookingDetailPage({
       className={cn('space-y-4 lg:space-y-6', hasPane && 'pb-28 lg:pb-0')}
       data-testid="booking-detail-page"
     >
+      <BookingTopbarBadge status={booking.status} />
       {showHeaderStatusBadge && (
         <div className="flex justify-end">
           <Badge

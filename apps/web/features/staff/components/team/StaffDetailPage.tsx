@@ -14,7 +14,7 @@ import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-s
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { RoleSelectorField } from '@/features/staff/components/team/RoleSelectorField';
-import { useStaffRoleTopbarBadge } from '@/features/staff/components/team/use-staff-role-topbar-badge';
+import { StaffRoleTopbarBadge } from '@/features/staff/components/team/StaffRoleTopbarBadge';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { cn } from '@/shared/utils/cn';
@@ -41,8 +41,6 @@ export function StaffDetailPage({ staff }: StaffDetailPageProps): React.JSX.Elem
   const [isSubmittingLocal, setIsSubmittingLocal] = useState(false);
 
   const isSubmitting = isSubmittingLocal || updateStaffMutation.isPending;
-
-  useStaffRoleTopbarBadge(role);
 
   useEffect(() => {
     setBackHrefOverride?.('/dashboard/team');
@@ -94,6 +92,7 @@ export function StaffDetailPage({ staff }: StaffDetailPageProps): React.JSX.Elem
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      <StaffRoleTopbarBadge role={role} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
           <CardContent className="space-y-5 p-5 lg:p-6">

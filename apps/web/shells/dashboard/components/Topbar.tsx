@@ -8,7 +8,6 @@ import { Avatar, AvatarFallback } from '@/shared/components/ui/avatar';
 import { formatTodayLabel } from '@/shells/dashboard/utils/format-today';
 import { getInitials } from '@/shared/utils/initials';
 import { resolveTopbarRouteState } from '@/shells/dashboard/model/topbar-route';
-import { TopbarStatusBadge } from './TopbarStatusBadge';
 import { useDashboardTopbarStatus } from './topbar-status-context';
 
 interface TopbarProps {
@@ -97,12 +96,7 @@ export function Topbar({ tenantName, userName, action }: TopbarProps): React.JSX
 
       <div className="ml-auto flex items-center gap-3">
         {action}
-        {topbarStatus?.topbarBadge && (
-          <TopbarStatusBadge
-            label={topbarStatus.topbarBadge.label}
-            tone={topbarStatus.topbarBadge.tone}
-          />
-        )}
+        <span ref={topbarStatus?.setBadgeSlot} className="contents" />
 
         {/* suppressHydrationWarning: date may differ between server TZ and client TZ at midnight */}
         <span

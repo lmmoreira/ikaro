@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTeamInviteRoute, matchTeamRoute, resolveTeamLayoutPlan } from './team-route';
+import { isTeamInviteRoute, matchTeamRoute, resolveTeamCreateAction } from './team-route';
 
 describe('matchTeamRoute', () => {
   it('matches a staff detail route', () => {
@@ -37,32 +37,18 @@ describe('isTeamInviteRoute', () => {
   });
 });
 
-describe('resolveTeamLayoutPlan', () => {
-  it('seeds STAFF as the initial role status and no create action on the invite route', () => {
-    expect(resolveTeamLayoutPlan('/dashboard/team/invite', 'Convidar membro', false)).toEqual({
-      initialStaffRoleStatus: 'STAFF',
-      createAction: null,
+describe('resolveTeamCreateAction', () => {
+  it('provides the invite action on the list route', () => {
+    expect(resolveTeamCreateAction('/dashboard/team', 'Convidar membro')).toEqual({
+      href: '/dashboard/team/invite',
+      label: 'Convidar membro',
     });
   });
 
-  it('provides a create action and no initial role status on the list route', () => {
-    expect(resolveTeamLayoutPlan('/dashboard/team', 'Convidar membro', false)).toEqual({
-      initialStaffRoleStatus: null,
-      createAction: { href: '/dashboard/team/invite', label: 'Convidar membro' },
-    });
-  });
-
-  it('returns no action and no initial role status on the detail route', () => {
-    expect(resolveTeamLayoutPlan('/dashboard/team/staff-1', 'Convidar membro', false)).toEqual({
-      initialStaffRoleStatus: null,
-      createAction: null,
-    });
-  });
-
-  it('seeds no role status on the invite route of a locked tenant, whose form never mounts', () => {
-    expect(resolveTeamLayoutPlan('/dashboard/team/invite', 'Convidar membro', true)).toEqual({
-      initialStaffRoleStatus: null,
-      createAction: null,
-    });
-  });
+  it.each(['/dashboard/team/invite', '/dashboard/team/staff-1'])(
+    'provides no action on %s',
+    (pathname) => {
+      expect(resolveTeamCreateAction(pathname, 'Convidar membro')).toBeNull();
+    },
+  );
 });

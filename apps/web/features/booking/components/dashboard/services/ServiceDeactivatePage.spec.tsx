@@ -6,17 +6,18 @@ import type { StaffServiceResponse } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
 import { renderWithIntl } from '@/test-utils';
 import { ServiceDeactivatePage } from './ServiceDeactivatePage';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 
 const routerPush = vi.fn();
 const mockDeactivateService = vi.fn();
-const mockSetTopbarBadge = vi.fn();
+const badgeSlot = document.createElement('div');
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }));
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
-  useDashboardTopbarStatus: () => ({ setTopbarBadge: mockSetTopbarBadge }),
+  useDashboardTopbarStatus: () => ({ badgeSlot }),
 }));
 
 vi.mock('@/features/booking/services/useServices', () => ({
@@ -72,7 +73,7 @@ describe('ServiceDeactivatePage', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockDeactivateService.mockReset();
-    mockSetTopbarBadge.mockReset();
+    badgeSlot.replaceChildren();
   });
 
   it('renders the confirmation content and cancel link', () => {
@@ -108,11 +109,11 @@ describe('ServiceDeactivatePage', () => {
     mockDeactivateService.mockResolvedValue(undefined);
 
     renderWithIntl(<ServiceDeactivatePage service={service} />);
-    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Ativo', tone: 'success' });
+    expectTopbarBadge(badgeSlot, 'Ativo', 'success');
 
     await user.click(screen.getAllByRole('button', { name: 'Confirmar desativação' })[0]);
 
-    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Inativo', tone: 'slate' });
+    expectTopbarBadge(badgeSlot, 'Inativo', 'slate');
   });
 
   it('shows the service as Active, then Inactive once deactivated, in English too', async () => {
@@ -120,11 +121,11 @@ describe('ServiceDeactivatePage', () => {
     mockDeactivateService.mockResolvedValue(undefined);
 
     renderWithIntl(<ServiceDeactivatePage service={service} />, { locale: 'en' });
-    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Active', tone: 'success' });
+    expectTopbarBadge(badgeSlot, 'Active', 'success');
 
     await user.click(screen.getAllByRole('button', { name: 'Confirm deactivation' })[0]);
 
-    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith({ label: 'Inactive', tone: 'slate' });
+    expectTopbarBadge(badgeSlot, 'Inactive', 'slate');
   });
 
   it('clears the topbar badge when it unmounts', () => {
@@ -132,7 +133,7 @@ describe('ServiceDeactivatePage', () => {
 
     unmount();
 
-    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith(null);
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('submits the deactivation and redirects back to the list', async () => {

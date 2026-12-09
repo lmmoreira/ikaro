@@ -6,11 +6,12 @@ import type { ServiceIntakeSchemaResponse, StaffServiceResponse } from '@ikaro/t
 import { ApiError } from '@/shared/lib/api/errors';
 import { renderWithIntl } from '@/test-utils';
 import { ServiceEditPage } from './ServiceEditPage';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 
 const routerPush = vi.fn();
 const mockUpdateService = vi.fn();
 const mockActivateService = vi.fn();
-const mockSetTopbarBadge = vi.fn();
+const badgeSlot = document.createElement('div');
 const mockSetOnBackOverride = vi.fn();
 
 const mockRouterReplace = vi.fn();
@@ -41,7 +42,7 @@ vi.mock('@/features/booking/hooks/useResources', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setTopbarBadge: mockSetTopbarBadge,
+    badgeSlot,
     setOnBackOverride: mockSetOnBackOverride,
   }),
 }));
@@ -108,7 +109,7 @@ describe('ServiceEditPage', () => {
     mockRouterReplace.mockReset();
     mockUpdateService.mockReset();
     mockActivateService.mockReset();
-    mockSetTopbarBadge.mockReset();
+    badgeSlot.replaceChildren();
     mockSetOnBackOverride.mockReset();
   });
 
@@ -124,7 +125,7 @@ describe('ServiceEditPage', () => {
     const deactivateLinks = screen.getAllByRole('link', { name: 'Desativar serviço' });
     expect(deactivateLinks).toHaveLength(1);
     expect(deactivateLinks[0]).toHaveAttribute('href', '/dashboard/services/svc-1/deactivate');
-    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Ativo', tone: 'success' });
+    expectTopbarBadge(badgeSlot, 'Ativo', 'success');
   });
 
   it('shows the service as Active in the topbar in English too', () => {
@@ -132,7 +133,7 @@ describe('ServiceEditPage', () => {
       locale: 'en',
     });
 
-    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Active', tone: 'success' });
+    expectTopbarBadge(badgeSlot, 'Active', 'success');
   });
 
   it('clears the topbar badge when it unmounts', () => {
@@ -142,7 +143,7 @@ describe('ServiceEditPage', () => {
 
     unmount();
 
-    expect(mockSetTopbarBadge).toHaveBeenLastCalledWith(null);
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('shows a legged service duration as read-only, computed from its legs', () => {
@@ -323,7 +324,7 @@ describe('ServiceEditPage', () => {
     await user.click(screen.getAllByRole('button', { name: 'Ativar serviço' })[0]);
 
     expect(mockActivateService).toHaveBeenCalledWith('svc-1');
-    expect(mockSetTopbarBadge).toHaveBeenCalledWith({ label: 'Ativo', tone: 'success' });
+    expectTopbarBadge(badgeSlot, 'Ativo', 'success');
     expect(screen.getAllByRole('button', { name: 'Salvar alterações' })[0]).toBeInTheDocument();
   });
 

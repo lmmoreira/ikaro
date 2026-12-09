@@ -14,7 +14,7 @@ import { FormActionPane } from '@/shared/components/ui/form-action-pane';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { RoleSelectorField } from '@/features/staff/components/team/RoleSelectorField';
-import { useStaffRoleTopbarBadge } from '@/features/staff/components/team/use-staff-role-topbar-badge';
+import { StaffRoleTopbarBadge } from '@/features/staff/components/team/StaffRoleTopbarBadge';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { extractProblemCode, resolveErrorMessage } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
@@ -37,8 +37,6 @@ export function InviteForm(): React.JSX.Element {
   const isSubmitting = isSubmittingLocal || inviteStaffMutation.isPending;
   const isDirty = firstName !== '' || lastName !== '' || email !== '' || role !== 'STAFF';
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/team');
-
-  useStaffRoleTopbarBadge(role);
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -70,6 +68,7 @@ export function InviteForm(): React.JSX.Element {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      <StaffRoleTopbarBadge role={role} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
           <CardContent className="space-y-5 p-5 lg:p-6">

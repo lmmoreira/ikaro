@@ -7,6 +7,7 @@ import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ApiError } from '@/shared/lib/api/errors';
 import { fetchBookingAvailability } from '@/features/booking/api/availability';
 import { BOOKING_TOPBAR_BADGE_CASES } from '../topbar-badge.fixture';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { RescheduleBookingPage } from './RescheduleBookingPage';
 
 const setOnBackOverride = vi.fn();
@@ -50,7 +51,7 @@ vi.mock('@/features/booking/api/availability', () => ({
 }));
 
 const rescheduleBookingMutateAsync = vi.hoisted(() => vi.fn());
-const setTopbarBadge = vi.hoisted(() => vi.fn());
+const badgeSlot = vi.hoisted(() => document.createElement('div'));
 
 vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
   useRescheduleBooking: () => ({
@@ -61,7 +62,7 @@ vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setTopbarBadge,
+    badgeSlot,
     setOnBackOverride,
   }),
 }));
@@ -125,7 +126,7 @@ function makeBooking(): StaffBookingDetailResponse {
 
 beforeEach(() => {
   rescheduleBookingMutateAsync.mockReset();
-  setTopbarBadge.mockReset();
+  badgeSlot.replaceChildren();
 });
 
 describe('RescheduleBookingPage', () => {
@@ -144,11 +145,11 @@ describe('RescheduleBookingPage', () => {
         { locale },
       );
 
-      expect(setTopbarBadge).toHaveBeenCalledWith({ label, tone });
+      expectTopbarBadge(badgeSlot, label, tone);
     },
   );
 
-  it('shows no badge, and ignores a status change, when the topbar badge is turned off', () => {
+  it('shows no badge when the topbar badge is turned off', () => {
     renderWithIntl(
       <RescheduleBookingPage
         booking={makeBooking()}
@@ -161,9 +162,7 @@ describe('RescheduleBookingPage', () => {
       />,
     );
 
-    expect(setTopbarBadge).not.toHaveBeenCalledWith(
-      expect.objectContaining({ tone: expect.anything() }),
-    );
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('clears the topbar badge when it unmounts', () => {
@@ -180,7 +179,7 @@ describe('RescheduleBookingPage', () => {
 
     unmount();
 
-    expect(setTopbarBadge).toHaveBeenLastCalledWith(null);
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('submits the selected new slot and shows the success state', async () => {
@@ -198,7 +197,7 @@ describe('RescheduleBookingPage', () => {
       />,
     );
 
-    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Aprovado', tone: 'success' });
+    expectTopbarBadge(badgeSlot, 'Aprovado', 'success');
     expect(screen.getAllByText('Cliente')).toHaveLength(2);
     await user.type(screen.getByRole('textbox'), 'Deixar carro na parte da frente');
     await user.click(screen.getByRole('button', { name: 'choose date' }));
@@ -228,7 +227,7 @@ describe('RescheduleBookingPage', () => {
     expect(await screen.findByText('Agendamento reagendado')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Ver detalhe atualizado' })).not.toHaveLength(0);
     expect(screen.getAllByRole('link', { name: 'Voltar' })).not.toHaveLength(0);
-    expect(setTopbarBadge).toHaveBeenCalledWith({ label: 'Aprovado', tone: 'success' });
+    expectTopbarBadge(badgeSlot, 'Aprovado', 'success');
   });
 
   it('shows an error when the form is submitted without a selected slot', async () => {

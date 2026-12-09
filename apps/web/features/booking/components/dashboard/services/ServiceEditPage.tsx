@@ -7,7 +7,7 @@ import { useServiceEditSession } from '@/features/booking/hooks/useServiceEditSe
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { DiscardChangesDialog } from '@/shared/components/DiscardChangesDialog';
 import { useCreatedNotice } from './use-created-notice';
-import { useServiceTopbarBadge } from './use-service-topbar-badge';
+import { ServiceTopbarBadge } from './ServiceTopbarBadge';
 import { useTabFeedback } from './service-tab-action';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { ServiceEditActionPanels } from './ServiceEditPanels';
@@ -52,7 +52,6 @@ export function ServiceEditPage({
     feedback: form,
     dismissCreatedNotice: created.dismiss,
   });
-  useServiceTopbarBadge(isActive);
   const {
     name,
     description,
@@ -83,6 +82,7 @@ export function ServiceEditPage({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      <ServiceTopbarBadge isActive={isActive} />
       <ServiceEditTabBar activeTab={activeTab} dirty={dirty} onTabChange={setActiveTab} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">

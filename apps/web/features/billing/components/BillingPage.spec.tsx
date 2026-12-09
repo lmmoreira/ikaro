@@ -47,15 +47,10 @@ vi.mock('next/navigation', () => ({
 // A spec that needs an earlier answer in the cache puts its client here before it renders.
 let seededClient: QueryClient | null = null;
 
-// Stands in for the dashboard topbar: it shows the badge (label and tone) the page registered in
-// the shell's context.
+// Stands in for the dashboard topbar: the node the page's badge is drawn into.
 function TopbarStatusProbe(): React.JSX.Element {
-  const status = useDashboardTopbarStatus();
-  const badge = status?.topbarBadge;
   return (
-    <span data-testid="topbar-billing-status">
-      {badge ? `${badge.label}|${badge.tone}` : 'none'}
-    </span>
+    <span data-testid="topbar-billing-status" ref={useDashboardTopbarStatus()?.setBadgeSlot} />
   );
 }
 
@@ -85,6 +80,20 @@ function seed(answer: unknown) {
 
 const topbarStatus = () => screen.getByTestId('topbar-billing-status');
 
+const TONE_CLASS = {
+  info: 'bg-blue-100',
+  success: 'bg-green-100',
+  warning: 'bg-orange-100',
+  destructive: 'bg-destructive',
+  neutral: 'bg-gray-100',
+} as const;
+
+// The badge the page drew into the topbar: its label, and the tone it is painted in.
+function expectTopbarBadge(label: string, tone: keyof typeof TONE_CLASS): void {
+  expect(topbarStatus()).toHaveTextContent(label);
+  expect(within(topbarStatus()).getByTestId('topbar-status-badge')).toHaveClass(TONE_CLASS[tone]);
+}
+
 const retryButton = (testId: string) =>
   within(screen.getByTestId(testId)).getByRole('button', { name: 'Tentar novamente' });
 
@@ -101,14 +110,14 @@ describe('BillingPage', () => {
 
     expect(screen.getByTestId('billing-skeleton')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(topbarStatus()).toHaveTextContent('none');
+    expect(topbarStatus()).toBeEmptyDOMElement();
 
     expect(await screen.findByRole('tab', { name: 'Resumo' })).toBeInTheDocument();
     expect(screen.queryByTestId('billing-skeleton')).not.toBeInTheDocument();
     // The title and the status badge are the topbar's: the body draws neither.
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('topbar-status-badge')).not.toBeInTheDocument();
-    expect(topbarStatus()).toHaveTextContent('Ativa|success');
+    expect(screen.getAllByTestId('topbar-status-badge')).toHaveLength(1);
+    expectTopbarBadge('Ativa', 'success');
   });
 
   // The six badges (label and tone, in both locales), each reached from the summary state that
@@ -142,7 +151,8 @@ describe('BillingPage', () => {
 
       await screen.findByRole('tab', { name: 'Resumo' });
 
-      expect(topbarStatus()).toHaveTextContent(badge);
+      const [label, tone] = badge.split('|') as [string, keyof typeof TONE_CLASS];
+      expectTopbarBadge(label, tone);
     },
   );
 
@@ -152,7 +162,8 @@ describe('BillingPage', () => {
 
     await screen.findByRole('tab', { name: 'Summary' });
 
-    expect(topbarStatus()).toHaveTextContent(badge);
+    const [label, tone] = badge.split('|') as [string, keyof typeof TONE_CLASS];
+    expectTopbarBadge(label, tone);
   });
 
   // The probe lives beside the page, not inside it, so it outlives the unmount it is checking.
@@ -171,12 +182,12 @@ describe('BillingPage', () => {
     getBillingSummary.mockResolvedValue(makeBillingSummary({ status: 'PAST_DUE' }));
     renderWithIntl(<Toggle />, { locale: 'pt-BR', contextWrapper: Providers });
     await screen.findByRole('tab', { name: 'Resumo' });
-    expect(topbarStatus()).toHaveTextContent('Em atraso|warning');
+    expectTopbarBadge('Em atraso', 'warning');
 
     await userEvent.click(screen.getByRole('button', { name: 'hide page' }));
 
     expect(screen.queryByRole('tab', { name: 'Resumo' })).not.toBeInTheDocument();
-    expect(topbarStatus()).toHaveTextContent('none');
+    expect(topbarStatus()).toBeEmptyDOMElement();
   });
 
   it('shows the load error with a retry that reads again and then shows the page', async () => {
@@ -186,7 +197,7 @@ describe('BillingPage', () => {
     expect(await screen.findByTestId('billing-load-error')).toHaveTextContent(
       'Não foi possível carregar sua assinatura',
     );
-    expect(topbarStatus()).toHaveTextContent('none');
+    expect(topbarStatus()).toBeEmptyDOMElement();
     expect(screen.getByRole('link', { name: 'Falar com a gente' })).toHaveAttribute(
       'href',
       '/ikaro/booking',
@@ -218,12 +229,12 @@ describe('BillingPage', () => {
         'Não foi possível atualizar a assinatura',
       );
       // The page was already loaded, so its last reading, and the status badge it set, stay.
-      expect(topbarStatus()).toHaveTextContent('Ativa|success');
+      expectTopbarBadge('Ativa', 'success');
 
       getBillingSummary.mockResolvedValue(makeBillingSummary({ status: 'PAST_DUE' }));
       await userEvent.click(retryButton('billing-refresh-error'));
 
-      await waitFor(() => expect(topbarStatus()).toHaveTextContent('Em atraso|warning'));
+      await waitFor(() => expectTopbarBadge('Em atraso', 'warning'));
       expect(screen.queryByTestId('billing-refresh-error')).not.toBeInTheDocument();
     });
 
@@ -234,7 +245,7 @@ describe('BillingPage', () => {
 
       expect(await screen.findByTestId('billing-refresh-error')).toBeInTheDocument();
       expect(screen.getByTestId('billing-provisioning')).toBeInTheDocument();
-      expect(topbarStatus()).toHaveTextContent('none');
+      expect(topbarStatus()).toBeEmptyDOMElement();
 
       getBillingSummary.mockResolvedValue(makeBillingSummary());
       await userEvent.click(retryButton('billing-refresh-error'));
@@ -263,7 +274,7 @@ describe('BillingPage', () => {
     );
     expect(screen.queryByTestId('billing-load-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('billing-refresh-error')).not.toBeInTheDocument();
-    expect(topbarStatus()).toHaveTextContent('none');
+    expect(topbarStatus()).toBeEmptyDOMElement();
 
     getBillingSummary.mockResolvedValue(makeBillingSummary());
     await userEvent.click(retryButton('billing-provisioning'));
@@ -277,7 +288,7 @@ describe('BillingPage', () => {
 
     expect(await screen.findByRole('tab', { name: 'Summary' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    expect(topbarStatus()).toHaveTextContent('Active|success');
+    expectTopbarBadge('Active', 'success');
   });
 
   // Named negative guarantee: without the MANAGER role the page draws nothing and asks for nothing,
@@ -292,7 +303,7 @@ describe('BillingPage', () => {
 
       expect(container.querySelector('[data-testid="billing-skeleton"]')).toBeNull();
       expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-      expect(topbarStatus()).toHaveTextContent('none');
+      expect(topbarStatus()).toBeEmptyDOMElement();
       expect(getBillingSummary).not.toHaveBeenCalled();
       expect(screen.queryByText(/suspensa/i)).not.toBeInTheDocument();
     });
