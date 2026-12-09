@@ -13,13 +13,20 @@ import { BottomNav as BottomNavView } from './BottomNav';
 type BottomNavProps = Omit<ComponentProps<typeof BottomNavView>, 'nav'> & {
   readonly role: 'STAFF' | 'MANAGER';
   readonly leadFormEnabled: boolean;
+  readonly operational?: boolean;
 };
 
-function BottomNav({ role, leadFormEnabled, ...props }: BottomNavProps): React.JSX.Element | null {
+function BottomNav({
+  role,
+  leadFormEnabled,
+  operational,
+  ...props
+}: BottomNavProps): React.JSX.Element | null {
   const nav = resolveDashboardNav({
     role,
     lockedFeatures: props.lockedFeatures,
     toggles: { leadForm: leadFormEnabled },
+    operational,
   });
   return <BottomNavView {...props} nav={nav} />;
 }
@@ -374,5 +381,43 @@ describe('BottomNav and unsaved edits', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Mais opções' }));
     expect(onOpenSheet).toHaveBeenCalledTimes(1);
     expect(interceptor).not.toHaveBeenCalled();
+  });
+});
+
+describe('BottomNav for a suspended tenant (UC-121)', () => {
+  it('disables every tab, keeps the "Mais" button that opens the sheet, and draws none active', () => {
+    render(
+      <BottomNav
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        operational={false}
+        onOpenSheet={vi.fn()}
+      />,
+    );
+
+    for (const name of ['Agenda', 'Horários', 'Serviços', 'Fidelidade']) {
+      const tab = screen.getByRole('link', { name: new RegExp(name) });
+      expect(tab, name).toHaveAttribute('aria-disabled', 'true');
+      expect(tab, name).not.toHaveAttribute('href');
+      expect(tab, name).not.toHaveClass('text-blue-600');
+    }
+    expect(screen.getByRole('button', { name: 'Mais opções' })).toBeEnabled();
+  });
+
+  it('keeps the tabs links for an operational tenant', () => {
+    render(
+      <BottomNav
+        role={MANAGER}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        onOpenSheet={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: /Agenda/ })).toHaveAttribute(
+      'href',
+      '/dashboard/bookings',
+    );
   });
 });

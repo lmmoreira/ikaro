@@ -149,20 +149,37 @@ test.describe('billing: the suspended tenant', () => {
     });
 
     // ── The manager ──
-    await test.step('manager: every protected route lands on the notice, never a denied read', async () => {
+    await test.step('manager: every protected route lands on the billing page, never a denied read', async () => {
       for (const path of ['/dashboard/schedule', '/dashboard/settings']) {
         await managerPage.goto(path);
-        await expect(managerPage).toHaveURL('/dashboard/suspended');
-        await expect(managerPage.getByTestId('manager-suspended-notice')).toBeVisible();
-        await expect(managerPage.getByTestId('manager-suspended-notice')).not.toContainText(
-          'Fale com o gerente',
-        );
+        await expect(managerPage).toHaveURL(/\/dashboard\/billing$/);
+        await expect(managerPage.getByTestId('billing-notice-suspended')).toBeVisible();
       }
+      // The billing page is the one entry left: every other navigation entry is disabled.
+      await expect(managerPage.getByTestId('sidebar-nav-billing')).toHaveAttribute(
+        'href',
+        '/dashboard/billing',
+      );
+      await expect(managerPage.getByTestId('sidebar-nav-scheduling-exceptions')).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+
+      // The notice page, opened by its address, still shows the manager notice and leads back.
+      await managerPage.goto('/dashboard/suspended');
+      await expect(managerPage.getByTestId('manager-suspended-notice')).toBeVisible();
+      await expect(managerPage.getByTestId('manager-suspended-notice')).not.toContainText(
+        'Fale com o gerente',
+      );
+      await managerPage.getByTestId('manager-suspended-billing-link').click();
+      await expect(managerPage).toHaveURL(/\/dashboard\/billing$/);
+
+      await managerPage.goto('/dashboard/suspended');
       await managerPage.getByTestId('manager-suspended-sign-out').click();
-      // Signing out never blocks signing in again: the manager returns to the same notice.
+      // Signing out never blocks signing in again: the manager returns to the billing page.
       await signInManager(managerPage, tenant);
       await managerPage.goto('/dashboard/schedule');
-      await expect(managerPage).toHaveURL('/dashboard/suspended');
+      await expect(managerPage).toHaveURL(/\/dashboard\/billing$/);
     });
 
     // ── Staff, who also belongs to the operational tenant ──

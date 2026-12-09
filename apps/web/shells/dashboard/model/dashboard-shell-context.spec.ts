@@ -237,14 +237,14 @@ describe('loadDashboardShellContext — billing access (M25-S29)', () => {
     expect(context.lockedFeatures).toEqual([]);
   });
 
-  it('redirects a manager of a suspended tenant to the notice before any other read', async () => {
+  it('redirects a manager of a suspended tenant to the billing page before any other read', async () => {
     vi.mocked(fetchTenantAccess).mockResolvedValue({
       ok: true,
       access: { operational: false, features: [] },
     });
 
     await expect(loadDashboardShellContext('token', managerPayload)).rejects.toMatchObject({
-      url: '/dashboard/suspended',
+      url: '/dashboard/billing',
     });
 
     expect(fetchTenantSettings).not.toHaveBeenCalled();
@@ -318,11 +318,11 @@ describe('loadDashboardShellContext — billing access (M25-S29)', () => {
       },
     );
 
-    it('still redirects the same manager from every other dashboard page', async () => {
+    it('still redirects the same manager from every other dashboard page, to the billing page', async () => {
       headerValues.pathname = '/dashboard/bookings';
 
       await expect(loadDashboardShellContext('token', managerPayload)).rejects.toMatchObject({
-        url: '/dashboard/suspended',
+        url: '/dashboard/billing',
       });
     });
 

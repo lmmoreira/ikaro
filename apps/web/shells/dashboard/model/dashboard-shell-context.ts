@@ -38,7 +38,7 @@ export interface DashboardShellContext {
   // The feature that owns the route being rendered, from the registry (null for an ungated one).
   readonly routeFeature: FeatureKey | null;
   // False while the tenant is suspended (the access answer says so). A suspended manager reaches this
-  // loader only on the billing page, and the nav reads the flag to disable every other entry (M26-S32).
+  // loader only on the billing page, and the nav reads the flag to disable every other entry.
   // `true` when the access read failed: it fails open like everything else here.
   readonly operational: boolean;
 }

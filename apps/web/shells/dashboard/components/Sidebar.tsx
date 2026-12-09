@@ -31,10 +31,14 @@ interface SidebarProps {
 // A locked item keeps the label colour of any inactive item: dimming the whole link would stack
 // on the already muted label and fall below readable contrast. The padlock and the dimmed icon
 // carry the locked cue.
-function navItemClass(active: boolean): string {
+function navItemClass(active: boolean, disabled: boolean): string {
   return cn(
     'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-    active ? 'bg-blue-600 text-white' : 'text-white/60 hover:bg-white/[0.07] hover:text-white/90',
+    disabled && 'cursor-not-allowed text-white/60 opacity-40',
+    !disabled &&
+      (active
+        ? 'bg-blue-600 text-white'
+        : 'text-white/60 hover:bg-white/[0.07] hover:text-white/90'),
   );
 }
 
@@ -66,14 +70,15 @@ export function Sidebar({
 
       {/* Main nav */}
       <nav className="mt-2 flex flex-col gap-0.5 px-2">
-        {nav.sidebarMain.map(({ href, labelKey, Icon, locked, testId }, index) => {
+        {nav.sidebarMain.map(({ href, labelKey, Icon, locked, disabled, testId }, index) => {
           return (
             <Fragment key={href}>
               <ShellNavLink
                 href={href}
+                disabled={disabled}
                 data-testid={testId}
                 data-locked={locked ? 'true' : undefined}
-                className={navItemClass(pathname.startsWith(href))}
+                className={navItemClass(pathname.startsWith(href), disabled)}
               >
                 <Icon className={cn('h-4 w-4 shrink-0', locked && 'opacity-60')} />
                 {t(labelKey)}
@@ -83,6 +88,7 @@ export function Sidebar({
               {index === 0 && role === 'MANAGER' ? (
                 <SchedulingExceptionsSidebarItem
                   locked={isRouteLocked('/dashboard/scheduling-exceptions', lockedFeatures)}
+                  disabled={!nav.operational}
                 />
               ) : null}
             </Fragment>
@@ -97,14 +103,15 @@ export function Sidebar({
             {t('nav.managerOnly')}
           </p>
           <nav className="flex flex-col gap-0.5 px-2">
-            {nav.sidebarManager.map(({ href, labelKey, Icon, locked, testId }) => {
+            {nav.sidebarManager.map(({ href, labelKey, Icon, locked, disabled, testId }) => {
               return (
                 <ShellNavLink
                   key={href}
                   href={href}
+                  disabled={disabled}
                   data-testid={testId}
                   data-locked={locked ? 'true' : undefined}
-                  className={navItemClass(pathname.startsWith(href))}
+                  className={navItemClass(pathname.startsWith(href), disabled)}
                 >
                   <Icon className={cn('h-4 w-4 shrink-0', locked && 'opacity-60')} />
                   {t(labelKey)}

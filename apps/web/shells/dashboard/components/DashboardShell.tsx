@@ -1,7 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import type { FeatureKey } from '@ikaro/types';
+import { SubscriptionBanner } from '@/features/billing/components/SubscriptionBanner';
+import { isBillingSectionRoute } from '@/shells/dashboard/model/billing-route';
 import { resolveDashboardNav } from '@/shells/dashboard/model/dashboard-nav';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -16,8 +19,8 @@ interface DashboardShellProps {
   readonly role: 'STAFF' | 'MANAGER';
   readonly leadFormEnabled: boolean;
   readonly lockedFeatures: readonly FeatureKey[];
-  // False while the tenant is suspended (M26-S32 disables the other nav entries from it). Optional so
-  // a layout that does not pass it keeps rendering as an operational tenant.
+  // False while the tenant is suspended (the nav disables every entry but the subscription page).
+  // Optional so a layout that does not pass it keeps rendering as an operational tenant.
   readonly operational?: boolean;
   readonly topbarAction?: React.ReactNode;
 }
@@ -34,6 +37,11 @@ export function DashboardShell({
   topbarAction,
 }: DashboardShellProps): React.JSX.Element {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const pathname = usePathname();
+  // The summary route is manager-only, so staff never mount the banner (and never ask). The billing
+  // section carries the same alerts itself.
+  const showBanner = role === 'MANAGER' && !isBillingSectionRoute(pathname);
   // The navigation is resolved once for the three views of it (sidebar, bottom bar, sheet), so they
   // can never disagree about an item: which are shown, locked or hidden (Leads has all three states)
   // and whether the "Mais" sheet exists.
@@ -57,7 +65,15 @@ export function DashboardShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar tenantName={tenantName} userName={userName} action={topbarAction} />
-        <main className="flex-1 bg-surface-app p-4 pb-24 lg:p-6 lg:pb-6">{children}</main>
+        {/* Focusable by script only: hiding the banner hands focus here so a keyboard user keeps their place. */}
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex-1 bg-surface-app p-4 pb-24 focus:outline-none lg:p-6 lg:pb-6"
+        >
+          {showBanner && <SubscriptionBanner returnFocusRef={mainRef} />}
+          {children}
+        </main>
         <BottomNav
           nav={nav}
           lockedFeatures={lockedFeatures}

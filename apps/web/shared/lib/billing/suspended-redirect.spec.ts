@@ -6,30 +6,41 @@ const SUSPENDED: TenantAccess = { operational: false, features: [] };
 const OPERATIONAL: TenantAccess = { operational: true, features: ['HOTSITE'] };
 
 describe('resolveSuspendedRedirect', () => {
-  it('sends a user of a suspended tenant from a protected route to the notice', () => {
-    expect(
-      resolveSuspendedRedirect({
-        access: SUSPENDED,
-        pathname: '/dashboard/bookings',
-        role: 'MANAGER',
-      }),
-    ).toBe('/dashboard/suspended');
+  // UC-121: a suspended manager works in the billing page and nowhere else.
+  it.each([
+    '/dashboard/bookings',
+    '/dashboard/settings',
+    '/dashboard/loyalty/abc',
+    '/dashboard/scheduling-exceptions',
+    '/dashboard/team/invite',
+  ])('sends a suspended MANAGER from %s to the billing page', (pathname) => {
+    expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname, role: 'MANAGER' })).toBe(
+      '/dashboard/billing',
+    );
   });
 
-  it.each(['MANAGER', 'STAFF'] as const)(
-    'redirects a %s from the other dashboard routes',
-    (role) => {
-      for (const pathname of [
-        '/dashboard/settings',
-        '/dashboard/loyalty/abc',
-        '/dashboard/scheduling-exceptions',
-      ]) {
-        expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname, role })).toBe(
-          '/dashboard/suspended',
-        );
-      }
-    },
-  );
+  it.each([
+    '/dashboard/bookings',
+    '/dashboard/settings',
+    '/dashboard/loyalty/abc',
+    '/dashboard/scheduling-exceptions',
+  ])('sends a suspended STAFF member from %s to the notice', (pathname) => {
+    expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname, role: 'STAFF' })).toBe(
+      '/dashboard/suspended',
+    );
+  });
+
+  it('leaves the manager on the billing page, so the redirect cannot loop', () => {
+    const target = resolveSuspendedRedirect({
+      access: SUSPENDED,
+      pathname: '/dashboard/bookings',
+      role: 'MANAGER',
+    });
+
+    expect(
+      resolveSuspendedRedirect({ access: SUSPENDED, pathname: target ?? '', role: 'MANAGER' }),
+    ).toBeNull();
+  });
 
   it.each(['/dashboard/suspended', '/dashboard/login', '/dashboard/login/'])(
     'does not redirect from %s, so it cannot loop',
@@ -63,7 +74,7 @@ describe('resolveSuspendedRedirect', () => {
         pathname: '/dashboard/billingreports',
         role: 'MANAGER',
       }),
-    ).toBe('/dashboard/suspended');
+    ).toBe('/dashboard/billing');
   });
 
   it('does not redirect an operational tenant', () => {
@@ -84,6 +95,9 @@ describe('resolveSuspendedRedirect', () => {
 
   it('still redirects when the pathname is unknown (no x-pathname header)', () => {
     expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname: '', role: 'MANAGER' })).toBe(
+      '/dashboard/billing',
+    );
+    expect(resolveSuspendedRedirect({ access: SUSPENDED, pathname: '', role: 'STAFF' })).toBe(
       '/dashboard/suspended',
     );
   });

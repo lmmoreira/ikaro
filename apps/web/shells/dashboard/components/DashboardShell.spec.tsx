@@ -1,8 +1,31 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardShell } from './DashboardShell';
+
+const navigation = vi.hoisted(() => ({ pathname: '/dashboard/bookings' }));
+vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
+
+const bannerRenders = vi.hoisted(() => vi.fn());
+vi.mock('@/features/billing/components/SubscriptionBanner', () => ({
+  SubscriptionBanner: ({
+    returnFocusRef,
+  }: {
+    readonly returnFocusRef: React.RefObject<HTMLElement | null>;
+  }) => {
+    bannerRenders();
+    return (
+      <button
+        type="button"
+        data-testid="subscription-banner"
+        onClick={() => returnFocusRef.current?.focus()}
+      >
+        banner
+      </button>
+    );
+  },
+}));
 
 vi.mock('./Sidebar', () => ({
   Sidebar: ({ nav }: { nav: { operational: boolean } }) => (
@@ -163,5 +186,75 @@ describe('DashboardShell — locked Leads (UC-125)', () => {
     );
 
     expect(screen.queryByTestId('more-sheet')).not.toBeInTheDocument();
+  });
+});
+
+describe('DashboardShell: the subscription banner (UC-130)', () => {
+  beforeEach(() => {
+    navigation.pathname = '/dashboard/bookings';
+    bannerRenders.mockClear();
+  });
+
+  function renderShell(role: 'STAFF' | 'MANAGER' = MANAGER) {
+    return render(
+      <DashboardShell {...DEFAULT_PROPS} role={role}>
+        <p>Conteúdo da página</p>
+      </DashboardShell>,
+    );
+  }
+
+  it('mounts exactly one banner for a manager, inside the page area and before the page', () => {
+    renderShell();
+
+    const banners = screen.getAllByTestId('subscription-banner');
+    expect(banners).toHaveLength(1);
+    const main = screen.getByText('Conteúdo da página').closest('main');
+    expect(main).toContainElement(banners[0] ?? null);
+    expect(banners[0]?.compareDocumentPosition(screen.getByText('Conteúdo da página'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('never mounts it for staff, so staff never ask for the manager-only summary', () => {
+    renderShell(STAFF);
+
+    expect(screen.queryByTestId('subscription-banner')).not.toBeInTheDocument();
+    expect(bannerRenders).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/dashboard/billing',
+    '/dashboard/billing/',
+    '/dashboard/billing/cancel',
+    '/dashboard/billing/history',
+  ])('leaves it out of the billing section (%s), which carries the same alerts', (pathname) => {
+    navigation.pathname = pathname;
+    renderShell();
+
+    expect(screen.queryByTestId('subscription-banner')).not.toBeInTheDocument();
+    expect(bannerRenders).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/dashboard/bookings',
+    '/dashboard/schedule',
+    '/dashboard/settings',
+    '/dashboard/billing-other',
+  ])('shows it on %s', (pathname) => {
+    navigation.pathname = pathname;
+    renderShell();
+
+    expect(screen.getByTestId('subscription-banner')).toBeInTheDocument();
+  });
+
+  it('makes the page area focusable by script only, and hands the banner a way to focus it', async () => {
+    renderShell();
+    const main = screen.getByText('Conteúdo da página').closest('main');
+
+    expect(main).toHaveAttribute('tabindex', '-1');
+
+    await userEvent.click(screen.getByTestId('subscription-banner'));
+
+    expect(main).toHaveFocus();
   });
 });

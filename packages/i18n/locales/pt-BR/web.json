@@ -3107,12 +3107,35 @@
           "title": "Sua conta está suspensa",
           "body": "O acesso ao painel fica indisponível enquanto a assinatura estiver suspensa. Seus dados e configurações foram mantidos.",
           "billingHint": "O próximo passo é a área de assinatura, onde você regulariza a conta para reativá-la.",
+          "billingLink": "Ir para a assinatura",
           "signOut": "Sair"
         },
         "staff": {
           "title": "Conta suspensa",
           "body": "Esta conta está suspensa. Fale com o gerente.",
           "signOut": "Sair"
+        }
+      },
+      "banner": {
+        "dismiss": "Dispensar aviso",
+        "countdown": "{days, plural, =0 {Seu teste termina hoje.} one {Falta # dia do seu teste.} other {Faltam # dias do seu teste.}}",
+        "lastDays": "Sua conta será suspensa se a primeira cobrança não for paga.",
+        "planUnconfirmed": "Seu período de teste gratuito termina em {date}. Confirme seu plano para gerarmos a primeira cobrança, que vence no fim do teste: ela só é gerada depois da sua confirmação (ou automaticamente, com todos os recursos, 3 dias antes do fim). Sem o pagamento, a conta é suspensa 24 horas depois do fim do teste.",
+        "planConfirmedTitle": "Plano confirmado.",
+        "planConfirmed": "Sua primeira cobrança, de {amount}, será gerada em {date}.",
+        "invoiceOpen": "Sua primeira cobrança de {amount} vence em {date}.",
+        "trialEndedTitle": "Seu teste terminou.",
+        "trialEnded": "Pague a primeira cobrança de {amount} para manter o acesso.",
+        "addressRequiredTitle": "Adicione seu endereço de cobrança.",
+        "addressRequired": "Sem ele, sua conta será suspensa em {date}.",
+        "pastDueTitle": "Pagamento em atraso.",
+        "pastDue": "Não identificamos o pagamento de {amount} com vencimento em {dueDate}. Você mantém acesso completo até {suspendsAt} ({days, plural, =0 {é hoje} one {falta # dia} other {faltam # dias}}); depois disso a conta será suspensa.",
+        "pastDueNoCharge": "Você mantém acesso completo até {suspendsAt} ({days, plural, =0 {é hoje} one {falta # dia} other {faltam # dias}}); depois disso a conta será suspensa.",
+        "actions": {
+          "confirmPlan": "Confirmar plano",
+          "fillAddress": "Informar endereço",
+          "payNow": "Pagar agora",
+          "viewSubscription": "Ver assinatura"
         }
       },
       "page": {

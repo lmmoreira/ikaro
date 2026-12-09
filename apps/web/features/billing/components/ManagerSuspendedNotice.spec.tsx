@@ -52,4 +52,13 @@ describe('ManagerSuspendedNotice', () => {
       'https://bff.example/auth/logout?tenantSlug=lavacar',
     );
   });
+
+  it.each([
+    ['pt-BR', 'Ir para a assinatura'],
+    ['en', 'Go to subscription'],
+  ] as const)('links to the billing page, the way out of the suspension (%s)', (locale, label) => {
+    renderWithIntl(<ManagerSuspendedNotice tenantSlug="lavacar" />, { locale });
+
+    expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', '/dashboard/billing');
+  });
 });

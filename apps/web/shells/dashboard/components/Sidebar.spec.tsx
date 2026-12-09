@@ -11,13 +11,15 @@ import { Sidebar as SidebarView } from './Sidebar';
 // does.
 type SidebarProps = Omit<ComponentProps<typeof SidebarView>, 'nav'> & {
   readonly leadFormEnabled: boolean;
+  readonly operational?: boolean;
 };
 
-function Sidebar({ leadFormEnabled, ...props }: SidebarProps): React.JSX.Element {
+function Sidebar({ leadFormEnabled, operational, ...props }: SidebarProps): React.JSX.Element {
   const nav = resolveDashboardNav({
     role: props.role,
     lockedFeatures: props.lockedFeatures,
     toggles: { leadForm: leadFormEnabled },
+    operational,
   });
   return <SidebarView {...props} nav={nav} />;
 }
@@ -482,5 +484,97 @@ describe('Sidebar and unsaved edits', () => {
     const signOut = screen.getByTitle('Sair');
     expect(fireEvent.click(signOut)).toBe(true);
     expect(interceptor).not.toHaveBeenCalled();
+  });
+});
+
+describe('Sidebar for a suspended tenant (UC-121)', () => {
+  const renderSuspended = (): void => {
+    render(
+      <Sidebar
+        tenantName="Lavacar BH"
+        tenantSlug="lavacar-bh"
+        userName="Ana Pereira"
+        role={MANAGER}
+        leadFormEnabled
+        lockedFeatures={[]}
+        operational={false}
+      />,
+    );
+  };
+
+  it('keeps the subscription page a link and disables every other entry', () => {
+    renderSuspended();
+
+    expect(screen.getByRole('link', { name: /Assinatura/ })).toHaveAttribute(
+      'href',
+      '/dashboard/billing',
+    );
+    expect(screen.getByRole('link', { name: /Assinatura/ })).not.toHaveAttribute('aria-disabled');
+    for (const name of [
+      'Agenda',
+      'Reservas a resolver',
+      'Horários',
+      'Serviços',
+      'Fidelidade',
+      'Leads',
+      'Recursos',
+      'Equipe',
+      'Configurações',
+      'Hotsite',
+    ]) {
+      const item = screen.getByRole('link', { name: new RegExp(name) });
+      expect(item, name).toHaveAttribute('aria-disabled', 'true');
+      expect(item, name).not.toHaveAttribute('href');
+    }
+  });
+
+  it('asks the backend for no open count while the "Reservas a resolver" item is disabled', () => {
+    renderSuspended();
+
+    expect(countQuery).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('scheduling-exceptions-badge')).not.toBeInTheDocument();
+  });
+
+  it('never marks a disabled entry as the active page', () => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard/bookings');
+    renderSuspended();
+
+    expect(screen.getByRole('link', { name: /Agenda/ })).not.toHaveClass('bg-blue-600');
+  });
+
+  // The access answer of a suspended tenant lists no feature, so the dashboard reads every one as
+  // not held: the entries are disabled, and must not also claim the feature was never contracted.
+  it('draws no padlock on a disabled entry, although every feature reads as not held', () => {
+    render(
+      <Sidebar
+        tenantName="Lavacar BH"
+        tenantSlug="lavacar-bh"
+        userName="Ana Pereira"
+        role={MANAGER}
+        leadFormEnabled
+        lockedFeatures={['HOTSITE', 'BOOKING', 'LOYALTY', 'CHATBOT', 'LEAD_FORM']}
+        operational={false}
+      />,
+    );
+
+    expect(screen.queryByTestId('nav-lock')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeps every entry a link for an operational tenant', () => {
+    render(
+      <Sidebar
+        tenantName="Lavacar BH"
+        tenantSlug="lavacar-bh"
+        userName="Ana Pereira"
+        role={MANAGER}
+        leadFormEnabled
+        lockedFeatures={[]}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: /Agenda/ })).toHaveAttribute('href');
+    expect(screen.getByRole('link', { name: /Equipe/ })).not.toHaveAttribute('aria-disabled');
+    expect(countQuery).toHaveBeenCalled();
   });
 });

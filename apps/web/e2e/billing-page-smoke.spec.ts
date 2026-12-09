@@ -118,7 +118,7 @@ test.describe('billing page smoke', () => {
     );
 
     await page.goto('/dashboard/schedule');
-    await expect(page).toHaveURL('/dashboard/suspended');
+    await expect(page).toHaveURL(/\/dashboard\/billing$/);
   });
 
   test('a staff member is sent away from the billing page and never sees its nav entry', async ({

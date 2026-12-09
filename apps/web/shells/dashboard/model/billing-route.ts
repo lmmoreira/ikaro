@@ -17,3 +17,10 @@ const BILLING_PAGE_PATH = '/dashboard/billing';
 export function isBillingPageRoute(pathname: string): boolean {
   return pathname === BILLING_PAGE_PATH || pathname === `${BILLING_PAGE_PATH}/`;
 }
+
+// The whole billing section: the page, the cancel page and any page added under it. The section
+// carries its own alerts, so a banner that repeats them stays off every route of it. Whole path
+// segments only: `/dashboard/billing-other` is not part of it.
+export function isBillingSectionRoute(pathname: string): boolean {
+  return pathname === BILLING_PAGE_PATH || pathname.startsWith(`${BILLING_PAGE_PATH}/`);
+}

@@ -11,7 +11,7 @@ All backend, BFF, and frontend for staff login are shipped (`M13-S13`, ✅ Done)
 | `apps/web/app/dashboard/login/page.tsx` | ✅ Exists | Two branches: with `?tenantSlug=` (Google button) and without it (message only, no button — see `00b-no-tenant-slug.html`) |
 | `apps/web/app/auth/error/page.tsx` | ✅ Exists | Shared staff + customer, 8 reason codes plus a generic fallback for an unknown or missing `reason` ("Erro de autenticação", CTA "Voltar" → `/`) (see table below) |
 | `apps/web/features/auth/google-oauth.ts` (`buildGoogleOAuthUrl`) | ✅ Exists | Builds `{BFF_URL}/auth/google?tenantSlug={slug}&type=staff` — no `state=__staff__` scheme; that was never built |
-| `apps/web/app/dashboard/suspended/page.tsx` | ✅ Exists | Suspended-tenant page (M25-S29, role branch M25-S31a): STAFF gets `StaffSuspendedNotice`, MANAGER gets `ManagerSuspendedNotice`; a non-suspended tenant is sent back to `/dashboard` |
+| `apps/web/app/dashboard/suspended/page.tsx` | ✅ Exists | Suspended-tenant page (M25-S29, role branch M25-S31a): STAFF gets `StaffSuspendedNotice`, MANAGER gets `ManagerSuspendedNotice` only when opening the address (the redirect sends a suspended manager to `/dashboard/billing`, M26-S32); a non-suspended tenant is sent back to `/dashboard` |
 | `apps/web/features/billing/components/StaffSuspendedNotice.tsx` | ✅ Exists | The staff notice (M25-S31a), with its `.spec.tsx`; i18n `dashboard.billing.suspended.staff.{title,body,signOut}` in `packages/i18n/locales/{pt-BR,en}/web.json` |
 | `apps/web/features/staff/components/SelectStaffTenantClient.tsx` (route `/select-staff-tenant`, `apps/web/app/select-staff-tenant/`) | ✅ Exists | M25-S31a adds the amber "Suspensa" badge (`auth.selectTenantSuspendedBadge`) when `operational === false` |
 

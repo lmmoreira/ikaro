@@ -94,7 +94,7 @@ flowchart TD
     Pick -->|"UC-022 A1 — a suspended tenant stays listed and selectable"| Status{"Tenant status"}
     Status -->|"TRIALING / ACTIVE / PAST_DUE (or exempt)"| Queue["✅ /dashboard → /dashboard/bookings"]
     Status -->|"SUSPENDED + role STAFF"| Notice["StaffSuspendedNotice (M25-S31a)<br/>'Esta conta está suspensa. Fale com o gerente.'<br/>(02-suspended-notice)"]
-    Status -->|"SUSPENDED + role MANAGER"| MgrNotice["✅ /dashboard/suspended<br/>ManagerSuspendedNotice (M25-S29, interim)<br/>M26 repoints it to /dashboard/billing (manager/billing.md)"]
+    Status -->|"SUSPENDED + role MANAGER"| MgrNotice["✅ /dashboard/billing<br/>the redirect lands the manager on the billing page, every other nav entry disabled (M26-S32, manager/billing.md)<br/>/dashboard/suspended opened by its address still shows ManagerSuspendedNotice, now linking to the billing page"]
     Notice --> Exit(("Sair"))
 
     class Done,Many,Queue,MgrNotice,Pick,Notice existing
@@ -102,7 +102,7 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard` (role `STAFF`, tenant `SUSPENDED`) | `StaffSuspendedNotice` (M25-S31a), rendered by `app/dashboard/suspended/page.tsx`, which branches on the role (STAFF gets this, MANAGER gets `ManagerSuspendedNotice`, M25-S29). The redirect to `/dashboard/suspended` lives in the shared helper (`resolveSuspendedRedirect`) called from `loadDashboardShellContext`, not in `app/dashboard/layout.tsx` (a passthrough), and no longer depends on the role; no nav; a failed access lookup fails open (the page renders as today) | M25-S31a | ✅ Done |
+| `/dashboard` (role `STAFF`, tenant `SUSPENDED`) | `StaffSuspendedNotice` (M25-S31a), rendered by `app/dashboard/suspended/page.tsx`, which branches on the role (STAFF gets this, MANAGER gets `ManagerSuspendedNotice` only when opening the address, M25-S29). The redirect lives in the shared helper (`resolveSuspendedRedirect`) called from `loadDashboardShellContext`, not in `app/dashboard/layout.tsx`: a suspended STAFF member goes to `/dashboard/suspended`, a suspended MANAGER to `/dashboard/billing` (M26-S32); no nav; a failed access lookup fails open (the page renders as today) | M25-S31a | ✅ Done |
 | `/select-staff-tenant` | `SelectStaffTenantClient` + amber "Suspensa" badge when `operational === false` | M25-S31a | ✅ Done |
 
 **BFF calls.** `GET /v1/billing/access` decides the notice (`docs/API_CONTRACTS.md` § Billing — Access Resolution and Suspended-State Effects). `GET /auth/staff-tenants` returns a per-tenant `operational` flag (built, M25-S26; `StaffTenantOption.operational`) and never filters a suspended tenant out; `POST /auth/switch-staff-tenant` is unchanged and accepts one. The customer switch list (`app/switch-tenant/page.tsx`, `GET /customers/tenants`) gains the same per-tenant `operational` (M25-S26; see `customer/minha-conta.md`). The API answers `BILLING_TENANT_SUSPENDED` (403, M25-S16) for any other route the staff member calls. The notice is reason-neutral and offers only "Sair"; staff never see a reason or payment information.
