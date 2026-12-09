@@ -187,11 +187,41 @@ describe('SubscriptionBanner: the trial', () => {
     );
   });
 
-  it('says one day left in the singular on the last full day', () => {
+  it('says the trial ends today on its last day, with the suspension warning', () => {
     vi.setSystemTime(new Date('2026-11-03T15:00:00.000Z'));
     renderBanner(trial());
+
+    const banner = screen.getByTestId('subscription-banner');
+    expect(banner).toHaveTextContent('Seu teste termina hoje.');
+    expect(banner).toHaveTextContent(
+      'Sua conta será suspensa se a primeira cobrança não for paga.',
+    );
+  });
+
+  it('says two days left the day before the last one', () => {
+    vi.setSystemTime(new Date('2026-11-02T15:00:00.000Z'));
+    renderBanner(trial());
+
     expect(screen.getByTestId('subscription-banner')).toHaveTextContent(
-      'Falta 1 dia do seu teste.',
+      'Faltam 2 dias do seu teste.',
+    );
+  });
+
+  it.each([
+    ['2026-10-31T15:00:00.000Z', false],
+    ['2026-11-01T15:00:00.000Z', true],
+    ['2026-11-03T15:00:00.000Z', true],
+  ])('on %s the address banner shows the suspension warning: %s', (now, shown) => {
+    vi.setSystemTime(new Date(now));
+    renderBanner(trial({ addressRequired: true }));
+
+    const text = screen.getByTestId('subscription-banner').textContent ?? '';
+    expect(text.includes('Sua conta será suspensa se a primeira cobrança não for paga.')).toBe(
+      shown,
+    );
+    expect(screen.getByTestId('subscription-banner')).toHaveAttribute(
+      'data-kind',
+      'ADDRESS_REQUIRED',
     );
   });
 

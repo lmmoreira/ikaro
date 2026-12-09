@@ -522,7 +522,7 @@ describe('Sidebar for a suspended tenant (UC-121)', () => {
       'Configurações',
       'Hotsite',
     ]) {
-      const item = screen.getByRole('link', { name: new RegExp(name) });
+      const item = screen.getByText(name);
       expect(item, name).toHaveAttribute('aria-disabled', 'true');
       expect(item, name).not.toHaveAttribute('href');
     }
@@ -539,7 +539,7 @@ describe('Sidebar for a suspended tenant (UC-121)', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/bookings');
     renderSuspended();
 
-    expect(screen.getByRole('link', { name: /Agenda/ })).not.toHaveClass('bg-blue-600');
+    expect(screen.getByText('Agenda')).not.toHaveClass('bg-blue-600');
   });
 
   // The access answer of a suspended tenant lists no feature, so the dashboard reads every one as
@@ -558,7 +558,7 @@ describe('Sidebar for a suspended tenant (UC-121)', () => {
     );
 
     expect(screen.queryByTestId('nav-lock')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Agenda')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('keeps every entry a link for an operational tenant', () => {

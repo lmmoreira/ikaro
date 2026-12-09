@@ -129,14 +129,14 @@ describe('ShellNavLink', () => {
       return { view, onClick, interceptor };
     }
 
-    it('draws a disabled link with no href, keeping the class and the data attributes', () => {
+    it('draws a disabled item with no href and no role, keeping the class and the data attributes', () => {
       renderDisabled();
 
       const item = screen.getByTestId('item');
       expect(item.tagName).toBe('SPAN');
       expect(item).not.toHaveAttribute('href');
       expect(item).toHaveAttribute('aria-disabled', 'true');
-      expect(item).toHaveAttribute('role', 'link');
+      expect(item).not.toHaveAttribute('role');
       expect(item).toHaveAttribute('data-locked', 'true');
       expect(item).toHaveClass('nav');
       expect(item).toHaveTextContent('Agenda');
@@ -161,9 +161,7 @@ describe('ShellNavLink', () => {
       );
 
       const item = screen.getByTestId('item');
-      expect(item.getAttributeNames().sort()).toEqual(
-        ['aria-disabled', 'data-testid', 'role'].sort(),
-      );
+      expect(item.getAttributeNames().sort()).toEqual(['aria-disabled', 'data-testid'].sort());
     });
 
     it('is a link again once it is no longer disabled', () => {

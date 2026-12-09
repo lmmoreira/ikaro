@@ -397,7 +397,7 @@ describe('BottomNav for a suspended tenant (UC-121)', () => {
     );
 
     for (const name of ['Agenda', 'Horários', 'Serviços', 'Fidelidade']) {
-      const tab = screen.getByRole('link', { name: new RegExp(name) });
+      const tab = screen.getByText(name);
       expect(tab, name).toHaveAttribute('aria-disabled', 'true');
       expect(tab, name).not.toHaveAttribute('href');
       expect(tab, name).not.toHaveClass('text-blue-600');

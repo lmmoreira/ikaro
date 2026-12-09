@@ -124,21 +124,31 @@ function countdown(summary: Summary, daysLeft: number): BannerView {
   });
 }
 
-// The trial end is an instant (the tenant-local midnight that closes it): it is compared as an
-// instant before any calendar-day count, so a trial past its end that is still `TRIALING` never
-// counts down or reads a negative number.
+// The trial ends at the tenant-local midnight that closes its last day, so the date of that instant
+// is the day after the last one: a count of one is the last day itself, which reads "ends today"
+// (zero). Every other count is the number of local days left, today included.
+function trialDaysLeft(trialEndsAt: string, now: Date, f: DayCounter): number {
+  const days = f.daysUntil(trialEndsAt, now);
+  return days === 1 ? 0 : days;
+}
+
+// The trial end is an instant: it is compared as an instant before any calendar-day count, so a
+// trial past its end that is still `TRIALING` never counts down or reads a negative number.
 function trial(summary: Summary, now: Date, f: DayCounter): BannerView | null {
   const { trialEndsAt, openCharge } = summary;
   if (trialEndsAt === null || summary.firstChargePaid) return null;
+  const ended = now.getTime() >= Date.parse(trialEndsAt);
+  const daysLeft = ended ? null : trialDaysLeft(trialEndsAt, now, f);
   if (summary.addressRequired) {
     return banner({
       kind: 'ADDRESS_REQUIRED',
       tone: 'warning',
+      lastDays: daysLeft !== null && daysLeft <= LAST_DAYS_THRESHOLD,
       trialEndsAt,
       action: { label: 'fillAddress', href: billingTabHref('dados') },
     });
   }
-  if (now.getTime() >= Date.parse(trialEndsAt)) {
+  if (daysLeft === null) {
     if (openCharge === null) return null;
     return banner({
       kind: 'TRIAL_ENDED',
@@ -148,7 +158,7 @@ function trial(summary: Summary, now: Date, f: DayCounter): BannerView | null {
       action: PAY_NOW,
     });
   }
-  return countdown(summary, f.daysUntil(trialEndsAt, now));
+  return countdown(summary, daysLeft);
 }
 
 // The one banner for this summary, or `null`. An exempt account, an active one and a suspended one

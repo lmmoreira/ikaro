@@ -447,7 +447,7 @@ describe('MoreSheet for a suspended tenant (UC-121)', () => {
       'Configurações',
       'Hotsite',
     ]) {
-      const item = screen.getByRole('link', { name: new RegExp(name) });
+      const item = screen.getByText(name);
       expect(item, name).toHaveAttribute('aria-disabled', 'true');
       expect(item, name).not.toHaveAttribute('href');
     }
@@ -467,7 +467,7 @@ describe('MoreSheet for a suspended tenant (UC-121)', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('link', { name: /Equipe/ }));
+    await userEvent.click(screen.getByText('Equipe'));
 
     expect(onClose).not.toHaveBeenCalled();
   });

@@ -33,9 +33,8 @@ export function ShellNavLink({
   const registry = useNavigationGuardRegistry();
   const pathname = usePathname();
   if (disabled) {
-    // `role="link"` keeps the item announced as a link, and `aria-disabled` says it is not available.
     return (
-      <span role="link" aria-disabled="true" className={props.className} {...dataAttributes(props)}>
+      <span aria-disabled="true" className={props.className} {...dataAttributes(props)}>
         {props.children}
       </span>
     );

@@ -49,7 +49,7 @@ describe('resolveBanner: the trial countdown', () => {
     ['2026-10-31T15:00:00.000Z', 4, false],
     ['2026-11-01T15:00:00.000Z', 3, true],
     ['2026-11-02T15:00:00.000Z', 2, true],
-    ['2026-11-03T15:00:00.000Z', 1, true],
+    ['2026-11-03T15:00:00.000Z', 0, true],
   ])('counts the whole local days left on %s: %i (last days: %s)', (now, days, lastDays) => {
     const banner = resolveBanner(trial(), day(now), SAO_PAULO);
 
@@ -71,12 +71,12 @@ describe('resolveBanner: the trial countdown', () => {
     expect(banner).toMatchObject({ daysLeft: 0, lastDays: true });
   });
 
-  // The end is the instant that closes the last local day: a minute before it there is still one
-  // day left, whatever the runner's own zone says (the date in UTC is already the 4th).
-  it('still counts one day a minute before the São Paulo midnight that ends the trial', () => {
+  // The end is the instant that closes the last local day: a minute before it it is still the last
+  // day ("ends today"), whatever the runner's own zone says (the date in UTC is already the 4th).
+  it('is still the last day a minute before the São Paulo midnight that ends the trial', () => {
     const banner = resolveBanner(trial(), day('2026-11-04T02:59:00.000Z'), SAO_PAULO);
 
-    expect(banner).toMatchObject({ kind: 'PLAN_UNCONFIRMED', daysLeft: 1 });
+    expect(banner).toMatchObject({ kind: 'PLAN_UNCONFIRMED', daysLeft: 0, lastDays: true });
   });
 
   it('counts in the New York zone too', () => {
@@ -86,7 +86,7 @@ describe('resolveBanner: the trial countdown', () => {
     });
 
     expect(resolveBanner(summary, day('2026-11-05T04:59:00.000Z'), NEW_YORK)).toMatchObject({
-      daysLeft: 1,
+      daysLeft: 0,
     });
     expect(resolveBanner(summary, day('2026-11-02T17:00:00.000Z'), NEW_YORK)).toMatchObject({
       daysLeft: 3,
@@ -195,6 +195,28 @@ describe('resolveBanner: the trial is over but the account is still TRIALING', (
     const summary = trial({ addressRequired: true, openCharge: null });
 
     expect(kindOf(summary, afterTheEnd)).toBe('ADDRESS_REQUIRED');
+  });
+});
+
+describe('resolveBanner: the last days on every trial variant', () => {
+  it.each([
+    ['2026-10-31T15:00:00.000Z', false],
+    ['2026-11-01T15:00:00.000Z', true],
+    ['2026-11-03T15:00:00.000Z', true],
+  ])('the address banner on %s carries the last-days flag: %s', (now, lastDays) => {
+    const banner = resolveBanner(trial({ addressRequired: true }), day(now), SAO_PAULO);
+
+    expect(banner).toMatchObject({ kind: 'ADDRESS_REQUIRED', lastDays });
+  });
+
+  it('does not flag the last days of an address banner once the trial is over', () => {
+    const banner = resolveBanner(
+      trial({ addressRequired: true }),
+      day('2026-11-04T03:00:00.000Z'),
+      SAO_PAULO,
+    );
+
+    expect(banner).toMatchObject({ kind: 'ADDRESS_REQUIRED', lastDays: false });
   });
 });
 
