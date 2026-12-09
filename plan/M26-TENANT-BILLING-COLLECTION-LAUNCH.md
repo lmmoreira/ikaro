@@ -2758,7 +2758,7 @@ The plan tab lists every feature with its price for the tenant's country, a togg
 
 ---
 
-### M26-S31 — Cancel and reactivate pages (UC-133, UC-134)
+### M26-S31 — Cancel and reactivate pages (UC-133, UC-134) ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** M
