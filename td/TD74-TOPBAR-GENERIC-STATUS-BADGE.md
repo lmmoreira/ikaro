@@ -26,7 +26,11 @@ The cost today is small: one more copy of a short pattern per feature, and a she
 
 One generic data slot instead of one per feature:
 
-`topbarBadge: { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' | 'destructive' } | null`, set by the page with a label it has already translated, drawn by `Topbar` on any route with the matching `ui/badge` tone variant.
+`topbarBadge: { label: string; tone: BadgeTone } | null`, set by the page with a label it has already translated, and drawn by a single `TopbarStatusBadge` component. That component is the only place a topbar badge is drawn, and it owns the shared size and shape classes (today copied inline three times in `Topbar.tsx`).
+
+**Tones are the only styling API.** There is no `className` escape hatch: it would leave the colour decision in the feature, which is why the `ReactNode` slot was rejected.
+
+`BadgeTone` is the `ui/badge` variant set. Booking's colours that match no existing tone (yellow, red, slate, violet) are added as variants, and `BOOKING_STATUS_CLASSES` becomes `BOOKING_STATUS_TONE`, so booking looks exactly as before. Service and team map to existing tones; the small shade shifts (`emerald` to `green`, `slate` to `gray`) are accepted and listed in the acceptance criteria.
 
 - The route gates disappear from the shell: a page shows its badge while it is mounted and clears it on unmount (the pattern `useBillingTopbarStatus` already follows).
 - The shell stops importing booking's class map; booking's colours become tones.
@@ -34,6 +38,7 @@ One generic data slot instead of one per feature:
 
 Rejected, with reasons:
 - **A `ReactNode` slot:** lets any page inject arbitrary markup into the shell chrome, and keeps the colour decision in the feature.
+- **Normalizing booking colours across all consumers:** changes the look of the customer and staff UIs and loses status distinctions (`COMPLETED` vs `CANCELLED`, the violet of `NO_SHOW`). It needs a design decision, so it is out of scope. The other six `BOOKING_STATUS_CLASSES` consumers (customer topbar, staff booking detail, `BookingCard`, `SchedulingExceptionRow`, customer `BookingListItem`, status icon) may migrate to the tone later, one at a time.
 - **Doing it inside M26-S41:** an unrelated refactor of three working features in a PR that only moves one badge.
 
 ## Stories
@@ -53,15 +58,15 @@ Questions for discovery, each with a recommendation:
 1. **Server seeding.** The booking, services and team layouts seed a status before the page renders. Recommend the layout passing an already translated label and a tone (the server already has the locale messages through `loadDashboardShellContext`), over keeping the old per-feature initial props.
 2. **Where a status is set.** Recommend each page keeping its own hook (`useBookingDetailTopbarSync`, the service edit hook, `useBillingTopbarStatus`) and passing the new setter in as a listener, because `hooks/` may not import the shell's context.
 3. **The customer topbar** (`features/customer/components/customer-topbar-status-context.tsx`) is a separate provider with its own slots; recommend leaving it out of this TD.
-4. **Tone mapping.** Booking's per-status colours (`BOOKING_STATUS_CLASSES`) must map onto the five tones without a visible change; if one does not fit, list it and decide whether to widen the tone set or keep a `className` escape hatch.
+4. **Tone mapping (decided).** Booking's per-status colours are kept exactly by adding the missing tones (yellow, red, slate, violet) to the `ui/badge` variants and turning `BOOKING_STATUS_CLASSES` into `BOOKING_STATUS_TONE`; there is no `className` escape hatch. Discovery confirms the exact variant names and lists the service and team shade shifts.
 
 **Backend HTTP surface:** none. **BFF endpoint spec:** none.
 **New migration / i18n keys / env vars / feature flags:** none expected (existing label keys are reused).
 
-**Files to create/modify:** locked at `/story-discovery`. Candidates: `topbar-status-context.tsx` (+ spec), `Topbar.tsx` (+ spec), `TopbarBillingBadge.tsx` (delete), `app/dashboard/{bookings,services,team}/layout.tsx`, `useBookingDetailTopbarSync.ts`, `ServiceEditPage.tsx`, `ServiceCreatePage.tsx`, `ServiceDeactivatePage.tsx`, `StaffDetailPage` and the invite form, `BillingPage.tsx` and `useBillingTopbarStatus.ts`, the booking detail, reschedule and mark-complete pages, and the specs that assert the old slots.
+**Files to create/modify:** locked at `/story-discovery`. Candidates: `topbar-status-context.tsx` (+ spec), `Topbar.tsx` (+ spec), `TopbarStatusBadge.tsx` (+ spec, new), `shared/components/ui/badge.tsx` (new tone variants), `features/booking/model/booking-status.ts` (`BOOKING_STATUS_TONE`), `TopbarBillingBadge.tsx` (delete), `app/dashboard/{bookings,services,team}/layout.tsx`, `useBookingDetailTopbarSync.ts`, `ServiceEditPage.tsx`, `ServiceCreatePage.tsx`, `ServiceDeactivatePage.tsx`, `StaffDetailPage` and the invite form, `BillingPage.tsx` and `useBillingTopbarStatus.ts`, the booking detail, reschedule and mark-complete pages, and the specs that assert the old slots.
 
 **Acceptance criteria — product:**
-- [ ] Every status badge in the dashboard topbar (booking, service, team role, billing) looks and appears exactly as before, on the same routes, in both locales.
+- [ ] Every status badge in the dashboard topbar (booking, service, team role, billing) appears on the same routes with the same label, in both locales. Booking and billing look exactly as before; service and team differ only by the listed shade shifts (`emerald` to `green`, `slate` to `gray`).
 
 **Acceptance criteria — technical:**
 - Unit: the provider's one slot (set, clear, seed); `Topbar` draws the badge on any route when the slot is set and none when it is `null`; one named test per migrated feature proving its badge still shows with its old label and tone; **negative, named:** a page that unmounts clears the badge.
