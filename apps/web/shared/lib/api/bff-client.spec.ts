@@ -64,3 +64,29 @@ describe('response interceptor — error mapping', () => {
     expect(typeof (err as ApiError).detail).toBe('string');
   });
 });
+
+describe('response interceptor — Retry-After', () => {
+  it('maps Retry-After: 30 to ApiError.retryAfterSeconds', async () => {
+    mock.onGet('/limited').reply(429, { code: 'SIGNUP_RATE_LIMITED' }, { 'retry-after': '30' });
+    const err = await bffClient.get('/limited').catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(429);
+    expect((err as ApiError).retryAfterSeconds).toBe(30);
+  });
+
+  it.each([
+    ['absent', undefined],
+    ['zero', '0'],
+    ['non-numeric', 'soon'],
+    ['an HTTP-date', 'Wed, 21 Oct 2026 07:28:00 GMT'],
+  ])('leaves retryAfterSeconds undefined when Retry-After is %s', async (_label, value) => {
+    mock.onGet('/limited').reply(429, {}, value === undefined ? {} : { 'retry-after': value });
+    const err = await bffClient.get('/limited').catch((e) => e);
+    expect((err as ApiError).retryAfterSeconds).toBeUndefined();
+  });
+
+  it('still maps a 401 to AuthError', async () => {
+    mock.onGet('/secure').reply(401, {}, { 'retry-after': '30' });
+    await expect(bffClient.get('/secure')).rejects.toBeInstanceOf(AuthError);
+  });
+});

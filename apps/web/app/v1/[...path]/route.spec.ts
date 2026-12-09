@@ -7,7 +7,7 @@ vi.mock('@/shared/lib/auth/google-identity-token', () => ({
   getBffAuthorizationHeader,
 }));
 
-import { GET } from './route';
+import { GET, POST } from './route';
 
 describe('same-origin BFF gateway', () => {
   beforeEach(() => {
@@ -172,6 +172,98 @@ describe('same-origin BFF gateway', () => {
       expect(getBffAuthorizationHeader).toHaveBeenCalledWith('https://bff.example.test');
       const [, init] = fetchSpy.mock.calls[0] ?? [];
       expect((init?.headers as Headers).get('authorization')).toBe('Bearer test-token');
+    });
+  });
+  describe('UC-127: the signup tenant POST has its own timeout', () => {
+    const SIGNUP_PATH = ['public', 'signup', 'tenant'];
+
+    it('gives a POST to public/signup/tenant a 40 s signal, not the default 8 s', async () => {
+      vi.stubEnv('BFF_UPSTREAM_URL', 'https://bff.example.test/v1');
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+
+      await POST(
+        new NextRequest('https://web.example.test/v1/public/signup/tenant', {
+          method: 'POST',
+          body: '{}',
+        }),
+        { params: Promise.resolve({ path: SIGNUP_PATH }) },
+      );
+
+      expect(timeoutSpy).toHaveBeenCalledExactlyOnceWith(40_000);
+    });
+
+    it('forwards the signup cookie, the trusted client IP and the auth headers to the upstream', async () => {
+      vi.stubEnv('BFF_UPSTREAM_URL', 'https://bff.example.test/v1');
+      vi.stubEnv('APP_ENV', 'production');
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
+
+      await POST(
+        new NextRequest('https://web.example.test/v1/public/signup/tenant', {
+          method: 'POST',
+          body: '{}',
+          headers: {
+            cookie: 'signup_session=abc',
+            'cf-connecting-ip': '203.0.113.10',
+            'x-real-client-ip': 'forged',
+          },
+        }),
+        { params: Promise.resolve({ path: SIGNUP_PATH }) },
+      );
+
+      const headers = fetchSpy.mock.calls[0]?.[1]?.headers as Headers;
+      expect(headers.get('cookie')).toContain('signup_session=abc');
+      expect(headers.get('x-real-client-ip')).toBe('203.0.113.10');
+      expect(headers.get('x-web-internal-key')).toBe('a'.repeat(32));
+    });
+
+    it('relays several Set-Cookie headers, and a 429 with Retry-After and its problem body, unchanged', async () => {
+      vi.stubEnv('BFF_UPSTREAM_URL', 'https://bff.example.test/v1');
+      const upstreamHeaders = new Headers({
+        'content-type': 'application/problem+json',
+        'retry-after': '30',
+      });
+      upstreamHeaders.append('set-cookie', 'signup_session=; Max-Age=0; Path=/; HttpOnly');
+      upstreamHeaders.append('set-cookie', 'signup_resend=tok; Path=/; HttpOnly');
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ code: 'SIGNUP_RATE_LIMITED' }), {
+          status: 429,
+          headers: upstreamHeaders,
+        }),
+      );
+
+      const response = await POST(
+        new NextRequest('https://web.example.test/v1/public/signup/tenant', {
+          method: 'POST',
+          body: '{}',
+        }),
+        { params: Promise.resolve({ path: SIGNUP_PATH }) },
+      );
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get('retry-after')).toBe('30');
+      expect(response.headers.getSetCookie()).toHaveLength(2);
+      await expect(response.json()).resolves.toEqual({ code: 'SIGNUP_RATE_LIMITED' });
+    });
+
+    it.each([
+      ['another POST path', 'POST', ['public', 'signup', 'resend']],
+      ['a GET of the same path', 'GET', SIGNUP_PATH],
+      ['a nested path under it', 'POST', ['public', 'signup', 'tenant', 'extra']],
+      ['a look-alike prefix', 'POST', ['x', 'public', 'signup', 'tenant']],
+    ])('keeps the 8 s default for %s', async (_label, method, path) => {
+      vi.stubEnv('BFF_UPSTREAM_URL', 'https://bff.example.test/v1');
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+      const url = `https://web.example.test/v1/${path.join('/')}`;
+      const request =
+        method === 'POST'
+          ? new NextRequest(url, { method: 'POST', body: '{}' })
+          : new NextRequest(url);
+
+      await (method === 'POST' ? POST : GET)(request, { params: Promise.resolve({ path }) });
+
+      expect(timeoutSpy).toHaveBeenCalledExactlyOnceWith(8_000);
     });
   });
 });

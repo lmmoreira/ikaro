@@ -75,7 +75,7 @@
 | `apps/web/app/[slug]/lead-form/page.tsx` (shared guest+customer page) | thin server component, `<Unavailable/>` when disabled |
 | `LeadFormWidget.tsx` (client, the interactive form) | `apps/web/features/platform/components/public/LeadFormWidget.tsx` |
 | `LeadFormFields.tsx`, `LeadFormPhoneField.tsx`, `LeadFormQuestionField.tsx`, `LeadFormSkeleton.tsx`, `LeadFormSuccess.tsx`, `LeadFormTerminalCard.tsx`, `LeadFormLoginRequiredGate.tsx` | same dir |
-| `TurnstileWidget.tsx` (plain script wrapper, no npm package) | `apps/web/features/platform/components/public/TurnstileWidget.tsx` |
+| `TurnstileWidget.tsx` (plain script wrapper, no npm package) | `apps/web/shared/components/hotsite/TurnstileWidget.tsx` (moved there by M26-S33, which is its second consumer) |
 | `apps/web/app/api/platform/lead-form/submissions/route.ts` (Route Handler — only place that can attach `Authorization: Bearer` from the httpOnly cookie) | flat, `?slug=` query param |
 | `lead-form.ts` (client fetchers: `fetchLeadFormConfigClient`) | `apps/web/features/platform/hotsite/api/lead-form.ts` |
 | `lead-form-module.ts`, `default-layout.ts`'s `LEAD_FORM` entry, `module-schemas.ts`'s `LeadFormModuleDataSchema` | `apps/web/features/platform/hotsite/` |

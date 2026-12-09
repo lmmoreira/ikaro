@@ -23,7 +23,7 @@ vi.mock('@/features/platform/hotsite/api/lead-form', () => ({
   submitLeadFormClient: vi.fn(),
 }));
 
-vi.mock('./TurnstileWidget', () => ({
+vi.mock('@/shared/components/hotsite/TurnstileWidget', () => ({
   TurnstileWidget: ({
     onVerify,
     onExpire,

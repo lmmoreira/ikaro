@@ -377,6 +377,11 @@ module "cloudrun_web" {
     # TD38: BFF only accepts calls carrying a valid Google ID token now — web mints one and
     # attaches it on every server-side call (route.ts, bff-server.ts).
     BFF_AUTH_MODE = "iam"
+
+    # M26-S33: slug of Ikaro's own tenant — a server-only runtime var (not a secret). proxy.ts
+    # rewrites /ikaro-trial/* to /<slug>/ikaro-trial/* and getTalkToUsHref() reads it. Same value
+    # as the backend's; the env-contract check requires it in both environment roots.
+    PLATFORM_OWNER_TENANT_SLUG = "ikaro"
   }
 
   # apps/web/middleware.ts verifies the access_token cookie's HS256 signature

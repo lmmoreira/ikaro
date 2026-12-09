@@ -28,6 +28,7 @@ describe('extractSlug', () => {
     'auth',
     'switch-tenant',
     'select-staff-tenant',
+    'ikaro-trial',
   ])('returns null for static segment "%s"', (segment) => {
     expect(extractSlug(`/${segment}/something`)).toBeNull();
   });
@@ -114,6 +115,17 @@ describe('resolveLocale', () => {
     expect(await resolveLocale('/dashboard/bookings')).toBe('pt-BR');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it.each(['/ikaro-trial', '/ikaro-trial/entrar'])(
+    'returns pt-BR for %s without a manifest request',
+    async (path) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      expect(await resolveLocale(path)).toBe('pt-BR');
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('returns pt-BR for root path without calling fetch', async () => {
     const fetchMock = vi.fn();

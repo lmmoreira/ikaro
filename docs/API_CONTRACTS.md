@@ -1913,7 +1913,7 @@ No role ever receives the suspension reason or the internal `provisional` / `deg
 
 ## Billing — Public Signup API (BFF, no JWT)
 
-> **PARTLY BUILT** (Billing milestone): `GET /v1/public/billing/prices` (M26-S23) and `GET /v1/public/signup/slug-availability` (M26-S22) are live, and so are `GET /v1/public/signup/session` and `POST /v1/public/signup/tenant` (M26-S24), and so is `POST /v1/public/signup/resend` (M26-S25). The unauthenticated routes behind the public trial page `/ikaro-trial`: prices, slug availability and self-service signup (UC-127, UC-128). All carry `@Public()`; the provider webhook routes, which are also public, are in `## Billing — Provider Webhooks and Internal API`. Money is integer minor units + ISO currency (convention in that section). Errors: `docs/ERROR_CATALOG.md` § Planned origins: `BILLING_*` and `SIGNUP_*`.
+> **PARTLY BUILT** (Billing milestone): `GET /v1/public/billing/prices` (M26-S23) and `GET /v1/public/signup/slug-availability` (M26-S22) are live, and so are `GET /v1/public/signup/session` and `POST /v1/public/signup/tenant` (M26-S24), and so is `POST /v1/public/signup/resend` (M26-S25). The unauthenticated routes behind the public trial pages `/ikaro-trial` (built, M26-S33; the web sends the final `POST /v1/public/signup/tenant` through the same-origin `/v1` gateway, which allows that one path 40 s instead of 8 s): prices, slug availability and self-service signup (UC-127, UC-128). All carry `@Public()`; the provider webhook routes, which are also public, are in `## Billing — Provider Webhooks and Internal API`. Money is integer minor units + ISO currency (convention in that section). Errors: `docs/ERROR_CATALOG.md` § Planned origins: `BILLING_*` and `SIGNUP_*`.
 
 | Route | Purpose | UC |
 |---|---|---|

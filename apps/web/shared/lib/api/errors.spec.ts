@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
+  parseRetryAfterSeconds,
   AuthError,
   assertOk,
   extractProblemDetailShape,
@@ -289,4 +290,21 @@ describe('nullWhenNotEntitled', () => {
   ])('rethrows every other failure unchanged (%s)', async (error) => {
     await expect(nullWhenNotEntitled(Promise.reject(error))).rejects.toBe(error);
   });
+});
+
+describe('parseRetryAfterSeconds', () => {
+  it.each([
+    ['30', 30],
+    [' 5 ', 5],
+    [12, 12],
+  ])('reads whole seconds from %j', (value, expected) => {
+    expect(parseRetryAfterSeconds(value)).toBe(expected);
+  });
+
+  it.each([undefined, null, '', '0', 0, '-3', '1.5', 'soon', 'Wed, 21 Oct 2026 07:28:00 GMT'])(
+    'returns undefined for %j',
+    (value) => {
+      expect(parseRetryAfterSeconds(value)).toBeUndefined();
+    },
+  );
 });

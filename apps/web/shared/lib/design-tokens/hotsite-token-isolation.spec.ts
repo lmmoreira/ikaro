@@ -81,7 +81,10 @@ function uiPrimitivesImported(file: string, source: string): string[] {
 // File -> the `ui/` primitives it may import. `AvailabilityAlertPickers` renders the fixed-palette
 // SaaS pickers inside the public availability-alert form (it never followed `--ba-*`); the other
 // two use `FeedbackMessage` only for their `dashboard` variant (the hotsite variant is branded).
+// `TrialSignupForm` uses the native `Checkbox` for the Terms box: a raw `<input>` is a lint error in
+// the branded trees, and a checkbox paints no field surface of its own to derive from the palette.
 const ALLOWED_UI_IMPORTS: Record<string, readonly string[]> = {
+  'features/billing/components/public/TrialSignupForm.tsx': ['checkbox'],
   'features/booking/components/public/AvailabilityAlertPickers.tsx': [
     'button',
     'calendar',

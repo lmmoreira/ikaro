@@ -1,6 +1,6 @@
 import 'client-only';
 import axios from 'axios';
-import { ApiError, AuthError, ForbiddenError } from './errors';
+import { ApiError, AuthError, ForbiddenError, parseRetryAfterSeconds } from './errors';
 
 export const bffClient = axios.create({
   baseURL: '/v1',
@@ -22,6 +22,7 @@ bffClient.interceptors.response.use(
         status,
         status >= 500 ? 'Internal server error' : clientDetail,
         status >= 500 ? undefined : err.response?.data,
+        parseRetryAfterSeconds(err.response?.headers?.['retry-after']),
       ),
     );
   },

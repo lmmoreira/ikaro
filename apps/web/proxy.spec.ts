@@ -573,4 +573,80 @@ describe('proxy', () => {
       expect(csp).not.toContain('ws://localhost');
     });
   });
+  describe('/ikaro-trial rewrite (UC-127)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    const rewrittenTo = (response: Response): string | null =>
+      response.headers.get('x-middleware-rewrite');
+
+    it.each([
+      ['/ikaro-trial', '/ikaro/ikaro-trial'],
+      ['/ikaro-trial/entrar', '/ikaro/ikaro-trial/entrar'],
+      ['/ikaro-trial/conta-criada', '/ikaro/ikaro-trial/conta-criada'],
+      ['/ikaro-trial/conta-nao-verificada', '/ikaro/ikaro-trial/conta-nao-verificada'],
+      ['/ikaro-trial/privacidade', '/ikaro/ikaro-trial/privacidade'],
+    ])('rewrites %s to the owner tenant tree', async (path, expected) => {
+      vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
+
+      const response = await proxy(makeRequest(path));
+
+      expect(new URL(rewrittenTo(response) ?? '').pathname).toBe(expected);
+    });
+
+    it('keeps the query string when it rewrites', async () => {
+      vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
+
+      const response = await proxy(makeRequest('/ikaro-trial/termos?v=2026-11'));
+      const target = new URL(rewrittenTo(response) ?? '');
+
+      expect(target.pathname).toBe('/ikaro/ikaro-trial/termos');
+      expect(target.search).toBe('?v=2026-11');
+    });
+
+    it.each(['/ikaro-trial-x', '/ikaro/ikaro-trial', '/other/ikaro-trial', '/ikaro-trialx/entrar'])(
+      'does not rewrite %s',
+      async (path) => {
+        vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
+
+        const response = await proxy(makeRequest(path));
+
+        expect(rewrittenTo(response)).toBeNull();
+      },
+    );
+
+    it.each([undefined, '', '   '])('does not rewrite when the variable is %j', async (value) => {
+      vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', value);
+
+      const response = await proxy(makeRequest('/ikaro-trial'));
+
+      expect(rewrittenTo(response)).toBeNull();
+    });
+
+    it('keeps the original path in x-pathname for the locale resolver', async () => {
+      vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
+
+      const response = await proxy(makeRequest('/ikaro-trial/entrar'));
+
+      expect(response.headers.get('x-middleware-request-x-pathname')).toBe('/ikaro-trial/entrar');
+    });
+
+    it.each([
+      '/ikaro-trial',
+      '/ikaro-trial/entrar',
+      '/ikaro-trial/conta-criada',
+      '/ikaro-trial/termos',
+    ])('gives %s the Turnstile allowance in script, frame and connect src', async (path) => {
+      vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
+
+      const csp = (await proxy(makeRequest(path))).headers.get('Content-Security-Policy') ?? '';
+      const directive = (name: string) =>
+        csp.split('; ').find((part) => part.startsWith(`${name} `)) ?? '';
+
+      expect(directive('script-src')).toContain('https://challenges.cloudflare.com');
+      expect(directive('frame-src')).toContain('https://challenges.cloudflare.com');
+      expect(directive('connect-src')).toContain('https://challenges.cloudflare.com');
+    });
+  });
 });

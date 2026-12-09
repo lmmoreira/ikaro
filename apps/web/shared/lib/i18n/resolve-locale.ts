@@ -14,6 +14,9 @@ const STATIC_SEGMENTS = new Set([
   'auth',
   'switch-tenant',
   'select-staff-tenant',
+  // The public `/ikaro-trial` tree (UC-127): `proxy.ts` rewrites it to the owner tenant's pages but
+  // `x-pathname` keeps the original path, which is not a tenant slug.
+  'ikaro-trial',
 ]);
 
 export function extractSlug(pathname: string): string | null {

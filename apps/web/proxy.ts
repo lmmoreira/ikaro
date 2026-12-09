@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifyCustomerToken, verifyStaffToken } from '@/features/auth/verify-edge-jwt';
+import { getPlatformOwnerSlug } from '@/shared/lib/runtime-env/platform-owner-slug';
 import { getPublicEnv } from '@/shared/lib/runtime-env/public-env';
 import { SESSION_COOKIE_NAME } from '@/features/auth/session-cookie';
 
@@ -182,6 +183,25 @@ async function resolveDashboardRedirect(
   return null;
 }
 
+// The public `/ikaro-trial[/*]` pages are branded as the platform-owner tenant, so they live under
+// `app/[slug]/ikaro-trial/**` for that one slug (UC-127). The rewrite is done here, at request time:
+// a `next.config.ts` rewrite is baked at build time and the web container's env is runtime-only.
+// The original path stays in `x-pathname` and in the CSP decision (`isHotsiteRoute` already treats
+// the whole tree as a hotsite route, so it carries the Turnstile allowance). An exact first-segment
+// match: `/ikaro-trial-x`, `/<owner>/ikaro-trial` and another tenant's path are never rewritten, and
+// without `PLATFORM_OWNER_TENANT_SLUG` nothing is.
+const IKARO_TRIAL_SEGMENT = 'ikaro-trial';
+
+function resolveIkaroTrialRewrite(request: NextRequest): URL | null {
+  const { pathname } = request.nextUrl;
+  if (pathname.split('/')[1] !== IKARO_TRIAL_SEGMENT) return null;
+  const ownerSlug = getPlatformOwnerSlug();
+  if (!ownerSlug) return null;
+  const target = request.nextUrl.clone();
+  target.pathname = `/${ownerSlug}${pathname}`;
+  return target;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
@@ -204,7 +224,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // Propagate pathname to RSC so i18n/request.ts can resolve the tenant locale
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-pathname', pathname);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const rewriteTarget = resolveIkaroTrialRewrite(request);
+  const response = rewriteTarget
+    ? NextResponse.rewrite(rewriteTarget, { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
   return applySecurityHeaders(response, pathname);
 }
 

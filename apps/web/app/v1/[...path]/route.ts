@@ -25,6 +25,19 @@ const INTERNAL_IDENTITY_HEADERS = new Set([
 
 const BFF_GATEWAY_TIMEOUT_MS = 8_000;
 
+// The one slower call (UC-127): the signup `POST` verifies Turnstile (up to 15 s), reserves the slug
+// and tax id (10 s) and provisions the tenant (10 s) in one request, so 8 s would abort a signup the
+// BFF is still completing. An exact method and path match: nothing else widens (the other signup
+// routes are quick reads and keep the default).
+const SIGNUP_TENANT_TIMEOUT_MS = 40_000;
+const SIGNUP_TENANT_PATH = 'public/signup/tenant';
+
+function gatewayTimeoutMs(method: string, path: readonly string[]): number {
+  return method === 'POST' && path.join('/') === SIGNUP_TENANT_PATH
+    ? SIGNUP_TENANT_TIMEOUT_MS
+    : BFF_GATEWAY_TIMEOUT_MS;
+}
+
 function upstreamUrl(path: readonly string[], search: string): string {
   const baseUrl = process.env.BFF_UPSTREAM_URL;
   if (!baseUrl) throw new Error('BFF_UPSTREAM_URL is required for the /v1 gateway');
@@ -66,7 +79,7 @@ async function proxy(
       body,
       cache: 'no-store',
       redirect: 'manual',
-      signal: AbortSignal.timeout(BFF_GATEWAY_TIMEOUT_MS),
+      signal: AbortSignal.timeout(gatewayTimeoutMs(request.method, path)),
     });
   } catch {
     return Response.json({ message: 'Upstream unavailable' }, { status: 502 });

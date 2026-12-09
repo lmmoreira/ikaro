@@ -628,6 +628,198 @@
       "loginRequiredWhyTitle": "Por que pedimos login aqui?",
       "loginRequiredWhyBody": "O gerente configurou este formulário como exclusivo para clientes logados. Após entrar, você volta direto para esta página.",
       "loginRequiredCta": "Entrar ou criar conta"
+    },
+    "ikaroTrial": {
+      "header": {
+        "signIn": "Entrar",
+        "brand": "Ikaro"
+      },
+      "steps": {
+        "details": "Passo 1 de 3 — Conheça o plano",
+        "google": "Passo 2 de 3 — Entrar com Google",
+        "form": "Passo 3 de 3 — Dados do negócio"
+      },
+      "meta": {
+        "details": {
+          "title": "Teste grátis por 14 dias",
+          "description": "Conheça os recursos e os preços e comece o seu teste grátis de 14 dias, sem cartão de crédito."
+        },
+        "entrar": {
+          "title": "Criar conta"
+        },
+        "contaCriada": {
+          "title": "Conta criada"
+        },
+        "contaNaoVerificada": {
+          "title": "Conta Google não verificada"
+        },
+        "termos": {
+          "title": "Termos de Uso"
+        },
+        "privacidade": {
+          "title": "Política de Privacidade"
+        }
+      },
+      "details": {
+        "title": "Teste grátis por 14 dias",
+        "intro": "Todos os recursos liberados durante o teste, sem cartão de crédito. Todos os recursos continuam depois do teste; você confirma ou ajusta o plano na aba Plano antes da primeira cobrança.",
+        "columns": {
+          "feature": "Recurso",
+          "price": "Preço mensal"
+        },
+        "taxInclusive": "Preços mensais, impostos incluídos.",
+        "taxExclusive": "Preços mensais, mais impostos.",
+        "loading": "Carregando os preços",
+        "error": {
+          "title": "Não foi possível carregar os preços agora.",
+          "body": "Você ainda pode começar o teste grátis: os preços não são necessários para criar a conta e podem ser consultados depois no painel.",
+          "retry": "Tentar novamente"
+        },
+        "start": "Começar teste grátis",
+        "back": "Voltar",
+        "noCard": "Sem cartão. Sem o pagamento da primeira cobrança, a conta é suspensa no fim dos 14 dias."
+      },
+      "google": {
+        "title": "Entre com a sua conta Google",
+        "body": "Usamos seu e-mail e nome do Google, já verificados, para criar sua conta de gerente. Não pedimos senha nem cartão.",
+        "button": "Continuar com o Google",
+        "terms": "Ao continuar você poderá revisar os Termos de Uso e a Política de Privacidade no próximo passo.",
+        "backToDetails": "← Voltar aos detalhes",
+        "loading": "Verificando o seu cadastro…",
+        "sessionExpired": "A sua sessão de cadastro expirou. Entre com o Google de novo para continuar.",
+        "error": {
+          "title": "Não foi possível verificar o seu cadastro agora.",
+          "body": "Tente de novo em instantes.",
+          "retry": "Tentar novamente"
+        }
+      },
+      "alreadyUsed": {
+        "title": "Você já tem um teste em andamento ou não concluído",
+        "noticeTitle": "Esta conta Google já iniciou um teste.",
+        "noticeBody": "Conclua o pagamento do seu teste atual para continuar usando a Ikaro. Cada conta Google pode ter um teste por vez; entre na conta existente para continuar de onde parou.",
+        "refusedTitle": "Não foi possível iniciar um novo teste.",
+        "refusedBody": "Não podemos iniciar um novo teste com estes dados. Fale com a gente para ver como continuar.",
+        "signInExisting": "Entrar na conta existente",
+        "contactUs": "Falar com a gente",
+        "restartHint": "Para recomeçar um teste não pago, fale com a gente."
+      },
+      "form": {
+        "title": "Conte sobre o seu negócio",
+        "subtitle": "Falta pouco. Estes dados criam o seu site e a sua conta.",
+        "googleAccount": "Conta Google (verificada)",
+        "verified": "✓ Verificado",
+        "notYou": "Não é você?",
+        "useOtherAccount": "Usar outra conta Google",
+        "businessName": {
+          "label": "Nome do negócio"
+        },
+        "slug": {
+          "label": "Endereço do site",
+          "preview": "Seu site ficará em: {url}",
+          "checking": "Verificando…",
+          "available": "✓ Endereço disponível",
+          "taken": "Este endereço já está em uso. Escolha outro.",
+          "reserved": "Este endereço é reservado. Escolha outro.",
+          "paused": "Muitas verificações seguidas. Vamos continuar em instantes.",
+          "checkError": "Não foi possível verificar o endereço agora.",
+          "suggestions": "Que tal um destes?",
+          "invalid": {
+            "TOO_SHORT": "Use pelo menos 3 caracteres.",
+            "TOO_LONG": "Use no máximo 30 caracteres.",
+            "INVALID_CHARACTERS": "Use apenas letras minúsculas, números e hífen.",
+            "INVALID_HYPHEN": "O hífen não pode ficar no início, no fim ou repetido."
+          }
+        },
+        "country": {
+          "label": "País",
+          "brazil": "Brasil",
+          "hint": "Define a moeda, o fuso padrão e o idioma. Não poderá ser alterado depois."
+        },
+        "taxId": {
+          "label": "CPF ou CNPJ",
+          "placeholder": "000.000.000-00 ou 00.000.000/0000-00",
+          "hint": "CPF (11 dígitos) ou CNPJ (14 caracteres, letras aceitas). A formatação é aplicada enquanto você digita.",
+          "why": "Necessário para emitir a cobrança do plano; você pode usar o sistema sem pagar durante o teste. Só para empresas no Brasil."
+        },
+        "terms": "Li e aceito os <terms>Termos de Uso</terms> e a <privacy>Política de Privacidade</privacy>.",
+        "submit": "Criar minha conta",
+        "submitting": "Criando sua conta…",
+        "wait": "Aguarde {seconds} s",
+        "back": "Voltar",
+        "fixFields": "Corrija os campos destacados.",
+        "errors": {
+          "businessNameRequired": "Informe o nome do negócio.",
+          "slugRequired": "Escolha o endereço do seu site.",
+          "taxIdRequired": "Informe o CPF ou CNPJ.",
+          "termsRequired": "Aceite os Termos de Uso e a Política de Privacidade para continuar."
+        },
+        "turnstile": {
+          "pending": "Verificando que você é uma pessoa…",
+          "verified": "Verificado",
+          "failedTitle": "Não foi possível verificar que você é uma pessoa.",
+          "failedBody": "Atualize a verificação e tente de novo. Se continuar, desative extensões de bloqueio ou tente em outra rede.",
+          "retry": "Tentar verificação novamente"
+        },
+        "rateLimited": {
+          "title": "Muitas tentativas de cadastro.",
+          "body": "Por segurança, tente novamente em {seconds} segundos. Seus dados continuam preenchidos abaixo.",
+          "bodyGeneric": "Por segurança, aguarde alguns minutos antes de tentar de novo. Seus dados continuam preenchidos abaixo."
+        },
+        "failed": {
+          "title": "Não conseguimos concluir o seu cadastro.",
+          "body": "Tente de novo em instantes. Se você já recebeu o e-mail de convite, entre com a sua conta Google.",
+          "retry": "Tentar de novo",
+          "contactUs": "fale com a gente",
+          "persists": "Se o problema continuar,"
+        }
+      },
+      "created": {
+        "title": "Sua conta foi criada",
+        "body": "Enviamos as instruções de acesso para o e-mail da sua conta Google. Abra o e-mail para entrar e começar seu teste de 14 dias.",
+        "next": {
+          "title": "Próximo passo",
+          "body": "Use o link no e-mail para entrar. Se não o encontrar em alguns minutos, verifique a caixa de spam."
+        },
+        "resend": {
+          "title": "Não recebeu o e-mail?",
+          "body": "Confira a caixa de spam. Se ainda não chegou, peça um novo envio.",
+          "button": "Reenviar e-mail",
+          "sending": "Enviando…",
+          "cooldown": "Disponível novamente em {seconds} s",
+          "sentTitle": "E-mail reenviado.",
+          "sentBody": "Enviamos um novo e-mail para a sua conta Google.",
+          "unauthorizedTitle": "Não foi possível reenviar.",
+          "unauthorizedBody": "A sua sessão de cadastro expirou. Entre no painel com a sua conta Google.",
+          "rateLimitedTitle": "Muitos pedidos de reenvio.",
+          "rateLimitedBody": "Aguarde um pouco antes de tentar de novo.",
+          "failedTitle": "Não foi possível reenviar agora.",
+          "failedBody": "Tente de novo em instantes."
+        },
+        "confirmed": {
+          "title": "Já confirmou?",
+          "body": "Se você já abriu o e-mail, entre direto com a mesma conta Google.",
+          "button": "Entrar com Google"
+        },
+        "dashboardLogin": {
+          "title": "Já tem acesso?",
+          "body": "Entre no painel com a sua conta Google.",
+          "button": "Entrar no painel"
+        },
+        "help": "Algum problema com o acesso?",
+        "contactUs": "Falar com a gente"
+      },
+      "unverified": {
+        "title": "A sua conta Google não está verificada",
+        "noticeTitle": "Não foi possível usar esta conta Google.",
+        "noticeBody": "Para criar a sua conta precisamos de um e-mail Google verificado. Verifique o e-mail na sua conta Google e tente de novo, ou entre com outra conta.",
+        "retry": "Tentar de novo",
+        "back": "Voltar aos detalhes"
+      },
+      "legal": {
+        "placeholderTitle": "Texto provisório",
+        "placeholderBody": "Este texto é provisório e será substituído pelo texto definitivo antes do lançamento.",
+        "back": "Voltar"
+      }
     }
   },
   "notFound": {

@@ -6,11 +6,15 @@ import { TurnstileWidget } from './TurnstileWidget';
 // autoLoad toggles whether the mocked <Script> fires onLoad synchronously — true for every
 // existing test (script loads normally), false for the load-timeout tests below, which need
 // onLoad to never fire so the 10s timer in TurnstileWidget actually elapses.
-const { mockScriptState } = vi.hoisted(() => ({ mockScriptState: { autoLoad: true } }));
+const { mockScriptState } = vi.hoisted(() => ({
+  mockScriptState: { autoLoad: true, readyOnly: false },
+}));
 
+// `readyOnly` is a remount of a cached script: next/script then runs `onReady` and not `onLoad`.
 vi.mock('next/script', () => ({
-  default: ({ onLoad }: { onLoad?: () => void }) => {
-    if (mockScriptState.autoLoad) onLoad?.();
+  default: ({ onLoad, onReady }: { onLoad?: () => void; onReady?: () => void }) => {
+    if (mockScriptState.readyOnly) onReady?.();
+    else if (mockScriptState.autoLoad) onLoad?.();
     return null;
   },
 }));
@@ -23,11 +27,28 @@ describe('TurnstileWidget', () => {
     renderMock.mockClear();
     removeMock.mockClear();
     mockScriptState.autoLoad = true;
+    mockScriptState.readyOnly = false;
     window.turnstile = { render: renderMock, remove: removeMock };
   });
 
   afterEach(() => {
     delete window.turnstile;
+  });
+
+  it('renders again when the component remounts and next/script only reports the script as ready', () => {
+    mockScriptState.readyOnly = true;
+
+    render(
+      <TurnstileWidget
+        siteKey="1x00000000000000000000AA"
+        onVerify={vi.fn()}
+        onExpire={vi.fn()}
+        onError={vi.fn()}
+        onLoadTimeout={vi.fn()}
+      />,
+    );
+
+    expect(renderMock).toHaveBeenCalledTimes(1);
   });
 
   it('renders the widget container and calls turnstile.render() with the site key once the script loads', () => {
