@@ -2830,7 +2830,7 @@ Cancel is a **separate confirmation page** reached from the Resumo's outlined re
 
 ---
 
-### M26-S32 — `SubscriptionBanner` and the suspended-manager repoint (UC-130, UC-121)
+### M26-S32 — `SubscriptionBanner` and the suspended-manager repoint (UC-130, UC-121) ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** M
