@@ -45,9 +45,9 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only, not built.
     Validation-error variant of 01g-module-config-trial-signup-cta.html: the WHOLE panel is shown, only the invalid fields are highlighted (title over 80 chars, button label empty). Aplicar is disabled until fixed; same client-side Zod rules, re-checked server-side (422).
     Per-module config drill-down for the NEW hotsite module TRIAL_SIGNUP_CTA (text + button linking to /ikaro-trial). Mirrors the other module panels in journeys/manager/prototypes/hotsite/01d-module-config-hero.html and 01e-module-config-chatbot.html (same topbar back to the editor, detail-layout, pill options, fixed mobile action bar, desktop aside with Aplicar / Preview / Cancelar).
-    Available ONLY when the tenant slug is `ikaro` (Ikaro's own marketing hotsite); the module is not offered in the "adicionar módulo" list of any other tenant. Button destination is fixed to /ikaro-trial (not editable).
+    Available ONLY to the platform-owner tenant (Ikaro's own marketing hotsite; the editor reads isPlatformOwner from the hotsite admin GET); the module is not offered in the "adicionar módulo" list of any other tenant. Button destination is fixed to /ikaro-trial (not editable).
     Grounds the self-signup CTA of the planned Billing milestone (UC-131).
-    COMPONENT (GAP): TrialSignupCtaConfigPanel -- apps/web/features/platform/components/hotsite/modules/TrialSignupCtaConfigPanel.tsx; props = ModuleConfigPanelProps (data: Record<string, unknown> cast to TrialSignupCtaModuleData: title, text?, buttonLabel, layout, background, enabled), onChange.
+    COMPONENT (GAP): TrialSignupCtaConfigPanel -- apps/web/features/platform/components/hotsite/modules/TrialSignupCtaConfigPanel.tsx; props = ModuleConfigPanelProps (data: Record<string, unknown> cast to TrialSignupCtaModuleData from @ikaro/types: title, subtitle?, ctaLabel, variant? ('centered' | 'left-aligned'); no enabled flag and no background field -- enable/disable is the Layout row's switch and the section background is the section-level presentation.surface), onChange.
     BFF CALL: PATCH /v1/tenants/hotsite  (module data, existing pattern -- same call as every other module panel)
   -->
 
