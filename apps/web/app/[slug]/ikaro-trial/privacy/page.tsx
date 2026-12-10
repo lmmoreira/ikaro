@@ -8,19 +8,22 @@ import { LegalTextPage } from '@/features/billing/components/public/LegalTextPag
 import { findLegalText, LEGAL_LOCALE } from '@/features/billing/legal/terms-texts';
 import { parseVersionParam } from '@/features/billing/model/ikaro-trial-page';
 
-interface PrivacidadePageProps {
+interface IkaroTrialPrivacyPageProps {
   readonly params: Promise<{ slug: string }>;
   readonly searchParams: Promise<{ v?: string | string[] }>;
 }
 
-export async function generateMetadata({ params }: PrivacidadePageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: IkaroTrialPrivacyPageProps): Promise<Metadata> {
   const { slug } = await params;
   return ikaroTrialMetadata('privacy', slug);
 }
 
 // `/ikaro-trial/privacy?v=<version>` (UC-127 A5): the hosted Privacy Policy, resolved like the
 // Terms.
-export default async function PrivacidadePage({ params, searchParams }: PrivacidadePageProps) {
+export default async function IkaroTrialPrivacyPage({
+  params,
+  searchParams,
+}: IkaroTrialPrivacyPageProps) {
   const { slug } = await params;
   const { v } = await searchParams;
   const chrome = await loadOwnerChrome(slug);

@@ -47,6 +47,9 @@ jobs:
       # The reviewer-dispatch script (Codex first, Claude fallback) that /pre-pr, /pr-land and
       # /story-discovery call; its spec runs it against fake CLIs, so no network or login is needed.
       - run: pnpm external-review:test
+      # The English-names check /pre-pr runs (check 29): its spec drives the real script against a
+      # throwaway git repository, so a word-list or scope change is pinned here.
+      - run: pnpm english-names:test
       # The helper every Jest config calls for its cache directory (TD70); the architecture-check
       # step above fails a config whose resolved cacheDirectory is outside the helper's base, this
       # one pins what the helper returns.

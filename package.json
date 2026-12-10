@@ -44,6 +44,7 @@
     "attw-check:test": "node --test scripts/attw-check-config.spec.cjs",
     "pr-round-status:test": "node --test scripts/pr-round-status.spec.cjs",
     "external-review:test": "node --test scripts/external-review.spec.cjs",
+    "english-names:test": "node --test scripts/english-names-check.spec.cjs",
     "jest-cache-directory:test": "node --test scripts/jest-cache-directory.spec.cjs",
     "pre-push-lock:test": "node --test --test-timeout=60000 scripts/pre-push-lock.spec.cjs",
     "integration-tooling:test": "node --test scripts/integration-report.spec.cjs scripts/integration-run.spec.cjs scripts/integration-projects-check.spec.cjs",
