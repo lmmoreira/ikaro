@@ -21,7 +21,7 @@ The page inherits branding, locale and formatting from `app/[slug]/layout.tsx`. 
 |---|---|
 | hotsite manifest, published flag, `SERVICE_LIST.data.detailPage` | existing manifest fetch (tag `hotsiteManifestCacheTag`) |
 | the service | `GET /public/services/by-slug/:publicSlug` (BFF, tenant from `x-tenant-slug`) — name, short description, price, duration, loyalty points, `publicProfile` only; never booking configuration |
-| `generateMetadata` | shares the page's fetch through React `cache()`; `buildHotsiteMetadata` gains an optional `title`/`description`/`ogImageUrl` override, `path: '/servicos/<slug>'` |
+| `generateMetadata` | shares the page's fetch through React `cache()`; `buildHotsiteMetadata` gains an optional `title`/`description`/`ogImageUrl` override, `path: '/services/<slug>'` |
 | sitemap | `sitemap.ts` lists one URL per service whose page is published, via the cached `fetchServices(slug)` per published tenant |
 
 Cache: the by-slug fetch uses `hotsiteServicesCacheTag(slug)`, so the existing service create/update revalidation clears it; the route's `revalidate = 300` literal (kept in step with `HOTSITE_REVALIDATE_SECONDS`) has no effect while the root layout forces dynamic rendering (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § 6. Manifest Caching), so the page renders per request and the Data Cache tag is what service updates clear; a unit test pins the tag.
