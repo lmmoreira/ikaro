@@ -113,7 +113,7 @@ export function classifySignupFailure(error: unknown): SignupFailure {
 // protocol-relative `//host`) falls back to the known page instead of leaving the site.
 const ACCOUNT_CREATED_PATH = '/ikaro-trial/conta-criada';
 
-const PLACEHOLDER_ORIGIN = 'http://same-origin.invalid';
+const PLACEHOLDER_ORIGIN = 'https://same-origin.invalid';
 
 // Resolved against a placeholder origin the way the router will: a path that resolves anywhere else
 // (`//host`, `/\\host`, a tab inside the leading slashes, an absolute URL) is not same-origin.

@@ -11,6 +11,10 @@ const COOLDOWN_SECONDS = 60;
 export type ResendOutcome =
   | { readonly kind: 'idle' }
   | { readonly kind: 'sent' }
+  // `sent: false, ready: false`: the first manager does not exist yet, so no invitation was raised.
+  | { readonly kind: 'pending' }
+  // `sent: false, ready: true`: the manager already signed in with Google, so there is nothing to send.
+  | { readonly kind: 'already-active' }
   // The httpOnly resend credential is missing or expired.
   | { readonly kind: 'unauthorized' }
   | { readonly kind: 'rate-limited'; readonly retryAfterSeconds?: number }
@@ -35,6 +39,12 @@ function toOutcome(error: unknown): ResendOutcome {
   return { kind: 'failed' };
 }
 
+// What a successful answer means for the visitor: an email was queued only when `sent` is true.
+function toAnsweredOutcome(answer: { sent: boolean; ready: boolean }): ResendOutcome {
+  if (answer.sent) return { kind: 'sent' };
+  return answer.ready ? { kind: 'already-active' } : { kind: 'pending' };
+}
+
 export function useResendInvitation(): ResendInvitation {
   const [outcome, setOutcome] = useState<ResendOutcome>({ kind: 'idle' });
   const [ready, setReady] = useState(false);
@@ -43,9 +53,10 @@ export function useResendInvitation(): ResendInvitation {
     mutationFn: resendSignupInvitation,
     retry: false,
     onSuccess: (answer) => {
-      setOutcome({ kind: 'sent' });
+      const next = toAnsweredOutcome(answer);
+      setOutcome(next);
       setReady((known) => known || answer.ready === true);
-      cooldown.start(COOLDOWN_SECONDS);
+      if (next.kind !== 'already-active') cooldown.start(COOLDOWN_SECONDS);
     },
     onError: (error) => {
       const next = toOutcome(error);

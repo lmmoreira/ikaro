@@ -64,6 +64,19 @@ function GoogleAccountCard({
   );
 }
 
+// The renderer `t.rich` calls for a tag of the Terms sentence: a link to the hosted text of the version
+// the session names. Built here, outside the component that uses it, so it is not redefined on every render.
+function legalLink(path: 'termos' | 'privacidade', termsVersion: string) {
+  const href = `/ikaro-trial/${path}?v=${encodeURIComponent(termsVersion)}`;
+  return function LegalLink(chunks: React.ReactNode): React.JSX.Element {
+    return (
+      <a href={href} target="_blank" rel="noopener" style={{ color: 'var(--ba-primary)' }}>
+        {chunks}
+      </a>
+    );
+  };
+}
+
 function TermsField({
   form,
   termsVersion,
@@ -73,16 +86,6 @@ function TermsField({
 }): React.JSX.Element {
   const t = useTranslations('hotsite.ikaroTrial.form');
   const { feedback, values } = form;
-  const link = (path: string) => (chunks: React.ReactNode) => (
-    <a
-      href={`/ikaro-trial/${path}?v=${encodeURIComponent(termsVersion)}`}
-      target="_blank"
-      rel="noopener"
-      style={{ color: 'var(--ba-primary)' }}
-    >
-      {chunks}
-    </a>
-  );
   return (
     <div className="mb-5">
       <label className="flex items-start gap-2.5 text-sm leading-snug">
@@ -93,7 +96,12 @@ function TermsField({
           onChange={(event) => form.onTermsChange(event.target.checked)}
           {...feedback.fieldProps('terms')}
         />
-        <span>{t.rich('terms', { terms: link('termos'), privacy: link('privacidade') })}</span>
+        <span>
+          {t.rich('terms', {
+            terms: legalLink('termos', termsVersion),
+            privacy: legalLink('privacidade', termsVersion),
+          })}
+        </span>
       </label>
       <BrandedFieldFeedback id={feedback.fieldErrorId('terms')}>
         {feedback.fieldErrors.terms}

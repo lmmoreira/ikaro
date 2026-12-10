@@ -793,7 +793,11 @@
           "rateLimitedTitle": "Too many resend requests.",
           "rateLimitedBody": "Wait a little before trying again.",
           "failedTitle": "We could not resend it right now.",
-          "failedBody": "Try again in a moment."
+          "failedBody": "Try again in a moment.",
+          "pendingTitle": "We are still preparing your access.",
+          "pendingBody": "The invitation email has not been created yet. Wait a moment and try again.",
+          "alreadyActiveTitle": "Your account is ready.",
+          "alreadyActiveBody": "You can already sign in with your Google account, no new email needed."
         },
         "confirmed": {
           "title": "Already confirmed?",

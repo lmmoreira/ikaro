@@ -66,15 +66,31 @@ describe('AccountCreatedPage', () => {
     expect(screen.queryByTestId('trial-dashboard-login')).not.toBeInTheDocument();
   });
 
-  it('keeps the plain dashboard link when the answer says the manager does not exist yet', async () => {
-    resendSignupInvitation.mockResolvedValue({ sent: true, ready: false });
+  it('does not claim an email was sent when none was queued, and keeps the plain login link (sent: false, ready: false)', async () => {
+    resendSignupInvitation.mockResolvedValue({ sent: false, ready: false });
     renderPage('lavacar-beloauto');
 
     fireEvent.click(screen.getByTestId('trial-resend'));
 
-    expect(await screen.findByTestId('trial-resend-sent')).toHaveTextContent('E-mail reenviado.');
+    expect(await screen.findByTestId('trial-resend-pending')).toHaveTextContent(
+      'Ainda estamos preparando o seu acesso.',
+    );
+    expect(screen.queryByText('E-mail reenviado.')).not.toBeInTheDocument();
     expect(screen.queryByTestId('trial-google-sign-in')).not.toBeInTheDocument();
     expect(screen.getByTestId('trial-dashboard-login')).toBeInTheDocument();
+  });
+
+  it('says the account is already ready, not that an email was sent, and offers the one-click sign-in (sent: false, ready: true)', async () => {
+    resendSignupInvitation.mockResolvedValue({ sent: false, ready: true });
+    renderPage('lavacar-beloauto');
+
+    fireEvent.click(screen.getByTestId('trial-resend'));
+
+    expect(await screen.findByTestId('trial-resend-already-active')).toHaveTextContent(
+      'Sua conta já está pronta.',
+    );
+    expect(screen.queryByText('E-mail reenviado.')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('trial-google-sign-in')).toBeInTheDocument();
   });
 
   it('without a tenant: generic copy, resend still works, and ready never shows the one-click block', async () => {
@@ -114,7 +130,7 @@ describe('AccountCreatedPage', () => {
   });
 
   it('shows a cosmetic 60 s cooldown after a resend and disables the button meanwhile', async () => {
-    resendSignupInvitation.mockResolvedValue({ sent: true, ready: false });
+    resendSignupInvitation.mockResolvedValue({ sent: true, ready: true });
     renderPage('lavacar-beloauto');
 
     fireEvent.click(screen.getByTestId('trial-resend'));

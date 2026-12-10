@@ -7,5 +7,5 @@
 // through here, so the trimming and the "unset means nothing" rule exist once.
 export function getPlatformOwnerSlug(): string | null {
   const slug = process.env.PLATFORM_OWNER_TENANT_SLUG?.trim();
-  return slug ? slug : null;
+  return slug || null;
 }

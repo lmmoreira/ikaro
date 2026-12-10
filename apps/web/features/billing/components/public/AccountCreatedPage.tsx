@@ -20,15 +20,24 @@ interface AccountCreatedPageProps {
   readonly talkToUsHref: string | null;
 }
 
+const NOTICE_KEY: Readonly<Record<Exclude<ResendOutcome['kind'], 'idle'>, string>> = {
+  sent: 'sent',
+  pending: 'pending',
+  'already-active': 'alreadyActive',
+  unauthorized: 'unauthorized',
+  'rate-limited': 'rateLimited',
+  failed: 'failed',
+};
+
 function ResendNotice({ outcome }: { readonly outcome: ResendOutcome }): React.JSX.Element | null {
   const t = useTranslations('hotsite.ikaroTrial.created.resend');
   if (outcome.kind === 'idle') return null;
-  const key = outcome.kind === 'rate-limited' ? 'rateLimited' : outcome.kind;
+  const key = NOTICE_KEY[outcome.kind];
   return (
     <div className="mb-3 text-left">
       <BrandedFeedbackMessage
         testId={`trial-resend-${outcome.kind}`}
-        variant={outcome.kind === 'sent' ? 'success' : 'error'}
+        variant={outcome.kind === 'sent' || outcome.kind === 'already-active' ? 'success' : 'error'}
         title={t(`${key}Title`)}
       >
         {t(`${key}Body`)}

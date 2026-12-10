@@ -793,7 +793,11 @@
           "rateLimitedTitle": "Muitos pedidos de reenvio.",
           "rateLimitedBody": "Aguarde um pouco antes de tentar de novo.",
           "failedTitle": "Não foi possível reenviar agora.",
-          "failedBody": "Tente de novo em instantes."
+          "failedBody": "Tente de novo em instantes.",
+          "pendingTitle": "Ainda estamos preparando o seu acesso.",
+          "pendingBody": "O e-mail de convite ainda não foi gerado. Aguarde um instante e tente de novo.",
+          "alreadyActiveTitle": "Sua conta já está pronta.",
+          "alreadyActiveBody": "Você já pode entrar com a sua conta Google, sem precisar de um novo e-mail."
         },
         "confirmed": {
           "title": "Já confirmou?",

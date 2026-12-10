@@ -47,14 +47,35 @@ describe('useResendInvitation', () => {
     expect(result.current.cooldownSeconds).toBe(60);
   });
 
-  it('is sent but not ready while the first manager does not exist yet', async () => {
-    resendSignupInvitation.mockResolvedValue({ sent: true, ready: false });
+  it('says pending, not sent, while the first manager does not exist yet (sent: false, ready: false)', async () => {
+    resendSignupInvitation.mockResolvedValue({ sent: false, ready: false });
+
+    const { result } = renderHook(() => useResendInvitation(), { wrapper });
+    await resendOnce(result);
+
+    expect(result.current.outcome).toEqual({ kind: 'pending' });
+    expect(result.current.ready).toBe(false);
+    expect(result.current.cooldownSeconds).toBe(60);
+  });
+
+  it('says already active, not sent, once the manager has signed in (sent: false, ready: true)', async () => {
+    resendSignupInvitation.mockResolvedValue({ sent: false, ready: true });
+
+    const { result } = renderHook(() => useResendInvitation(), { wrapper });
+    await resendOnce(result);
+
+    expect(result.current.outcome).toEqual({ kind: 'already-active' });
+    expect(result.current.ready).toBe(true);
+    expect(result.current.cooldownSeconds).toBe(0);
+  });
+
+  it('says sent only when the invitation was queued (sent: true)', async () => {
+    resendSignupInvitation.mockResolvedValue({ sent: true, ready: true });
 
     const { result } = renderHook(() => useResendInvitation(), { wrapper });
     await resendOnce(result);
 
     expect(result.current.outcome).toEqual({ kind: 'sent' });
-    expect(result.current.ready).toBe(false);
   });
 
   it.each([
@@ -87,7 +108,7 @@ describe('useResendInvitation', () => {
 
   it('counts the cooldown down once a second', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    resendSignupInvitation.mockResolvedValue({ sent: true, ready: false });
+    resendSignupInvitation.mockResolvedValue({ sent: true, ready: true });
     const { result } = renderHook(() => useResendInvitation(), { wrapper });
     await resendOnce(result);
 
