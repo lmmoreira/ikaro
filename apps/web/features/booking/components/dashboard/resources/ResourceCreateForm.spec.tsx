@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { ApiError } from '@/shared/lib/api/errors';
 import { ResourceCreateForm } from './ResourceCreateForm';
 
@@ -10,8 +11,9 @@ const routerPush = vi.fn();
 const mutateAsync = vi.fn();
 
 const setOnBackOverride = vi.fn();
+const badgeSlot = document.createElement('div');
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
-  useDashboardTopbarStatus: () => ({ setOnBackOverride }),
+  useDashboardTopbarStatus: () => ({ setOnBackOverride, badgeSlot }),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
@@ -81,6 +83,7 @@ const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  badgeSlot.replaceChildren();
   // jsdom has no scrollIntoView; the hook calls it before focusing the first invalid field.
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
     configurable: true,
@@ -89,6 +92,16 @@ beforeEach(() => {
 });
 
 describe('ResourceCreateForm', () => {
+  it('shows the chosen type in the topbar and follows the type picker', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceCreateForm />);
+    expectTopbarBadge(badgeSlot, 'Profissional', 'slate');
+
+    await user.click(getTypeOption('ROOM'));
+
+    expectTopbarBadge(badgeSlot, 'Sala', 'slate');
+  });
+
   it('hands the working-hours editor an onChange that keeps its identity across re-renders', async () => {
     const user = userEvent.setup();
     seenWorkingHoursOnChange.length = 0;

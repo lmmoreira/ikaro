@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecurringBookingScheduleListItem } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
 import { renderWithIntl } from '@/test-utils';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { RecurringScheduleApprovalDetail } from './RecurringScheduleApprovalDetail';
 
+const badgeSlot = document.createElement('div');
 const mockScheduleQuery = vi.fn();
 const mockCustomerQuery = vi.fn();
 const mockServiceQuery = vi.fn();
@@ -15,6 +17,10 @@ const rejectMutateAsync = vi.fn();
 const refreshAfterDecision = vi.fn();
 const approveState = { isPending: false };
 const rejectState = { isPending: false };
+
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ badgeSlot }),
+}));
 
 vi.mock('@/features/booking/hooks/useRecurringSchedules', () => ({
   useRecurringScheduleForStaff: (...args: unknown[]) => mockScheduleQuery(...args),
@@ -101,6 +107,7 @@ async function decideReject() {
 }
 
 beforeEach(() => {
+  badgeSlot.replaceChildren();
   vi.clearAllMocks();
   approveState.isPending = false;
   rejectState.isPending = false;
@@ -182,9 +189,7 @@ describe('RecurringScheduleApprovalDetail — a pending request', () => {
   it('shows the deadline, the customer, the request and what each decision does', () => {
     renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
 
-    expect(screen.getByTestId('recurring-status-badge')).toHaveTextContent(
-      'Recorrência · Pendente',
-    );
+    expectTopbarBadge(badgeSlot, 'Recorrência · Pendente', 'yellow');
     expect(screen.getByTestId('recurring-hold-banner')).toHaveTextContent('Decidir até 09:30.');
     expect(screen.getByText('Ana Costa')).toBeInTheDocument();
     const rows = screen.getByTestId('recurring-request-rows');
@@ -544,15 +549,15 @@ describe('RecurringScheduleApprovalDetail — rejecting', () => {
 
 describe('RecurringScheduleApprovalDetail — a request that is not pending (read-only)', () => {
   it.each([
-    ['ACTIVE', 'Recorrência · Ativa'],
-    ['CANCELLED', 'Recorrência · Cancelada'],
-    ['ENDED', 'Recorrência · Encerrada'],
-  ] as const)('shows a %s request with its status and no way to decide', (status, label) => {
+    ['ACTIVE', 'Recorrência · Ativa', 'success'],
+    ['CANCELLED', 'Recorrência · Cancelada', 'neutral'],
+    ['ENDED', 'Recorrência · Encerrada', 'slate'],
+  ] as const)('shows a %s request with its status and no way to decide', (status, label, tone) => {
     ready(schedule({ status, approvalHoldExpiresAt: null }));
 
     renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
 
-    expect(screen.getByTestId('recurring-status-badge')).toHaveTextContent(label);
+    expectTopbarBadge(badgeSlot, label, tone);
     expect(screen.getByText('Ana Costa')).toBeInTheDocument();
     expect(screen.queryByTestId('recurring-hold-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('recurring-what-happens')).not.toBeInTheDocument();

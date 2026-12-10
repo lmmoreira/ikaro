@@ -43,13 +43,17 @@ test.describe('staff agenda: recurring-schedule requests (M23-S13, UC-071)', () 
 
       await openRequestFromAgenda(page, id);
       await expect(page.getByTestId('recurring-hold-banner')).toContainText('Decidir até');
-      await expect(page.getByTestId('recurring-status-badge')).toContainText('Pendente');
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toContainText(
+        'Pendente',
+      );
       await expect(page.getByTestId('recurring-request-rows')).toContainText(service.name);
 
       await decide(page, 'approve');
 
       await expect(page.getByTestId(/^recurring-outcome-approved/)).toBeVisible();
-      await expect(page.getByTestId('recurring-status-badge')).toContainText('Ativa');
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toContainText(
+        'Ativa',
+      );
       // The decision is settled: only the way back is left.
       await expect(page.getByRole('button', { name: 'Aprovar recorrência' })).toHaveCount(0);
 
@@ -63,7 +67,9 @@ test.describe('staff agenda: recurring-schedule requests (M23-S13, UC-071)', () 
       await test.step('opens the approval route directly once decided (read-only)', async () => {
         await page.goto(requestUrl(id));
         // The same route now shows a decided request: its status, no deadline and no way to decide.
-        await expect(page.getByTestId('recurring-status-badge')).toContainText('Ativa');
+        await expect(page.locator('header').getByTestId('topbar-status-badge')).toContainText(
+          'Ativa',
+        );
         await expect(page.getByTestId('recurring-hold-banner')).toHaveCount(0);
         await expect(page.getByRole('button', { name: /Aprovar|Recusar/ })).toHaveCount(0);
         await expect(
@@ -160,7 +166,9 @@ test.describe('staff agenda: recurring-schedule requests (M23-S13, UC-071)', () 
         await page.getByRole('dialog').getByRole('button', { name: 'Confirmar recusa' }).click();
 
         await expect(page.getByTestId('recurring-outcome-rejected')).toBeVisible();
-        await expect(page.getByTestId('recurring-status-badge')).toContainText('Cancelada');
+        await expect(page.locator('header').getByTestId('topbar-status-badge')).toContainText(
+          'Cancelada',
+        );
 
         await page.goto(AGENDA_URL);
         await expect(page.getByTestId('week-nav')).toBeVisible();

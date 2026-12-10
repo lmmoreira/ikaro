@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/shared/components/ui/card';
 import { ActionPane } from '@/shared/components/ui/action-pane';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
+import { ResourceTopbarBadge } from './ResourceTopbarBadge';
 
 interface ResourceDeactivateConfirmProps {
   readonly resource: ResourceResponse;
@@ -89,6 +90,7 @@ export function ResourceDeactivateConfirm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      <ResourceTopbarBadge type={resource.type} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
           <CardContent className="space-y-5 p-5 lg:p-6">

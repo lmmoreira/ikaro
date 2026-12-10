@@ -70,7 +70,7 @@ Questions for discovery (all decided; see **Resolved during story-discovery** be
 
 *Create* (each with its own spec)
 - `shells/dashboard/components/TopbarStatusBadge.tsx`: `label` + `tone`; `createPortal`s a `Badge` (`shrink-0 px-3.5 py-2 text-[0.875rem] font-semibold`, `data-testid="topbar-status-badge"`) into the provider's `badgeSlot`, and draws nothing without one.
-- `features/booking/components/dashboard/bookings/BookingTopbarBadge.tsx`, `features/booking/components/dashboard/services/ServiceTopbarBadge.tsx`, `features/staff/components/team/StaffRoleTopbarBadge.tsx`: each owns its status vocabulary (label key and tone) once.
+- `features/booking/components/dashboard/bookings/BookingTopbarBadge.tsx`, `features/booking/components/dashboard/services/ServiceTopbarBadge.tsx`, `features/staff/components/team/StaffRoleTopbarBadge.tsx`, `features/booking/components/dashboard/bookings/recurring/RecurringTopbarBadge.tsx` (recurring-request status, replacing the page's body chip), `features/booking/components/dashboard/resources/ResourceTopbarBadge.tsx` (the resource's type, slate like a team role, on the create, edit and deactivate pages): each owns its vocabulary (label key and tone) once.
 - `shells/dashboard/components/topbar-status-badge.fixture.ts` (`expectTopbarBadge`) and `features/booking/components/dashboard/bookings/topbar-badge.fixture.ts` (the 7 statuses × 2 locales cases).
 
 *Modify*
