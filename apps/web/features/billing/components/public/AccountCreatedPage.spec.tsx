@@ -49,7 +49,12 @@ describe('AccountCreatedPage', () => {
     renderPage('lavacar-beloauto');
 
     expect(resendSignupInvitation).not.toHaveBeenCalled();
-    expect(screen.getByTestId('trial-dashboard-login')).toHaveAttribute('href', '/dashboard/login');
+    // The login page shows its Google button only with the tenant: a bare `/dashboard/login` is the
+    // "access through your company's site" dead end.
+    expect(screen.getByTestId('trial-dashboard-login')).toHaveAttribute(
+      'href',
+      '/dashboard/login?tenantSlug=lavacar-beloauto',
+    );
     expect(screen.queryByTestId('trial-google-sign-in')).not.toBeInTheDocument();
   });
 
@@ -93,16 +98,18 @@ describe('AccountCreatedPage', () => {
     expect(await screen.findByTestId('trial-google-sign-in')).toBeInTheDocument();
   });
 
-  it('without a tenant: generic copy, resend still works, and ready never shows the one-click block', async () => {
+  it('without a tenant: generic copy, resend still works, and no sign-in card at all (a bare login link is a dead end)', async () => {
     resendSignupInvitation.mockResolvedValue({ sent: true, ready: true });
     renderPage(undefined);
+    expect(screen.queryByTestId('trial-sign-in-card')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('trial-resend'));
 
     expect(await screen.findByTestId('trial-resend-sent')).toBeInTheDocument();
     expect(resendSignupInvitation).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('trial-sign-in-card')).not.toBeInTheDocument();
     expect(screen.queryByTestId('trial-google-sign-in')).not.toBeInTheDocument();
-    expect(screen.getByTestId('trial-dashboard-login')).toBeInTheDocument();
+    expect(screen.queryByTestId('trial-dashboard-login')).not.toBeInTheDocument();
   });
 
   it.each([

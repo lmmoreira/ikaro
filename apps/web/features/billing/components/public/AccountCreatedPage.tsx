@@ -78,17 +78,20 @@ function ResendCard({
 }
 
 // The one-click Google sign-in needs the first manager to exist, which only the resend answer says
-// (`ready: true`). Until then, and for a visitor who arrived with no tenant, the slot is a plain link
-// to the dashboard login, which works the same once the email has been opened.
+// (`ready: true`). Until then the slot links to the dashboard login of this tenant, which works the
+// same once the email has been opened. The login page needs the tenant: without `?tenantSlug=` it
+// only says to come in through the company's own site, so a visitor who arrived with no tenant gets
+// no sign-in card at all (the email is the way in).
 function SignInCard({
   tenantSlug,
   ready,
 }: {
   readonly tenantSlug?: string;
   readonly ready: boolean;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslations('hotsite.ikaroTrial.created');
-  const oneClick = Boolean(tenantSlug) && ready;
+  if (!tenantSlug) return null;
+  const oneClick = ready;
   const group = oneClick ? 'confirmed' : 'dashboardLogin';
   return (
     <BrandedPanel className="mb-5 p-5 text-center" testId="trial-sign-in-card">
@@ -99,8 +102,8 @@ function SignInCard({
           testId={oneClick ? 'trial-google-sign-in' : 'trial-dashboard-login'}
           href={
             oneClick
-              ? buildGoogleOAuthUrl({ tenantSlug: tenantSlug ?? '', type: 'staff' })
-              : '/dashboard/login'
+              ? buildGoogleOAuthUrl({ tenantSlug, type: 'staff' })
+              : `/dashboard/login?tenantSlug=${encodeURIComponent(tenantSlug)}`
           }
           external
         >
