@@ -41,7 +41,7 @@ beforeEach(() => {
 
 describe('NewBookingChooserPage', () => {
   it('carries a registered customer to the steps by id', async () => {
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getByTestId('customer-row'));
     await userEvent.click(screen.getAllByTestId('chooser-continue')[0]!);
@@ -50,7 +50,7 @@ describe('NewBookingChooserPage', () => {
   });
 
   it('carries a new contact to the steps without putting it in the URL', async () => {
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getAllByTestId('chooser-tab')[1]!);
     fireEvent.change(screen.getByTestId('guest-name'), { target: { value: 'Maria' } });
@@ -63,16 +63,16 @@ describe('NewBookingChooserPage', () => {
   });
 
   it('goes back to the agenda on cancel', async () => {
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]!);
 
     expect(push).toHaveBeenCalledWith('/dashboard/bookings');
   });
 
-  describe('for a recurrence (?tipo=recorrencia, UC-070)', () => {
+  describe('for a recurrence (?type=recurring, UC-070)', () => {
     it('sends a registered customer to the pattern page, by id', async () => {
-      renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="recorrencia" />);
+      renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="recurring" />);
 
       await userEvent.click(screen.getByTestId('customer-row'));
       await userEvent.click(screen.getAllByTestId('chooser-continue')[0]!);
@@ -81,7 +81,7 @@ describe('NewBookingChooserPage', () => {
     });
 
     it('disables the new-contact mode: a guest can never have a recurrence', () => {
-      renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="recorrencia" />);
+      renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="recurring" />);
 
       const guestTab = screen
         .getAllByTestId('chooser-tab')
@@ -90,7 +90,7 @@ describe('NewBookingChooserPage', () => {
     });
 
     it('still goes back to the agenda on cancel', async () => {
-      renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="recorrencia" />);
+      renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="recurring" />);
 
       await userEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]!);
 
@@ -101,7 +101,7 @@ describe('NewBookingChooserPage', () => {
 
 describe('NewBookingChooserPage unsaved-changes guard', () => {
   it('asks before leaving after a customer was picked, and keeps the pick on "Continuar editando"', async () => {
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getByTestId('customer-row'));
     await userEvent.click(screen.getAllByRole('button', { name: 'Cancelar' })[0]!);
@@ -113,7 +113,7 @@ describe('NewBookingChooserPage unsaved-changes guard', () => {
   });
 
   it('asks after guest details were typed, and leaves for the agenda when the discard is confirmed', async () => {
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getAllByTestId('chooser-tab')[1]!);
     fireEvent.change(screen.getByTestId('guest-name'), { target: { value: 'Maria' } });
@@ -124,7 +124,7 @@ describe('NewBookingChooserPage unsaved-changes guard', () => {
   });
 
   it('leaves at once when the guest fields were typed and then cleared', async () => {
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getAllByTestId('chooser-tab')[1]!);
     fireEvent.change(screen.getByTestId('guest-name'), { target: { value: 'Maria' } });
@@ -136,7 +136,7 @@ describe('NewBookingChooserPage unsaved-changes guard', () => {
   });
 
   it('continuing to the next step never asks', async () => {
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getByTestId('customer-row'));
     await userEvent.click(screen.getAllByTestId('chooser-continue')[0]!);
@@ -147,7 +147,7 @@ describe('NewBookingChooserPage unsaved-changes guard', () => {
 
   it('asks through the topbar back after an edit and does not leave', async () => {
     push.mockClear();
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     await userEvent.click(screen.getByTestId('customer-row'));
     act(() => registeredTopbarBack(setOnBackOverride)());
@@ -158,7 +158,7 @@ describe('NewBookingChooserPage unsaved-changes guard', () => {
 
   it('leaves through the topbar back at once when nothing was edited', () => {
     push.mockClear();
-    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="agendamento" />);
+    renderWithIntl(<NewBookingChooserPage phonePrefix="+55" kind="single" />);
 
     act(() => registeredTopbarBack(setOnBackOverride)());
 

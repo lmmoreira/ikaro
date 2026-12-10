@@ -22,12 +22,12 @@ describe('NewMenu', () => {
 
     const items = screen.getAllByTestId('new-menu-item');
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveAttribute('data-item', 'agendamento');
-    expect(items[0]).toHaveAttribute('href', '/dashboard/bookings/new?tipo=agendamento');
-    expect(items[1]).toHaveAttribute('data-item', 'recorrencia');
-    expect(items[1]).toHaveAttribute('href', '/dashboard/bookings/new?tipo=recorrencia');
+    expect(items[0]).toHaveAttribute('data-item', 'single');
+    expect(items[0]).toHaveAttribute('href', '/dashboard/bookings/new?type=single');
+    expect(items[1]).toHaveAttribute('data-item', 'recurring');
+    expect(items[1]).toHaveAttribute('href', '/dashboard/bookings/new?type=recurring');
     expect(screen.getByText('Recorrência')).toBeInTheDocument();
-    expect(NEW_MENU_ITEMS.map((item) => item.key)).toEqual(['agendamento', 'recorrencia']);
+    expect(NEW_MENU_ITEMS.map((item) => item.key)).toEqual(['single', 'recurring']);
   });
 
   it('closes after an entry is chosen', async () => {

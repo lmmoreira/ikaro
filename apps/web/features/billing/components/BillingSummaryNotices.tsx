@@ -268,7 +268,7 @@ export function BillingSummaryNotices(props: BillingSummaryNoticesProps): React.
         <AddressRequiredNotice
           summary={props.summary}
           f={props.f}
-          onFill={props.onSelectTab && (() => props.onSelectTab?.('dados'))}
+          onFill={props.onSelectTab && (() => props.onSelectTab?.('details'))}
         />
       )}
       <ChargeLinkNotices summary={props.summary} view={props.view} />

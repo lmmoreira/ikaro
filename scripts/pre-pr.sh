@@ -3,7 +3,7 @@
 # Mechanical pre-PR checks — grep and file-existence based.
 # Run from repo root. Exits with issue count (0 = all clear).
 #
-# Covers: checks 1,5,6,7,11,12,14,15,16,17,18,22,23,24,25,26,27,28
+# Covers: checks 1,5,6,7,11,12,14,15,16,17,18,22,23,24,25,26,27,28,29
 #         W1 (web vitest setup entrypoint)
 #         WEB-1/WEB-4/WEB-5/WEB-6/WEB-7
 #         BE-2/BE-3/BE-4/BE-5/BE-7 (changed files only — bad-smell-audit covers full codebase)
@@ -281,6 +281,16 @@ elif echo "$changed" | grep -q 'packages/i18n/locales/pt-BR/web\.json'; then
     printf "pt-BR/web.json changed but en/web.json did not — both must be updated together\n" >> "$TMP"
 fi
 run_check "26. i18n locale files updated in sync (en + pt-BR)"
+
+# 29. Code names are English: paths and routes, i18n keys, test ids and declared names. Portuguese
+# belongs only in the values of packages/i18n/locales/**. Runs the `english-names` architecture-check
+# detector alone (the verdict the push hook and CI give); a run that fails without printing a finding
+# (it did not build, or read nothing) is an issue too, never a clean pass.
+> "$TMP"
+if ! bash scripts/english-names-check.sh > "$TMP" 2>&1; then
+  [ -s "$TMP" ] || printf "the english-names detector did not run\n" > "$TMP"
+fi
+run_check "29. Code names are English (paths, routes, i18n keys, test ids, declared names)"
 
 # ── Bad-Smell — Backend (changed files only) ─────────────────────────────────
 printf "\n### Bad-Smell — Backend (changed files; /bad-smell-audit covers full codebase)\n"

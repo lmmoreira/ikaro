@@ -13,7 +13,7 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
     Home(["Hotsite /{slug}"]) --> ServiceList["✅ ServiceListModule<br/>cards"]
-    ServiceList -- "itemAction = details<br/>+ service page published" --> Detail["/{slug}/servicos/{serviceSlug}<br/>ServiceDetailPage (01, 01b, 01c)"]
+    ServiceList -- "itemAction = details<br/>+ service page published" --> Detail["/{slug}/services/{serviceSlug}<br/>ServiceDetailPage (01, 01b, 01c)"]
     ServiceList -- "itemAction = details<br/>+ service page NOT published" --> BookingFallback["Card action falls back to booking (02)"]
     ServiceList -- "itemAction = booking" --> Booking
     Detail --> Back(("Voltar aos serviços")) --> ServiceList
@@ -33,8 +33,8 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/{slug}/servicos/{serviceSlug}` | `ServiceDetailPage` (`app/[slug]/servicos/[serviceSlug]/page.tsx`) | TD56-S03 | ✅ Built |
-| `/{slug}/servicos/{serviceSlug}` — service missing, inactive or unpublished (`01d`) | `ServiceDetailUnavailable` (`shells/hotsite/components/`; an unpublished hotsite or a missing feature renders the shared `UnavailablePage` instead) | TD56-S03 | ✅ Built |
+| `/{slug}/services/{serviceSlug}` | `ServiceDetailPage` (`app/[slug]/services/[serviceSlug]/page.tsx`) | TD56-S03 | ✅ Built |
+| `/{slug}/services/{serviceSlug}` — service missing, inactive or unpublished (`01d`) | `ServiceDetailUnavailable` (`shells/hotsite/components/`; an unpublished hotsite or a missing feature renders the shared `UnavailablePage` instead) | TD56-S03 | ✅ Built |
 | Service List card action `details` | `ServiceListModule` | TD56-S03 (renders `details`; `booking`/`none` shipped in TD56-S02) | ✅ Built |
 | `/{slug}/booking?serviceId=…` | existing booking page + deep-link seed | M23 | ✅ Existing |
 

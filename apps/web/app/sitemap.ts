@@ -23,7 +23,7 @@ async function serviceEntries(slug: string, lastModified: string): Promise<Sitem
     return services
       .filter((service) => service.isActive && service.publicSlug !== null)
       .map((service) => ({
-        url: `${SITE_URL}/${slug}/servicos/${service.publicSlug}`,
+        url: `${SITE_URL}/${slug}/services/${service.publicSlug}`,
         lastModified,
       }));
   } catch (err) {

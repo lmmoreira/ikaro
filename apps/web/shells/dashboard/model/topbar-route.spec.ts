@@ -29,7 +29,7 @@ describe('PAGE_TITLE_KEYS', () => {
 });
 
 describe('resolveTopbarRouteState: the billing section (M26-S27)', () => {
-  it.each(['/dashboard/billing', '/dashboard/billing?tab=cobrancas'])(
+  it.each(['/dashboard/billing', '/dashboard/billing?tab=charges'])(
     'titles %s "Assinatura" with no back link (a top-level page)',
     (pathname) => {
       const state = resolve(pathname);

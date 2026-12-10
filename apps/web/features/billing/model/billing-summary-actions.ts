@@ -55,7 +55,7 @@ function primaryButton(view: BillingView, ctx: SummaryActionContext): BillingPan
         key: 'confirm-plan',
         label: labels.confirmPlan,
         variant: 'default',
-        onClick: () => onSelectTab('plano'),
+        onClick: () => onSelectTab('plan'),
       };
     case 'PAY':
     case 'GENERATE_LINK':
@@ -70,7 +70,7 @@ function primaryButton(view: BillingView, ctx: SummaryActionContext): BillingPan
           key: 'identity',
           label: labels.identity,
           variant: 'default',
-          onClick: () => onSelectTab('dados'),
+          onClick: () => onSelectTab('details'),
         };
       }
       // The charge has no link at the provider yet: there is nothing to open, and no call is made.
@@ -108,7 +108,7 @@ function secondaryButtons(view: BillingView, ctx: SummaryActionContext): Billing
       key: 'identity',
       label: ctx.labels.identity,
       variant: 'outline',
-      onClick: () => ctx.onSelectTab('dados'),
+      onClick: () => ctx.onSelectTab('details'),
     });
   }
   if (ctx.talkToUsHref !== null) {

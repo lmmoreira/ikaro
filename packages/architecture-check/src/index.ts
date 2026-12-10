@@ -26,6 +26,8 @@ export {
   checkDocSizeAnnotations,
 } from './detectors/doc-reference-values';
 export { checkDomainEventsHaveAuditLogSubscription } from './detectors/domain-event-audit-coverage';
+export { checkEnglishNames, englishNamesPolicy } from './detectors/english-names';
+export type { EnglishNamesException, EnglishNamesPolicyFile } from './detectors/english-names';
 export { checkEntityBuilderPrimaryKeyDefaults } from './detectors/entity-builder-pk-default';
 export { checkErrorMapperCoverage } from './detectors/error-mappers';
 export type { ErrorMapperException } from './detectors/error-mappers';

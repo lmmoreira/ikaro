@@ -7,11 +7,11 @@ import { BillingTabLabel } from './BillingTabLabel';
 
 describe('BillingTabLabel', () => {
   it.each([
-    ['resumo', 'Resumo', 'Summary'],
-    ['plano', 'Plano', 'Plan'],
-    ['cobrancas', 'Cobranças', 'Charges'],
-    ['dados', 'Dados de cobrança', 'Billing details'],
-    ['automatica', 'Cobrança automática', 'Automatic billing'],
+    ['summary', 'Resumo', 'Summary'],
+    ['plan', 'Plano', 'Plan'],
+    ['charges', 'Cobranças', 'Charges'],
+    ['details', 'Dados de cobrança', 'Billing details'],
+    ['automatic', 'Cobrança automática', 'Automatic billing'],
   ] as const)('names %s in both locales', (tab, pt, en) => {
     const { unmount } = renderWithIntl(<BillingTabLabel tab={tab} dirty={false} />);
     expect(screen.getByText(pt)).toBeInTheDocument();
@@ -29,17 +29,17 @@ describe('BillingTabLabel', () => {
       return hidden;
     };
 
-    expect(shortOf('dados')).toBe('Dados');
-    expect(shortOf('automatica')).toBe('Automática');
-    expect(shortOf('resumo')).toBeNull();
-    expect(shortOf('cobrancas')).toBeNull();
+    expect(shortOf('details')).toBe('Dados');
+    expect(shortOf('automatic')).toBe('Automática');
+    expect(shortOf('summary')).toBeNull();
+    expect(shortOf('charges')).toBeNull();
   });
 
   it('shows the amber dot, and says why to a screen reader, only for a dirty tab', () => {
-    const { rerender } = renderWithIntl(<BillingTabLabel tab="dados" dirty={false} />);
+    const { rerender } = renderWithIntl(<BillingTabLabel tab="details" dirty={false} />);
     expect(screen.queryByTestId('billing-tab-dirty-dot')).not.toBeInTheDocument();
 
-    rerender(<BillingTabLabel tab="dados" dirty />);
+    rerender(<BillingTabLabel tab="details" dirty />);
 
     expect(screen.getByTestId('billing-tab-dirty-dot')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('Alterações não salvas')).toHaveClass('sr-only');

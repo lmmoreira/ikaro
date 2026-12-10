@@ -160,7 +160,7 @@ describe('buildHotsiteMetadata', () => {
       const metadata = await buildHotsiteMetadata({
         manifest,
         slug: 'lavacar-bh',
-        path: '/servicos/massagem',
+        path: '/services/massagem',
         override: {
           title: 'Massagem — Lavacar',
           description: 'Uma pausa.',
@@ -171,11 +171,11 @@ describe('buildHotsiteMetadata', () => {
       expect(metadata.title).toBe('Massagem — Lavacar');
       expect(metadata.description).toBe('Uma pausa.');
       expect(metadata.alternates).toEqual({
-        canonical: `${SITE_URL}/lavacar-bh/servicos/massagem`,
+        canonical: `${SITE_URL}/lavacar-bh/services/massagem`,
       });
       expect(metadata.openGraph).toMatchObject({
         title: 'Massagem — Lavacar',
-        url: `${SITE_URL}/lavacar-bh/servicos/massagem`,
+        url: `${SITE_URL}/lavacar-bh/services/massagem`,
         images: [{ url: 'https://cdn.example.com/massagem.webp', width: 1200, height: 630 }],
       });
     });

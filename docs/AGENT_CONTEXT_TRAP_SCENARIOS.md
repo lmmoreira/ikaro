@@ -30,7 +30,7 @@
 
 A rule stays here only if it's (a) a non-negotiable gate, (b) CI-enforced (name + one line — trust the gate, don't restate the rationale), or (c) a writing-time trap an agent would hit before it would think to load any doc. Everything else is a `→ doc § heading` pointer; the canonical-home rule puts each rule's full explanation in exactly one target doc, never here and there too. Before cutting a bullet, verify two things, not one: the target doc actually holds the content (grep it — never assume from an existing pointer alone), **and** §10's task→docs table actually guarantees that target loads for the situation the trigger describes — a pointer to a doc §10 wouldn't load for that task type is not a substitute for the inline trigger.
 
-A change to the file also ratchets the budgets in `packages/architecture-check/agent-context-policy.json` down to the new sizes, keeps every `requiredAnchors` phrase, and re-runs the scenarios below against the base commit's copy of the file (before) and the new file (after).
+A change to the file also sets the budgets in `packages/architecture-check/agent-context-policy.json` to the new sizes and keeps every `requiredAnchors` phrase. When it cuts, rewords or moves an existing bullet, it also re-runs the scenarios below against the base commit's copy of the file (before) and the new file (after): that comparison exists to catch a trigger cut too far, which an added bullet cannot do. A change that only adds a bullet for a rule with a mechanical backstop (a detector, an ESLint rule or a CI gate) adds its row to the exclusion table below instead; one for a rule with no backstop adds a scenario and runs it.
 
 ## Excluded — already backstopped, no scenario needed
 
@@ -44,6 +44,7 @@ A change to the file also ratchets the budgets in `packages/architecture-check/a
 | Unescaped `%...%` LIKE/ILIKE pattern around a caller-supplied value (the former scenario 2) | ESLint `LIKE_PATTERN_SELECTORS` in `apps/backend/eslint.config.js` (TD54-S4; TD file removed, see git history) |
 | A hand-written `role="alert"`/`role="status"` message box | ESLint `FEEDBACK_ROLE_SELECTOR` in `apps/web/eslint.config.js` |
 | A raw `fetch()` URL outside `bffServerFetch`/`bffPublicFetch`/`bffClient` | ESLint `RAW_FETCH_SELECTOR` in `apps/web/eslint.config.js` |
+| A path, route segment, i18n key, test id or declared name in Portuguese (or another language) | `english-names` detector (`packages/architecture-check`); `scripts/english-names-check.sh` runs it alone |
 | A repository `save()` reachable from, but not textually inside, `txManager.run()` | `transactional-save` detector (`packages/architecture-check`) |
 | A new simple test that makes SonarCloud's `S5976` flag a 3+ duplicate-test group | SonarCloud quality gate |
 | The rules `context.md` §7 lists only as "`architecture-check` fails CI with its own message" (builder defaults, use-case type names, BFF type files, tenant-access policy, lock catalog, doc pointers, and the rest) | `architecture-check` detectors; `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors |

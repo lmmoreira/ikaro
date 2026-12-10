@@ -3104,11 +3104,11 @@
       "menu": {
         "trigger": "+ Novo",
         "items": {
-          "agendamento": {
+          "single": {
             "label": "Agendamento",
             "hint": "Reserva avulsa para um cliente que ligou ou escreveu"
           },
-          "recorrencia": {
+          "recurring": {
             "label": "Recorrência",
             "hint": "Uma reserva que se repete toda semana, em nome de um cliente"
           }
@@ -3350,13 +3350,13 @@
       },
       "tabs": {
         "ariaLabel": "Seções da assinatura",
-        "resumo": "Resumo",
-        "plano": "Plano",
-        "cobrancas": "Cobranças",
-        "dados": "Dados de cobrança",
-        "automatica": "Cobrança automática",
-        "dadosShort": "Dados",
-        "automaticaShort": "Automática",
+        "summary": "Resumo",
+        "plan": "Plano",
+        "charges": "Cobranças",
+        "details": "Dados de cobrança",
+        "automatic": "Cobrança automática",
+        "detailsShort": "Dados",
+        "automaticShort": "Automática",
         "dirty": "Alterações não salvas"
       },
       "status": {

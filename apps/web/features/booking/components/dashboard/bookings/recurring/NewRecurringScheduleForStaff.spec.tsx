@@ -119,7 +119,7 @@ describe('NewRecurringScheduleForStaff — the pattern', () => {
     expect(screen.getByTestId('recipient-header')).toHaveTextContent('ana@email.com');
     expect(screen.getByTestId('change-recipient')).toHaveAttribute(
       'href',
-      '/dashboard/bookings/new?tipo=recorrencia',
+      '/dashboard/bookings/new?type=recurring',
     );
     expect(screen.getAllByTestId('new-schedule-create').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('new-schedule-review')).not.toBeInTheDocument();
@@ -356,7 +356,7 @@ describe('NewRecurringScheduleForStaff — the outcomes', () => {
     expect(screen.getByTestId('staff-schedule-result')).toHaveTextContent('Sala Aurora');
     expect(screen.getAllByTestId('staff-schedule-create-another')[0]).toHaveAttribute(
       'href',
-      '/dashboard/bookings/new?tipo=recorrencia',
+      '/dashboard/bookings/new?type=recurring',
     );
   });
 
@@ -426,7 +426,7 @@ describe('NewRecurringScheduleForStaff — the outcomes', () => {
     );
     expect(screen.getAllByTestId('staff-schedule-choose-other')[0]).toHaveAttribute(
       'href',
-      '/dashboard/bookings/new?tipo=recorrencia',
+      '/dashboard/bookings/new?type=recurring',
     );
   });
 

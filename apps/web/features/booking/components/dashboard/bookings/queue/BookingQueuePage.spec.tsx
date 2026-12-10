@@ -254,8 +254,8 @@ describe('BookingQueuePage — "+ Novo" menu', () => {
 
     const items = screen.getAllByTestId('new-menu-item');
     expect(items.map((item) => item.getAttribute('href'))).toEqual([
-      '/dashboard/bookings/new?tipo=agendamento',
-      '/dashboard/bookings/new?tipo=recorrencia',
+      '/dashboard/bookings/new?type=single',
+      '/dashboard/bookings/new?type=recurring',
     ]);
   });
 });

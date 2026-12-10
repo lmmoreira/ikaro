@@ -8,7 +8,7 @@
 
 | Prototype file | Production |
 |---|---|
-| `01`, `01b`, `01c` | `app/[slug]/servicos/[serviceSlug]/page.tsx` → `shells/hotsite/components/ServiceDetailPage.tsx` (new) |
+| `01`, `01b`, `01c` | `app/[slug]/services/[serviceSlug]/page.tsx` → `shells/hotsite/components/ServiceDetailPage.tsx` (new) |
 | `01d` | the same route, unavailable branch: when the page itself is available (`isHotsitePageAvailable`, `features/platform/hotsite/feature-availability.ts`) but the service is missing, inactive or unpublished, the page renders `shells/hotsite/components/ServiceDetailUnavailable.tsx` (a way back to the services; `noindex`, tab title `hotsite.serviceDetail.notFoundTitle`). An unpublished hotsite or a missing feature renders the shared `UnavailablePage` instead (see `unpublished-hotsite`) |
 | `02` | `shells/hotsite/components/ServiceListModule.tsx` — `itemAction: 'details'` renders a link to the detail page using `publicSlug`; a service without `publicSlug` renders the booking action instead |
 | nav bar | existing `HotsiteAuthBar` (NAVIGATION links desktop / menu mobile); the page renders no second header and no chatbot widget; `Footer` only when a FOOTER module is enabled |
@@ -21,7 +21,7 @@ The page inherits branding, locale and formatting from `app/[slug]/layout.tsx`. 
 |---|---|
 | hotsite manifest, published flag, `SERVICE_LIST.data.detailPage` | existing manifest fetch (tag `hotsiteManifestCacheTag`) |
 | the service | `GET /public/services/by-slug/:publicSlug` (BFF, tenant from `x-tenant-slug`) — name, short description, price, duration, loyalty points, `publicProfile` only; never booking configuration |
-| `generateMetadata` | shares the page's fetch through React `cache()`; `buildHotsiteMetadata` gains an optional `title`/`description`/`ogImageUrl` override, `path: '/servicos/<slug>'` |
+| `generateMetadata` | shares the page's fetch through React `cache()`; `buildHotsiteMetadata` gains an optional `title`/`description`/`ogImageUrl` override, `path: '/services/<slug>'` |
 | sitemap | `sitemap.ts` lists one URL per service whose page is published, via the cached `fetchServices(slug)` per published tenant |
 
 Cache: the by-slug fetch uses `hotsiteServicesCacheTag(slug)`, so the existing service create/update revalidation clears it; the route's `revalidate = 300` literal (kept in step with `HOTSITE_REVALIDATE_SECONDS`) has no effect while the root layout forces dynamic rendering (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § 6. Manifest Caching), so the page renders per request and the Data Cache tag is what service updates clear; a unit test pins the tag.
@@ -41,7 +41,7 @@ Cache: the by-slug fetch uses `hotsiteServicesCacheTag(slug)`, so the existing s
 |---|---|---|
 | full profile | `01` | every optional block rendered |
 | partial profile | `01c` | only existing blocks render — never an empty heading or placeholder box |
-| unavailable | `01d` | service inactive/missing or service page unpublished (republishing restores the same URL — no redirects needed). A **hotsite unpublished** case is not this screen: `servicos/[serviceSlug]/page.tsx` renders the neutral `UnavailablePage` ("Página indisponível", with the top bar, no CTA) shared by every public hotsite route |
+| unavailable | `01d` | service inactive/missing or service page unpublished (republishing restores the same URL — no redirects needed). A **hotsite unpublished** case is not this screen: `services/[serviceSlug]/page.tsx` renders the neutral `UnavailablePage` ("Página indisponível", with the top bar, no CTA) shared by every public hotsite route |
 | hotsite `SERVICE_LIST` disabled | — | detail pages still resolve by URL with default `detailPage` settings; they are just not linked |
 
 No loading state is drawn: the page is server-rendered per request, like the other hotsite pages.

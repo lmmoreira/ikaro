@@ -12,7 +12,7 @@ describe('isBillingCancelRoute', () => {
   it.each([
     '/dashboard/billing',
     '/dashboard/billing/',
-    '/dashboard/billing?tab=cobrancas',
+    '/dashboard/billing?tab=charges',
     '/dashboard/billing/cancelled',
     '/dashboard/billingcancel',
     '/dashboard/team/cancel',

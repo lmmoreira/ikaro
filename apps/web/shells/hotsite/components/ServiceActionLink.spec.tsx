@@ -28,7 +28,7 @@ describe('ServiceActionLink', () => {
     );
     expect(screen.getByRole('link', { name: 'Ver detalhes' })).toHaveAttribute(
       'href',
-      '/tenant/servicos/lavagem',
+      '/tenant/services/lavagem',
     );
   });
 

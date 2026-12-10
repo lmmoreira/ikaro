@@ -3104,11 +3104,11 @@
       "menu": {
         "trigger": "+ New",
         "items": {
-          "agendamento": {
+          "single": {
             "label": "Booking",
             "hint": "A one-off booking for a customer who phoned or wrote"
           },
-          "recorrencia": {
+          "recurring": {
             "label": "Recurrence",
             "hint": "A reservation that repeats every week, on behalf of a customer"
           }
@@ -3350,13 +3350,13 @@
       },
       "tabs": {
         "ariaLabel": "Subscription sections",
-        "resumo": "Summary",
-        "plano": "Plan",
-        "cobrancas": "Charges",
-        "dados": "Billing details",
-        "automatica": "Automatic billing",
-        "dadosShort": "Details",
-        "automaticaShort": "Automatic",
+        "summary": "Summary",
+        "plan": "Plan",
+        "charges": "Charges",
+        "details": "Billing details",
+        "automatic": "Automatic billing",
+        "detailsShort": "Details",
+        "automaticShort": "Automatic",
         "dirty": "Unsaved changes"
       },
       "status": {

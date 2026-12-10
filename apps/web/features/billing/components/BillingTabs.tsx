@@ -89,37 +89,37 @@ export function BillingTabs({ summary, talkToUsHref }: BillingTabsProps): React.
             )}
           >
             <div>
-              <TabsContent value="resumo" forceMount hidden={tab !== 'resumo'}>
+              <TabsContent value="summary" forceMount hidden={tab !== 'summary'}>
                 <BillingSummaryTab
                   summary={summary}
                   onSelectTab={selectTab}
-                  onActionChange={changeHandlers.resumo}
+                  onActionChange={changeHandlers.summary}
                   talkToUsHref={talkToUsHref}
                 />
               </TabsContent>
-              <TabsContent value="plano" forceMount hidden={tab !== 'plano'}>
+              <TabsContent value="plan" forceMount hidden={tab !== 'plan'}>
                 <BillingPlanTab
                   summary={summary}
-                  enabled={visited.has('plano')}
-                  onActionChange={changeHandlers.plano}
+                  enabled={visited.has('plan')}
+                  onActionChange={changeHandlers.plan}
                   onSelectTab={selectTab}
                 />
               </TabsContent>
-              <TabsContent value="cobrancas" forceMount hidden={tab !== 'cobrancas'}>
+              <TabsContent value="charges" forceMount hidden={tab !== 'charges'}>
                 <BillingChargesTab
                   summary={summary}
-                  enabled={visited.has('cobrancas')}
-                  onActionChange={changeHandlers.cobrancas}
+                  enabled={visited.has('charges')}
+                  onActionChange={changeHandlers.charges}
                 />
               </TabsContent>
-              <TabsContent value="dados" forceMount hidden={tab !== 'dados'}>
+              <TabsContent value="details" forceMount hidden={tab !== 'details'}>
                 <BillingIdentityTab
                   summary={summary}
-                  enabled={visited.has('dados')}
-                  onActionChange={changeHandlers.dados}
+                  enabled={visited.has('details')}
+                  onActionChange={changeHandlers.details}
                 />
               </TabsContent>
-              <TabsContent value="automatica" forceMount hidden={tab !== 'automatica'}>
+              <TabsContent value="automatic" forceMount hidden={tab !== 'automatic'}>
                 <AutoBillingComingSoon />
               </TabsContent>
             </div>

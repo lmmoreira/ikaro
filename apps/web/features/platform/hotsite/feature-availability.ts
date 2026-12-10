@@ -23,7 +23,7 @@ export function isFeatureAvailable(manifest: Availability, feature: FeatureKey):
 export const HOTSITE_PAGE_FEATURE = {
   booking: 'BOOKING',
   'booking/availability-alert': 'BOOKING',
-  'servicos/[serviceSlug]': 'BOOKING',
+  'services/[serviceSlug]': 'BOOKING',
 } as const satisfies Readonly<Record<string, FeatureKey>>;
 
 export type HotsiteFeaturePage = keyof typeof HOTSITE_PAGE_FEATURE;

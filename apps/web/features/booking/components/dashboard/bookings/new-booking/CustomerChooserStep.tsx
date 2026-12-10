@@ -13,7 +13,7 @@ import { ActionPane } from '@/shared/components/ui/action-pane';
 import { CustomerSearchPanel } from './CustomerSearchPanel';
 import { GuestContactForm } from './GuestContactForm';
 
-export type StaffBookingKind = 'agendamento' | 'recorrencia';
+export type StaffBookingKind = 'single' | 'recurring';
 type ChooserMode = 'registered' | 'guest';
 
 interface CustomerChooserStepProps {
@@ -59,7 +59,7 @@ export function CustomerChooserStep({
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [guest, setGuest] = useState<StaffGuestContact>(EMPTY_GUEST);
   const feedback = useFormFeedback();
-  const guestDisabled = kind === 'recorrencia';
+  const guestDisabled = kind === 'recurring';
   const canContinue = mode === 'registered' ? customerId !== null : true;
   const isDirty =
     customerId !== null ||

@@ -89,7 +89,7 @@ describe('BillingTabs', () => {
       'Cobrança automática' + 'Automática',
     ]);
     expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
-    expect(screen.getByTestId('billing-tab-resumo')).toBeVisible();
+    expect(screen.getByTestId('billing-tab-summary')).toBeVisible();
   });
 
   it('falls back to the Resumo for an unknown ?tab= value', () => {
@@ -98,11 +98,11 @@ describe('BillingTabs', () => {
     expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute('data-state', 'active');
   });
 
-  it('deep-links ?tab=plano to the plan tab, no placeholder left', async () => {
-    renderTabs(makeBillingSummary(), 'tab=plano');
+  it('deep-links ?tab=plan to the plan tab, no placeholder left', async () => {
+    renderTabs(makeBillingSummary(), 'tab=plan');
 
     expect(screen.getByRole('tab', { name: 'Plano' })).toHaveAttribute('data-state', 'active');
-    expect(screen.getByTestId('billing-tab-plano')).toBeVisible();
+    expect(screen.getByTestId('billing-tab-plan')).toBeVisible();
     expect(await screen.findByTestId('billing-plan-editor')).toBeVisible();
     expect(screen.queryByText('A escolha do plano chega em breve.')).toBeNull();
   });
@@ -111,19 +111,19 @@ describe('BillingTabs', () => {
     const view = renderTabs();
     expect(getBillingPlan).not.toHaveBeenCalled();
 
-    view.reopen('tab=plano');
+    view.reopen('tab=plan');
 
     await waitFor(() => expect(getBillingPlan).toHaveBeenCalledOnce());
   });
 
-  it('deep-links ?tab=dados to the billing identity tab, no placeholder left', async () => {
-    renderTabs(makeBillingSummary(), 'tab=dados');
+  it('deep-links ?tab=details to the billing identity tab, no placeholder left', async () => {
+    renderTabs(makeBillingSummary(), 'tab=details');
 
     expect(screen.getByRole('tab', { name: 'Dados de cobrança' })).toHaveAttribute(
       'data-state',
       'active',
     );
-    expect(screen.getByTestId('billing-tab-dados')).toBeVisible();
+    expect(screen.getByTestId('billing-tab-details')).toBeVisible();
     expect(await screen.findByTestId('billing-provisioning')).toBeVisible();
     expect(screen.queryByText('Os dados de cobrança chegam em breve.')).toBeNull();
   });
@@ -132,13 +132,13 @@ describe('BillingTabs', () => {
     const view = renderTabs();
     expect(getBillingIdentity).not.toHaveBeenCalled();
 
-    view.reopen('tab=dados');
+    view.reopen('tab=details');
 
     await waitFor(() => expect(getBillingIdentity).toHaveBeenCalledOnce());
   });
 
   it('shows Cobrança automática as "Em breve" with no button', () => {
-    renderTabs(makeBillingSummary(), 'tab=automatica');
+    renderTabs(makeBillingSummary(), 'tab=automatic');
 
     expect(screen.getByTestId('billing-auto-soon')).toHaveTextContent('Em breve');
     expect(screen.getByTestId('billing-auto-soon')).toBeVisible();
@@ -149,11 +149,11 @@ describe('BillingTabs', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Cobranças' }));
 
-    expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=cobrancas');
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=charges');
   });
 
   it('goes back to the bare path for the Resumo', async () => {
-    renderTabs(makeBillingSummary(), 'tab=plano');
+    renderTabs(makeBillingSummary(), 'tab=plan');
 
     await userEvent.click(screen.getByRole('tab', { name: 'Resumo' }));
 
@@ -163,17 +163,17 @@ describe('BillingTabs', () => {
   it('keeps every panel mounted: only the selected one is visible', () => {
     renderTabs();
 
-    expect(screen.getByTestId('billing-tab-cobrancas')).toBeInTheDocument();
-    expect(screen.getByTestId('billing-tab-cobrancas')).not.toBeVisible();
+    expect(screen.getByTestId('billing-tab-charges')).toBeInTheDocument();
+    expect(screen.getByTestId('billing-tab-charges')).not.toBeVisible();
     expect(screen.getByTestId('billing-auto-soon')).not.toBeVisible();
-    expect(screen.getByTestId('billing-tab-resumo')).toBeVisible();
+    expect(screen.getByTestId('billing-tab-summary')).toBeVisible();
   });
 
   it('reads the history only once the Cobranças tab has been opened', async () => {
     const view = renderTabs();
     expect(getBillingCharges).not.toHaveBeenCalled();
 
-    view.reopen('tab=cobrancas');
+    view.reopen('tab=charges');
 
     expect(await screen.findByTestId('billing-charges-table')).toBeVisible();
     expect(getBillingCharges).toHaveBeenCalledOnce();
@@ -188,21 +188,21 @@ describe('BillingTabs', () => {
     const pane = () => within(screen.getByTestId('action-pane-desktop'));
     expect(pane().getByRole('link', { name: 'Falar com a gente' })).toBeInTheDocument();
 
-    view.reopen('tab=cobrancas');
+    view.reopen('tab=charges');
 
-    expect(await screen.findByTestId('billing-tab-cobrancas')).toBeVisible();
+    expect(await screen.findByTestId('billing-tab-charges')).toBeVisible();
     expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
     expect(screen.queryByText('Esta aba é só leitura.')).not.toBeInTheDocument();
   });
 
   it('gives the tab the whole width when it has no pane, and keeps the pane column when it has one', async () => {
     const view = renderTabs();
-    const grid = () => screen.getByTestId('billing-tab-resumo').closest('.grid');
+    const grid = () => screen.getByTestId('billing-tab-summary').closest('.grid');
     expect(grid()).toHaveClass('lg:grid-cols-[minmax(0,1fr)_22rem]');
 
-    view.reopen('tab=cobrancas');
+    view.reopen('tab=charges');
 
-    await screen.findByTestId('billing-tab-cobrancas');
+    await screen.findByTestId('billing-tab-charges');
     expect(grid()).not.toHaveClass('lg:grid-cols-[minmax(0,1fr)_22rem]');
   });
 
@@ -228,16 +228,16 @@ describe('BillingTabs', () => {
       }),
     );
 
-    expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=plano');
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/dashboard/billing?tab=plan');
   });
 
   it('shows only the exempt notice on every tab: no panel, no action pane', () => {
     const view = renderTabs(makeBillingSummary({ exempt: true, canCancel: false, items: [] }));
-    for (const query of ['', 'tab=plano', 'tab=cobrancas', 'tab=dados', 'tab=automatica']) {
+    for (const query of ['', 'tab=plan', 'tab=charges', 'tab=details', 'tab=automatic']) {
       if (query) view.reopen(query);
       expect(screen.getByTestId('billing-exempt-notice')).toBeVisible();
       expect(screen.queryByTestId('action-pane-desktop')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('billing-tab-resumo')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('billing-tab-summary')).not.toBeInTheDocument();
       expect(screen.queryByText('Esta aba é só leitura.')).not.toBeInTheDocument();
       expect(screen.queryByText('Em breve')).not.toBeInTheDocument();
       expect(screen.queryByText('Nenhuma cobrança ainda.')).not.toBeInTheDocument();
@@ -310,7 +310,7 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('asks with the billing description when an edited Dados tab is left through the shell', async () => {
     const user = userEvent.setup();
-    renderGuarded('tab=dados');
+    renderGuarded('tab=details');
     await editIdentity(user);
 
     await user.click(probe());
@@ -322,7 +322,7 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('keeps the draft on "Continuar editando" and leaves for the clicked item on "Descartar alterações"', async () => {
     const user = userEvent.setup();
-    renderGuarded('tab=dados');
+    renderGuarded('tab=details');
     await editIdentity(user);
 
     await user.click(probe());
@@ -337,7 +337,7 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('asks for an edited Plano tab too', async () => {
     const user = userEvent.setup();
-    renderGuarded('tab=plano');
+    renderGuarded('tab=plan');
     await editPlan(user);
 
     await user.click(probe());
@@ -347,9 +347,9 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('asks once, with one dialog, when Dados and Plano both hold a draft', async () => {
     const user = userEvent.setup();
-    const view = renderGuarded('tab=dados');
+    const view = renderGuarded('tab=details');
     await editIdentity(user);
-    view.reopen('tab=plano');
+    view.reopen('tab=plan');
     await editPlan(user);
 
     await user.click(probe());
@@ -361,7 +361,7 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('still asks while a clean tab is showing and another tab holds a draft', async () => {
     const user = userEvent.setup();
-    const view = renderGuarded('tab=dados');
+    const view = renderGuarded('tab=details');
     await editIdentity(user);
     view.reopen('');
 
@@ -372,7 +372,7 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('does not ask when no tab holds a draft', async () => {
     const user = userEvent.setup();
-    renderGuarded('tab=dados');
+    renderGuarded('tab=details');
     await screen.findByLabelText('Razão social');
 
     await user.click(probe());
@@ -382,7 +382,7 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('does not ask once the draft was discarded in place', async () => {
     const user = userEvent.setup();
-    renderGuarded('tab=dados');
+    renderGuarded('tab=details');
     await editIdentity(user);
     await user.click(screen.getAllByRole('button', { name: 'Descartar alterações' })[0]);
 
@@ -393,7 +393,7 @@ describe('BillingTabs and a Sidebar, BottomNav or MoreSheet exit (TD75-S05)', ()
 
   it('does not treat a click on the Billing page itself as leaving it: every tab keeps its draft', async () => {
     const user = userEvent.setup();
-    renderGuarded('tab=dados');
+    renderGuarded('tab=details');
     await editIdentity(user);
 
     await user.click(screen.getByTestId('shell-nav-own-path'));

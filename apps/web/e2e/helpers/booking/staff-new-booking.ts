@@ -88,7 +88,7 @@ export async function openNewBookingMenu(page: Page): Promise<void> {
 
 export async function startNewBooking(page: Page): Promise<void> {
   await openNewBookingMenu(page);
-  await page.locator('[data-testid="new-menu-item"][data-item="agendamento"]').click();
+  await page.locator('[data-testid="new-menu-item"][data-item="single"]').click();
   await expect(page.getByTestId('customer-chooser')).toBeVisible();
 }
 

@@ -7,18 +7,18 @@ import { fetchManifest } from '@/features/platform/api.server';
 export default async function NewBookingRoute({
   searchParams,
 }: {
-  readonly searchParams: Promise<{ readonly tipo?: string }>;
+  readonly searchParams: Promise<{ readonly type?: string }>;
 }): Promise<React.JSX.Element> {
-  const { tipo } = await searchParams;
+  const { type } = await searchParams;
   const token = await getAccessToken();
   const { tenantSlug } = decodeJwtPayload(token);
   const manifest = await fetchManifest(tenantSlug ?? '');
 
-  // `?tipo=recorrencia` (the "+ Novo" menu's second item); anything else is a one-off booking.
+  // `?type=recurring` (the "+ Novo" menu's second item); anything else is a one-off booking.
   return (
     <NewBookingChooserPage
       phonePrefix={manifest.localization.phonePrefix}
-      kind={tipo === 'recorrencia' ? 'recorrencia' : 'agendamento'}
+      kind={type === 'recurring' ? 'recurring' : 'single'}
     />
   );
 }

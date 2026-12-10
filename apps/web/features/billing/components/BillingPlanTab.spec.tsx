@@ -657,7 +657,7 @@ describe('BillingPlanTab — saving', () => {
     await waitFor(() => expect(button('identity')).toBeDefined());
     expect(button('identity')?.label).toBe('Ir para Dados de cobrança');
     act(() => button('identity')?.onClick?.());
-    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onSelectTab).toHaveBeenCalledWith('details');
   });
 
   it('clears the message about the last attempt once the selection changes again', async () => {

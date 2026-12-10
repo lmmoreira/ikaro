@@ -42,7 +42,7 @@ interface NewRecurringScheduleForStaffResultProps {
   readonly onChangePattern: () => void;
 }
 
-const CHOOSER_HREF = '/dashboard/bookings/new?tipo=recorrencia';
+const CHOOSER_HREF = '/dashboard/bookings/new?type=recurring';
 const AGENDA_HREF = '/dashboard/bookings';
 
 const PANELS = {

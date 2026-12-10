@@ -12,10 +12,10 @@ interface NewMenuItem {
 }
 
 // One "+ Novo" button, never a second one: a new kind of "create on a customer's behalf" is one
-// more entry here. Both start at the shared customer chooser, which reads `?tipo=`.
+// more entry here. Both start at the shared customer chooser, which reads `?type=`.
 export const NEW_MENU_ITEMS: readonly NewMenuItem[] = [
-  { key: 'agendamento', href: '/dashboard/bookings/new?tipo=agendamento' },
-  { key: 'recorrencia', href: '/dashboard/bookings/new?tipo=recorrencia' },
+  { key: 'single', href: '/dashboard/bookings/new?type=single' },
+  { key: 'recurring', href: '/dashboard/bookings/new?type=recurring' },
 ];
 
 interface NewMenuProps {

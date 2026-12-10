@@ -184,7 +184,7 @@ export function BillingSummaryTab({
   useRegisterTabAction(onActionChange, action);
 
   return (
-    <div className="space-y-4" data-testid="billing-tab-resumo" data-state={view.state}>
+    <div className="space-y-4" data-testid="billing-tab-summary" data-state={view.state}>
       <BillingSummaryNotices
         summary={summary}
         view={view}

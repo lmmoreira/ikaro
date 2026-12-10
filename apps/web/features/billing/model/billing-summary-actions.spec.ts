@@ -226,7 +226,7 @@ describe('buildSummaryButtons', () => {
 
     expect(onPay).toHaveBeenCalledTimes(3);
     expect(onSelectTab).toHaveBeenCalledOnce();
-    expect(onSelectTab).toHaveBeenCalledWith('plano');
+    expect(onSelectTab).toHaveBeenCalledWith('plan');
   });
 
   it('marks the payment primary as pending while its call runs', () => {
@@ -265,7 +265,7 @@ describe('buildSummaryButtons', () => {
       'Falar com a gente',
       'Cancelar assinatura',
     ]);
-    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onSelectTab).toHaveBeenCalledWith('details');
   });
 
   it('draws "Cancelar assinatura" last, outlined red, as a link to the cancel page, whenever a cancel is possible (named)', () => {
@@ -364,7 +364,7 @@ describe('buildSummaryButtons — the billing address', () => {
     });
     expect(primary?.disabled).toBeUndefined();
     primary?.onClick?.();
-    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onSelectTab).toHaveBeenCalledWith('details');
     expect(onPay).not.toHaveBeenCalled();
     expect(buttons.map((button) => button.key)).not.toContain('preparing');
   });

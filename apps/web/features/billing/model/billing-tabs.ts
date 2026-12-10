@@ -1,10 +1,10 @@
 // The five tabs of the billing page (UC-117) and the `?tab=` value that selects one. The same
-// values are the deep-link targets of S30 and S32 (`/dashboard/billing?tab=plano`).
-export const BILLING_TABS = ['resumo', 'plano', 'cobrancas', 'dados', 'automatica'] as const;
+// values are the deep-link targets of S30 and S32 (`/dashboard/billing?tab=plan`).
+export const BILLING_TABS = ['summary', 'plan', 'charges', 'details', 'automatic'] as const;
 
 export type BillingTab = (typeof BILLING_TABS)[number];
 
-export const DEFAULT_BILLING_TAB: BillingTab = 'resumo';
+export const DEFAULT_BILLING_TAB: BillingTab = 'summary';
 
 // An unknown or missing value falls back to the Resumo, never an error: a stale link must still land
 // on the page.

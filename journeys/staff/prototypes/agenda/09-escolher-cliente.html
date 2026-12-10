@@ -123,16 +123,16 @@
 
   <!--
     COMPONENT: CustomerChooserStep  (✅ Criado — M23-S40; consumed by M23-S19 for "Recorrência")
-    ROUTE:      /dashboard/bookings/new?tipo=agendamento|recorrencia  (proposta)
+    ROUTE:      /dashboard/bookings/new?type=single|recorrencia  (proposta)
     UC cobertos: UC-108 (agendamento avulso), UC-070 (recorrência, variante equipe)
     Primeiro passo único para tudo que a equipe cria em nome de um cliente (menu "+ Novo" da Agenda). Dois modos:
       • Cliente cadastrado — GET /customers?search=&limit=  (STAFF | MANAGER; nome, e-mail OU telefone; mínimo 5 caracteres;
         sem termo devolve os recentes). Selecionar um cliente habilita "Continuar" e guarda customerId.
       • Novo contato — nome, telefone e e-mail, TODOS obrigatórios → reserva de convidado (UC-001). Um convidado nunca pode ter
-        recorrência (UC-070 exige conta): com ?tipo=recorrencia este modo fica desabilitado com o motivo.
+        recorrência (UC-070 exige conta): com ?type=recurring este modo fica desabilitado com o motivo.
     "Continuar" → 10-novo-agendamento.html (agendamento) ou 09b-nova-recorrencia-padrao.html (recorrência).
     Mesma estrutura das telas de criação (servicos/02): conteúdo no centro, painel de ações à direita, barra fixa no mobile.
-    Estados (hash do protótipo; padrão #recentes): #recentes · #sem-resultado · #falha     Tipo: ?tipo=agendamento (padrão) | recorrencia
+    Estados (hash do protótipo; padrão #recentes): #recentes · #sem-resultado · #falha     Tipo: ?type=single (padrão) | recorrencia
   -->
 
   <!-- Prototype banner -->
@@ -322,17 +322,17 @@
 
   <script>
     var STATES = ['recentes','sem-resultado','falha'];
-    var KIND = new URLSearchParams(location.search).get('tipo') === 'recorrencia' ? 'recorrencia' : 'agendamento';
+    var KIND = new URLSearchParams(location.search).get('type') === 'recurring' ? 'recurring' : 'single';
     var MODE = 'existing', PICKED = false, GUEST_OK = false;
     function applyState() {
       var h = location.hash.replace('#','');
       document.body.dataset.state = STATES.indexOf(h) >= 0 ? h : 'recentes';
     }
     window.addEventListener('hashchange', applyState); applyState();
-    document.getElementById('proto-nav').innerHTML = STATES.map(function (x) { return '<a href="#' + x + '">' + x + '</a>'; }).join(' · ') + ' · tipo: <a href="?tipo=agendamento">agendamento</a> · <a href="?tipo=recorrencia">recorrência</a>';
-    var NEXT = KIND === 'recorrencia' ? '09b-nova-recorrencia-padrao.html' : '10-novo-agendamento.html';
-    document.getElementById('kind-title').textContent = KIND === 'recorrencia' ? 'Nova recorrência' : 'Novo agendamento';
-    if (KIND === 'recorrencia') {
+    document.getElementById('proto-nav').innerHTML = STATES.map(function (x) { return '<a href="#' + x + '">' + x + '</a>'; }).join(' · ') + ' · tipo: <a href="?type=single">agendamento</a> · <a href="?type=recurring">recorrência</a>';
+    var NEXT = KIND === 'recurring' ? '09b-nova-recorrencia-padrao.html' : '10-novo-agendamento.html';
+    document.getElementById('kind-title').textContent = KIND === 'recurring' ? 'Nova recorrência' : 'Novo agendamento';
+    if (KIND === 'recurring') {
       document.getElementById('tab-guest').disabled = true;
       document.getElementById('guest-disabled-note').style.display = 'block';
     }

@@ -3,7 +3,7 @@ import type { BillingTab } from '../model/billing-tabs';
 
 // The two tabs with a long name have a short one at 480px and below ("Dados", "Automática"). The
 // short label is `aria-hidden`, so the accessible name is always the full one.
-const SHORT_LABEL_KEY = { dados: 'dadosShort', automatica: 'automaticaShort' } as const;
+const SHORT_LABEL_KEY = { details: 'detailsShort', automatic: 'automaticShort' } as const;
 
 function DirtyDot(): React.JSX.Element {
   const t = useTranslations('dashboard.billing.tabs');
@@ -25,7 +25,7 @@ export function BillingTabLabel({
   dirty,
 }: Readonly<{ tab: BillingTab; dirty: boolean }>): React.JSX.Element {
   const t = useTranslations('dashboard.billing.tabs');
-  const shortKey = tab === 'dados' || tab === 'automatica' ? SHORT_LABEL_KEY[tab] : null;
+  const shortKey = tab === 'details' || tab === 'automatic' ? SHORT_LABEL_KEY[tab] : null;
   return (
     <>
       <span className={shortKey ? 'max-[480px]:hidden' : undefined}>{t(tab)}</span>
