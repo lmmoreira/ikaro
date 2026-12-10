@@ -124,6 +124,25 @@ describe('ResourceEditFormFields', () => {
     expectTopbarBadge(badgeSlot, 'Sala', 'slate');
   });
 
+  it('follows the type picker in the topbar, and keeps Local for a location', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    await user.click(
+      screen
+        .getAllByTestId('resource-identity-type-option')
+        .find((el) => el.getAttribute('data-type') === 'STAFF')!,
+    );
+
+    expectTopbarBadge(badgeSlot, 'Profissional', 'slate');
+  });
+
+  it('shows Local in the topbar for a location resource', () => {
+    renderWithIntl(<ResourceEditFormFields resourceId="loc-1" resource={LOCATION_RESOURCE} />);
+
+    expectTopbarBadge(badgeSlot, 'Local', 'slate');
+  });
+
   it('pre-fills every field from the resource', () => {
     renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
 
