@@ -2928,7 +2928,7 @@ Cancel is a **separate confirmation page** reached from the Resumo's outlined re
 
 ---
 
-### M26-S33 — `/ikaro-trial` public pages, Terms and Privacy hosting (UC-127, UC-128)
+### M26-S33 — `/ikaro-trial` public pages, Terms and Privacy hosting (UC-127, UC-128) ✅ Done
 
 **Agent:** `frontend-ts + devops`
 **Complexity:** L
