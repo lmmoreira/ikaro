@@ -5,6 +5,7 @@ import type { BookingCtaModuleData } from '@ikaro/types';
 import {
   buildContentStageClasses,
   contentItemsClass,
+  sectionButton,
   sectionHeadingFont,
 } from '@/features/platform/hotsite/module-styles';
 import {
@@ -20,13 +21,6 @@ interface BookingCtaModuleProps extends SectionPresentationProps {
   readonly slug: string;
   readonly tenantBrand?: { name: string; tagline?: string };
 }
-
-const btnStyle: React.CSSProperties = {
-  backgroundColor: 'var(--ba-btn-bg)',
-  color: 'var(--ba-btn-text)',
-  borderColor: 'var(--ba-btn-border)',
-  borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
-};
 
 function resolveSectionBg(bgStyle: BookingCtaModuleData['bgStyle']): string {
   return bgStyle === 'background' ? 'var(--ba-background)' : 'var(--ba-primary)';
@@ -45,10 +39,12 @@ function BookingCtaContent({
   data,
   slug,
   large = false,
+  onSurface,
 }: {
   readonly data: BookingCtaModuleData;
   readonly slug: string;
   readonly large?: boolean;
+  readonly onSurface: boolean;
 }): React.JSX.Element {
   const textColor = resolveTextColor(data.bgStyle);
 
@@ -75,11 +71,7 @@ function BookingCtaContent({
           {data.subtitle}
         </p>
       )}
-      <Link
-        href={`/${slug}/booking`}
-        style={btnStyle}
-        className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
-      >
+      <Link href={`/${slug}/booking`} {...sectionButton(onSurface)}>
         {data.ctaLabel}
       </Link>
     </>
@@ -125,7 +117,7 @@ export function BookingCtaModule({
             className={`grid grid-cols-1 gap-12 ${itemsClass} ${hasRightPanel ? 'sm:grid-cols-2' : ''}`}
           >
             <div>
-              <BookingCtaContent data={data} slug={slug} />
+              <BookingCtaContent data={data} slug={slug} onSurface={sectionTokens !== undefined} />
             </div>
             {showBrandCard && tenantBrand && (
               <BrandCard
@@ -190,7 +182,12 @@ export function BookingCtaModule({
     >
       <div className={stageClassName}>
         <div className={wrapperClassName}>
-          <BookingCtaContent data={data} slug={slug} large={isImmersive} />
+          <BookingCtaContent
+            data={data}
+            slug={slug}
+            large={isImmersive}
+            onSurface={sectionTokens !== undefined}
+          />
         </div>
       </div>
     </HotsiteSectionShell>

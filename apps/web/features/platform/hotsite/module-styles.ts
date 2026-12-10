@@ -111,3 +111,54 @@ export function buildContentStageClasses(
     wrapperClassName: `${wrapperMaxWidthClasses} ${textAlignClass}`,
   };
 }
+
+// The call-to-action link of BOOKING_CTA, LEAD_FORM and TRIAL_SIGNUP_CTA. By default it is the
+// tenant's branded button (--ba-btn-*), exactly as before. The branded tokens are drawn from the
+// primary colour, so on an explicit section surface (a primary background, a custom colour) an
+// outline or ghost button would vanish into it: there the button is the surface inverted, its own
+// contrast-safe text colour as the fill.
+const BRANDED_BUTTON_STYLE: React.CSSProperties = {
+  backgroundColor: 'var(--ba-btn-bg)',
+  color: 'var(--ba-btn-text)',
+  borderColor: 'var(--ba-btn-border)',
+  borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
+};
+
+const SURFACE_BUTTON_STYLE: React.CSSProperties = {
+  backgroundColor: 'var(--ba-section-text)',
+  color: 'var(--ba-section-bg)',
+  borderColor: 'var(--ba-section-text)',
+  borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
+};
+
+const BRANDED_BUTTON_CLASS =
+  'inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90';
+const SURFACE_BUTTON_CLASS =
+  'inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90';
+
+export function sectionButton(onSurface: boolean): {
+  readonly style: React.CSSProperties;
+  readonly className: string;
+} {
+  return onSurface
+    ? { style: SURFACE_BUTTON_STYLE, className: SURFACE_BUTTON_CLASS }
+    : { style: BRANDED_BUTTON_STYLE, className: BRANDED_BUTTON_CLASS };
+}
+
+// The button of a call to action drawn on the default --ba-secondary band. The branded button
+// tokens are not safe there: nothing makes the tenant's primary colour contrast with its secondary
+// colour, so an outline or ghost button (primary text on a transparent fill) or a filled one (white
+// text) can vanish. --ba-secondary-accent is the primary colour when it reads on the secondary one
+// and the readable text colour otherwise, so the button is the accent filled, its text the band.
+export const SECONDARY_BAND_BUTTON: {
+  readonly style: React.CSSProperties;
+  readonly className: string;
+} = {
+  style: {
+    backgroundColor: 'var(--ba-secondary-accent, var(--ba-secondary-text))',
+    color: 'var(--ba-secondary)',
+    borderColor: 'var(--ba-secondary-accent, var(--ba-secondary-text))',
+    borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
+  },
+  className: 'inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90',
+};

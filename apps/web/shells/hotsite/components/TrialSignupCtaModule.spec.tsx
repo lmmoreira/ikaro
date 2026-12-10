@@ -2,7 +2,9 @@
 import { render, screen } from '@testing-library/react';
 import { axe } from '@/axe-helper';
 import { describe, expect, it } from 'vitest';
-import type { TrialSignupCtaModuleData } from '@ikaro/types';
+import type { HotsiteBrandingResponse, TrialSignupCtaModuleData } from '@ikaro/types';
+import { applyBranding } from '@/features/platform/hotsite/apply-branding';
+import { contrastRatio } from '@/features/platform/hotsite/color-math';
 import { TrialSignupCtaModule } from './TrialSignupCtaModule';
 
 function makeData(overrides?: Partial<TrialSignupCtaModuleData>): TrialSignupCtaModuleData {
@@ -80,13 +82,46 @@ describe('TrialSignupCtaModule', () => {
     expect(section.outerHTML).not.toContain('--ba-background');
   });
 
-  it('draws the button from the branded tokens on the default band', () => {
+  it('draws the default band button from the secondary-band accent, not the branded button tokens', () => {
     render(<TrialSignupCtaModule data={makeData()} />);
 
     const link = screen.getByTestId('trial-signup-cta-link');
-    expect(link.style.backgroundColor).toBe('var(--ba-btn-bg)');
-    expect(link.style.color).toBe('var(--ba-btn-text)');
+    expect(link.style.backgroundColor).toBe('var(--ba-secondary-accent, var(--ba-secondary-text))');
+    expect(link.style.color).toBe('var(--ba-secondary)');
+    expect(link.outerHTML).not.toMatch(/--ba-btn-(bg|text|border|hover-bg)/);
   });
+
+  // A palette whose primary equals its secondary colour is permitted. The branded button would be
+  // primary text on a transparent fill (outline, ghost) or white text (filled) over that same
+  // colour; the accent token falls back to the readable text colour there, whatever the style.
+  it.each(['filled', 'outline', 'ghost'] as const)(
+    'keeps a %s-style tenant button visible when primary equals secondary',
+    (buttonStyle) => {
+      const branding: HotsiteBrandingResponse = {
+        primaryColor: '#2563eb',
+        secondaryColor: '#2563eb',
+        backgroundColor: '#ffffff',
+        textColor: '#111827',
+        headingFontFamily: 'Inter',
+        bodyFontFamily: 'Inter',
+        logoUrl: '',
+        borderRadius: 'rounded',
+        buttonStyle,
+        spacing: 'comfortable',
+        shadowStyle: 'subtle',
+      };
+      const tokens = applyBranding(branding);
+      const accent = tokens['--ba-secondary-accent'];
+
+      expect(accent).not.toBe(branding.primaryColor);
+      expect(contrastRatio(branding.secondaryColor, accent)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(accent, branding.secondaryColor)).toBeGreaterThanOrEqual(4.5);
+      render(<TrialSignupCtaModule data={makeData()} />);
+      expect(screen.getByTestId('trial-signup-cta-link').style.backgroundColor).toBe(
+        'var(--ba-secondary-accent, var(--ba-secondary-text))',
+      );
+    },
+  );
 
   // An outline or ghost branded button is primary-coloured: on a primary section surface it would
   // disappear, so an explicit surface gets the surface inverted instead.
