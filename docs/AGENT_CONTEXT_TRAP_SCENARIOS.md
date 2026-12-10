@@ -30,7 +30,7 @@
 
 A rule stays here only if it's (a) a non-negotiable gate, (b) CI-enforced (name + one line — trust the gate, don't restate the rationale), or (c) a writing-time trap an agent would hit before it would think to load any doc. Everything else is a `→ doc § heading` pointer; the canonical-home rule puts each rule's full explanation in exactly one target doc, never here and there too. Before cutting a bullet, verify two things, not one: the target doc actually holds the content (grep it — never assume from an existing pointer alone), **and** §10's task→docs table actually guarantees that target loads for the situation the trigger describes — a pointer to a doc §10 wouldn't load for that task type is not a substitute for the inline trigger.
 
-A change to the file also ratchets the budgets in `packages/architecture-check/agent-context-policy.json` down to the new sizes, keeps every `requiredAnchors` phrase, and re-runs the scenarios below against the base commit's copy of the file (before) and the new file (after).
+A change to the file also sets the budgets in `packages/architecture-check/agent-context-policy.json` to the new sizes and keeps every `requiredAnchors` phrase. When it cuts, rewords or moves an existing bullet, it also re-runs the scenarios below against the base commit's copy of the file (before) and the new file (after): that comparison exists to catch a trigger cut too far, which an added bullet cannot do. A change that only adds a bullet for a rule with a mechanical backstop (a detector, an ESLint rule or a CI gate) adds its row to the exclusion table below instead; one for a rule with no backstop adds a scenario and runs it.
 
 ## Excluded — already backstopped, no scenario needed
 
