@@ -1,7 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
-import { ServiceEntityBuilder } from '../../../../test/builders/booking/index';
+import {
+  ResourceEntityBuilder,
+  ServiceEntityBuilder,
+  ServiceResourceRequirementEntityBuilder,
+} from '../../../../test/builders/booking/index';
 import { CustomerEntityBuilder } from '../../../../test/builders/customer/index';
 import { actorHeaders } from '../../../../test/utils/actor-headers';
 import { nextOpenInstant, openSlotAt } from '../../../../test/utils/date-helpers';
@@ -13,7 +16,10 @@ import { PlatformModule } from '../../../platform/platform.module';
 import { TenantSettings } from '../../../platform/domain/value-objects/tenant-settings.vo';
 import { ExpireBookingHoldsJob } from '../../application/jobs/expire-booking-holds.job';
 import { CustomerEntity } from '../../../customer/infrastructure/entities/customer.entity';
+import { ResourceType } from '../../domain/resource.types';
+import { ResourceEntity } from '../entities/resource.entity';
 import { ServiceEntity } from '../entities/service.entity';
+import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
 import { BookingEntity } from '../entities/booking.entity';
 import { BookingStatusTransitionEntity } from '../entities/booking-status-transition.entity';
 import { ResourceOccupancyEntity } from '../entities/resource-occupancy.entity';
@@ -27,7 +33,7 @@ function guestHeaders(tenantId: string) {
 
 describe('BookingController auto-confirm (integration)', () => {
   let app: INestApplication;
-  let ds: DataSource;
+  let ds: Awaited<ReturnType<typeof createBookingIntegrationApp>>['ds'];
   const settingsPort = new InMemoryTenantSettingsPort();
 
   beforeAll(async () => {
@@ -99,6 +105,38 @@ describe('BookingController auto-confirm (integration)', () => {
       await ds.getRepository(ServiceEntity).save(service);
       return service.id;
     };
+
+    // A service that needs one ROOM, so the booking takes a real resource occupancy instead of the
+    // non-exclusive LOCATION fallback the plain `provision` service gets.
+    const addResourceBackedService = async (
+      tenantId: string,
+      mode: 'AUTO_CONFIRM' | 'MANUAL_APPROVAL' | null,
+    ): Promise<string> => {
+      const serviceId = await addService(tenantId, mode);
+      await ds
+        .getRepository(ResourceEntity)
+        .save(
+          new ResourceEntityBuilder()
+            .withTenantId(tenantId)
+            .withType(ResourceType.ROOM)
+            .withName('Sala 1')
+            .build(),
+        );
+      await ds
+        .getRepository(ServiceResourceRequirementEntity)
+        .save(
+          new ServiceResourceRequirementEntityBuilder()
+            .withTenantId(tenantId)
+            .withServiceId(serviceId)
+            .withResourceType(ResourceType.ROOM)
+            .withSelectionMode('AUTO_ANY')
+            .build(),
+        );
+      return serviceId;
+    };
+
+    const occupancyOf = (tenantId: string) =>
+      ds.getRepository(ResourceOccupancyEntity).find({ where: { tenantId } });
 
     const book = (tenantId: string, serviceIds: string[], at = openSlotAt(5, 9), expected = 201) =>
       request(app.getHttpServer())
@@ -201,51 +239,77 @@ describe('BookingController auto-confirm (integration)', () => {
       expect((await book(tenantId, [autoId])).body.status).toBe('APPROVED');
     });
 
-    it('keeps a MANUAL_APPROVAL service PENDING even when the tenant default is on', async () => {
+    it('keeps a resource-backed MANUAL_APPROVAL service PENDING with a HOLD and an expiry, even when the tenant default is on', async () => {
+      const { tenantId } = await provision(true);
+      const manualId = await addResourceBackedService(tenantId, 'MANUAL_APPROVAL');
+
+      const { body } = await book(tenantId, [manualId]);
+
+      expect(body.status).toBe('PENDING');
+      const occupancy = await occupancyOf(tenantId);
+      expect(occupancy).toHaveLength(1);
+      expect(occupancy[0].lockState).toBe('HOLD');
+      expect(occupancy[0].holdExpiresAt).not.toBeNull();
+    });
+
+    it('keeps a degenerate MANUAL_APPROVAL service PENDING on the non-exclusive REQUESTED row with no expiry', async () => {
       const { tenantId } = await provision(true);
       const manualId = await addService(tenantId, 'MANUAL_APPROVAL');
 
-      expect((await book(tenantId, [manualId])).body.status).toBe('PENDING');
+      const { body } = await book(tenantId, [manualId]);
+
+      expect(body.status).toBe('PENDING');
+      const occupancy = await occupancyOf(tenantId);
+      expect(occupancy.length).toBeGreaterThan(0);
+      expect(occupancy.every((o) => o.lockState === 'REQUESTED' && o.holdExpiresAt === null)).toBe(
+        true,
+      );
     });
 
-    it('keeps a mixed basket PENDING when one of its services is manual', async () => {
+    it('keeps a mixed basket PENDING with a HOLD when one of its services is manual', async () => {
       const { tenantId } = await provision(false);
       const autoId = await addService(tenantId, 'AUTO_CONFIRM');
-      const manualId = await addService(tenantId, 'MANUAL_APPROVAL');
+      const manualId = await addResourceBackedService(tenantId, 'MANUAL_APPROVAL');
 
-      expect((await book(tenantId, [autoId, manualId])).body.status).toBe('PENDING');
+      const { body } = await book(tenantId, [autoId, manualId]);
+
+      expect(body.status).toBe('PENDING');
+      const occupancy = await occupancyOf(tenantId);
+      expect(occupancy.some((o) => o.lockState === 'HOLD' && o.holdExpiresAt !== null)).toBe(true);
+      expect(occupancy.some((o) => o.lockState === 'COMMITTED')).toBe(false);
     });
 
-    it('lets exactly one of two simultaneous auto-confirmed requests take the slot', async () => {
-      const { tenantId, serviceId: svcId } = await provision(true);
+    describe.each([
+      ['a resource-backed', true],
+      ['a degenerate (LOCATION fallback)', false],
+    ])('two simultaneous auto-confirmed requests for %s service', (_label, resourceBacked) => {
+      it('let exactly one take the slot and refuse the other with BOOKING_SLOT_UNAVAILABLE', async () => {
+        const { tenantId, serviceId: plainId } = await provision(true);
+        const svcId = resourceBacked ? await addResourceBackedService(tenantId, null) : plainId;
+        const send = (email: string) =>
+          request(app.getHttpServer())
+            .post('/bookings')
+            .set(guestHeaders(tenantId))
+            .send({
+              contactEmail: email,
+              contactName: 'Concurrent',
+              contactPhone: '+5531999999999',
+              scheduledAt: openSlotAt(6, 9),
+              serviceIds: [svcId],
+            });
 
-      const [a, b] = await Promise.all([
-        request(app.getHttpServer())
-          .post('/bookings')
-          .set(guestHeaders(tenantId))
-          .send({
-            contactEmail: 'a@example.com',
-            contactName: 'A',
-            contactPhone: '+5531999999999',
-            scheduledAt: openSlotAt(6, 9),
-            serviceIds: [svcId],
-          }),
-        request(app.getHttpServer())
-          .post('/bookings')
-          .set(guestHeaders(tenantId))
-          .send({
-            contactEmail: 'b@example.com',
-            contactName: 'B',
-            contactPhone: '+5531999999999',
-            scheduledAt: openSlotAt(6, 9),
-            serviceIds: [svcId],
-          }),
-      ]);
+        const results = await Promise.all([send('a@example.com'), send('b@example.com')]);
 
-      expect([a.status, b.status].sort()).toEqual([201, 409]);
-      expect(
-        await ds.getRepository(BookingEntity).count({ where: { tenantId, status: 'APPROVED' } }),
-      ).toBe(1);
+        expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+        expect(results.find((r) => r.status === 409)?.body.code).toBe('BOOKING_SLOT_UNAVAILABLE');
+        expect(
+          await ds.getRepository(BookingEntity).count({ where: { tenantId, status: 'APPROVED' } }),
+        ).toBe(1);
+        // One booking's occupancy set only: the loser left nothing behind.
+        const occupancy = await occupancyOf(tenantId);
+        expect(occupancy.length).toBeGreaterThan(0);
+        expect(occupancy.every((o) => o.lockState === 'COMMITTED')).toBe(true);
+      });
     });
 
     it('still refuses a STAFF token on /bookings/authenticated, even for an auto-confirm tenant', async () => {
@@ -267,6 +331,22 @@ describe('BookingController auto-confirm (integration)', () => {
       expect((await book(b.tenantId, [b.serviceId])).body.status).toBe('PENDING');
       // A service of tenant B is not bookable through tenant A.
       await book(a.tenantId, [b.serviceId], openSlotAt(5, 10), 400);
+    });
+
+    it("does not let a manual-default tenant book another tenant's explicitly AUTO_CONFIRM service", async () => {
+      const manualTenant = await provision(false);
+      const autoTenant = await provision(true);
+      const foreignAutoServiceId = await addService(autoTenant.tenantId, 'AUTO_CONFIRM');
+
+      await book(manualTenant.tenantId, [foreignAutoServiceId], openSlotAt(5, 10), 400);
+
+      expect(
+        await ds.getRepository(BookingEntity).count({ where: { tenantId: manualTenant.tenantId } }),
+      ).toBe(0);
+      expect(
+        await ds.getRepository(BookingEntity).count({ where: { tenantId: autoTenant.tenantId } }),
+      ).toBe(0);
+      expect(await occupancyOf(manualTenant.tenantId)).toHaveLength(0);
     });
 
     it('still refuses a start inside the minimum notice (auto-confirm exempts nothing)', async () => {
@@ -358,6 +438,16 @@ describe('BookingController auto-confirm (integration)', () => {
           .getRepository(BookingEntity)
           .findOneOrFail({ where: { id: bookingId, tenantId } });
         expect(row.approvedBy).toBeNull();
+        // The occupancy moved with the booking and is still a COMMITTED, non-expiring lock.
+        const occupancy = await occupancyOf(tenantId);
+        const moved = occupancy.filter((o) => o.startsAt.getTime() === new Date(newSlot).getTime());
+        expect(moved.length).toBeGreaterThan(0);
+        expect(moved.every((o) => o.lockState === 'COMMITTED' && o.holdExpiresAt === null)).toBe(
+          true,
+        );
+        expect(occupancy.some((o) => o.startsAt.getTime() === new Date(slot).getTime())).toBe(
+          false,
+        );
       });
 
       it('can still be rescheduled by staff and stays APPROVED', async () => {
