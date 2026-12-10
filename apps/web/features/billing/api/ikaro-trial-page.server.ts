@@ -13,7 +13,7 @@ import {
 
 // What every `/ikaro-trial` page needs from the server (UC-127): the owner-slug gate, the owner
 // tenant's brand for the page header, and the page's metadata. Kept out of the `page.tsx` files so
-// they stay thin, and so the gate exists once: any slug but the platform owner's is "not found",
+// they stay thin, and so the gate exists once: every slug but the platform owner's is "not found",
 // whether or not that tenant exists and whether or not the owner's hotsite is published.
 
 export interface OwnerChrome {
