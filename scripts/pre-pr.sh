@@ -282,11 +282,15 @@ elif echo "$changed" | grep -q 'packages/i18n/locales/pt-BR/web\.json'; then
 fi
 run_check "26. i18n locale files updated in sync (en + pt-BR)"
 
-# 29. Code names are English: new paths and routes, i18n key names, test ids and exported names.
-# Portuguese belongs only in the values of packages/i18n/locales/** (scripts/english-names-check.sh
-# holds the rule, the word list and the limits of what it reads).
-bash scripts/english-names-check.sh main > "$TMP" 2>/dev/null || true
-run_check "29. Code names are English (paths, routes, i18n keys, test ids, exported names)"
+# 29. Code names are English: paths and routes, i18n keys, test ids and declared names. Portuguese
+# belongs only in the values of packages/i18n/locales/**. Runs the `english-names` architecture-check
+# detector alone (the verdict the push hook and CI give); a run that fails without printing a finding
+# (it did not build, or read nothing) is an issue too, never a clean pass.
+> "$TMP"
+if ! bash scripts/english-names-check.sh > "$TMP" 2>&1; then
+  [ -s "$TMP" ] || printf "the english-names detector did not run\n" > "$TMP"
+fi
+run_check "29. Code names are English (paths, routes, i18n keys, test ids, declared names)"
 
 # ── Bad-Smell — Backend (changed files only) ─────────────────────────────────
 printf "\n### Bad-Smell — Backend (changed files; /bad-smell-audit covers full codebase)\n"

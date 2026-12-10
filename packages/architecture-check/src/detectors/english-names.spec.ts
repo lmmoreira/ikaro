@@ -1,5 +1,10 @@
 import { expectScannedTargets, expectZeroTargets } from '../testing/fixtures';
-import { checkEnglishNames, wordsOf, type EnglishNamesException } from './english-names';
+import {
+  checkEnglishNames,
+  englishNamesPolicy,
+  wordsOf,
+  type EnglishNamesException,
+} from './english-names';
 
 const WORDS = ['conta', 'criada', 'entrar', 'termos', 'privacidade', 'servicos', 'plano', 'dados'];
 
@@ -23,10 +28,18 @@ function scan(
   });
 }
 
+// "line: kind name" of each finding, in source order.
+function summary(result: ReturnType<typeof scan>): string[] {
+  return result.findings.map((f) => `${f.line}: ${f.message.split(' has the')[0]}`);
+}
+
+const SOURCE = 'apps/web/features/billing/components/Card.tsx';
+
 describe('wordsOf', () => {
   it.each([
     ['contaCriada', ['conta', 'criada']],
     ['ContaCriadaPage', ['conta', 'criada', 'page']],
+    ['APIConta', ['api', 'conta']],
     ['trial-conta-criada', ['trial', 'conta', 'criada']],
     ['apps/web/[slug]/entrar/page.tsx', ['apps', 'web', 'slug', 'entrar', 'page', 'tsx']],
     ['billing-tab-plano', ['billing', 'tab', 'plano']],
@@ -40,8 +53,7 @@ describe('english-names', () => {
     const result = scan({
       'apps/web/app/[slug]/ikaro-trial/signup/page.tsx':
         'export default function IkaroTrialSignupPage() {}\n',
-      'apps/web/features/billing/components/Card.tsx':
-        'export function Card() { return <p data-testid="trial-tax-id" />; }\n',
+      [SOURCE]: 'export function Card() { return <p data-testid="trial-tax-id" />; }\n',
       'packages/i18n/locales/en/web.json': '{\n  "signup": {\n    "title": "Sign up"\n  }\n}\n',
     });
     expect(result.findings).toEqual([]);
@@ -64,42 +76,122 @@ describe('english-names', () => {
     ]);
   });
 
-  it('flags an i18n key name on its own line, never its value', () => {
-    const result = scan({
-      'packages/i18n/locales/pt-BR/web.json':
-        '{\n  "ok": {\n    "termos": "Termos de Uso",\n    "privacy": "Política de Privacidade"\n  }\n}\n',
+  describe('i18n keys', () => {
+    it('flags a key by its full dotted path and its own line, never its value', () => {
+      const result = scan({
+        'packages/i18n/locales/pt-BR/web.json': [
+          '{',
+          '  "ok": {',
+          '    "billing": {',
+          '      "termos": "Termos de Uso",',
+          '      "privacy": "Política de Privacidade"',
+          '    }',
+          '  }',
+          '}',
+          '',
+        ].join('\n'),
+      });
+      expect(summary(result)).toEqual(['4: i18n key "ok.billing.termos"']);
     });
-    expect(result.findings).toHaveLength(1);
-    expect(result.findings[0]).toMatchObject({ line: 3 });
-    expect(result.findings[0]?.message).toContain('i18n key "termos"');
+
+    it('reads keys inside arrays of objects', () => {
+      const result = scan({
+        'packages/i18n/locales/en/web.json': [
+          '{',
+          '  "steps": [',
+          '    {',
+          '      "plano": "Plan"',
+          '    }',
+          '  ]',
+          '}',
+          '',
+        ].join('\n'),
+      });
+      expect(summary(result)).toEqual(['4: i18n key "steps.plano"']);
+    });
   });
 
-  it('flags a test id and an exported name, with their lines', () => {
-    // The fixture's attribute text is assembled here, so this spec's own source holds no literal
-    // `data-testid="<Portuguese>"` for the detector to read in the repository scan.
-    const attribute = (id: string) => `data-testid=${'"'}${id}${'"'}`;
-    const property = (id: string) => `testId: ${"'"}${id}${"'"}`;
-    const result = scan({
-      'apps/web/features/billing/components/Card.tsx': [
-        'export function ContaCriadaCard() {',
-        `  return <p ${attribute('trial-conta-criada')} />;`,
-        '}',
-        `export const shape = { ${property('billing-tab-plano')} };`,
-        '',
-      ].join('\n'),
+  describe('declared and exported names', () => {
+    it('flags functions, classes, interfaces, types, enums and variables, at any depth', () => {
+      const result = scan({
+        [SOURCE]: [
+          'export function ContaCriadaCard() {',
+          '  const dados = 1;',
+          '  return dados;',
+          '}',
+          'class EntrarGuard {}',
+          'interface PlanoProps { readonly a: string }',
+          'type TermosKind = string;',
+          'enum PrivacidadeLevel { A }',
+          'const { plano } = { plano: 1 };',
+          '',
+        ].join('\n'),
+      });
+      expect(summary(result)).toEqual([
+        '1: declared name "ContaCriadaCard"',
+        '2: declared name "dados"',
+        '5: declared name "EntrarGuard"',
+        '6: declared name "PlanoProps"',
+        '7: declared name "TermosKind"',
+        '8: declared name "PrivacidadeLevel"',
+        '9: declared name "plano"',
+      ]);
     });
-    expect(result.findings.map((f) => [f.line, f.message.split(' has')[0]])).toEqual([
-      [1, 'exported name "ContaCriadaCard"'],
-      [2, 'test id "trial-conta-criada"'],
-      [4, 'test id "billing-tab-plano"'],
-    ]);
+
+    it('flags a name behind an acronym, and an export list', () => {
+      const result = scan({
+        [SOURCE]: [
+          'export interface APIConta {}',
+          'const Page = () => null;',
+          'export { Page as EntrarPage };',
+          '',
+        ].join('\n'),
+      });
+      expect(summary(result)).toEqual([
+        '1: declared name "APIConta"',
+        '3: exported name "EntrarPage"',
+      ]);
+    });
+
+    it('reads JavaScript files too', () => {
+      const result = scan({ 'apps/web/postcss.config.mjs': 'export const contaCriada = 1;\n' });
+      expect(summary(result)).toEqual(['1: declared name "contaCriada"']);
+    });
   });
 
-  it('reads names, not text: strings, comments and test copy may be Portuguese', () => {
+  describe('test ids', () => {
+    it('flags a JSX attribute, in its string and its expression forms, and an object property', () => {
+      const result = scan({
+        [SOURCE]: [
+          'export const a = <p data-testid="trial-conta-criada" />;',
+          "export const b = <p data-testid={'trial-conta-criada'} />;",
+          'export const c = <Button testId={`billing-tab-plano`} />;',
+          "export const d = { testId: 'billing-tab-dados', 'data-testid': 'x-conta' };",
+          '',
+        ].join('\n'),
+      });
+      expect(summary(result)).toEqual([
+        '1: test id "trial-conta-criada"',
+        '2: test id "trial-conta-criada"',
+        '3: test id "billing-tab-plano"',
+        '4: test id "billing-tab-dados"',
+        '4: test id "x-conta"',
+      ]);
+    });
+
+    it('does not read a test id built from an expression', () => {
+      const result = scan({ [SOURCE]: 'export const a = <p data-testid={`tab-${plan}`} />;\n' });
+      expect(result.findings).toEqual([]);
+    });
+  });
+
+  it('reads names, not text: strings, comments and fixtures may be Portuguese', () => {
     const result = scan({
-      'apps/web/features/billing/components/Notice.tsx': [
-        '// Sua conta foi criada: entrar no painel',
+      [SOURCE]: [
+        '// Sua conta foi criada: entrar no painel, data-testid="trial-conta-criada"',
         "export const message = 'Sua conta foi criada';",
+        'export const html = \'<div data-testid="billing-tab-plano">\';',
+        '/** export function EntrarPage() {} */',
         'export function Notice() { return <p>Entrar no painel</p>; }',
         '',
       ].join('\n'),
@@ -117,7 +209,7 @@ describe('english-names', () => {
     expect(result.findings).toEqual([]);
   });
 
-  it('leaves out the locale paths, the pt-BR content copy and the build output', () => {
+  it('leaves out the pt-BR content copy, the locale paths and the build output', () => {
     const result = scan({
       'packages/hotsite-templates/copy/pt-BR/clinica-lume.json': '{\n  "conta": "Conta"\n}\n',
       'apps/web/.next/types/entrar.ts': 'export const entrar = 1;\n',
@@ -161,6 +253,27 @@ describe('english-names', () => {
       expect(result.findings[0]?.file).toBe('apps/web/app/[slug]/other/servicos/page.tsx');
     });
 
+    it('excepts a locale key by its full path, so the same leaf under another namespace still fails', () => {
+      const locale = (namespace: string) =>
+        `{\n  "${namespace}": {\n    "dados": "Dados"\n  }\n}\n`;
+      const result = scan({ 'packages/i18n/locales/en/web.json': locale('billing') }, [
+        {
+          ...exception,
+          path: 'packages/i18n/locales/en/web.json',
+          name: 'billing.dados',
+        },
+      ]);
+      expect(result.findings).toEqual([]);
+
+      const other = scan({ 'packages/i18n/locales/en/web.json': locale('newBooking') }, [
+        { ...exception, path: 'packages/i18n/locales/en/web.json', name: 'billing.dados' },
+      ]);
+      expect(other.findings.map((f) => f.message)).toEqual([
+        expect.stringContaining('i18n key "newBooking.dados"'),
+        expect.stringContaining('matches no name in the code'),
+      ]);
+    });
+
     it.each(['path', 'name', 'rationale', 'owner', 'reviewBy'] as const)(
       'rejects an exception with an empty %s',
       (field) => {
@@ -180,5 +293,25 @@ describe('english-names', () => {
     expect(result.findings).toEqual([
       expect.objectContaining({ message: expect.stringContaining('englishNames.portugueseWords') }),
     ]);
+  });
+});
+
+describe('englishNamesPolicy', () => {
+  it('reads the word list and only this detector exceptions, passing an incomplete entry on to be rejected', () => {
+    const policy = englishNamesPolicy({
+      englishNames: { portugueseWords: ['conta'] },
+      exceptions: [
+        { rule: 'jest-cache-directory', path: 'a' },
+        { rule: 'english-names', path: 'apps/x.ts', name: 'conta' },
+      ],
+    });
+    expect(policy.words).toEqual(['conta']);
+    expect(policy.exceptions).toEqual([
+      { path: 'apps/x.ts', name: 'conta', rationale: '', owner: '', reviewBy: '' },
+    ]);
+  });
+
+  it('yields an empty word list when the policy defines none, which the detector rejects', () => {
+    expect(englishNamesPolicy({}).words).toEqual([]);
   });
 });

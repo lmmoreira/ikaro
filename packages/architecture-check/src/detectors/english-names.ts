@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ts } from 'ts-morph';
 import type { Finding, ScanResult } from '../model';
 
 const RULE = 'english-names';
@@ -13,12 +14,8 @@ const LOCALE_FILE = /^packages\/i18n\/locales\/.+\.json$/;
 const CONTENT_COPY_PREFIX = 'packages/hotsite-templates/copy/';
 const SCANNED_ROOTS = /^(apps|packages)\//;
 const SKIPPED_SEGMENTS = new Set(['node_modules', 'dist', '.next', 'coverage']);
-const SOURCE_FILE = /\.(ts|tsx)$/;
-
-const LOCALE_KEY = /^\s*"([^"]+)"\s*:/;
-const TEST_ID = /(?:data-testid|testId)(?:=|: ?)["']([A-Za-z0-9_.:-]+)["']/g;
-const EXPORTED_NAME =
-  /^\s*export (?:default )?(?:async )?(?:abstract )?(?:const|function|class|interface|type|enum) ([A-Za-z0-9_]+)/;
+const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+const TEST_ID_NAMES = new Set(['data-testid', 'testId']);
 
 export interface EnglishNamesException {
   path: string;
@@ -30,13 +27,15 @@ export interface EnglishNamesException {
 
 export type FileReader = (path: string) => string;
 
-// Everything in code is English: a path or route segment, an i18n key name, a test id and the name a
-// file exports. Strings, comments and test copy are not read (a UI text or a spec is legitimately
-// Portuguese), and a name is split into words (camelCase, hyphens) and matched whole, so `contact`,
-// `account` and `entrance` never hit a word of the closed list.
+// Everything in code is English: a path or route segment, an i18n key, a test id and the names a file
+// declares or exports. The source is parsed, so only real declarations count: strings, comments and
+// test copy are never read (a UI text or a spec is legitimately Portuguese), and a name is split into
+// words (camelCase, acronyms, hyphens) and matched whole, so `contact`, `account` and `entrance` never
+// hit a word of the closed list.
 //
-// A name that predates the rule is excepted by exact path and name, with a rationale, an owner and a
-// review date; an exception that matches nothing fails, so renaming a name forces its exception out.
+// A name that predates the rule is excepted by exact path and name (a locale key by its full dotted
+// path), with a rationale, an owner and a review date; an exception that matches nothing fails, so
+// renaming a name forces its exception out.
 export function checkEnglishNames(
   rootDir: string,
   files: string[],
@@ -56,7 +55,7 @@ export function checkEnglishNames(
 
   for (const file of targets) {
     for (const hit of namesIn(file, readFile)) {
-      const word = portugueseWordIn(hit.name, words);
+      const word = portugueseWordIn(hit.judged ?? hit.name, words);
       if (!word) continue;
       const exceptionKey = key(file, hit.name);
       if (excepted.has(exceptionKey)) {
@@ -98,7 +97,11 @@ function isScanned(file: string): boolean {
 
 interface NameHit {
   kind: string;
+  // What an exception names: the name itself, or a locale key's full dotted path.
   name: string;
+  // The part judged for Portuguese words when it differs from `name` (a locale key's last segment:
+  // each parent key is judged on its own line).
+  judged?: string;
   line: number;
 }
 
@@ -107,36 +110,107 @@ interface NameHit {
 function namesIn(file: string, readFile: FileReader): NameHit[] {
   if (LOCALE_FILE.test(file)) return localeKeys(readFile(file));
   const hits: NameHit[] = [{ kind: 'path', name: file, line: 1 }];
-  if (SOURCE_FILE.test(file)) hits.push(...sourceNames(readFile(file)));
+  if (SOURCE_FILE.test(file)) hits.push(...sourceNames(file, readFile(file)));
   return hits;
 }
 
+// Locale files are formatted one key per line (prettier is a CI gate), so the nesting is read from
+// the lines that open and close an object or an array.
 function localeKeys(text: string): NameHit[] {
   const hits: NameHit[] = [];
+  const stack: string[] = [];
   text.split('\n').forEach((lineText, index) => {
-    const match = LOCALE_KEY.exec(lineText);
-    if (match?.[1]) hits.push({ kind: 'i18n key', name: match[1], line: index + 1 });
-  });
-  return hits;
-}
-
-function sourceNames(text: string): NameHit[] {
-  const hits: NameHit[] = [];
-  text.split('\n').forEach((lineText, index) => {
-    const line = index + 1;
-    for (const match of lineText.matchAll(TEST_ID)) {
-      if (match[1]) hits.push({ kind: 'test id', name: match[1], line });
+    if (/^\s*[}\]],?\s*$/.test(lineText)) {
+      stack.pop();
+      return;
     }
-    const exported = EXPORTED_NAME.exec(lineText);
-    if (exported?.[1]) hits.push({ kind: 'exported name', name: exported[1], line });
+    const keyMatch = /^\s*"([^"]+)"\s*:/.exec(lineText);
+    if (keyMatch?.[1]) {
+      const name = [...stack, keyMatch[1]].filter(Boolean).join('.');
+      hits.push({ kind: 'i18n key', name, judged: keyMatch[1], line: index + 1 });
+      if (/[{[]\s*$/.test(lineText)) stack.push(keyMatch[1]);
+      return;
+    }
+    if (/^\s*[{[]\s*$/.test(lineText)) stack.push('');
   });
   return hits;
 }
 
-// The words of a name: camelCase and every run of other characters split it; lower-cased.
+function scriptKind(file: string): ts.ScriptKind {
+  if (/\.tsx$/.test(file)) return ts.ScriptKind.TSX;
+  if (/\.jsx$/.test(file)) return ts.ScriptKind.JSX;
+  if (/\.(?:js|mjs|cjs)$/.test(file)) return ts.ScriptKind.JS;
+  return ts.ScriptKind.TS;
+}
+
+function sourceNames(file: string, text: string): NameHit[] {
+  const sourceFile = ts.createSourceFile(
+    file,
+    text,
+    ts.ScriptTarget.Latest,
+    false,
+    scriptKind(file),
+  );
+  const hits: NameHit[] = [];
+  const add = (kind: string, name: string, node: ts.Node): void => {
+    const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+    hits.push({ kind, name, line: line + 1 });
+  };
+
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isFunctionDeclaration(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isInterfaceDeclaration(node) ||
+        ts.isTypeAliasDeclaration(node) ||
+        ts.isEnumDeclaration(node)) &&
+      node.name
+    ) {
+      add('declared name', node.name.text, node.name);
+    } else if (ts.isVariableDeclaration(node)) {
+      for (const name of bindingNames(node.name)) add('declared name', name.text, name);
+    } else if (ts.isExportSpecifier(node)) {
+      add('exported name', node.name.text, node.name);
+    } else if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name)) {
+      const id = TEST_ID_NAMES.has(node.name.text) ? literalText(node.initializer) : undefined;
+      if (id) add('test id', id, node);
+    } else if (ts.isPropertyAssignment(node)) {
+      const id = TEST_ID_NAMES.has(propertyName(node.name))
+        ? literalText(node.initializer)
+        : undefined;
+      if (id) add('test id', id, node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return hits;
+}
+
+function bindingNames(name: ts.BindingName): ts.Identifier[] {
+  if (ts.isIdentifier(name)) return [name];
+  return name.elements.flatMap((element) =>
+    ts.isBindingElement(element) ? bindingNames(element.name) : [],
+  );
+}
+
+function propertyName(name: ts.PropertyName): string {
+  return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : '';
+}
+
+// `data-testid="x"`, `data-testid={'x'}` and `testId: 'x'`: a literal only, never an expression.
+function literalText(node: ts.Node | undefined): string | undefined {
+  if (!node) return undefined;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isJsxExpression(node)) return literalText(node.expression);
+  return undefined;
+}
+
+// The words of a name: camelCase and acronym boundaries (`APIConta` → `API`, `Conta`) and every run
+// of other characters split it; lower-cased.
 export function wordsOf(name: string): string[] {
   return name
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .split(/[^A-Za-z0-9]+/)
     .filter(Boolean)
     .map((word) => word.toLowerCase());
@@ -181,4 +255,37 @@ function validateExceptions(exceptions: EnglishNamesException[]): Finding[] {
     }
   }
   return findings;
+}
+
+// The slice of architecture-policy.json this detector reads, shared by the full CLI and the
+// single-detector CLI (`pnpm --filter @ikaro/architecture-check run english-names`).
+export interface EnglishNamesPolicyFile {
+  englishNames?: { portugueseWords: string[] };
+  exceptions?: Array<{
+    rule: string;
+    path?: string;
+    name?: string;
+    rationale?: string;
+    owner?: string;
+    reviewBy?: string;
+  }>;
+}
+
+// Not filtered: an entry missing a field must reach the detector, which rejects it.
+export function englishNamesPolicy(policy: EnglishNamesPolicyFile): {
+  words: string[];
+  exceptions: EnglishNamesException[];
+} {
+  return {
+    words: policy.englishNames?.portugueseWords ?? [],
+    exceptions: (policy.exceptions ?? [])
+      .filter((exception) => exception.rule === RULE)
+      .map((exception) => ({
+        path: exception.path ?? '',
+        name: exception.name ?? '',
+        rationale: exception.rationale ?? '',
+        owner: exception.owner ?? '',
+        reviewBy: exception.reviewBy ?? '',
+      })),
+  };
 }

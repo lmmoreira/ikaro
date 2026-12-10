@@ -44,6 +44,7 @@ A change to the file also ratchets the budgets in `packages/architecture-check/a
 | Unescaped `%...%` LIKE/ILIKE pattern around a caller-supplied value (the former scenario 2) | ESLint `LIKE_PATTERN_SELECTORS` in `apps/backend/eslint.config.js` (TD54-S4; TD file removed, see git history) |
 | A hand-written `role="alert"`/`role="status"` message box | ESLint `FEEDBACK_ROLE_SELECTOR` in `apps/web/eslint.config.js` |
 | A raw `fetch()` URL outside `bffServerFetch`/`bffPublicFetch`/`bffClient` | ESLint `RAW_FETCH_SELECTOR` in `apps/web/eslint.config.js` |
+| A path, route segment, i18n key, test id or declared name in Portuguese (or another language) | `english-names` detector (`packages/architecture-check`); `scripts/english-names-check.sh` runs it alone |
 | A repository `save()` reachable from, but not textually inside, `txManager.run()` | `transactional-save` detector (`packages/architecture-check`) |
 | A new simple test that makes SonarCloud's `S5976` flag a 3+ duplicate-test group | SonarCloud quality gate |
 | The rules `context.md` §7 lists only as "`architecture-check` fails CI with its own message" (builder defaults, use-case type names, BFF type files, tenant-access policy, lock catalog, doc pointers, and the rest) | `architecture-check` detectors; `docs/ENGINEERING_RULES_SHARED.md` § architecture-check detectors |
