@@ -9,7 +9,6 @@ import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { useServiceEditSession } from './useServiceEditSession';
 
 const mockActivateService = vi.fn();
-const mockSetServiceStatus = vi.fn();
 
 vi.mock('@/features/booking/services/useServices', () => ({
   useActivateService: () => ({ mutateAsync: mockActivateService, isPending: false }),
@@ -21,10 +20,7 @@ function action(label: string): ServiceTabAction {
   return { label, disabled: false, pending: false, onSubmit: vi.fn(), feedback: null };
 }
 
-function renderSession(
-  service: StaffServiceResponse = makeStaffService(),
-  onStatusChange: ((status: 'ACTIVE' | 'INACTIVE') => void) | null = mockSetServiceStatus,
-) {
+function renderSession(service: StaffServiceResponse = makeStaffService()) {
   const dismissCreatedNotice = vi.fn();
   const view = renderHook(() => {
     const feedback = useFormFeedback();
@@ -32,7 +28,6 @@ function renderSession(
       service,
       feedback,
       dismissCreatedNotice,
-      onStatusChange: onStatusChange ?? undefined,
     });
     return { feedback, session };
   });
@@ -178,20 +173,13 @@ describe('useServiceEditSession', () => {
     expect(result.current.session.isActivating).toBe(false);
   });
 
-  it('reports the status for the service and follows an activation', async () => {
+  it('follows an activation in the status it exposes', async () => {
     mockActivateService.mockResolvedValue(undefined);
     const { result } = renderSession(makeStaffService({ isActive: false }));
-    expect(mockSetServiceStatus).toHaveBeenLastCalledWith('INACTIVE');
+    expect(result.current.session.isActive).toBe(false);
 
     await act(async () => result.current.session.activate());
 
-    expect(mockSetServiceStatus).toHaveBeenLastCalledWith('ACTIVE');
-  });
-
-  it('works without a status listener', () => {
-    const { result } = renderSession(makeStaffService(), null);
-
     expect(result.current.session.isActive).toBe(true);
-    expect(mockSetServiceStatus).not.toHaveBeenCalled();
   });
 });

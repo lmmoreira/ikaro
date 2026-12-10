@@ -1,7 +1,7 @@
 'use client';
 
 import { Textarea } from '@/shared/components/ui/textarea';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { BOOKING_STATUS, type StaffBookingDetailResponse } from '@ikaro/types';
 import { useMarkCompleteLoyalty } from '@/features/booking/hooks/useMarkCompleteLoyalty';
@@ -17,7 +17,7 @@ import { MarkCompleteLineFields } from './MarkCompleteLineFields';
 import { MarkCompleteLoyaltyPanel } from './MarkCompleteLoyaltyPanel';
 import { MarkCompleteSuccessView } from './MarkCompleteSuccessView';
 import { MarkCompleteSummaryCard } from './MarkCompleteSummaryCard';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
+import { BookingTopbarBadge } from '../BookingTopbarBadge';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { isMarkCompleteDirty } from '@/features/booking/model/mark-complete-dirty';
@@ -43,21 +43,10 @@ export function MarkCompleteBookingPage({
 }: MarkCompleteBookingPageProps): React.JSX.Element {
   const fieldId = useId();
   const t = useTranslations('dashboard.bookingDetail');
-  const topbarStatus = useDashboardTopbarStatus();
-  const setTopbarBookingStatus = topbarStatus?.setBookingStatus;
+  const [status, setStatus] = useState(booking.status);
+  const topbarBadge = <BookingTopbarBadge status={status} />;
   const scheduledAt = new Date(booking.scheduledAt);
   const scheduledEnd = new Date(scheduledAt.getTime() + booking.totalDurationMins * 60_000);
-
-  useEffect(() => {
-    setTopbarBookingStatus?.(booking.status);
-  }, [booking.status, setTopbarBookingStatus]);
-
-  useEffect(
-    () => () => {
-      setTopbarBookingStatus?.(null);
-    },
-    [setTopbarBookingStatus],
-  );
 
   const loyalty = useMarkCompleteLoyalty(booking, pointsPerCurrencyUnit);
   const submission = useMarkCompleteSubmission({
@@ -68,7 +57,7 @@ export function MarkCompleteBookingPage({
     discountAmount: loyalty.discountAmount,
     loyaltyBalance: loyalty.loyaltyBalance,
     totalEarnedPoints: loyalty.totalEarnedPoints,
-    onCompletedStatus: () => setTopbarBookingStatus?.(BOOKING_STATUS.COMPLETED),
+    onCompletedStatus: () => setStatus(BOOKING_STATUS.COMPLETED),
   });
 
   // A chosen photo that is still uploading is not in the photo list yet, but it is work to redo.
@@ -95,24 +84,28 @@ export function MarkCompleteBookingPage({
     );
 
     return (
-      <MarkCompleteSuccessView
-        booking={booking}
-        completedBookingForDisplay={completedBookingForDisplay}
-        linePrices={loyalty.linePrices}
-        finalChargedTotal={loyalty.finalChargedTotal}
-        showLoyaltyPanel={loyalty.showLoyaltyPanel}
-        pointsUsed={loyalty.pointsUsed}
-        discountAmount={loyalty.discountAmount}
-        totalEarnedPoints={loyalty.totalEarnedPoints}
-        backHref={agendaHref}
-        refreshFailed={submission.refreshFailed}
-        onRetryRefresh={() => void submission.retryRefresh()}
-      />
+      <>
+        {topbarBadge}
+        <MarkCompleteSuccessView
+          booking={booking}
+          completedBookingForDisplay={completedBookingForDisplay}
+          linePrices={loyalty.linePrices}
+          finalChargedTotal={loyalty.finalChargedTotal}
+          showLoyaltyPanel={loyalty.showLoyaltyPanel}
+          pointsUsed={loyalty.pointsUsed}
+          discountAmount={loyalty.discountAmount}
+          totalEarnedPoints={loyalty.totalEarnedPoints}
+          backHref={agendaHref}
+          refreshFailed={submission.refreshFailed}
+          onRetryRefresh={() => void submission.retryRefresh()}
+        />
+      </>
     );
   }
 
   return (
     <form onSubmit={submission.handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      {topbarBadge}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           <BookingClientCard booking={booking} />

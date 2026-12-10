@@ -6,8 +6,8 @@ import { useServiceDetailsForm } from '@/features/booking/hooks/useServiceDetail
 import { useServiceEditSession } from '@/features/booking/hooks/useServiceEditSession';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { DiscardChangesDialog } from '@/shared/components/DiscardChangesDialog';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
 import { useCreatedNotice } from './use-created-notice';
+import { ServiceTopbarBadge } from './ServiceTopbarBadge';
 import { useTabFeedback } from './service-tab-action';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { ServiceEditActionPanels } from './ServiceEditPanels';
@@ -28,7 +28,6 @@ export function ServiceEditPage({
 }: ServiceEditPageProps): React.JSX.Element {
   const t = useTranslations('dashboard.servicesPage');
   const form = useFormFeedback();
-  const topbarStatus = useDashboardTopbarStatus();
   const tabFeedback = useTabFeedback(form);
   const created = useCreatedNotice(justCreated, service.serviceId);
   const feedback = tabFeedback ?? created.notice;
@@ -52,7 +51,6 @@ export function ServiceEditPage({
     service,
     feedback: form,
     dismissCreatedNotice: created.dismiss,
-    onStatusChange: topbarStatus?.setServiceStatus,
   });
   const {
     name,
@@ -84,6 +82,7 @@ export function ServiceEditPage({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      <ServiceTopbarBadge isActive={isActive} />
       <ServiceEditTabBar activeTab={activeTab} dirty={dirty} onTabChange={setActiveTab} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">

@@ -38,6 +38,31 @@ test.describe('full booking detail (staff and customer)', () => {
     for (const testId of NEW_CARD_TEST_IDS) {
       await expect(page.getByTestId(testId)).toHaveCount(0);
     }
+
+    const topbarBadge = page.locator('header').getByTestId('topbar-status-badge');
+    await test.step('the topbar shows the booking status', async () => {
+      await expect(topbarBadge).toHaveText('Aprovado');
+    });
+
+    await test.step('the badge follows the booking to its reschedule page and back', async () => {
+      await page.getByRole('button', { name: 'Reagendar' }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/bookings/${setup.bookingId}/reschedule`));
+      await expect(topbarBadge).toHaveText('Aprovado');
+
+      await page.getByTestId('topbar-back-button').click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/bookings/${setup.bookingId}(\\?.*)?$`));
+      await expect(topbarBadge).toHaveText('Aprovado');
+    });
+
+    await test.step('the badge follows the booking to its complete page and back', async () => {
+      await page.getByRole('button', { name: 'Marcar concluído' }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/bookings/${setup.bookingId}/complete`));
+      await expect(topbarBadge).toHaveText('Aprovado');
+
+      await page.getByTestId('topbar-back-button').click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/bookings/${setup.bookingId}(\\?.*)?$`));
+      await expect(topbarBadge).toHaveText('Aprovado');
+    });
   });
 
   test('a bundle with participants and an intake form: staff see everything, the customer sees their subset, and the resources outlive a cancellation', async ({

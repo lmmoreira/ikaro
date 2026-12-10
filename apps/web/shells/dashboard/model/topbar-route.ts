@@ -32,9 +32,6 @@ export interface TopbarRouteState {
   readonly pageTitle: string;
   readonly backHref: string | null;
   readonly backLabel: string;
-  readonly isBookingRoute: boolean;
-  readonly isServicesCreateRoute: boolean;
-  readonly isTeamInviteRoute: boolean;
 }
 
 interface TopbarRouteContext {
@@ -254,15 +251,12 @@ function resolveTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLink {
 }
 
 export function resolveTopbarRouteState(ctx: TopbarRouteContext): TopbarRouteState {
-  const { pathname, returnTo } = ctx;
+  const { returnTo } = ctx;
   const { pageTitle, backHref, backLabel } = resolveTitleAndBackLink(ctx);
 
   return {
     pageTitle,
     backHref: backHref ?? returnTo,
     backLabel,
-    isBookingRoute: matchBookingDetailRoute(pathname) !== null,
-    isServicesCreateRoute: isServiceCreateRoute(pathname),
-    isTeamInviteRoute: isTeamInviteRoute(pathname),
   };
 }

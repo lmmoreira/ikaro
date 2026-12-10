@@ -19,6 +19,9 @@ test.describe('manager resource management flow', () => {
 
     await page.goto('/dashboard/resources/new');
     await page.locator('[data-testid="resource-identity-type-option"][data-type="STAFF"]').click();
+    await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText(
+      'Profissional',
+    );
     await page.getByTestId('resource-identity-staff-select').selectOption(staff.staffId);
     await page.getByTestId('resource-create-save-desktop').click();
 
@@ -31,6 +34,9 @@ test.describe('manager resource management flow', () => {
     // dedicated "Editar" button exists, matching the prototype's row-is-the-link design.
     await row.getByTestId('resource-row-edit-link').click();
     await expect(page).toHaveURL(/\/dashboard\/resources\/[^/]+$/);
+    await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText(
+      'Profissional',
+    );
     const nameInput = page.getByTestId('resource-identity-name-input');
     await nameInput.fill('Recurso Editado');
     await page.getByTestId('resource-edit-save-desktop').click();

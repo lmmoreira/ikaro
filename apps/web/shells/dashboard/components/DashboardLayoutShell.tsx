@@ -8,25 +8,19 @@ import {
   isShellRouteLocked,
   resolveDashboardDateFormat,
 } from '@/shells/dashboard/model/dashboard-shell-context';
-import {
-  DashboardTopbarStatusProvider,
-  type DashboardTopbarStatusProviderProps,
-} from '@/shells/dashboard/components/topbar-status-context';
+import { DashboardTopbarStatusProvider } from '@/shells/dashboard/components/topbar-status-context';
 import { DashboardShell } from '@/shells/dashboard/components/DashboardShell';
 
 interface DashboardLayoutShellProps {
   readonly shell: DashboardShellContext;
-  readonly topbarStatusProps?: Omit<DashboardTopbarStatusProviderProps, 'children'>;
   readonly topbarAction?: React.ReactNode;
   readonly children: React.ReactNode;
 }
 
 // Shared provider/shell scaffold for every top-level dashboard section layout (services, team,
-// ...). Each layout only differs in the topbar status fields it seeds and the topbar action
-// button it renders — both are passed in as props here.
+// ...). Each layout only differs in the topbar action button it renders, passed in as a prop here.
 export function DashboardLayoutShell({
   shell,
-  topbarStatusProps,
   topbarAction,
   children,
 }: DashboardLayoutShellProps): React.JSX.Element {
@@ -40,7 +34,7 @@ export function DashboardLayoutShell({
         timeFormat={shell.formatting.timeFormat}
       >
         <TenantProvider tenantId={shell.tenantId} tenantSlug={shell.tenantSlug} role={shell.role}>
-          <DashboardTopbarStatusProvider {...topbarStatusProps}>
+          <DashboardTopbarStatusProvider>
             <DashboardShell
               tenantName={shell.tenantName}
               tenantSlug={shell.tenantSlug}

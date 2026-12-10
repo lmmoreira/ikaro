@@ -6,7 +6,7 @@ import { DashboardLayoutShell } from '@/shells/dashboard/components/DashboardLay
 import { getAccessToken } from '@/features/auth/get-access-token';
 import { decodeJwtPayload } from '@/features/auth/decode-jwt';
 import { loadDashboardShellContext } from '@/shells/dashboard/model/dashboard-shell-context';
-import { resolveTeamLayoutPlan } from '@/shells/dashboard/model/team-route';
+import { resolveTeamCreateAction } from '@/shells/dashboard/model/team-route';
 
 interface TeamLayoutProps {
   readonly children: React.ReactNode;
@@ -25,12 +25,11 @@ export default async function TeamLayout({
     messages: shell.messages as IntlMessages,
     namespace: 'dashboard.teamPage',
   });
-  const { initialStaffRoleStatus, createAction } = resolveTeamLayoutPlan(pathname, t('invite'));
+  const createAction = resolveTeamCreateAction(pathname, t('invite'));
 
   return (
     <DashboardLayoutShell
       shell={shell}
-      topbarStatusProps={{ initialStaffRoleStatus }}
       topbarAction={
         createAction ? (
           <Button asChild size="sm" className="topbar-create-btn hidden lg:inline-flex">

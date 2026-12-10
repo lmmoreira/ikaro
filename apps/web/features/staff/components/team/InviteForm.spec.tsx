@@ -5,10 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
 import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { InviteForm } from './InviteForm';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 
 const routerPush = vi.fn();
 const mockInviteStaff = vi.fn();
-const mockSetStaffRoleStatus = vi.fn();
+const badgeSlot = document.createElement('div');
 
 const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -24,7 +25,7 @@ vi.mock('@/features/staff/hooks/useStaff', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setStaffRoleStatus: mockSetStaffRoleStatus,
+    badgeSlot,
     setOnBackOverride,
   }),
 }));
@@ -45,7 +46,7 @@ describe('InviteForm', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockInviteStaff.mockReset();
-    mockSetStaffRoleStatus.mockReset();
+    badgeSlot.replaceChildren();
   });
 
   it('renders all 4 fields with the role selector defaulting to Equipe', () => {
@@ -56,7 +57,25 @@ describe('InviteForm', () => {
     expect(screen.getByLabelText('E-mail *')).toHaveValue('');
     expect(getRoleOption('STAFF')).toHaveAttribute('aria-pressed', 'true');
     expect(getRoleOption('MANAGER')).toHaveAttribute('aria-pressed', 'false');
-    expect(mockSetStaffRoleStatus).toHaveBeenCalledWith('STAFF');
+    expectTopbarBadge(badgeSlot, 'Equipe', 'slate');
+  });
+
+  it('shows the role badge in English too', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<InviteForm />, { locale: 'en' });
+    expectTopbarBadge(badgeSlot, 'Staff', 'slate');
+
+    await user.click(getRoleOption('MANAGER'));
+
+    expectTopbarBadge(badgeSlot, 'Manager', 'slate');
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(<InviteForm />);
+
+    unmount();
+
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('keeps the topbar role status in sync with the selected role', async () => {
@@ -65,7 +84,7 @@ describe('InviteForm', () => {
 
     await user.click(getRoleOption('MANAGER'));
 
-    expect(mockSetStaffRoleStatus).toHaveBeenLastCalledWith('MANAGER');
+    expectTopbarBadge(badgeSlot, 'Gerente', 'slate');
     expect(getRoleOption('MANAGER')).toHaveAttribute('aria-pressed', 'true');
     expect(getRoleOption('STAFF')).toHaveAttribute('aria-pressed', 'false');
   });

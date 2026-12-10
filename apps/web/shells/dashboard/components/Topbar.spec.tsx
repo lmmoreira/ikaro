@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { Topbar } from './Topbar';
+import { TopbarStatusBadge } from './TopbarStatusBadge';
 import { DashboardTopbarStatusProvider, useDashboardTopbarStatus } from './topbar-status-context';
 
 // Namespace-scoped (mirrors real next-intl) — a flat, namespace-blind map previously let two
@@ -26,14 +27,6 @@ const MESSAGES_BY_NAMESPACE: Record<string, Record<string, string>> = {
     'nav.billing': 'Assinatura',
     'topbar.todayPrefix': 'Hoje,',
     'topbar.defaultTitle': 'Dashboard',
-  },
-  'dashboard.billing.status': {
-    TRIAL: 'Em teste',
-    ACTIVE: 'Ativa',
-    PAST_DUE: 'Em atraso',
-    SUSPENDED: 'Suspensa',
-    CANCELING: 'Cancelando',
-    EXEMPT: 'Isenta',
   },
   'dashboard.servicesPage': {
     createPageTitle: 'Criar serviço',
@@ -92,15 +85,22 @@ vi.mock('next/navigation', () => ({
 
 import { usePathname } from 'next/navigation';
 
-function TopbarStatusProbe(): React.JSX.Element {
-  const { setBookingStatus, setServiceStatus } = useDashboardTopbarStatus()!;
+// A page that owns a status and draws it through the topbar badge, with buttons that change it.
+function StatusPage({
+  initial,
+  next,
+  action,
+}: {
+  readonly initial: string;
+  readonly next: string;
+  readonly action: string;
+}): React.JSX.Element {
+  const [label, setLabel] = useState(initial);
   return (
     <div>
-      <button type="button" onClick={() => setBookingStatus('APPROVED')}>
-        Marcar aprovado
-      </button>
-      <button type="button" onClick={() => setServiceStatus('ACTIVE')}>
-        Ativar serviço
+      <TopbarStatusBadge label={label} tone="success" />
+      <button type="button" onClick={() => setLabel(next)}>
+        {action}
       </button>
     </div>
   );
@@ -267,8 +267,9 @@ describe('Topbar', () => {
   it('renders the create title on the service creation route', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/services/new');
     render(
-      <DashboardTopbarStatusProvider initialServiceStatus="ACTIVE">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
+        <TopbarStatusBadge label="Ativo" tone="success" />
       </DashboardTopbarStatusProvider>,
     );
 
@@ -294,8 +295,9 @@ describe('Topbar', () => {
   it('renders the deactivate title on the service deactivate route', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/services/svc-1/deactivate');
     render(
-      <DashboardTopbarStatusProvider initialServiceStatus="INACTIVE">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
+        <TopbarStatusBadge label="Inativo" tone="slate" />
       </DashboardTopbarStatusProvider>,
     );
 
@@ -318,27 +320,18 @@ describe('Topbar', () => {
   it('renders the staff role badge on the team invite route and keeps it in sync', async () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/team/invite');
 
-    function StaffRoleProbe(): React.JSX.Element {
-      const { setStaffRoleStatus } = useDashboardTopbarStatus()!;
-      return (
-        <button type="button" onClick={() => setStaffRoleStatus('MANAGER')}>
-          Selecionar Gerente
-        </button>
-      );
-    }
-
     render(
-      <DashboardTopbarStatusProvider initialStaffRoleStatus="STAFF">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
-        <StaffRoleProbe />
+        <StatusPage initial="Equipe" next="Gerente" action="Selecionar Gerente" />
       </DashboardTopbarStatusProvider>,
     );
 
-    expect(screen.getByTestId('team-role-badge')).toHaveTextContent('Equipe');
+    expect(screen.getByTestId('topbar-status-badge')).toHaveTextContent('Equipe');
 
     await userEvent.click(screen.getByRole('button', { name: 'Selecionar Gerente' }));
 
-    expect(screen.getByTestId('team-role-badge')).toHaveTextContent('Gerente');
+    expect(screen.getByTestId('topbar-status-badge')).toHaveTextContent('Gerente');
   });
 
   it('renders the deactivate title and back link to the team list on the team deactivate route', () => {
@@ -352,33 +345,46 @@ describe('Topbar', () => {
   it('renders the staff role badge on the team detail route', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/team/staff-1');
     render(
-      <DashboardTopbarStatusProvider initialStaffRoleStatus="MANAGER">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
+        <TopbarStatusBadge label="Gerente" tone="slate" />
       </DashboardTopbarStatusProvider>,
     );
 
-    expect(screen.getByTestId('team-role-badge')).toHaveTextContent('Gerente');
+    expect(screen.getByTestId('topbar-status-badge')).toHaveTextContent('Gerente');
   });
 
-  it('does not render the staff role badge on the team list route', () => {
+  it('draws whatever badge the page renders on any route: the page owns its lifetime', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/team');
     render(
-      <DashboardTopbarStatusProvider initialStaffRoleStatus="STAFF">
+      <DashboardTopbarStatusProvider>
+        <Topbar tenantName="Lavacar BH" userName="Ana" />
+        <TopbarStatusBadge label="Equipe" tone="slate" />
+      </DashboardTopbarStatusProvider>,
+    );
+
+    expect(screen.getByTestId('topbar-status-badge')).toHaveTextContent('Equipe');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equipe');
+  });
+
+  it('draws no badge while no page renders one', () => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard/services/svc-1/edit');
+    render(
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
       </DashboardTopbarStatusProvider>,
     );
 
-    expect(screen.queryByTestId('team-role-badge')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equipe');
+    expect(screen.queryByTestId('topbar-status-badge')).not.toBeInTheDocument();
   });
 
   it('renders the service status badge on the edit route and keeps it in sync', async () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/services/svc-1/edit');
 
     render(
-      <DashboardTopbarStatusProvider initialServiceStatus="INACTIVE">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
-        <TopbarStatusProbe />
+        <StatusPage initial="Inativo" next="Ativo" action="Ativar serviço" />
       </DashboardTopbarStatusProvider>,
     );
 
@@ -392,8 +398,9 @@ describe('Topbar', () => {
   it('shows a back link on booking detail routes', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/bookings/booking-123');
     render(
-      <DashboardTopbarStatusProvider initialBookingStatus="INFO_REQUESTED">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
+        <TopbarStatusBadge label="Aguardando info" tone="info" />
       </DashboardTopbarStatusProvider>,
     );
 
@@ -461,13 +468,14 @@ describe('Topbar', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/bookings/booking-123');
 
     render(
-      <DashboardTopbarStatusProvider initialBookingStatus="INFO_REQUESTED">
+      <DashboardTopbarStatusProvider>
         <TopbarSetter
           href="/dashboard/schedule?weekStart=2026-06-29&date=2026-06-29"
           backLabel="Fidelidade"
           pageTitle="João Silva"
         />
         <Topbar tenantName="Lavacar BH" userName="Ana" />
+        <TopbarStatusBadge label="Aguardando info" tone="info" />
       </DashboardTopbarStatusProvider>,
     );
 
@@ -494,8 +502,9 @@ describe('Topbar', () => {
   it('shows the action title and back link on nested booking routes', () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/bookings/booking-123/complete');
     render(
-      <DashboardTopbarStatusProvider initialBookingStatus="APPROVED">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
+        <TopbarStatusBadge label="Aprovado" tone="success" />
       </DashboardTopbarStatusProvider>,
     );
 
@@ -507,13 +516,13 @@ describe('Topbar', () => {
     expect(screen.getByText('Aprovado')).toBeInTheDocument();
   });
 
-  it('updates the badge when the provider state changes', async () => {
+  it('updates the badge when the page changes its status', async () => {
     vi.mocked(usePathname).mockReturnValue('/dashboard/bookings/booking-123');
 
     render(
-      <DashboardTopbarStatusProvider initialBookingStatus="PENDING">
+      <DashboardTopbarStatusProvider>
         <Topbar tenantName="Lavacar BH" userName="Ana" />
-        <TopbarStatusProbe />
+        <StatusPage initial="Pendente" next="Aprovado" action="Marcar aprovado" />
       </DashboardTopbarStatusProvider>,
     );
 
@@ -532,56 +541,27 @@ describe('Topbar', () => {
 
   describe('billing status badge', () => {
     it.each([
-      ['TRIAL', 'Em teste'],
-      ['ACTIVE', 'Ativa'],
-      ['PAST_DUE', 'Em atraso'],
-      ['SUSPENDED', 'Suspensa'],
-      ['CANCELING', 'Cancelando'],
-      ['EXEMPT', 'Isenta'],
-    ] as const)('shows %s on the billing page next to the title', (status, label) => {
-      vi.mocked(usePathname).mockReturnValue('/dashboard/billing');
-      render(
-        <DashboardTopbarStatusProvider initialBillingStatus={status}>
-          <Topbar tenantName="Lavacar BH" userName="Ana" />
-        </DashboardTopbarStatusProvider>,
-      );
+      ['Em teste', 'info', 'bg-blue-100'],
+      ['Ativa', 'success', 'bg-green-100'],
+      ['Em atraso', 'warning', 'bg-orange-100'],
+      ['Suspensa', 'destructive', 'bg-destructive'],
+      ['Cancelando', 'neutral', 'bg-gray-100'],
+    ] as const)(
+      'shows %s in its tone on the billing page next to the title',
+      (label, tone, colourClass) => {
+        vi.mocked(usePathname).mockReturnValue('/dashboard/billing');
+        render(
+          <DashboardTopbarStatusProvider>
+            <Topbar tenantName="Lavacar BH" userName="Ana" />
+            <TopbarStatusBadge label={label} tone={tone} />
+          </DashboardTopbarStatusProvider>,
+        );
 
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Assinatura');
-      expect(screen.getByTestId('billing-status-badge')).toHaveTextContent(label);
-    });
-
-    it('shows no badge on the cancel page, even with a status set', () => {
-      vi.mocked(usePathname).mockReturnValue('/dashboard/billing/cancel');
-      render(
-        <DashboardTopbarStatusProvider initialBillingStatus="ACTIVE">
-          <Topbar tenantName="Lavacar BH" userName="Ana" />
-        </DashboardTopbarStatusProvider>,
-      );
-
-      expect(screen.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
-    });
-
-    it('shows no badge on another page, even with a status set', () => {
-      vi.mocked(usePathname).mockReturnValue('/dashboard/services');
-      render(
-        <DashboardTopbarStatusProvider initialBillingStatus="ACTIVE">
-          <Topbar tenantName="Lavacar BH" userName="Ana" />
-        </DashboardTopbarStatusProvider>,
-      );
-
-      expect(screen.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
-    });
-
-    it('shows no badge on the billing page while there is no status', () => {
-      vi.mocked(usePathname).mockReturnValue('/dashboard/billing');
-      render(
-        <DashboardTopbarStatusProvider>
-          <Topbar tenantName="Lavacar BH" userName="Ana" />
-        </DashboardTopbarStatusProvider>,
-      );
-
-      expect(screen.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
-    });
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Assinatura');
+        expect(screen.getByTestId('topbar-status-badge')).toHaveTextContent(label);
+        expect(screen.getByTestId('topbar-status-badge')).toHaveClass(colourClass);
+      },
+    );
   });
 
   it('renders a route-specific action when provided', () => {

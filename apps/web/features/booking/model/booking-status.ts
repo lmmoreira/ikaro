@@ -1,4 +1,5 @@
 import { BOOKING_STATUS, type BookingStatus } from '@ikaro/types';
+import type { BadgeTone } from '@/shared/components/ui/badge';
 
 type BookingStatusTranslationKey =
   | 'statusPending'
@@ -19,6 +20,18 @@ export const BOOKING_STATUS_CLASSES: Record<BookingStatus, string> = {
   [BOOKING_STATUS.CANCELLED]: 'bg-gray-100 text-gray-600',
   [BOOKING_STATUS.COMPLETED]: 'bg-slate-100 text-slate-600',
   [BOOKING_STATUS.NO_SHOW]: 'bg-violet-100 text-violet-800',
+};
+
+// The same colours as `BOOKING_STATUS_CLASSES`, named as a `ui/badge` tone, for a chip that takes a
+// tone (the dashboard topbar). `booking-status.spec.ts` pins the two maps to each other.
+export const BOOKING_STATUS_TONE: Record<BookingStatus, BadgeTone> = {
+  [BOOKING_STATUS.PENDING]: 'yellow',
+  [BOOKING_STATUS.INFO_REQUESTED]: 'info',
+  [BOOKING_STATUS.APPROVED]: 'success',
+  [BOOKING_STATUS.REJECTED]: 'red',
+  [BOOKING_STATUS.CANCELLED]: 'neutral',
+  [BOOKING_STATUS.COMPLETED]: 'slate',
+  [BOOKING_STATUS.NO_SHOW]: 'violet',
 };
 
 export const SCHEDULE_BOOKING_TIMELINE_CLASSES: Record<BookingStatus, string> = {

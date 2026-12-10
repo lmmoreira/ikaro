@@ -7,6 +7,8 @@ import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { ApiError, ForbiddenError } from '@/shared/lib/api/errors';
 import { TenantProvider } from '@/providers/tenant-provider';
 import { getBooking } from '@/features/booking/api/booking';
+import { BOOKING_TOPBAR_BADGE_CASES } from '@/features/booking/components/dashboard/bookings/topbar-badge.fixture';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { fetchBookingAvailability } from '@/features/booking/api/availability';
 import { BookingDetailPage } from './BookingDetailPage';
 
@@ -82,7 +84,7 @@ const requestMoreInfoMutateAsync = vi.hoisted(() => vi.fn());
 const rescheduleBookingMutateAsync = vi.hoisted(() => vi.fn());
 const markNoShowMutateAsync = vi.hoisted(() => vi.fn());
 const correctNoShowMutateAsync = vi.hoisted(() => vi.fn());
-const setBookingStatus = vi.hoisted(() => vi.fn());
+const badgeSlot = vi.hoisted(() => document.createElement('div'));
 
 vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
   useApproveBooking: () => ({ mutateAsync: approveBookingMutateAsync }),
@@ -96,10 +98,7 @@ vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
 }));
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
-  useDashboardTopbarStatus: () => ({
-    bookingStatus: null,
-    setBookingStatus,
-  }),
+  useDashboardTopbarStatus: () => ({ badgeSlot }),
 }));
 
 function makeBooking(overrides?: Partial<StaffBookingDetailResponse>): StaffBookingDetailResponse {
@@ -169,13 +168,36 @@ beforeEach(() => {
   rejectBookingMutateAsync.mockReset();
   requestMoreInfoMutateAsync.mockReset();
   rescheduleBookingMutateAsync.mockReset();
-  setBookingStatus.mockReset();
+  badgeSlot.replaceChildren();
   markNoShowMutateAsync.mockReset();
   correctNoShowMutateAsync.mockReset();
   vi.mocked(getBooking).mockReset();
 });
 
 describe('BookingDetailPage', () => {
+  it.each(BOOKING_TOPBAR_BADGE_CASES)(
+    'shows a %s booking in the topbar as its label and tone (%s)',
+    (status, locale, label, tone) => {
+      renderWithIntl(
+        <BookingDetailPage booking={makeBooking({ status })} tenantSlug="lavacar-bh" />,
+        { locale },
+      );
+
+      expectTopbarBadge(badgeSlot, label, tone);
+    },
+  );
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(
+      <BookingDetailPage booking={makeBooking()} tenantSlug="lavacar-bh" />,
+    );
+    expectTopbarBadge(badgeSlot, 'Pendente', 'yellow');
+
+    unmount();
+
+    expect(badgeSlot).toBeEmptyDOMElement();
+  });
+
   it('updates the topbar booking status after approval', async () => {
     approveBookingMutateAsync.mockResolvedValue({
       bookingId: 'b-1',
@@ -188,7 +210,7 @@ describe('BookingDetailPage', () => {
     await userEvent.click(desktop().getByRole('button', { name: 'Aprovar' }));
 
     expect(await screen.findByText('Agendamento aprovado!')).toBeInTheDocument();
-    expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
+    expectTopbarBadge(badgeSlot, 'Aprovado', 'success');
   });
 
   it('approves inline and updates the badge', async () => {

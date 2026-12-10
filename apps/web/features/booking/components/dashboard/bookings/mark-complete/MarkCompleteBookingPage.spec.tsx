@@ -6,6 +6,8 @@ import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import type { StaffBookingDetailResponse } from '@ikaro/types';
 import { createAttachmentSignedUrl } from '@/features/booking/api/public';
 import { getBooking } from '@/features/booking/api/booking';
+import { BOOKING_TOPBAR_BADGE_CASES } from '../topbar-badge.fixture';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { MarkCompleteBookingPage } from './MarkCompleteBookingPage';
 
 const setOnBackOverride = vi.fn();
@@ -29,7 +31,7 @@ const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const completeBookingMutateAsync = vi.hoisted(() => vi.fn());
-const setBookingStatus = vi.hoisted(() => vi.fn());
+const badgeSlot = vi.hoisted(() => document.createElement('div'));
 let fetchSpy: ReturnType<typeof vi.spyOn> | null = null;
 
 vi.mock('@/features/booking/hooks/useBookingMutations', () => ({
@@ -46,8 +48,7 @@ vi.mock('@/features/booking/api/booking', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    bookingStatus: null,
-    setBookingStatus,
+    badgeSlot,
     setOnBackOverride,
   }),
 }));
@@ -121,7 +122,7 @@ function makeBooking(): StaffBookingDetailResponse {
 
 beforeEach(() => {
   completeBookingMutateAsync.mockReset();
-  setBookingStatus.mockReset();
+  badgeSlot.replaceChildren();
   vi.mocked(createAttachmentSignedUrl).mockReset();
   vi.mocked(getBooking).mockReset();
   fetchSpy?.mockRestore();
@@ -129,6 +130,40 @@ beforeEach(() => {
 });
 
 describe('MarkCompleteBookingPage', () => {
+  it.each(BOOKING_TOPBAR_BADGE_CASES)(
+    'shows a %s booking in the topbar as its label and tone (%s)',
+    (status, locale, label, tone) => {
+      renderWithIntl(
+        <MarkCompleteBookingPage
+          booking={{ ...makeBooking(), status }}
+          tenantSlug="lavacar-beloauto"
+          backHref="/dashboard/bookings"
+          agendaHref="/dashboard/bookings"
+          pointsPerCurrencyUnit={10}
+        />,
+        { locale },
+      );
+
+      expectTopbarBadge(badgeSlot, label, tone);
+    },
+  );
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(
+      <MarkCompleteBookingPage
+        booking={makeBooking()}
+        tenantSlug="lavacar-beloauto"
+        backHref="/dashboard/bookings"
+        agendaHref="/dashboard/bookings"
+        pointsPerCurrencyUnit={10}
+      />,
+    );
+
+    unmount();
+
+    expect(badgeSlot).toBeEmptyDOMElement();
+  });
+
   it('submits the charged amounts and shows the success state', async () => {
     const user = userEvent.setup();
     completeBookingMutateAsync.mockResolvedValue(undefined);
@@ -148,7 +183,7 @@ describe('MarkCompleteBookingPage', () => {
       />,
     );
 
-    expect(setBookingStatus).toHaveBeenCalledWith('APPROVED');
+    expect(badgeSlot).toHaveTextContent('Aprovado');
     await user.clear(screen.getAllByRole('spinbutton')[1]);
     await user.type(screen.getAllByRole('spinbutton')[1], '70');
     await user.click(screen.getAllByRole('button', { name: 'Confirmar conclusão' })[0]);
@@ -171,7 +206,7 @@ describe('MarkCompleteBookingPage', () => {
       'src',
       'https://cdn.example.com/before.jpg',
     );
-    expect(setBookingStatus).toHaveBeenCalledWith('COMPLETED');
+    expect(badgeSlot).toHaveTextContent('Concluído');
   });
 
   it('blocks empty charged amounts before submitting', async () => {

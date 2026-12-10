@@ -6,12 +6,18 @@ import type { StaffServiceResponse } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
 import { renderWithIntl } from '@/test-utils';
 import { ServiceDeactivatePage } from './ServiceDeactivatePage';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 
 const routerPush = vi.fn();
 const mockDeactivateService = vi.fn();
+const badgeSlot = document.createElement('div');
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
+}));
+
+vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
+  useDashboardTopbarStatus: () => ({ badgeSlot }),
 }));
 
 vi.mock('@/features/booking/services/useServices', () => ({
@@ -67,6 +73,7 @@ describe('ServiceDeactivatePage', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockDeactivateService.mockReset();
+    badgeSlot.replaceChildren();
   });
 
   it('renders the confirmation content and cancel link', () => {
@@ -95,6 +102,38 @@ describe('ServiceDeactivatePage', () => {
     for (const pane of ['action-pane-desktop', 'action-pane-mobile']) {
       expect(screen.getByTestId(pane)).not.toHaveTextContent(intro);
     }
+  });
+
+  it('shows the service as Ativo in the topbar and Inativo once it is deactivated', async () => {
+    const user = userEvent.setup();
+    mockDeactivateService.mockResolvedValue(undefined);
+
+    renderWithIntl(<ServiceDeactivatePage service={service} />);
+    expectTopbarBadge(badgeSlot, 'Ativo', 'success');
+
+    await user.click(screen.getAllByRole('button', { name: 'Confirmar desativação' })[0]);
+
+    expectTopbarBadge(badgeSlot, 'Inativo', 'slate');
+  });
+
+  it('shows the service as Active, then Inactive once deactivated, in English too', async () => {
+    const user = userEvent.setup();
+    mockDeactivateService.mockResolvedValue(undefined);
+
+    renderWithIntl(<ServiceDeactivatePage service={service} />, { locale: 'en' });
+    expectTopbarBadge(badgeSlot, 'Active', 'success');
+
+    await user.click(screen.getAllByRole('button', { name: 'Confirm deactivation' })[0]);
+
+    expectTopbarBadge(badgeSlot, 'Inactive', 'slate');
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(<ServiceDeactivatePage service={service} />);
+
+    unmount();
+
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('submits the deactivation and redirects back to the list', async () => {

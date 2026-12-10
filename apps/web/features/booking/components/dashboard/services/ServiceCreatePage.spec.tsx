@@ -5,10 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
 import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { ServiceCreatePage } from './ServiceCreatePage';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 
 const routerPush = vi.fn();
 const mockCreateService = vi.fn();
-const mockSetServiceStatus = vi.fn();
+const badgeSlot = document.createElement('div');
 
 const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -24,7 +25,7 @@ vi.mock('@/features/booking/services/useServices', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setServiceStatus: mockSetServiceStatus,
+    badgeSlot,
     setOnBackOverride,
   }),
 }));
@@ -37,7 +38,7 @@ describe('ServiceCreatePage', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockCreateService.mockReset();
-    mockSetServiceStatus.mockReset();
+    badgeSlot.replaceChildren();
   });
 
   it('renders the create form with the expected defaults', () => {
@@ -56,7 +57,21 @@ describe('ServiceCreatePage', () => {
       'aria-checked',
       'true',
     );
-    expect(mockSetServiceStatus).toHaveBeenCalledWith('ACTIVE');
+    expectTopbarBadge(badgeSlot, 'Ativo', 'success');
+  });
+
+  it('shows the new service as Active in the topbar in English too', () => {
+    renderWithIntl(<ServiceCreatePage />, { locale: 'en' });
+
+    expectTopbarBadge(badgeSlot, 'Active', 'success');
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(<ServiceCreatePage />);
+
+    unmount();
+
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('keeps the topbar service status in sync with the active toggle', async () => {
@@ -66,7 +81,7 @@ describe('ServiceCreatePage', () => {
 
     await user.click(screen.getByRole('switch', { name: /Criar como ativo/i }));
 
-    expect(mockSetServiceStatus).toHaveBeenLastCalledWith('INACTIVE');
+    expectTopbarBadge(badgeSlot, 'Inativo', 'slate');
   });
 
   it('validates required fields inline', async () => {

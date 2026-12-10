@@ -108,9 +108,17 @@ test.describe('staff booking lifecycle coverage', () => {
     await expect(page.getByTestId('complete-summary-quoted')).toBeVisible();
     await expect(page.getByTestId('complete-summary-charged')).toBeVisible();
 
+    const topbarBadge = page.locator('header').getByTestId('topbar-status-badge');
+    await test.step('the topbar shows the booking status before the completion', async () => {
+      await expect(topbarBadge).toHaveText('Aprovado');
+    });
+
     await page.getByRole('button', { name: 'Confirmar conclusão' }).click();
 
     await expect(page.getByTestId('outcome-banner-title')).toBeVisible();
+    await test.step('the topbar follows the booking to Concluído', async () => {
+      await expect(topbarBadge).toHaveText('Concluído');
+    });
     await expect(page.locator('main aside').getByRole('link', { name: 'Voltar' })).toBeVisible();
     await expect(page.getByTestId('complete-email-summary')).toBeVisible();
   });
@@ -200,6 +208,12 @@ test.describe('staff booking lifecycle coverage', () => {
 
     const desktopAside = page.locator('main aside');
     await expect(desktopAside).toContainText('Ainda não selecionado');
+
+    await test.step('the topbar shows the booking status on the reschedule page', async () => {
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText(
+        'Aprovado',
+      );
+    });
 
     await page.locator('[data-testid="day-option"]:not([disabled])').last().click();
     await page.locator('[data-testid="time-slot"]').first().click();

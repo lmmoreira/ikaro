@@ -2,9 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Badge } from '@/shared/components/ui/badge';
 import { useStaffCustomer } from '@/features/customer/hooks/useStaffCustomer';
-import { RECURRING_SCHEDULE_STATUS_CLASSES } from '@/features/booking/model/recurring-schedule-display';
 import { useRecurrenceDescription } from '@/features/booking/hooks/useRecurrenceDescription';
 import {
   useApproveRecurringSchedule,
@@ -32,6 +30,7 @@ import { RecurringApprovalLoadError } from './RecurringApprovalLoadError';
 import { RecurringDecisionExplainer } from './RecurringDecisionExplainer';
 import { RecurringDecisionSheet } from './RecurringDecisionSheet';
 import { RecurringScheduleRequestSummary } from './RecurringScheduleRequestSummary';
+import { RecurringTopbarBadge } from './RecurringTopbarBadge';
 
 const AGENDA_HREF = '/dashboard/bookings';
 
@@ -155,14 +154,7 @@ export function RecurringScheduleApprovalDetail({
 
   return (
     <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0" data-testid="recurring-approval-page">
-      <div className="flex justify-end">
-        <Badge
-          data-testid="recurring-status-badge"
-          className={`shrink-0 rounded-full border-0 px-4 py-2 text-sm font-semibold ${RECURRING_SCHEDULE_STATUS_CLASSES[schedule.status]}`}
-        >
-          {isPending ? t('statusPending') : t(`status${schedule.status}`)}
-        </Badge>
-      </div>
+      <RecurringTopbarBadge status={schedule.status} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">

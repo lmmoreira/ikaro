@@ -1,24 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBillingCancelRoute, isBillingPageRoute, isBillingSectionRoute } from './billing-route';
-
-describe('isBillingPageRoute', () => {
-  it.each(['/dashboard/billing', '/dashboard/billing/'])(
-    'matches the billing page %s',
-    (pathname) => {
-      expect(isBillingPageRoute(pathname)).toBe(true);
-    },
-  );
-
-  it.each([
-    '/dashboard/billing/cancel',
-    '/dashboard/billing/cancel/',
-    '/dashboard/billingx',
-    '/dashboard/services',
-    '',
-  ])('does not match %s', (pathname) => {
-    expect(isBillingPageRoute(pathname)).toBe(false);
-  });
-});
+import { isBillingCancelRoute, isBillingSectionRoute } from './billing-route';
 
 describe('isBillingCancelRoute', () => {
   it.each(['/dashboard/billing/cancel', '/dashboard/billing/cancel/'])(

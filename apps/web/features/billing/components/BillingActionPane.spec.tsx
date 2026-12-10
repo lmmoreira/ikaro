@@ -134,7 +134,7 @@ describe('BillingActionPane', () => {
     );
 
     const desktop = within(screen.getByTestId('action-pane-desktop'));
-    expect(desktop.queryByTestId('billing-status-badge')).not.toBeInTheDocument();
+    expect(desktop.queryByTestId('topbar-status-badge')).not.toBeInTheDocument();
     for (const label of ['Em teste', 'Ativa', 'Em atraso', 'Suspensa', 'Cancelando', 'Isenta']) {
       expect(desktop.queryByText(label)).not.toBeInTheDocument();
     }

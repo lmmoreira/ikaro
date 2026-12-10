@@ -6,10 +6,11 @@ import type { StaffResponse } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
 import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
 import { StaffDetailPage } from './StaffDetailPage';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 
 const routerPush = vi.fn();
 const mockUpdateStaff = vi.fn();
-const mockSetStaffRoleStatus = vi.fn();
+const badgeSlot = document.createElement('div');
 
 const setOnBackOverride = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -25,7 +26,7 @@ vi.mock('@/features/staff/hooks/useStaff', () => ({
 
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
   useDashboardTopbarStatus: () => ({
-    setStaffRoleStatus: mockSetStaffRoleStatus,
+    badgeSlot,
     setOnBackOverride,
   }),
 }));
@@ -55,7 +56,7 @@ describe('StaffDetailPage', () => {
   beforeEach(() => {
     routerPush.mockReset();
     mockUpdateStaff.mockReset();
-    mockSetStaffRoleStatus.mockReset();
+    badgeSlot.replaceChildren();
   });
 
   it('renders the current name, read-only email, and role selection', () => {
@@ -66,7 +67,25 @@ describe('StaffDetailPage', () => {
     expect(screen.getByTestId('staff-detail-email-input')).toBeDisabled();
     expect(getRoleOption('STAFF')).toHaveAttribute('aria-pressed', 'true');
     expect(getRoleOption('MANAGER')).toHaveAttribute('aria-pressed', 'false');
-    expect(mockSetStaffRoleStatus).toHaveBeenCalledWith('STAFF');
+    expectTopbarBadge(badgeSlot, 'Equipe', 'slate');
+  });
+
+  it('shows the role badge in English too', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<StaffDetailPage staff={STAFF} />, { locale: 'en' });
+    expectTopbarBadge(badgeSlot, 'Staff', 'slate');
+
+    await user.click(getRoleOption('MANAGER'));
+
+    expectTopbarBadge(badgeSlot, 'Manager', 'slate');
+  });
+
+  it('clears the topbar badge when it unmounts', () => {
+    const { unmount } = renderWithIntl(<StaffDetailPage staff={STAFF} />);
+
+    unmount();
+
+    expect(badgeSlot).toBeEmptyDOMElement();
   });
 
   it('keeps the topbar role status in sync with the selected role', async () => {
@@ -75,7 +94,7 @@ describe('StaffDetailPage', () => {
 
     await user.click(getRoleOption('MANAGER'));
 
-    expect(mockSetStaffRoleStatus).toHaveBeenLastCalledWith('MANAGER');
+    expectTopbarBadge(badgeSlot, 'Gerente', 'slate');
     expect(getRoleOption('MANAGER')).toHaveAttribute('aria-pressed', 'true');
   });
 

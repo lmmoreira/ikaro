@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResourceResponse } from '@ikaro/types';
 import { registeredTopbarBack, renderWithIntl } from '@/test-utils';
+import { expectTopbarBadge } from '@/shells/dashboard/components/topbar-status-badge.fixture';
 import { ApiError } from '@/shared/lib/api/errors';
 import { ResourceEditFormFields } from './ResourceEditFormFields';
 
@@ -44,8 +45,9 @@ const LOCATION_RESOURCE: ResourceResponse = {
 };
 
 const setOnBackOverride = vi.fn();
+const badgeSlot = document.createElement('div');
 vi.mock('@/shells/dashboard/components/topbar-status-context', () => ({
-  useDashboardTopbarStatus: () => ({ setOnBackOverride }),
+  useDashboardTopbarStatus: () => ({ setOnBackOverride, badgeSlot }),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
@@ -107,6 +109,7 @@ const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  badgeSlot.replaceChildren();
   // jsdom has no scrollIntoView; the hook calls it before focusing the first invalid field.
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
     configurable: true,
@@ -115,6 +118,31 @@ beforeEach(() => {
 });
 
 describe('ResourceEditFormFields', () => {
+  it("shows the resource's type in the topbar", () => {
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    expectTopbarBadge(badgeSlot, 'Sala', 'slate');
+  });
+
+  it('follows the type picker in the topbar, and keeps Local for a location', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
+
+    await user.click(
+      screen
+        .getAllByTestId('resource-identity-type-option')
+        .find((el) => el.getAttribute('data-type') === 'STAFF')!,
+    );
+
+    expectTopbarBadge(badgeSlot, 'Profissional', 'slate');
+  });
+
+  it('shows Local in the topbar for a location resource', () => {
+    renderWithIntl(<ResourceEditFormFields resourceId="loc-1" resource={LOCATION_RESOURCE} />);
+
+    expectTopbarBadge(badgeSlot, 'Local', 'slate');
+  });
+
   it('pre-fills every field from the resource', () => {
     renderWithIntl(<ResourceEditFormFields resourceId="r-1" resource={ROOM_RESOURCE} />);
 

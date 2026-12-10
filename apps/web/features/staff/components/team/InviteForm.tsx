@@ -2,7 +2,7 @@
 
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { StaffErrorCode, type StaffRole } from '@ikaro/types';
@@ -11,10 +11,10 @@ import { validateInviteForm } from '@/features/staff/invite-form';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
-import { useDashboardTopbarStatus } from '@/shells/dashboard/components/topbar-status-context';
 import { useDashboardLeaveGuard } from '@/shells/dashboard/components/use-dashboard-leave-guard';
 import { UnsavedChangesDialog } from '@/shared/components/UnsavedChangesDialog';
 import { RoleSelectorField } from '@/features/staff/components/team/RoleSelectorField';
+import { StaffRoleTopbarBadge } from '@/features/staff/components/team/StaffRoleTopbarBadge';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { extractProblemCode, resolveErrorMessage } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
@@ -26,8 +26,6 @@ export function InviteForm(): React.JSX.Element {
   const locale = useResolvedLocale();
   const router = useRouter();
   const inviteStaffMutation = useInviteStaff();
-  const topbarStatus = useDashboardTopbarStatus();
-  const setStaffRoleStatus = topbarStatus?.setStaffRoleStatus;
   const feedback = useFormFeedback();
   const { fieldProps, fieldErrors, fieldErrorId, edit, clear: clearFeedback } = feedback;
   const [firstName, setFirstName] = useState('');
@@ -39,10 +37,6 @@ export function InviteForm(): React.JSX.Element {
   const isSubmitting = isSubmittingLocal || inviteStaffMutation.isPending;
   const isDirty = firstName !== '' || lastName !== '' || email !== '' || role !== 'STAFF';
   const leaveGuard = useDashboardLeaveGuard(isDirty, '/dashboard/team');
-
-  useEffect(() => {
-    setStaffRoleStatus?.(role);
-  }, [role, setStaffRoleStatus]);
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -74,6 +68,7 @@ export function InviteForm(): React.JSX.Element {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
+      <StaffRoleTopbarBadge role={role} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card>
           <CardContent className="space-y-5 p-5 lg:p-6">

@@ -60,9 +60,9 @@ vi.mock('./DashboardShell', () => ({
   ),
 }));
 
-function StaffRoleStatusProbe() {
+function TopbarStatusProbe() {
   const status = useDashboardTopbarStatus();
-  return <span data-testid="staff-role-status">{status?.staffRoleStatus ?? 'null'}</span>;
+  return <span data-testid="topbar-status">{status ? 'provided' : 'null'}</span>;
 }
 
 const SHELL: DashboardShellContext = {
@@ -185,13 +185,13 @@ describe('DashboardLayoutShell', () => {
     expect(screen.getByTestId('topbar-action-slot')).toHaveTextContent('+ Novo serviço');
   });
 
-  it('seeds the topbar status provider from topbarStatusProps', () => {
+  it('mounts the topbar status provider above the page, so a page can reach the topbar', () => {
     render(
-      <DashboardLayoutShell shell={SHELL} topbarStatusProps={{ initialStaffRoleStatus: 'STAFF' }}>
-        <StaffRoleStatusProbe />
+      <DashboardLayoutShell shell={SHELL}>
+        <TopbarStatusProbe />
       </DashboardLayoutShell>,
     );
 
-    expect(screen.getByTestId('staff-role-status')).toHaveTextContent('STAFF');
+    expect(screen.getByTestId('topbar-status')).toHaveTextContent('provided');
   });
 });

@@ -61,12 +61,19 @@ test.describe('service creation flows', () => {
       page.getByTestId('action-pane-desktop').getByTestId('form-feedback'),
     ).toContainText('Serviço criado!');
     await expect(page.getByTestId('service-name-input')).toHaveValue(serviceName);
+    await test.step('the topbar shows Ativo on the new service, handed over from the create page', async () => {
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText('Ativo');
+    });
     for (const tab of ['Recursos', 'Políticas de reserva', 'Formulário de reserva']) {
       await expect(page.getByRole('tab', { name: tab })).toBeVisible();
     }
 
-    await page.goto('/dashboard/services');
-    await expect(page.getByRole('link', { name: new RegExp(serviceName) })).toBeVisible();
+    await test.step('the in-app trip back to the list leaves no badge in the topbar', async () => {
+      await page.getByTestId('topbar-back-button').click();
+      await expect(page).toHaveURL(/\/dashboard\/services$/);
+      await expect(page.getByRole('link', { name: new RegExp(serviceName) })).toBeVisible();
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveCount(0);
+    });
     await expect(page.getByRole('link', { name: new RegExp(serviceName) })).toContainText('Ativo');
   });
 

@@ -52,6 +52,7 @@ export function SchedulingExceptionReschedulePage({
         assertEntryRescheduled(outcome, exceptionId);
       }}
       onRescheduled={() => router.push(returnHref)}
+      showTopbarBadge={false}
     />
   );
 }

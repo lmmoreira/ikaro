@@ -1,6 +1,5 @@
 import { headers } from 'next/headers';
 import { getAccessToken } from '@/features/auth/get-access-token';
-import { notFound } from 'next/navigation';
 import { decodeJwtPayload } from '@/features/auth/decode-jwt';
 import { FeatureGate } from '@/features/billing/components/FeatureGate';
 import { getTalkToUsHref } from '@/features/billing/utils/talk-to-us';
@@ -9,14 +8,8 @@ import { FormattingProvider } from '@/providers/formatting-provider';
 import { TenantProvider } from '@/providers/tenant-provider';
 import { DashboardShell } from '@/shells/dashboard/components/DashboardShell';
 import { DashboardTopbarStatusProvider } from '@/shells/dashboard/components/topbar-status-context';
-import {
-  BookingDetailFetchError,
-  fetchStaffBookingDetail,
-} from '@/features/booking/api/booking.server';
 import { matchBookingDetailRoute } from '@/shells/dashboard/model/booking-route';
-import type { BookingStatus } from '@ikaro/types';
 import {
-  isShellRouteLocked,
   loadDashboardShellContext,
   resolveDashboardDateFormat,
 } from '@/shells/dashboard/model/dashboard-shell-context';
@@ -34,22 +27,7 @@ export default async function ProtectedLayout({
   const hdrs = await headers();
   const pathname = hdrs.get('x-pathname') ?? '/';
   const bookingRouteMatch = matchBookingDetailRoute(pathname);
-  let bookingStatus: BookingStatus | null = null;
-
   const shell = await loadDashboardShellContext(token, payload);
-  // A tenant without BOOKING gets the locked page: the detail read would be refused and its
-  // error would replace the page the gate renders.
-  if (bookingRouteMatch && !isShellRouteLocked(shell)) {
-    try {
-      const booking = await fetchStaffBookingDetail(token, bookingRouteMatch.bookingId);
-      bookingStatus = booking.status;
-    } catch (err) {
-      if (err instanceof BookingDetailFetchError && err.status === 404) {
-        notFound();
-      }
-      throw err;
-    }
-  }
 
   return (
     <LocaleProvider locale={shell.locale} messages={shell.messages}>
@@ -61,10 +39,7 @@ export default async function ProtectedLayout({
         timeFormat={shell.formatting.timeFormat}
       >
         <TenantProvider tenantId={shell.tenantId} tenantSlug={shell.tenantSlug} role={shell.role}>
-          <DashboardTopbarStatusProvider
-            key={bookingRouteMatch?.bookingId ?? 'dashboard-shell'}
-            initialBookingStatus={bookingStatus}
-          >
+          <DashboardTopbarStatusProvider key={bookingRouteMatch?.bookingId ?? 'dashboard-shell'}>
             <DashboardShell
               tenantName={shell.tenantName}
               tenantSlug={shell.tenantSlug}

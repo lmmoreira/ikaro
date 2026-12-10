@@ -22,6 +22,7 @@ interface CapturedProps {
   readonly agendaHref: string;
   readonly confirmReschedule: (input: { startsAt: string; adminNotes?: string }) => Promise<void>;
   readonly onRescheduled: () => void;
+  readonly showTopbarBadge: boolean;
 }
 const captured = vi.hoisted(() => ({ props: null as unknown }));
 
@@ -68,6 +69,12 @@ describe('SchedulingExceptionReschedulePage', () => {
 
   // Regression pin: opened without a return target (the worklist's own Reagendar), every
   // destination is still the worklist, exactly as before M23-S46.
+  it('shows no booking status badge in the topbar: the worklist route is not a booking route', () => {
+    renderPage();
+
+    expect(props().showTopbarBadge).toBe(false);
+  });
+
   it('leads back, to the agenda and after a finished reschedule to the worklist when there is no returnTo', () => {
     renderPage(null);
 

@@ -45,6 +45,7 @@ test.describe('team invite flow', () => {
       await page.getByRole('button', { name: 'Enviar convite' }).click();
 
       await expect(page).toHaveURL(`/dashboard/team?invited=${encodeURIComponent(email)}`);
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveCount(0);
       const row = getMemberRow(page, email);
       await expect(row).toContainText('Gerente');
       await expect(row).toContainText('Convite pendente');
@@ -52,6 +53,9 @@ test.describe('team invite flow', () => {
 
     await test.step('the back link returns to the team list without submitting', async () => {
       await page.goto('/dashboard/team/invite');
+      // The back link becomes the form's leave guard once the page has hydrated, which is also when
+      // the role badge appears: a click before that can land on the link being replaced.
+      await expect(page.locator('header').getByTestId('topbar-status-badge')).toBeVisible();
       await page.getByTestId('topbar-back-button').click();
 
       await expect(page).toHaveURL('/dashboard/team');

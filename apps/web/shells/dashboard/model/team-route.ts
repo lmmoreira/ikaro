@@ -3,9 +3,9 @@ export interface TeamRouteMatch {
   readonly action: 'edit' | 'deactivate';
 }
 
-export interface TeamLayoutPlan {
-  readonly initialStaffRoleStatus: 'STAFF' | 'MANAGER' | null;
-  readonly createAction: { readonly href: string; readonly label: string } | null;
+export interface TeamCreateAction {
+  readonly href: string;
+  readonly label: string;
 }
 
 // The team detail route has no /edit suffix (unlike services' /[id]/edit), so a
@@ -25,12 +25,12 @@ export function isTeamInviteRoute(pathname: string): boolean {
   return pathname === '/dashboard/team/invite';
 }
 
-export function resolveTeamLayoutPlan(pathname: string, inviteLabel: string): TeamLayoutPlan {
-  return {
-    initialStaffRoleStatus: isTeamInviteRoute(pathname) ? 'STAFF' : null,
-    createAction:
-      pathname === '/dashboard/team'
-        ? { href: '/dashboard/team/invite', label: inviteLabel }
-        : null,
-  };
+// The list's "+ Convidar" action: only on the list itself.
+export function resolveTeamCreateAction(
+  pathname: string,
+  inviteLabel: string,
+): TeamCreateAction | null {
+  return pathname === '/dashboard/team'
+    ? { href: '/dashboard/team/invite', label: inviteLabel }
+    : null;
 }
