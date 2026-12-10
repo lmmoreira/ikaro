@@ -129,6 +129,7 @@ const DRAFT: HotsiteAdminContentResponse = {
   seo: { title: null, description: null, ogImageUrl: '' },
   isPublished: false,
   updatedAt: '2026-07-01T00:00:00.000Z',
+  isPlatformOwner: false,
 };
 
 const DRAFT_WITH_CONTACT: HotsiteAdminContentResponse = {
@@ -442,6 +443,34 @@ describe('VisualHotsiteEditorView', () => {
     await user.click(screen.getByTestId('layout-row-configure'));
 
     expect(props.onSelectModule).toHaveBeenCalledWith('CONTACT');
+  });
+
+  it("lists the platform owner's call-to-action row in the structure and opens it through onSelectModule", async () => {
+    const user = userEvent.setup();
+    const { props } = renderView({
+      draft: {
+        ...DRAFT,
+        isPlatformOwner: true,
+        layout: [
+          { type: 'HERO', enabled: true, data: {} },
+          { type: 'TRIAL_SIGNUP_CTA', enabled: false, data: { title: 'T', ctaLabel: 'C' } },
+        ],
+      },
+    });
+
+    const structure = screen.getByTestId('visual-structure');
+    expect(
+      within(structure)
+        .getAllByTestId('layout-row')
+        .map((row) => row.dataset.moduleType),
+    ).toEqual(['HERO', 'TRIAL_SIGNUP_CTA']);
+
+    await user.click(
+      within(structure)
+        .getAllByTestId('layout-row-configure')
+        .find((button) => button.dataset.moduleType === 'TRIAL_SIGNUP_CTA')!,
+    );
+    expect(props.onSelectModule).toHaveBeenCalledWith('TRIAL_SIGNUP_CTA');
   });
 
   it('shows the neutral empty state when nothing is selected', () => {

@@ -1,4 +1,8 @@
-import { HOTSITE_LINK_TARGET_MODULE, NAVIGATION_CTA_REQUIRED_MODULE } from '@ikaro/types';
+import {
+  HOTSITE_LINK_TARGET_MODULE,
+  NAVIGATION_CTA_REQUIRED_MODULE,
+  OWNER_ONLY_HOTSITE_MODULE_TYPES,
+} from '@ikaro/types';
 import {
   HotsiteModuleDuplicateError,
   HotsiteModuleOwnerOnlyError,
@@ -18,9 +22,9 @@ import { HotsiteModule, HotsiteModuleType, NavigationModuleData } from './hotsit
 
 // Modules only the platform-owner tenant may hold (UC-131). A template never carries one (the
 // catalogue spec excludes them), and the template materializer keeps the owner's own.
-export const OWNER_ONLY_MODULE_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
-  'TRIAL_SIGNUP_CTA',
-]);
+export const OWNER_ONLY_MODULE_TYPES: ReadonlySet<HotsiteModuleType> = new Set(
+  OWNER_ONLY_HOTSITE_MODULE_TYPES,
+);
 
 // Modules whose section may carry a `presentation` at all. NAVIGATION is page chrome rendered by
 // the top bar, while CHATBOT is a floating widget.

@@ -165,8 +165,9 @@ describe('buildHotsiteModuleRenderPlan', () => {
     expect(plan[0].parsed.type).toBe('ABOUT');
   });
 
-  // It renders nothing until M26-S34, so it must neither take an alternation slot nor add a divider.
-  it('keeps an enabled TRIAL_SIGNUP_CTA out of the plan, so it shifts neither the alternation nor the dividers', () => {
+  // A fixed secondary-colour band like BOOKING_CTA: it is a section (so it is in the plan) but never
+  // alternates, and it takes the same alternation slot BOOKING_CTA takes.
+  it('puts an enabled TRIAL_SIGNUP_CTA in the plan as a non-alternating section, exactly as BOOKING_CTA behaves', () => {
     const about = { title: 'Sobre nós', body: 'Conteúdo válido', imagePosition: 'left' as const };
     const contact = {
       showAddress: true,
@@ -175,27 +176,49 @@ describe('buildHotsiteModuleRenderPlan', () => {
       showEmail: false,
       showMap: false,
     };
-    const cta = { title: 'Teste grátis', ctaLabel: 'Começar' };
+    const plan = (type: 'TRIAL_SIGNUP_CTA' | 'BOOKING_CTA') =>
+      buildHotsiteModuleRenderPlan(
+        [
+          makeLayoutItem({ type: 'ABOUT', data: about }),
+          makeLayoutItem({ type, data: { title: 'Teste grátis', ctaLabel: 'Começar' } }),
+          makeLayoutItem({ type: 'CONTACT', data: contact }),
+        ],
+        true,
+      );
 
-    const withCta = buildHotsiteModuleRenderPlan(
-      [
-        makeLayoutItem({ type: 'ABOUT', data: about }),
-        makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: cta }),
-        makeLayoutItem({ type: 'CONTACT', data: contact }),
-      ],
-      true,
+    const withCta = plan('TRIAL_SIGNUP_CTA');
+
+    expect(withCta.map((item) => item.parsed.type)).toEqual([
+      'ABOUT',
+      'TRIAL_SIGNUP_CTA',
+      'CONTACT',
+    ]);
+    expect(withCta[1].bgVariant).toBe('default');
+    // The band took the second slot, so CONTACT is the third and stays on the default surface.
+    expect(withCta[2].bgVariant).toBe('default');
+    expect(withCta.map((item) => item.bgVariant)).toEqual(
+      plan('BOOKING_CTA').map((item) => item.bgVariant),
     );
-    const without = buildHotsiteModuleRenderPlan(
+  });
+
+  it('leaves a disabled or invalid TRIAL_SIGNUP_CTA out of the plan', () => {
+    const disabled = buildHotsiteModuleRenderPlan(
       [
-        makeLayoutItem({ type: 'ABOUT', data: about }),
-        makeLayoutItem({ type: 'CONTACT', data: contact }),
+        makeLayoutItem({
+          type: 'TRIAL_SIGNUP_CTA',
+          enabled: false,
+          data: { title: 'T', ctaLabel: 'C' },
+        }),
       ],
-      true,
+      false,
+    );
+    const invalid = buildHotsiteModuleRenderPlan(
+      [makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: { title: '', ctaLabel: 'C' } })],
+      false,
     );
 
-    expect(withCta.map((item) => item.parsed.type)).toEqual(['ABOUT', 'CONTACT']);
-    expect(withCta.map((item) => item.bgVariant)).toEqual(without.map((item) => item.bgVariant));
-    expect(withCta[1].bgVariant).toBe('alt');
+    expect(disabled).toEqual([]);
+    expect(invalid).toEqual([]);
   });
 
   it('returns an empty plan when every enabled module is malformed', () => {
@@ -569,6 +592,42 @@ describe('section tokens in the render plan', () => {
     expect(plan[0].sectionTokens?.['--ba-section-text']).toBeDefined();
     expect(plan[1].sectionTokens).toBeUndefined();
     expect(plan[2].sectionTokens).toBeUndefined();
+  });
+
+  it.each([
+    ['background', undefined, '#FFFFFF'],
+    ['secondary', undefined, undefined],
+    ['primary', undefined, '#1F3A5F'],
+    ['custom', '#112233', '#112233'],
+  ] as const)(
+    'gives a TRIAL_SIGNUP_CTA the scoped tokens of its %s surface',
+    (surface, customColor, expectedBg) => {
+      const [item] = buildHotsiteModuleRenderPlan(
+        [
+          makeLayoutItem({
+            type: 'TRIAL_SIGNUP_CTA',
+            data: { title: 'Teste', ctaLabel: 'Ir' },
+            presentation: { surface, ...(customColor ? { customColor } : {}) },
+          }),
+        ],
+        false,
+        branding,
+      );
+
+      expect(item.sectionTokens?.['--ba-section-bg']).toBeDefined();
+      expect(item.sectionTokens?.['--ba-section-text']).toBeDefined();
+      if (expectedBg) expect(item.sectionTokens?.['--ba-section-bg']).toBe(expectedBg);
+    },
+  );
+
+  it('leaves a TRIAL_SIGNUP_CTA without a surface on its own secondary band (no scoped tokens)', () => {
+    const [item] = buildHotsiteModuleRenderPlan(
+      [makeLayoutItem({ type: 'TRIAL_SIGNUP_CTA', data: { title: 'Teste', ctaLabel: 'Ir' } })],
+      false,
+      branding,
+    );
+
+    expect(item.sectionTokens).toBeUndefined();
   });
 
   it('uses the module own customColor for the custom surface', () => {

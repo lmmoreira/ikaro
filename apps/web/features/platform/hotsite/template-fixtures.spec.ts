@@ -3,6 +3,7 @@ import type { HotsiteModuleResponse } from '@ikaro/types';
 import { buildTemplateManifest, CATALOGUE_TEMPLATE_IDS } from '@ikaro/hotsite-templates';
 import { parseManifestJson, type ManifestDraft } from './manifest-schema';
 import { buildHotsiteModuleRenderPlan, resolveHotsiteNavigation } from './page-model';
+import { NON_OWNER_CONTEXT } from './owner-context.fixture';
 
 // The six catalogue templates (packages/hotsite-templates) are the source of truth for each
 // composition: module order, enabled set, variants, presentation. Each is built through the same
@@ -21,7 +22,7 @@ function loadRaw(id: TemplateId): string {
 }
 
 function loadDraft(id: TemplateId): ManifestDraft {
-  const result = parseManifestJson(loadRaw(id));
+  const result = parseManifestJson(loadRaw(id), NON_OWNER_CONTEXT);
   if (!result.success) throw new Error(`${id}: ${result.error}`);
   return result.value;
 }

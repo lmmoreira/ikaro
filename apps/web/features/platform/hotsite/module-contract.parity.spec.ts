@@ -3,6 +3,7 @@ import {
   HOTSITE_MODULE_CONTRACT_CASES,
   HOTSITE_PRESENTATION_CONTRACT_CASES,
 } from '@ikaro/types/testing/hotsite-module-contract';
+import { OWNER_ONLY_HOTSITE_MODULE_TYPES } from '@ikaro/types';
 import { MODULE_ORDER } from './default-layout';
 import { isValidModuleData } from './module-schemas';
 import { HotsiteModulePresentationSchema, isValidPresentation } from './presentation-schema';
@@ -16,7 +17,7 @@ describe('module data contract (shared with @ikaro/validation)', () => {
   });
 
   it('covers every module type with at least one accepted and one rejected case', () => {
-    for (const type of MODULE_ORDER) {
+    for (const type of [...MODULE_ORDER, ...OWNER_ONLY_HOTSITE_MODULE_TYPES]) {
       const cases = HOTSITE_MODULE_CONTRACT_CASES.filter((c) => c.type === type);
       expect(
         cases.some((c) => c.valid),

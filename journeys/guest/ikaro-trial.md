@@ -3,7 +3,7 @@
 **Actor(s):** GUEST (any visitor; no account yet)
 **Goal:** A business owner opens Ikaro's own hotsite, reads what the platform offers and what it costs, signs in with Google, creates a tenant in a few fields and is told to check their email — without a human on Ikaro's side
 **UCs covered:** UC-127 (visitor signs up for a trial), UC-128 (public prices and slug check); the call to action that starts the flow is configured by UC-131 (`manager/hotsite.md`); the optional first-run checklist after the first login is UC-129 (`manager/onboarding.md`)
-**Status:** the BFF and backend half is built in M26 (S22 slug check, S23 prices, S24 signup session and tenant routes, S25 resend) and the public pages and Terms/Privacy hosting are built (M26-S33); still planned: S26 `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (no `TRIAL_SIGNUP_CTA` module type exists in code yet), S34 hotsite CTA
+**Status:** the BFF and backend half is built in M26 (S22 slug check, S23 prices, S24 signup session and tenant routes, S25 resend) and the public pages and Terms/Privacy hosting are built (M26-S33); the hotsite CTA is built too (S26 `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction, S34 component and editor panel)
 
 > Self-signup is the **default** way to create a tenant; the operator route (UC-024) is the exception path for exempt and partner tenants. The pages are served at `/ikaro-trial` and are **branded as the Ikaro tenant** (they take the platform-owner tenant's hotsite branding), so the prototype uses the shared hotsite look. They do not depend on the owner hotsite being published (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § The `/ikaro-trial` pages). This journey ends at the account-created page; what happens after the invitation email is `staff/login.md`.
 
@@ -14,7 +14,7 @@ flowchart TD
     classDef existing fill:#e6ffe6,stroke:#3a3
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
-    Hotsite(["Visitor on Ikaro's hotsite"]) --> Cta["❓ GAP: Hotsite with the trial CTA<br/>(TRIAL_SIGNUP_CTA module) — 01-ikaro-hotsite-cta"]
+    Hotsite(["Visitor on Ikaro's hotsite"]) --> Cta["✅ Hotsite with the trial CTA<br/>(TRIAL_SIGNUP_CTA module) — 01-ikaro-hotsite-cta"]
     Cta -->|"Testar grátis"| Details["❓ GAP: /ikaro-trial — features and price table<br/>BR / US switch — 02-ikaro-trial-details-br, 02b-…-us"]
     Details -.->|"prices loading / failed"| PriceStates["❓ GAP: 02c-…-prices-loading, 02d-…-prices-error<br/>signup stays possible"]
     Details -->|"Começar teste grátis"| Google["❓ GAP: Google sign-in — 03-signup-google-step"]
@@ -38,7 +38,7 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| Ikaro's own hotsite, section with the trial CTA | `TrialSignupCtaModule` (13th module type, platform-owner tenant only; the editor panel is `TrialSignupCtaConfigPanel`) | M26-S34 (contract and owner rule: M26-S26) | ❓ Gap |
+| Ikaro's own hotsite, section with the trial CTA | `TrialSignupCtaModule` (13th module type, platform-owner tenant only; the editor panel is `TrialSignupCtaConfigPanel`) | M26-S34 (contract and owner rule: M26-S26) | ✅ Built |
 | `/ikaro-trial` — details and BR price table (Brasil only until M28; the US variant is a documented non-goal) | `IkaroTrialDetails`, `TrialPriceTable` (`features/billing/components/public/`) | M26-S33 (data: S23 prices) | ✅ Built |
 | `/ikaro-trial/signup` — **both** the Google step and the business data form: the Google step renders until `GET /v1/public/signup/session` returns a session, then the form renders on the same route (Turnstile is verified only on the final submit) | `TrialGoogleStep`, `TrialSignupForm`, `SlugField`, `TrialAlreadyUsedNotice` | M26-S33 (data: S22 slug check, S24 session and signup) | ✅ Built |
 | `/ikaro-trial/account-unverified` — the Google account's email is not verified (the signup callback redirects here and sets no cookie) | `GoogleAccountUnverifiedNotice` | M26-S33 | ✅ Built (no prototype screen) |

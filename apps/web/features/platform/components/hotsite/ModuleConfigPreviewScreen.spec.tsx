@@ -76,6 +76,23 @@ describe('ModuleConfigPreviewScreen', () => {
     expect(leadForm).toBeUndefined();
   });
 
+  it('refuses to publish a call to action whose buffer would not pass its schema', async () => {
+    const user = userEvent.setup();
+    const { props } = renderScreen({
+      draft: {
+        ...DRAFT,
+        layout: [{ type: 'TRIAL_SIGNUP_CTA', enabled: true, data: { title: 'T', ctaLabel: 'C' } }],
+      } as unknown as HotsiteAdminContentResponse,
+      type: 'TRIAL_SIGNUP_CTA',
+      localData: { title: '', ctaLabel: 'C' },
+    });
+
+    await user.click(screen.getByTestId('preview-publish'));
+
+    expect(props.onPublish).not.toHaveBeenCalled();
+    expect(props.onPublishBlocked).toHaveBeenCalledTimes(1);
+  });
+
   it('passes a valid LEAD_FORM config along with the merged content', async () => {
     const user = userEvent.setup();
     const config = { audienceMode: 'CUSTOMER_ONLY', questions: [] };

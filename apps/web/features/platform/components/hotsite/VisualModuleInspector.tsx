@@ -5,9 +5,11 @@ import { useTranslations } from 'next-intl';
 import type { HotsiteAdminContentResponse, HotsiteModuleType } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
 import { DiscardChangesDialog } from '@/shared/components/DiscardChangesDialog';
+import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { LayoutTab } from './LayoutTab';
 import { MODULE_CONFIG_PANELS } from './hotsite-editor-lazy-panels';
 import { useLockedModulePanel } from './locked-module-panels-context';
+import { useApplyBlockedMessage } from './useApplyBlockedMessage';
 import type { ModuleBuffer } from './hotsite-module-buffer';
 
 interface VisualModuleInspectorProps {
@@ -79,6 +81,7 @@ export function VisualModuleInspector({
   }, [openType]);
 
   const lockedPanel = useLockedModulePanel(buffer?.type);
+  const applyBlockedMessage = useApplyBlockedMessage(buffer?.type, buffer?.localData);
   if (!buffer) {
     return (
       <div ref={structureRef} className="space-y-3" data-testid="visual-structure">
@@ -126,11 +129,15 @@ export function VisualModuleInspector({
           layout={layout}
         />
       )}
+      {applyBlockedMessage && (
+        <FeedbackMessage title={applyBlockedMessage} testId="visual-inspector-apply-blocked" />
+      )}
       <div className="flex gap-3">
         <Button
           type="button"
           className="flex-1"
           onClick={onApply}
+          disabled={Boolean(applyBlockedMessage)}
           data-testid="visual-inspector-apply"
         >
           {tShell('applyLabel')}

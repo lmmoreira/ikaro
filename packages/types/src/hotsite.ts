@@ -192,6 +192,13 @@ export interface LeadFormModuleData {
 // § TRIAL_SIGNUP_CTA). Same vocabulary as BookingCtaModuleData; the link target is fixed to
 // /ikaro-trial and is deliberately not a field. The section background is the section-level
 // `presentation.surface`, not module data.
+// The one list of modules only the platform-owner tenant may hold: the backend layout rules, the
+// editor's layout registry and the template catalogue spec all read it, so a second owner-only type
+// is one entry here.
+export const OWNER_ONLY_HOTSITE_MODULE_TYPES = [
+  'TRIAL_SIGNUP_CTA',
+] as const satisfies readonly HotsiteModuleType[];
+
 export interface TrialSignupCtaModuleData {
   variant?: 'centered' | 'left-aligned';
   title: string;
@@ -499,6 +506,8 @@ export interface HotsiteManifestResponse extends HotsiteResponse {
 
 export interface HotsiteAdminContentResponse extends HotsiteResponse {
   updatedAt: string;
+  /** Whether the calling tenant is the platform owner: the editor offers OWNER_ONLY_HOTSITE_MODULE_TYPES only then. */
+  isPlatformOwner: boolean;
 }
 
 export interface PublishHotsiteResponse {

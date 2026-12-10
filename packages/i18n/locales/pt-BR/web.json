@@ -1977,8 +1977,44 @@
             "statementImageHint": "A imagem vem de “Aparência da seção”, abaixo: adicione ali uma imagem de fundo."
           },
           "trialSignupCta": {
-            "unavailableTitle": "Configuração disponível em breve",
-            "unavailableBody": "A tela de configuração desta chamada ainda não foi liberada. O módulo salvo continua guardado, mas ainda não aparece no site. Ele pode ser ligado ou desligado na lista de módulos."
+            "defaultTitle": "Teste grátis por 14 dias",
+            "defaultCtaLabel": "Testar grátis por 14 dias",
+            "titleLabel": "Título",
+            "titleHint": "Até {max} caracteres.",
+            "subtitleLabel": "Descrição (opcional)",
+            "subtitleHint": "Até {max} caracteres. Vazio = a seção mostra só o título e o botão.",
+            "ctaLabelLabel": "Texto do botão",
+            "ctaLabelHint": "Até {max} caracteres. O botão leva para a página de cadastro (/ikaro-trial); o destino não é editável.",
+            "variantLabel": "Layout",
+            "variantCentered": "Centralizado",
+            "variantLeftAligned": "Alinhado à esquerda",
+            "errors": {
+              "title": {
+                "empty": "Informe o título.",
+                "tooLong": "O título pode ter no máximo {max} caracteres (você digitou {count})."
+              },
+              "subtitle": {
+                "tooLong": "A descrição pode ter no máximo {max} caracteres (você digitou {count})."
+              },
+              "ctaLabel": {
+                "empty": "Informe o texto do botão.",
+                "tooLong": "O texto do botão pode ter no máximo {max} caracteres (você digitou {count})."
+              }
+            },
+            "applyBlocked": "Não é possível aplicar: {issues}.",
+            "applyIssues": {
+              "title": {
+                "empty": "informe o título",
+                "tooLong": "corrija o título (máx. {max} caracteres)"
+              },
+              "subtitle": {
+                "tooLong": "corrija a descrição (máx. {max} caracteres)"
+              },
+              "ctaLabel": {
+                "empty": "informe o texto do botão",
+                "tooLong": "corrija o texto do botão (máx. {max} caracteres)"
+              }
+            }
           },
           "presentation": {
             "title": "Aparência da seção",

@@ -20,7 +20,7 @@ flowchart TD
     Editor --> ConfigModule(("Click 'Configurar' em um módulo (M13-S36)"))
     ConfigModule --> ModuleConfig["ModuleConfigShell + painel por tipo<br/>(ex.: HeroConfigPanel, 12 tipos)"]
     ModuleConfig --> Editor
-    ConfigModule -->|"UC-131 (só o tenant da Ikaro)"| TrialPanel["❓ GAP: TrialSignupCtaConfigPanel<br/>módulo TRIAL_SIGNUP_CTA (planejado, Billing)"]
+    ConfigModule -->|"UC-131 (só o tenant da Ikaro)"| TrialPanel["✅ TrialSignupCtaConfigPanel<br/>módulo TRIAL_SIGNUP_CTA (M26-S34)"]
     TrialPanel --> Editor
     Editor --> EditSeo(("Edita título/descrição SEO"))
 
@@ -102,8 +102,8 @@ Folder: `manager/prototypes/hotsite/`
 | `01d-module-config-hero.html` | Per-module config drill-down (HERO, complete shipped field set) | — | ✅ Criado |
 | `01e-module-config-chatbot.html` | Per-module config drill-down (CHATBOT, 9º tipo — implementado `M19-S12`) | UC-027 Section B | ✅ Criado |
 | `01f-module-config.html` | Per-module config drill-down for the seven remaining module types | UC-027 Section B | ✅ Criado |
-| `01g-module-config-trial-signup-cta.html` | Per-module config drill-down for the planned `TRIAL_SIGNUP_CTA` module (Ikaro's tenant only) | UC-131 | ❓ GAP — planned Billing milestone (Draft) |
-| `01h-module-config-trial-signup-cta-erro.html` | Same panel with validation errors (title over 80 characters, empty button label) | UC-131 | ❓ GAP — planned Billing milestone (Draft) |
+| `01g-module-config-trial-signup-cta.html` | Per-module config drill-down for the `TRIAL_SIGNUP_CTA` module (Ikaro's tenant only) | UC-131 | ✅ Built (M26-S34) |
+| `01h-module-config-trial-signup-cta-erro.html` | Same panel with validation errors (title over 80 characters, empty button label) | UC-131 | ✅ Built (M26-S34) |
 | `02-preview.html` | Draft preview mock | — | ✅ Criado |
 | `03-publish-success.html` | Publish confirmation | UC-027 | ✅ Criado |
 | `03b-unpublish-success.html` | Unpublish confirmation (zona de risco) | UC-027 | ✅ Criado |
@@ -142,5 +142,5 @@ Templates é o primeiro comando do editor visual (abre a galeria no inspetor) e 
 - **Painel de configuração (`01g`):** segue o padrão dos painéis de módulo (`ModuleConfigPanelProps`): "Título" (1–80), "Descrição" (opcional, até 200), "Texto do botão" (1–30), alinhamento (centralizado ou à esquerda) e a "Aparência da seção" compartilhada (só o fundo da seção, como o rodapé). Não há botão de exibir/ocultar no painel: ligar e desligar o módulo é a chave da linha na aba Layout, como em todo módulo. O destino do botão é fixo e não editável. Os erros de validação estão em `01h`.
 - **Quem vê:** o editor só oferece o módulo ao tenant dono da plataforma — ele pergunta ao backend se o tenant é o dono, sem comparar o slug no cliente — e a API rejeita o módulo em qualquer outro tenant. Templates nunca trazem o módulo.
 - **Contrato e regras:** `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA; fluxo do gerente em `docs/USE_CASES.md` UC-131.
-- **Como o editor sabe:** o backend devolve `isPlatformOwner` no `GET`/`PATCH /v1/tenants/hotsite` (M26-S26); a linha do módulo e o painel real chegam na M26-S34.
+- **Como o editor sabe:** o backend devolve `isPlatformOwner` no `GET`/`PATCH /v1/tenants/hotsite` (M26-S26); a linha do módulo (a 13ª, desligada, com título e texto iniciais válidos) e o painel real, nos dois editores, foram entregues na M26-S34.
 

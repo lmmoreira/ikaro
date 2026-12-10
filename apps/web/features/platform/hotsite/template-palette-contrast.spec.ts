@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applyBranding, contrastRatio } from './apply-branding';
 import { parseManifestJson } from './manifest-schema';
 import { buildHotsiteModuleRenderPlan } from './page-model';
+import { NON_OWNER_CONTEXT } from './owner-context.fixture';
 
 const IDENTITY = { brandName: 'Marca Exemplo', tagline: 'Slogan de exemplo' };
 const TEMPLATES = [...CATALOGUE_TEMPLATE_IDS];
@@ -56,7 +57,10 @@ describe('top bar, navigation and footer tokens (G14)', () => {
 
 describe('text over an overlay (G20)', () => {
   it.each(TEMPLATES)('%s: every solid-overlay photo section gets readable text', (id) => {
-    const result = parseManifestJson(JSON.stringify(buildTemplateManifest(id, 'pt-BR', IDENTITY)));
+    const result = parseManifestJson(
+      JSON.stringify(buildTemplateManifest(id, 'pt-BR', IDENTITY)),
+      NON_OWNER_CONTEXT,
+    );
     if (!result.success) throw new Error(result.error);
     const { branding, layout } = result.value;
     const plan = buildHotsiteModuleRenderPlan(

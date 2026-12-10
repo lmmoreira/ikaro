@@ -97,4 +97,42 @@ describe('ModuleConfigShell', () => {
 
     expect(screen.getByTestId('field').closest('.bg-card')).not.toBeNull();
   });
+
+  describe('when Apply is blocked', () => {
+    it('disables both Apply buttons and shows the reason in the pane, on desktop and on mobile', () => {
+      renderShell({ applyBlockedMessage: 'Não é possível aplicar: informe o título.' });
+
+      expect(screen.getByTestId('module-config-apply-desktop')).toBeDisabled();
+      expect(screen.getByTestId('module-config-apply-mobile')).toBeDisabled();
+      const message = 'Não é possível aplicar: informe o título.';
+      expect(
+        within(screen.getByTestId('action-pane-desktop')).getByTestId(
+          'module-config-apply-blocked',
+        ),
+      ).toHaveTextContent(message);
+      expect(
+        within(screen.getByTestId('action-pane-mobile')).getByTestId(
+          'module-config-apply-blocked-mobile',
+        ),
+      ).toHaveTextContent(message);
+    });
+
+    it('keeps Preview and Cancel usable', async () => {
+      const user = userEvent.setup();
+      const props = renderShell({ applyBlockedMessage: 'x' });
+
+      await user.click(screen.getByTestId('module-config-cancel-desktop'));
+      await user.click(screen.getByTestId('module-config-preview-desktop'));
+
+      expect(props.onBack).toHaveBeenCalledOnce();
+      expect(props.onPreview).toHaveBeenCalledOnce();
+    });
+
+    it('shows nothing and leaves Apply enabled when nothing blocks it', () => {
+      renderShell({ applyBlockedMessage: null });
+
+      expect(screen.getByTestId('module-config-apply-desktop')).toBeEnabled();
+      expect(screen.queryByTestId('module-config-apply-blocked')).toBeNull();
+    });
+  });
 });

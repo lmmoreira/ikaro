@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { HotsiteModuleType } from '@ikaro/types';
+import { OWNER_ONLY_HOTSITE_MODULE_TYPES, type HotsiteModuleType } from '@ikaro/types';
 import { MODULE_ORDER } from '@/features/platform/hotsite/default-layout';
 import type {
   HotsiteModuleParsed,
@@ -25,6 +25,7 @@ vi.mock('./ServiceListModule', () => ({ ServiceListModule: marker('service-list'
 vi.mock('./GalleryModule', () => ({ GalleryModule: marker('gallery') }));
 vi.mock('./TestimonialsModule', () => ({ TestimonialsModule: marker('testimonials') }));
 vi.mock('./BookingCtaModule', () => ({ BookingCtaModule: marker('booking-cta') }));
+vi.mock('./TrialSignupCtaModule', () => ({ TrialSignupCtaModule: marker('trial-signup-cta') }));
 vi.mock('./AboutModule', () => ({ AboutModule: marker('about') }));
 vi.mock('./ContentBlockModule', () => ({ ContentBlockModule: marker('content-block') }));
 vi.mock('./ContactModule', () => ({ ContactModule: marker('contact') }));
@@ -33,8 +34,7 @@ vi.mock('./Footer', () => ({ Footer: marker('footer') }));
 vi.mock('./ChatbotWidget', () => ({ ChatbotWidget: marker('chatbot') }));
 
 // Every canonical module type and the marker it must render. NAVIGATION is page chrome and renders
-// nothing here, and neither does TRIAL_SIGNUP_CTA until its component ships (M26-S34). A type
-// missing from this table fails the coverage test below.
+// nothing here. A type missing from this table fails the coverage test below.
 const EXPECTED: Readonly<Record<HotsiteModuleType, string | null>> = {
   NAVIGATION: null,
   HERO: 'hero',
@@ -48,11 +48,11 @@ const EXPECTED: Readonly<Record<HotsiteModuleType, string | null>> = {
   FOOTER: 'footer',
   CHATBOT: 'chatbot',
   LEAD_FORM: 'lead-form',
-  TRIAL_SIGNUP_CTA: null,
+  TRIAL_SIGNUP_CTA: 'trial-signup-cta',
 };
 
-// Not in MODULE_ORDER: only the platform-owner tenant's editor offers it (owner-aware in M26-S34).
-const OWNER_ONLY_TYPES: readonly HotsiteModuleType[] = ['TRIAL_SIGNUP_CTA'];
+// Not in MODULE_ORDER: only the platform-owner tenant's editor offers it.
+const OWNER_ONLY_TYPES: readonly HotsiteModuleType[] = OWNER_ONLY_HOTSITE_MODULE_TYPES;
 
 const baseProps: Omit<HotsiteModuleViewProps, 'item'> = {
   slug: 'lavacar-bh',

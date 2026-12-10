@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
+import ptBRMessages from '@ikaro/i18n/locales/pt-BR/web.json';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -60,7 +62,9 @@ function setup(initial: HotsiteAdminContentResponse = draftOf([hero('original')]
   const onDraftChanged = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <NextIntlClientProvider locale="pt-BR" messages={ptBRMessages as AbstractIntlMessages}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </NextIntlClientProvider>
   );
   const rendered = renderHook(
     () => {
@@ -83,6 +87,11 @@ beforeEach(() => {
   vi.mocked(listHotsiteTemplates).mockReset();
   vi.mocked(listHotsiteTemplates).mockResolvedValue(makeTemplateSummaries());
 });
+
+// The layout is materialized after an apply, so NAVIGATION may sit in front of the template's own rows.
+function heroTitle(draft: HotsiteAdminContentResponse): unknown {
+  return draft.layout.find((module) => module.type === 'HERO')?.data.title;
+}
 
 describe('useHotsiteTemplateApplication', () => {
   describe('the catalogue', () => {
@@ -119,7 +128,7 @@ describe('useHotsiteTemplateApplication', () => {
       expect(body.content.layout[0].data.backgroundImageUrl).toBe(
         'shared/hotsite-templates/origem/v1/hero.webp',
       );
-      expect(result.current.draft.layout[0].data.title).toBe('Casa');
+      expect(heroTitle(result.current.draft)).toBe('Casa');
       expect(result.current.draft.isPublished).toBe(false);
       expect(result.current.controller.canUndo).toBe(true);
       expect(onDraftChanged).toHaveBeenCalledTimes(1);
@@ -186,9 +195,9 @@ describe('useHotsiteTemplateApplication', () => {
       const [, secondBody] = vi.mocked(applyHotsiteTemplate).mock.calls[1];
       expect(secondBody.content.layout[0].data.title).toBe('editado');
       // The stale first result was dropped; only the one computed from the edited draft landed.
-      expect(result.current.draft.layout[0].data.title).toBe('Casa segunda');
+      expect(heroTitle(result.current.draft)).toBe('Casa segunda');
       act(() => result.current.controller.undo());
-      expect(result.current.draft.layout[0].data.title).toBe('editado');
+      expect(heroTitle(result.current.draft)).toBe('editado');
     });
 
     it('does not repeat the request when the draft is unchanged', async () => {
@@ -309,7 +318,7 @@ describe('useHotsiteTemplateApplication', () => {
 
       act(() => result.current.controller.undo());
 
-      expect(result.current.draft.layout[0].data.title).toBe('original');
+      expect(heroTitle(result.current.draft)).toBe('original');
       expect(result.current.controller.undoConfirmOpen).toBe(false);
       expect(result.current.controller.canUndo).toBe(false);
       expect(result.current.controller.appliedTemplateId).toBeNull();
@@ -323,12 +332,12 @@ describe('useHotsiteTemplateApplication', () => {
 
       act(() => result.current.controller.undo());
       expect(result.current.controller.undoConfirmOpen).toBe(true);
-      expect(result.current.draft.layout[0].data.title).toBe('depois do template');
+      expect(heroTitle(result.current.draft)).toBe('depois do template');
 
       act(() => result.current.controller.cancelUndo());
       expect(result.current.controller.undoConfirmOpen).toBe(false);
       expect(result.current.controller.canUndo).toBe(true);
-      expect(result.current.draft.layout[0].data.title).toBe('depois do template');
+      expect(heroTitle(result.current.draft)).toBe('depois do template');
     });
 
     it('restores the pre-apply presentation once the discard is confirmed', async () => {
@@ -338,7 +347,7 @@ describe('useHotsiteTemplateApplication', () => {
 
       act(() => result.current.controller.confirmUndo());
 
-      expect(result.current.draft.layout[0].data.title).toBe('original');
+      expect(heroTitle(result.current.draft)).toBe('original');
       expect(result.current.controller.undoConfirmOpen).toBe(false);
       expect(result.current.controller.canUndo).toBe(false);
     });
@@ -351,7 +360,7 @@ describe('useHotsiteTemplateApplication', () => {
       await waitFor(() => expect(result.current.controller.appliedTemplateId).toBe('origem'));
       act(() => result.current.controller.undo());
 
-      expect(result.current.draft.layout[0].data.title).toBe('Casa');
+      expect(heroTitle(result.current.draft)).toBe('Casa');
     });
 
     it('is cleared when the editor says so (a successful publish)', async () => {

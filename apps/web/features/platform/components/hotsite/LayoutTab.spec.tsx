@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { HotsiteModuleResponse } from '@ikaro/types';
+import enMessages from '@ikaro/i18n/locales/en/web.json';
 import { renderWithIntl } from '@/test-utils';
 import { LayoutTab, reorderLayout } from './LayoutTab';
 
@@ -278,5 +279,45 @@ describe('LayoutTab — pinned NAVIGATION row', () => {
 
     expect(screen.getByText('Navegação')).toBeInTheDocument();
     expect(screen.getByText('Bloco de conteúdo')).toBeInTheDocument();
+  });
+});
+
+describe("LayoutTab — the platform owner's call-to-action row", () => {
+  const OWNER_LAYOUT: HotsiteModuleResponse[] = [
+    { type: 'HERO', enabled: true, data: {} },
+    { type: 'TRIAL_SIGNUP_CTA', enabled: false, data: { title: 'T', ctaLabel: 'C' } },
+  ];
+
+  it('shows the row with its translated label, in both locales', () => {
+    const { unmount } = renderWithIntl(
+      <LayoutTab layout={OWNER_LAYOUT} onChange={vi.fn()} onConfigure={vi.fn()} />,
+    );
+    expect(screen.getByText('Chamada para teste grátis')).toBeInTheDocument();
+    unmount();
+
+    renderWithIntl(<LayoutTab layout={OWNER_LAYOUT} onChange={vi.fn()} onConfigure={vi.fn()} />, {
+      locale: 'en',
+      messages: enMessages,
+    });
+    expect(screen.getByText('Free trial call to action')).toBeInTheDocument();
+  });
+
+  it('opens its panel from Configure and turns it on from the row switch', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onConfigure = vi.fn();
+    renderWithIntl(
+      <LayoutTab layout={OWNER_LAYOUT} onChange={onChange} onConfigure={onConfigure} />,
+    );
+
+    await user.click(
+      document.querySelector<HTMLElement>(
+        '[data-testid="layout-row-configure"][data-module-type="TRIAL_SIGNUP_CTA"]',
+      )!,
+    );
+    expect(onConfigure).toHaveBeenCalledWith('TRIAL_SIGNUP_CTA');
+
+    await user.click(screen.getByTestId('layout-row-toggle-TRIAL_SIGNUP_CTA'));
+    expect(onChange).toHaveBeenCalledWith([OWNER_LAYOUT[0], { ...OWNER_LAYOUT[1], enabled: true }]);
   });
 });

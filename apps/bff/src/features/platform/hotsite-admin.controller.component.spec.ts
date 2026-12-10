@@ -40,6 +40,7 @@ const contentResponse: HotsiteAdminContentResponse = {
   seo: { title: null, description: null, ogImageUrl: '' },
   isPublished: false,
   updatedAt: '2026-07-29T00:00:00.000Z',
+  isPlatformOwner: true,
 };
 
 describe('HotsiteAdminController (component)', () => {
@@ -96,6 +97,8 @@ describe('HotsiteAdminController (component)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.seo.ogImageUrl).toBe('');
+      // The editor reads it to offer the owner-only module; the BFF forwards it and decides nothing.
+      expect(res.body.isPlatformOwner).toBe(true);
       expect(backendHttpService.get).toHaveBeenCalledWith('/tenants/hotsite');
     });
 
@@ -124,6 +127,7 @@ describe('HotsiteAdminController (component)', () => {
         .send({ seo: { title: 'Lavacar Estrela — Agendamento', ogImageUrl: '' } });
 
       expect(res.status).toBe(200);
+      expect(res.body.isPlatformOwner).toBe(true);
       expect(backendHttpService.patch).toHaveBeenCalledWith('/tenants/hotsite', {
         seo: { title: 'Lavacar Estrela — Agendamento', ogImageUrl: '' },
       });

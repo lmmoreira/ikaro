@@ -12,6 +12,7 @@ import { HeroModule } from './HeroModule';
 import { LeadFormModule } from './LeadFormModule';
 import { ServiceListModule } from './ServiceListModule';
 import { TestimonialsModule } from './TestimonialsModule';
+import { TrialSignupCtaModule } from './TrialSignupCtaModule';
 
 export interface HotsiteModuleViewProps {
   readonly item: HotsiteModuleRenderPlanItem;
@@ -86,9 +87,7 @@ export function HotsiteModuleView({
     case 'LEAD_FORM':
       return <LeadFormModule data={parsed.data} slug={slug} {...section} />;
     case 'TRIAL_SIGNUP_CTA':
-      // The contract and the owner rule ship first (M26-S26); the component is M26-S34, so an
-      // owner's saved entry renders nothing until then.
-      return null;
+      return <TrialSignupCtaModule data={parsed.data} {...section} />;
     case 'FOOTER':
       return (
         <Footer

@@ -14,6 +14,7 @@ import type {
   LeadFormModuleData,
   ServiceListModuleData,
   TestimonialsModuleData,
+  TrialSignupCtaModuleData,
 } from '@ikaro/types';
 import type {
   HotsiteModuleParsed,
@@ -62,6 +63,9 @@ vi.mock('@/shells/hotsite/components/LeadFormModule', () => ({
 vi.mock('@/shells/hotsite/components/ContentBlockModule', () => ({
   ContentBlockModule: () => <div data-testid="content-block-module" />,
 }));
+vi.mock('@/shells/hotsite/components/TrialSignupCtaModule', () => ({
+  TrialSignupCtaModule: () => <div data-testid="trial-signup-cta-module" />,
+}));
 
 const baseCtx = {
   tenantSlug: 'lavacar-bh',
@@ -109,6 +113,7 @@ describe('renderHotsitePreviewModule', () => {
     ['CHATBOT', 'chatbot-module', {} as ChatbotModuleData],
     ['LEAD_FORM', 'lead-form-module', {} as LeadFormModuleData],
     ['CONTENT_BLOCK', 'content-block-module', {} as ContentBlockModuleData],
+    ['TRIAL_SIGNUP_CTA', 'trial-signup-cta-module', {} as TrialSignupCtaModuleData],
   ] as const)('renders the %s module for a %s plan item', (type, testId, data) => {
     const result = renderHotsitePreviewModule(
       planItem({ type, data } as HotsiteModuleParsed),
@@ -145,6 +150,7 @@ describe('renderHotsitePreviewModule', () => {
       ['CHATBOT', 'chatbot-module'],
       ['LEAD_FORM', 'lead-form-module'],
       ['CONTENT_BLOCK', 'content-block-module'],
+      ['TRIAL_SIGNUP_CTA', 'trial-signup-cta-module'],
     ] as const;
 
     it.each(ALL_TYPES)(
@@ -167,6 +173,22 @@ describe('renderHotsitePreviewModule', () => {
         );
       },
     );
+
+    // The call to action is an in-flow section: its selection overlay covers the section in the
+    // flow, never the fixed bottom-right corner only the bubble chatbot uses.
+    it('overlays the call-to-action section in the flow, not as a fixed corner button', async () => {
+      const result = renderHotsitePreviewModule(
+        planItem({ type: 'TRIAL_SIGNUP_CTA', data: {} } as HotsiteModuleParsed),
+        0,
+        { ...baseCtx, selection },
+      );
+
+      renderWithIntl(<>{result}</>);
+
+      const overlay = await screen.findByTestId('preview-section-select');
+      expect(overlay).toHaveClass('absolute', 'inset-0');
+      expect(overlay).not.toHaveClass('fixed');
+    });
 
     it('renders no wrapper when there is no selection', () => {
       const result = renderHotsitePreviewModule(

@@ -1977,8 +1977,44 @@
             "statementImageHint": "The image comes from “Section appearance” below: add a background image there."
           },
           "trialSignupCta": {
-            "unavailableTitle": "Settings coming soon",
-            "unavailableBody": "The settings screen for this call to action is not available yet. The saved module stays saved but is not shown on the site yet. It can be turned on or off from the module list."
+            "defaultTitle": "Try it free for 14 days",
+            "defaultCtaLabel": "Start your free trial",
+            "titleLabel": "Title",
+            "titleHint": "Up to {max} characters.",
+            "subtitleLabel": "Description (optional)",
+            "subtitleHint": "Up to {max} characters. Empty = the section shows only the title and the button.",
+            "ctaLabelLabel": "Button text",
+            "ctaLabelHint": "Up to {max} characters. The button opens the sign-up page (/ikaro-trial); the destination cannot be edited.",
+            "variantLabel": "Layout",
+            "variantCentered": "Centered",
+            "variantLeftAligned": "Left-aligned",
+            "errors": {
+              "title": {
+                "empty": "Enter the title.",
+                "tooLong": "The title can have at most {max} characters (you typed {count})."
+              },
+              "subtitle": {
+                "tooLong": "The description can have at most {max} characters (you typed {count})."
+              },
+              "ctaLabel": {
+                "empty": "Enter the button text.",
+                "tooLong": "The button text can have at most {max} characters (you typed {count})."
+              }
+            },
+            "applyBlocked": "Cannot apply: {issues}.",
+            "applyIssues": {
+              "title": {
+                "empty": "enter the title",
+                "tooLong": "fix the title (max. {max} characters)"
+              },
+              "subtitle": {
+                "tooLong": "fix the description (max. {max} characters)"
+              },
+              "ctaLabel": {
+                "empty": "enter the button text",
+                "tooLong": "fix the button text (max. {max} characters)"
+              }
+            }
           },
           "presentation": {
             "title": "Section appearance",

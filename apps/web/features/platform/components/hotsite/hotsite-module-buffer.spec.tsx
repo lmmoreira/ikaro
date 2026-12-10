@@ -9,6 +9,7 @@ import {
   commitModuleBuffer,
   isDetailedModuleDirty,
   isModuleBufferDirty,
+  isModuleDataApplicable,
 } from './hotsite-module-buffer';
 
 function makeDraft(leadFormData: Record<string, unknown>): HotsiteAdminContentResponse {
@@ -165,6 +166,37 @@ describe('NAVIGATION and CONTENT_BLOCK buffers', () => {
 
     expect(commitModuleBuffer({ type: 'CONTENT_BLOCK', localData }, vi.fn(), onCommit)).toBe(true);
     expect(onCommit).toHaveBeenCalledWith('CONTENT_BLOCK', localData);
+  });
+
+  describe('TRIAL_SIGNUP_CTA buffers', () => {
+    const CTA = { title: 'Teste grátis', ctaLabel: 'Testar' };
+
+    it('commits a complete buffer, with its section presentation alongside', () => {
+      const onCommit = vi.fn();
+      const localData = { ...CTA, presentation: { surface: 'primary' } };
+
+      expect(commitModuleBuffer({ type: 'TRIAL_SIGNUP_CTA', localData }, vi.fn(), onCommit)).toBe(
+        true,
+      );
+      expect(onCommit).toHaveBeenCalledWith('TRIAL_SIGNUP_CTA', localData);
+    });
+
+    // Negative guarantee: the module stays open and nothing reaches the draft.
+    it.each([
+      ['an empty title', { ...CTA, title: '' }],
+      ['a title over 80 characters', { ...CTA, title: 'x'.repeat(81) }],
+      ['an empty button label', { ...CTA, ctaLabel: '' }],
+      ['a button label over 30 characters', { ...CTA, ctaLabel: 'x'.repeat(31) }],
+      ['a subtitle over 200 characters', { ...CTA, subtitle: 'x'.repeat(201) }],
+    ])('does not commit a buffer with %s', (_name, localData) => {
+      const onCommit = vi.fn();
+
+      expect(isModuleDataApplicable('TRIAL_SIGNUP_CTA', localData)).toBe(false);
+      expect(commitModuleBuffer({ type: 'TRIAL_SIGNUP_CTA', localData }, vi.fn(), onCommit)).toBe(
+        false,
+      );
+      expect(onCommit).not.toHaveBeenCalled();
+    });
   });
 
   it('is clean for an untouched NAVIGATION buffer and dirty once an item changes', () => {
