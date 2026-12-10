@@ -7,7 +7,7 @@
 - **Context**: `apps/web/shells/dashboard/components/` (`topbar-status-context.tsx`, `Topbar.tsx`, `TopbarBillingBadge.tsx`), the booking, services, team and billing pages that set a status, and the three section layouts that seed one
 - **Created**: 2026-12-03
 - **Discovered**: M26-S41 (PR #880), 2026-12-03. Adding the fourth status badge to the topbar showed that each feature repeats the same four steps (a slot in the context, a setter, a route gate, a label source). The PR followed the existing convention on purpose; this TD records the alternative.
-- **State**: Open, one story; it begins with `/story-discovery`.
+- **State**: ✅ Done — implemented and merged via PR #904 (2026-12-10).
 - **Related**: `plan/M26-TENANT-BILLING-COLLECTION-LAUNCH.md` § M26-S41 (the fourth slot), `docs/ENGINEERING_RULES_FRONTEND.md` (UI layer model: shells have "the topbar status context"; § Known reach-ups)
 
 ## Problem
@@ -46,7 +46,7 @@ Rejected, with reasons:
 
 ## Stories
 
-### Story 0 — One generic topbar badge slot ⚪
+### Story 0 — One generic topbar badge slot ⚪ ✅ Done
 
 **Agent:** frontend-ts
 **Complexity:** M
