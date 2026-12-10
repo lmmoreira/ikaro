@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { suggestSlugs } from './slug-suggestions';
+import { slugFromName, suggestSlugs } from './slug-suggestions';
+
+describe('slugFromName', () => {
+  it.each([
+    ['Lavacar BeloAuto', 'lavacar-beloauto'],
+    ['  Lavação  Belo & Auto!! ', 'lavacao-belo-auto'],
+    ['Açaí do Zé', 'acai-do-ze'],
+    ['---', ''],
+    ['', ''],
+  ])('turns %j into %j', (name, slug) => {
+    expect(slugFromName(name)).toBe(slug);
+  });
+
+  it('cuts to the backend bound without ending on a hyphen', () => {
+    const slug = slugFromName('Lava rápido do bairro alto da serra grande');
+    expect(slug.length).toBeLessThanOrEqual(30);
+    expect(slug).toBe('lava-rapido-do-bairro-alto-da');
+    expect(slug.endsWith('-')).toBe(false);
+  });
+});
 
 describe('suggestSlugs', () => {
   it('offers the typed slug with a suffix, at most three', () => {

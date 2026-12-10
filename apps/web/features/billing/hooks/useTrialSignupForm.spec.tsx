@@ -77,6 +77,43 @@ describe('useTrialSignupForm — fields', () => {
     expect(result.current.values.slug).toBe('lava-car');
     expect(result.current.values.taxId).toBe('12.345.678/0001-90');
   });
+
+  it('proposes the address from the business name when the name field is left', () => {
+    const { result } = setup();
+
+    act(() => result.current.onBusinessNameChange('Lavação Belo Auto & Cia'));
+    act(() => result.current.onBusinessNameBlur());
+
+    expect(result.current.values.slug).toBe('lavacao-belo-auto-cia');
+  });
+
+  it('follows a changed name while the address was never chosen, then stops once it was typed', () => {
+    const { result } = setup();
+
+    act(() => result.current.onBusinessNameChange('Lavacar'));
+    act(() => result.current.onBusinessNameBlur());
+    act(() => result.current.onBusinessNameChange('Lavacar Top'));
+    act(() => result.current.onBusinessNameBlur());
+    expect(result.current.values.slug).toBe('lavacar-top');
+
+    act(() => result.current.onSlugChange('meu-lava'));
+    act(() => result.current.onBusinessNameChange('Outro Nome'));
+    act(() => result.current.onBusinessNameBlur());
+    expect(result.current.values.slug).toBe('meu-lava');
+  });
+
+  it('never overwrites an address picked from the suggestions, and refills once it is cleared', () => {
+    const { result } = setup();
+
+    act(() => result.current.onBusinessNameChange('Lavacar'));
+    act(() => result.current.chooseSlug('lavacar-br'));
+    act(() => result.current.onBusinessNameBlur());
+    expect(result.current.values.slug).toBe('lavacar-br');
+
+    act(() => result.current.onSlugChange(''));
+    act(() => result.current.onBusinessNameBlur());
+    expect(result.current.values.slug).toBe('lavacar');
+  });
 });
 
 describe('useTrialSignupForm — submit', () => {

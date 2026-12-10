@@ -24,6 +24,7 @@
 
 ## BFF as built (M26-S22–S24; `apps/bff/src/features/platform/signup.public.controller.ts`, `features/billing/billing.public.controller.ts`)
 
+- **Address proposal:** leaving the business name fills the address field from it (`slugFromName`); it keeps following the name until the visitor types or picks an address, and the live check then judges it.
 - **Throttles** (in-memory `@Throttle`, best-effort per instance): the slug check is 30 requests per minute per IP; the tenant `POST` is 10 per minute per IP (the hard controls are Turnstile, the trial rule and the per-tax-id rule).
 - **Caching:** the slug check, the session read and the tenant `POST` answer `Cache-Control: no-store` (a cached `available` would be wrong the moment someone takes the slug); the public prices answer `public, max-age=300`.
 - **Cookies** (`features/auth/signup-session.service.ts`): the signup session cookie is `__Host-signup_session` in production (`signup_session` elsewhere) and the resend credential cookie is `__Host-signup_resend` (`signup_resend` elsewhere). The tenant `POST` replaces the signup cookie with the resend credential only on success; the visitor's email and name come from the session, never from the body.

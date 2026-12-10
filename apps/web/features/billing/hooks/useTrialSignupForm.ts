@@ -15,6 +15,7 @@ import {
   type SignupFailure,
   type TrialFormValues,
 } from '../model/trial-signup-form';
+import { slugFromName } from '../model/slug-suggestions';
 import { maskTaxId } from '../model/tax-id-mask';
 import { useCreateTenantSignup } from './useCreateTenantSignup';
 import { useCountdown } from './useCountdown';
@@ -65,16 +66,27 @@ type TurnstileGate = ReturnType<typeof useTurnstileGate>;
 
 function useTrialFormValues(feedback: Feedback, onEdited: () => void) {
   const [values, setValues] = useState<TrialFormValues>(emptyTrialFormValues());
+  // Once the visitor has typed or picked an address, leaving the name never overwrites it; an empty
+  // address is "not chosen" again, so it follows the name.
+  const [slugChosen, setSlugChosen] = useState(false);
   const set = <K extends keyof TrialFormValues>(key: K) =>
     feedback.edit((value: TrialFormValues[K]) => {
       onEdited();
       setValues((current) => ({ ...current, [key]: value }));
     });
+  const setSlug = set('slug');
 
   return {
     values,
     onBusinessNameChange: set('businessName'),
-    onSlugChange: (value: string): void => set('slug')(value.toLowerCase()),
+    // Leaving the business name proposes the address from it (the availability check then judges it).
+    onBusinessNameBlur: (): void => {
+      if (!slugChosen) setSlug(slugFromName(values.businessName));
+    },
+    onSlugChange: (value: string): void => {
+      setSlugChosen(value !== '');
+      setSlug(value.toLowerCase());
+    },
     onTaxIdChange: (value: string): void => set('taxId')(maskTaxId(value)),
     onTermsChange: set('termsAccepted'),
   };

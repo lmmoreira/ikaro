@@ -12,6 +12,7 @@ interface TrialTextFieldProps {
   readonly label: string;
   readonly value: string;
   readonly onChange?: (value: string) => void;
+  readonly onBlur?: () => void;
   readonly error?: string;
   readonly errorId?: string;
   // Focus registration and the invalid attributes from the form's feedback hook.
@@ -32,6 +33,7 @@ export function TrialTextField({
   label,
   value,
   onChange,
+  onBlur,
   error,
   errorId,
   binding,
@@ -61,6 +63,7 @@ export function TrialTextField({
         invalid={Boolean(error)}
         className="w-full px-3.5 py-2.5"
         onChange={(event) => onChange?.(event.target.value)}
+        onBlur={onBlur}
         {...binding}
       />
       {error && errorId ? (

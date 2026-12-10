@@ -258,6 +258,7 @@ export function TrialSignupForm({
           label={t('form.businessName.label')}
           value={values.businessName}
           onChange={form.onBusinessNameChange}
+          onBlur={form.onBusinessNameBlur}
           error={feedback.fieldErrors.businessName}
           errorId={feedback.fieldErrorId('businessName')}
           binding={feedback.fieldProps('businessName')}

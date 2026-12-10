@@ -9,6 +9,19 @@ const SLUG_MAX_LENGTH = 30;
 const SUFFIXES = ['-1', '-br', '-app'] as const;
 const MAX_SUGGESTIONS = 3;
 
+// The address proposed from the business name once the visitor leaves that field: accents dropped
+// (`Lavação` → `lavacao`), every run of other characters one hyphen, cut to the backend bound. Only a
+// proposal: the availability check judges it like any typed slug and the visitor can still edit it.
+export function slugFromName(name: string): string {
+  const collapsed = name
+    .normalize('NFD')
+    .replaceAll(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-+|-+$/g, '');
+  return collapsed.slice(0, SLUG_MAX_LENGTH).replace(/-+$/, '');
+}
+
 function normalizeBase(typed: string): string {
   return typed
     .trim()

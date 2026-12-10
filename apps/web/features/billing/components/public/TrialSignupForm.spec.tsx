@@ -107,6 +107,20 @@ describe('TrialSignupForm — fields', () => {
     expect(JSON.stringify(body)).not.toContain('Maria');
   });
 
+  it('fills the address from the business name when that field is left, and the visitor can still edit it', () => {
+    renderForm();
+
+    type('trial-business-name', 'Lavação Belo Auto');
+    expect(screen.getByTestId('trial-slug')).toHaveValue('');
+    fireEvent.blur(screen.getByTestId('trial-business-name'));
+    expect(screen.getByTestId('trial-slug')).toHaveValue('lavacao-belo-auto');
+
+    type('trial-slug', 'meu-endereco');
+    type('trial-business-name', 'Outro Nome');
+    fireEvent.blur(screen.getByTestId('trial-business-name'));
+    expect(screen.getByTestId('trial-slug')).toHaveValue('meu-endereco');
+  });
+
   it('offers Brasil only, with no US option', () => {
     renderForm();
 
