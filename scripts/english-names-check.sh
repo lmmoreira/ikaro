@@ -12,17 +12,19 @@
 # of added i18n locale lines; `data-testid` / `testId` values; and the names an added line exports.
 # Strings, comments and test copy are not read: a spec or a UI text is legitimately Portuguese.
 #
-# The word list is closed on purpose: Portuguese words that are not English and short enough to be
-# hit by accident are left out. Add a word when a real case slips through (M26-S33: entrar, conta,
-# criada, termos, privacidade shipped as routes and i18n keys).
+# The word list is closed on purpose and lives in packages/architecture-check/architecture-policy.json
+# (`englishNames.portugueseWords`), shared with the `english-names` detector that enforces the same rule
+# on every push and in CI over the whole codebase. This script is the quick, branch-scoped preview.
 
 set -uo pipefail
+policy="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/packages/architecture-check/architecture-policy.json"
 base="${1:-main}"
 cd "$(git rev-parse --show-toplevel)"
 
 scope=(apps packages ':!packages/i18n/locales' ':!packages/hotsite-templates/copy')
 
-words='conta contas criada criado entrar sair termos privacidade verificada verificado cliente clientes agendar agendamento agendamentos servico servicos minha meus senha usuario usuarios empresa negocio falar reenviar painel equipe pagamento cobranca cobrancas plano planos dados nome endereco telefone cadastro cadastrar voltar proximo anterior salvar excluir editar confirmar enviar aceitar recusar pedido vencimento referencia situacao historico teste gratis sucesso erro aviso ajuda suporte'
+# One word list for this check and the `english-names` detector: the policy file's.
+words=$(node -p "require(process.argv[1]).englishNames.portugueseWords.join(' ')" "$policy") || exit 0
 
 # The paths a branch adds or renames, then the added lines, as `path<TAB>text`.
 paths=$(git diff "$base"...HEAD --name-only --diff-filter=AR -- "${scope[@]}" 2>/dev/null || true)

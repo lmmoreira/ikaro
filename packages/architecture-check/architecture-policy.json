@@ -1103,6 +1103,71 @@
       "rationale": "Platform context integration app — scoped to platform's own aggregates. LeadFormSubmissionEntity added M20-S06 for the new admin submissions list/detail controller integration tests. LeadFormAnswerEntity added M20-S12 for the new search/filters/filter-options controller integration tests."
     }
   ],
+  "englishNames": {
+    "portugueseWords": [
+      "conta",
+      "contas",
+      "criada",
+      "criado",
+      "entrar",
+      "sair",
+      "termos",
+      "privacidade",
+      "verificada",
+      "verificado",
+      "cliente",
+      "clientes",
+      "agendar",
+      "agendamento",
+      "agendamentos",
+      "servico",
+      "servicos",
+      "minha",
+      "meus",
+      "senha",
+      "usuario",
+      "usuarios",
+      "empresa",
+      "negocio",
+      "falar",
+      "reenviar",
+      "painel",
+      "equipe",
+      "pagamento",
+      "cobranca",
+      "cobrancas",
+      "plano",
+      "planos",
+      "dados",
+      "nome",
+      "endereco",
+      "telefone",
+      "cadastro",
+      "cadastrar",
+      "voltar",
+      "proximo",
+      "anterior",
+      "salvar",
+      "excluir",
+      "editar",
+      "confirmar",
+      "enviar",
+      "aceitar",
+      "recusar",
+      "pedido",
+      "vencimento",
+      "referencia",
+      "situacao",
+      "historico",
+      "teste",
+      "gratis",
+      "sucesso",
+      "erro",
+      "aviso",
+      "ajuda",
+      "suporte"
+    ]
+  },
   "exceptions": [
     {
       "rule": "knip-unused-dependency",
@@ -1543,6 +1608,118 @@
       "rationale": "This fixture intentionally renders the gallery's native runtime-image boundary so the component test exercises the same published gallery markup as production.",
       "owner": "web",
       "reviewBy": "2026-11-30"
+    },
+    {
+      "rule": "english-names",
+      "path": "apps/web/app/[slug]/servicos/[serviceSlug]/page.tsx",
+      "name": "apps/web/app/[slug]/servicos/[serviceSlug]/page.tsx",
+      "rationale": "The public service page route `/[slug]/servicos/...` predates the English-only rule; renaming it changes a live, indexed URL (it needs redirects), so it is renamed in its own change.",
+      "owner": "hotsite",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/en/web.json",
+      "name": "agendamento",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/en/web.json",
+      "name": "plano",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/en/web.json",
+      "name": "cobrancas",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/en/web.json",
+      "name": "dados",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/en/web.json",
+      "name": "dadosShort",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/pt-BR/web.json",
+      "name": "agendamento",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/pt-BR/web.json",
+      "name": "plano",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/pt-BR/web.json",
+      "name": "cobrancas",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/pt-BR/web.json",
+      "name": "dados",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "packages/i18n/locales/pt-BR/web.json",
+      "name": "dadosShort",
+      "rationale": "A locale key that predates the English-only rule, read by the Billing and booking components; it is renamed with its call sites in both locales in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "apps/web/features/billing/components/BillingChargesTab.tsx",
+      "name": "billing-tab-cobrancas",
+      "rationale": "A test id that mirrors a Billing tab slug (`?tab=plano`, `cobrancas`, `dados`), a live URL value; it is renamed with the tab slugs and the E2E selectors in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "apps/web/features/billing/components/BillingIdentityTab.tsx",
+      "name": "billing-tab-dados",
+      "rationale": "A test id that mirrors a Billing tab slug (`?tab=plano`, `cobrancas`, `dados`), a live URL value; it is renamed with the tab slugs and the E2E selectors in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "rule": "english-names",
+      "path": "apps/web/features/billing/components/BillingPlanTab.tsx",
+      "name": "billing-tab-plano",
+      "rationale": "A test id that mirrors a Billing tab slug (`?tab=plano`, `cobrancas`, `dados`), a live URL value; it is renamed with the tab slugs and the E2E selectors in one change.",
+      "owner": "billing",
+      "reviewBy": "2027-03-31"
     }
   ],
   "projects": [

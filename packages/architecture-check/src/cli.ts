@@ -13,6 +13,7 @@ import {
   checkDocOrientation,
   checkDocSizeAnnotations,
   checkDomainEventsHaveAuditLogSubscription,
+  checkEnglishNames,
   checkEntityBuilderPrimaryKeyDefaults,
   checkErrorMapperCoverage,
   checkGlobalModuleExportPairing,
@@ -43,6 +44,7 @@ import {
   type ConstructionValidationTarget,
   type DocLinkIntegrityPolicy,
   type DocOrientationPolicy,
+  type EnglishNamesException,
   type ErrorMapperException,
   type ExternalSideEffectPort,
   type IkaroTypesDriftException,
@@ -78,6 +80,7 @@ const policy = JSON.parse(
   docLinkIntegrity?: DocLinkIntegrityPolicy;
   docOrientation?: DocOrientationPolicy;
   tenantAccessRouteMetadata?: TenantAccessRoutePolicy;
+  englishNames?: { portugueseWords: string[] };
   projects?: string[];
 };
 const projectPaths = policy.projects ?? [];
@@ -168,6 +171,16 @@ const jestCacheDirectoryExceptions: JestCacheDirectoryException[] = (policy.exce
     owner: exception.owner ?? '',
     reviewBy: exception.reviewBy ?? '',
   }));
+// Not filtered either: an entry missing a field must reach the detector, which rejects it.
+const englishNamesExceptions: EnglishNamesException[] = (policy.exceptions ?? [])
+  .filter((exception) => exception.rule === 'english-names')
+  .map((exception) => ({
+    path: exception.path ?? '',
+    name: exception.name ?? '',
+    rationale: exception.rationale ?? '',
+    owner: exception.owner ?? '',
+    reviewBy: exception.reviewBy ?? '',
+  }));
 const closedEnumRegistry = policy.closedEnumRegistry;
 if (!closedEnumRegistry?.length) {
   throw new Error('The architecture policy must register at least one closed-enum registry entry.');
@@ -205,6 +218,12 @@ const results = [
   checkDocLinkIntegrity(root, docLinkIntegrity, repositoryFiles),
   checkDocOrientation(root, docOrientation, repositoryFiles),
   checkJestCacheDirectory(root, repositoryFiles, jestCacheDirectoryExceptions),
+  checkEnglishNames(
+    root,
+    repositoryFiles,
+    policy.englishNames?.portugueseWords ?? [],
+    englishNamesExceptions,
+  ),
   checkTransactionalIo(backend, externalSideEffectPorts),
   checkTransactionalSaves(backend),
   checkErrorMapperCoverage(backend, intentionalErrorMapperGaps),
