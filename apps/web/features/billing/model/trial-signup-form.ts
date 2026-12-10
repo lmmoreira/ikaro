@@ -1,4 +1,4 @@
-import { SignupErrorCode } from '@ikaro/types';
+import { SignupErrorCode, isValidCnpj, isValidCpf } from '@ikaro/types';
 import { ApiError, AuthError, extractProblemDetailShape } from '@/shared/lib/api/errors';
 import type { CreateTenantSignupRequest } from '@/features/platform/api/signup';
 import { normalizeTaxId } from './identity-form';
@@ -6,9 +6,11 @@ import { normalizeTaxId } from './identity-form';
 // The signup form (UC-127): its values, the request they become and where each refusal lands. Pure
 // functions only; the hook and the components hold no rule.
 //
-// The web checks presence only. The slug policy, the tax-id check digits, the Terms version and the
-// trial rule are the backend's (one rule, one layer): their refusals come back as codes and are mapped
-// to a field or a state here, and the translated text is the errors catalogue's.
+// The web checks presence and the tax id's check digits, so a typo shows on the field before the
+// Turnstile and the submit. The digits are the one copy in `@ikaro/types` that the backend `TaxId`
+// value object also uses, which stays the authority: its refusal still lands on the field. The slug
+// policy, the Terms version and the trial rule are the backend's alone: their refusals come back as
+// codes and are mapped to a field or a state here, and the translated text is the errors catalogue's.
 
 // Self-signup is Brazil-only until M28 (`SIGNUP_SUPPORTED_COUNTRIES`, UC-127 A7); the selector offers
 // Brasil and nothing else, and the backend refuses any other country.
@@ -29,7 +31,7 @@ export interface TrialFormValues {
 }
 
 export type TrialFormMessageKey =
-  'businessNameRequired' | 'slugRequired' | 'taxIdRequired' | 'termsRequired';
+  'businessNameRequired' | 'slugRequired' | 'taxIdRequired' | 'taxIdInvalid' | 'termsRequired';
 
 export type TrialFormErrors = Partial<Record<TrialFormField, TrialFormMessageKey>>;
 
@@ -37,12 +39,25 @@ export function emptyTrialFormValues(): TrialFormValues {
   return { businessName: '', slug: '', taxId: '', termsAccepted: false };
 }
 
-// What is refused before anything is sent: a field left empty and the unchecked Terms.
+// The tax id is Brazilian (CPF or CNPJ) until M28: a value with other check digits is refused on the
+// field. A blank value is not "invalid" here: it is the required message, and only on submit.
+export function taxIdCheckKey(taxId: string): 'taxIdInvalid' | null {
+  const stored = normalizeTaxId(taxId);
+  if (stored === '') return null;
+  return isValidCpf(stored) || isValidCnpj(stored) ? null : 'taxIdInvalid';
+}
+
+// What is refused before anything is sent: a field left empty, a tax id whose check digits fail and
+// the unchecked Terms.
 export function validateTrialForm(values: TrialFormValues): TrialFormErrors {
   const errors: TrialFormErrors = {};
   if (values.businessName.trim() === '') errors.businessName = 'businessNameRequired';
   if (values.slug.trim() === '') errors.slug = 'slugRequired';
   if (normalizeTaxId(values.taxId) === '') errors.taxId = 'taxIdRequired';
+  else {
+    const invalid = taxIdCheckKey(values.taxId);
+    if (invalid) errors.taxId = invalid;
+  }
   if (!values.termsAccepted) errors.terms = 'termsRequired';
   return errors;
 }

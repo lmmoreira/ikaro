@@ -751,6 +751,7 @@
           "businessNameRequired": "Informe o nome do negócio.",
           "slugRequired": "Escolha o endereço do seu site.",
           "taxIdRequired": "Informe o CPF ou CNPJ.",
+          "taxIdInvalid": "O CPF ou CNPJ informado não é válido. Confira os números.",
           "termsRequired": "Aceite os Termos de Uso e a Política de Privacidade para continuar."
         },
         "turnstile": {
@@ -771,6 +772,13 @@
           "retry": "Tentar de novo",
           "contactUs": "fale com a gente",
           "persists": "Se o problema continuar,"
+        },
+        "trialUnavailable": {
+          "title": "Não foi possível iniciar o teste com estes dados.",
+          "body": "Já existe um teste em andamento ou não concluído para este CPF ou CNPJ, ou para a sua conta Google. Confira o CPF ou CNPJ informado.",
+          "ifCorrect": "Se estiver correto,",
+          "contactUs": "fale com a gente",
+          "taxId": "Confira este número: ele pode já pertencer a outro teste."
         }
       },
       "created": {

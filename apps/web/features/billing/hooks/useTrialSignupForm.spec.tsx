@@ -36,7 +36,7 @@ function fillValidForm(result: Hook): void {
   act(() => {
     result.current.onBusinessNameChange('Lavacar BeloAuto');
     result.current.onSlugChange('lavacar-beloauto');
-    result.current.onTaxIdChange('12345678000190');
+    result.current.onTaxIdChange('11222333000181');
     result.current.onTermsChange(true);
     result.current.gate.onVerify('turnstile-token');
   });
@@ -71,11 +71,11 @@ describe('useTrialSignupForm — fields', () => {
 
     act(() => {
       result.current.onSlugChange('Lava-Car');
-      result.current.onTaxIdChange('12345678000190');
+      result.current.onTaxIdChange('11222333000181');
     });
 
     expect(result.current.values.slug).toBe('lava-car');
-    expect(result.current.values.taxId).toBe('12.345.678/0001-90');
+    expect(result.current.values.taxId).toBe('11.222.333/0001-81');
   });
 
   it('proposes the address from the business name when the name field is left', () => {
@@ -190,7 +190,7 @@ describe('useTrialSignupForm — submit', () => {
       businessName: 'Lavacar BeloAuto',
       slug: 'lavacar-beloauto',
       countryCode: 'BR',
-      taxId: '12345678000190',
+      taxId: '11222333000181',
       acceptedTermsVersion: '2030-01',
       turnstileToken: 'turnstile-token',
     });
@@ -284,7 +284,7 @@ describe('useTrialSignupForm — submit', () => {
     expect(result.current.phase).toBe('failed');
   });
 
-  it('switches to the trial-unavailable screen on the trial refusal', async () => {
+  it('keeps the values and marks the tax id on the trial refusal', async () => {
     createTenantSignup.mockRejectedValue(problem(409, 'SIGNUP_TRIAL_NOT_AVAILABLE'));
     const { result } = setup();
     fillValidForm(result);
@@ -294,6 +294,38 @@ describe('useTrialSignupForm — submit', () => {
     });
 
     expect(result.current.phase).toBe('trial-unavailable');
+    expect(result.current.values.businessName).toBe('Lavacar BeloAuto');
+    expect(result.current.feedback.fieldErrors).toEqual({
+      taxId: 'Confira este número: ele pode já pertencer a outro teste.',
+    });
+  });
+
+  it('refuses a tax id with bad check digits on submit, with nothing sent', async () => {
+    const { result } = setup();
+    fillValidForm(result);
+    act(() => result.current.onTaxIdChange('11222333000182'));
+
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(result.current.feedback.fieldErrors.taxId).toBe(
+      'O CPF ou CNPJ informado não é válido. Confira os números.',
+    );
+    expect(createTenantSignup).not.toHaveBeenCalled();
+  });
+
+  it('judges the check digits once the field is left, then follows what is typed', () => {
+    const { result } = setup();
+
+    act(() => result.current.onTaxIdChange('11222333000182'));
+    expect(result.current.taxIdCheck).toBeNull();
+
+    act(() => result.current.onTaxIdBlur());
+    expect(result.current.taxIdCheck).toBe('taxIdInvalid');
+
+    act(() => result.current.onTaxIdChange('11222333000181'));
+    expect(result.current.taxIdCheck).toBeNull();
   });
 
   it('switches back to the Google step when the signup session is gone', async () => {

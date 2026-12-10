@@ -11,6 +11,7 @@ import {
   buildSignupRequest,
   classifySignupFailure,
   emptyTrialFormValues,
+  taxIdCheckKey,
   validateTrialForm,
   type SignupFailure,
   type TrialFormValues,
@@ -69,6 +70,8 @@ function useTrialFormValues(feedback: Feedback, onEdited: () => void) {
   // Once the visitor has typed or picked an address, leaving the name never overwrites it; an empty
   // address is "not chosen" again, so it follows the name.
   const [slugChosen, setSlugChosen] = useState(false);
+  // The tax id's check digits are judged once the visitor has left the field, then follow what is typed.
+  const [taxIdLeft, setTaxIdLeft] = useState(false);
   const set = <K extends keyof TrialFormValues>(key: K) =>
     feedback.edit((value: TrialFormValues[K]) => {
       onEdited();
@@ -94,6 +97,10 @@ function useTrialFormValues(feedback: Feedback, onEdited: () => void) {
       setSlug(value.toLowerCase());
     },
     onTaxIdChange: (value: string): void => set('taxId')(maskTaxId(value)),
+    onTaxIdBlur: (): void => setTaxIdLeft(true),
+    // The message key for a tax id whose check digits fail, shown under the field without being a
+    // submit error (it neither moves the focus nor closes the other messages).
+    taxIdCheck: taxIdLeft ? taxIdCheckKey(values.taxId) : null,
     onTermsChange: set('termsAccepted'),
   };
 }
@@ -112,6 +119,9 @@ function showFailure(
     case 'rate-limited':
       return 'rate-limited';
     case 'trial-unavailable':
+      // The form stays, with the data the visitor typed: the refusal names both possible causes and
+      // marks the tax id, the one thing they can check.
+      feedback.setFieldErrors({ taxId: t('trialUnavailable.taxId') });
       return 'trial-unavailable';
     case 'session-expired':
       return 'session-expired';

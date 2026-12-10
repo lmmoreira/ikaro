@@ -751,6 +751,7 @@
           "businessNameRequired": "Enter the business name.",
           "slugRequired": "Choose your site address.",
           "taxIdRequired": "Enter the CPF or CNPJ.",
+          "taxIdInvalid": "The CPF or CNPJ is not valid. Check the numbers.",
           "termsRequired": "Accept the Terms of Use and the Privacy Policy to continue."
         },
         "turnstile": {
@@ -771,6 +772,13 @@
           "retry": "Try again",
           "contactUs": "talk to us",
           "persists": "If the problem continues,"
+        },
+        "trialUnavailable": {
+          "title": "We could not start the trial with this data.",
+          "body": "A trial is already in progress or was not completed for this CPF or CNPJ, or for your Google account. Check the CPF or CNPJ you entered.",
+          "ifCorrect": "If it is correct,",
+          "contactUs": "talk to us",
+          "taxId": "Check this number: it may already belong to another trial."
         }
       },
       "created": {

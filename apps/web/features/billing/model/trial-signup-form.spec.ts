@@ -5,6 +5,7 @@ import {
   buildSignupRequest,
   classifySignupFailure,
   emptyTrialFormValues,
+  taxIdCheckKey,
   validateTrialForm,
   type TrialFormValues,
 } from './trial-signup-form';
@@ -12,7 +13,7 @@ import {
 const filled: TrialFormValues = {
   businessName: '  Lavacar BeloAuto ',
   slug: ' lavacar-beloauto ',
-  taxId: '12.345.678/0001-90',
+  taxId: '11.222.333/0001-81',
   termsAccepted: true,
 };
 
@@ -40,8 +41,32 @@ describe('validateTrialForm', () => {
     expect(validateTrialForm({ ...filled, taxId: '..-/' })).toEqual({ taxId: 'taxIdRequired' });
   });
 
-  it('does not judge the check digits: that is the backend value object', () => {
-    expect(validateTrialForm({ ...filled, taxId: '111.111.111-11' })).toEqual({});
+  it('refuses a CPF or CNPJ whose check digits fail, with the same rule the backend applies', () => {
+    expect(validateTrialForm({ ...filled, taxId: '111.111.111-11' })).toEqual({
+      taxId: 'taxIdInvalid',
+    });
+    expect(validateTrialForm({ ...filled, taxId: '11.222.333/0001-82' })).toEqual({
+      taxId: 'taxIdInvalid',
+    });
+  });
+
+  it('accepts a valid CPF, a valid CNPJ and an alphanumeric CNPJ', () => {
+    for (const taxId of ['529.982.247-25', '11.222.333/0001-81', '12.ABC.345/01DE-35']) {
+      expect(validateTrialForm({ ...filled, taxId })).toEqual({});
+    }
+  });
+});
+
+describe('taxIdCheckKey', () => {
+  it('is null while the field is empty: that is the required message, and only on submit', () => {
+    expect(taxIdCheckKey('')).toBeNull();
+    expect(taxIdCheckKey('..-/')).toBeNull();
+  });
+
+  it('is null for a valid tax id and names the refusal for any other', () => {
+    expect(taxIdCheckKey('529.982.247-25')).toBeNull();
+    expect(taxIdCheckKey('529.982.247-26')).toBe('taxIdInvalid');
+    expect(taxIdCheckKey('123')).toBe('taxIdInvalid');
   });
 });
 
@@ -53,7 +78,7 @@ describe('buildSignupRequest', () => {
       businessName: 'Lavacar BeloAuto',
       slug: 'lavacar-beloauto',
       countryCode: 'BR',
-      taxId: '12345678000190',
+      taxId: '11222333000181',
       acceptedTermsVersion: '2030-01',
       turnstileToken: 'tok',
     });

@@ -13,7 +13,7 @@ import { getPublicEnv } from '@/shared/lib/runtime-env/public-env';
 import { useTrialSignupForm } from '../../hooks/useTrialSignupForm';
 import { BUSINESS_NAME_MAX_LENGTH, SIGNUP_COUNTRY_CODE } from '../../model/trial-signup-form';
 import { SlugField } from './SlugField';
-import { TrialAlreadyUsedNotice } from './TrialAlreadyUsedNotice';
+import { TrialFormBanners } from './TrialFormBanners';
 import { TrialGoogleStep } from './TrialGoogleStep';
 import { TrialActionRow, TrialButton } from './TrialPageFrame';
 import { TrialTextField } from './TrialTextField';
@@ -147,57 +147,6 @@ function TurnstileBlock({ form }: { readonly form: Form }): React.JSX.Element {
   );
 }
 
-function FormBanners({
-  form,
-  talkToUsHref,
-}: {
-  readonly form: Form;
-  readonly talkToUsHref: string | null;
-}): React.JSX.Element {
-  const t = useTranslations('hotsite.ikaroTrial.form');
-  const { feedback, phase, waitSeconds } = form;
-  return (
-    <>
-      {feedback.error && (
-        <div className="mb-5">
-          <BrandedFeedbackMessage testId="trial-form-banner" title={feedback.error} focusOnMount />
-        </div>
-      )}
-      {phase === 'rate-limited' && (
-        <div className="mb-5">
-          <BrandedFeedbackMessage testId="trial-rate-limited" title={t('rateLimited.title')}>
-            {waitSeconds > 0
-              ? t('rateLimited.body', { seconds: waitSeconds })
-              : t('rateLimited.bodyGeneric')}
-          </BrandedFeedbackMessage>
-        </div>
-      )}
-      {phase === 'failed' && (
-        <div className="mb-5">
-          <BrandedFeedbackMessage
-            testId="trial-failed"
-            title={t('failed.title')}
-            onRetry={form.dismiss}
-            retryLabel={t('failed.retry')}
-          >
-            {t('failed.body')}
-            {talkToUsHref && (
-              <>
-                {' '}
-                {t('failed.persists')}{' '}
-                <a href={talkToUsHref} style={{ color: 'inherit', fontWeight: 600 }}>
-                  {t('failed.contactUs')}
-                </a>
-                .
-              </>
-            )}
-          </BrandedFeedbackMessage>
-        </div>
-      )}
-    </>
-  );
-}
-
 function CountryField(): React.JSX.Element {
   const t = useTranslations('hotsite.ikaroTrial.form.country');
   return (
@@ -219,6 +168,38 @@ function CountryField(): React.JSX.Element {
   );
 }
 
+// The submit's error wins; otherwise the check-digit message shows once the visitor has left the field.
+// It is not a submit error, so it sets the invalid marks itself and never moves the focus.
+function TaxIdField({ form }: { readonly form: Form }): React.JSX.Element {
+  const t = useTranslations('hotsite.ikaroTrial.form');
+  const { feedback, values, taxIdCheck } = form;
+  const errorId = feedback.fieldErrorId('taxId');
+  const submitError = feedback.fieldErrors.taxId;
+  const checkError = !submitError && taxIdCheck ? t(`errors.${taxIdCheck}`) : undefined;
+  const binding = checkError
+    ? {
+        ...feedback.fieldProps('taxId'),
+        'aria-invalid': true as const,
+        'aria-describedby': errorId,
+      }
+    : feedback.fieldProps('taxId');
+  return (
+    <TrialTextField
+      id="trial-tax-id"
+      label={t('taxId.label')}
+      value={values.taxId}
+      onChange={form.onTaxIdChange}
+      onBlur={form.onTaxIdBlur}
+      error={submitError ?? checkError}
+      errorId={errorId}
+      binding={binding}
+      placeholder={t('taxId.placeholder')}
+      hint={`${t('taxId.hint')} ${t('taxId.why')}`}
+      maxLength={18}
+    />
+  );
+}
+
 // Step 3 (prototype `04`–`04f`): the business data. The Google identity is read-only and never sent;
 // the backend judges the slug, the tax id, the Terms version and the trial rule, and the form only
 // shows what it answers. A refusal that replaces the form (an expired session, a trial that cannot
@@ -232,7 +213,6 @@ export function TrialSignupForm({
   const { feedback, values, phase, gate, slug } = form;
 
   if (phase === 'session-expired') return <TrialGoogleStep sessionExpired />;
-  if (phase === 'trial-unavailable') return <TrialAlreadyUsedNotice talkToUsHref={talkToUsHref} />;
 
   const waiting = phase === 'rate-limited' && form.waitSeconds > 0;
   let submitLabel = t('form.submit');
@@ -251,7 +231,13 @@ export function TrialSignupForm({
         <p className="mb-2 text-[0.8125rem] opacity-70">{t('steps.form')}</p>
         <h1 className="mb-2 text-2xl font-bold">{t('form.title')}</h1>
         <p className="mb-6 leading-relaxed opacity-70">{t('form.subtitle')}</p>
-        <FormBanners form={form} talkToUsHref={talkToUsHref} />
+        <TrialFormBanners
+          error={feedback.error}
+          phase={phase}
+          waitSeconds={form.waitSeconds}
+          onDismiss={form.dismiss}
+          talkToUsHref={talkToUsHref}
+        />
         <GoogleAccountCard session={session} />
         <TrialTextField
           id="trial-business-name"
@@ -276,18 +262,7 @@ export function TrialSignupForm({
           onSuggestion={form.chooseSlug}
         />
         <CountryField />
-        <TrialTextField
-          id="trial-tax-id"
-          label={t('form.taxId.label')}
-          value={values.taxId}
-          onChange={form.onTaxIdChange}
-          error={feedback.fieldErrors.taxId}
-          errorId={feedback.fieldErrorId('taxId')}
-          binding={feedback.fieldProps('taxId')}
-          placeholder={t('form.taxId.placeholder')}
-          hint={`${t('form.taxId.hint')} ${t('form.taxId.why')}`}
-          maxLength={18}
-        />
+        <TaxIdField form={form} />
         <TermsField form={form} termsVersion={session.termsVersion} />
         <TurnstileBlock form={form} />
         <TrialActionRow>

@@ -38,7 +38,7 @@
 - **The US variant (`02b`, `04g`) is not offered by M26-S33**: Brasil only until M28 (a documented non-goal).
 - **The 60 s "Reenviar e-mail" cooldown on `05` is a UI-only cosmetic cooldown**; the enforced limit is a plain burst throttle of 10 per minute per IP, set in M26-S25 (Screen 5).
 - **Links "Termos de Uso" / "Política de Privacidade" are `href="#"`** in `04`–`04g` until M26-S33 wires them to `/ikaro-trial/terms` and `/ikaro-trial/privacy`.
-- **Not drawn:** the `SIGNUP_TRIAL_NOT_AVAILABLE` 409 other than via the `03c` card. There is no "signup closed" screen: Ikaro closes signup by disabling the `TRIAL_SIGNUP_CTA` module in its hotsite configuration (M26-S24 discovery).
+- **Not drawn:** the `SIGNUP_TRIAL_NOT_AVAILABLE` 409 other than as the form banner (and the `03c` card for the session read). There is no "signup closed" screen: Ikaro closes signup by disabling the `TRIAL_SIGNUP_CTA` module in its hotsite configuration (M26-S24 discovery).
 
 **Screens:** 16 — `01` hotsite CTA · `02`/`02b` details (BR / US) · `02c` prices loading · `02d` prices error · `03` Turnstile + Google · `03b` Turnstile failed · `03c` trial already used · `04` form · `04b` slug taken · `04c` validation errors · `04d` submitting · `04e` rate limited · `04f` creation failed · `04g` US selected · `05` account created.
 
@@ -103,7 +103,7 @@ POST /v1/public/signup/tenant
 |---|---|---|
 | 400 | `SIGNUP_TURNSTILE_FAILED` | Failure state of the form's widget (the `03b` message, drawn on the Google step in the prototype); a fresh token is requested before the next submit |
 | 409 | `SIGNUP_SLUG_TAKEN` | Submit race after the live check passed: `04b` state with suggestions |
-| 409 | `SIGNUP_TRIAL_NOT_AVAILABLE` | `03c` card |
+| 409 | `SIGNUP_TRIAL_NOT_AVAILABLE` | a banner on the form that names both causes (this CPF/CNPJ or this Google account), with the tax id marked and the typed values kept; the `03c` card is only for the session read's `trialAvailable = false` |
 | 422 | `SIGNUP_TERMS_NOT_ACCEPTED`, `SIGNUP_SLUG_INVALID`, `SIGNUP_SLUG_RESERVED` (plus `SIGNUP_TAX_ID_INVALID` / `SIGNUP_TAX_ID_REQUIRED`; `SIGNUP_COUNTRY_NOT_SUPPORTED` only for a crafted non-BR request) | `04c` whole-form validation errors |
 | 429 | `SIGNUP_RATE_LIMITED` | `04e`, wait time from `Retry-After` |
 | 5xx / timeout | provisioning failed or its outcome is unknown | `04f`. The copy says nothing was created, which holds only for a definite failure: after a timeout the tenant may exist and the reservation is kept, so a retry can answer `409 SIGNUP_TRIAL_NOT_AVAILABLE` with `existingTenantSlug` (the page offers sign-in) until the one-hour sweep clears it; M26-S33 words it without claiming nothing was created |

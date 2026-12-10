@@ -62,7 +62,7 @@ function type(testId: string, value: string): void {
 async function fillAndVerify(): Promise<void> {
   type('trial-business-name', 'Lavacar BeloAuto');
   type('trial-slug', 'lavacar-beloauto');
-  type('trial-tax-id', '12345678000190');
+  type('trial-tax-id', '11222333000181');
   fireEvent.click(screen.getByTestId('trial-terms'));
   act(() => widget.props?.onVerify('captcha-token'));
   await waitFor(() => expect(screen.getByTestId('trial-submit')).toBeEnabled());
@@ -134,8 +134,8 @@ describe('TrialSignupForm — fields', () => {
 
     type('trial-tax-id', '12345678909');
     expect(screen.getByTestId('trial-tax-id')).toHaveValue('123.456.789-09');
-    type('trial-tax-id', '12345678000190');
-    expect(screen.getByTestId('trial-tax-id')).toHaveValue('12.345.678/0001-90');
+    type('trial-tax-id', '11222333000181');
+    expect(screen.getByTestId('trial-tax-id')).toHaveValue('11.222.333/0001-81');
   });
 
   it('keeps the submit disabled until the captcha has a token (04)', async () => {
@@ -166,7 +166,7 @@ describe('TrialSignupForm — submit', () => {
     renderForm();
     type('trial-business-name', 'Lavacar');
     type('trial-slug', 'lavacar');
-    type('trial-tax-id', '12345678000190');
+    type('trial-tax-id', '11222333000181');
     act(() => widget.props?.onVerify('captcha-token'));
     await waitFor(() => expect(screen.getByTestId('trial-submit')).toBeEnabled());
 
@@ -193,7 +193,7 @@ describe('TrialSignupForm — submit', () => {
       businessName: 'Lavacar BeloAuto',
       slug: 'lavacar-beloauto',
       countryCode: 'BR',
-      taxId: '12345678000190',
+      taxId: '11222333000181',
       acceptedTermsVersion: '2030-01',
       turnstileToken: 'captcha-token',
     });
@@ -287,7 +287,7 @@ describe('TrialSignupForm — submit', () => {
     },
   );
 
-  it('replaces the form with the trial-already-used notice on the trial refusal, with no sign-in link', async () => {
+  it('keeps the form on the trial refusal, names both causes and marks the tax id', async () => {
     createTenantSignup.mockRejectedValue(
       new ApiError(409, 'x', { code: 'SIGNUP_TRIAL_NOT_AVAILABLE' }),
     );
@@ -296,9 +296,30 @@ describe('TrialSignupForm — submit', () => {
 
     await submit();
 
-    expect(await screen.findByTestId('trial-already-used')).toBeInTheDocument();
-    expect(screen.queryByTestId('trial-sign-in-existing')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('trial-signup-form')).not.toBeInTheDocument();
+    const banner = await screen.findByTestId('trial-unavailable');
+    expect(banner).toHaveTextContent('para este CPF ou CNPJ, ou para a sua conta Google');
+    expect(banner).toHaveTextContent('fale com a gente');
+    expect(screen.getByTestId('trial-signup-form')).toBeInTheDocument();
+    expect(screen.getByTestId('trial-business-name')).toHaveValue('Lavacar BeloAuto');
+    expect(screen.getByTestId('trial-tax-id')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByTestId('trial-already-used')).not.toBeInTheDocument();
+  });
+
+  it('shows the check-digit message under the tax id once the field is left, and clears it when fixed', () => {
+    renderForm();
+
+    type('trial-tax-id', '11222333000182');
+    expect(screen.getByTestId('trial-tax-id')).not.toHaveAttribute('aria-invalid');
+    fireEvent.blur(screen.getByTestId('trial-tax-id'));
+    expect(
+      screen.getByText('O CPF ou CNPJ informado não é válido. Confira os números.'),
+    ).toBeVisible();
+    expect(screen.getByTestId('trial-tax-id')).toHaveAttribute('aria-invalid', 'true');
+
+    type('trial-tax-id', '11222333000181');
+    expect(
+      screen.queryByText('O CPF ou CNPJ informado não é válido. Confira os números.'),
+    ).not.toBeInTheDocument();
   });
 
   it('goes back to the Google step when the signup session is gone', async () => {
