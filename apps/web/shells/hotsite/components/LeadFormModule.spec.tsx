@@ -292,7 +292,7 @@ describe('LeadFormModule immersive variant and presentation', () => {
 
       const link = screen.getByRole('link', { name: 'Falar com a gente' });
       expect(link.style.backgroundColor).toBe('var(--ba-section-text)');
-      expect(link.style.color).toBe('var(--ba-section-bg)');
+      expect(link.style.color).toBe('var(--ba-section-button-text, var(--ba-section-bg))');
       expect(link.style.borderColor).toBe('var(--ba-section-text)');
       expect(link.className).not.toContain('--ba-btn-hover-bg');
     });

@@ -136,7 +136,7 @@ describe('TrialSignupCtaModule', () => {
 
     const link = screen.getByTestId('trial-signup-cta-link');
     expect(link.style.backgroundColor).toBe('var(--ba-section-text)');
-    expect(link.style.color).toBe('var(--ba-section-bg)');
+    expect(link.style.color).toBe('var(--ba-section-button-text, var(--ba-section-bg))');
     expect(link.style.borderColor).toBe('var(--ba-section-text)');
     expect(link.className).not.toContain('--ba-btn-hover-bg');
   });

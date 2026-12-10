@@ -78,7 +78,7 @@ describe('sectionButton', () => {
     expect(sectionButton(true)).toEqual({
       style: {
         backgroundColor: 'var(--ba-section-text)',
-        color: 'var(--ba-section-bg)',
+        color: 'var(--ba-section-button-text, var(--ba-section-bg))',
         borderColor: 'var(--ba-section-text)',
         borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
       },

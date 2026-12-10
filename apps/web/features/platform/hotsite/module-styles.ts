@@ -126,7 +126,7 @@ const BRANDED_BUTTON_STYLE: React.CSSProperties = {
 
 const SURFACE_BUTTON_STYLE: React.CSSProperties = {
   backgroundColor: 'var(--ba-section-text)',
-  color: 'var(--ba-section-bg)',
+  color: 'var(--ba-section-button-text, var(--ba-section-bg))',
   borderColor: 'var(--ba-section-text)',
   borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
 };

@@ -91,7 +91,12 @@ function pickReadableColor(surfaceColor: string, candidates: readonly string[]):
 export type SectionTokens = Record<
   '--ba-section-bg' | '--ba-section-text' | '--ba-section-card-bg' | '--ba-section-divider',
   string
->;
+> & {
+  // The colour readable on a fill of `--ba-section-text`: a call-to-action button drawn as the
+  // section inverted. Derived against that fill, not against `--ba-section-bg`, because over a photo
+  // overlay the text is derived from the composited colour while the background token stays the base.
+  readonly '--ba-section-button-text'?: string;
+};
 
 // Scoped tokens for one section whose `presentation.surface` is set. The caller puts them on
 // the section element itself — never on the page root — so they cannot leak into a sibling section
@@ -118,6 +123,11 @@ export function deriveSectionTokens(
     // The tint is only used while text still reads on it; otherwise the card keeps the surface.
     '--ba-section-card-bg': contrastRatio(tintedCard, text) >= MIN_TEXT_CONTRAST ? tintedCard : bg,
     '--ba-section-divider': mixHex(bg, text, 0.25),
+    '--ba-section-button-text': pickReadableColor(text, [
+      bg,
+      branding.backgroundColor,
+      branding.textColor,
+    ]),
   };
 }
 
