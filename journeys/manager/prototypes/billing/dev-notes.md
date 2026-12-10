@@ -6,6 +6,8 @@
 
 51 screens: `03`, `03b` and `10` plus 48 of the manager billing page (one "Assinatura" page with five tabs — Resumo, Plano, Cobranças, Dados de cobrança, Cobrança automática (shown as "Em breve") — one primary action per tab, like the service editor; cancel is a separate confirmation page), the two dashboard banners and the annual-billing screens (slice H).
 
+**Tab slugs.** The prototypes' own tab ids (`resumo`, `plano`, `cobrancas`, `dados`, `automatica`, in the HTML and its scripts) are not the app's. The real `?tab=` values are `summary`, `plan`, `charges`, `details` and `automatic` (`features/billing/model/billing-tabs.ts`; test ids `billing-tab-<slug>`).
+
 ## File map (apps/web)
 
 All paths are new files under `apps/web` unless the Action says modify; each component also ships its `.spec.tsx` (hooks and model files a `.spec.ts`). Story ids are the M25/M26 story that creates the file.

@@ -526,6 +526,9 @@ It must also include a "what this prototype validates" block — 4–6 specific 
 
 These mistakes were made during the guest/customer booking prototype (2026-06-15) and must not be repeated.
 
+### ❌ A name in Portuguese (or another language) in what a prototype hands the code
+A route, a `?param=value`, a file or folder name, an i18n key or a test id drawn or noted in a prototype or its `dev-notes.md` is what the implementer copies. Write them in English (`/ikaro-trial/signup`, `?tab=plan`, `?type=recurring`) and keep the language in the visible copy. M26-S33 shipped `/ikaro-trial/entrar` and `contaCriada` from its prototypes, and the `english-names` detector now fails the push on them. The journey and prototype folders that already carry a Portuguese name (`staff/prototypes/servicos/`) keep it: that is the prototype's own path, not an app route.
+
 ### ❌ Wrong folder
 Putting a screen in the wrong actor folder. The `00-hotsite.html` for the **customer** journey must live in `customer/prototypes/`, not in `guest/prototypes/`. Always re-read the user's description of the flow before creating files — ask "which actor is this for?" before writing a single file.
 
