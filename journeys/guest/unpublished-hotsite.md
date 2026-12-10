@@ -14,8 +14,8 @@ flowchart TD
     classDef existing fill:#e6ffe6,stroke:#3a3
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
-    Visit(["Visitor opens a public hotsite route<br/>/{slug}, /booking, /booking/availability-alert,<br/>/lead-form, /servicos/{serviceSlug}"]) --> Manifest{"manifest.isPublished<br/>(effective: manager flag AND tenant operational)"}
-    Manifest -- "true" --> Module{"lead-form module enabled? (only /lead-form asks)<br/>BOOKING feature held? (only /booking, /booking/availability-alert, /servicos/{serviceSlug} ask)"}
+    Visit(["Visitor opens a public hotsite route<br/>/{slug}, /booking, /booking/availability-alert,<br/>/lead-form, /services/{serviceSlug}"]) --> Manifest{"manifest.isPublished<br/>(effective: manager flag AND tenant operational)"}
+    Manifest -- "true" --> Module{"lead-form module enabled? (only /lead-form asks)<br/>BOOKING feature held? (only /booking, /booking/availability-alert, /services/{serviceSlug} ask)"}
     Module -- "yes, or another route" --> Site["✅ Normal hotsite / page"]
     Module -- "no (UC-039 A6, or no BOOKING feature)" --> Unavailable
     Manifest -- "false<br/>(unpublished, never published, or tenant suspended)" --> Unavailable["✅ UnavailablePage — 'Página indisponível'<br/>+ top bar (01-page-not-published)"]
@@ -30,7 +30,7 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| every public hotsite route (`/{slug}`, `/booking`, `/booking/availability-alert`, `/lead-form`, `/servicos/{serviceSlug}`) | `Unavailable` (`apps/web/shells/hotsite/components/Unavailable.tsx`) | M12-S08 (placeholder) | ✅ Existing — was a bare "Em breve" placeholder with no top bar; now the message only, under `UnavailablePage` (M25-S30) |
+| every public hotsite route (`/{slug}`, `/booking`, `/booking/availability-alert`, `/lead-form`, `/services/{serviceSlug}`) | `Unavailable` (`apps/web/shells/hotsite/components/Unavailable.tsx`) | M12-S08 (placeholder) | ✅ Existing — was a bare "Em breve" placeholder with no top bar; now the message only, under `UnavailablePage` (M25-S30) |
 | the same routes, with the top bar and the neutral copy | `UnavailablePage` (new) = `HotsiteAuthBar` + `Unavailable` (message only), "Página indisponível" | M25-S30 | ✅ Shipped — `UnavailablePage` draws the bar over the message-only `Unavailable` |
 | unknown slug | `app/not-found.tsx` | M12-S08 | ✅ Existing — a different case, unchanged |
 

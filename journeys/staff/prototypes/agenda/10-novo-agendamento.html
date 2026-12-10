@@ -154,7 +154,7 @@
     padding: 0.375rem 1rem; font-size: 0.8125rem;
     text-align: center; color: #92400e;
   ">
-    Protótipo — UC-108 — agendamento criado pela equipe. <a href="09-escolher-cliente.html?tipo=agendamento">← escolher cliente</a>
+    Protótipo — UC-108 — agendamento criado pela equipe. <a href="09-escolher-cliente.html?type=single">← escolher cliente</a>
   </div>
 
   <!-- TOP BAR — back arrow replaces brand on mobile -->
@@ -267,7 +267,7 @@
             <div class="card person">
               <div class="list-avatar" style="background:#0f766e;">AC</div>
               <div style="flex:1;"><strong>Ana Costa</strong><p class="meta">ana@email.com · (31) 99999-1111 · cliente cadastrada</p></div>
-              <a href="09-escolher-cliente.html?tipo=agendamento" style="font-size:0.8125rem;">Trocar</a>
+              <a href="09-escolher-cliente.html?type=single" style="font-size:0.8125rem;">Trocar</a>
             </div>
             <p class="step-label" id="step-label">Passo 1 de 3 · Serviço</p>
 
@@ -363,7 +363,7 @@
     function pickDay(el) { document.querySelectorAll('.day').forEach(function (d) { d.classList.remove('on'); }); el.classList.add('on'); day = el.firstElementChild.textContent + ' ' + el.lastElementChild.textContent + ' ago'; }
     function pickSlot(el) { document.querySelectorAll('.slot').forEach(function (d) { d.classList.remove('on'); }); el.classList.add('on'); when = el.textContent; refresh(); }
     function nextStep() { if (step < 3) { step++; refresh(); } else { location.href = '10b-novo-agendamento-resultado.html#criado'; } }
-    function prevStep() { if (step > 1) { step--; refresh(); } else { location.href = '09-escolher-cliente.html?tipo=agendamento'; } }
+    function prevStep() { if (step > 1) { step--; refresh(); } else { location.href = '09-escolher-cliente.html?type=single'; } }
     refresh();
   </script>
 

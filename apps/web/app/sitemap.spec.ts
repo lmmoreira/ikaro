@@ -69,8 +69,8 @@ describe('sitemap', () => {
 
       expect(result).toEqual([
         { url: `${SITE_URL}/vitta`, lastModified: '2026-06-10T12:00:00.000Z' },
-        { url: `${SITE_URL}/vitta/servicos/massagem`, lastModified: '2026-06-10T12:00:00.000Z' },
-        { url: `${SITE_URL}/vitta/servicos/drenagem`, lastModified: '2026-06-10T12:00:00.000Z' },
+        { url: `${SITE_URL}/vitta/services/massagem`, lastModified: '2026-06-10T12:00:00.000Z' },
+        { url: `${SITE_URL}/vitta/services/drenagem`, lastModified: '2026-06-10T12:00:00.000Z' },
       ]);
     });
 
@@ -103,7 +103,7 @@ describe('sitemap', () => {
       expect(result.map((entry) => entry.url)).toEqual([
         `${SITE_URL}/broken`,
         `${SITE_URL}/vitta`,
-        `${SITE_URL}/vitta/servicos/massagem`,
+        `${SITE_URL}/vitta/services/massagem`,
       ]);
       expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('"broken"'));
       errorSpy.mockRestore();

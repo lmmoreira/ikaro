@@ -10,7 +10,7 @@
 <body>
   <!--
     02 — SERVICE_LIST with itemAction: "details". A service whose page is PUBLISHED links to its page; a service whose page is not published falls back to its booking action — never a dead link. (itemAction "booking"/"none" already ship in TD56-S02.)
-    ROUTE: /{slug}/servicos/{serviceSlug}   (app/[slug]/servicos/[serviceSlug]/page.tsx — NEW, TD56-S03)
+    ROUTE: /{slug}/services/{serviceSlug}   (app/[slug]/services/[serviceSlug]/page.tsx — NEW, TD56-S03)
     COMPONENT: ServiceDetailPage (apps/web/shells/hotsite/components/ServiceDetailPage.tsx — NEW)
     DATA: manifest (published only) + GET /public/services/by-slug/:publicSlug — profile-facing fields only, never booking configuration.
     LOOK: SERVICE_LIST.data.detailPage (heroStyle, galleryLayout, showPrice, showDuration, showLoyaltyPoints, bookingCtaLabel).

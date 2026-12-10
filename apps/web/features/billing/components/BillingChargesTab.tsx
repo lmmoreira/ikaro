@@ -271,7 +271,7 @@ export function BillingChargesTab({
   }
 
   return (
-    <div data-testid="billing-tab-cobrancas">
+    <div data-testid="billing-tab-charges">
       <SectionCard title={t('title')} size="compact">
         <p className="text-sm text-gray-600">{t('subtitle')}</p>
         {query.isError && data !== undefined && (

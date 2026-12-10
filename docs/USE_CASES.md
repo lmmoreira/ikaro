@@ -1940,7 +1940,7 @@ Returns:
 - **Actor:** GUEST | CUSTOMER
 - **Endpoint:** `GET /v1/public/services/by-slug/:publicSlug` (BFF, `@Public`, tenant from `X-Tenant-Slug`) → backend `GET /services/by-slug/:publicSlug` (no global prefix; tenant from `X-Tenant-ID`)
 - **Preconditions:** The tenant's hotsite is published; the service is active and its public page is published (UC-013 A5).
-- **Trigger:** The visitor taps a service card whose Service List `itemAction` is `details`, follows a search/sitemap link, or opens `/{slug}/servicos/{serviceSlug}` directly.
+- **Trigger:** The visitor taps a service card whose Service List `itemAction` is `details`, follows a search/sitemap link, or opens `/{slug}/services/{serviceSlug}` directly.
 - **Main Flow:**
   1. System loads the hotsite manifest and the service by slug within the resolved tenant.
   2. System renders the branded page: cover, name, short description, price/duration/loyalty-points chips as `SERVICE_LIST.data.detailPage` allows, long description (restricted Markdown), inclusions, preparation notes and gallery — only the blocks the profile has. The cover and gallery are the full image URLs the backend resolved, rendered as given (TD56-S07).

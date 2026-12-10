@@ -28,8 +28,8 @@ export function outcome(page: Page, kind: StaffScheduleOutcome): Locator {
 /** "+ Novo → Recorrência": lands on the shared customer chooser for a recurrence. */
 export async function startRecurrenceFromMenu(page: Page): Promise<void> {
   await openNewBookingMenu(page);
-  await page.locator('[data-testid="new-menu-item"][data-item="recorrencia"]').click();
-  await expect(page).toHaveURL(/\/dashboard\/bookings\/new\?tipo=recorrencia$/);
+  await page.locator('[data-testid="new-menu-item"][data-item="recurring"]').click();
+  await expect(page).toHaveURL(/\/dashboard\/bookings\/new\?type=recurring$/);
   await expect(page.getByTestId('customer-chooser')).toBeVisible();
 }
 

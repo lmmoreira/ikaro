@@ -163,7 +163,7 @@ describe('proxy', () => {
   });
 
   // The billing page and its cancel page (M26-S27): the manager's, never staff's.
-  it.each(['/dashboard/billing', '/dashboard/billing?tab=cobrancas', '/dashboard/billing/cancel'])(
+  it.each(['/dashboard/billing', '/dashboard/billing?tab=charges', '/dashboard/billing/cancel'])(
     'redirects a STAFF token away from %s (manager-only)',
     async (path) => {
       const response = await proxy(makeRequest(path, validStaffToken));

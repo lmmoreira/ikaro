@@ -47,7 +47,7 @@ interface NewRecurringScheduleForStaffProps {
   readonly customer: StaffScheduleCustomer;
 }
 
-const CHOOSER_HREF = '/dashboard/bookings/new?tipo=recorrencia';
+const CHOOSER_HREF = '/dashboard/bookings/new?type=recurring';
 
 /**
  * `/dashboard/bookings/recurring/new` (UC-070, M23-S19): staff create a recurring reservation for

@@ -14,7 +14,7 @@ function renderCard(
     <ServicePublicPageSwitchCard
       published
       onPublishedChange={onPublishedChange}
-      liveHref="/vitta/servicos/massagem"
+      liveHref="/vitta/services/massagem"
       serviceActive
       {...props}
     />,
@@ -52,7 +52,7 @@ describe('ServicePublicPageSwitchCard', () => {
     renderCard();
 
     const link = screen.getByTestId('public-page-view-link');
-    expect(link).toHaveAttribute('href', '/vitta/servicos/massagem');
+    expect(link).toHaveAttribute('href', '/vitta/services/massagem');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
     expect(link.getAttribute('rel')).toContain('noreferrer');

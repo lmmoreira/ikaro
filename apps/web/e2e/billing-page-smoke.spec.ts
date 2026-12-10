@@ -50,11 +50,11 @@ test.describe('billing page smoke', () => {
     // carries no title of its own (the one `h1` is the topbar's).
     await expect(page.locator('header').getByTestId('topbar-status-badge')).toHaveText('Em teste');
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(0);
-    await expect(page.getByTestId('billing-tab-resumo')).toBeVisible();
+    await expect(page.getByTestId('billing-tab-summary')).toBeVisible();
 
     await page.getByRole('tab', { name: 'Cobrança automática' }).click();
 
-    await expect(page).toHaveURL(/tab=automatica/);
+    await expect(page).toHaveURL(/tab=automatic/);
     await expect(page.getByTestId('billing-auto-soon')).toHaveText('Em breve');
   });
 

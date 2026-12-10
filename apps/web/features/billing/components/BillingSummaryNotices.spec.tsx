@@ -391,7 +391,7 @@ describe('BillingSummaryNotices — the billing address', () => {
 
     await userEvent.click(screen.getByTestId('billing-address-required-action'));
 
-    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onSelectTab).toHaveBeenCalledWith('details');
   });
 
   describe('a scheduled cancel (UC-133, UC-134 A7)', () => {

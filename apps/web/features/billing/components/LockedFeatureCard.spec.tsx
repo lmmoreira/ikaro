@@ -78,7 +78,7 @@ describe('LockedFeatureCard', () => {
 
       expect(screen.getByRole('link', { name: BUY })).toHaveAttribute(
         'href',
-        '/dashboard/billing?tab=plano',
+        '/dashboard/billing?tab=plan',
       );
       expect(screen.getByRole('link', { name: SUBSCRIPTION })).toHaveAttribute(
         'href',

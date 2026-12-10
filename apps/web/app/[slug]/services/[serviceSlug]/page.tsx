@@ -36,7 +36,7 @@ const NOINDEX = { index: false, follow: false } as const;
 export async function generateMetadata({ params }: ServiceDetailRouteProps): Promise<Metadata> {
   const { slug, serviceSlug } = await params;
   const manifest = await fetchManifest(slug);
-  const service = isHotsitePageAvailable(manifest, 'servicos/[serviceSlug]')
+  const service = isHotsitePageAvailable(manifest, 'services/[serviceSlug]')
     ? await fetchServiceBySlug(slug, serviceSlug)
     : null;
 
@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: ServiceDetailRouteProps): Pro
   return buildHotsiteMetadata({
     manifest,
     slug,
-    path: `/servicos/${service.publicSlug}`,
+    path: `/services/${service.publicSlug}`,
     override: {
       title: `${service.name} — ${resolveHotsiteDisplayName(manifest)}`,
       description: resolveServiceMetaDescription(service),
@@ -65,7 +65,7 @@ export default async function ServiceDetailRoute({ params }: ServiceDetailRouteP
   const { slug, serviceSlug } = await params;
   const manifest = await fetchManifest(slug);
 
-  if (!isHotsitePageAvailable(manifest, 'servicos/[serviceSlug]')) {
+  if (!isHotsitePageAvailable(manifest, 'services/[serviceSlug]')) {
     return <UnavailablePage slug={slug} manifest={manifest} />;
   }
 

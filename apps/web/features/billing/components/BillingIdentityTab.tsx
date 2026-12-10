@@ -46,7 +46,7 @@ export function BillingIdentityTab({
   const f = useBillingFormatters(summary.currency, summary.timezone);
   const data = query.data;
 
-  if (summary.exempt) return <div data-testid="billing-tab-dados" />;
+  if (summary.exempt) return <div data-testid="billing-tab-details" />;
 
   let body: React.JSX.Element;
   if (query.isError && !data) {
@@ -76,7 +76,7 @@ export function BillingIdentityTab({
   }
 
   return (
-    <div className="space-y-4" data-testid="billing-tab-dados">
+    <div className="space-y-4" data-testid="billing-tab-details">
       {summary.addressRequired && <AddressRequiredNotice summary={summary} f={f} />}
       <SectionCard title={t('title')} size="compact">
         {query.isError && data !== undefined && (

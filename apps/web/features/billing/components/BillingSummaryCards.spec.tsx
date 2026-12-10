@@ -88,7 +88,7 @@ describe('SituationCard', () => {
       within(screen.getByTestId('billing-row-auto')).getByRole('button', { name: 'Em breve' }),
     );
 
-    expect(onSelectTab).toHaveBeenCalledWith('automatica');
+    expect(onSelectTab).toHaveBeenCalledWith('automatic');
   });
 });
 

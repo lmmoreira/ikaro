@@ -82,7 +82,7 @@ test.describe('staff dashboard: creating a recurring reservation for a customer 
 
       await page.getByTestId('change-recipient').click();
 
-      await expect(page).toHaveURL(/\/dashboard\/bookings\/new\?tipo=recorrencia$/);
+      await expect(page).toHaveURL(/\/dashboard\/bookings\/new\?type=recurring$/);
       await expect(page.getByTestId('customer-chooser')).toBeVisible();
     } finally {
       await customer.close();
@@ -109,7 +109,7 @@ test.describe('staff dashboard: creating a recurring reservation for a customer 
       await expect(page.getByTestId('week-nav')).toBeVisible();
       const before = await bookingLinks.count();
       await page.getByTestId('new-menu-trigger').click();
-      await page.locator('[data-testid="new-menu-item"][data-item="recorrencia"]').click();
+      await page.locator('[data-testid="new-menu-item"][data-item="recurring"]').click();
       await chooseCustomerForRecurrence(page, customer.email);
 
       // The first occurrence is tomorrow, inside the Agenda's "Próximos dias" window.
@@ -335,7 +335,7 @@ test.describe('staff dashboard: creating a recurring reservation for a customer 
 
     await page.goto(STAFF_PATTERN_PATH);
 
-    await expect(page).toHaveURL(/\/dashboard\/bookings\/new\?tipo=recorrencia$/);
+    await expect(page).toHaveURL(/\/dashboard\/bookings\/new\?type=recurring$/);
     await expect(page.getByTestId('customer-chooser')).toBeVisible();
   });
 });

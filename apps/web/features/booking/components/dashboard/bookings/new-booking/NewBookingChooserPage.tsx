@@ -11,7 +11,7 @@ import { CustomerChooserStep, type StaffBookingKind } from './CustomerChooserSte
 
 interface NewBookingChooserPageProps {
   readonly phonePrefix: string;
-  /** What staff are creating (`?tipo=`): a one-off booking, or a recurring reservation (UC-070). */
+  /** What staff are creating (`?type=`): a one-off booking, or a recurring reservation (UC-070). */
   readonly kind: StaffBookingKind;
 }
 
@@ -31,7 +31,7 @@ export function NewBookingChooserPage({
   function handleContinue(recipient: StaffBookingRecipient): void {
     if (recipient.kind === 'customer') {
       const target =
-        kind === 'recorrencia'
+        kind === 'recurring'
           ? '/dashboard/bookings/recurring/new'
           : '/dashboard/bookings/new/booking';
       router.push(`${target}?customerId=${encodeURIComponent(recipient.customerId)}`);

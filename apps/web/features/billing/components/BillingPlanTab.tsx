@@ -159,7 +159,7 @@ function PlanEditor({
                 key: 'identity',
                 label: t('pane.openIdentity'),
                 variant: 'outline' as const,
-                onClick: () => onSelectTab('dados'),
+                onClick: () => onSelectTab('details'),
               },
             ]
           : []),
@@ -251,7 +251,7 @@ export function BillingPlanTab({
   const f = useBillingFormatters(summary.currency, summary.timezone);
   const data = query.data;
 
-  if (summary.exempt) return <div data-testid="billing-tab-plano" />;
+  if (summary.exempt) return <div data-testid="billing-tab-plan" />;
 
   let body: React.JSX.Element;
   if (query.isError && !data) {
@@ -282,7 +282,7 @@ export function BillingPlanTab({
   }
 
   return (
-    <div className="space-y-4" data-testid="billing-tab-plano">
+    <div className="space-y-4" data-testid="billing-tab-plan">
       <SectionCard title={t('title')} size="compact">
         {query.isError && data !== undefined && (
           <FeedbackMessage

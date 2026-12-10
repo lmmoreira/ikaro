@@ -22,7 +22,7 @@ vi.mock('@/features/booking/hooks/useCustomerSearch', () => ({
 const ANA = { customerId: 'c-1', name: 'Ana Costa', email: 'ana@x.com', phone: '+5531999991111' };
 const NO_PHONE = { customerId: 'c-2', name: 'Bruno Lima', email: 'bruno@x.com', phone: null };
 
-function setup(kind: 'agendamento' | 'recorrencia' = 'agendamento') {
+function setup(kind: 'single' | 'recurring' = 'single') {
   const onContinue = vi.fn();
   const onCancel = vi.fn();
   renderWithIntl(
@@ -184,7 +184,7 @@ describe('CustomerChooserStep — Novo contato', () => {
 
 describe('CustomerChooserStep — for a recurrence', () => {
   it('disables the new-contact mode with the reason', () => {
-    setup('recorrencia');
+    setup('recurring');
 
     expect(screen.getAllByTestId('chooser-tab')[1]).toBeDisabled();
     expect(screen.getByTestId('guest-disabled-reason')).toHaveTextContent(
@@ -193,7 +193,7 @@ describe('CustomerChooserStep — for a recurrence', () => {
   });
 
   it('keeps the new-contact mode for a one-off booking', () => {
-    setup('agendamento');
+    setup('single');
 
     expect(screen.getAllByTestId('chooser-tab')[1]).toBeEnabled();
     expect(screen.queryByTestId('guest-disabled-reason')).not.toBeInTheDocument();

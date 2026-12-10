@@ -106,7 +106,7 @@ function countdown(summary: Summary, daysLeft: number): BannerView {
     return banner({
       ...shared,
       kind: 'PLAN_UNCONFIRMED',
-      action: { label: 'confirmPlan', href: billingTabHref('plano') },
+      action: { label: 'confirmPlan', href: billingTabHref('plan') },
     });
   }
   if (summary.nextInvoiceIssuesAt !== null && summary.totalMinor !== null) {
@@ -145,7 +145,7 @@ function trial(summary: Summary, now: Date, f: DayCounter): BannerView | null {
       tone: 'warning',
       lastDays: daysLeft !== null && daysLeft <= LAST_DAYS_THRESHOLD,
       trialEndsAt,
-      action: { label: 'fillAddress', href: billingTabHref('dados') },
+      action: { label: 'fillAddress', href: billingTabHref('details') },
     });
   }
   if (daysLeft === null) {

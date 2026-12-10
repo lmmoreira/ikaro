@@ -65,7 +65,7 @@ describe('NewRecurringScheduleForStaffResult', () => {
     expect(screen.queryByText('Voltar à agenda')).not.toBeInTheDocument();
     expect(pane().getByTestId('staff-schedule-create-another')).toHaveAttribute(
       'href',
-      '/dashboard/bookings/new?tipo=recorrencia',
+      '/dashboard/bookings/new?type=recurring',
     );
     expect(pane().queryByTestId('staff-schedule-change-pattern')).toBeNull();
   });
@@ -115,7 +115,7 @@ describe('NewRecurringScheduleForStaffResult', () => {
     expect(screen.getByTestId('staff-schedule-outcome')).toHaveTextContent(title);
     expect(pane().getByTestId('staff-schedule-choose-other')).toHaveAttribute(
       'href',
-      '/dashboard/bookings/new?tipo=recorrencia',
+      '/dashboard/bookings/new?type=recurring',
     );
     expect(pane().queryByTestId('staff-schedule-change-pattern')).toBeNull();
   });

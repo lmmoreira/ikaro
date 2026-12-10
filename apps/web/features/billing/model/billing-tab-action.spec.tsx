@@ -25,28 +25,28 @@ describe('useBillingTabActions', () => {
 
     expect(result.current.actions).toEqual({});
     expect(result.current.changeHandlers).toBe(first);
-    expect(result.current.changeHandlers.resumo).toBe(first.resumo);
+    expect(result.current.changeHandlers.summary).toBe(first.summary);
   });
 
   it('stores an action per tab and lets the primary swap when the tab changes', () => {
     const { result } = renderHook(() => useBillingTabActions());
 
     act(() => {
-      result.current.changeHandlers.resumo(action('Pagar agora'));
-      result.current.changeHandlers.dados(action('Salvar alterações'));
+      result.current.changeHandlers.summary(action('Pagar agora'));
+      result.current.changeHandlers.details(action('Salvar alterações'));
     });
 
-    expect(result.current.actions.resumo?.buttons[0]?.label).toBe('Pagar agora');
-    expect(result.current.actions.dados?.buttons[0]?.label).toBe('Salvar alterações');
+    expect(result.current.actions.summary?.buttons[0]?.label).toBe('Pagar agora');
+    expect(result.current.actions.details?.buttons[0]?.label).toBe('Salvar alterações');
   });
 
   it('marks a tab dirty from its descriptor and clears it when the descriptor says so', () => {
     const { result } = renderHook(() => useBillingTabActions());
 
-    act(() => result.current.changeHandlers.dados(action('Salvar alterações', true)));
-    expect([...result.current.dirtyTabs]).toEqual(['dados']);
+    act(() => result.current.changeHandlers.details(action('Salvar alterações', true)));
+    expect([...result.current.dirtyTabs]).toEqual(['details']);
 
-    act(() => result.current.changeHandlers.dados(action('Salvar alterações', false)));
+    act(() => result.current.changeHandlers.details(action('Salvar alterações', false)));
     expect(result.current.dirtyTabs.size).toBe(0);
   });
 
@@ -54,9 +54,9 @@ describe('useBillingTabActions', () => {
     const { result } = renderHook(() => useBillingTabActions());
     const same = action('Pagar agora');
 
-    act(() => result.current.changeHandlers.resumo(same));
+    act(() => result.current.changeHandlers.summary(same));
     const before = result.current.actions;
-    act(() => result.current.changeHandlers.resumo(same));
+    act(() => result.current.changeHandlers.summary(same));
 
     expect(result.current.actions).toBe(before);
   });

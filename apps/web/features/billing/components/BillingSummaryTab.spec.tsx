@@ -53,10 +53,10 @@ function Harness({
       <BillingSummaryTab
         summary={summary}
         onSelectTab={onSelectTab ?? fallbackSelect}
-        onActionChange={changeHandlers.resumo}
+        onActionChange={changeHandlers.summary}
         talkToUsHref={talkToUsHref}
       />
-      <BillingActionPane action={actions.resumo ?? null} />
+      <BillingActionPane action={actions.summary ?? null} />
     </QueryClientProvider>
   );
 }
@@ -306,7 +306,7 @@ describe('BillingSummaryTab paying (UC-119)', () => {
 
     const [message] = screen.getAllByTestId('billing-pay-feedback');
     expect(message).toHaveTextContent('Informe o endereço de cobrança');
-    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onSelectTab).toHaveBeenCalledWith('details');
   });
 
   it('does not show a failure for a charge that is no longer the open one', async () => {
@@ -459,7 +459,7 @@ describe('BillingSummaryTab cancel entry and reactivation (UC-133, UC-134)', () 
 
     const [message] = screen.getAllByTestId('billing-reactivate-feedback');
     expect(message).toHaveTextContent('Informe o endereço de cobrança');
-    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onSelectTab).toHaveBeenCalledWith('details');
   });
 
   it('keeps "Reativar assinatura" as the retry once the summary holds the recovery charge the provider could not create (named)', async () => {
@@ -914,7 +914,7 @@ describe('BillingSummaryTab content', () => {
       <Harness summary={makeBillingSummary({ exempt: true, items: [], totalMinor: 0 })} />,
     );
 
-    expect(screen.getByTestId('billing-tab-resumo')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('billing-tab-summary')).toBeEmptyDOMElement();
   });
 
   it('opens the automatic-billing tab from its status row', async () => {
@@ -925,7 +925,7 @@ describe('BillingSummaryTab content', () => {
       within(screen.getByTestId('billing-row-auto')).getByRole('button', { name: 'Em breve' }),
     );
 
-    expect(onSelectTab).toHaveBeenCalledWith('automatica');
+    expect(onSelectTab).toHaveBeenCalledWith('automatic');
   });
 
   // UC-118: the link is missing because the address is, so the pane leads to the Dados tab.
@@ -946,7 +946,7 @@ describe('BillingSummaryTab content', () => {
     expect(screen.getByTestId('billing-notice-address-required')).toBeInTheDocument();
     await userEvent.click(paneButton('Dados de cobrança'));
 
-    expect(onSelectTab).toHaveBeenCalledWith('dados');
+    expect(onSelectTab).toHaveBeenCalledWith('details');
     expect(api.createPaymentLink).not.toHaveBeenCalled();
   });
 

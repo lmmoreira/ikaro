@@ -95,7 +95,7 @@ export function ServicePublicPageTab({
     feedback,
   });
 
-  const liveHref = saved.published && saved.slug ? `/${tenantSlug}/servicos/${saved.slug}` : null;
+  const liveHref = saved.published && saved.slug ? `/${tenantSlug}/services/${saved.slug}` : null;
 
   return (
     <div className="space-y-4">

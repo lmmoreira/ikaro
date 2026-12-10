@@ -16,7 +16,7 @@ function trimHyphens(value: string): string {
   return value.slice(start, end);
 }
 
-// The address segment of a service's public page: /{tenantSlug}/servicos/{slug}. A manager never
+// The address segment of a service's public page: /{tenantSlug}/services/{slug}. A manager never
 // types it — it is derived from the service name on the first publish and never changes after
 // (service.aggregate.ts keeps it across renames and unpublishing, so a published URL stays stable).
 export class ServicePublicSlug {

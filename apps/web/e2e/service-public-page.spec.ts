@@ -63,7 +63,7 @@ test.describe('service public page — manager publishes, visitor reads', () => 
       const viewLink = page.getByTestId('public-page-view-link');
       await expect(viewLink).toHaveAttribute('target', '_blank');
       const href = (await viewLink.getAttribute('href')) ?? '';
-      expect(href).toMatch(new RegExp(`^/${TENANT_SLUG}/servicos/[a-z0-9-]+$`));
+      expect(href).toMatch(new RegExp(`^/${TENANT_SLUG}/services/[a-z0-9-]+$`));
       const [popup] = await Promise.all([page.waitForEvent('popup'), viewLink.click()]);
       await expect(popup).toHaveURL(new RegExp(`${href}$`));
       await expect(page).toHaveURL(new RegExp(`/dashboard/services/${service.serviceId}/edit`));
@@ -106,7 +106,7 @@ test.describe('service public page — manager publishes, visitor reads', () => 
               },
             });
 
-            await guest.goto(`/${TENANT_SLUG}/servicos/${a11yPublished.publicSlug}`);
+            await guest.goto(`/${TENANT_SLUG}/services/${a11yPublished.publicSlug}`);
             await expect(
               guest.getByRole('heading', { level: 1, name: a11yService.name }),
             ).toBeVisible();
@@ -139,7 +139,7 @@ test.describe('service public page — manager publishes, visitor reads', () => 
       published: true,
       profile: { longDescription: 'Texto da página.' },
     });
-    const pagePath = `/${TENANT_SLUG}/servicos/${published.publicSlug}`;
+    const pagePath = `/${TENANT_SLUG}/services/${published.publicSlug}`;
 
     try {
       const visitor = await browser.newContext({
@@ -170,7 +170,7 @@ test.describe('service public page — manager publishes, visitor reads', () => 
         await expect(guest.getByRole('heading', { level: 1, name: service.name })).toBeVisible();
 
         // Another tenant never serves this tenant's page, whatever the slug.
-        await guest.goto(`/${OTHER_TENANT_SLUG}/servicos/${published.publicSlug}`);
+        await guest.goto(`/${OTHER_TENANT_SLUG}/services/${published.publicSlug}`);
         await expect(guest.getByTestId('service-detail-unavailable')).toBeVisible();
 
         await test.step('a deactivated service has no page, even though its switch stays on', async () => {
@@ -183,7 +183,7 @@ test.describe('service public page — manager publishes, visitor reads', () => 
             await deactivateService(page, inactiveService.serviceId);
             deactivated = true;
 
-            await guest.goto(`/${TENANT_SLUG}/servicos/${inactivePublished.publicSlug}`);
+            await guest.goto(`/${TENANT_SLUG}/services/${inactivePublished.publicSlug}`);
             await expect(guest.getByTestId('service-detail-unavailable')).toBeVisible();
           } finally {
             if (!deactivated) {
@@ -225,7 +225,7 @@ test.describe('service public page — manager publishes, visitor reads', () => 
       });
       const guest = await visitor.newPage();
       try {
-        const pagePath = `/${TENANT_SLUG}/servicos/${published.publicSlug}`;
+        const pagePath = `/${TENANT_SLUG}/services/${published.publicSlug}`;
         const expectImagesLoaded = async (): Promise<void> => {
           await guest.goto(pagePath);
           const cover = guest.locator('[data-testid="service-cover"] img');

@@ -13,14 +13,14 @@ interface NewRecurringScheduleRouteProps {
   readonly searchParams: Promise<{ readonly customerId?: string }>;
 }
 
-// UC-070 (M23-S19): the pattern for the customer chosen on `/dashboard/bookings/new?tipo=recorrencia`.
+// UC-070 (M23-S19): the pattern for the customer chosen on `/dashboard/bookings/new?type=recurring`.
 // A recurrence needs a registered customer, so a missing or unknown `?customerId=` goes back to the
 // chooser. Two segments after `/dashboard/bookings/`, so it is never read as a booking id.
 export default async function NewRecurringScheduleRoute({
   searchParams,
 }: NewRecurringScheduleRouteProps): Promise<React.JSX.Element> {
   const { customerId } = await searchParams;
-  if (!customerId) redirect('/dashboard/bookings/new?tipo=recorrencia');
+  if (!customerId) redirect('/dashboard/bookings/new?type=recurring');
 
   const token = await getAccessToken();
   const { tenantSlug } = decodeJwtPayload(token);
@@ -30,7 +30,7 @@ export default async function NewRecurringScheduleRoute({
     fetchServices(slug),
     fetchCustomerProfileForStaff(token, customerId),
   ]);
-  if (!customer) redirect('/dashboard/bookings/new?tipo=recorrencia');
+  if (!customer) redirect('/dashboard/bookings/new?type=recurring');
 
   return (
     <NewRecurringScheduleForStaff

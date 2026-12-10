@@ -19,7 +19,7 @@ export function ServiceActionLink({
 }): React.JSX.Element {
   const detailsHref =
     action.kind === 'details' && service.publicSlug
-      ? `/${action.slug}/servicos/${service.publicSlug}`
+      ? `/${action.slug}/services/${service.publicSlug}`
       : null;
   return (
     <Link

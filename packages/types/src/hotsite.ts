@@ -51,7 +51,7 @@ export interface HeroModuleData {
 // What a service card does when clicked. Omitted ⇒ 'none', today's behaviour.
 export type ServiceListItemAction = 'details' | 'booking' | 'none';
 
-// Look of every public service detail page (/{slug}/servicos/{serviceSlug}). Omitted ⇒
+// Look of every public service detail page (/{slug}/services/{serviceSlug}). Omitted ⇒
 // SERVICE_DETAIL_PAGE_DEFAULTS in the renderer, so a legacy manifest is unchanged.
 export interface ServiceDetailPageSettings {
   heroStyle: 'cover' | 'compact';

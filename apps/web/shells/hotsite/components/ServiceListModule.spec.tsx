@@ -441,7 +441,7 @@ describe('ServiceListModule item action', () => {
       );
 
       const link = screen.getByTestId('service-action');
-      expect(link).toHaveAttribute('href', '/tenant/servicos/massagem');
+      expect(link).toHaveAttribute('href', '/tenant/services/massagem');
       expect(link).toHaveAttribute('data-action', 'details');
       expect(link).toHaveTextContent('Ver detalhes');
     });
@@ -462,7 +462,7 @@ describe('ServiceListModule item action', () => {
       );
       expect(link).toHaveAttribute('data-action', 'booking');
       expect(link).toHaveTextContent('Agendar');
-      expect(link.getAttribute('href')).not.toContain('/servicos/');
+      expect(link.getAttribute('href')).not.toContain('/services/');
     });
 
     it('mixes both in one list, each card by its own service', () => {
@@ -505,7 +505,7 @@ describe('ServiceListModule item action', () => {
 
         expect(screen.getByTestId('service-action')).toHaveAttribute(
           'href',
-          '/tenant/servicos/massagem',
+          '/tenant/services/massagem',
         );
       },
     );

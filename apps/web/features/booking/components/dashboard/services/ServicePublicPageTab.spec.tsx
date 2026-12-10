@@ -150,7 +150,7 @@ describe('ServicePublicPageTab', () => {
     expect(screen.getByTestId('public-page-preparation')).toHaveValue('Cedo');
     expect(screen.getByTestId('public-page-view-link')).toHaveAttribute(
       'href',
-      '/vitta/servicos/massagem',
+      '/vitta/services/massagem',
     );
   });
 
@@ -206,7 +206,7 @@ describe('ServicePublicPageTab', () => {
     expect(screen.queryByTestId('public-page-error')).not.toBeInTheDocument();
     expect(screen.getByTestId('public-page-view-link')).toHaveAttribute(
       'href',
-      '/vitta/servicos/massagem',
+      '/vitta/services/massagem',
     );
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });

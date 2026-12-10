@@ -27,7 +27,7 @@ function BuyActions({
   return (
     <div className="mt-4 flex flex-wrap gap-2" data-testid="locked-feature-actions">
       <Button asChild>
-        <Link href="/dashboard/billing?tab=plano" data-testid="locked-feature-buy">
+        <Link href="/dashboard/billing?tab=plan" data-testid="locked-feature-buy">
           {t('locked.actions.buy')}
         </Link>
       </Button>

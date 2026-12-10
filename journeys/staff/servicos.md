@@ -50,7 +50,7 @@ flowchart TD
     %% UC-013 A5 — Public service page (TD56-S03)
     EditForm --> PublicTab["Aba 'Página pública' (03g)<br/>chave Publicar · capa · galeria · descrição Markdown · incluídos · preparo"]
     PublicTab --> PublishToggle{"Chave 'Publicar página do serviço'"}
-    PublishToggle -- "ligada + salvar" --> PublicLive["Página publicada em /{slug}/servicos/…<br/>(endereço gerado pelo sistema; visitante: guest/service-detail)<br/>cartão do site mostra 'Ver detalhes'"]
+    PublishToggle -- "ligada + salvar" --> PublicLive["Página publicada em /{slug}/services/…<br/>(endereço gerado pelo sistema; visitante: guest/service-detail)<br/>cartão do site mostra 'Ver detalhes'"]
     PublishToggle -- "desligada + salvar (03h)" --> Unpublished["Página despublicada — conteúdo salvo é mantido<br/>cartão do site volta a mostrar só 'Agendar'"]
     PublicLive --> ViewLink(("Ver página pública ↗<br/>abre em nova aba do navegador"))
     PublicTab -- "STAFF" --> StaffLocked["Imagens bloqueadas, chave e textos editáveis (03i)"]

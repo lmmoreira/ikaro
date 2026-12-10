@@ -81,7 +81,7 @@ export function SituationCard({
             type="button"
             variant="link"
             size="inline"
-            onClick={() => onSelectTab('automatica')}
+            onClick={() => onSelectTab('automatic')}
           >
             {t('autoBillingSoon')}
           </Button>

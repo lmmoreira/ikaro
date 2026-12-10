@@ -116,7 +116,7 @@ describe('resolveBanner: which banner a trial shows', () => {
     expect(resolveBanner(trial(), day('2026-10-26T15:00:00.000Z'), SAO_PAULO)).toMatchObject({
       kind: 'PLAN_UNCONFIRMED',
       tone: 'info',
-      action: { label: 'confirmPlan', href: '/dashboard/billing?tab=plano' },
+      action: { label: 'confirmPlan', href: '/dashboard/billing?tab=plan' },
     });
   });
 
@@ -248,7 +248,7 @@ describe('resolveBanner: the billing address', () => {
       kind: 'ADDRESS_REQUIRED',
       tone: 'warning',
       trialEndsAt: TRIAL_ENDS_AT,
-      action: { label: 'fillAddress', href: '/dashboard/billing?tab=dados' },
+      action: { label: 'fillAddress', href: '/dashboard/billing?tab=details' },
     });
   });
 

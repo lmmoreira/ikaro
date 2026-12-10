@@ -97,7 +97,7 @@ describe('SubscriptionBanner: the trial', () => {
     expect(screen.getByTestId('subscription-banner-action')).toHaveTextContent('Confirmar plano');
     expect(screen.getByTestId('subscription-banner-action')).toHaveAttribute(
       'href',
-      '/dashboard/billing?tab=plano',
+      '/dashboard/billing?tab=plan',
     );
   });
 
@@ -155,7 +155,7 @@ describe('SubscriptionBanner: the trial', () => {
     expect(banner).toHaveTextContent('sua conta será suspensa em 04/11/2026');
     expect(screen.getByTestId('subscription-banner-action')).toHaveAttribute(
       'href',
-      '/dashboard/billing?tab=dados',
+      '/dashboard/billing?tab=details',
     );
   });
 

@@ -71,7 +71,7 @@ describe('FeatureGate', () => {
 
     expect(screen.getByRole('link', { name: 'Contratar este recurso' })).toHaveAttribute(
       'href',
-      '/dashboard/billing?tab=plano',
+      '/dashboard/billing?tab=plan',
     );
     expect(screen.getByRole('link', { name: 'Ver minha assinatura' })).toHaveAttribute(
       'href',

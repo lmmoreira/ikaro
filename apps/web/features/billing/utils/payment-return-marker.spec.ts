@@ -43,11 +43,11 @@ describe('consumePaymentReturn', () => {
   });
 
   it('keeps ?tab= and the hash when it strips the return parameters', () => {
-    visit(`?tab=cobrancas&payment=return&charge=${CHARGE}`, '#top');
+    visit(`?tab=charges&payment=return&charge=${CHARGE}`, '#top');
 
     consumePaymentReturn(TENANT);
 
-    expect(globalThis.location.search).toBe('?tab=cobrancas');
+    expect(globalThis.location.search).toBe('?tab=charges');
     expect(globalThis.location.hash).toBe('#top');
   });
 
@@ -105,7 +105,7 @@ describe('consumePaymentReturn', () => {
   });
 
   it('leaves an address with no return parameters untouched', () => {
-    visit('?tab=dados');
+    visit('?tab=details');
     const replace = vi.spyOn(globalThis.history, 'replaceState');
 
     expect(consumePaymentReturn(TENANT)).toBeNull();
