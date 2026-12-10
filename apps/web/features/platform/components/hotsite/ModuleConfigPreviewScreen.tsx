@@ -2,7 +2,7 @@
 
 import type { HotsiteAdminContentResponse, HotsiteModuleType } from '@ikaro/types';
 import { HotsitePreview } from './hotsite-editor-lazy-panels';
-import { isModuleDataApplicable } from './hotsite-module-buffer';
+import { isModuleDataApplicable } from '@/features/platform/hotsite/module-data-applicable';
 import {
   extractLeadFormConfig,
   hasInvalidLeadFormQuestion,

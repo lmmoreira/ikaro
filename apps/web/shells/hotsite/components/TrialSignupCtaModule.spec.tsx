@@ -80,6 +80,32 @@ describe('TrialSignupCtaModule', () => {
     expect(section.outerHTML).not.toContain('--ba-background');
   });
 
+  it('draws the button from the branded tokens on the default band', () => {
+    render(<TrialSignupCtaModule data={makeData()} />);
+
+    const link = screen.getByTestId('trial-signup-cta-link');
+    expect(link.style.backgroundColor).toBe('var(--ba-btn-bg)');
+    expect(link.style.color).toBe('var(--ba-btn-text)');
+  });
+
+  // An outline or ghost branded button is primary-coloured: on a primary section surface it would
+  // disappear, so an explicit surface gets the surface inverted instead.
+  it('draws the button from the surface tokens, inverted, once a section surface is set', () => {
+    render(
+      <TrialSignupCtaModule
+        data={makeData()}
+        presentation={{ surface: 'primary' }}
+        sectionTokens={TOKENS}
+      />,
+    );
+
+    const link = screen.getByTestId('trial-signup-cta-link');
+    expect(link.style.backgroundColor).toBe('var(--ba-section-text)');
+    expect(link.style.color).toBe('var(--ba-section-bg)');
+    expect(link.style.borderColor).toBe('var(--ba-section-text)');
+    expect(link.className).not.toContain('--ba-btn-hover-bg');
+  });
+
   it('keeps the copy readable on the default secondary band: derived tokens, no opacity', () => {
     render(<TrialSignupCtaModule data={makeData({ subtitle: 'Sem cartão' })} />);
 

@@ -9,8 +9,8 @@ import {
   commitModuleBuffer,
   isDetailedModuleDirty,
   isModuleBufferDirty,
-  isModuleDataApplicable,
 } from './hotsite-module-buffer';
+import { isModuleDataApplicable } from '@/features/platform/hotsite/module-data-applicable';
 
 function makeDraft(leadFormData: Record<string, unknown>): HotsiteAdminContentResponse {
   return {

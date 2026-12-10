@@ -22,6 +22,18 @@ const btnStyle: React.CSSProperties = {
   borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
 };
 
+// The branded button tokens are drawn from the tenant's primary colour, so on an explicit section
+// surface (a primary background, a custom colour) an outline or ghost button would vanish into it.
+// There the button is the surface inverted: its own contrast-safe text colour as the fill.
+const surfaceBtnStyle: React.CSSProperties = {
+  backgroundColor: 'var(--ba-section-text)',
+  color: 'var(--ba-section-bg)',
+  borderColor: 'var(--ba-section-text)',
+  borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
+};
+
+const BTN_CLASS = 'inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90';
+
 export function TrialSignupCtaModule({
   data,
   presentation,
@@ -60,8 +72,8 @@ export function TrialSignupCtaModule({
         )}
         <Link
           href="/ikaro-trial"
-          style={btnStyle}
-          className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
+          style={sectionTokens ? surfaceBtnStyle : btnStyle}
+          className={sectionTokens ? BTN_CLASS : `${BTN_CLASS} hover:bg-[var(--ba-btn-hover-bg)]`}
           data-testid="trial-signup-cta-link"
         >
           {data.ctaLabel}

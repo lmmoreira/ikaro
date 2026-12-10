@@ -5,7 +5,7 @@ import {
   trialSignupCtaIssues,
   type TrialSignupCtaIssue,
 } from '@/features/platform/hotsite/trial-signup-cta-issues';
-import { isModuleDataApplicable } from './hotsite-module-buffer';
+import { isModuleDataApplicable } from '@/features/platform/hotsite/module-data-applicable';
 
 function valuesFor(issue: TrialSignupCtaIssue): { max?: number } {
   return issue.field === 'presentation' ? {} : { max: TRIAL_SIGNUP_CTA_LIMITS[issue.field] };
