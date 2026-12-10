@@ -628,6 +628,206 @@
       "loginRequiredWhyTitle": "Why do we ask you to sign in here?",
       "loginRequiredWhyBody": "The manager configured this form to be exclusive to signed-in customers. After signing in, you'll come right back to this page.",
       "loginRequiredCta": "Sign in or create an account"
+    },
+    "ikaroTrial": {
+      "steps": {
+        "details": "Step 1 of 3 — Meet the plan",
+        "google": "Step 2 of 3 — Sign in with Google",
+        "form": "Step 3 of 3 — Business details"
+      },
+      "meta": {
+        "details": {
+          "title": "Free 14-day trial",
+          "description": "See the features and prices and start your free 14-day trial, no credit card needed."
+        },
+        "signup": {
+          "title": "Create account"
+        },
+        "accountCreated": {
+          "title": "Account created"
+        },
+        "accountUnverified": {
+          "title": "Google account not verified"
+        },
+        "terms": {
+          "title": "Terms of Use"
+        },
+        "privacy": {
+          "title": "Privacy Policy"
+        }
+      },
+      "details": {
+        "title": "Free 14-day trial",
+        "intro": "Every feature is unlocked during the trial, with no credit card. Every feature stays after the trial; you confirm or adjust the plan in the Plan tab before the first charge.",
+        "columns": {
+          "feature": "Feature",
+          "price": "Monthly price"
+        },
+        "taxInclusive": "Monthly prices, taxes included.",
+        "taxExclusive": "Monthly prices, plus taxes.",
+        "loading": "Loading prices",
+        "error": {
+          "title": "We could not load the prices right now.",
+          "body": "You can still start the free trial: prices are not needed to create the account and can be checked later in the dashboard.",
+          "retry": "Try again"
+        },
+        "start": "Start free trial",
+        "back": "Back",
+        "noCard": "No card. If the first charge is not paid, the account is suspended when the 14 days end."
+      },
+      "google": {
+        "title": "Sign in with your Google account",
+        "body": "We use your verified Google email and name to create your manager account. We never ask for a password or a card.",
+        "button": "Continue with Google",
+        "terms": "By continuing you will be able to review the Terms of Use and the Privacy Policy in the next step.",
+        "backToDetails": "← Back to the details",
+        "loading": "Checking your signup…",
+        "sessionExpired": "Your signup session expired. Sign in with Google again to continue.",
+        "error": {
+          "title": "We could not check your signup right now.",
+          "body": "Please try again in a moment.",
+          "retry": "Try again"
+        }
+      },
+      "alreadyUsed": {
+        "title": "You already have a trial in progress or unfinished",
+        "noticeTitle": "This Google account has already started a trial.",
+        "noticeBody": "Pay for your current trial to keep using Ikaro. Each Google account can have one trial at a time; sign in to the existing account to pick up where you left off.",
+        "refusedTitle": "We could not start a new trial.",
+        "refusedBody": "We cannot start a new trial with these details. Talk to us to see how to continue.",
+        "signInExisting": "Sign in to the existing account",
+        "contactUs": "Talk to us",
+        "restartHint": "To start over with an unpaid trial, talk to us."
+      },
+      "form": {
+        "title": "Tell us about your business",
+        "subtitle": "Almost there. These details create your site and your account.",
+        "googleAccount": "Google account (verified)",
+        "verified": "✓ Verified",
+        "notYou": "Not you?",
+        "useOtherAccount": "Use another Google account",
+        "businessName": {
+          "label": "Business name"
+        },
+        "slug": {
+          "label": "Site address",
+          "preview": "Your site will be at: {url}",
+          "checking": "Checking…",
+          "available": "✓ Address available",
+          "taken": "This address is already in use. Choose another.",
+          "reserved": "This address is reserved. Choose another.",
+          "paused": "Too many checks in a row. We will resume in a moment.",
+          "checkError": "We could not check the address right now.",
+          "suggestions": "How about one of these?",
+          "invalid": {
+            "TOO_SHORT": "Use at least 3 characters.",
+            "TOO_LONG": "Use at most 30 characters.",
+            "INVALID_CHARACTERS": "Use only lowercase letters, numbers and hyphens.",
+            "INVALID_HYPHEN": "A hyphen cannot be at the start, at the end or repeated."
+          }
+        },
+        "country": {
+          "label": "Country",
+          "brazil": "Brazil",
+          "hint": "Sets the currency, the default time zone and the language. It cannot be changed later."
+        },
+        "taxId": {
+          "label": "CPF or CNPJ",
+          "placeholder": "000.000.000-00 or 00.000.000/0000-00",
+          "hint": "CPF (11 digits) or CNPJ (14 characters, letters allowed). The format is applied as you type.",
+          "why": "Needed to issue the plan's charge; you can use the system without paying during the trial. Brazilian businesses only."
+        },
+        "terms": "I have read and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>.",
+        "submit": "Create my account",
+        "submitting": "Creating your account…",
+        "wait": "Wait {seconds} s",
+        "back": "Back",
+        "fixFields": "Fix the highlighted fields.",
+        "errors": {
+          "businessNameRequired": "Enter the business name.",
+          "slugRequired": "Choose your site address.",
+          "taxIdRequired": "Enter the CPF or CNPJ.",
+          "taxIdInvalid": "The CPF or CNPJ is not valid. Check the numbers.",
+          "termsRequired": "Accept the Terms of Use and the Privacy Policy to continue."
+        },
+        "turnstile": {
+          "pending": "Checking that you are a person…",
+          "verified": "Verified",
+          "failedTitle": "We could not verify that you are a person.",
+          "failedBody": "Refresh the check and try again. If it keeps failing, turn off blocking extensions or try another network.",
+          "retry": "Try the check again"
+        },
+        "rateLimited": {
+          "title": "Too many signup attempts.",
+          "body": "For security, try again in {seconds} seconds. Your details are still filled in below.",
+          "bodyGeneric": "For security, wait a few minutes before trying again. Your details are still filled in below."
+        },
+        "failed": {
+          "title": "We could not finish your signup.",
+          "body": "Try again in a moment. If you already received the invitation email, sign in with your Google account.",
+          "retry": "Try again",
+          "contactUs": "talk to us",
+          "persists": "If the problem continues,"
+        },
+        "trialUnavailable": {
+          "title": "We could not start the trial with this data.",
+          "body": "A trial is already in progress or was not completed for this CPF or CNPJ, or for your Google account. Check the CPF or CNPJ you entered.",
+          "ifCorrect": "If it is correct,",
+          "contactUs": "talk to us",
+          "taxId": "Check this number: it may already belong to another trial."
+        }
+      },
+      "created": {
+        "title": "Your account was created",
+        "body": "We sent the access instructions to your Google account email. Open the email to sign in and start your 14-day trial.",
+        "next": {
+          "title": "Next step",
+          "body": "Use the link in the email to sign in. If you do not find it in a few minutes, check your spam folder."
+        },
+        "resend": {
+          "title": "Did not get the email?",
+          "body": "Check your spam folder. If it still has not arrived, ask for a new one.",
+          "button": "Resend email",
+          "sending": "Sending…",
+          "cooldown": "Available again in {seconds} s",
+          "sentTitle": "Email resent.",
+          "sentBody": "We sent a new email to your Google account.",
+          "unauthorizedTitle": "We could not resend it.",
+          "unauthorizedBody": "Your signup session expired. Sign in to the dashboard with your Google account.",
+          "rateLimitedTitle": "Too many resend requests.",
+          "rateLimitedBody": "Wait a little before trying again.",
+          "failedTitle": "We could not resend it right now.",
+          "failedBody": "Try again in a moment.",
+          "pendingTitle": "We are still preparing your access.",
+          "pendingBody": "The invitation email has not been created yet. Wait a moment and try again.",
+          "alreadyActiveTitle": "Your account is ready.",
+          "alreadyActiveBody": "You can already sign in with your Google account, no new email needed."
+        },
+        "confirmed": {
+          "title": "Already confirmed?",
+          "body": "If you already opened the email, sign in directly with the same Google account.",
+          "button": "Sign in with Google"
+        },
+        "dashboardLogin": {
+          "title": "Already have access?",
+          "body": "Sign in to the dashboard with your Google account.",
+          "button": "Sign in to the dashboard"
+        },
+        "help": "Trouble getting in?",
+        "contactUs": "Talk to us"
+      },
+      "unverified": {
+        "title": "Your Google account is not verified",
+        "noticeTitle": "We could not use this Google account.",
+        "noticeBody": "To create your account we need a verified Google email. Verify the email on your Google account and try again, or sign in with another account.",
+        "retry": "Try again",
+        "back": "Back to the details"
+      },
+      "legal": {
+        "placeholderTitle": "Provisional text",
+        "placeholderBody": "This text is provisional and will be replaced by the final text before launch.",
+        "back": "Back"
+      }
     }
   },
   "notFound": {

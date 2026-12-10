@@ -3,7 +3,7 @@
 **Actor(s):** GUEST (any visitor; no account yet)
 **Goal:** A business owner opens Ikaro's own hotsite, reads what the platform offers and what it costs, signs in with Google, creates a tenant in a few fields and is told to check their email — without a human on Ikaro's side
 **UCs covered:** UC-127 (visitor signs up for a trial), UC-128 (public prices and slug check); the call to action that starts the flow is configured by UC-131 (`manager/hotsite.md`); the optional first-run checklist after the first login is UC-129 (`manager/onboarding.md`)
-**Status:** the BFF and backend half is built in M26 (S22 slug check, S23 prices, S24 signup session and tenant routes, S25 resend); still planned: S26 `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (no `TRIAL_SIGNUP_CTA` module type exists in code yet), S33 public pages and Terms/Privacy hosting, S34 hotsite CTA
+**Status:** the BFF and backend half is built in M26 (S22 slug check, S23 prices, S24 signup session and tenant routes, S25 resend) and the public pages and Terms/Privacy hosting are built (M26-S33); still planned: S26 `TRIAL_SIGNUP_CTA` contract and owner-tenant restriction (no `TRIAL_SIGNUP_CTA` module type exists in code yet), S34 hotsite CTA
 
 > Self-signup is the **default** way to create a tenant; the operator route (UC-024) is the exception path for exempt and partner tenants. The pages are served at `/ikaro-trial` and are **branded as the Ikaro tenant** (they take the platform-owner tenant's hotsite branding), so the prototype uses the shared hotsite look. They do not depend on the owner hotsite being published (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § The `/ikaro-trial` pages). This journey ends at the account-created page; what happens after the invitation email is `staff/login.md`.
 
@@ -20,7 +20,7 @@ flowchart TD
     Details -->|"Começar teste grátis"| Google["❓ GAP: Google sign-in — 03-signup-google-step"]
     Form -.->|"Turnstile fails on submit"| TsFail["❓ GAP: 03b-signup-turnstile-failed (moves to the form step)"]
     Google -.->|"earlier trial of this Google account never paid"| Used["❓ GAP: 03c-signup-trial-already-used<br/>(sign in to the existing account, or discard — UC-141)"]
-    Google -.->|"Google email not verified"| Unverified["❓ GAP: /ikaro-trial/conta-nao-verificada — Google account unverified<br/>(M26-S33; no prototype screen yet)"]
+    Google -.->|"Google email not verified"| Unverified["❓ GAP: /ikaro-trial/account-unverified — Google account unverified<br/>(built, M26-S33; no prototype screen)"]
     Google -->|"identity verified"| Form["❓ GAP: Business data form — 04-signup-form<br/>name, slug (live check), country, CPF/CNPJ (BR), terms"]
     Form -.->|"slug taken / invalid"| Slug["❓ GAP: 04b-signup-slug-taken, 04c-signup-validation-error"]
     Form -->|"submit"| Submitting["❓ GAP: 04d-signup-submitting"]
@@ -39,11 +39,11 @@ flowchart TD
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
 | Ikaro's own hotsite, section with the trial CTA | `TrialSignupCtaModule` (13th module type, platform-owner tenant only; the editor panel is `TrialSignupCtaConfigPanel`) | M26-S34 (contract and owner rule: M26-S26) | ❓ Gap |
-| `/ikaro-trial` — details and BR price table (Brasil only until M28; the US variant is a documented non-goal) | `IkaroTrialDetails`, `TrialPriceTable` (`features/billing/components/public/`) | M26-S33 (data: S23 prices) | ❓ Gap |
-| `/ikaro-trial/entrar` — **both** the Google step and the business data form: the Google step renders until `GET /v1/public/signup/session` returns a session, then the form renders on the same route (Turnstile is verified only on the final submit) | `TrialGoogleStep`, `TrialSignupForm`, `SlugField`, `TrialAlreadyUsedNotice` | M26-S33 (data: S22 slug check, S24 session and signup) | ❓ Gap |
-| `/ikaro-trial/conta-nao-verificada` — the Google account's email is not verified (the signup callback redirects here and sets no cookie) | `GoogleAccountUnverifiedNotice` | M26-S33 | ❓ Gap (no prototype screen yet) |
-| `/ikaro-trial/conta-criada` — account created (`nextPath` returned by the `201`) | `AccountCreatedPage` | M26-S33 (data: S25 resend) | ❓ Gap |
-| `/ikaro-trial/termos`, `/ikaro-trial/privacidade` — hosted Terms of Use and Privacy Policy for `?v=` or the current `termsVersion` (placeholder, `noindex` pages until the owner supplies the final texts; they gate launch in M26-S39) | static legal pages from `features/billing/legal/terms-texts.ts` | M26-S33 | ❓ Gap |
+| `/ikaro-trial` — details and BR price table (Brasil only until M28; the US variant is a documented non-goal) | `IkaroTrialDetails`, `TrialPriceTable` (`features/billing/components/public/`) | M26-S33 (data: S23 prices) | ✅ Built |
+| `/ikaro-trial/signup` — **both** the Google step and the business data form: the Google step renders until `GET /v1/public/signup/session` returns a session, then the form renders on the same route (Turnstile is verified only on the final submit) | `TrialGoogleStep`, `TrialSignupForm`, `SlugField`, `TrialAlreadyUsedNotice` | M26-S33 (data: S22 slug check, S24 session and signup) | ✅ Built |
+| `/ikaro-trial/account-unverified` — the Google account's email is not verified (the signup callback redirects here and sets no cookie) | `GoogleAccountUnverifiedNotice` | M26-S33 | ✅ Built (no prototype screen) |
+| `/ikaro-trial/account-created` — account created (`nextPath` returned by the `201`) | `AccountCreatedPage` | M26-S33 (data: S25 resend) | ✅ Built |
+| `/ikaro-trial/terms`, `/ikaro-trial/privacy` — hosted Terms of Use and Privacy Policy for `?v=` or the current `termsVersion` (placeholder, `noindex` pages until the owner supplies the final texts; they gate launch in M26-S39) | static legal pages from `features/billing/legal/terms-texts.ts` | M26-S33 | ✅ Built |
 
 ## BFF calls (contract: `docs/API_CONTRACTS.md` § Billing — Public Signup API)
 
@@ -57,10 +57,10 @@ flowchart TD
 
 ## Open questions / gaps
 
-- [ ] **Routing mechanism:** the public URL `/ikaro-trial` is a rewrite to the owner tenant's `app/[slug]/…` tree so the pages get `--ba-*` branding; M26-S33 settles it as a runtime rewrite in `apps/web/proxy.ts` (`/ikaro-trial/*` to `/{PLATFORM_OWNER_TENANT_SLUG}/ikaro-trial/*`).
-- [ ] **CSP for Turnstile** on the `/ikaro-trial` pages (the same trap as the lead-form page — `docs/ENGINEERING_RULES_FRONTEND.md`); M26-S33 notes the `/ikaro-trial` tree is already a hotsite route, so `proxy.ts` already gives it the Turnstile CSP and a spec asserts it.
+- [x] **Routing mechanism:** the public URL `/ikaro-trial` is a rewrite to the owner tenant's `app/[slug]/…` tree so the pages get `--ba-*` branding; M26-S33 settles it as a runtime rewrite in `apps/web/proxy.ts` (`/ikaro-trial/*` to `/{PLATFORM_OWNER_TENANT_SLUG}/ikaro-trial/*`).
+- [x] **CSP for Turnstile** on the `/ikaro-trial` pages (the same trap as the lead-form page — `docs/ENGINEERING_RULES_FRONTEND.md`); M26-S33 notes the `/ikaro-trial` tree is already a hotsite route, so `proxy.ts` already gives it the Turnstile CSP and a spec asserts it.
 - [x] **Signup closed** (decided at M26-S24 discovery): there is no server-side switch and no "cadastro indisponível" screen. Ikaro disables the `TRIAL_SIGNUP_CTA` module in its own hotsite configuration and the CTA disappears.
-- [x] **Signup session cookie** (decided at M26-S24 discovery): `signup_session` (`__Host-signup_session` in production), 30 minutes; `GET /v1/public/signup/session` without a valid cookie answers `401 AUTH_UNAUTHORIZED`, and the page sends the visitor back to the Google step. The unverified-Google-email page is `/ikaro-trial/conta-nao-verificada`, the form step `/ikaro-trial/entrar`. Still open: the status of `resend` when the first manager already exists (M26-S25).
+- [x] **Signup session cookie** (decided at M26-S24 discovery): `signup_session` (`__Host-signup_session` in production), 30 minutes; `GET /v1/public/signup/session` without a valid cookie answers `401 AUTH_UNAUTHORIZED`, and the page sends the visitor back to the Google step. The unverified-Google-email page is `/ikaro-trial/account-unverified`, the form step `/ikaro-trial/signup`. Still open: the status of `resend` when the first manager already exists (M26-S25).
 - [ ] **Discard link on `03c`** points at the discard-confirm screen (`manager/prototypes/billing/10-discard-trial-confirm.html`); until the purge participants ship the screen shows the honest interim message ("contact Ikaro") and an operator runs the offboarding runbook (M17-S51).
 - [x] **US variant** (decided at M26-S24 discovery): not offered until M28. The country list offers Brasil only, and a crafted US request is refused by Billing's reservation with `422 SIGNUP_COUNTRY_NOT_SUPPORTED`. The US screens (`02b`, `04g`) stay in the prototype as a documented non-goal.
 - [ ] **Slug suggestions (`04b`):** the "try another" suggestions are generated by the client (for example the typed slug plus a suffix) and each one is checked through the same availability call; the backend returns only the status (`available`/`taken`/`reserved`/`invalid`), never suggestions.

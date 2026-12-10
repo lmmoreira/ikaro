@@ -22,7 +22,7 @@ export function handleSignupLogin(
   frontendUrl: string,
 ): void {
   if (!profile.emailVerified) {
-    res.redirect(`${frontendUrl}/ikaro-trial/conta-nao-verificada`);
+    res.redirect(`${frontendUrl}/ikaro-trial/account-unverified`);
     return;
   }
   signupSessions.issueSession(res, {
@@ -30,7 +30,7 @@ export function handleSignupLogin(
     name: profile.name,
     googleSub: profile.googleOAuthId,
   });
-  res.redirect(`${frontendUrl}/ikaro-trial/entrar`);
+  res.redirect(`${frontendUrl}/ikaro-trial/signup`);
 }
 
 /** Dev/test only: sets the same cookie without Google, gated exactly like `dev-login`. */

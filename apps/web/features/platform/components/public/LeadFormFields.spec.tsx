@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LeadFormQuestion } from '@ikaro/types';
 import { LeadFormFields, type LeadFormFeedback } from './LeadFormFields';
 
-vi.mock('./TurnstileWidget', () => ({
+vi.mock('@/shared/components/hotsite/TurnstileWidget', () => ({
   TurnstileWidget: () => <div data-testid="turnstile-mock" />,
 }));
 

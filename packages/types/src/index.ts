@@ -23,4 +23,5 @@ export * from './customer.dto';
 export * from './billing.dto';
 export * from './signup.dto';
 export * from './tenant-access';
+export * from './tax-id-check-digits';
 export * from './zod-violation';

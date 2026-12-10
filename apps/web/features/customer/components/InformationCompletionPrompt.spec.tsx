@@ -11,6 +11,10 @@ import {
 import { clearPublicEnv, renderWithIntl, stubPublicEnv } from '@/test-utils';
 import { InformationCompletionPrompt } from './InformationCompletionPrompt';
 
+const usePathname = vi.hoisted(() => vi.fn<() => string | null>(() => '/lavacar-beloauto'));
+
+vi.mock('next/navigation', () => ({ usePathname }));
+
 vi.mock('@/features/platform/hotsite/api/customers', () => ({
   getHotsiteCustomerProfile: vi.fn(),
   updateHotsiteCustomerProfile: vi.fn(),
@@ -74,9 +78,38 @@ async function fillAddress(): Promise<void> {
 
 describe('InformationCompletionPrompt', () => {
   afterEach(() => {
+    usePathname.mockReset();
+    usePathname.mockReturnValue('/lavacar-beloauto');
     vi.mocked(getHotsiteCustomerProfile).mockReset();
     vi.mocked(updateHotsiteCustomerProfile).mockReset();
     clearPublicEnv();
+  });
+
+  it.each(['/ikaro-trial', '/ikaro-trial/signup', '/ikaro/ikaro-trial/account-created'])(
+    'renders nothing and reads no profile under the signup pages (%s)',
+    async (pathname) => {
+      usePathname.mockReturnValue(pathname);
+      vi.mocked(getHotsiteCustomerProfile).mockResolvedValue(profileEmpty);
+
+      renderWithIntl(
+        <InformationCompletionPrompt slug="ikaro" phonePrefix="+55" addressSpec={addressSpec} />,
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(getHotsiteCustomerProfile).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('information-completion-prompt')).not.toBeInTheDocument();
+    },
+  );
+
+  it('is unchanged on any other path of the same tenant', async () => {
+    usePathname.mockReturnValue('/ikaro/booking');
+    vi.mocked(getHotsiteCustomerProfile).mockResolvedValue(profileEmpty);
+
+    renderWithIntl(
+      <InformationCompletionPrompt slug="ikaro" phonePrefix="+55" addressSpec={addressSpec} />,
+    );
+
+    expect(await screen.findByTestId('information-completion-prompt')).toBeInTheDocument();
   });
 
   it('renders nothing while the profile request is pending', () => {

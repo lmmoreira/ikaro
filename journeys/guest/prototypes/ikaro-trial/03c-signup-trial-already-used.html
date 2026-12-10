@@ -61,7 +61,7 @@ DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only, not built.
 Grounds UC-127 (Turnstile -> Google sign-in step). State: conta Google já tem teste em andamento ou não concluído.
 COMPONENT (GAP): SignupGoogleStep (+ Turnstile widget; Google button follows the existing OAuth pattern of shared/login.html, same GoogleSignInButton used by login pages if one exists, otherwise GAP).
 BFF CALL (GAP): GET /v1/public/signup/session after the OAuth callback (Response: { email, name, trialAvailable:boolean, existingTenantSlug? }); the Turnstile token is kept client-side and sent later in POST /v1/public/signup/tenant.
-Google redirect: GET /api/auth/google?redirect=/ikaro-trial/entrar (signup intent, creates no tenant by itself). 03c: trialAvailable=false -> this screen with links "Entrar na conta existente" and "Descartar o teste não pago e começar de novo" (self-service discard, journeys/manager/prototypes/billing/10-discard-trial-confirm.html).
+Google redirect: GET /api/auth/google?redirect=/ikaro-trial/signup (signup intent, creates no tenant by itself). 03c: trialAvailable=false -> this screen with links "Entrar na conta existente" and "Descartar o teste não pago e começar de novo" (self-service discard, journeys/manager/prototypes/billing/10-discard-trial-confirm.html).
 -->
 <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:.375rem 1rem;font-size:.8125rem;text-align:center;color:#92400e;">Protótipo — UC-127 — conta Google já tem teste em andamento ou não concluído</div>
 <div class="auth-bar" style="justify-content:space-between;">
@@ -69,7 +69,6 @@ Google redirect: GET /api/auth/google?redirect=/ikaro-trial/entrar (signup inten
     <div style="width:1.75rem;height:1.75rem;border-radius:.375rem;background:var(--ba-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8125rem;">I</div>
     <a href="01-ikaro-hotsite-cta.html" style="font-weight:700;font-size:.9375rem;color:var(--ba-text);text-decoration:none;">Ikaro</a>
   </div>
-  <a href="../../../shared/staff-login.html" style="display:flex;align-items:center;gap:.375rem;font-size:.875rem;font-weight:500;color:var(--ba-primary);text-decoration:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg> Entrar</a>
 </div><div class="wrap">
 <p class="ind">Passo 2 de 3 — Entrar com Google</p>
 <h1 class="t">Você já tem um teste em andamento ou não concluído</h1>

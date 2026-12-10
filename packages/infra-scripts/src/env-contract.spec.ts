@@ -7,6 +7,8 @@ function writeFixtureRepo(options: {
   backendTfHasRequiredVar: boolean;
   webTfHasBffUrl: boolean;
   webTfHasBffUpstreamUrl: boolean;
+  // Defaults to wired: only the case that pins the web's owner-slug requirement turns it off.
+  webTfHasOwnerSlug?: boolean;
 }): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'env-contract-fixture-'));
 
@@ -46,6 +48,7 @@ function writeFixtureRepo(options: {
   const webEnvVars = [
     options.webTfHasBffUrl ? 'NEXT_PUBLIC_BFF_URL = "x"' : '',
     options.webTfHasBffUpstreamUrl ? 'BFF_UPSTREAM_URL = "x"' : '',
+    options.webTfHasOwnerSlug === false ? '' : 'PLATFORM_OWNER_TENANT_SLUG = "ikaro"',
   ].join('\n');
 
   for (const env of ['staging', 'prod']) {
@@ -142,6 +145,7 @@ function writeBackendFixtureRepo(options: {
           env_vars = {
             NEXT_PUBLIC_BFF_URL = "x"
             BFF_UPSTREAM_URL = "x"
+            PLATFORM_OWNER_TENANT_SLUG = "ikaro"
           }
         }
       `,
@@ -268,6 +272,24 @@ describe('checkEnvContract', () => {
     for (const violation of webViolations) {
       expect(violation.cloudRunModule).toBe('cloudrun_web');
       expect(violation.missingKeys).toEqual(['BFF_UPSTREAM_URL']);
+    }
+  });
+
+  it('reports a violation for web missing the platform-owner slug in each env root', () => {
+    const root = writeFixtureRepo({
+      backendTfHasRequiredVar: true,
+      webTfHasBffUrl: true,
+      webTfHasBffUpstreamUrl: true,
+      webTfHasOwnerSlug: false,
+    });
+    fixtureRoots.push(root);
+
+    const webViolations = checkEnvContract(root).filter((v) => v.appName === 'web');
+
+    expect(webViolations).toHaveLength(2);
+    for (const violation of webViolations) {
+      expect(violation.cloudRunModule).toBe('cloudrun_web');
+      expect(violation.missingKeys).toEqual(['PLATFORM_OWNER_TENANT_SLUG']);
     }
   });
 

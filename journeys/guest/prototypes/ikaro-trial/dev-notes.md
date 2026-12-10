@@ -11,24 +11,25 @@
 | File | Status | Action |
 |---|---|---|
 | `apps/web/shells/hotsite/components/TrialSignupCtaModule.tsx` (+ `TrialSignupCtaConfigPanel.tsx`) | ❌ Gap | Create — M26-S34 (contract: S26) |
-| `apps/web/app/[slug]/ikaro-trial/{page,entrar/page,conta-criada/page,termos/page,privacidade/page}.tsx` | ❌ Gap | Create — M26-S33 (thin; owner slug only, `notFound()` otherwise) |
-| `apps/web/features/billing/components/public/IkaroTrialDetails.tsx`, `TrialPriceTable.tsx` | ❌ Gap | Create — M26-S33 (`02`, `02c`, `02d`) |
-| `apps/web/features/billing/components/public/TrialGoogleStep.tsx`, `TrialAlreadyUsedNotice.tsx` | ❌ Gap | Create — M26-S33 (`03`, `03c`) |
-| `apps/web/features/billing/components/public/TrialSignupForm.tsx`, `SlugField.tsx` | ❌ Gap | Create — M26-S33 (`04*`) |
-| `apps/web/features/billing/components/public/AccountCreatedPage.tsx` | ❌ Gap | Create — M26-S33 (`05`) |
-| `apps/web/features/billing/hooks/useSignupSession.ts`, `useSlugAvailability.ts`, `useResendInvitation.ts`, `usePublicPrices.ts` | ❌ Gap | Create — M26-S33 |
-| `apps/web/features/billing/model/slug-suggestions.ts`, `features/billing/legal/terms-texts.ts` | ❌ Gap | Create — M26-S33 |
-| `apps/web/features/platform/api/signup.ts` | ❌ Gap | Create — client-only `bffClient` calls for the slug check and the session read (M26-S33); the final signup `POST` is a server action (`signup.server.ts`), not a client fetcher |
+| `apps/web/app/[slug]/ikaro-trial/{page,signup/page,account-created/page,account-unverified/page,terms/page,privacy/page}.tsx` | ✅ Built | M26-S33 (thin; owner slug only through `isOwnerSlug`, `notFound()` otherwise; metadata and chrome from `features/billing/api/ikaro-trial-page.server.ts`) |
+| `apps/web/features/billing/components/public/IkaroTrialDetails.tsx`, `TrialPriceTable.tsx` | ✅ Built | M26-S33 (`02`, `02c`, `02d`) |
+| `apps/web/features/billing/components/public/TrialGoogleStep.tsx`, `TrialAlreadyUsedNotice.tsx`, `TrialEntryFlow.tsx` | ✅ Built | M26-S33 (`03`, `03c`; `TrialEntryFlow` picks the step from the signup session) |
+| `apps/web/features/billing/components/public/TrialSignupForm.tsx`, `SlugField.tsx`, `TrialTextField.tsx` | ✅ Built | M26-S33 (`04*`; the tax id has a live CPF/CNPJ mask, `model/tax-id-mask.ts`) |
+| `apps/web/features/billing/components/public/AccountCreatedPage.tsx`, `GoogleAccountUnverifiedNotice.tsx`, `LegalTextPage.tsx`, `TrialPageFrame.tsx` | ✅ Built | M26-S33 (`05`, the unverified-account page, the hosted legal texts, the shared page chrome and button row) |
+| `apps/web/features/billing/hooks/useSignupSession.ts`, `useSlugAvailability.ts`, `useResendInvitation.ts`, `usePublicPrices.ts`, `useCreateTenantSignup.ts`, `useTrialSignupForm.ts`, `useCountdown.ts` | ✅ Built | M26-S33 |
+| `apps/web/features/billing/model/slug-suggestions.ts`, `trial-signup-form.ts`, `tax-id-mask.ts`, `ikaro-trial-page.ts`, `features/billing/legal/terms-texts.ts` | ✅ Built | M26-S33 |
+| `apps/web/features/platform/api/signup.ts` | ✅ Built | M26-S33 — client-only `bffClient` calls: the slug check, the session read, the resend and the final signup `POST` (through the `/v1` gateway, which allows that one path a 40 s timeout; no server action) |
 | `apps/web/proxy.ts` | ✅ EXISTS | Modify — runtime rewrite `/ikaro-trial/*` to the owner slug (M26-S33) |
 | Prototype screens: `01-ikaro-hotsite-cta`, `02-ikaro-trial-details-br`, `02b-ikaro-trial-details-us`, `02c-ikaro-trial-prices-loading`, `02d-ikaro-trial-prices-error`, `03-signup-google-step`, `03b-signup-turnstile-failed`, `03c-signup-trial-already-used`, `04-signup-form`, `04b-signup-slug-taken`, `04c-signup-validation-error`, `04d-signup-submitting`, `04e-signup-rate-limited`, `04f-signup-provision-failed`, `04g-signup-us-selected`, `05-welcome-trial-started` (all `.html`) | ❓ Draft | Reference only |
 
 ## BFF as built (M26-S22–S24; `apps/bff/src/features/platform/signup.public.controller.ts`, `features/billing/billing.public.controller.ts`)
 
+- **Address proposal:** leaving the business name fills the address field from it (`slugFromName`); it keeps following the name until the visitor types or picks an address, and the live check then judges it.
 - **Throttles** (in-memory `@Throttle`, best-effort per instance): the slug check is 30 requests per minute per IP; the tenant `POST` is 10 per minute per IP (the hard controls are Turnstile, the trial rule and the per-tax-id rule).
 - **Caching:** the slug check, the session read and the tenant `POST` answer `Cache-Control: no-store` (a cached `available` would be wrong the moment someone takes the slug); the public prices answer `public, max-age=300`.
 - **Cookies** (`features/auth/signup-session.service.ts`): the signup session cookie is `__Host-signup_session` in production (`signup_session` elsewhere) and the resend credential cookie is `__Host-signup_resend` (`signup_resend` elsewhere). The tenant `POST` replaces the signup cookie with the resend credential only on success; the visitor's email and name come from the session, never from the body.
 - **Dev/E2E only:** `POST /auth/dev-signup-session` (`auth.controller.ts`) sets the signup session cookie without Google, behind the same gates as dev-login (`ENABLE_DEV_AUTH`, never in production). Playwright uses it to start a signup.
-- **Redirects:** the tenant `POST` answers `201` with `nextPath: '/ikaro-trial/conta-criada'`; the signup OAuth callback redirects to `/ikaro-trial/entrar`, or to `/ikaro-trial/conta-nao-verificada` for an unverified Google email.
+- **Redirects:** the tenant `POST` answers `201` with `nextPath: '/ikaro-trial/account-created'`; the signup OAuth callback redirects to `/ikaro-trial/signup`, or to `/ikaro-trial/account-unverified` for an unverified Google email.
 
 ## Known limitations of the prototype
 
@@ -36,8 +37,8 @@
 - **The annual toggle (Mensal | Anual) is drawn on `02`/`02b` but deferred to slice H / post-launch.** M26-S33 is BR monthly only and renders no toggle.
 - **The US variant (`02b`, `04g`) is not offered by M26-S33**: Brasil only until M28 (a documented non-goal).
 - **The 60 s "Reenviar e-mail" cooldown on `05` is a UI-only cosmetic cooldown**; the enforced limit is a plain burst throttle of 10 per minute per IP, set in M26-S25 (Screen 5).
-- **Links "Termos de Uso" / "Política de Privacidade" are `href="#"`** in `04`–`04g` until M26-S33 wires them to `/ikaro-trial/termos` and `/ikaro-trial/privacidade`.
-- **Not drawn:** the `SIGNUP_TRIAL_NOT_AVAILABLE` 409 other than via the `03c` card. There is no "signup closed" screen: Ikaro closes signup by disabling the `TRIAL_SIGNUP_CTA` module in its hotsite configuration (M26-S24 discovery).
+- **Links "Termos de Uso" / "Política de Privacidade" are `href="#"`** in `04`–`04g` until M26-S33 wires them to `/ikaro-trial/terms` and `/ikaro-trial/privacy`.
+- **Not drawn:** the `SIGNUP_TRIAL_NOT_AVAILABLE` 409 other than as the form banner (and the `03c` card for the session read). There is no "signup closed" screen: Ikaro closes signup by disabling the `TRIAL_SIGNUP_CTA` module in its hotsite configuration (M26-S24 discovery).
 
 **Screens:** 16 — `01` hotsite CTA · `02`/`02b` details (BR / US) · `02c` prices loading · `02d` prices error · `03` Turnstile + Google · `03b` Turnstile failed · `03c` trial already used · `04` form · `04b` slug taken · `04c` validation errors · `04d` submitting · `04e` rate limited · `04f` creation failed · `04g` US selected · `05` account created.
 
@@ -59,7 +60,7 @@ GET /v1/public/billing/prices?country=BR|US   (@Public)
   Response: { countryCode, currency, taxBehavior, items: [{ featureKey, tier: 'STANDARD'|'BASIC'|'PLUS', amountMinor, upcoming?: { amountMinor, effectiveFrom } }] }   (canonical shape in `docs/API_CONTRACTS.md` § Billing — Public Signup API)
   A country that is not offered answers exactly `{ items: [] }` (no `countryCode`, not an error); the page narrows on `countryCode`. `Cache-Control: public, max-age=300`.
 ```
-`upcoming` is an announced future price of that item (the amount in force stays in `amountMinor`; a date appears only inside `upcoming`). No prototype draws it — GAP for M26-S33.
+`upcoming` is an announced future price of that item (the amount in force stays in `amountMinor`; a date appears only inside `upcoming`). No prototype draws it; the price table (M26-S33) renders it with Billing's own "Novo valor a partir de" wording.
 **States:** loading (02c, skeleton rows) -> ok (02/02b) / error (02d).
 **Decision (02d):** prices are informational, so a load failure does NOT block signup. The warning explains this and offers retry; "Começar teste grátis" stays enabled.
 **Error copy:** "Não foi possível carregar os preços agora." / "Tentar novamente".
@@ -69,7 +70,7 @@ GET /v1/public/billing/prices?country=BR|US   (@Public)
 
 > **Turnstile placement (canonical, UC-127):** Turnstile is verified **only** on the final tenant-creation `POST` (the widget belongs to the form step, screen 4); this Google step has no Turnstile. The drafts `03`/`03b` still draw a widget and a "Turnstile failed" state on this step (known limitation, see above); the failed state belongs to screen 4 (`400 SIGNUP_TURNSTILE_FAILED`).
 
-**File:** `apps/web/app/[slug]/ikaro-trial/entrar/page.tsx` for the owner slug; `TrialGoogleStep.tsx` renders until `useSignupSession` returns a session, then `TrialSignupForm` renders on the same route (GAP, M26-S33). The Google button is a link to `/v1/auth/google?type=signup` through the same-origin gateway; there is no `redirect` parameter (the BFF callback redirects to `/ikaro-trial/entrar`, or to `/ikaro-trial/conta-nao-verificada` for an unverified Google email) and the step creates no tenant.
+**File:** `apps/web/app/[slug]/ikaro-trial/signup/page.tsx` for the owner slug; `TrialGoogleStep.tsx` renders until `useSignupSession` returns a session, then `TrialSignupForm` renders on the same route (built, M26-S33). The Google button is a link to `/v1/auth/google?type=signup` through the same-origin gateway; there is no `redirect` parameter (the BFF callback redirects to `/ikaro-trial/signup`, or to `/ikaro-trial/account-unverified` for an unverified Google email) and the step creates no tenant.
 **Props:** none. The Turnstile token is obtained on the form step (screen 4) and sent in the tenant creation call.
 **BFF call:** `GET /v1/public/signup/session` after the OAuth callback -> `{ email, name, trialAvailable, existingTenantSlug?, termsVersion }` (`trialAvailable=false` when an earlier self-signup tenant of this Google `sub` never paid; the tax-id rule is applied on the final `POST`; `docs/USE_CASES.md` UC-127 A3).
 **States:** idle (Google button enabled) -> 03c trial not available (`trialAvailable = false`); (`03b` Turnstile failed: see the note above.)
@@ -79,14 +80,14 @@ GET /v1/public/billing/prices?country=BR|US   (@Public)
 
 ## Screen 4 (`04` / `04b`–`04g`) — Signup form (`TrialSignupForm`, `SlugField`)
 
-**File:** `apps/web/features/billing/components/public/TrialSignupForm.tsx` and `SlugField.tsx` (GAP, M26-S33); hooks `useSlugAvailability` (the final submit is a server action, no `useCreateTenantSignup`); suggestions from `features/billing/model/slug-suggestions.ts`. Use primitives from `apps/web/shared/components/ui/`; form errors use `BrandedFeedbackMessage`.
+**File:** `apps/web/features/billing/components/public/TrialSignupForm.tsx` and `SlugField.tsx` (built, M26-S33); hooks `useSlugAvailability`, `useCreateTenantSignup` (the final submit is a `bffClient` mutation through the `/v1` gateway) and `useTrialSignupForm`; suggestions from `features/billing/model/slug-suggestions.ts`. Use primitives from `apps/web/shared/components/ui/`; form errors use `BrandedFeedbackMessage`.
 **Props:** `{ googleName: string; googleEmail: string }` (read-only, from the session). This screen carries the **Turnstile widget** (single-use token sent in the final `POST`). The 409 `SIGNUP_TRIAL_NOT_AVAILABLE` on submit (an earlier self-signup tenant of this Google account never paid, or the CPF/CNPJ already belongs to an unpaid account) renders the `03c` "Você já tem um teste em andamento ou não concluído" card (`TrialAlreadyUsedNotice`).
 **BFF calls:**
 ```
 GET  /v1/public/signup/slug-availability?slug=    -> { status: 'available'|'taken'|'reserved'|'invalid', reason? }  (debounced ~400ms)
 POST /v1/public/signup/tenant
   Body: { businessName, slug, countryCode: 'BR' (BR only until M28), taxId? (BR, CPF or CNPJ), acceptedTermsVersion?, turnstileToken }  (no language: it derives from the country)
-  Response 201: { tenantSlug, nextPath: '/ikaro-trial/conta-criada' }  (clears the signup session and sets the `signup_resend` credential cookie; does not issue a tenant JWT)
+  Response 201: { tenantSlug, nextPath: '/ikaro-trial/account-created' }  (clears the signup session and sets the `signup_resend` credential cookie; does not issue a tenant JWT)
 ```
 **Validation:**
 | Field | Rule | Error message |
@@ -102,10 +103,10 @@ POST /v1/public/signup/tenant
 |---|---|---|
 | 400 | `SIGNUP_TURNSTILE_FAILED` | Failure state of the form's widget (the `03b` message, drawn on the Google step in the prototype); a fresh token is requested before the next submit |
 | 409 | `SIGNUP_SLUG_TAKEN` | Submit race after the live check passed: `04b` state with suggestions |
-| 409 | `SIGNUP_TRIAL_NOT_AVAILABLE` | `03c` card |
+| 409 | `SIGNUP_TRIAL_NOT_AVAILABLE` | a banner on the form that names both causes (this CPF/CNPJ or this Google account), with the tax id marked and the typed values kept; the `03c` card is only for the session read's `trialAvailable = false` |
 | 422 | `SIGNUP_TERMS_NOT_ACCEPTED`, `SIGNUP_SLUG_INVALID`, `SIGNUP_SLUG_RESERVED` (plus `SIGNUP_TAX_ID_INVALID` / `SIGNUP_TAX_ID_REQUIRED`; `SIGNUP_COUNTRY_NOT_SUPPORTED` only for a crafted non-BR request) | `04c` whole-form validation errors |
 | 429 | `SIGNUP_RATE_LIMITED` | `04e`, wait time from `Retry-After` |
-| 5xx / timeout | provisioning failed or its outcome is unknown | `04f`. The copy says nothing was created, which holds only for a definite failure: after a timeout the tenant may exist and the reservation is kept, so a retry can answer `409 SIGNUP_TRIAL_NOT_AVAILABLE` with `existingTenantSlug` (the page offers sign-in) until the one-hour sweep clears it; M26-S33 decides the copy for that case |
+| 5xx / timeout | provisioning failed or its outcome is unknown | `04f`. The copy says nothing was created, which holds only for a definite failure: after a timeout the tenant may exist and the reservation is kept, so a retry can answer `409 SIGNUP_TRIAL_NOT_AVAILABLE` with `existingTenantSlug` (the page offers sign-in) until the one-hour sweep clears it; M26-S33 words it without claiming nothing was created |
 **Error copy:** 04e "Muitas tentativas. Por segurança, aguarde alguns minutos antes de tentar de novo." ; 04f "Não conseguimos criar sua conta. Nada foi criado, então você pode tentar de novo com segurança." This applies only when the tenant-creation transaction fails. Post-commit manager/Billing setup is durable asynchronous work; its handoff is the account-created page and existing invitation/login email, not a dashboard redirect.
 **Notes:** slug and country are immutable after creation (hint shown). URL preview uses `ikaro.app/{slug}` (illustrative domain). Desktop buttons are inline, not stretched. Bot Turnstile token is single-use; after a failed submit the page must re-request a token.
 
@@ -114,12 +115,12 @@ POST /v1/public/signup/tenant
 - **Currency display:** the public price page keeps the `US$` prefix (`US$ 68.60`, period as decimal separator, as in the BRL page's `R$`) on the United States table, including the pt-BR text around it; `02b` and `04g` stay `lang="pt-BR"` because the page is Portuguese until the visitor chooses the country (the page's own note says so), only the price strings are USD. The real implementation formats with `Intl.NumberFormat` for the page locale and the price list's currency.
 - **US gate:** the US switch/option (`02b`, `04g`) is not offered until M28; a crafted US request is refused by Billing's reservation with `422 SIGNUP_COUNTRY_NOT_SUPPORTED` (UC-127 A7).
 - **Slug-taken suggestions (`04b`)** are generated client-side (typed slug plus a suffix) and each is checked with `GET /v1/public/signup/slug-availability`; the endpoint returns no suggestions.
-- **Placeholder links:** "Termos de Uso" and "Política de Privacidade" are `href="#"` in the signup form screens `04`–`04g` (prototype placeholders; `03` and `03b` only mention them as plain text). They are wired to `/ikaro-trial/termos` and `/ikaro-trial/privacidade` by M26-S33.
+- **Placeholder links:** "Termos de Uso" and "Política de Privacidade" are `href="#"` in the signup form screens `04`–`04g` (prototype placeholders; `03` and `03b` only mention them as plain text). They are wired to `/ikaro-trial/terms` and `/ikaro-trial/privacy` by M26-S33.
 - **Dashboard shell language:** the manager billing screens for the US tenant (`manager/prototypes/billing/02c`, `02e`; tenant "Sunrise Auto Spa") keep the dashboard shell (sidebar, topbar, nav) in pt-BR while the page content is English. Whether the shell language follows the tenant country or the user is a product decision still open.
 
 ## Screen 5 (`05`) — Account created / check email (`AccountCreatedPage`)
 
-**File:** `apps/web/app/[slug]/ikaro-trial/conta-criada/page.tsx` + `apps/web/features/billing/components/public/AccountCreatedPage.tsx`; hook `useResendInvitation` (GAP, M26-S33).
+**File:** `apps/web/app/[slug]/ikaro-trial/account-created/page.tsx` + `apps/web/features/billing/components/public/AccountCreatedPage.tsx`; hook `useResendInvitation` (built, M26-S33).
 **BFF call:** none after the `POST /v1/public/signup/tenant` response except the resend below. The screen must not call an authenticated billing endpoint and must not poll provisioning.
 **States:** account created (this screen). It confirms the verified Google email and explains that access instructions were sent there. It offers a rate-limited **"Reenviar e-mail"** button (disabled with the hint "Disponível novamente em 60 s" after each send — a **UI-only cosmetic cooldown**, not the enforced limit) and a second block **"Já confirmou? Entrar com Google"** (one-click login with the same Google account), shown **only when the resend response says `ready: true`** (the first manager exists); "Falar com a gente" stays only as a footnote link. There is no dashboard button, checklist, trial-end date, or claim that the asynchronous manager/Billing setup has already completed.
 **Resend (M26-S25, the BFF route is built; the page and hook are M26-S33):**

@@ -32,3 +32,11 @@ export function buildGoogleOAuthUrl({
 
   return `${normalizedBaseUrl}/auth/google?${params.toString()}`;
 }
+
+// The self-signup Google link (UC-127): a same-origin path through the `/v1` gateway, not the BFF's
+// own origin, because the callback sets the httpOnly signup-session cookie and it must land on the
+// web origin. No tenant and no `returnTo`: the BFF callback decides where the visitor goes next. A
+// separate builder on purpose: the staff/customer builder above is not loosened to allow it.
+export function buildSignupGoogleOAuthUrl(): string {
+  return '/v1/auth/google?type=signup';
+}

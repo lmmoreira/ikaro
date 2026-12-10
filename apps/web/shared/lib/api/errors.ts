@@ -127,11 +127,24 @@ export class ForbiddenError extends Error {
   }
 }
 
+// `Retry-After` as whole seconds (RFC 9110 delay-seconds). Anything else (absent, `0`, negative,
+// non-numeric, an HTTP-date) is `undefined`: the caller then shows its generic wait copy instead of a
+// countdown it cannot trust.
+export function parseRetryAfterSeconds(value: unknown): number | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined;
+  const text = String(value).trim();
+  if (!/^\d+$/.test(text)) return undefined;
+  const seconds = Number(text);
+  return seconds > 0 ? seconds : undefined;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly detail: string,
     public readonly data?: unknown,
+    // From the `Retry-After` header of a throttled (`429`) response.
+    public readonly retryAfterSeconds?: number,
   ) {
     super(detail);
     this.name = 'ApiError';

@@ -83,6 +83,11 @@ resource "google_sql_database_instance" "main" {
       name  = "log_duration"
       value = "on"
     }
+    # Postgres's own default, stated: Checkov's CKV_GCP_137 asks for it to be set ("default" or stricter).
+    database_flags {
+      name  = "log_error_verbosity"
+      value = "default"
+    }
     database_flags {
       name  = "log_hostname"
       value = "on"

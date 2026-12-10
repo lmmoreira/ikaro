@@ -400,6 +400,11 @@ module "cloudrun_web" {
     NEXT_PUBLIC_SITE_URL               = "https://${local.root_domain}"
     NEXT_PUBLIC_HOTSITE_IMAGE_BASE_URL = module.storage.public_base_url
     NEXT_PUBLIC_TURNSTILE_SITE_KEY     = cloudflare_turnstile_widget.site.sitekey
+
+    # M26-S33: slug of Ikaro's own tenant — a server-only runtime var (not a secret). proxy.ts
+    # rewrites /ikaro-trial/* to /<slug>/ikaro-trial/* and getTalkToUsHref() reads it. Same value
+    # as the backend's; the env-contract check requires it in both environment roots.
+    PLATFORM_OWNER_TENANT_SLUG = "ikaro"
   }
 
   # apps/web/middleware.ts verifies the access_token cookie's HS256 signature

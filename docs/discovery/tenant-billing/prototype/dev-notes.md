@@ -313,7 +313,7 @@ GET /v1/public/billing/prices?country=BR|US   (@Public)
 
 ## Screen public-04 / 04b / 04c — Turnstile + Google step (`SignupGoogleStep`)
 
-**File:** `apps/web/app/ikaro-trial/entrar/page.tsx` (GAP). Google button follows the existing OAuth pattern (`/api/auth/google?redirect=...`) with a signup intent that creates no tenant.
+**File:** `apps/web/app/ikaro-trial/signup/page.tsx` (GAP). Google button follows the existing OAuth pattern (`/api/auth/google?redirect=...`) with a signup intent that creates no tenant.
 **Props:** none. Turnstile token held in client state, sent later in the tenant creation call.
 **BFF call:** `GET /v1/public/signup/session` after the OAuth callback -> `{ email, name, trialAvailable }` (`trialAvailable=false` when an earlier self-signup tenant of this Google `sub` never paid; main doc §6).
 **States:** idle (Google button enabled only after Turnstile passes) -> 04b Turnstile failed (button disabled, retry link) / 04c trial not available (`trialAvailable = false`).
@@ -330,7 +330,7 @@ GET /v1/public/billing/prices?country=BR|US   (@Public)
 GET  /v1/public/signup/slug-availability?slug=    -> { status: 'available'|'taken'|'reserved'|'invalid', reason? }  (debounced ~400ms)
 POST /v1/public/signup/tenant
   Body: { businessName, slug, countryCode: 'BR'|'US', acceptedTermsVersion, turnstileToken }  (no language: it derives from the country)
-  Response 201: { tenantSlug, nextPath: '/ikaro-trial/conta-criada' }  (clears the signup session; does not issue a tenant JWT)
+  Response 201: { tenantSlug, nextPath: '/ikaro-trial/account-created' }  (clears the signup session; does not issue a tenant JWT)
 ```
 **Validation:**
 | Field | Rule | Error message |
@@ -347,7 +347,7 @@ POST /v1/public/signup/tenant
 
 ## Screen public-06 — Account created / check email (`SignupAccountCreatedPage`)
 
-**File:** `apps/web/app/ikaro-trial/conta-criada/page.tsx` (GAP).
+**File:** `apps/web/app/ikaro-trial/account-created/page.tsx` (GAP).
 **BFF call:** none after the `POST /v1/public/signup/tenant` response. The screen must not call an authenticated billing endpoint and must not poll provisioning.
 **States:** account created (this screen). It confirms the verified Google email and explains that access instructions were sent there. It offers a rate-limited **"Reenviar e-mail"** button (disabled with the hint "Disponível novamente em 60 s" after each send) and a second block **"Já confirmou? Entrar com Google"** (one-click login with the same Google account); "Falar com a gente" stays only as a footnote link. There is no dashboard button, checklist, trial-end date, or claim that the asynchronous manager/Billing setup has already completed.
 **Copy:** "Sua conta foi criada" / "Enviamos as instruções de acesso para {email}. Abra o e-mail para entrar e começar seu teste de 14 dias." / "Não encontrou o e-mail? Verifique a caixa de spam ou fale com a gente."

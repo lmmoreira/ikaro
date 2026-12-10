@@ -122,7 +122,7 @@ POST /v1/public/signup/tenant
           "taxId":"12.345.678/0001-90"  (BR only, CPF or CNPJ with valid check digits; omitted for US),
           "acceptedTermsVersion":"2026-10","turnstileToken":"…" }
   (email and name come from the verified signup session, never from the body; language derives from countryCode, there is no language field)
-  201 { "tenantSlug":"lavacar-top", "nextPath":"/ikaro-trial/conta-criada" }
+  201 { "tenantSlug":"lavacar-top", "nextPath":"/ikaro-trial/account-created" }
   409 SIGNUP_SLUG_TAKEN | 409 SIGNUP_TRIAL_NOT_AVAILABLE | 422 SIGNUP_SLUG_INVALID | 422 SIGNUP_TAX_ID_INVALID | 422 SIGNUP_TAX_ID_REQUIRED | 422 SIGNUP_SLUG_RESERVED | 422 SIGNUP_TERMS_NOT_ACCEPTED
   400 SIGNUP_TURNSTILE_FAILED | 429 SIGNUP_RATE_LIMITED (Retry-After)
 ```

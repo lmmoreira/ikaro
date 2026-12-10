@@ -106,7 +106,12 @@ const WEB_EXEMPT_KEYS: readonly string[] = [];
 // but is still required by a deployed web instance. Keep this short explicit
 // list alongside the public contract so Terraform validation covers both
 // sides of the web application's environment boundary.
-const WEB_REQUIRED_SERVER_ENV_KEYS: readonly string[] = ['BFF_UPSTREAM_URL'];
+const WEB_REQUIRED_SERVER_ENV_KEYS: readonly string[] = [
+  'BFF_UPSTREAM_URL',
+  // Slug of Ikaro's own tenant (M26-S33): proxy.ts rewrites /ikaro-trial/* to it and
+  // getTalkToUsHref() reads it; unset, both quietly do nothing, so a deployed web must carry it.
+  'PLATFORM_OWNER_TENANT_SLUG',
+];
 
 const APP_SPECS: readonly AppEnvSpec[] = [
   {

@@ -8,11 +8,26 @@ import { HOTSITE_PAGE_FEATURE } from '@/features/platform/hotsite/feature-availa
 // asks `isHotsitePageAvailable` in both its metadata and its body, so a tenant without the feature
 // gets the neutral "Página indisponível", never an error. A page with no feature of its own is
 // declared here, with the reason. A new public page must be one or the other, or this spec fails.
+// The self-signup pages (UC-127, UC-128) serve the platform-owner tenant only (`isOwnerSlug`, `notFound()`
+// for any other slug) and are independent of both the tenant's features and `isPublished`.
+const IKARO_TRIAL_REASON =
+  'a public signup page of the platform-owner tenant: gated by isOwnerSlug, not by a billing feature';
+
 const NO_FEATURE_OF_ITS_OWN: Readonly<Record<string, string>> = {
   '': 'the hotsite itself: it always opens, and omits the sections of the features the tenant lacks',
   login: 'the login page: every tenant has it, a suspended one included',
   'lead-form':
     'owned by its module: the manifest omits the lead-form module for a tenant without the feature, and resolveLeadFormModule reads it (the manager’s own enable switch is a different state)',
+  ...Object.fromEntries(
+    [
+      'ikaro-trial',
+      'ikaro-trial/signup',
+      'ikaro-trial/account-created',
+      'ikaro-trial/account-unverified',
+      'ikaro-trial/terms',
+      'ikaro-trial/privacy',
+    ].map((route) => [route, IKARO_TRIAL_REASON]),
+  ),
 };
 
 const PUBLIC_DIR = path.resolve(__dirname, '../../../app/[slug]');

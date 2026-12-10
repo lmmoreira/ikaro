@@ -261,6 +261,8 @@ const rawFormControlExemptPaths = [
 const brandedTreePaths = [
   'features/booking/components/public/**',
   'features/platform/components/public/**',
+  // The public `/ikaro-trial` signup pages are drawn in the owner tenant's `--ba-*` tokens (UC-127).
+  'features/billing/components/public/**',
   'shared/components/hotsite/**',
   'shells/hotsite/**',
   'features/customer/components/InformationCompletionPhoneField.tsx',

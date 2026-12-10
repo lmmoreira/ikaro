@@ -11,7 +11,7 @@ import {
 } from '@/features/platform/model/lead-form-fields';
 import { LeadFormPhoneField } from './LeadFormPhoneField';
 import { LeadFormQuestionField } from './LeadFormQuestionField';
-import { TurnstileWidget } from './TurnstileWidget';
+import { TurnstileWidget } from '@/shared/components/hotsite/TurnstileWidget';
 
 /** The form's feedback state: the banner message, the field marks and the focus registry. */
 export type LeadFormFeedback = ReturnType<typeof useFormFeedback>;

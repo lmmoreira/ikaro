@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildGoogleOAuthUrl } from './google-oauth';
+import { buildGoogleOAuthUrl, buildSignupGoogleOAuthUrl } from './google-oauth';
+
+describe('buildSignupGoogleOAuthUrl', () => {
+  it('points at the same-origin gateway with the signup type and nothing else', () => {
+    const url = buildSignupGoogleOAuthUrl();
+
+    expect(url).toBe('/v1/auth/google?type=signup');
+    expect(url).not.toContain('tenantSlug');
+    expect(url).not.toContain('returnTo');
+  });
+});
 
 describe('buildGoogleOAuthUrl', () => {
   const originalBffUrl = process.env.NEXT_PUBLIC_BFF_URL;

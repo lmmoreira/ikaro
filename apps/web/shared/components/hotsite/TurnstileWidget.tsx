@@ -109,6 +109,10 @@ export function TurnstileWidget({
         src={TURNSTILE_SCRIPT_SRC}
         strategy="afterInteractive"
         onLoad={() => setScriptLoaded(true)}
+        // `next/script` runs `onLoad` once, for the first load only. A remount (the `key` the signup form
+        // bumps after every failed submit) finds the script cached and gets `onReady` instead, so
+        // without it the widget would never render a second time.
+        onReady={() => setScriptLoaded(true)}
       />
       <div ref={containerRef} data-testid="turnstile-widget" />
     </>

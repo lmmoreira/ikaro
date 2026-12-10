@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type React from 'react';
 import type { Address, HotsiteAddressSpec } from '@ikaro/types';
@@ -31,6 +32,16 @@ interface InformationCompletionPromptProps {
 
 type PromptState = 'loading' | 'hidden' | 'visible';
 
+// The public `/ikaro-trial` pages (UC-127) are rendered under the owner tenant's layout, so a signed-in
+// customer of that tenant with an incomplete profile would meet this modal over a signup flow that has
+// nothing to do with their account. `usePathname()` is the URL the visitor sees (`/ikaro-trial/...`),
+// and the owner-slug form (`/<slug>/ikaro-trial/...`) reaches the same pages.
+function isIkaroTrialPath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  const [, first, second] = pathname.split('/');
+  return first === 'ikaro-trial' || second === 'ikaro-trial';
+}
+
 export function InformationCompletionPrompt({
   slug,
   phonePrefix,
@@ -38,6 +49,7 @@ export function InformationCompletionPrompt({
 }: InformationCompletionPromptProps): React.JSX.Element | null {
   const t = useTranslations('auth');
   const locale = useResolvedLocale();
+  const suppressed = isIkaroTrialPath(usePathname());
   const [state, setState] = useState<PromptState>('loading');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState<Address>(emptyAddress());
@@ -46,6 +58,7 @@ export function InformationCompletionPrompt({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (suppressed) return undefined;
     let active = true;
     getHotsiteCustomerProfile(slug)
       .then((profile) => {
@@ -65,9 +78,9 @@ export function InformationCompletionPrompt({
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, suppressed]);
 
-  if (state !== 'visible') return null;
+  if (suppressed || state !== 'visible') return null;
 
   const localPhoneDigits = phone.startsWith(phonePrefix)
     ? phone.slice(phonePrefix.length)
