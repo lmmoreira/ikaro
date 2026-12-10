@@ -256,6 +256,28 @@ Treat this table as a starting point, not the full list — `ls apps/web/shared/
 
 ---
 
+## A dashboard page's status or type badge is a `TopbarStatusBadge` the page renders, never a chip in its body
+
+A detail, create or edit page shows what it is about (a booking's status, a service's Ativo/Inativo, a team member's role, a resource's type, a recurring request's status, a subscription's state) as one badge at the right of the dashboard topbar. The page renders `TopbarStatusBadge` (`shells/dashboard/components/TopbarStatusBadge.tsx`) with a label it has already translated and a `BadgeTone`; the component portals a `Badge` into the slot `Topbar` registers in `topbar-status-context`. The badge is part of the page's own tree, so it appears with the page and leaves with it: nothing sets it, nothing clears it, and the layout seeds nothing. The shell knows no feature's vocabulary.
+
+**To add one:**
+1. A small component in the feature (`<Thing>TopbarBadge`, beside its siblings: `BookingTopbarBadge`, `ServiceTopbarBadge`, `StaffRoleTopbarBadge`, `RecurringTopbarBadge`, `ResourceTopbarBadge`) owns the label key and the tone, looked up in a typed `Record` rather than branched on (Sonar S2301 flags a boolean that picks behaviour). Its own `.spec.tsx` covers every value in both locales.
+2. The page renders it once, passing the value the page *owns*: if the form can change that value (a type picker, an active toggle), pass the local state, not the saved record, or the badge shows the old value while the form saves the new one.
+3. A tone that does not exist is a new `ui/badge` variant (tinted, borderless), with a case in `badge.spec.tsx`; a status that already has colours elsewhere gets a `*_TONE` map pinned to the old class map by a spec (`BOOKING_STATUS_TONE`).
+
+**Traps:**
+- **Render it in every return branch** of the page (loading, success, form). A badge returned from only the main branch vanishes in the success state.
+- **No `className`, no body chip.** A status chip drawn in the page body (the recurring page's was) is the divergence this pattern removes; the size and shape live once in `TopbarStatusBadge`.
+- **Never push it into context from an effect** (a set-on-mount/clear-on-unmount hook, or a layout seed). That was the first design of TD74-S00 and needed a mounted-ref guard, ordering care and extra server reads to avoid a stale or late badge; the portal needs none of them.
+- **A spec must give the page a slot.** Without a provider and a registered node the component draws nothing. Mock `@/shells/dashboard/components/topbar-status-context` to return `{ badgeSlot }` (a `document.createElement('div')`) and assert with `expectTopbarBadge` from `shells/dashboard/components/topbar-status-badge.fixture.ts`; the label alone does not prove the tone.
+- **A page that renders inside another badged page opts out** (`showTopbarBadge={false}` on `RescheduleBookingPage`), or two badges compete for the one slot.
+- **An E2E that clicks the back link right after `goto` can lose the click:** the link is replaced by the unsaved-changes guard's button on hydration. Wait for the badge (`header` → `topbar-status-badge`) first.
+- On a direct load the badge appears just after hydration, not in the first paint; that is the accepted cost of having no server seed.
+
+The customer topbar has its own provider (`customer-topbar-status-context`) and is outside this pattern.
+
+---
+
 ## A form's error or success message lives in the action pane, never at the bottom of the form
 
 Every dashboard and customer-account screen reports a save, submit or action result through one shared pattern (TD57). Inline only — no toast, no new dependency. Build it from `ui/feedback-message`, `ui/action-pane`, `ui/field-feedback` and `shared/lib/feedback/use-form-feedback`; never draw a new `role="alert"` box. Reference: `journeys/manager/prototypes/feedback-pane/`.
