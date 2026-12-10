@@ -21,11 +21,11 @@ const NO_FEATURE_OF_ITS_OWN: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
     [
       'ikaro-trial',
-      'ikaro-trial/entrar',
-      'ikaro-trial/conta-criada',
-      'ikaro-trial/conta-nao-verificada',
-      'ikaro-trial/termos',
-      'ikaro-trial/privacidade',
+      'ikaro-trial/signup',
+      'ikaro-trial/account-created',
+      'ikaro-trial/account-unverified',
+      'ikaro-trial/terms',
+      'ikaro-trial/privacy',
     ].map((route) => [route, IKARO_TRIAL_REASON]),
   ),
 };

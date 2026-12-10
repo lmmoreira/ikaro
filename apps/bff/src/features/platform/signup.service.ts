@@ -75,7 +75,7 @@ export class SignupService {
       return {
         tenantId: tenant.tenantId,
         tenantSlug: tenant.slug,
-        nextPath: '/ikaro-trial/conta-criada',
+        nextPath: '/ikaro-trial/account-created',
       };
     } catch (err: unknown) {
       if (isDefinitiveRefusal(err)) await this.release(registrationId);

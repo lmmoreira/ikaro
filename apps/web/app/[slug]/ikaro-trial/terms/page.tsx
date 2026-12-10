@@ -8,23 +8,23 @@ import { LegalTextPage } from '@/features/billing/components/public/LegalTextPag
 import { findLegalText, LEGAL_LOCALE } from '@/features/billing/legal/terms-texts';
 import { parseVersionParam } from '@/features/billing/model/ikaro-trial-page';
 
-interface PrivacidadePageProps {
+interface TermosPageProps {
   readonly params: Promise<{ slug: string }>;
   readonly searchParams: Promise<{ v?: string | string[] }>;
 }
 
-export async function generateMetadata({ params }: PrivacidadePageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: TermosPageProps): Promise<Metadata> {
   const { slug } = await params;
-  return ikaroTrialMetadata('privacidade', slug);
+  return ikaroTrialMetadata('terms', slug);
 }
 
-// `/ikaro-trial/privacidade?v=<version>` (UC-127 A5): the hosted Privacy Policy, resolved like the
-// Terms.
-export default async function PrivacidadePage({ params, searchParams }: PrivacidadePageProps) {
+// `/ikaro-trial/terms?v=<version>` (UC-127 A5): the hosted Terms of Use for the version the signup
+// showed, or the current one. An unknown version is "not found", never another version's text.
+export default async function TermosPage({ params, searchParams }: TermosPageProps) {
   const { slug } = await params;
   const { v } = await searchParams;
   const chrome = await loadOwnerChrome(slug);
-  const text = findLegalText('privacy', LEGAL_LOCALE, parseVersionParam(v));
+  const text = findLegalText('terms', LEGAL_LOCALE, parseVersionParam(v));
   if (!text) notFound();
 
   return <LegalTextPage {...chrome} text={text} />;

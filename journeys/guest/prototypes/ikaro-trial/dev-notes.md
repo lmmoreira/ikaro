@@ -11,7 +11,7 @@
 | File | Status | Action |
 |---|---|---|
 | `apps/web/shells/hotsite/components/TrialSignupCtaModule.tsx` (+ `TrialSignupCtaConfigPanel.tsx`) | ❌ Gap | Create — M26-S34 (contract: S26) |
-| `apps/web/app/[slug]/ikaro-trial/{page,entrar/page,conta-criada/page,conta-nao-verificada/page,termos/page,privacidade/page}.tsx` | ✅ Built | M26-S33 (thin; owner slug only through `isOwnerSlug`, `notFound()` otherwise; metadata and chrome from `features/billing/api/ikaro-trial-page.server.ts`) |
+| `apps/web/app/[slug]/ikaro-trial/{page,signup/page,account-created/page,account-unverified/page,terms/page,privacy/page}.tsx` | ✅ Built | M26-S33 (thin; owner slug only through `isOwnerSlug`, `notFound()` otherwise; metadata and chrome from `features/billing/api/ikaro-trial-page.server.ts`) |
 | `apps/web/features/billing/components/public/IkaroTrialDetails.tsx`, `TrialPriceTable.tsx` | ✅ Built | M26-S33 (`02`, `02c`, `02d`) |
 | `apps/web/features/billing/components/public/TrialGoogleStep.tsx`, `TrialAlreadyUsedNotice.tsx`, `TrialEntryFlow.tsx` | ✅ Built | M26-S33 (`03`, `03c`; `TrialEntryFlow` picks the step from the signup session) |
 | `apps/web/features/billing/components/public/TrialSignupForm.tsx`, `SlugField.tsx`, `TrialTextField.tsx` | ✅ Built | M26-S33 (`04*`; the tax id has a live CPF/CNPJ mask, `model/tax-id-mask.ts`) |
@@ -28,7 +28,7 @@
 - **Caching:** the slug check, the session read and the tenant `POST` answer `Cache-Control: no-store` (a cached `available` would be wrong the moment someone takes the slug); the public prices answer `public, max-age=300`.
 - **Cookies** (`features/auth/signup-session.service.ts`): the signup session cookie is `__Host-signup_session` in production (`signup_session` elsewhere) and the resend credential cookie is `__Host-signup_resend` (`signup_resend` elsewhere). The tenant `POST` replaces the signup cookie with the resend credential only on success; the visitor's email and name come from the session, never from the body.
 - **Dev/E2E only:** `POST /auth/dev-signup-session` (`auth.controller.ts`) sets the signup session cookie without Google, behind the same gates as dev-login (`ENABLE_DEV_AUTH`, never in production). Playwright uses it to start a signup.
-- **Redirects:** the tenant `POST` answers `201` with `nextPath: '/ikaro-trial/conta-criada'`; the signup OAuth callback redirects to `/ikaro-trial/entrar`, or to `/ikaro-trial/conta-nao-verificada` for an unverified Google email.
+- **Redirects:** the tenant `POST` answers `201` with `nextPath: '/ikaro-trial/account-created'`; the signup OAuth callback redirects to `/ikaro-trial/signup`, or to `/ikaro-trial/account-unverified` for an unverified Google email.
 
 ## Known limitations of the prototype
 
@@ -36,7 +36,7 @@
 - **The annual toggle (Mensal | Anual) is drawn on `02`/`02b` but deferred to slice H / post-launch.** M26-S33 is BR monthly only and renders no toggle.
 - **The US variant (`02b`, `04g`) is not offered by M26-S33**: Brasil only until M28 (a documented non-goal).
 - **The 60 s "Reenviar e-mail" cooldown on `05` is a UI-only cosmetic cooldown**; the enforced limit is a plain burst throttle of 10 per minute per IP, set in M26-S25 (Screen 5).
-- **Links "Termos de Uso" / "Política de Privacidade" are `href="#"`** in `04`–`04g` until M26-S33 wires them to `/ikaro-trial/termos` and `/ikaro-trial/privacidade`.
+- **Links "Termos de Uso" / "Política de Privacidade" are `href="#"`** in `04`–`04g` until M26-S33 wires them to `/ikaro-trial/terms` and `/ikaro-trial/privacy`.
 - **Not drawn:** the `SIGNUP_TRIAL_NOT_AVAILABLE` 409 other than via the `03c` card. There is no "signup closed" screen: Ikaro closes signup by disabling the `TRIAL_SIGNUP_CTA` module in its hotsite configuration (M26-S24 discovery).
 
 **Screens:** 16 — `01` hotsite CTA · `02`/`02b` details (BR / US) · `02c` prices loading · `02d` prices error · `03` Turnstile + Google · `03b` Turnstile failed · `03c` trial already used · `04` form · `04b` slug taken · `04c` validation errors · `04d` submitting · `04e` rate limited · `04f` creation failed · `04g` US selected · `05` account created.
@@ -69,7 +69,7 @@ GET /v1/public/billing/prices?country=BR|US   (@Public)
 
 > **Turnstile placement (canonical, UC-127):** Turnstile is verified **only** on the final tenant-creation `POST` (the widget belongs to the form step, screen 4); this Google step has no Turnstile. The drafts `03`/`03b` still draw a widget and a "Turnstile failed" state on this step (known limitation, see above); the failed state belongs to screen 4 (`400 SIGNUP_TURNSTILE_FAILED`).
 
-**File:** `apps/web/app/[slug]/ikaro-trial/entrar/page.tsx` for the owner slug; `TrialGoogleStep.tsx` renders until `useSignupSession` returns a session, then `TrialSignupForm` renders on the same route (built, M26-S33). The Google button is a link to `/v1/auth/google?type=signup` through the same-origin gateway; there is no `redirect` parameter (the BFF callback redirects to `/ikaro-trial/entrar`, or to `/ikaro-trial/conta-nao-verificada` for an unverified Google email) and the step creates no tenant.
+**File:** `apps/web/app/[slug]/ikaro-trial/signup/page.tsx` for the owner slug; `TrialGoogleStep.tsx` renders until `useSignupSession` returns a session, then `TrialSignupForm` renders on the same route (built, M26-S33). The Google button is a link to `/v1/auth/google?type=signup` through the same-origin gateway; there is no `redirect` parameter (the BFF callback redirects to `/ikaro-trial/signup`, or to `/ikaro-trial/account-unverified` for an unverified Google email) and the step creates no tenant.
 **Props:** none. The Turnstile token is obtained on the form step (screen 4) and sent in the tenant creation call.
 **BFF call:** `GET /v1/public/signup/session` after the OAuth callback -> `{ email, name, trialAvailable, existingTenantSlug?, termsVersion }` (`trialAvailable=false` when an earlier self-signup tenant of this Google `sub` never paid; the tax-id rule is applied on the final `POST`; `docs/USE_CASES.md` UC-127 A3).
 **States:** idle (Google button enabled) -> 03c trial not available (`trialAvailable = false`); (`03b` Turnstile failed: see the note above.)
@@ -86,7 +86,7 @@ GET /v1/public/billing/prices?country=BR|US   (@Public)
 GET  /v1/public/signup/slug-availability?slug=    -> { status: 'available'|'taken'|'reserved'|'invalid', reason? }  (debounced ~400ms)
 POST /v1/public/signup/tenant
   Body: { businessName, slug, countryCode: 'BR' (BR only until M28), taxId? (BR, CPF or CNPJ), acceptedTermsVersion?, turnstileToken }  (no language: it derives from the country)
-  Response 201: { tenantSlug, nextPath: '/ikaro-trial/conta-criada' }  (clears the signup session and sets the `signup_resend` credential cookie; does not issue a tenant JWT)
+  Response 201: { tenantSlug, nextPath: '/ikaro-trial/account-created' }  (clears the signup session and sets the `signup_resend` credential cookie; does not issue a tenant JWT)
 ```
 **Validation:**
 | Field | Rule | Error message |
@@ -114,12 +114,12 @@ POST /v1/public/signup/tenant
 - **Currency display:** the public price page keeps the `US$` prefix (`US$ 68.60`, period as decimal separator, as in the BRL page's `R$`) on the United States table, including the pt-BR text around it; `02b` and `04g` stay `lang="pt-BR"` because the page is Portuguese until the visitor chooses the country (the page's own note says so), only the price strings are USD. The real implementation formats with `Intl.NumberFormat` for the page locale and the price list's currency.
 - **US gate:** the US switch/option (`02b`, `04g`) is not offered until M28; a crafted US request is refused by Billing's reservation with `422 SIGNUP_COUNTRY_NOT_SUPPORTED` (UC-127 A7).
 - **Slug-taken suggestions (`04b`)** are generated client-side (typed slug plus a suffix) and each is checked with `GET /v1/public/signup/slug-availability`; the endpoint returns no suggestions.
-- **Placeholder links:** "Termos de Uso" and "Política de Privacidade" are `href="#"` in the signup form screens `04`–`04g` (prototype placeholders; `03` and `03b` only mention them as plain text). They are wired to `/ikaro-trial/termos` and `/ikaro-trial/privacidade` by M26-S33.
+- **Placeholder links:** "Termos de Uso" and "Política de Privacidade" are `href="#"` in the signup form screens `04`–`04g` (prototype placeholders; `03` and `03b` only mention them as plain text). They are wired to `/ikaro-trial/terms` and `/ikaro-trial/privacy` by M26-S33.
 - **Dashboard shell language:** the manager billing screens for the US tenant (`manager/prototypes/billing/02c`, `02e`; tenant "Sunrise Auto Spa") keep the dashboard shell (sidebar, topbar, nav) in pt-BR while the page content is English. Whether the shell language follows the tenant country or the user is a product decision still open.
 
 ## Screen 5 (`05`) — Account created / check email (`AccountCreatedPage`)
 
-**File:** `apps/web/app/[slug]/ikaro-trial/conta-criada/page.tsx` + `apps/web/features/billing/components/public/AccountCreatedPage.tsx`; hook `useResendInvitation` (built, M26-S33).
+**File:** `apps/web/app/[slug]/ikaro-trial/account-created/page.tsx` + `apps/web/features/billing/components/public/AccountCreatedPage.tsx`; hook `useResendInvitation` (built, M26-S33).
 **BFF call:** none after the `POST /v1/public/signup/tenant` response except the resend below. The screen must not call an authenticated billing endpoint and must not poll provisioning.
 **States:** account created (this screen). It confirms the verified Google email and explains that access instructions were sent there. It offers a rate-limited **"Reenviar e-mail"** button (disabled with the hint "Disponível novamente em 60 s" after each send — a **UI-only cosmetic cooldown**, not the enforced limit) and a second block **"Já confirmou? Entrar com Google"** (one-click login with the same Google account), shown **only when the resend response says `ready: true`** (the first manager exists); "Falar com a gente" stays only as a footnote link. There is no dashboard button, checklist, trial-end date, or claim that the asynchronous manager/Billing setup has already completed.
 **Resend (M26-S25, the BFF route is built; the page and hook are M26-S33):**

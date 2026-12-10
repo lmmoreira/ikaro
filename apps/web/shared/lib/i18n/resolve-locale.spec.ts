@@ -116,7 +116,7 @@ describe('resolveLocale', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each(['/ikaro-trial', '/ikaro-trial/entrar'])(
+  it.each(['/ikaro-trial', '/ikaro-trial/signup'])(
     'returns pt-BR for %s without a manifest request',
     async (path) => {
       const fetchMock = vi.fn();

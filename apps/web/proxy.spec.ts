@@ -583,10 +583,10 @@ describe('proxy', () => {
 
     it.each([
       ['/ikaro-trial', '/ikaro/ikaro-trial'],
-      ['/ikaro-trial/entrar', '/ikaro/ikaro-trial/entrar'],
-      ['/ikaro-trial/conta-criada', '/ikaro/ikaro-trial/conta-criada'],
-      ['/ikaro-trial/conta-nao-verificada', '/ikaro/ikaro-trial/conta-nao-verificada'],
-      ['/ikaro-trial/privacidade', '/ikaro/ikaro-trial/privacidade'],
+      ['/ikaro-trial/signup', '/ikaro/ikaro-trial/signup'],
+      ['/ikaro-trial/account-created', '/ikaro/ikaro-trial/account-created'],
+      ['/ikaro-trial/account-unverified', '/ikaro/ikaro-trial/account-unverified'],
+      ['/ikaro-trial/privacy', '/ikaro/ikaro-trial/privacy'],
     ])('rewrites %s to the owner tenant tree', async (path, expected) => {
       vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
 
@@ -598,14 +598,14 @@ describe('proxy', () => {
     it('keeps the query string when it rewrites', async () => {
       vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
 
-      const response = await proxy(makeRequest('/ikaro-trial/termos?v=2026-11'));
+      const response = await proxy(makeRequest('/ikaro-trial/terms?v=2026-11'));
       const target = new URL(rewrittenTo(response) ?? '');
 
-      expect(target.pathname).toBe('/ikaro/ikaro-trial/termos');
+      expect(target.pathname).toBe('/ikaro/ikaro-trial/terms');
       expect(target.search).toBe('?v=2026-11');
     });
 
-    it.each(['/ikaro-trial-x', '/ikaro/ikaro-trial', '/other/ikaro-trial', '/ikaro-trialx/entrar'])(
+    it.each(['/ikaro-trial-x', '/ikaro/ikaro-trial', '/other/ikaro-trial', '/ikaro-trialx/signup'])(
       'does not rewrite %s',
       async (path) => {
         vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
@@ -627,16 +627,16 @@ describe('proxy', () => {
     it('keeps the original path in x-pathname for the locale resolver', async () => {
       vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
 
-      const response = await proxy(makeRequest('/ikaro-trial/entrar'));
+      const response = await proxy(makeRequest('/ikaro-trial/signup'));
 
-      expect(response.headers.get('x-middleware-request-x-pathname')).toBe('/ikaro-trial/entrar');
+      expect(response.headers.get('x-middleware-request-x-pathname')).toBe('/ikaro-trial/signup');
     });
 
     it.each([
       '/ikaro-trial',
-      '/ikaro-trial/entrar',
-      '/ikaro-trial/conta-criada',
-      '/ikaro-trial/termos',
+      '/ikaro-trial/signup',
+      '/ikaro-trial/account-created',
+      '/ikaro-trial/terms',
     ])('gives %s the Turnstile allowance in script, frame and connect src', async (path) => {
       vi.stubEnv('PLATFORM_OWNER_TENANT_SLUG', 'ikaro');
 

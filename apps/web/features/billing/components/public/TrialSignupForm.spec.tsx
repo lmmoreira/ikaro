@@ -138,11 +138,11 @@ describe('TrialSignupForm — fields', () => {
 
     expect(screen.getByRole('link', { name: 'Termos de Uso' })).toHaveAttribute(
       'href',
-      '/ikaro-trial/termos?v=2030-01',
+      '/ikaro-trial/terms?v=2030-01',
     );
     expect(screen.getByRole('link', { name: 'Política de Privacidade' })).toHaveAttribute(
       'href',
-      '/ikaro-trial/privacidade?v=2030-01',
+      '/ikaro-trial/privacy?v=2030-01',
     );
   });
 });
@@ -168,7 +168,7 @@ describe('TrialSignupForm — submit', () => {
   it('creates the account with the session terms version and goes to the account-created page', async () => {
     createTenantSignup.mockResolvedValue({
       tenantSlug: 'lavacar-beloauto',
-      nextPath: '/ikaro-trial/conta-criada',
+      nextPath: '/ikaro-trial/account-created',
     });
     renderForm();
     await fillAndVerify();
@@ -184,7 +184,7 @@ describe('TrialSignupForm — submit', () => {
       turnstileToken: 'captcha-token',
     });
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/ikaro-trial/conta-criada?tenant=lavacar-beloauto'),
+      expect(push).toHaveBeenCalledWith('/ikaro-trial/account-created?tenant=lavacar-beloauto'),
     );
     expect(screen.getByTestId('trial-submit')).toHaveTextContent('Criando sua conta…');
   });

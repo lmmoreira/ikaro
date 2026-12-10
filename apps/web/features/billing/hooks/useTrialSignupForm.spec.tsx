@@ -112,7 +112,7 @@ describe('useTrialSignupForm — submit', () => {
   it('posts the request with the session terms version and goes to the account-created page', async () => {
     createTenantSignup.mockResolvedValue({
       tenantSlug: 'lavacar-beloauto',
-      nextPath: '/ikaro-trial/conta-criada',
+      nextPath: '/ikaro-trial/account-created',
     });
     const { result } = setup();
     fillValidForm(result);
@@ -129,7 +129,7 @@ describe('useTrialSignupForm — submit', () => {
       acceptedTermsVersion: '2030-01',
       turnstileToken: 'turnstile-token',
     });
-    expect(push).toHaveBeenCalledWith('/ikaro-trial/conta-criada?tenant=lavacar-beloauto');
+    expect(push).toHaveBeenCalledWith('/ikaro-trial/account-created?tenant=lavacar-beloauto');
     expect(result.current.phase).toBe('submitting');
   });
 

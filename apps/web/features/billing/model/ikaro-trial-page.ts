@@ -14,7 +14,7 @@ export function isOwnerSlug(slug: string): boolean {
 }
 
 export type IkaroTrialPage =
-  'details' | 'entrar' | 'conta-criada' | 'conta-nao-verificada' | 'termos' | 'privacidade';
+  'details' | 'signup' | 'account-created' | 'account-unverified' | 'terms' | 'privacy';
 
 export interface IkaroTrialMetadataText {
   readonly title: string;

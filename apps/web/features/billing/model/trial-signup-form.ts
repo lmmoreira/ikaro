@@ -111,7 +111,7 @@ export function classifySignupFailure(error: unknown): SignupFailure {
 // the one-click Google sign-in (no email in the URL, nothing in storage). `nextPath` comes from our own
 // BFF, but it is navigated to, so anything that is not a same-origin path (an absolute URL, a
 // protocol-relative `//host`) falls back to the known page instead of leaving the site.
-const ACCOUNT_CREATED_PATH = '/ikaro-trial/conta-criada';
+const ACCOUNT_CREATED_PATH = '/ikaro-trial/account-created';
 
 const PLACEHOLDER_ORIGIN = 'https://same-origin.invalid';
 

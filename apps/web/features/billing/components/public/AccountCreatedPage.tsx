@@ -111,7 +111,7 @@ function SignInCard({
   );
 }
 
-// `/ikaro-trial/conta-criada` (prototype `05`): the account exists and the first manager gets an
+// `/ikaro-trial/account-created` (prototype `05`): the account exists and the first manager gets an
 // invitation email. There is no dashboard button and no polling: the visitor opens the email, or
 // asks for it again.
 export function AccountCreatedPage({

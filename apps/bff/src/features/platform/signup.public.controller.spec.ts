@@ -184,7 +184,7 @@ describe('SignupPublicController', () => {
       signupFn.mockResolvedValue({
         tenantId: 'tenant-1',
         tenantSlug: 'lavacar-top',
-        nextPath: '/ikaro-trial/conta-criada',
+        nextPath: '/ikaro-trial/account-created',
       });
       const res = resMock();
 
@@ -195,7 +195,10 @@ describe('SignupPublicController', () => {
       );
 
       expect(signupFn).toHaveBeenCalledWith(SESSION, BODY, '203.0.113.9');
-      expect(result).toEqual({ tenantSlug: 'lavacar-top', nextPath: '/ikaro-trial/conta-criada' });
+      expect(result).toEqual({
+        tenantSlug: 'lavacar-top',
+        nextPath: '/ikaro-trial/account-created',
+      });
       expect(res.clearCookie).toHaveBeenCalledWith(SIGNUP_SESSION_COOKIE_NAME, expect.anything());
       expect(res.cookie).toHaveBeenCalledTimes(1);
       expect(res.cookie.mock.calls[0][0]).toContain('signup_resend');

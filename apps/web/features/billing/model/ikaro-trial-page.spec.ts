@@ -45,18 +45,15 @@ describe('buildIkaroTrialMetadata', () => {
     expect(metadata.description).toBe('Descrição');
   });
 
-  it.each<IkaroTrialPage>([
-    'entrar',
-    'conta-criada',
-    'conta-nao-verificada',
-    'termos',
-    'privacidade',
-  ])('keeps %s out of search results', (page) => {
-    const metadata = buildIkaroTrialMetadata(page, text);
+  it.each<IkaroTrialPage>(['signup', 'account-created', 'account-unverified', 'terms', 'privacy'])(
+    'keeps %s out of search results',
+    (page) => {
+      const metadata = buildIkaroTrialMetadata(page, text);
 
-    expect(metadata.robots).toEqual({ index: false, follow: false });
-    expect(metadata.alternates).toBeUndefined();
-  });
+      expect(metadata.robots).toEqual({ index: false, follow: false });
+      expect(metadata.alternates).toBeUndefined();
+    },
+  );
 });
 
 describe('parseTenantParam', () => {

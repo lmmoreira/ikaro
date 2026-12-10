@@ -14,10 +14,10 @@ interface ContaCriadaPageProps {
 
 export async function generateMetadata({ params }: ContaCriadaPageProps): Promise<Metadata> {
   const { slug } = await params;
-  return ikaroTrialMetadata('conta-criada', slug);
+  return ikaroTrialMetadata('account-created', slug);
 }
 
-// `/ikaro-trial/conta-criada?tenant=<slug>` (UC-127): the signup `nextPath` plus the new tenant's
+// `/ikaro-trial/account-created?tenant=<slug>` (UC-127): the signup `nextPath` plus the new tenant's
 // public slug, which the page uses for the one-click sign-in once the first manager exists.
 export default async function ContaCriadaPage({ params, searchParams }: ContaCriadaPageProps) {
   const { slug } = await params;

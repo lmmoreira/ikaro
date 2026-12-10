@@ -644,19 +644,19 @@
           "title": "Teste grátis por 14 dias",
           "description": "Conheça os recursos e os preços e comece o seu teste grátis de 14 dias, sem cartão de crédito."
         },
-        "entrar": {
+        "signup": {
           "title": "Criar conta"
         },
-        "contaCriada": {
+        "accountCreated": {
           "title": "Conta criada"
         },
-        "contaNaoVerificada": {
+        "accountUnverified": {
           "title": "Conta Google não verificada"
         },
-        "termos": {
+        "terms": {
           "title": "Termos de Uso"
         },
-        "privacidade": {
+        "privacy": {
           "title": "Política de Privacidade"
         }
       },

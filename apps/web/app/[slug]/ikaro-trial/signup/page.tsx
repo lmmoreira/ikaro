@@ -12,10 +12,10 @@ interface EntrarPageProps {
 
 export async function generateMetadata({ params }: EntrarPageProps): Promise<Metadata> {
   const { slug } = await params;
-  return ikaroTrialMetadata('entrar', slug);
+  return ikaroTrialMetadata('signup', slug);
 }
 
-// `/ikaro-trial/entrar` (UC-127): the Google step, or the signup form once the visitor has a session.
+// `/ikaro-trial/signup` (UC-127): the Google step, or the signup form once the visitor has a session.
 export default async function EntrarPage({ params }: EntrarPageProps) {
   const { slug } = await params;
   const chrome = await loadOwnerChrome(slug);

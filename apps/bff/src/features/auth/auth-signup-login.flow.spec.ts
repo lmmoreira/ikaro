@@ -39,7 +39,7 @@ describe('self-signup Google step (UC-127)', () => {
 
       expect(res.cookie).toHaveBeenCalledTimes(1);
       expect(res.cookie.mock.calls[0][0]).toContain('signup_session');
-      expect(res.redirect).toHaveBeenCalledWith(`${FRONTEND}/ikaro-trial/entrar`);
+      expect(res.redirect).toHaveBeenCalledWith(`${FRONTEND}/ikaro-trial/signup`);
     });
 
     it('refuses an unverified Google email: no cookie, redirect to the unverified page', () => {
@@ -48,7 +48,7 @@ describe('self-signup Google step (UC-127)', () => {
       handleSignupLogin(sessions, profile(false), res as unknown as Response, FRONTEND);
 
       expect(res.cookie).not.toHaveBeenCalled();
-      expect(res.redirect).toHaveBeenCalledWith(`${FRONTEND}/ikaro-trial/conta-nao-verificada`);
+      expect(res.redirect).toHaveBeenCalledWith(`${FRONTEND}/ikaro-trial/account-unverified`);
     });
 
     // Negative guarantee: no tenant exists yet, so no tenant JWT (the session cookie) is ever set.

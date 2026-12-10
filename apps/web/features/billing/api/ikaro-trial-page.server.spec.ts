@@ -69,11 +69,11 @@ describe('ikaroTrialMetadata', () => {
   });
 
   it.each([
-    ['entrar', 'entrar'],
-    ['conta-criada', 'contaCriada'],
-    ['conta-nao-verificada', 'contaNaoVerificada'],
-    ['termos', 'termos'],
-    ['privacidade', 'privacidade'],
+    ['signup', 'signup'],
+    ['account-created', 'accountCreated'],
+    ['account-unverified', 'accountUnverified'],
+    ['terms', 'terms'],
+    ['privacy', 'privacy'],
   ] as const)('keeps %s out of search results', async (page, key) => {
     const metadata = await ikaroTrialMetadata(page, 'ikaro');
 

@@ -49,7 +49,7 @@ describe('SignupService', () => {
     expect(result).toEqual({
       tenantId: 'tenant-1',
       tenantSlug: 'lavacar-top',
-      nextPath: '/ikaro-trial/conta-criada',
+      nextPath: '/ikaro-trial/account-created',
     });
   });
 

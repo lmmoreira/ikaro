@@ -137,8 +137,8 @@ describe('classifySignupFailure', () => {
 
 describe('buildAccountCreatedHref', () => {
   it('appends the public slug and nothing else', () => {
-    expect(buildAccountCreatedHref('/ikaro-trial/conta-criada', 'lavacar-beloauto')).toBe(
-      '/ikaro-trial/conta-criada?tenant=lavacar-beloauto',
+    expect(buildAccountCreatedHref('/ikaro-trial/account-created', 'lavacar-beloauto')).toBe(
+      '/ikaro-trial/account-created?tenant=lavacar-beloauto',
     );
   });
 
@@ -146,24 +146,24 @@ describe('buildAccountCreatedHref', () => {
     ['an absolute URL', 'https://evil.example/x'],
     ['a protocol-relative URL', '//evil.example/x'],
     ['a backslash path', '/\\evil.example'],
-    ['a relative path', 'conta-criada'],
+    ['a relative path', 'account-created'],
     ['a tab inside the slashes', '/\t/evil.example'],
     ['an empty path', ''],
   ])('never navigates off the site for %s', (_label, nextPath) => {
     expect(buildAccountCreatedHref(nextPath, 'lavacar')).toBe(
-      '/ikaro-trial/conta-criada?tenant=lavacar',
+      '/ikaro-trial/account-created?tenant=lavacar',
     );
   });
 
   it('replaces a tenant parameter already in nextPath instead of adding a second query', () => {
-    expect(buildAccountCreatedHref('/ikaro-trial/conta-criada?tenant=x', 'lavacar')).toBe(
-      '/ikaro-trial/conta-criada?tenant=lavacar',
+    expect(buildAccountCreatedHref('/ikaro-trial/account-created?tenant=x', 'lavacar')).toBe(
+      '/ikaro-trial/account-created?tenant=lavacar',
     );
   });
 
   it('encodes the slug it appends', () => {
-    expect(buildAccountCreatedHref('/ikaro-trial/conta-criada', 'a&b=c')).toBe(
-      '/ikaro-trial/conta-criada?tenant=a%26b%3Dc',
+    expect(buildAccountCreatedHref('/ikaro-trial/account-created', 'a&b=c')).toBe(
+      '/ikaro-trial/account-created?tenant=a%26b%3Dc',
     );
   });
 });

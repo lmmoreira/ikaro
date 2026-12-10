@@ -66,7 +66,7 @@ function GoogleAccountCard({
 
 // The renderer `t.rich` calls for a tag of the Terms sentence: a link to the hosted text of the version
 // the session names. Built here, outside the component that uses it, so it is not redefined on every render.
-function legalLink(path: 'termos' | 'privacidade', termsVersion: string) {
+function legalLink(path: 'terms' | 'privacy', termsVersion: string) {
   const href = `/ikaro-trial/${path}?v=${encodeURIComponent(termsVersion)}`;
   return function LegalLink(chunks: React.ReactNode): React.JSX.Element {
     return (
@@ -98,8 +98,8 @@ function TermsField({
         />
         <span>
           {t.rich('terms', {
-            terms: legalLink('termos', termsVersion),
-            privacy: legalLink('privacidade', termsVersion),
+            terms: legalLink('terms', termsVersion),
+            privacy: legalLink('privacy', termsVersion),
           })}
         </span>
       </label>

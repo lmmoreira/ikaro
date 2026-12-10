@@ -54,7 +54,7 @@ function SessionStep({
   }
 }
 
-// `/ikaro-trial/entrar` (UC-127): one page for steps 2 and 3, decided by the signup session. No
+// `/ikaro-trial/signup` (UC-127): one page for steps 2 and 3, decided by the signup session. No
 // session (a `401`) is the Google step; a session is the form, or the "trial already used" notice
 // when the trial rule says so. A failed read (anything but a `401`) is a retry state, never the
 // Google step: sending a signed-in visitor through a second sign-in for our own fault would be wrong.

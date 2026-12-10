@@ -11,7 +11,7 @@ interface LegalTextPageProps {
   readonly text: LegalText;
 }
 
-// `/ikaro-trial/termos` and `/ikaro-trial/privacidade` (UC-127 A5): the hosted legal text of the
+// `/ikaro-trial/terms` and `/ikaro-trial/privacy` (UC-127 A5): the hosted legal text of the
 // version the signup shows. The text is the registry's (pt-BR, whatever the owner tenant's language),
 // the chrome around it is the page's own copy. A provisional text carries a banner saying so.
 export function LegalTextPage({
@@ -43,7 +43,7 @@ export function LegalTextPage({
         </section>
       ))}
       <TrialActionRow>
-        <TrialButton testId="legal-back" variant="secondary" href="/ikaro-trial/entrar">
+        <TrialButton testId="legal-back" variant="secondary" href="/ikaro-trial/signup">
           {t('back')}
         </TrialButton>
       </TrialActionRow>

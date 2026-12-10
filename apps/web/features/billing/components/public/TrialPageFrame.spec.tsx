@@ -75,7 +75,7 @@ describe('TrialButton and TrialActionRow', () => {
   it('renders a link for an href and a plain anchor for an external one', () => {
     renderWithIntl(
       <>
-        <TrialButton testId="internal" href="/ikaro-trial/entrar">
+        <TrialButton testId="internal" href="/ikaro-trial/signup">
           Entrar
         </TrialButton>
         <TrialButton testId="external" href="/v1/auth/google?type=signup" external>
@@ -84,7 +84,7 @@ describe('TrialButton and TrialActionRow', () => {
       </>,
     );
 
-    expect(screen.getByTestId('internal')).toHaveAttribute('href', '/ikaro-trial/entrar');
+    expect(screen.getByTestId('internal')).toHaveAttribute('href', '/ikaro-trial/signup');
     expect(screen.getByTestId('external')).toHaveAttribute('href', '/v1/auth/google?type=signup');
   });
 

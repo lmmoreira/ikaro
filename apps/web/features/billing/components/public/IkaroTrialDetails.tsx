@@ -31,7 +31,7 @@ export function IkaroTrialDetails({
       <p className="mb-6 leading-relaxed opacity-70">{t('details.intro')}</p>
       <TrialPriceTable state={prices} />
       <TrialActionRow>
-        <TrialButton testId="trial-start" href="/ikaro-trial/entrar">
+        <TrialButton testId="trial-start" href="/ikaro-trial/signup">
           {t('details.start')}
         </TrialButton>
         <TrialButton testId="trial-back" variant="secondary" href={homeHref}>

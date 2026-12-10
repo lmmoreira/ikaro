@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 // The page chrome of every `/ikaro-trial` screen (UC-127): a slim header with the owner brand and the
-// "Entrar" link, and one 42rem content column, so every step and state has the same width. It paints
+// sign-in link, and one 42rem content column, so every step and state has the same width. It paints
 // `--ba-background` itself: `applyBranding()` never paints an actual background, so a full-page
 // component that does not would show the browser's default white on a dark tenant
 // (docs/ENGINEERING_RULES_FRONTEND.md § Hotsite full-page components).

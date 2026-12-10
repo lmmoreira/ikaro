@@ -11,10 +11,10 @@ interface ContaNaoVerificadaPageProps {
 
 export async function generateMetadata({ params }: ContaNaoVerificadaPageProps): Promise<Metadata> {
   const { slug } = await params;
-  return ikaroTrialMetadata('conta-nao-verificada', slug);
+  return ikaroTrialMetadata('account-unverified', slug);
 }
 
-// `/ikaro-trial/conta-nao-verificada`: where the signup OAuth callback redirects a Google account
+// `/ikaro-trial/account-unverified`: where the signup OAuth callback redirects a Google account
 // whose email is not verified.
 export default async function ContaNaoVerificadaPage({ params }: ContaNaoVerificadaPageProps) {
   const { slug } = await params;

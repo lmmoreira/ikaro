@@ -192,7 +192,7 @@ describe('SignupPublicController (component)', () => {
       expect(res.status).toBe(201);
       expect(res.body).toEqual({
         tenantSlug: 'lavacar-top',
-        nextPath: '/ikaro-trial/conta-criada',
+        nextPath: '/ikaro-trial/account-created',
       });
       const setCookie = (res.headers['set-cookie'] as unknown as string[]).join('\n');
       expect(setCookie).toContain('signup_resend=');

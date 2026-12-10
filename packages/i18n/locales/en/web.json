@@ -644,19 +644,19 @@
           "title": "Free 14-day trial",
           "description": "See the features and prices and start your free 14-day trial, no credit card needed."
         },
-        "entrar": {
+        "signup": {
           "title": "Create account"
         },
-        "contaCriada": {
+        "accountCreated": {
           "title": "Account created"
         },
-        "contaNaoVerificada": {
+        "accountUnverified": {
           "title": "Google account not verified"
         },
-        "termos": {
+        "terms": {
           "title": "Terms of Use"
         },
-        "privacidade": {
+        "privacy": {
           "title": "Privacy Policy"
         }
       },

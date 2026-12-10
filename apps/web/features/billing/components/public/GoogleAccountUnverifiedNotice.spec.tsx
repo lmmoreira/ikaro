@@ -16,7 +16,7 @@ describe('GoogleAccountUnverifiedNotice', () => {
     );
     expect(screen.getByTestId('trial-unverified-retry')).toHaveAttribute(
       'href',
-      '/ikaro-trial/entrar',
+      '/ikaro-trial/signup',
     );
     expect(screen.getByTestId('trial-unverified-back')).toHaveAttribute('href', '/ikaro-trial');
   });

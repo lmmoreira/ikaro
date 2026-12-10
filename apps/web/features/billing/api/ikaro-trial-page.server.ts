@@ -30,11 +30,11 @@ export async function loadOwnerChrome(slug: string): Promise<OwnerChrome> {
 
 const META_KEY: Readonly<Record<IkaroTrialPage, string>> = {
   details: 'details',
-  entrar: 'entrar',
-  'conta-criada': 'contaCriada',
-  'conta-nao-verificada': 'contaNaoVerificada',
-  termos: 'termos',
-  privacidade: 'privacidade',
+  signup: 'signup',
+  'account-created': 'accountCreated',
+  'account-unverified': 'accountUnverified',
+  terms: 'terms',
+  privacy: 'privacy',
 };
 
 // An empty object for a slug that is not the owner's: the page itself answers `notFound()`.

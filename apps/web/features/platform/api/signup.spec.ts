@@ -44,7 +44,7 @@ describe('signup api', () => {
   it('posts the tenant request body as given and returns the next path', async () => {
     mock
       .onPost('/public/signup/tenant')
-      .reply(201, { tenantSlug: 'lavacar', nextPath: '/ikaro-trial/conta-criada' });
+      .reply(201, { tenantSlug: 'lavacar', nextPath: '/ikaro-trial/account-created' });
     const body = {
       businessName: 'Lavacar',
       slug: 'lavacar',
@@ -56,7 +56,7 @@ describe('signup api', () => {
 
     await expect(createTenantSignup(body)).resolves.toEqual({
       tenantSlug: 'lavacar',
-      nextPath: '/ikaro-trial/conta-criada',
+      nextPath: '/ikaro-trial/account-created',
     });
     expect(JSON.parse(mock.history.post[0]?.data as string)).toEqual(body);
   });

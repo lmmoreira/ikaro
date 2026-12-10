@@ -85,7 +85,7 @@ describe('InformationCompletionPrompt', () => {
     clearPublicEnv();
   });
 
-  it.each(['/ikaro-trial', '/ikaro-trial/entrar', '/ikaro/ikaro-trial/conta-criada'])(
+  it.each(['/ikaro-trial', '/ikaro-trial/signup', '/ikaro/ikaro-trial/account-created'])(
     'renders nothing and reads no profile under the signup pages (%s)',
     async (pathname) => {
       usePathname.mockReturnValue(pathname);

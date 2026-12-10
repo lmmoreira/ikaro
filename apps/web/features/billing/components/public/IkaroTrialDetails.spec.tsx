@@ -38,7 +38,7 @@ describe('IkaroTrialDetails', () => {
 
     expect(screen.getByRole('heading', { name: 'Teste grátis por 14 dias' })).toBeInTheDocument();
     expect(screen.getByTestId('trial-prices')).toBeInTheDocument();
-    expect(screen.getByTestId('trial-start')).toHaveAttribute('href', '/ikaro-trial/entrar');
+    expect(screen.getByTestId('trial-start')).toHaveAttribute('href', '/ikaro-trial/signup');
     expect(screen.getByTestId('trial-back')).toHaveAttribute('href', '/ikaro');
     expect(getPublicPrices).not.toHaveBeenCalled();
   });
@@ -60,7 +60,7 @@ describe('IkaroTrialDetails', () => {
 
     expect(await screen.findByTestId('trial-prices-error')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('trial-start')).toBeEnabled());
-    expect(screen.getByTestId('trial-start')).toHaveAttribute('href', '/ikaro-trial/entrar');
+    expect(screen.getByTestId('trial-start')).toHaveAttribute('href', '/ikaro-trial/signup');
   });
 
   it('paints the owner background itself', () => {
