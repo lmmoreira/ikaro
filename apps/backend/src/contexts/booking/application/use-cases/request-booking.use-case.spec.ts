@@ -121,6 +121,7 @@ describe('RequestBookingUseCase', () => {
     timezone: 'America/Sao_Paulo',
     businessHours: DEFAULT_TEST_BUSINESS_HOURS,
     tenantServiceBufferMinutes: 60,
+    tenantAutoApproveEnabled: false,
     tenantBookingWindow: { minBookingAdvanceHours: 0, maxBookingAdvanceDays: 90 },
   });
 
@@ -529,6 +530,7 @@ describe('RequestBookingUseCase', () => {
       await expect(
         useCase.execute({
           ...baseInput(),
+          tenantAutoApproveEnabled: false,
           tenantBookingWindow: { minBookingAdvanceHours: 24 * 10, maxBookingAdvanceDays: 90 },
         }),
       ).rejects.toBeInstanceOf(BookingTooSoonError);
@@ -637,6 +639,116 @@ describe('RequestBookingUseCase', () => {
       });
 
       await expect(useCase.execute(baseInput())).resolves.toBeDefined();
+    });
+  });
+
+  // TD65: the booking is born APPROVED only when every service resolves to AUTO_CONFIRM.
+  describe('approval mode', () => {
+    const findOccupancy = async (result: { lines: { lineId: string }[] }) =>
+      occupancyRepo.findOccupancyByBookingLines(
+        TENANT_A,
+        result.lines.map((l) => l.lineId),
+      );
+
+    const saveService = async (policy: {
+      defaultApprovalMode: 'AUTO_CONFIRM' | 'MANUAL_APPROVAL' | null;
+    }) => {
+      const service = new ServiceBuilder().withTenantId(TENANT_A).withBookingPolicy(policy).build();
+      await serviceRepo.save(service);
+      return service.id;
+    };
+
+    it('creates an APPROVED guest booking when the tenant default is on and the service has no override', async () => {
+      const result = await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+
+      expect(result.status).toBe(BookingStatus.APPROVED);
+      const saved = await bookingRepo.findById(result.bookingId, TENANT_A);
+      expect(saved!.approvedBy).toBeNull();
+      expect(saved!.createdByStaffId).toBeNull();
+      expect(saved!.approvedAt).toBeInstanceOf(Date);
+    });
+
+    it('publishes BookingApproved with a null approver and no BookingRequested', async () => {
+      await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+
+      expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingApproved']);
+      expect(eventBus.published[0].data).toMatchObject({ approvedBy: null });
+    });
+
+    it('takes a COMMITTED occupancy with no hold expiry', async () => {
+      const result = await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+
+      const rows = await findOccupancy(result);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.lockState === 'COMMITTED' && r.holdExpiresAt === null)).toBe(true);
+    });
+
+    it('lets a service AUTO_CONFIRM override win over a tenant default that is off', async () => {
+      const autoId = await saveService({ defaultApprovalMode: 'AUTO_CONFIRM' });
+
+      const result = await useCase.execute({
+        ...baseInput(),
+        serviceIds: [autoId],
+        tenantAutoApproveEnabled: false,
+      });
+
+      expect(result.status).toBe(BookingStatus.APPROVED);
+    });
+
+    it('keeps a MANUAL_APPROVAL service PENDING even when the tenant default is on', async () => {
+      const manualId = await saveService({ defaultApprovalMode: 'MANUAL_APPROVAL' });
+
+      const result = await useCase.execute({
+        ...baseInput(),
+        serviceIds: [manualId],
+        tenantAutoApproveEnabled: true,
+      });
+
+      expect(result.status).toBe(BookingStatus.PENDING);
+      expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingRequested']);
+    });
+
+    // Negative guarantee: a manual booking on a degenerate (LOCATION-fallback) service keeps its
+    // non-exclusive hold; only AUTO_CONFIRM commits.
+    it('keeps a manual booking PENDING with a non-COMMITTED occupancy when the tenant default is off', async () => {
+      const result = await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: false });
+
+      expect(result.status).toBe(BookingStatus.PENDING);
+      const rows = await findOccupancy(result);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.some((r) => r.lockState === 'COMMITTED')).toBe(false);
+    });
+
+    it('stays PENDING when only some services of the basket resolve to AUTO_CONFIRM', async () => {
+      const autoId = await saveService({ defaultApprovalMode: 'AUTO_CONFIRM' });
+      const manualId = await saveService({ defaultApprovalMode: 'MANUAL_APPROVAL' });
+
+      const result = await useCase.execute({
+        ...baseInput(),
+        serviceIds: [autoId, manualId],
+        tenantAutoApproveEnabled: false,
+      });
+
+      expect(result.status).toBe(BookingStatus.PENDING);
+    });
+
+    // Negative guarantee: auto-confirm does not exempt the minimum notice (only UC-108 staff do).
+    it('still enforces the minimum notice on an auto-confirmed booking', async () => {
+      await expect(
+        useCase.execute({
+          ...baseInput(),
+          tenantAutoApproveEnabled: true,
+          tenantBookingWindow: { minBookingAdvanceHours: 24 * 10, maxBookingAdvanceDays: 90 },
+        }),
+      ).rejects.toBeInstanceOf(BookingTooSoonError);
+    });
+
+    it('still refuses an auto-confirmed booking on an occupied slot', async () => {
+      await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+
+      await expect(
+        useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
+      ).rejects.toBeInstanceOf(BookingSlotUnavailableError);
     });
   });
 });

@@ -21,6 +21,7 @@ import {
   ServiceBuilder,
 } from '../../../../test/builders/booking/index';
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
+import { TenantSettings } from '../../../platform/domain/value-objects/tenant-settings.vo';
 import { openSlot } from '../../../../test/utils/date-helpers';
 import { AvailabilityService } from '../../domain/services/availability.service';
 import { ResourceRequirement } from '../../domain/resource-requirement';
@@ -313,6 +314,51 @@ describe('BookingController', () => {
         .catch((e: unknown) => e);
       expect(err).toBeInstanceOf(HttpException);
       expect((err as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    });
+  });
+
+  // TD65: the tenant default reaches both request use cases from the request context's settings.
+  describe.each([true, false])('tenant autoApproveEnabled = %s', (autoApproveEnabled) => {
+    const defaults = TenantSettings.default().toJSON();
+    const ctx = new RequestContextBuilder()
+      .withTenantId(TENANT_A)
+      .withCorrelationId(CORRELATION_ID)
+      .withActorId(CUSTOMER_ID)
+      .withActorType('CUSTOMER')
+      .withActorRole('CUSTOMER')
+      .withSettings({ ...defaults, booking: { ...defaults.booking, autoApproveEnabled } })
+      .build();
+    const requestBooking = { execute: jest.fn().mockResolvedValue({}) };
+    const requestAuthenticatedBooking = { execute: jest.fn().mockResolvedValue({}) };
+    const forwarding = new BookingController(
+      ctx,
+      requestBooking as unknown as RequestBookingUseCase,
+      requestAuthenticatedBooking as unknown as RequestAuthenticatedBookingUseCase,
+      undefined as never,
+      undefined as never,
+      undefined as never,
+    );
+
+    it('forwards it to the guest request use case', async () => {
+      await forwarding.create({
+        contactEmail: 'guest@example.com',
+        contactName: 'João Silva',
+        contactPhone: '+5531999999999',
+        scheduledAt: openSlot(1),
+        serviceIds: [],
+      } as never);
+
+      expect(requestBooking.execute.mock.calls.at(-1)?.[0].tenantAutoApproveEnabled).toBe(
+        autoApproveEnabled,
+      );
+    });
+
+    it('forwards it to the authenticated request use case', async () => {
+      await forwarding.createAuthenticated({ scheduledAt: openSlot(1), serviceIds: [] } as never);
+
+      expect(
+        requestAuthenticatedBooking.execute.mock.calls.at(-1)?.[0].tenantAutoApproveEnabled,
+      ).toBe(autoApproveEnabled);
     });
   });
 

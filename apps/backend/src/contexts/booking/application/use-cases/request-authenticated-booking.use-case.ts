@@ -6,6 +6,7 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import { Booking } from '../../domain/booking.aggregate';
+import { RequestBookingInput } from '../../domain/booking.types';
 import { IBookingRepository, BOOKING_REPOSITORY } from '../ports/booking-repository.port';
 import {
   IBookingCustomerPort,
@@ -53,6 +54,7 @@ import {
 } from './booking-request-subject.helpers';
 import { buildLineInputs, toBookingResult, toResourceSelections } from './booking-request.mapper';
 import { BookingRequestResult } from './booking-request.types';
+import { resolvesToAutoConfirm } from './booking-approval-mode.helpers';
 import { BookingHoursRequest } from './booking-hours-gate.helpers';
 import { assertWithinEffectiveBookingWindow, BookingWindowRequest } from './booking-window.helpers';
 
@@ -63,6 +65,8 @@ export type RequestAuthenticatedBookingUseCaseInput = RequestAuthenticatedBookin
     correlationId: string;
     customerId: string;
     countryCode: string;
+    // tenants.settings.booking.autoApproveEnabled — the default for a service with no override (TD65)
+    tenantAutoApproveEnabled: boolean;
   };
 
 export type RequestAuthenticatedBookingUseCaseResult = BookingRequestResult;
@@ -116,7 +120,7 @@ export class RequestAuthenticatedBookingUseCase {
       input,
     );
 
-    const { booking, scheduledAt, operations } = await this.prepareBooking(
+    const prepared = await this.prepareBooking(
       input,
       customer,
       serviceMap,
@@ -124,7 +128,7 @@ export class RequestAuthenticatedBookingUseCase {
       variableResolution,
     );
 
-    return this.persistAndReturn(input, { booking, scheduledAt, operations, serviceMap });
+    return this.persistAndReturn(input, { ...prepared, serviceMap });
   }
 
   private async persistAndReturn(
@@ -134,9 +138,10 @@ export class RequestAuthenticatedBookingUseCase {
       scheduledAt: Date;
       operations: PhotoPromotionOperation[];
       serviceMap: Map<string, Service>;
+      autoConfirm: boolean;
     },
   ): Promise<RequestAuthenticatedBookingUseCaseResult> {
-    const { booking, scheduledAt, operations, serviceMap } = prepared;
+    const { booking, scheduledAt, operations, serviceMap, autoConfirm } = prepared;
     const candidatesByLine = await persistRequestedBooking(
       {
         txManager: this.txManager,
@@ -160,6 +165,8 @@ export class RequestAuthenticatedBookingUseCase {
         operations,
         serviceMap,
         resourceSelections: toResourceSelections(input.resourceSelections),
+        // A booking born APPROVED holds its slot COMMITTED from the first insert (UC-108 shape).
+        occupancyLockState: autoConfirm ? 'COMMITTED' : 'HOLD',
       },
     );
 
@@ -176,7 +183,10 @@ export class RequestAuthenticatedBookingUseCase {
     booking: Booking;
     scheduledAt: Date;
     operations: PhotoPromotionOperation[];
+    autoConfirm: boolean;
   }> {
+    // TD65: born APPROVED only when every service of the basket resolves to AUTO_CONFIRM.
+    const autoConfirm = resolvesToAutoConfirm(serviceMap.values(), input.tenantAutoApproveEnabled);
     const scheduledAt = new Date(input.scheduledAt);
 
     const bookingId = uuidv7();
@@ -196,9 +206,10 @@ export class RequestAuthenticatedBookingUseCase {
       pickupAddress,
       beforeServicePhotoUrls,
       variableResolution,
+      autoConfirm,
     });
 
-    return { booking, scheduledAt, operations };
+    return { booking, scheduledAt, operations, autoConfirm };
   }
 
   private buildBooking(
@@ -211,10 +222,11 @@ export class RequestAuthenticatedBookingUseCase {
       pickupAddress: Address | undefined;
       beforeServicePhotoUrls: string[];
       variableResolution: VariableServiceResolution;
+      autoConfirm: boolean;
     },
   ): Booking {
     const { pickupAddress, beforeServicePhotoUrls, variableResolution } = rest;
-    return Booking.requestBooking({
+    const requested: RequestBookingInput = {
       id: bookingId,
       tenantId: input.tenantId,
       contactEmail: customer.email,
@@ -232,7 +244,10 @@ export class RequestAuthenticatedBookingUseCase {
       participantCount: input.participantCount,
       intake: variableResolution.intake ?? undefined,
       attendeeInputs: variableResolution.attendeeInputs,
-    });
+    };
+    return rest.autoConfirm
+      ? Booking.requestAutoApprovedBooking(requested)
+      : Booking.requestBooking(requested);
   }
 
   private toResult(

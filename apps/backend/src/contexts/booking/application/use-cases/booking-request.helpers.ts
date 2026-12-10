@@ -65,7 +65,8 @@ export interface PersistRequestedBookingParams {
   // AUTO_FUNGIBLE_POOL/NONE requirements ignore this entirely.
   resourceSelections: ResourceSelectionInput[];
   // HOLD (default) for a booking that starts PENDING; COMMITTED for one created directly APPROVED
-  // (M23-S39) — approval-time exclusivity applies to it from the first insert, with no expiry.
+  // (UC-108 staff creation, M23-S39, or a one-off whose services all resolve to AUTO_CONFIRM, TD65)
+  // — approval-time exclusivity applies to it from the first insert, with no expiry.
   occupancyLockState?: 'HOLD' | 'COMMITTED';
 }
 
@@ -128,8 +129,9 @@ async function lockAndVerifyServiceModels(
   }
 }
 
-// Every booking starts PENDING (Booking.requestBooking()) — HOLD, not COMMITTED; approval
-// converts it (approve-booking.use-case.ts). Hold duration = the longest manualHoldMinutes among
+// A booking that starts PENDING (Booking.requestBooking()) takes a HOLD, not COMMITTED; approval
+// converts it (approve-booking.use-case.ts). One born APPROVED (UC-108, or every service
+// AUTO_CONFIRM: Booking.requestAutoApprovedBooking()) takes COMMITTED and never reaches this. Hold duration = the longest manualHoldMinutes among
 // this booking's own services, so no line's hold expires before its service's own configured
 // grace period.
 export function resolveHoldExpiresAt(serviceMap: Map<string, Service>): Date {

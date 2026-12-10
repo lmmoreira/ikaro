@@ -31,6 +31,9 @@ import { ServiceBookingIntakeSchemaEntity } from '../../../contexts/booking/infr
 import { BookingAttendeeEntity } from '../../../contexts/booking/infrastructure/entities/booking-attendee.entity';
 import { CustomerEntity } from '../../../contexts/customer/infrastructure/entities/customer.entity';
 import { NotificationLogEntity } from '../../../contexts/notification/infrastructure/entities/notification-log.entity';
+import { TenantSettings } from '../../../contexts/platform/domain/value-objects/tenant-settings.vo';
+import { InMemoryTenantSettingsPort } from '../../../test/infrastructure/in-memory-tenant-settings.port';
+import { TENANT_SETTINGS_PORT } from '../../ports/tenant-settings.port';
 import { OutboxEventEntity } from './outbox-event.entity';
 import { TEST_REGISTRATION_ID } from '../../../test/utils/test-registration-id';
 
@@ -168,5 +171,78 @@ describe('Outbox full topology: booking approval → real outbox → relay → n
       .find({ where: { tenantId, recipientEmail: contactEmail } });
     expect(logs.length).toBeGreaterThan(0);
     expect(logs.some((l) => l.status === 'SENT')).toBe(true);
+  });
+
+  // TD65: a tenant with autoApproveEnabled books straight to APPROVED. Through the real outbox and
+  // relay that must be exactly one BookingApproved (approvedBy null, surviving the JSONB
+  // round-trip), no BookingRequested, one customer email and no manager email.
+  it('auto-confirms a booking end-to-end: one BookingApproved, no BookingRequested, no manager email', async () => {
+    const slug = `outbox-auto-${Date.now()}`;
+    const { body: tenant } = await request(app.getHttpServer())
+      .post('/internal/tenants')
+      .set('X-Platform-Admin-Key', PLATFORM_KEY)
+      .send({
+        name: 'Outbox Auto Confirm',
+        slug,
+        adminEmail: `admin-auto-${Date.now()}@lavacar.com.br`,
+        country_code: 'BR',
+        registrationId: TEST_REGISTRATION_ID,
+        timezone: 'America/Sao_Paulo',
+      })
+      .expect(201);
+    const autoTenantId = tenant.tenantId as string;
+    const svc = new ServiceEntityBuilder()
+      .withTenantId(autoTenantId)
+      .withName('Lavagem Automática')
+      .withPriceAmount('100.00')
+      .withDurationMinutes(30)
+      .withIsActive(true)
+      .build();
+    await ds.getRepository(ServiceEntity).save(svc);
+    // This app overrides TENANT_SETTINGS_PORT with the in-memory port (the request interceptor
+    // reads settings from it), so the tenant default is set there, not through PATCH /tenants/settings.
+    const defaults = TenantSettings.default().toJSON();
+    app.get<InMemoryTenantSettingsPort>(TENANT_SETTINGS_PORT).set(autoTenantId, {
+      ...defaults,
+      booking: { ...defaults.booking, autoApproveEnabled: true },
+    });
+
+    const contactEmail = 'joao-auto-confirm@example.com';
+    const { body: created } = await request(app.getHttpServer())
+      .post('/bookings')
+      .set({ 'x-tenant-id': autoTenantId, 'x-correlation-id': 'outbox-auto-confirm-corr' })
+      .send({
+        contactEmail,
+        contactName: 'João Silva',
+        contactPhone: '+5531999999999',
+        scheduledAt: openSlotAt(2, 13),
+        serviceIds: [svc.id],
+      })
+      .expect(201);
+    expect(created.status).toBe('APPROVED');
+
+    const outbox = ds.getRepository(OutboxEventEntity);
+    const approved = await outbox.find({
+      where: { tenantId: autoTenantId, eventName: 'BookingApproved' },
+    });
+    expect(approved).toHaveLength(1);
+    expect(approved[0].publishedAt).not.toBeNull();
+    const payload = approved[0].payload as {
+      data: { bookingId: string; approvedBy: string | null };
+    };
+    expect(payload.data.bookingId).toBe(created.bookingId);
+    expect(payload.data.approvedBy).toBeNull();
+    expect(
+      await outbox.count({ where: { tenantId: autoTenantId, eventName: 'BookingRequested' } }),
+    ).toBe(0);
+
+    const logs = await ds
+      .getRepository(NotificationLogEntity)
+      .find({ where: { tenantId: autoTenantId } });
+    const customerLogs = logs.filter((l) => l.notificationType === 'booking-approved-customer');
+    expect(customerLogs).toHaveLength(1);
+    expect(customerLogs[0].recipientEmail).toBe(contactEmail);
+    expect(customerLogs[0].status).toBe('SENT');
+    expect(logs.filter((l) => l.notificationType.startsWith('booking-requested'))).toHaveLength(0);
   });
 });

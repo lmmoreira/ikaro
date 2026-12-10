@@ -320,6 +320,7 @@ describe('CreateBookingByStaffUseCase', () => {
           timezone: 'America/Sao_Paulo',
           businessHours: DEFAULT_TEST_BUSINESS_HOURS,
           tenantServiceBufferMinutes: 60,
+          tenantAutoApproveEnabled: false,
           tenantBookingWindow: strict,
         }),
       ).rejects.toBeInstanceOf(BookingTooSoonError);
@@ -405,6 +406,7 @@ describe('CreateBookingByStaffUseCase', () => {
           timezone: 'America/Sao_Paulo',
           businessHours: DEFAULT_TEST_BUSINESS_HOURS,
           tenantServiceBufferMinutes: 60,
+          tenantAutoApproveEnabled: false,
           tenantBookingWindow: window,
         }),
       ).rejects.toBeInstanceOf(BookingIntakeAnswerMissingError);

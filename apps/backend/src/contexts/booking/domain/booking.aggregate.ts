@@ -336,6 +336,32 @@ export class Booking extends AggregateRoot {
     return booking;
   }
 
+  // TD65: a customer/guest one-off whose services all resolve to AUTO_CONFIRM — the third entry
+  // state. Born APPROVED with no human approver (approvedBy/createdByStaffId null) and raising
+  // BookingApproved only (customer confirmation email, no BookingRequested, so no manager email).
+  // Like createByStaff, creation is not a status transition: no booking_status_transitions row.
+  static requestAutoApprovedBooking(input: RequestBookingInput): Booking {
+    const { tenantId, lineInputs, pickupAddress, correlationId } = input;
+    if (!lineInputs.length) throw new BookingLineRequiredError();
+    if (lineInputs.some((l) => l.requiresPickupAddressAtBooking) && !pickupAddress) {
+      throw new PickupAddressRequiredError();
+    }
+
+    const id = input.id ?? uuidv7();
+    const { lines, totalDurationMins, totalPrice } = Booking.buildLines(id, tenantId, lineInputs);
+    const attendees = (input.attendeeInputs ?? []).map((attendeeInput) =>
+      BookingAttendee.create(id, tenantId, attendeeInput),
+    );
+    const booking = new Booking({
+      ...Booking.buildRequestedProps(id, input, lines, attendees, totalDurationMins, totalPrice),
+      status: BookingStatus.APPROVED,
+      approvedAt: new Date(),
+    });
+    booking._linesModified = true;
+    booking.addDomainEvent(booking.buildApprovedEvent(correlationId, null));
+    return booking;
+  }
+
   private static buildLines(
     bookingId: string,
     tenantId: string,
@@ -491,7 +517,7 @@ export class Booking extends AggregateRoot {
     this.addDomainEvent(this.buildApprovedEvent(correlationId, actor.id));
   }
 
-  private buildApprovedEvent(correlationId: string, approvedBy: string): BookingApproved {
+  private buildApprovedEvent(correlationId: string, approvedBy: string | null): BookingApproved {
     const endTime = new Date(
       this.props.scheduledAt.getTime() + this.props.totalDurationMins * 60_000,
     );
