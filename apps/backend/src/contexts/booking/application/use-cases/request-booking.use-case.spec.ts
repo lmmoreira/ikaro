@@ -708,15 +708,80 @@ describe('RequestBookingUseCase', () => {
       expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingRequested']);
     });
 
-    // Negative guarantee: a manual booking on a degenerate (LOCATION-fallback) service keeps its
-    // non-exclusive hold; only AUTO_CONFIRM commits.
-    it('keeps a manual booking PENDING with a non-COMMITTED occupancy when the tenant default is off', async () => {
+    // A degenerate (LOCATION-fallback) manual booking keeps the non-exclusive REQUESTED row with no
+    // expiry; only AUTO_CONFIRM commits.
+    it('keeps a degenerate manual booking PENDING on a REQUESTED occupancy with no expiry', async () => {
       const result = await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: false });
 
       expect(result.status).toBe(BookingStatus.PENDING);
       const rows = await findOccupancy(result);
       expect(rows.length).toBeGreaterThan(0);
-      expect(rows.some((r) => r.lockState === 'COMMITTED')).toBe(false);
+      expect(rows.every((r) => r.lockState === 'REQUESTED' && r.holdExpiresAt === null)).toBe(true);
+    });
+
+    // A service with a real resource requirement, so the booking takes an exclusive hold.
+    const saveResourceBackedService = async (
+      defaultApprovalMode: 'AUTO_CONFIRM' | 'MANUAL_APPROVAL' | null,
+      manualHoldMinutes: number | null,
+    ) => {
+      const location = new ResourceBuilder()
+        .withTenantId(TENANT_A)
+        .withType(ResourceType.LOCATION)
+        .build();
+      await resourceRepo.save(location);
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT_A)
+        .withBookingPolicy({ defaultApprovalMode, manualHoldMinutes })
+        .withResourceRequirements([
+          ResourceRequirement.create({
+            type: ResourceType.LOCATION,
+            selectionMode: 'NONE',
+            resourcePoolIds: [location.id],
+            requiredQuantity: 1,
+          }),
+        ])
+        .build();
+      await serviceRepo.save(service);
+      return service.id;
+    };
+
+    it('keeps a resource-backed MANUAL_APPROVAL booking PENDING on a HOLD with an expiry', async () => {
+      const manualId = await saveResourceBackedService('MANUAL_APPROVAL', null);
+
+      const result = await useCase.execute({
+        ...baseInput(),
+        serviceIds: [manualId],
+        tenantAutoApproveEnabled: true,
+      });
+
+      expect(result.status).toBe(BookingStatus.PENDING);
+      expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingRequested']);
+      const rows = await findOccupancy(result);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.lockState === 'HOLD' && r.holdExpiresAt !== null)).toBe(true);
+    });
+
+    it('holds a mixed basket PENDING for the longest manual hold, never COMMITTED', async () => {
+      const autoId = await saveResourceBackedService('AUTO_CONFIRM', null);
+      const shortManualId = await saveResourceBackedService('MANUAL_APPROVAL', 45);
+      const longManualId = await saveResourceBackedService('MANUAL_APPROVAL', 90);
+      const before = Date.now();
+
+      const result = await useCase.execute({
+        ...baseInput(),
+        serviceIds: [autoId, shortManualId, longManualId],
+        tenantAutoApproveEnabled: true,
+      });
+
+      expect(result.status).toBe(BookingStatus.PENDING);
+      expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingRequested']);
+      const rows = await findOccupancy(result);
+      expect(rows.every((r) => r.lockState === 'HOLD')).toBe(true);
+      for (const row of rows) {
+        expect(Math.abs(row.holdExpiresAt!.getTime() - (before + 90 * 60_000))).toBeLessThan(
+          60_000,
+        );
+      }
     });
 
     it('stays PENDING when only some services of the basket resolve to AUTO_CONFIRM', async () => {
@@ -743,12 +808,59 @@ describe('RequestBookingUseCase', () => {
       ).rejects.toBeInstanceOf(BookingTooSoonError);
     });
 
-    it('still refuses an auto-confirmed booking on an occupied slot', async () => {
+    it('still refuses an auto-confirmed booking on an occupied slot, saving and publishing nothing more', async () => {
       await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+      const publishedBefore = eventBus.published.length;
 
       await expect(
         useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
       ).rejects.toBeInstanceOf(BookingSlotUnavailableError);
+
+      expect(await bookingRepo.findAllByTenant(TENANT_A)).toHaveLength(1);
+      expect(eventBus.published).toHaveLength(publishedBefore);
+    });
+
+    // The closed-day, working-hours and billing-cap gates run before the booking is built, so
+    // auto-confirm must not skip them.
+    it('still refuses an auto-confirmed booking on a closed day and publishes nothing', async () => {
+      await expect(
+        useCase.execute({
+          ...baseInput(),
+          tenantAutoApproveEnabled: true,
+          scheduledAt: `${nextWeekday(0)}T13:00:00.000Z`,
+        }),
+      ).rejects.toBeInstanceOf(BookingSlotClosedError);
+
+      expect(eventBus.published).toHaveLength(0);
+      expect(await bookingRepo.findAllByTenant(TENANT_A)).toHaveLength(0);
+    });
+
+    it('still refuses an auto-confirmed start outside the working hours', async () => {
+      await expect(
+        useCase.execute({
+          ...baseInput(),
+          tenantAutoApproveEnabled: true,
+          scheduledAt: `${openDate(1)}T23:00:00.000Z`,
+        }),
+      ).rejects.toBeInstanceOf(BookingOutsideBusinessHoursError);
+    });
+
+    it('still applies the billing bookable-until cap to an auto-confirmed booking, lock first', async () => {
+      guardParts.access.seed(TENANT_A, {
+        status: 'ACTIVE',
+        suspensionReason: null,
+        operational: true,
+        features: [{ key: 'BOOKING', tier: 'STANDARD' }],
+        bookableUntil: utcDateToLocalDate(new Date(scheduledAt), 'America/Sao_Paulo'),
+      });
+
+      await expect(
+        useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
+      ).rejects.toBeInstanceOf(BookingTooFarAheadError);
+
+      expect(guardParts.lock.calls).toEqual([{ mode: 'shared', tenantId: TENANT_A }]);
+      expect(await bookingRepo.findAllByTenant(TENANT_A)).toHaveLength(0);
+      expect(eventBus.published).toHaveLength(0);
     });
   });
 });

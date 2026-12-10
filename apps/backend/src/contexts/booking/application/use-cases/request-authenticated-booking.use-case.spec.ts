@@ -555,6 +555,58 @@ describe('RequestAuthenticatedBookingUseCase', () => {
       expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingRequested']);
     });
 
+    it('still refuses an auto-confirmed booking on an occupied slot, saving and publishing nothing more', async () => {
+      await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+      const publishedBefore = eventBus.published.length;
+
+      await expect(
+        useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
+      ).rejects.toBeInstanceOf(BookingSlotUnavailableError);
+
+      expect(await bookingRepo.findAllByTenant(TENANT_A)).toHaveLength(1);
+      expect(eventBus.published).toHaveLength(publishedBefore);
+    });
+
+    it('still enforces the minimum notice on an auto-confirmed booking', async () => {
+      await expect(
+        useCase.execute({
+          ...baseInput(),
+          tenantAutoApproveEnabled: true,
+          tenantBookingWindow: { minBookingAdvanceHours: 24 * 10, maxBookingAdvanceDays: 90 },
+        }),
+      ).rejects.toBeInstanceOf(BookingTooSoonError);
+    });
+
+    it('still refuses an auto-confirmed booking on a closed day and publishes nothing', async () => {
+      await expect(
+        useCase.execute({
+          ...baseInput(),
+          tenantAutoApproveEnabled: true,
+          scheduledAt: `${nextWeekday(0)}T13:00:00.000Z`,
+        }),
+      ).rejects.toBeInstanceOf(BookingSlotClosedError);
+
+      expect(eventBus.published).toHaveLength(0);
+    });
+
+    it('still applies the billing bookable-until cap to an auto-confirmed booking, lock first', async () => {
+      guardParts.access.seed(TENANT_A, {
+        status: 'ACTIVE',
+        suspensionReason: null,
+        operational: true,
+        features: [{ key: 'BOOKING', tier: 'STANDARD' }],
+        bookableUntil: utcDateToLocalDate(new Date(scheduledAt), 'America/Sao_Paulo'),
+      });
+
+      await expect(
+        useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
+      ).rejects.toBeInstanceOf(BookingTooFarAheadError);
+
+      expect(guardParts.lock.calls).toEqual([{ mode: 'shared', tenantId: TENANT_A }]);
+      expect(await bookingRepo.findAllByTenant(TENANT_A)).toHaveLength(0);
+      expect(eventBus.published).toHaveLength(0);
+    });
+
     it('still refuses a customer without a phone (CustomerPhoneNotSetError) when auto-confirming', async () => {
       customerProfilePort.setProfile(CUSTOMER_ID, {
         email: 'sem@example.com',

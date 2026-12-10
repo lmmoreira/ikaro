@@ -204,6 +204,19 @@ describe('BookingController auto-confirm (integration)', () => {
       expect(row.type).toBe('CUSTOMER');
       expect(row.customerId).toBe(customer.id);
       expect(row.approvedBy).toBeNull();
+      expect(row.approvedAt).not.toBeNull();
+      expect(row.createdByStaffId).toBeNull();
+
+      const occupancy = await occupancyOf(tenantId);
+      expect(occupancy.length).toBeGreaterThan(0);
+      expect(occupancy.every((o) => o.lockState === 'COMMITTED' && o.holdExpiresAt === null)).toBe(
+        true,
+      );
+      expect(
+        await ds
+          .getRepository(BookingStatusTransitionEntity)
+          .count({ where: { tenantId, bookingId: body.bookingId } }),
+      ).toBe(0);
     });
 
     it('follows the tenant default live: off → PENDING, on → APPROVED, off again → PENDING', async () => {
@@ -405,6 +418,19 @@ describe('BookingController auto-confirm (integration)', () => {
           (i) => i.id === bookingId,
         );
         expect(item?.status).toBe('APPROVED');
+      });
+
+      it('has a customer detail that is APPROVED with the effective cancellation deadline', async () => {
+        const { body } = await request(app.getHttpServer())
+          .get(`/bookings/${bookingId}`)
+          .set(actorHeaders(tenantId, customerId, 'CUSTOMER'))
+          .expect(200);
+
+        expect(body.status).toBe('APPROVED');
+        // The tenant default window is 48 hours: self-cancel is allowed until 48h before the start.
+        expect(new Date(body.cancellableUntil).getTime()).toBe(
+          new Date(slot).getTime() - 48 * 3_600_000,
+        );
       });
 
       it('has a staff detail with a null approvedBy and no creator', async () => {

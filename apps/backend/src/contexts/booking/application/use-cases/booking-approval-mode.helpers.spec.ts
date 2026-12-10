@@ -23,6 +23,14 @@ describe('resolvesToAutoConfirm()', () => {
     expect(resolvesToAutoConfirm(basket, false)).toBe(false);
   });
 
+  it('treats the same service listed twice like any other basket', () => {
+    const auto = service('AUTO_CONFIRM');
+    const manual = service('MANUAL_APPROVAL');
+
+    expect(resolvesToAutoConfirm([auto, auto], false)).toBe(true);
+    expect(resolvesToAutoConfirm([manual, manual], true)).toBe(false);
+  });
+
   it('is false as soon as one service is MANUAL_APPROVAL', () => {
     expect(resolvesToAutoConfirm([service('AUTO_CONFIRM'), service('MANUAL_APPROVAL')], true)).toBe(
       false,
