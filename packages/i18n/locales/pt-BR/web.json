@@ -630,10 +630,6 @@
       "loginRequiredCta": "Entrar ou criar conta"
     },
     "ikaroTrial": {
-      "header": {
-        "signIn": "Entrar",
-        "brand": "Ikaro"
-      },
       "steps": {
         "details": "Passo 1 de 3 — Conheça o plano",
         "google": "Passo 2 de 3 — Entrar com Google",

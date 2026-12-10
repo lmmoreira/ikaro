@@ -1,15 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
 
-// The page chrome of every `/ikaro-trial` screen (UC-127): a slim header with the owner brand and the
-// sign-in link, and one 42rem content column, so every step and state has the same width. It paints
+// The page chrome of every `/ikaro-trial` screen (UC-127): a slim header with the owner brand and one
+// 42rem content column, so every step and state has the same width. There is no sign-in link in the
+// header: the dashboard login needs the tenant (`?tenantSlug=`), which these pages do not know, and
+// without it that page only says to come in through the company's own site. It paints
 // `--ba-background` itself: `applyBranding()` never paints an actual background, so a full-page
 // component that does not would show the browser's default white on a dark tenant
 // (docs/ENGINEERING_RULES_FRONTEND.md § Hotsite full-page components).
-
-const DASHBOARD_LOGIN_HREF = '/dashboard/login';
 
 interface TrialPageFrameProps {
   readonly brandName: string;
@@ -23,14 +22,13 @@ export function TrialPageFrame({
   homeHref,
   children,
 }: TrialPageFrameProps): React.JSX.Element {
-  const t = useTranslations('hotsite.ikaroTrial.header');
   return (
     <div
       className="min-h-screen"
       style={{ backgroundColor: 'var(--ba-background)', color: 'var(--ba-text)' }}
     >
       <header
-        className="flex items-center justify-between px-6 py-3"
+        className="flex items-center px-6 py-3"
         style={{ borderBottom: '1px solid var(--ba-secondary)' }}
       >
         <Link href={homeHref} className="flex items-center gap-2.5 font-bold no-underline">
@@ -47,14 +45,6 @@ export function TrialPageFrame({
           </span>
           <span data-testid="trial-brand-name">{brandName}</span>
         </Link>
-        <a
-          href={DASHBOARD_LOGIN_HREF}
-          data-testid="trial-sign-in"
-          className="text-sm font-medium no-underline"
-          style={{ color: 'var(--ba-primary)' }}
-        >
-          {t('signIn')}
-        </a>
       </header>
       <main className="mx-auto max-w-2xl px-6 pb-16 pt-10" data-testid="trial-page">
         {children}

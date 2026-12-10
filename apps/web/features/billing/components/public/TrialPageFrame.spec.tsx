@@ -6,7 +6,7 @@ import { renderWithIntl } from '@/test-utils';
 import { TrialActionRow, TrialButton, TrialPageFrame } from './TrialPageFrame';
 
 describe('TrialPageFrame', () => {
-  it('paints the owner background itself and carries the brand and the sign-in link', () => {
+  it('paints the owner background itself and carries the brand, with no sign-in link (the login needs a tenant)', () => {
     const { container } = renderWithIntl(
       <TrialPageFrame brandName="Ikaro" homeHref="/ikaro">
         <p>conteúdo</p>
@@ -17,19 +17,10 @@ describe('TrialPageFrame', () => {
     expect(root.style.backgroundColor).toBe('var(--ba-background)');
     expect(screen.getByTestId('trial-brand-name')).toHaveTextContent('Ikaro');
     expect(screen.getByRole('link', { name: /Ikaro/ })).toHaveAttribute('href', '/ikaro');
-    expect(screen.getByTestId('trial-sign-in')).toHaveAttribute('href', '/dashboard/login');
+    // A bare `/dashboard/login` only says to come in through the company's own site.
+    expect(screen.queryByTestId('trial-sign-in')).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="/dashboard/login"]')).toBeNull();
     expect(screen.getByText('conteúdo')).toBeInTheDocument();
-  });
-
-  it('renders in both locales', () => {
-    renderWithIntl(
-      <TrialPageFrame brandName="Ikaro" homeHref="/ikaro">
-        x
-      </TrialPageFrame>,
-      { locale: 'en' },
-    );
-
-    expect(screen.getByTestId('trial-sign-in')).toHaveTextContent('Sign in');
   });
 
   it('has no accessibility violations', async () => {
