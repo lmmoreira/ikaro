@@ -80,8 +80,14 @@ function useTrialFormValues(feedback: Feedback, onEdited: () => void) {
     values,
     onBusinessNameChange: set('businessName'),
     // Leaving the business name proposes the address from it (the availability check then judges it).
+    // It only sets the value: it is not an edit of the form, so it must not close the messages and
+    // field errors a submit just showed (a submit that moves the focus off this field blurs it).
     onBusinessNameBlur: (): void => {
-      if (!slugChosen) setSlug(slugFromName(values.businessName));
+      if (slugChosen) return;
+      const proposed = slugFromName(values.businessName);
+      setValues((current) =>
+        current.slug === proposed ? current : { ...current, slug: proposed },
+      );
     },
     onSlugChange: (value: string): void => {
       setSlugChosen(value !== '');

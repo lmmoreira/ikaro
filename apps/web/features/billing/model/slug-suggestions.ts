@@ -17,9 +17,9 @@ export function slugFromName(name: string): string {
     .normalize('NFD')
     .replaceAll(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-+|-+$/g, '');
-  return collapsed.slice(0, SLUG_MAX_LENGTH).replace(/-+$/, '');
+    .replaceAll(/[^a-z0-9]+/g, '-');
+  // Every run is already one hyphen, so at most one remains at each edge (and at the cut).
+  return collapsed.replace(/^-/, '').slice(0, SLUG_MAX_LENGTH).replace(/-$/, '');
 }
 
 function normalizeBase(typed: string): string {

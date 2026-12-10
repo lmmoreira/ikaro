@@ -102,6 +102,34 @@ describe('useTrialSignupForm — fields', () => {
     expect(result.current.values.slug).toBe('meu-lava');
   });
 
+  it('keeps the errors a submit just showed when the name field is left afterwards', async () => {
+    const { result } = setup();
+    act(() => result.current.onBusinessNameChange('Lavacar'));
+
+    await act(async () => {
+      await result.current.submit();
+    });
+    const shown = result.current.feedback.fieldErrors;
+    expect(shown.taxId).toBeDefined();
+
+    act(() => result.current.onBusinessNameBlur());
+
+    expect(result.current.values.slug).toBe('lavacar');
+    expect(result.current.feedback.fieldErrors).toEqual(shown);
+    expect(result.current.feedback.error).toBe('Corrija os campos destacados.');
+  });
+
+  it('changes nothing when the name proposes the address the field already holds', () => {
+    const { result } = setup();
+    act(() => result.current.onBusinessNameChange('Lavacar'));
+    act(() => result.current.onBusinessNameBlur());
+    const before = result.current.values;
+
+    act(() => result.current.onBusinessNameBlur());
+
+    expect(result.current.values).toBe(before);
+  });
+
   it('never overwrites an address picked from the suggestions, and refills once it is cleared', () => {
     const { result } = setup();
 
