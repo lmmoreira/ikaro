@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import ptBRMessages from '@ikaro/i18n/locales/pt-BR/web.json';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -14,6 +14,7 @@ import {
   applyHotsiteTemplate,
   listHotsiteTemplates,
 } from '@/features/platform/api/tenant-settings';
+import { makeTestQueryClient } from '@/test-utils';
 import { makeTemplateSummaries } from './templates-controller.fixture';
 import { useHotsiteTemplateApplication } from './useHotsiteTemplateApplication';
 
@@ -60,7 +61,7 @@ function responseFor(
 
 function setup(initial: HotsiteAdminContentResponse = draftOf([hero('original')])) {
   const onDraftChanged = vi.fn();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = makeTestQueryClient();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <NextIntlClientProvider locale="pt-BR" messages={ptBRMessages as AbstractIntlMessages}>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>

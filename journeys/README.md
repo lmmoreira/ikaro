@@ -752,7 +752,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 | STAFF — Fidelidade (Customer Loyalty Lookup) | `staff/fidelidade.md` | `staff/prototypes/fidelidade/` | Built (M13-S25; TD57-S15 feedback states built: `00c` redrawn, `01d`, `01e` added) |
 | MANAGER — Equipe (Team Management) | `manager/equipe.md` | `manager/prototypes/equipe/` | Built (M13-S43, M13-S44) |
 | MANAGER — Configurações (Tenant Settings) | `manager/configuracoes.md` | `manager/prototypes/configuracoes/` | Built (M13-S31) |
-| MANAGER — Hotsite (Branding & Content) | `manager/hotsite.md` | `manager/prototypes/hotsite/` | Built (M13-S35, S36, S37; visual editor TD55; templates, NAVIGATION/CONTENT_BLOCK panels and presentation controls TD56) (planned Billing extension: `TRIAL_SIGNUP_CTA` module panel `01g`/`01h`, Draft) |
+| MANAGER — Hotsite (Branding & Content) | `manager/hotsite.md` | `manager/prototypes/hotsite/` | Built (M13-S35, S36, S37; visual editor TD55; templates, NAVIGATION/CONTENT_BLOCK panels and presentation controls TD56) (Billing extension built in M26-S34: `TRIAL_SIGNUP_CTA` module panel `01g`/`01h`) |
 | GUEST — Submit Lead Form | `guest/submit-lead-form.md` | `guest/prototypes/lead-form/` | Built (M20-S07, M20-S09) |
 | CUSTOMER — Submit Lead Form | `customer/submit-lead-form.md` | `customer/prototypes/lead-form/` | Built (M20-S09) |
 | CUSTOMER — Form actions and unsaved changes (my-account kinds) | `customer/form-actions.md` | `customer/prototypes/form-actions/` | Built (TD75 Stories 4, 6, 7, 8) |

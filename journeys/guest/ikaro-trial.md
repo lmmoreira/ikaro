@@ -30,8 +30,8 @@ flowchart TD
     Submitting -->|"201"| Welcome["❓ GAP: Account created — check your email — 05-welcome-trial-started"]
     Welcome -->|"invitation email → Google login"| Login["✅ /dashboard/login?tenantSlug=…<br/>(staff/login.md)"]
 
-    class Login existing
-    class Cta,Details,PriceStates,Google,TsFail,Used,Form,Slug,Submitting,US,Rate,Fail,Welcome gap
+    class Login,Cta existing
+    class Details,PriceStates,Google,TsFail,Used,Form,Slug,Submitting,US,Rate,Fail,Welcome gap
 ```
 
 ## Pages referenced

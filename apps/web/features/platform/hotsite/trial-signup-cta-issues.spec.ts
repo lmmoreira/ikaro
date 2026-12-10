@@ -46,4 +46,37 @@ describe('trialSignupCtaIssues', () => {
       ]);
     },
   );
+
+  describe('the section presentation', () => {
+    it('reports a half-typed custom colour, which the commit refuses too', () => {
+      expect(
+        trialSignupCtaIssues({ ...VALID, presentation: { surface: 'custom', customColor: '#12' } }),
+      ).toEqual([{ field: 'presentation', reason: 'invalid' }]);
+    });
+
+    it('accepts a complete custom colour and a surface-only presentation', () => {
+      expect(
+        trialSignupCtaIssues({
+          ...VALID,
+          presentation: { surface: 'custom', customColor: '#112233' },
+        }),
+      ).toEqual([]);
+      expect(trialSignupCtaIssues({ ...VALID, presentation: { surface: 'secondary' } })).toEqual(
+        [],
+      );
+    });
+
+    it('reports the text and the presentation together', () => {
+      expect(
+        trialSignupCtaIssues({
+          title: '',
+          ctaLabel: 'Ir',
+          presentation: { surface: 'custom', customColor: '#12' },
+        }),
+      ).toEqual([
+        { field: 'title', reason: 'empty' },
+        { field: 'presentation', reason: 'invalid' },
+      ]);
+    });
+  });
 });

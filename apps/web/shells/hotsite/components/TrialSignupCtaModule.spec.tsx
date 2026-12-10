@@ -80,6 +80,17 @@ describe('TrialSignupCtaModule', () => {
     expect(section.outerHTML).not.toContain('--ba-background');
   });
 
+  it('keeps the copy readable on the default secondary band: derived tokens, no opacity', () => {
+    render(<TrialSignupCtaModule data={makeData({ subtitle: 'Sem cartão' })} />);
+
+    expect(screen.getByRole('heading').style.color).toBe(
+      'var(--ba-section-text, var(--ba-secondary-text))',
+    );
+    const subtitle = screen.getByTestId('trial-signup-cta-subtitle');
+    expect(subtitle.style.color).toBe('var(--ba-section-text, var(--ba-secondary-muted))');
+    expect(subtitle).not.toHaveClass('opacity-80');
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = render(
       <TrialSignupCtaModule data={makeData({ subtitle: 'Sem cartão de crédito' })} />,

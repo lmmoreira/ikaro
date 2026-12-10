@@ -2013,7 +2013,11 @@
               "ctaLabel": {
                 "empty": "informe o texto do botão",
                 "tooLong": "corrija o texto do botão (máx. {max} caracteres)"
-              }
+              },
+              "presentation": {
+                "invalid": "corrija a cor da seção"
+              },
+              "other": "revise os campos destacados"
             }
           },
           "presentation": {

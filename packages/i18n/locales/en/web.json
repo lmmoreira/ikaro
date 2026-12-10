@@ -2013,7 +2013,11 @@
               "ctaLabel": {
                 "empty": "enter the button text",
                 "tooLong": "fix the button text (max. {max} characters)"
-              }
+              },
+              "presentation": {
+                "invalid": "fix the section colour"
+              },
+              "other": "review the highlighted fields"
             }
           },
           "presentation": {

@@ -10,7 +10,7 @@ import {
 import {
   TRIAL_SIGNUP_CTA_LIMITS,
   trialSignupCtaIssues,
-  type TrialSignupCtaField,
+  type TrialSignupCtaTextField,
 } from '@/features/platform/hotsite/trial-signup-cta-issues';
 import { ConfigTextField } from './ConfigTextField';
 import { SectionPresentationFields } from './SectionPresentationFields';
@@ -32,9 +32,9 @@ export function TrialSignupCtaConfigPanel({
     onChange(writeModuleData({ ...cta, ...patch }));
   }
 
-  function errorFor(field: TrialSignupCtaField, value: string): string | undefined {
+  function errorFor(field: TrialSignupCtaTextField, value: string): string | undefined {
     const issue = issues.find((candidate) => candidate.field === field);
-    if (!issue) return undefined;
+    if (issue?.field !== field) return undefined;
     return t(`errors.${field}.${issue.reason}`, {
       max: TRIAL_SIGNUP_CTA_LIMITS[field],
       count: value.length,

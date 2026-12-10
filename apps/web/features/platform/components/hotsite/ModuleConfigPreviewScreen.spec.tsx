@@ -82,7 +82,7 @@ describe('ModuleConfigPreviewScreen', () => {
       draft: {
         ...DRAFT,
         layout: [{ type: 'TRIAL_SIGNUP_CTA', enabled: true, data: { title: 'T', ctaLabel: 'C' } }],
-      } as unknown as HotsiteAdminContentResponse,
+      },
       type: 'TRIAL_SIGNUP_CTA',
       localData: { title: '', ctaLabel: 'C' },
     });

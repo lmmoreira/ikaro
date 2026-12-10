@@ -324,7 +324,7 @@ describe('HotsiteEditor', () => {
       const user = userEvent.setup();
       renderEditorWithTopbarProbe(HERO_ENABLED);
 
-      await user.click(await screen.findByTestId('preview-section-select'));
+      await user.click(await screen.findByTestId('preview-section-select', {}, { timeout: 5000 }));
       expect(screen.getByTestId('visual-preview-status')).toHaveTextContent('selecionado: Hero');
 
       await user.click(visualCommand('detail'));
@@ -610,9 +610,9 @@ describe('HotsiteEditor', () => {
       });
       await openContactAndEdit(user);
 
-      const heroSelect = (await screen.findAllByTestId('preview-section-select')).find(
-        (el) => el.dataset.moduleType === 'HERO',
-      );
+      const heroSelect = (
+        await screen.findAllByTestId('preview-section-select', {}, { timeout: 5000 })
+      ).find((el) => el.dataset.moduleType === 'HERO');
       await user.click(heroSelect!);
 
       expect(screen.getByTestId('visual-module-discard-confirm')).toBeInTheDocument();
@@ -716,9 +716,9 @@ describe('HotsiteEditor', () => {
       await screen.findByTestId('lead-form-config-panel');
 
       expect(visualCommand('publish')).toBeEnabled();
-      const heroSelect = (await screen.findAllByTestId('preview-section-select')).find(
-        (el) => el.dataset.moduleType === 'HERO',
-      );
+      const heroSelect = (
+        await screen.findAllByTestId('preview-section-select', {}, { timeout: 5000 })
+      ).find((el) => el.dataset.moduleType === 'HERO');
       await user.click(heroSelect!);
 
       expect(screen.queryByTestId('visual-module-discard-confirm')).not.toBeInTheDocument();

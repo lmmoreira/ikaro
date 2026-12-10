@@ -2,7 +2,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { axe } from '@/axe-helper';
+import { axe } from 'jest-axe';
 import type { TrialSignupCtaModuleData } from '@ikaro/types';
 import enMessages from '@ikaro/i18n/locales/en/web.json';
 import { getPillOption, queryPillOption, renderWithIntl } from '@/test-utils';

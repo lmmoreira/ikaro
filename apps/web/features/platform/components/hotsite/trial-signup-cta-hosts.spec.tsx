@@ -144,6 +144,28 @@ describe.each(HOSTS)('the call-to-action panel in $name', (host) => {
     expect(screen.getByTestId(host.apply)).toBeDisabled();
   });
 
+  it('blocks Apply on a half-typed custom section colour, in words, and frees it once complete', () => {
+    setup(host, 'TRIAL_SIGNUP_CTA', {
+      ...VALID,
+      presentation: { surface: 'custom', customColor: '#12' },
+    });
+
+    expect(screen.getByTestId(host.apply)).toBeDisabled();
+    expect(screen.getAllByTestId(host.blocked)[0]).toHaveTextContent(
+      'Não é possível aplicar: corrija a cor da seção.',
+    );
+  });
+
+  it('keeps Apply enabled for a complete custom section colour', () => {
+    setup(host, 'TRIAL_SIGNUP_CTA', {
+      ...VALID,
+      presentation: { surface: 'custom', customColor: '#112233' },
+    });
+
+    expect(screen.getByTestId(host.apply)).toBeEnabled();
+    expect(screen.queryByTestId(host.blocked)).toBeNull();
+  });
+
   it('still cancels while Apply is blocked', async () => {
     const user = userEvent.setup();
     const { onCancel } = setup(host, 'TRIAL_SIGNUP_CTA', { ...VALID, title: '' });
