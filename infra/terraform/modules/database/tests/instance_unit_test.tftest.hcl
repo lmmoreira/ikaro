@@ -67,6 +67,7 @@ run "all_database_flags_match_the_checkov_compliant_set" {
       "log_connections"             = "on"
       "log_disconnections"          = "on"
       "log_duration"                = "on"
+      "log_error_verbosity"         = "default"
       "log_hostname"                = "on"
       "log_lock_waits"              = "on"
       "log_min_duration_statement"  = "-1"
@@ -75,7 +76,7 @@ run "all_database_flags_match_the_checkov_compliant_set" {
       "log_statement"               = "ddl"
       "pgaudit.log"                 = "ddl"
     })
-    error_message = "The full database_flags set must match exactly — these flags satisfy Checkov's Postgres logging/pgAudit checks (CKV_GCP_108/109/110/111, CKV2_GCP_13); a silently dropped or changed flag stays invisible to this fast test suite otherwise."
+    error_message = "The full database_flags set must match exactly — these flags satisfy Checkov's Postgres logging/pgAudit checks (CKV_GCP_108/109/110/111/137, CKV2_GCP_13); a silently dropped or changed flag stays invisible to this fast test suite otherwise."
   }
 }
 
