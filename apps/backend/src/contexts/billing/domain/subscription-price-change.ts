@@ -47,13 +47,10 @@ export interface PriceChangePreview {
   readonly firstAffectedDueDate: CalendarDate;
 }
 
-// Far past any notice an operator gives; the cap only stops a bad date from looping forever.
-const MAX_PERIOD_STEPS = 600;
-
 /**
  * The first period start on or after `effectiveFrom`: the invoice that first carries the new
  * amount. Steps from the next unpaid period by the renewal anchor, the same calendar maths the issue
- * window uses. Without a known period (nothing to name) the change simply applies from its date.
+ * window uses; every step moves one period forward, so any valid date ends the walk. Without a known period (nothing to name) the change simply applies from its date.
  */
 function firstDueOnOrAfter(
   nextPeriodStart: CalendarDate | null,
@@ -62,10 +59,18 @@ function firstDueOnOrAfter(
 ): CalendarDate {
   if (nextPeriodStart === null) return effectiveFrom;
   let start = nextPeriodStart;
-  for (let step = 0; step < MAX_PERIOD_STEPS && start.isBefore(effectiveFrom); step++) {
+  while (start.isBefore(effectiveFrom)) {
     start = CalendarDate.reconstitute(nextAnchorDate(start.value, anchorDay));
   }
   return start;
+}
+
+function addExact(total: number, amountMinor: number): number {
+  const sum = total + amountMinor;
+  if (!Number.isSafeInteger(sum)) {
+    throw new SubscriptionInvariantError('A tenant plan total is beyond the safe integer range');
+  }
+  return sum;
 }
 
 /**
@@ -83,8 +88,8 @@ export function previewPriceChange(input: PriceChangePreviewInput): PriceChangeP
     if (!quote) {
       throw new SubscriptionInvariantError(`No price is quoted for ${featureKey} ${tier}`);
     }
-    oldTotal += quote.oldAmountMinor;
-    newTotal += quote.newAmountMinor;
+    oldTotal = addExact(oldTotal, quote.oldAmountMinor);
+    newTotal = addExact(newTotal, quote.newAmountMinor);
     if (quote.oldAmountMinor !== quote.newAmountMinor) {
       changes.push({
         featureKey,

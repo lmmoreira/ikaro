@@ -249,8 +249,20 @@ describe('OutboxPublisher (integration)', () => {
   });
 
   describe('publishMany (M26-S38, the bulk path of a stateless fan-out)', () => {
-    const events = (tenantId: string, count: number) =>
-      Array.from({ length: count }, () => new StubEvent(tenantId, uuidv7(), { value: 'x' }));
+    // Every row this block writes is removed afterwards, pass or fail: the database is shared.
+    const created: string[] = [];
+    const events = (tenantId: string, count: number) => {
+      const made = Array.from(
+        { length: count },
+        () => new StubEvent(tenantId, uuidv7(), { value: 'x' }),
+      );
+      created.push(...made.map((e) => e.eventId));
+      return made;
+    };
+    afterEach(async () => {
+      await ds.query(`DELETE FROM "shared"."outbox" WHERE "id" = ANY($1::uuid[])`, [created]);
+      created.length = 0;
+    });
 
     // The sweep is the real one, but it hands the relay only this test's rows: the database is shared
     // with every other spec, and an unfiltered sweep would publish and mark theirs.

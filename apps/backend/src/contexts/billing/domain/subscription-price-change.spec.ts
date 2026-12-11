@@ -58,6 +58,30 @@ describe('previewPriceChange', () => {
     ).toBe('2027-05-10');
   });
 
+  it('names a period on or after a date decades away, never one before it', () => {
+    const preview = previewPriceChange(input({ effectiveFrom: day('2078-01-11') }));
+
+    expect(preview?.firstAffectedDueDate.value).toBe('2078-02-10');
+  });
+
+  it('refuses a plan total beyond the safe integer range', () => {
+    expect(() =>
+      previewPriceChange(
+        input({
+          quotes: [
+            {
+              featureKey: 'BOOKING',
+              tier: 'STANDARD',
+              oldAmountMinor: Number.MAX_SAFE_INTEGER,
+              newAmountMinor: 1,
+            },
+            { featureKey: 'CHATBOT', tier: 'PLUS', oldAmountMinor: 1, newAmountMinor: 1 },
+          ],
+        }),
+      ),
+    ).toThrow(SubscriptionInvariantError);
+  });
+
   it('falls back to the change date when there is no period to name', () => {
     const preview = previewPriceChange(
       input({ nextPeriodStart: null, effectiveFrom: day('2027-03-03') }),
