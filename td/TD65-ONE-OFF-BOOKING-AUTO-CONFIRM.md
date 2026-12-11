@@ -32,7 +32,7 @@ Investigate first, then write implementation stories. No code changes in this TD
 
 ## Stories
 
-### Story 0 — Investigate one-off AUTO_CONFIRM and write the implementation stories
+### Story 0 — Investigate one-off AUTO_CONFIRM and write the implementation stories ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
