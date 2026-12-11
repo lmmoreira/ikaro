@@ -149,4 +149,35 @@ describe('SubscriptionItem', () => {
       expect(ending.endsAt).toEqual(at('2026-03-01T00:00:00Z'));
     });
   });
+
+  describe('openedAt', () => {
+    it('returns the same row opening at the new start, so a waiting plan keeps its id and its history', () => {
+      const waiting = new SubscriptionItemBuilder()
+        .withFeatureKey('BOOKING')
+        .withStartsAt(at('2026-03-24T03:00:00Z'))
+        .withCreatedBy('manager-1')
+        .build();
+
+      const opened = waiting.openedAt(at('2026-03-10T15:00:00Z'));
+
+      expect(opened.id).toBe(waiting.id);
+      expect(opened.featureKey).toBe('BOOKING');
+      expect(opened.createdBy).toBe('manager-1');
+      expect(opened.startsAt).toEqual(at('2026-03-10T15:00:00Z'));
+      expect(opened.endsAt).toBeNull();
+      expect(waiting.startsAt).toEqual(at('2026-03-24T03:00:00Z'));
+    });
+
+    it('keeps an end date that is still after the new start and refuses one that is not', () => {
+      const ending = new SubscriptionItemBuilder()
+        .withStartsAt(at('2026-03-24T03:00:00Z'))
+        .withEndsAt(at('2026-05-01T00:00:00Z'))
+        .build();
+
+      expect(ending.openedAt(at('2026-03-10T15:00:00Z')).endsAt).toEqual(
+        at('2026-05-01T00:00:00Z'),
+      );
+      expect(() => ending.openedAt(at('2026-05-01T00:00:00Z'))).toThrow(SubscriptionInvariantError);
+    });
+  });
 });
