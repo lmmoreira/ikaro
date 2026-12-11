@@ -12,12 +12,15 @@ import { TypeOrmFeaturePriceRepository } from './typeorm-feature-price.repositor
 describe('TypeOrmFeaturePriceRepository', () => {
   let priceRepo: jest.Mocked<Repository<FeaturePriceEntity>>;
   let versionRepo: jest.Mocked<Repository<FeaturePriceVersionEntity>>;
+  // `findByNaturalKey` reads through the repository's manager (the ambient transaction's, if any).
+  let manager: { findOne: jest.Mock; find: jest.Mock };
   let repo: TypeOrmFeaturePriceRepository;
 
   const BR = CountryCode.create('BR');
 
   beforeEach(() => {
-    priceRepo = { findOne: jest.fn(), find: jest.fn() } as unknown as jest.Mocked<
+    manager = { findOne: jest.fn(), find: jest.fn() };
+    priceRepo = { manager, findOne: jest.fn(), find: jest.fn() } as unknown as jest.Mocked<
       Repository<FeaturePriceEntity>
     >;
     versionRepo = { find: jest.fn() } as unknown as jest.Mocked<
@@ -29,8 +32,8 @@ describe('TypeOrmFeaturePriceRepository', () => {
   describe('findByNaturalKey', () => {
     it('maps the rows to an aggregate, reading the amount in the price currency', async () => {
       const price = new FeaturePriceEntityBuilder().withId('p1').build();
-      priceRepo.findOne.mockResolvedValue(price);
-      versionRepo.find.mockResolvedValue([
+      manager.findOne.mockResolvedValue(price);
+      manager.find.mockResolvedValue([
         new FeaturePriceVersionEntityBuilder()
           .withFeaturePriceId('p1')
           .withAmountMinor(4900)
@@ -47,27 +50,27 @@ describe('TypeOrmFeaturePriceRepository', () => {
     });
 
     it('queries by the natural key only — there is no tenant filter on a platform-wide list', async () => {
-      priceRepo.findOne.mockResolvedValue(null);
+      manager.findOne.mockResolvedValue(null);
 
       await repo.findByNaturalKey('CHATBOT', BR, 'PLUS', 'MONTHLY');
 
-      expect(priceRepo.findOne).toHaveBeenCalledWith({
+      expect(manager.findOne).toHaveBeenCalledWith(FeaturePriceEntity, {
         where: { featureKey: 'CHATBOT', countryCode: 'BR', tier: 'PLUS', cycle: 'MONTHLY' },
       });
     });
 
     it('returns null without loading versions when the price does not exist', async () => {
-      priceRepo.findOne.mockResolvedValue(null);
+      manager.findOne.mockResolvedValue(null);
 
       expect(await repo.findByNaturalKey('HOTSITE', BR, 'STANDARD', 'MONTHLY')).toBeNull();
-      expect(versionRepo.find).not.toHaveBeenCalled();
+      expect(manager.find).not.toHaveBeenCalled();
     });
 
     it('trims space-padded CHAR columns', async () => {
-      priceRepo.findOne.mockResolvedValue(
+      manager.findOne.mockResolvedValue(
         new FeaturePriceEntityBuilder().withCountryCode('BR ').withCurrency('BRL ').build(),
       );
-      versionRepo.find.mockResolvedValue([]);
+      manager.find.mockResolvedValue([]);
 
       const result = await repo.findByNaturalKey('HOTSITE', BR, 'STANDARD', 'MONTHLY');
 
