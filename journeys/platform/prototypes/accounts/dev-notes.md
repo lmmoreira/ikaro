@@ -1,0 +1,95 @@
+# Dev Notes — PLATFORM: Accounts (operator actions on tenant subscriptions)
+
+## Overview
+A dashboard section only the MANAGER of Ikaro's own tenant sees ("Somente Ikaro" in the sidebar and the "Mais" sheet). It lists every tenant's billing state and runs the four operator cases of UC-111 and UC-137 (suspend, unsuspend, extend grace, set or clear `exempt`) with the signed-in manager as the audit actor, replacing `scripts/billing-operator.sh` on the relay VM. Journey: `platform/accounts.md`. Target story: `M26-S42` (proposed, not yet created in the plan). The rules are `docs/USE_CASES.md` UC-111 and UC-137; the routes behind it exist since M25-S15b.
+
+Naming: everything in code is English (`CLAUDE.md` §7). The route, the folders and the files below are what the implementer copies; Portuguese is only the visible copy.
+
+## File map
+
+| File | Status | Action |
+|---|---|---|
+| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | Add a third `section` value (`platform`, below `main` and `manager`) and an owner-only rule; the sidebar, the bottom bar and the "Mais" sheet are three views of this one list |
+| `apps/web/app/dashboard/platform/layout.tsx` | ❌ GAP | Create: reads the owner flag from the backend and calls `notFound()` when false (`07-not-available.html`); thin |
+| `apps/web/app/dashboard/platform/accounts/page.tsx` | ❌ GAP | Create: thin, renders `PlatformAccountsPage` |
+| `apps/web/app/dashboard/platform/accounts/[tenantId]/{suspend,unsuspend,grace,exempt}/page.tsx` | ❌ GAP | Create: four thin pages, each renders `AccountActionPage` with its `action` |
+| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx`, `AccountsStatusFilter.tsx`, `AccountRow.tsx` (+ `.spec.tsx` each) | ❌ GAP | Create |
+| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` (+ `.spec.tsx`) | ❌ GAP | Create: one component, four actions, shared reason field and "registered as" line |
+| `apps/web/features/billing/api/operator-accounts.ts`, `hooks/useOperatorAccounts.ts`, `model/account-actions.ts` | ❌ GAP | Create: fetchers through `bffServerFetch` / `bffClient`, the per-status action rule in one function |
+| `apps/bff/src/features/billing/billing-operator.controller.ts`, `billing-operator.mapper.ts`, `billing-operator.schemas.ts` | ❌ GAP | Create: `/v1/billing/operator/accounts*`, thin, forwards the backend's typed answers |
+| `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys for every string drawn here, in both locales |
+| `apps/web/e2e/` platform-owner spec | ❌ GAP | Create: owner sees the section, a manager of another tenant gets a 404 |
+
+**Where the code lives.** The data is Billing's, so the web, BFF and backend code is in the `billing` slice (`CLAUDE.md` §11), not `platform`; "platform" is the audience and the URL. Confirm at story discovery.
+
+## Navigation entry
+- Section label "Somente Ikaro" (`.sidebar-section-label`), items **Contas** (`/dashboard/platform/accounts`) and **Preços** (`/dashboard/platform/prices`, journey `prices.md`).
+- Visible only when the backend says the tenant is Ikaro's own (`isPlatformOwner`, the flag `GET /v1/tenants/hotsite` already returns since M26-S26) **and** the role is MANAGER. The web never compares a slug. A manager of another tenant has no item and a direct URL is a plain not-found.
+
+## Screen 1 — Contas list (`PlatformAccountsPage`) — `01-accounts-list.html`
+
+**File:** `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` (GAP)
+
+**BFF call:**
+```
+GET /v1/billing/operator/accounts?status=&limit=25&offset=0
+  Response: { items: [{ tenantId, name, slug, status, suspensionReason, exempt,
+                        trialEndsAt, graceUntil, pastDueSince, suspendedAt, hasEverPaid,
+                        overdueDays, lastCharge, openRecovery }],
+              pagination: { limit, offset, total, hasMore } }
+```
+Backend source: `GET /internal/billing/tenants` (built, M25-S15b): offset-paginated, `status` one of `TRIALING | ACTIVE | PAST_DUE | SUSPENDED`, `limit` 1–100 (default 25), newest first. It returns **no name or slug** (`docs/API_CONTRACTS.md`: "Platform data; the operator looks a tenant up by id"): the BFF adds them from a Platform read (cross-context data through the BFF, never a SQL join). The field list above is the documented one (the last three are Charge-derived, M26-S14); the prototype draws `suspendedAt`, `pastDueSince`, `graceUntil` and `trialEndsAt` in the Detalhe column and does not yet draw `overdueDays`, `lastCharge` or `openRecovery`.
+
+**Actions each row offers** (the rule lives in `model/account-actions.ts`, one function, unit-tested per state):
+
+| State | Actions |
+|---|---|
+| `TRIALING`, `ACTIVE` (not exempt) | Suspender, Isentar |
+| `PAST_DUE` | Estender carência, Suspender, Isentar |
+| `SUSPENDED`, reason `OPERATOR` | Reativar, Isentar |
+| `SUSPENDED`, reason `NON_PAYMENT`, `CANCELED` or `PAYMENT_REVERSED` | Isentar only (the row says only payment reactivates) |
+| exempt | Remover isenção |
+| Ikaro's own tenant | none |
+
+The backend is still the authority: every refusal below can happen on a stale list, and the page shows the typed error instead of trusting the row.
+
+**States:** loading (`01b`, skeleton rows, filter usable) · fetch error (`01c`, `FeedbackMessage` with retry) · empty filter (`01d`) · loaded.
+
+## Screens 2 to 5 — the four actions (`AccountActionPage`)
+
+One component, `action: 'suspend' | 'unsuspend' | 'grace' | 'exempt'`, a `/dashboard/platform/accounts/[tenantId]/<action>` route each. Layout is the standard two-column form page (`detail-layout` plus the action pane of `docs/ENGINEERING_RULES_FRONTEND.md`): content on the left, buttons and any error in the pane on the right (mobile: fixed bar above the bottom nav).
+
+| Action | Screens | BFF call → backend route | Fields | Errors drawn |
+|---|---|---|---|---|
+| Suspender | `02`, `02b`, `02c`, `02d` | `POST /v1/billing/operator/accounts/:tenantId/suspend` → `POST /internal/tenants/{id}/billing/suspend` | `reason` | empty reason (400), `403 BILLING_EXEMPT_PROTECTED` |
+| Reativar | `03`, `03b`, `03c` | `…/unsuspend` | `reason` | `409 BILLING_UNSUSPEND_NOT_ALLOWED` |
+| Estender carência | `04`, `04b`, `04c`, `04d` | `…/grace` | `graceUntil`, `reason` | `409 BILLING_GRACE_NOT_ALLOWED` (date too early; no longer past due) |
+| Isentar / Remover isenção | `05`, `05b`, `05c`, `05d` | `PUT …/exempt` `{ exempt }` | `reason` | `403 BILLING_EXEMPT_PROTECTED` (clearing Ikaro's own tenant) |
+| any write | `06` | — | — | `409 BILLING_CONCURRENT_MODIFICATION` (retryable) |
+
+**`operator` is never a form field.** The backend takes it from the signed-in manager (`RequestContext`, the JWT's `userName`); the page prints "Registrado como Marina Costa" read-only. Contrast with the script, where the name is typed and unverified.
+
+**Validation:**
+
+| Field | Rule | Error message |
+|---|---|---|
+| `reason` | required, trimmed, 1–500 characters | "Informe o motivo." |
+| `graceUntil` | required; not earlier than `pastDueSince` + 14 days, nor than a grace already set (server-checked; the page shows the minimum from the row) | "A data precisa ser depois de 16/12/2026." |
+
+**Result.** A successful action returns to the list (refetched) with a `FeedbackMessage` success above it. A list has no action pane, so this message is in the page body; `docs/ENGINEERING_RULES_FRONTEND.md` § A form's error or success message lives in the action pane speaks about forms, so confirm at story discovery that this placement is allowed, or move the message to a pane.
+
+**Error copy (pt-BR):** "Esta conta é isenta" · "Não é possível reativar" · "A conta não está mais em atraso" · "A conta mudou enquanto você alterava" · "A conta da plataforma não pode ser alterada" — exact strings are in the screens; the error-code translations go in `errors.json` for both locales (the codes already exist in `@ikaro/types`).
+
+## Screen 7 — not available (`07-not-available.html`)
+A manager of any other tenant typing `/dashboard/platform/...` gets the app's normal not-found, so the section is not revealed. Drawn once; applies to both journeys.
+
+## Known limitations
+- **No search by name** (`01-accounts-list.html`): the read filters by status only. Proposed: a second read parameter later; not part of M26-S42.
+- **A dedicated "payment-based suspension" row cannot be reactivated by the owner** (`03b-unsuspend-not-allowed.html`): by design (UC-111 A2); the only route is making the account exempt, which the message offers.
+- **The Detalhe column does not use `lastCharge`, `openRecovery` or `overdueDays`** even though the read returns them: the screens were drawn around the four operator cases, and an amount or an overdue-days count would help judge a suspension. Decide at story discovery whether to add them (they cost no extra read).
+
+## Open questions (carried from the journey)
+- Guard shape for the dashboard path (`accounts.md`, "Guard shape"): decided at story discovery together with M26-S38's price routes.
+- UC-111 and UC-137 need the "owner's manager from the dashboard" alternative added.
+- Tenant name and slug enrichment in the BFF.
+- Message placement on a list page (above).

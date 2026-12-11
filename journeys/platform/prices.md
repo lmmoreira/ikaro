@@ -1,0 +1,64 @@
+# PLATFORM — Prices (list prices, adjustments and scheduled changes)
+
+**Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`)
+**Goal:** See every list price with the next scheduled one, raise or lower prices (a percentage over a country, or one exact price on a date), add a price, and stop offering one, with the 40-day notice rule and the affected-tenant count shown before anything is applied.
+**UCs covered:** UC-112 (operator maintains the list prices)
+**Status:** Draft (no screen built; the three price routes are `M26-S38`, not built either; the screens are the proposed story `M26-S42`)
+
+> The rules (rounding, the 40-day notice, `previewHash`, `announced_at`, the per-tenant announcement email) are `docs/USE_CASES.md` UC-112 and `docs/API_CONTRACTS.md` § Billing — Provider Webhooks and Internal API; they are not restated here. Visibility rule: the same as `accounts.md` (owner's manager only, direct URL looks like a missing page).
+>
+> **Every change is a preview first.** The screens never apply a change straight from a form: "Ver prévia" calls the route with `dryRun=true` and shows the result; "Aplicar" sends the same body with `expectedPreviewHash` (percentage runs). Nothing is saved or sent by a preview.
+>
+> **Amounts** are drawn in reais for the BR list (HOTSITE 49,00 · BOOKING 109,00 · LOYALTY 29,00 · CHATBOT básico 39,00 / plus 79,00 · LEAD_FORM 19,00, the seed of M25-S04, monthly, tax-inclusive). A price in the US list is USD; a cycle other than monthly is refused until M30, so the cycle control is locked to "Mensal".
+
+## Flow
+
+```mermaid
+flowchart TD
+    classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
+
+    Nav(["Sidebar 'Somente Ikaro' → Preços (owner's manager only)"]) --> List
+    List["❓ GAP: /dashboard/platform/prices<br/>Preços — country tabs, current and next price per feature and plan (01), UC-112"]:::gap
+    List -->|"loading / fetch error"| ListStates["01b / 01c"]:::gap
+    ListStates --> List
+
+    List -->|"Reajustar todos os preços"| Adjust["❓ GAP: Reajuste em % — country, percent, rounding, date, reason, exclusions (02)"]:::gap
+    Adjust -->|"missing field"| AdjustInvalid["02b"]:::gap
+    Adjust -->|"increase with < 40 days → 422"| AdjustNotice["02c"]:::gap
+    Adjust -->|"nothing would change → 422"| AdjustUnchanged["02d"]:::gap
+    Adjust -->|"Ver prévia (dryRun)"| Preview["❓ GAP: Prévia do reajuste — old → new, affected tenants, sample totals (03)"]:::gap
+    Preview -->|"prices moved since the preview → 409"| BatchChanged["03b"]:::gap
+    Preview -->|"more tenants than the cap → refused"| TooMany["03c"]:::gap
+    Preview -->|"Aplicar reajuste"| Applied["List + 'Reajuste agendado' (03d)"]:::gap
+
+    List -->|"Agendar preço (row)"| Schedule["❓ GAP: Agendar um preço exato — amount, date, reason (04)"]:::gap
+    Schedule -->|"Ver prévia (dryRun)"| SchedulePreview["04b"]:::gap
+    Schedule -->|"increase with < 40 days → 422"| ScheduleNotice["04c"]:::gap
+    SchedulePreview -->|"Agendar"| Scheduled["List + 'Preço agendado' (04d)"]:::gap
+
+    List -->|"Novo preço"| Create["❓ GAP: Novo preço — feature, country, plan, amount (05)"]:::gap
+    Create -->|"currency does not match the country → 422"| CreateCurrency["05b"]:::gap
+    Create -->|"cycle other than monthly → 422"| CreateCycle["05c"]:::gap
+    Create -->|"Criar"| Created["List + 'Preço criado' (05d)"]:::gap
+
+    List -->|"Parar de oferecer (row)"| Unselect["❓ GAP: Parar de oferecer — selectable = false (06)"]:::gap
+    Unselect -->|"confirm"| Unselected["List + 'Preço desativado para novas contratações' (06b)"]:::gap
+```
+
+## Pages referenced
+
+| Page / Route | Component | Story | Status |
+|---|---|---|---|
+| `/dashboard/platform/prices` | `PlatformPricesPage`, `PriceCountryTabs`, `PriceRow` | M26-S42 (proposed) | ❓ GAP |
+| `/dashboard/platform/prices/adjust` (form, preview) | `PriceAdjustForm`, `PriceAdjustPreview` | M26-S42 (proposed) | ❓ GAP |
+| `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule` | `PriceScheduleForm` | M26-S42 (proposed) | ❓ GAP |
+| `/dashboard/platform/prices/new` | `PriceCreateForm` | M26-S42 (proposed) | ❓ GAP |
+| `PUT /internal/billing/feature-prices`, `POST …/adjust`, `POST …/{featureKey}/{countryCode}/{tier}/versions` | `internal-billing-prices-admin.controller.ts` | M26-S38 | ❓ GAP (backend, not built) |
+
+## Open questions / gaps
+
+- [ ] **Depends on M26-S38.** The screens only consume the three routes; S38 must also accept the owner's manager (see `accounts.md`, guard shape), decided once for both stories.
+- [ ] **UC text.** UC-112 names only "Operator"; it needs the dashboard alternative before implementation (`/story-discovery` for M26-S42).
+- [ ] **A read route for the price list.** The page needs the current price, the pending version (amount and date) and `selectable` per price. Confirm whether the existing read use cases (M25-S04, S23's public prices) cover it or a new read route is needed.
+- [ ] **Which tenants are affected.** The preview returns a count and sample totals; the list of affected tenants is not in the contract and is not drawn.
+- [ ] **No edit or delete of a pending version.** A pending version is replaced by scheduling another for the same date (supersession, UC-112 A5); the screen draws no "cancelar agendamento" because the contract has none. Raise it if the product wants one.

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agendar preço — aviso curto — Ikaro</title>
+  <link rel="stylesheet" href="../../../shared/tokens.css">
+  <link rel="stylesheet" href="../../../shared/feedback-pane.css">
+  <style>
+    .muted { color:var(--ba-text); opacity:0.6; font-size:0.8125rem; }
+    .eyebrow { font-size:0.6875rem; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:rgba(17,24,39,0.45); margin:0 0 0.375rem; }
+    .page-h { font-size:1.25rem; font-weight:700; color:var(--ba-text); margin:0 0 0.25rem; }
+    .section-card { background:#fff; border:1px solid var(--ba-secondary); border-radius:var(--ba-radius); padding:1.25rem; margin-bottom:1rem; }
+    .kv { display:flex; justify-content:space-between; gap:1rem; padding:0.5rem 0; font-size:0.875rem; color:var(--ba-text); border-top:1px solid var(--ba-secondary); }
+    .kv:first-of-type { border-top:none; } .kv span:first-child { opacity:0.65; }
+    .row { display:grid; grid-template-columns:1fr; gap:0.5rem; padding:0.875rem 0; border-top:1px solid var(--ba-secondary); font-size:0.875rem; color:var(--ba-text); }
+    .row.head { display:none; border-top:none; font-size:0.6875rem; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:rgba(17,24,39,0.45); padding-top:0; }
+    .row small { display:block; opacity:0.6; font-size:0.75rem; }
+    .acc-cols { grid-template-columns:1fr; } .price-cols { grid-template-columns:1fr; } .prev-cols { grid-template-columns:1fr; }
+    @media (min-width:1024px) {
+      .row { align-items:center; }
+      .acc-cols { grid-template-columns:minmax(0,1.4fr) 11rem minmax(0,1.6fr) 14rem; gap:1rem; }
+      .price-cols { grid-template-columns:minmax(0,1.4fr) 7rem 8rem minmax(0,1.3fr) 11rem; gap:1rem; }
+      .prev-cols { grid-template-columns:minmax(0,1.6fr) 6rem 7rem 9rem; gap:1rem; }
+      .row.head { display:grid; }
+    }
+    .acts { display:flex; flex-wrap:wrap; gap:0.375rem 0.875rem; }
+    .acts a { font-size:0.8125rem; font-weight:600; color:#2563eb; text-decoration:none; }
+    .acts a.danger { color:#dc2626; }
+    .chip { display:inline-block; font-size:0.6875rem; font-weight:700; padding:0.125rem 0.5rem; border-radius:9999px; background:#f1f5f9; color:#475569; margin-left:0.375rem; }
+    .amt { font-weight:700; } .amt-new { font-weight:700; color:#15803d; } .amt-old { opacity:0.55; text-decoration:line-through; margin-right:0.375rem; }
+    .skel { border-radius:6px; background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 37%,#f1f5f9 63%); background-size:400% 100%; animation:sh 1.4s ease infinite; }
+    @keyframes sh { 0%{background-position:100% 50%} 100%{background-position:0 50%} }
+    .btn-danger { background:#fff !important; color:#dc2626 !important; border:1px solid #dc2626 !important; }
+    .fb-mobile-bar { bottom:3.75rem; }
+    .field { margin-bottom:1rem; } .field .hint { font-size:0.75rem; opacity:0.6; margin-top:0.25rem; }
+    .two { display:grid; grid-template-columns:1fr; gap:1rem; } @media (min-width:640px) { .two { grid-template-columns:1fr 1fr; } }
+    .check { display:flex; align-items:center; gap:0.5rem; font-size:0.875rem; padding:0.25rem 0; color:var(--ba-text); }
+    .pager { display:flex; justify-content:space-between; align-items:center; padding-top:0.875rem; border-top:1px solid var(--ba-secondary); font-size:0.8125rem; color:var(--ba-text); }
+    .pager a { color:#2563eb; font-weight:600; text-decoration:none; }
+    .empty { text-align:center; padding:2.5rem 1rem; color:var(--ba-text); } .empty p { margin:0.25rem 0; }
+    .detail-aside-note { font-size:0.8125rem; opacity:0.7; margin-top:0.75rem; line-height:1.5; }
+</style>
+</head>
+<body>
+
+  <!--
+    COMPONENT: PriceScheduleForm
+    FILE:      apps/web/features/billing/components/operator/prices/PriceScheduleForm.tsx  (GAP — M26-S42)
+    BFF CALL:  POST /v1/billing/operator/prices/:featureKey/:countryCode/:tier/versions?dryRun=true  { amountMinor, effectiveFrom, reason }  →  200 { affectedTenants, currency, oldAmountMinor, newAmountMinor, minNoticeDays, effectiveFrom }  |  422 BILLING_PRICE_NOTICE_TOO_SHORT | 422 BILLING_PRICE_UNCHANGED
+    422 BILLING_PRICE_NOTICE_TOO_SHORT for an increase.
+  -->
+
+  <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
+    Protótipo — Preços › Agendar — aviso curto</div>
+
+  <div class="dashboard-topbar">
+    <div class="topbar-brand"><div class="topbar-logo-mark">I</div><span class="topbar-tenant-name">Ikaro</span></div>
+    <h1 class="topbar-page-title">Agendar preço</h1>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:0.75rem;">
+      <a href="../../../shared/staff-login.html" class="topbar-avatar" title="Sair">MC</a>
+      <span class="topbar-date">Hoje, 11 de dezembro de 2026</span>
+    </div>
+  </div>
+
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">I</div>
+        <div><p class="sidebar-tenant-name">Ikaro</p><p class="sidebar-tenant-slug">@ikaro</p></div>
+      </div>
+      <nav class="sidebar-nav" style="margin-top:0.5rem;"><a class="sidebar-nav-item" href="../../../staff/prototypes/agenda/00-agenda.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Agenda</a><a class="sidebar-nav-item" href="../../../staff/prototypes/horarios/00-schedule.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Horários</a><a class="sidebar-nav-item" href="../../../staff/prototypes/servicos/01-servicos-list.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Serviços</a><a class="sidebar-nav-item" href="../../../staff/prototypes/fidelidade/00-customer-search.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Fidelidade</a></nav>
+      <p class="sidebar-section-label">Somente Gerente</p>
+      <nav class="sidebar-nav"><a class="sidebar-nav-item" href="../../../manager/prototypes/billing/01-billing-active.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Assinatura</a><a class="sidebar-nav-item" href="../../../manager/prototypes/resources/01-resources-list.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>Recursos</a><a class="sidebar-nav-item" href="../../../manager/prototypes/equipe/01-team-list.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Equipe</a><a class="sidebar-nav-item" href="../../../manager/prototypes/configuracoes/01-settings-form.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Configurações</a><a class="sidebar-nav-item" href="../../../manager/prototypes/hotsite/01-hotsite-editor.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Hotsite</a></nav>
+      <p class="sidebar-section-label">Somente Ikaro</p>
+      <nav class="sidebar-nav"><a class="sidebar-nav-item" href="../accounts/01-accounts-list.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Contas</a><a class="sidebar-nav-item active" href="../prices/01-prices-list.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>Preços</a></nav>
+      <div class="sidebar-footer">
+        <div class="list-avatar" style="flex-shrink:0;width:2rem;height:2rem;font-size:0.8125rem;">MC</div>
+        <div style="min-width:0;"><p class="sidebar-user-name">Marina Costa</p><span class="role-badge role-badge-manager">Gerente</span></div>
+        <a class="sidebar-logout" href="../../../shared/staff-login.html" title="Sair"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></a>
+      </div>
+    </aside>
+
+    <main class="main-content" style="padding-bottom:9rem;">
+      <div class="dashboard-body">
+<div class="fb-layout"><div><h2 class="page-h">Agendar preço</h2><p class="muted" style="margin-bottom:1rem;">Define um preço exato para uma data. Substitui um preço já agendado para o mesmo dia.</p><section class="section-card"><p class="eyebrow">Item</p><p style="margin:0 0 1rem;"><strong>Hotsite</strong> <span class="muted">· Padrão · Brasil · atual R$ 49,00/mês</span></p><div class="two"><div class="field"><label class="form-label" for="amount">Novo preço (R$)</label><input id="amount" class="form-input" type="text" inputmode="decimal" value="54,00" data-testid="amount"></div><div class="field"><label class="form-label" for="eff">Vale a partir de</label><input id="eff" class="form-input" type="date" value="2027-01-05" data-testid="effective-from"><p class="hint">Aumento: pelo menos 40 dias (a partir de 20/01/2027). Redução: qualquer data futura.</p></div></div><div class="field"><label class="form-label" for="reason">Motivo</label><textarea id="reason" class="form-input" rows="2" maxlength="500">Correção de tabela</textarea></div></section><p class="muted">Registrado como <strong>Marina Costa</strong> (gerente da Ikaro). O nome sai do seu login e não pode ser editado.</p><div class="fb-mobile-clearance"></div></div><aside class="fb-pane" aria-label="Ações" data-testid="action-pane-desktop"><div class="card"><div class="fb-buttons"><a class="btn-primary" href="04c-schedule-notice-too-short.html">Ver prévia</a><a class="btn-secondary" href="01-prices-list.html">Cancelar</a></div></div><div class="fb fb-error" role="alert" data-testid="form-feedback"><span class="fb-title">Aviso curto demais</span><span>Um aumento precisa de 40 dias de antecedência. A data mais próxima é 20/01/2027.</span></div></aside></div>
+      </div>
+    </main>
+  </div>
+
+<div class="fb-mobile-bar" data-testid="action-pane-mobile"><div class="fb fb-error" role="alert" data-testid="form-feedback"><span class="fb-title">Aviso curto demais</span><span>Um aumento precisa de 40 dias de antecedência. A data mais próxima é 20/01/2027.</span></div><div class="fb-buttons"><a class="btn-secondary" href="01-prices-list.html">Cancelar</a><a class="btn-primary" href="04c-schedule-notice-too-short.html">Ver prévia</a></div></div>
+  <nav class="bottom-nav"><a class="bottom-nav-item" href="../../../staff/prototypes/agenda/00-agenda.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Agenda</a><a class="bottom-nav-item" href="../../../staff/prototypes/horarios/00-schedule.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Horários</a><a class="bottom-nav-item" href="../../../staff/prototypes/servicos/01-servicos-list.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Serviços</a><a class="bottom-nav-item" href="../../../staff/prototypes/fidelidade/00-customer-search.html"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Fidelidade</a>
+    <button class="bottom-nav-item active" onclick="openSheet()"><svg class="bottom-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>Mais</button>
+  </nav>
+
+  <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet()"></div>
+  <div class="bottom-sheet" id="manager-sheet">
+    <div class="bottom-sheet-handle"></div>
+    <p class="bottom-sheet-label">Somente Gerente</p>
+    <a class="bottom-sheet-item" href="../../../manager/prototypes/billing/01-billing-active.html"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Assinatura</a><a class="bottom-sheet-item" href="../../../manager/prototypes/resources/01-resources-list.html"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>Recursos</a><a class="bottom-sheet-item" href="../../../manager/prototypes/equipe/01-team-list.html"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Equipe</a><a class="bottom-sheet-item" href="../../../manager/prototypes/configuracoes/01-settings-form.html"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Configurações</a><a class="bottom-sheet-item" href="../../../manager/prototypes/hotsite/01-hotsite-editor.html"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Hotsite</a>
+    
+    <p class="bottom-sheet-label">Somente Ikaro</p><a class="bottom-sheet-item" href="../accounts/01-accounts-list.html"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Contas</a><a class="bottom-sheet-item active" href="../prices/01-prices-list.html"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>Preços</a>
+    <div style="padding:0.75rem 1.25rem;border-top:1px solid var(--ba-secondary);margin-top:0.25rem;">
+      <a href="../../../shared/staff-login.html" style="display:flex;align-items:center;gap:0.875rem;color:#dc2626;font-size:0.9375rem;font-weight:500;text-decoration:none;"><svg class="" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sair</a>
+    </div>
+  </div>
+  <script>
+    function openSheet() { document.getElementById('manager-sheet').classList.add('open'); document.getElementById('sheet-backdrop').classList.add('open'); }
+    function closeSheet() { document.getElementById('manager-sheet').classList.remove('open'); document.getElementById('sheet-backdrop').classList.remove('open'); }
+  </script>
+</body>
+</html>

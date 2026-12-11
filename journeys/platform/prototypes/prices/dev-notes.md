@@ -1,0 +1,96 @@
+# Dev Notes — PLATFORM: Prices (list prices, adjustments and scheduled changes)
+
+## Overview
+The second "Somente Ikaro" page: the owner's manager sees every list price with the next scheduled one, raises or lowers prices by a percentage over a country or by one exact price on a date, adds a price, and stops offering one. **Every change is a preview first** (`dryRun=true`), then an apply that carries the preview's hash. Journey: `platform/prices.md`. Target story: `M26-S42` (proposed), which consumes the three routes of `M26-S38` (not built yet). Rules (rounding, the 40-day notice, `previewHash`, `announced_at`, the one email per affected tenant): `docs/USE_CASES.md` UC-112 and `docs/API_CONTRACTS.md` § Billing — Provider Webhooks and Internal API; none is restated here.
+
+Everything in code is English; Portuguese is only the visible copy.
+
+## File map
+
+| File | Status | Action |
+|---|---|---|
+| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | Same entry as `accounts/dev-notes.md` (the "Preços" item of the `platform` section) |
+| `apps/web/app/dashboard/platform/prices/page.tsx` | ❌ GAP | Create: thin, renders `PlatformPricesPage` |
+| `apps/web/app/dashboard/platform/prices/{adjust,new}/page.tsx` | ❌ GAP | Create: thin; `adjust` renders the form and, after "Ver prévia", the preview in the same route |
+| `apps/web/app/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/{schedule,unselect}/page.tsx` | ❌ GAP | Create: thin |
+| `apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx`, `PriceCountryTabs.tsx`, `PriceRow.tsx` (+ `.spec.tsx`) | ❌ GAP | Create |
+| `…/prices/PriceAdjustForm.tsx`, `PriceAdjustPreview.tsx`, `PriceScheduleForm.tsx`, `PriceCreateForm.tsx`, `PriceUnselectConfirm.tsx` (+ `.spec.tsx`) | ❌ GAP | Create |
+| `apps/web/features/billing/api/operator-prices.ts`, `hooks/useOperatorPrices.ts`, `model/price-change.ts` | ❌ GAP | Create: fetchers, the rounding display helper, the 40-day minimum date |
+| `apps/bff/src/features/billing/billing-operator.controller.ts` (+ mapper, schemas) | ❌ GAP | Same controller as `accounts` (one operator controller for both pages) |
+| `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-prices-admin.controller.ts` | ❌ GAP (M26-S38) | Built by S38; its guard must also accept the owner's manager (`accounts.md`, "Guard shape") |
+| `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys, both locales |
+
+## Screen 1 — Preços list (`PlatformPricesPage`) — `01-prices-list.html`
+
+**BFF call (read route not decided, see open questions):**
+```
+GET /v1/billing/operator/prices?countryCode=BR
+  Response: [{ featureKey, tier, cycle, currency, amountMinor, selectable,
+               upcoming: { amountMinor, effectiveFrom, announcedAt } | null }]
+```
+Country is a tab, never a currency switch inside one list. Amounts are minor units; the page formats them (`R$ 49,00`). Seeded BR monthly list (M25-S04): HOTSITE 4900 · BOOKING 10900 · LOYALTY 2900 · CHATBOT BASIC 3900 / PLUS 7900 · LEAD_FORM 1900. The "Próximo preço" column is the pending version (amount, date); the "Oferecido / Não oferecido a novos" chip is `selectable`.
+Action pane: **Reajustar todos os preços** (primary), **Novo preço** (secondary). Row actions: **Agendar preço**, **Parar de oferecer**.
+**States:** loading (`01b`) · fetch error (`01c`) · loaded. After any change the list shows a success `FeedbackMessage` (see the action-pane question in `accounts/dev-notes.md`).
+
+## Screen 2 — Reajustar todos os preços (`PriceAdjustForm`) — `02`, `02b`, `02c`, `02d`
+
+```
+POST /v1/billing/operator/prices/adjust?dryRun=true
+  Body: { countryCode, percent, roundToMinor, effectiveFrom, reason,
+          cycles?: ['MONTHLY'], exclude?: [{ featureKey, tier }] }
+  200: { batchPreview: [{ featureKey, tier, cycle, oldAmountMinor, newAmountMinor }],
+         affectedTenants, sampleTenantTotals: [{ tenantId, oldTotalMinor, newTotalMinor }],
+         minNoticeDays, effectiveFrom, previewHash }
+  422 BILLING_PRICE_NOTICE_TOO_SHORT | 422 BILLING_PRICE_UNCHANGED
+      | 422 BILLING_CYCLE_NOT_AVAILABLE | 422 BILLING_PRICE_CURRENCY_MISMATCH
+```
+**Validation:**
+
+| Field | Rule | Error message |
+|---|---|---|
+| `percent` | required, number, negative = decrease | "Informe a porcentagem." |
+| `roundToMinor` | one of R$ 1,00 (default 100), R$ 0,10, R$ 0,01 | — |
+| `effectiveFrom` | required; for an increase, at least 40 days from today (30 notice + 10 issue lead: `PRICE_CHANGE_MIN_NOTICE_DAYS`, which M26-S38 adds, and `CHARGE_ISSUE_LEAD_DAYS`, already in `billing-constants.ts`); a decrease needs only a future date | "Informe a data." / `02c` copy |
+| `reason` | required, 1–500 characters | "Informe o motivo." |
+| cycle | locked to Mensal (annual is refused until M30) | — |
+| `exclude` | optional list of feature × plan pairs | — |
+
+The minimum date shown in the hint is computed on the client for display only; the server decides (`422`). `02b` draws the whole form with every invalid field outlined (per `journeys/README.md`: never only the errored section).
+
+## Screen 3 — Prévia do reajuste (`PriceAdjustPreview`) — `03`, `03b`, `03c`, `03d`
+The dry-run answer: the old → new table, the number of affected tenants and sample totals. "Aplicar reajuste" re-sends the same body **without** `dryRun` and with `expectedPreviewHash`:
+```
+POST /v1/billing/operator/prices/adjust
+  Body: { …same…, expectedPreviewHash }
+  201: { batchId, versions, affectedTenants, announced }
+  409 BILLING_PRICE_BATCH_CHANGED        → 03b: prices moved since the preview; nothing applied; regenerate
+  refused when affectedTenants > 5000    → 03c: nothing applied (PRICE_ANNOUNCE_MAX_TENANTS, a code constant)
+```
+The preview states plainly that nothing was saved or sent. Sample tenant names are enriched by the BFF (the contract returns only `tenantId`).
+
+## Screen 4 — Agendar preço (`PriceScheduleForm`) — `04`, `04b`, `04c`, `04d`
+```
+POST /v1/billing/operator/prices/:featureKey/:countryCode/:tier/versions?dryRun=true
+  Body: { amountMinor, effectiveFrom, reason }
+  200: { affectedTenants, currency, oldAmountMinor, newAmountMinor, minNoticeDays, effectiveFrom }
+  without dryRun: 201 { versionId, affectedTenants, announced }
+  422 BILLING_PRICE_NOTICE_TOO_SHORT | 422 BILLING_PRICE_UNCHANGED
+```
+Scheduling for a date that already has a pending version replaces it (UC-112 A5); there is no cancel of a pending version in the contract.
+
+## Screen 5 — Novo preço (`PriceCreateForm`) — `05`, `05b`, `05c`, `05d`
+`PUT /v1/billing/operator/prices { featureKey, countryCode, tier, cycle, amountMinor, currency, selectable }`. The country and currency are chosen as a pair (the form offers only the matching currency); `05b` and `05c` draw the two `422` answers that remain reachable by a stale form or a direct call. No dry run: a new price touches no existing subscription.
+
+## Screen 6 — Parar de oferecer (`PriceUnselectConfirm`) — `06`, `06b`
+`PUT … { selectable: false }`. Existing subscribers keep renewing the price (UC-112 A2); only new selections are blocked. Turning it back on is the same route with `selectable: true` (not drawn: the row would show an "Oferecer de novo" action, to be decided).
+
+## Known limitations
+- **No cancel of a scheduled price** (`01-prices-list.html`, "Próximo preço"): the contract has no operation for it; the only way to change a pending version is to schedule another for the same date.
+- **No list of the affected tenants** (`03-adjust-preview.html`): the preview returns a count and sample totals only.
+- **US prices are not drawn** beyond the country tab: the same screens apply with USD amounts; the screens draw BR only.
+
+## Open questions (carried from the journey)
+- A read route for the price list with the pending version and `selectable` (`prices.md`); check whether M25-S04's read use cases or M26-S23's public prices cover it.
+- Same guard decision as `accounts.md`.
+- UC-112 needs the dashboard alternative added.
+- "Oferecer de novo" for an unselected price.
