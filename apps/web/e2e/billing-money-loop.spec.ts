@@ -1,11 +1,16 @@
 import { expect } from '@playwright/test';
 import {
+  addDays,
   advancePastTrialEnd,
   clockTest as test,
   closeActorPages,
   expectAccess,
+  expectFeatures,
+  expectNoSubscriptionBanner,
+  expectOnlyBillingNavEnabled,
   issueNextCharge,
   letPeriodGoUnpaid,
+  localDateOfInstant,
   newActorPage,
   openBillingPage,
   openBillingTab,
@@ -73,6 +78,12 @@ test.describe('billing money loop', () => {
 
     const firstCharge =
       await test.step('ten days before the trial ends the first invoice exists', async () => {
+        // The invoice is generated ten days before the trial's last day, not on any other day.
+        const scheduled = await readSummary(page);
+        expect(scheduled.nextInvoiceIssuesAt).not.toBeNull();
+        expect(addDays(scheduled.nextInvoiceIssuesAt!, 10)).toBe(
+          localDateOfInstant(scheduled.trialEndsAt!, scheduled.timezone),
+        );
         const charge = await issueNextCharge(page, clock);
         await page.goto(BANNER_SECTION);
         await expect(subscriptionBanner(page)).toHaveAttribute('data-kind', 'TRIAL_INVOICE_OPEN');
@@ -88,8 +99,7 @@ test.describe('billing money loop', () => {
       await openBillingPage(page);
       await expect(page.getByTestId('billing-open-charge')).toHaveCount(0);
       await expect(statusBadge(page)).toHaveText('Em teste');
-      await page.goto(BANNER_SECTION);
-      await expect(subscriptionBanner(page)).toHaveCount(0);
+      await expectNoSubscriptionBanner(page, BANNER_SECTION);
     });
 
     await test.step('the trial ends and the paid subscription is ACTIVE', async () => {
@@ -117,10 +127,7 @@ test.describe('billing money loop', () => {
       );
       await expect(paneButton(page, 'pay')).toBeEnabled();
       // The billing page is the only page left: every other entry is disabled and routes land here.
-      await expect(page.getByTestId('sidebar-nav-scheduling-exceptions')).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      );
+      await expectOnlyBillingNavEnabled(page);
       await page.goto('/dashboard/schedule');
       await expect(page).toHaveURL(/\/dashboard\/billing$/);
     });
@@ -183,8 +190,10 @@ test.describe('billing money loop', () => {
     await payNowAndReturn(page, tenant.tenantId, reissued.id);
     await waitForStatus(page, 'ACTIVE');
     await expectAccess(tenant.tenantId, { operational: true });
+    // What the tenant is ENTITLED to (the backend's access answer, which every guard reads), not only
+    // what the plan echoes: the removed feature is gone and the others are kept.
+    await expectFeatures(tenant.tenantId, ['HOTSITE', 'BOOKING', 'LOYALTY', 'CHATBOT']);
     const summary = await readSummary(page);
     expect(summary.items.map((item) => item.featureKey)).not.toContain('LEAD_FORM');
-    expect(summary.items.map((item) => item.featureKey)).toContain('BOOKING');
   });
 });

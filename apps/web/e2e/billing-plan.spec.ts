@@ -38,6 +38,7 @@ test.describe('billing plan', () => {
     const before = await readPlan(page);
     if (before.provisioning) throw new Error('the plan is still provisioning');
     const totalBefore = before.totalMinor;
+    expect(totalBefore).not.toBeNull();
 
     await test.step('the trial plan is unconfirmed: the prompt asks for it and the pane says so', async () => {
       await expect(page.getByTestId('billing-plan-confirm-prompt')).toBeVisible();
@@ -77,7 +78,7 @@ test.describe('billing plan', () => {
       const after = await readPlan(page);
       if (after.provisioning) throw new Error('the plan is still provisioning');
       expect(after.trial.planConfirmed).toBe(true);
-      expect(after.totalMinor).toBeLessThan(totalBefore ?? Infinity);
+      expect(after.totalMinor).toBeLessThan(totalBefore!);
       await expect(page.getByTestId('billing-plan-confirm-prompt')).toHaveCount(0);
     });
   });

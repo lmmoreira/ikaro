@@ -27,13 +27,19 @@ export interface BillingClock {
   offsetMs(): Promise<number>;
 }
 
-export const SINGLE_WORKER_MESSAGE =
-  'A spec that moves the billing dev clock must run with one worker (the dev clock is process-global): ' +
-  'run it with `--workers=1`. CI already does.';
+export const SINGLE_WORKER_MESSAGE = 'must run with one worker';
 
-export function assertSingleWorker(workers: number | undefined): void {
+// A spec that changes state every worker shares (the process-global dev clock, the shared owner
+// hotsite) runs with one worker: CI already does, locally pass `--workers=1`.
+export function assertSingleWorker(
+  workers: number | undefined,
+  what = 'moves the billing dev clock',
+): void {
   if (workers !== 1) {
-    throw new Error(`${SINGLE_WORKER_MESSAGE} (workers: ${String(workers)})`);
+    throw new Error(
+      `A spec that ${what} ${SINGLE_WORKER_MESSAGE} (it changes state every worker shares): ` +
+        `run it with \`--workers=1\`. CI already does. (workers: ${String(workers)})`,
+    );
   }
 }
 

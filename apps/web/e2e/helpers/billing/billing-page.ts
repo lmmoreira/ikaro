@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
 // The billing page (`/dashboard/billing`) as the specs see it: one page, five tabs, one action pane
 // with a primary action per tab. Locators only (test ids and data attributes, never translated text
@@ -74,6 +74,60 @@ export function planSwitch(page: Page, featureKey: string): Locator {
 // a summary the browser caches, so a spec reloads the section after a change made outside the page.
 export function subscriptionBanner(page: Page): Locator {
   return page.getByTestId('subscription-banner');
+}
+
+// The billing summary read of a page load: the banner (and the billing page) draw nothing until it
+// answers, so an assertion that something is ABSENT must wait for it first, or it passes before the thing
+// could have appeared.
+function isSummaryRead(response: Response): boolean {
+  return response.request().method() === 'GET' && /\/billing\/summary(\?|$)/.test(response.url());
+}
+
+// Two animation frames: React has drawn what the answer carried.
+async function afterNextPaint(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
+// Opens a dashboard page and returns once the summary read of THAT load has answered and been drawn.
+export async function gotoAfterSummaryRead(page: Page, path: string): Promise<void> {
+  const answered = page.waitForResponse(isSummaryRead);
+  await page.goto(path);
+  await answered;
+  await afterNextPaint(page);
+}
+
+// The same for a reload: it returns once the summary read of the reloaded page has answered and been
+// drawn, so what the page does at mount (a report of a return, say) has already started.
+export async function reloadAfterSummaryRead(page: Page): Promise<void> {
+  const answered = page.waitForResponse(isSummaryRead);
+  await page.reload();
+  await answered;
+  await afterNextPaint(page);
+}
+
+// "This page shows no subscription banner", proven: the summary the banner reads has answered and been
+// drawn, and still there is none.
+export async function expectNoSubscriptionBanner(page: Page, path: string): Promise<void> {
+  await gotoAfterSummaryRead(page, path);
+  await expect(subscriptionBanner(page)).toHaveCount(0);
+}
+
+// A suspended manager's sidebar: "Assinatura" is the one navigation entry that is a link; every other
+// entry is drawn disabled (`aria-disabled`) with no link.
+export async function expectOnlyBillingNavEnabled(page: Page): Promise<void> {
+  const sidebar = sidebarOf(page);
+  await expect(sidebar.locator('a[href="/dashboard/billing"]')).toBeVisible();
+  await expect(sidebar.locator('a[href="/dashboard/schedule"]')).toHaveCount(0);
+  await expect(sidebar.locator('[aria-disabled="true"]').first()).toBeVisible();
+  const links = await sidebar
+    .locator('a[href^="/dashboard"]')
+    .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href')));
+  expect(links).toEqual(['/dashboard/billing']);
 }
 
 // The summary tab renders one of a few states; `data-state` names it.

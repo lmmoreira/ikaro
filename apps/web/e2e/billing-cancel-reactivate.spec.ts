@@ -59,6 +59,8 @@ test.describe('billing: cancel and reactivate', () => {
       await expect(page.getByTestId('billing-notice-canceling')).toHaveCount(0);
       await expect(statusBadge(page)).toHaveText('Ativa');
       await expect.poll(async () => (await readSummary(page)).cancelAt).toBeNull();
+      // Undoing inside the paid period charges nothing: no invoice is open.
+      expect((await readSummary(page)).openCharge).toBeNull();
       await expect(paneButton(page, 'cancel')).toBeVisible();
     });
 

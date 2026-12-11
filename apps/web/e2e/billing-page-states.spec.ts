@@ -38,10 +38,7 @@ test.describe('billing page states', () => {
 
       await expect(page).toHaveURL(/\/dashboard\/billing$/);
       await expect(page.getByTestId('billing-tab-trigger')).toHaveCount(5);
-      await expect(page.getByRole('tab', { name: 'Resumo' })).toHaveAttribute(
-        'data-state',
-        'active',
-      );
+      await expect(tabTrigger(page, 'summary')).toHaveAttribute('data-state', 'active');
       // The status badge is the topbar's, like the service pages'; the body starts with the tabs and
       // carries no title of its own (the one `h1` is the topbar's).
       await expect(statusBadge(page)).toHaveText('Em teste');
@@ -87,29 +84,24 @@ test.describe('billing page states', () => {
     await signInManager(page, tenant);
 
     await page.goto('/dashboard/billing');
-    await page
-      .getByTestId('action-pane-desktop')
-      .getByRole('link', { name: 'Cancelar assinatura' })
-      .click();
+    await paneButton(page, 'cancel').click();
 
-    await expect(page).toHaveURL(/\/dashboard\/billing\/cancel$/);
+    // The cancel page is compiled by a dev server on its first visit, which takes longer than the default.
+    await expect(page).toHaveURL(/\/dashboard\/billing\/cancel$/, { timeout: 20_000 });
     await expect(page.locator('header')).toContainText('Cancelar assinatura');
-    // A trial that never paid: the wording says nothing was charged, and the pane holds two buttons.
+    // A trial that never paid: the wording says nothing was charged, and the pane holds the two buttons.
     await expect(page.getByTestId('cancel-refund')).toContainText('nada foi cobrado');
-    const pane = page.getByTestId('action-pane-desktop');
-    await expect(pane.getByRole('button')).toHaveCount(1);
-    await expect(pane.getByRole('link', { name: 'Voltar' })).toBeVisible();
+    await expect(page.getByTestId('cancel-confirm')).toBeVisible();
+    await expect(page.getByTestId('cancel-back')).toBeVisible();
 
-    await pane.getByRole('button', { name: 'Cancelar assinatura' }).click();
+    await page.getByTestId('cancel-confirm').click();
 
     await expect(page).toHaveURL(/\/dashboard\/billing$/);
     await expect(statusBadge(page)).toHaveText('Suspensa');
     await expect(page.getByTestId('billing-notice-suspended')).toContainText(
       'Conta suspensa por cancelamento',
     );
-    await expect(
-      page.getByTestId('action-pane-desktop').getByRole('button', { name: 'Reativar assinatura' }),
-    ).toBeVisible();
+    await expect(paneButton(page, 'reactivate')).toBeVisible();
     // Nothing left to cancel: the cancel page now sends the manager back to the Resumo.
     await page.goto('/dashboard/billing/cancel');
     await expect(page).toHaveURL(/\/dashboard\/billing$/);

@@ -40,11 +40,15 @@ export {
 export { daysUntilLocalDate, localDateAt, localDateOfInstant } from './billing-dates';
 export {
   fillBrazilianIdentity,
+  expectNoSubscriptionBanner,
+  expectOnlyBillingNavEnabled,
   FAKE_HOSTED_PAGE,
+  gotoAfterSummaryRead,
   layoutColumns,
   openBillingPage,
   openBillingTab,
   paneButton,
+  reloadAfterSummaryRead,
   planRow,
   planSwitch,
   sidebarOf,

@@ -12,6 +12,7 @@ import {
   provisionTenant,
   readSummary,
   readyTrialForFirstInvoice,
+  reloadAfterSummaryRead,
   signInManager,
   stubHostedPaymentPage,
   summaryTab,
@@ -101,12 +102,15 @@ test.describe('billing: paying and coming back', () => {
       await expect(page.getByTestId('billing-notice-pending')).toBeVisible();
       await expect(page).not.toHaveURL(/payment=return/);
       await expect(page).toHaveURL(/tab=summary/);
-      expect(reports).toHaveLength(1);
+      // The notice shows as soon as the return is read; the report itself starts a moment later.
+      await expect.poll(() => reports.length, { message: 'the return to be reported' }).toBe(1);
       await waitForReturnRecorded(page);
     });
 
     await test.step('a reload during the wait does not report again and the wait goes on', async () => {
-      await page.reload();
+      // A report is started when the page mounts, before its summary read answers: once that read has
+      // answered and been drawn, a second report would already be in the count.
+      await reloadAfterSummaryRead(page);
       await expect(page.getByTestId('billing-notice-pending')).toBeVisible();
       expect(reports).toHaveLength(1);
     });

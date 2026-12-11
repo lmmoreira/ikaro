@@ -79,18 +79,30 @@ export async function signUpThroughUi(page: Page, identity: SignupIdentity): Pro
 // login is retried until the row exists. Returns the new tenant's id.
 export async function signInFirstManager(page: Page, identity: SignupIdentity): Promise<string> {
   let tenantId = '';
-  await expect
-    .poll(
-      async () => {
-        try {
-          tenantId = (await loginAsStaff(page, identity.email, identity.slug)).tenantId;
-          return true;
-        } catch {
-          return false;
-        }
+  let lastError = 'no attempt made';
+  try {
+    await expect
+      .poll(
+        async () => {
+          try {
+            tenantId = (await loginAsStaff(page, identity.email, identity.slug)).tenantId;
+            return true;
+          } catch (error) {
+            lastError = error instanceof Error ? error.message : String(error);
+            return false;
+          }
+        },
+        { message: `the first manager of ${identity.slug} to exist`, timeout: 30_000 },
+      )
+      .toBe(true);
+  } catch (error) {
+    // The poll only knows "false"; the reason the login kept failing is what a reader needs.
+    throw new Error(
+      `${identity.slug}'s first manager never signed in (last login error: ${lastError})`,
+      {
+        cause: error,
       },
-      { message: `the first manager of ${identity.slug} to exist`, timeout: 30_000 },
-    )
-    .toBe(true);
+    );
+  }
   return tenantId;
 }

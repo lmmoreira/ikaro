@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {
   closeActorPages,
+  expectNoSubscriptionBanner,
+  expectOnlyBillingNavEnabled,
   layoutColumns,
   newActorPage,
   openBillingPage,
@@ -58,7 +60,8 @@ test.describe('billing: the banner and the suspended navigation', () => {
 
     await test.step('a client-side move to another dashboard section keeps it hidden', async () => {
       await sidebarOf(page).locator('a[href="/dashboard/schedule"]').click();
-      await expect(page).toHaveURL(/\/dashboard\/schedule/);
+      // A dev server compiles a section on its first visit (and again after it sat idle).
+      await expect(page).toHaveURL(/\/dashboard\/schedule/, { timeout: 20_000 });
       await expect(subscriptionBanner(page)).toHaveCount(0);
     });
 
@@ -81,9 +84,10 @@ test.describe('billing: the banner and the suspended navigation', () => {
     await signInManager(page, tenant);
 
     await page.goto('/dashboard/bookings');
-    // The shell is up (its navigation is drawn) and still no banner: an exempt account is never billed.
+    // The summary the banner reads has answered and been drawn, and still no banner: an exempt account
+    // is never billed.
+    await expectNoSubscriptionBanner(page, '/dashboard/bookings');
     await expect(page.getByTestId('sidebar-nav-billing')).toBeVisible();
-    await expect(subscriptionBanner(page)).toHaveCount(0);
   });
 
   test('an operator-suspended manager keeps the billing page while every other page redirects', async ({
@@ -106,18 +110,10 @@ test.describe('billing: the banner and the suspended navigation', () => {
     });
 
     await test.step('every navigation entry but "Assinatura" is disabled, with no link', async () => {
-      const sidebar = sidebarOf(page);
-      await expect(sidebar.locator('a[href="/dashboard/billing"]')).toBeVisible();
-      await expect(sidebar.locator('a[href="/dashboard/schedule"]')).toHaveCount(0);
-      await expect(sidebar.getByTestId('sidebar-nav-scheduling-exceptions')).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      );
-      // The only dashboard link left in the navigation is the billing one.
-      const links = await sidebar
-        .locator('a[href^="/dashboard"]')
-        .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href')));
-      expect(links).toEqual(['/dashboard/billing']);
+      await expectOnlyBillingNavEnabled(page);
+      await expect(
+        sidebarOf(page).getByTestId('sidebar-nav-scheduling-exceptions'),
+      ).toHaveAttribute('aria-disabled', 'true');
     });
 
     await test.step('an operator suspension is lifted only by the operator: no way to pay', async () => {
@@ -153,6 +149,8 @@ test.describe('billing: the banner and the suspended navigation', () => {
 
     await expect(staffPage).not.toHaveURL(/billing/);
     await expect(staffPage).toHaveURL(/\/dashboard/);
+    // The staff dashboard has been drawn (a positive mark), so the absences below mean something.
+    await expect(staffPage.locator('aside a[href="/dashboard/bookings"]')).toBeVisible();
     await expect(staffPage.getByTestId('topbar-status-badge')).toHaveCount(0);
     await expect(staffPage.getByTestId('sidebar-nav-billing')).toHaveCount(0);
     // The page a manager reaches by the same route is reachable for the manager of the same tenant.

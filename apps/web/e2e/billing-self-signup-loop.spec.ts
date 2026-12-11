@@ -3,6 +3,7 @@ import {
   advancePastTrialEnd,
   clockTest as test,
   closeActorPages,
+  expectNoSubscriptionBanner,
   issueNextCharge,
   newActorPage,
   openBillingPage,
@@ -84,8 +85,7 @@ test.describe('billing: the self-signup tenant', () => {
       await advancePastTrialEnd(page, clock);
       await openBillingPage(page);
       await expect(statusBadge(page)).toHaveText('Ativa');
-      await page.goto('/dashboard/bookings');
-      await expect(subscriptionBanner(page)).toHaveCount(0);
+      await expectNoSubscriptionBanner(page, '/dashboard/bookings');
     });
   });
 });

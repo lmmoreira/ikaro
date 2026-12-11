@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, uniqueTestEmail } from './helpers/auth';
 import {
+  assertCleanClockNow,
   closeActorPages,
   fillSignupForm,
   newActorPage,
@@ -45,6 +46,8 @@ test.describe('the self-signup journey', () => {
     test.setTimeout(180_000);
     const identity = uniqueSignupIdentity('e2e-signup');
     const page = await newActorPage(browser);
+    // A tenant born while the dev clock is moved would start in the wrong time (see `signUpThroughUi`).
+    await assertCleanClockNow();
 
     await test.step('the details page shows the price table and the start button', async () => {
       await page.goto('/ikaro-trial');
@@ -75,6 +78,7 @@ test.describe('the self-signup journey', () => {
         ]);
         await expect(legal).toHaveURL(new RegExp(`/ikaro-trial/${path}\\?v=`));
         await expect(legal.getByTestId('legal-title')).toBeVisible();
+        await expect(legal.getByTestId('legal-back')).toBeVisible();
         await legal.close();
       }
     });
@@ -86,7 +90,9 @@ test.describe('the self-signup journey', () => {
 
     await test.step('the invitation can be sent again and then the one-click sign-in is offered', async () => {
       await page.getByTestId('trial-resend').click();
-      await expect(page.getByTestId('trial-sign-in-card')).toBeVisible({ timeout: 30_000 });
+      // The resend answered "sent" (not just the sign-in card, which the page draws either way).
+      await expect(page.getByTestId('trial-resend-sent')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('trial-sign-in-card')).toBeVisible();
     });
 
     await test.step('the one-click "Entrar com Google" starts the OAuth flow for this tenant (Google itself is intercepted)', async () => {
@@ -141,8 +147,28 @@ test.describe('the self-signup journey', () => {
     await test.step('a signed-in customer of the owner tenant with no profile yet is not intercepted', async () => {
       const customer = await newActorPage(browser);
       await loginAsCustomer(customer, uniqueTestEmail('trial-visitor'), 'ikaro');
+
+      // A positive control first: on any other page of the slug THIS customer is stopped by the prompt,
+      // so the profile is incomplete and the prompt works.
+      await customer.goto('/ikaro');
+      await expect(customer.getByTestId('information-completion-prompt')).toBeVisible();
+
+      // Then the signup pages: the prompt is suppressed for them BEFORE it reads the profile, so there
+      // is no read to wait for; what proves the absence is that the same customer, who was stopped a
+      // moment ago, triggers no profile read here and nothing is drawn once the page has painted.
+      let profileReads = 0;
+      customer.on('request', (request) => {
+        if (request.url().includes('/api/customers/me')) profileReads += 1;
+      });
       await customer.goto('/ikaro-trial');
       await expect(customer.getByTestId('trial-page')).toBeVisible();
+      await customer.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }),
+      );
+      expect(profileReads).toBe(0);
       await expect(customer.getByTestId('information-completion-prompt')).toHaveCount(0);
     });
   });
