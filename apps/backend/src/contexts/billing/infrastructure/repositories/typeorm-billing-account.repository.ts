@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, In, QueryFailedError, Repository } from 'typeorm';
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
 import { IBillingAccountRepository } from '../../application/ports/billing-account-repository.port';
@@ -42,6 +42,20 @@ export class TypeOrmBillingAccountRepository implements IBillingAccountRepositor
       lock: { mode: 'pessimistic_write' },
     });
     return this.hydrate(manager, entity);
+  }
+
+  async findBillingEmailsByTenantIds(tenantIds: readonly string[]): Promise<Map<string, string>> {
+    if (tenantIds.length === 0) return new Map();
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    const rows = await manager.find(BillingAccountEntity, {
+      select: { tenantId: true, billingEmail: true },
+      where: { tenantId: In([...tenantIds]) },
+    });
+    const emails = new Map<string, string>();
+    for (const row of rows) {
+      if (row.billingEmail) emails.set(row.tenantId, row.billingEmail);
+    }
+    return emails;
   }
 
   async findByProviderCustomerIdForJob(

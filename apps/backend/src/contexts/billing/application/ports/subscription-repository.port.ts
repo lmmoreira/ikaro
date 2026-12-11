@@ -39,6 +39,21 @@ export interface SweepDueRef {
   dueAt: Date;
 }
 
+/** A price the list holds: the feature and its tier. */
+export interface PriceKey {
+  featureKey: string;
+  tier: string;
+}
+
+/** One page of the subscriptions an operator price change reaches (UC-112), keyset by tenant id. */
+export interface ListAffectedByPriceChangeQuery {
+  countryCode: string;
+  /** The changed prices: a subscription is affected when it has an open-ended item for one of them. */
+  keys: readonly PriceKey[];
+  afterTenantId?: string;
+  limit: number;
+}
+
 export interface ListOperatorSubscriptionsQuery {
   status?: SubscriptionStatus;
   limit: number;
@@ -169,4 +184,18 @@ export interface ISubscriptionRepository {
   listSummaries(
     query: ListOperatorSubscriptionsQuery,
   ): Promise<{ items: OperatorSubscriptionSummary[]; total: number }>;
+
+  /**
+   * Cross-tenant operator read (UC-112): a page, as aggregates, of the non-exempt `TRIALING` /
+   * `ACTIVE` / `PAST_DUE` subscriptions of one country that hold an open-ended item for one of the
+   * changed prices, ordered by tenant id after `afterTenantId`. Joins the caller's transaction.
+   */
+  listAffectedByPriceChange(query: ListAffectedByPriceChangeQuery): Promise<Subscription[]>;
+
+  /**
+   * Cross-tenant operator read (UC-112): the distinct prices a non-exempt subscription of the
+   * country still holds as an open-ended item, whatever its status. Decides whether a hidden price
+   * still belongs in a percentage run.
+   */
+  listUsedPriceKeys(countryCode: string): Promise<PriceKey[]>;
 }

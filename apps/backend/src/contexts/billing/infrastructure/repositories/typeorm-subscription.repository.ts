@@ -10,8 +10,10 @@ import { mapSequentially } from '../../../../shared/utils/sequential';
 import {
   DueIssueRef,
   ISubscriptionRepository,
+  ListAffectedByPriceChangeQuery,
   ListOperatorSubscriptionsQuery,
   OperatorSubscriptionSummary,
+  PriceKey,
 } from '../../application/ports/subscription-repository.port';
 import {
   SubscriptionAlreadyExistsError,
@@ -27,6 +29,10 @@ import {
   subscriptionToOperatorSummary,
   subscriptionUpdateSet,
 } from './typeorm-subscription.mapper';
+import {
+  listSubscriptionsAffectedByPriceChange,
+  listUsedPriceKeys,
+} from './typeorm-subscription.price-impact-queries';
 import {
   findExistingSubscriptionTenantIds,
   listDistinctMerchantProfileKeys,
@@ -135,6 +141,18 @@ export class TypeOrmSubscriptionRepository
       .skip(query.offset)
       .getManyAndCount();
     return { items: rows.map(subscriptionToOperatorSummary), total };
+  }
+
+  // Cross-tenant operator reads (UC-112): inside the use case's transaction they read through it.
+  listAffectedByPriceChange(query: ListAffectedByPriceChangeQuery): Promise<Subscription[]> {
+    return listSubscriptionsAffectedByPriceChange(
+      getActiveEntityManager() ?? this.repo.manager,
+      query,
+    );
+  }
+
+  listUsedPriceKeys(countryCode: string): Promise<PriceKey[]> {
+    return listUsedPriceKeys(getActiveEntityManager() ?? this.repo.manager, countryCode);
   }
 
   // The two batch queries are public so the integration spec can `EXPLAIN` the exact SQL that runs.

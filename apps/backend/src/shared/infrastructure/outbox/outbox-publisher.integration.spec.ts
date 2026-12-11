@@ -246,4 +246,83 @@ describe('OutboxPublisher (integration)', () => {
     const row = await outboxRepo.findOne({ where: { id: event.eventId } });
     expect(row!.publishedAt).not.toBeNull();
   });
+
+  describe('publishMany (M26-S38, the bulk path of a stateless fan-out)', () => {
+    const events = (tenantId: string, count: number) =>
+      Array.from({ length: count }, () => new StubEvent(tenantId, uuidv7(), { value: 'x' }));
+
+    it('inserts every row in one transaction and never dispatches inline, whatever the inline flag says', async () => {
+      const publisher = makePublisher(true);
+      const batch = events(uuidv7(), 1200);
+
+      await txManager.run(() => publisher.publishMany(batch));
+
+      const rows = await outboxRepo.find({
+        where: batch.slice(0, 3).map((e) => ({ id: e.eventId })),
+      });
+      expect(rows).toHaveLength(3);
+      expect(rows.every((row) => row.publishedAt === null && row.leaseToken === null)).toBe(true);
+      const [{ count }] = await ds.query(
+        `SELECT count(*)::int AS count FROM "shared"."outbox" WHERE "id" = ANY($1::uuid[])`,
+        [batch.map((e) => e.eventId)],
+      );
+      expect(count).toBe(1200);
+      expect(eventBus.publishCallCount).toBe(0);
+    });
+
+    it('rolls every row back with the transaction', async () => {
+      const publisher = makePublisher(true);
+      const batch = events(uuidv7(), 5);
+
+      await expect(
+        txManager.run(async () => {
+          await publisher.publishMany(batch);
+          throw new Error('force rollback');
+        }),
+      ).rejects.toThrow('force rollback');
+
+      expect(await outboxRepo.find({ where: batch.map((e) => ({ id: e.eventId })) })).toEqual([]);
+    });
+
+    it('keeps one row for a repeated dedup key, so a retried fan-out sends nothing twice', async () => {
+      const publisher = makePublisher(true);
+      const batch = events(uuidv7(), 4);
+
+      await txManager.run(() => publisher.publishMany(batch));
+      await txManager.run(() => publisher.publishMany(batch));
+
+      const [{ count }] = await ds.query(
+        `SELECT count(*)::int AS count FROM "shared"."outbox" WHERE "id" = ANY($1::uuid[])`,
+        [batch.map((e) => e.eventId)],
+      );
+      expect(count).toBe(4);
+    });
+
+    it('refuses to run outside a transaction', async () => {
+      const publisher = makePublisher(true);
+
+      await expect(publisher.publishMany(events(uuidv7(), 2))).rejects.toThrow(
+        OutboxPublishedOutsideTransactionError,
+      );
+    });
+
+    it('is delivered by the sweep: rows nobody claimed inline are claimed and published', async () => {
+      const publisher = makePublisher(true);
+      const batch = events(uuidv7(), 6);
+      await txManager.run(() => publisher.publishMany(batch));
+      const relay = new OutboxRelayService(
+        typeOrmOutboxRepo,
+        eventBus,
+        new InMemoryInboxRepository(),
+        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0 }),
+        txManager,
+      );
+
+      await relay.relay();
+
+      const rows = await outboxRepo.find({ where: batch.map((e) => ({ id: e.eventId })) });
+      expect(rows).toHaveLength(6);
+      expect(rows.every((row) => row.publishedAt !== null)).toBe(true);
+    });
+  });
 });

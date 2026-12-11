@@ -2,6 +2,7 @@ import { Envelope } from '../../shared/domain/envelope';
 import {
   IOutboxRepository,
   OutboxClaim,
+  OutboxInsertEntry,
   UnpublishedBacklog,
 } from '../../shared/ports/outbox-repository.port';
 
@@ -54,6 +55,10 @@ export class InMemoryOutboxRepository implements IOutboxRepository {
   async insert(event: Envelope, dedupKey: string): Promise<string | undefined> {
     this.inserted.push({ event, dedupKey });
     return this.nextInsertId;
+  }
+
+  async insertMany(entries: readonly OutboxInsertEntry[]): Promise<void> {
+    this.inserted.push(...entries);
   }
 
   setNextInsertId(id: string | undefined): void {

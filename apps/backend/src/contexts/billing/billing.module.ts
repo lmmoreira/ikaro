@@ -8,6 +8,11 @@ import { CreateTrialSubscriptionUseCase } from './application/use-cases/create-t
 import { TenantProvisionedBillingHandler } from './infrastructure/events/tenant-provisioned-billing.handler';
 import { GetFeaturePriceAtUseCase } from './application/use-cases/get-feature-price-at.use-case';
 import { ListSelectablePricesUseCase } from './application/use-cases/list-selectable-prices.use-case';
+import { AdjustFeaturePricesUseCase } from './application/use-cases/adjust-feature-prices.use-case';
+import { CreateFeaturePriceUseCase } from './application/use-cases/create-feature-price.use-case';
+import { ScheduleFeaturePriceVersionUseCase } from './application/use-cases/schedule-feature-price-version.use-case';
+import { PriceChangeApplierService } from './application/services/price-change-applier.service';
+import { InternalBillingPricesAdminController } from './infrastructure/controllers/internal-billing-prices-admin.controller';
 import { BILLING_ACCOUNT_REPOSITORY } from './application/ports/billing-account-repository.port';
 import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-repository.port';
 import { OperatorAuditEntity } from './infrastructure/entities/operator-audit.entity';
@@ -163,6 +168,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     InternalBillingRegistrationController,
     InternalBillingAccessController,
     InternalBillingPricesController,
+    InternalBillingPricesAdminController,
     InternalBillingOperatorController,
     InternalBillingWebhookController,
     CronBillingController,
@@ -194,6 +200,11 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     { provide: BILLING_PROVIDER_REGISTRY, useClass: BillingProviderRegistry },
     GetFeaturePriceAtUseCase,
     ListSelectablePricesUseCase,
+    // The operator's price changes (M26-S38, UC-112): the three use cases and the service they share.
+    CreateFeaturePriceUseCase,
+    AdjustFeaturePricesUseCase,
+    ScheduleFeaturePriceVersionUseCase,
+    PriceChangeApplierService,
     BILLING_PROVISIONING_CONFIG_PROVIDER,
     { provide: BILLING_PLATFORM_PORT, useClass: BillingPlatformAdapter },
     { provide: BILLING_BOOKING_PORT, useClass: BillingBookingAdapter },
@@ -301,6 +312,10 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     UpdateBillingIdentityUseCase,
     // Injected by this module's own `InternalBillingPricesController` (M26-S23), which the detector counts as external.
     ListSelectablePricesUseCase,
+    // Injected by this module's own `InternalBillingPricesAdminController` (M26-S38), likewise.
+    CreateFeaturePriceUseCase,
+    AdjustFeaturePricesUseCase,
+    ScheduleFeaturePriceVersionUseCase,
     ProcessProviderWebhookUseCase,
     ProviderWebhookProcessor,
     // Consumed by `DevBillingModule`, which exists only outside production.

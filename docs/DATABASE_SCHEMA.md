@@ -1306,6 +1306,8 @@ The amount lives in `feature_price_versions`, so a price change is a new dated r
 
 **Seed (M25-S04, `SeedFeaturePrices`):** the BR launch list (`BRL`, monthly, tax-inclusive: HOTSITE 4900, BOOKING 10900, LOYALTY 2900, CHATBOT `BASIC` 3900 / `PLUS` 7900, LEAD_FORM 1900 minor units) is inserted with one version each, `effective_from = 2026-01-01` (a fixed constant, identical in every environment, not the run date), `created_by = 'SYSTEM'`, `reason = 'Initial catalog (M25-S02)'`, `announced_at` / `batch_id` NULL. The `USD` list (the BR amounts plus 40%, unrounded: 6860 / 15260 / 4060 / 5460 / 11060 / 2660 in the same order) is inserted the same way in **every environment, production included**; the migration reads no environment variable. The migration is idempotent: the price is upserted on its natural key and a version is inserted only for a price that has none.
 
+M26-S38 writes this table: a percentage or exact change inserts one version per changed price (`announced_at` = the apply instant, `batch_id` shared by one percentage run and `NULL` for the exact route and for a created price's first version) and sets `superseded_at` on the pending versions it replaces, all under the B-P1 row lock (`docs/LOCK_CATALOG.md`); `billing.feature_prices.updated_at` is set by the repository on a hide, there is no trigger. A create is a duplicate when `UQ_billing_feature_prices_key` fires (`PRICE_ALREADY_EXISTS`).
+
 Versions already in effect are immutable history. Price-list changes are audited **here** (`created_by`, `reason`, `batch_id`, `created_at`, `superseded_at`) — they have no tenant, so they are not in `operator_audit`. Growth: one row per price change.
 
 ### `billing.billing_accounts` (one per tenant)

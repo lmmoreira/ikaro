@@ -39,11 +39,20 @@ export interface FeaturePriceProps {
 
 export type NewFeaturePriceVersion = Omit<FeaturePriceVersion, 'supersededAt'>;
 
+/** What a save() must write, and nothing else (the price row, its visibility, new and replaced versions). */
+export interface FeaturePriceChanges {
+  readonly isNew: boolean;
+  readonly selectableChanged: boolean;
+  readonly addedVersions: readonly FeaturePriceVersion[];
+  readonly supersededVersions: readonly FeaturePriceVersion[];
+}
+
 /**
  * Platform-wide price list entry (no `tenant_id` — the documented exemption, see
  * docs/TENANT_ISOLATION_STRATEGY.md): one row per feature × country × tier × cycle, with its
- * dated amounts as immutable versions. M25 builds the aggregate and its read side; the operator
- * write path (price changes, supersession, announcements) is M26's UC-112.
+ * dated amounts as immutable versions. The operator write path (UC-112, M26-S38) schedules a
+ * version, supersedes the pending ones it replaces and hides a price; the aggregate remembers what
+ * changed so its repository writes only that.
  */
 export class FeaturePrice extends AggregateRoot {
   readonly id: string;
@@ -52,8 +61,12 @@ export class FeaturePrice extends AggregateRoot {
   readonly tier: FeatureTier;
   readonly cycle: FeaturePriceCycle;
   readonly currency: string;
-  readonly selectable: boolean;
+  private _selectable: boolean;
   private readonly _versions: FeaturePriceVersion[];
+  private _isNew = false;
+  private _selectableChanged = false;
+  private readonly _addedVersionIds = new Set<string>();
+  private readonly _supersededVersionIds = new Set<string>();
 
   private constructor(props: FeaturePriceProps) {
     super();
@@ -63,13 +76,15 @@ export class FeaturePrice extends AggregateRoot {
     this.tier = props.tier;
     this.cycle = props.cycle;
     this.currency = props.currency;
-    this.selectable = props.selectable;
+    this._selectable = props.selectable;
     this._versions = [...props.versions];
   }
 
   static create(props: Omit<FeaturePriceProps, 'versions'>): FeaturePrice {
     FeaturePrice.assertShape(props);
-    return new FeaturePrice({ ...props, versions: [] });
+    const price = new FeaturePrice({ ...props, versions: [] });
+    price._isNew = true;
+    return price;
   }
 
   static reconstitute(props: FeaturePriceProps): FeaturePrice {
@@ -78,6 +93,20 @@ export class FeaturePrice extends AggregateRoot {
 
   get versions(): readonly FeaturePriceVersion[] {
     return [...this._versions];
+  }
+
+  get selectable(): boolean {
+    return this._selectable;
+  }
+
+  /**
+   * Hides the price from NEW selection (`false`); a subscriber who already has it keeps renewing it
+   * (`versionInForceAt` ignores visibility). Re-offering a hidden price is not an operator action yet.
+   */
+  setSelectable(selectable: boolean): void {
+    if (this._selectable === selectable) return;
+    this._selectable = selectable;
+    this._selectableChanged = true;
   }
 
   /**
@@ -97,7 +126,55 @@ export class FeaturePrice extends AggregateRoot {
         `version effectiveFrom ${version.effectiveFrom.value} must be later than the latest version's ${latest.effectiveFrom.value}`,
       );
     }
-    this._versions.push({ ...version, supersededAt: null });
+    const added: FeaturePriceVersion = { ...version, supersededAt: null };
+    this._versions.push(added);
+    this._addedVersionIds.add(added.id);
+  }
+
+  /**
+   * The operator's schedule of one dated amount: every pending version (live and not in force yet,
+   * whatever its date) is replaced, then the new one is appended. Superseding first is what lets the
+   * new version sit strictly after the version in force; the replaced rows are kept as history.
+   */
+  scheduleVersion(version: NewFeaturePriceVersion, today: CalendarDate, at: Date): void {
+    this.supersedePending(today, at);
+    this.addVersion(version);
+  }
+
+  /** Marks every live version that has not started by `today` as superseded; returns their ids. */
+  supersedePending(today: CalendarDate, at: Date): string[] {
+    const superseded: string[] = [];
+    this._versions.forEach((version, index) => {
+      if (version.supersededAt !== null || !today.isBefore(version.effectiveFrom)) return;
+      this._versions[index] = { ...version, supersededAt: at };
+      this._supersededVersionIds.add(version.id);
+      superseded.push(version.id);
+    });
+    return superseded;
+  }
+
+  /** The live versions that have not started by `date`, earliest first (what a schedule would replace). */
+  pendingVersionsAfter(date: CalendarDate): FeaturePriceVersion[] {
+    return this._versions
+      .filter((version) => version.supersededAt === null && date.isBefore(version.effectiveFrom))
+      .sort((a, b) => a.effectiveFrom.value.localeCompare(b.effectiveFrom.value));
+  }
+
+  /** Reads and clears what changed since the aggregate was built, for the repository's `save()`. */
+  takeChanges(): FeaturePriceChanges {
+    const changes: FeaturePriceChanges = {
+      isNew: this._isNew,
+      selectableChanged: this._selectableChanged,
+      addedVersions: this._versions.filter((version) => this._addedVersionIds.has(version.id)),
+      supersededVersions: this._versions.filter((version) =>
+        this._supersededVersionIds.has(version.id),
+      ),
+    };
+    this._isNew = false;
+    this._selectableChanged = false;
+    this._addedVersionIds.clear();
+    this._supersededVersionIds.clear();
+    return changes;
   }
 
   /**

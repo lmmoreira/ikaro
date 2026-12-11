@@ -5,6 +5,7 @@ import { Envelope } from '../../domain/envelope';
 import {
   IOutboxRepository,
   OutboxClaim,
+  OutboxInsertEntry,
   UnpublishedBacklog,
 } from '../../ports/outbox-repository.port';
 import { getActiveEntityManager } from '../transaction-context';
@@ -22,6 +23,23 @@ const INSERT_SQL = `
   ON CONFLICT ("dedup_key") DO NOTHING
   RETURNING "id"
 `;
+
+// One multi-row statement binds 5 parameters per row; 500 rows stay far below PostgreSQL's 65535.
+export const OUTBOX_INSERT_MANY_CHUNK_SIZE = 500;
+const INSERT_MANY_COLUMNS_PER_ROW = 5;
+
+function buildInsertManySql(rowCount: number): string {
+  const rows = Array.from({ length: rowCount }, (_, row) => {
+    const base = row * INSERT_MANY_COLUMNS_PER_ROW;
+    return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},now())`;
+  });
+  return `
+  INSERT INTO "shared"."outbox"
+    ("id","dedup_key","tenant_id","event_name","payload","created_at")
+  VALUES ${rows.join(',')}
+  ON CONFLICT ("dedup_key") DO NOTHING
+`;
+}
 
 const CLAIM_UNPUBLISHED_BY_ID_SQL = `
   UPDATE "shared"."outbox"
@@ -105,6 +123,26 @@ export class TypeOrmOutboxRepository implements IOutboxRepository {
     const rows = (await manager.query(INSERT_SQL, params)) as OutboxInsertRow[];
 
     return rows[0]?.id;
+  }
+
+  async insertMany(entries: readonly OutboxInsertEntry[]): Promise<void> {
+    const [first] = entries;
+    if (!first) return;
+    const manager = getActiveEntityManager();
+    if (!manager) {
+      throw new OutboxPublishedOutsideTransactionError(first.event.eventName);
+    }
+    for (let start = 0; start < entries.length; start += OUTBOX_INSERT_MANY_CHUNK_SIZE) {
+      const chunk = entries.slice(start, start + OUTBOX_INSERT_MANY_CHUNK_SIZE);
+      const params = chunk.flatMap(({ event, dedupKey }) => [
+        event.eventId,
+        dedupKey,
+        event.tenantId,
+        event.eventName,
+        JSON.stringify(event),
+      ]);
+      await manager.query(buildInsertManySql(chunk.length), params);
+    }
   }
 
   async claimUnpublishedById(

@@ -14,6 +14,14 @@ export const CHARGE_ISSUE_LEAD_DAYS = 10;
 /** A trial whose plan is still unconfirmed is invoiced from the default selection this many days before it ends (UC-113 A10). */
 export const PLAN_CONFIRM_FALLBACK_DAYS = 3;
 
+/**
+ * UC-112: an increase in a list price takes effect no sooner than this many days after the operator
+ * announces it (the Terms' promise). The notice the operator route enforces is this plus
+ * `CHARGE_ISSUE_LEAD_DAYS`, because an invoice is issued that many days before its period starts and
+ * the new amount reaches the first invoice whose period starts on the effective date.
+ */
+export const PRICE_CHANGE_MIN_NOTICE_DAYS = 30;
+
 /** How many rows one page of a Billing job's selection returns; a run pages on until the selection is exhausted. */
 export const BILLING_JOB_PAGE_SIZE = 500;
 

@@ -26,11 +26,18 @@ import {
   ReactivateNotAllowedError,
 } from './errors/subscription-lifecycle.errors';
 import { PlanChanged } from './events/plan-changed.event';
+import { SubscriptionPriceChangeAnnounced } from './events/subscription-price-change-announced.event';
 import { SubscriptionCancelled } from './events/subscription-cancelled.event';
 import { SubscriptionPastDue } from './events/subscription-past-due.event';
 import { SubscriptionReactivated } from './events/subscription-reactivated.event';
 import { SubscriptionSuspended } from './events/subscription-suspended.event';
 import { defaultSelection, type SelectionEntry, validateSelection } from './plan-selection';
+import {
+  previewPriceChange as buildPriceChangePreview,
+  type PriceChangeAnnouncement,
+  type PriceChangePreview,
+  type PriceChangePreviewRequest,
+} from './subscription-price-change';
 import { SubscriptionItem } from './subscription-item';
 import {
   type IssuedPeriodWindow,
@@ -547,6 +554,61 @@ export class Subscription extends AggregateRoot {
         removed: delta.removed.map(({ featureKey, tier }) => ({ featureKey, tier })),
       }),
     );
+  }
+
+  /**
+   * Whether `previewPriceChange` needs the paid-ahead fact: only a trial whose first invoice starts
+   * on or after the change's date, where a paid first invoice moves the first affected due date to
+   * the period after it. Everywhere else the period start does not depend on it, so the caller
+   * skips the charge read.
+   */
+  needsNextPeriodPaidForPriceChange(effectiveFrom: CalendarDate): boolean {
+    const first = this.firstInvoiceFrom;
+    return (
+      this._status === 'TRIALING' &&
+      first !== null &&
+      !CalendarDate.reconstitute(first).isBefore(effectiveFrom)
+    );
+  }
+
+  /**
+   * What an operator's list-price change does to this plan (UC-112), without raising anything: the
+   * dry run's view. `null` when none of the open items changes price, and for an exempt or
+   * suspended subscription, which is never told.
+   */
+  previewPriceChange(request: PriceChangePreviewRequest): PriceChangePreview | null {
+    // An exempt tenant is never told about billing, and a suspended one has no plan going forward.
+    if (this._exempt || this._status === 'SUSPENDED') return null;
+    return buildPriceChangePreview({
+      selection: this.selection,
+      cycle: this.cycle,
+      anchorDay: this._anchorDay,
+      nextPeriodStart: this.nextPeriodStart(request.nextPeriodPaid),
+      effectiveFrom: request.effectiveFrom,
+      quotes: request.quotes,
+    });
+  }
+
+  /**
+   * Raises `SubscriptionPriceChangeAnnounced` for this tenant's own changed features (the event
+   * enters the outbox through the publisher, never built by a use case). Changes no state and takes
+   * no lock: the notice is advisory. Returns whether the tenant is affected (an event was raised).
+   */
+  announcePriceChange(input: PriceChangeAnnouncement): boolean {
+    const preview = this.previewPriceChange(input);
+    if (preview === null) return false;
+    this.addDomainEvent(
+      new SubscriptionPriceChangeAnnounced(this.tenantId, input.correlationId, {
+        changes: preview.changes,
+        currency: this.currency,
+        effectiveFrom: input.effectiveFrom.value,
+        firstAffectedDueDate: preview.firstAffectedDueDate.value,
+        newMonthlyTotalMinor: preview.newMonthlyTotalMinor,
+        batchId: input.batchId,
+        recipientEmail: input.recipientEmail,
+      }),
+    );
+    return true;
   }
 
   /** The manager confirms the trial's first paid selection unchanged (UC-136 A13). */

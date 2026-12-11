@@ -7,6 +7,7 @@ import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox
 import { INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
 import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
 import { SignupRegistrationEntityBuilder } from '../../../../test/builders/billing';
+import { InMemoryFeaturePriceRepository } from '../../../../test/repositories/billing/in-memory-feature-price.repository';
 import { TenantProvisionedEventBuilder } from '../../../../test/builders/platform';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { newValidCpf } from '../../../../test/utils/valid-cpf';
@@ -252,10 +253,7 @@ describe('CreateTrialSubscriptionUseCase (integration)', () => {
     const tenantId = newTenant();
     const registrationId = await seedRegistration();
     const real = app.get<ISignupRegistrationRepository>(SIGNUP_REGISTRATION_REPOSITORY);
-    const noPrices: IFeaturePriceRepository = {
-      findByNaturalKey: async () => null,
-      listSelectableByCountry: async () => [],
-    };
+    const noPrices: IFeaturePriceRepository = new InMemoryFeaturePriceRepository();
     const input = inputOf(tenantId, registrationId);
 
     await expect(useCaseWith(real, noPrices).execute(input)).rejects.toThrow(

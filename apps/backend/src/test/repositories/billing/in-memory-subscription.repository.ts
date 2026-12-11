@@ -4,8 +4,10 @@ import { IOutboxPublisher } from '../../../shared/ports/outbox-publisher.port';
 import {
   DueIssueRef,
   ISubscriptionRepository,
+  ListAffectedByPriceChangeQuery,
   ListOperatorSubscriptionsQuery,
   OperatorSubscriptionSummary,
+  PriceKey,
   SweepDueRef,
 } from '../../../contexts/billing/application/ports/subscription-repository.port';
 import { SubscriptionAlreadyExistsError } from '../../../contexts/billing/domain/errors/billing-domain.error';
@@ -181,6 +183,36 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
           !subscription.entitledAt(now).some((entry) => entry.featureKey === featureKey),
       )
       .map((subscription) => subscription.tenantId);
+  }
+
+  // Mirrors the SQL: non-exempt TRIALING/ACTIVE/PAST_DUE of the country with an open-ended item for
+  // one of the keys, ordered by tenant id after the cursor.
+  async listAffectedByPriceChange(query: ListAffectedByPriceChangeQuery): Promise<Subscription[]> {
+    const wanted = new Set(query.keys.map((key) => `${key.featureKey}:${key.tier}`));
+    return this.saved
+      .filter(
+        (subscription) =>
+          subscription.countryCode.value === query.countryCode &&
+          !subscription.exempt &&
+          ['TRIALING', 'ACTIVE', 'PAST_DUE'].includes(subscription.status) &&
+          subscription.selection.some((entry) => wanted.has(`${entry.featureKey}:${entry.tier}`)) &&
+          (query.afterTenantId === undefined || subscription.tenantId > query.afterTenantId),
+      )
+      .sort((a, b) => a.tenantId.localeCompare(b.tenantId))
+      .slice(0, query.limit);
+  }
+
+  async listUsedPriceKeys(countryCode: string): Promise<PriceKey[]> {
+    const keys = new Map<string, PriceKey>();
+    for (const subscription of this.saved) {
+      if (subscription.countryCode.value !== countryCode || subscription.exempt) continue;
+      for (const { featureKey, tier } of subscription.selection) {
+        keys.set(`${featureKey}:${tier}`, { featureKey, tier });
+      }
+    }
+    return [...keys.values()].sort((a, b) =>
+      `${a.featureKey}:${a.tier}`.localeCompare(`${b.featureKey}:${b.tier}`),
+    );
   }
 
   // Newest first = reverse insertion order (the double has no `created_at`).

@@ -2,6 +2,7 @@ import { AggregateRoot } from '../../domain/aggregate-root';
 import type { DomainEvent } from '../../domain/domain-event';
 import { StaffInvitedEventBuilder } from '../../../test/builders/staff/staff-invited-event.builder';
 import { InMemoryEventBus } from '../../../test/infrastructure/in-memory-event-bus';
+import { InMemoryOutboxPublisher } from '../../../test/infrastructure/in-memory-outbox-publisher';
 import { OutboxDomainEventPublisher } from './outbox-domain-event-publisher';
 
 // The smallest aggregate that can hold events: the publisher only reads the pending list through
@@ -14,11 +15,13 @@ class RaisingAggregate extends AggregateRoot {
 
 describe('OutboxDomainEventPublisher', () => {
   let outbox: InMemoryEventBus;
+  let bulk: InMemoryOutboxPublisher;
   let publisher: OutboxDomainEventPublisher;
 
   beforeEach(() => {
     outbox = new InMemoryEventBus();
-    publisher = new OutboxDomainEventPublisher(outbox);
+    bulk = new InMemoryOutboxPublisher();
+    publisher = new OutboxDomainEventPublisher(outbox, bulk);
   });
 
   it('publishes the events the aggregate raised, in the order it raised them', async () => {
@@ -57,5 +60,31 @@ describe('OutboxDomainEventPublisher', () => {
     outbox.failNextPublish(new Error('outbox insert failed'));
 
     await expect(publisher.publishPending(aggregate)).rejects.toThrow('outbox insert failed');
+  });
+
+  describe('publishPendingMany()', () => {
+    it('hands the pending events of every aggregate to the bulk publisher in one call', async () => {
+      const first = new RaisingAggregate();
+      const second = new RaisingAggregate();
+      const a = new StaffInvitedEventBuilder().withStaffId('staff-1').build();
+      const b = new StaffInvitedEventBuilder().withStaffId('staff-2').build();
+      const c = new StaffInvitedEventBuilder().withStaffId('staff-3').build();
+      first.raise(a);
+      first.raise(b);
+      second.raise(c);
+
+      await publisher.publishPendingMany([first, second]);
+
+      expect(bulk.publishManyBatches).toEqual([[a, b, c]]);
+      expect(outbox.publishCallCount).toBe(0);
+      expect(first.domainEvents).toHaveLength(0);
+      expect(second.domainEvents).toHaveLength(0);
+    });
+
+    it('publishes nothing for aggregates that raised nothing', async () => {
+      await publisher.publishPendingMany([new RaisingAggregate(), new RaisingAggregate()]);
+
+      expect(bulk.published).toHaveLength(0);
+    });
   });
 });
