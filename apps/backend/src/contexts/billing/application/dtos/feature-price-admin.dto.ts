@@ -14,7 +14,12 @@ const operatorFields = {
   reason: z.string().trim().min(1).max(OPERATOR_REASON_MAX_LENGTH),
 };
 
-const effectiveFromField = z.iso.date();
+// The latest date a price change can take effect: far past any real notice, and short of the
+// calendar's own limit so the first affected period of a tenant is always a representable date.
+export const MAX_PRICE_EFFECTIVE_DATE = '2100-12-31';
+const effectiveFromField = z.iso.date().refine((date) => date <= MAX_PRICE_EFFECTIVE_DATE, {
+  message: `effectiveFrom must not be after ${MAX_PRICE_EFFECTIVE_DATE}`,
+});
 const amountMinorField = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
 // Percent is held in basis points, so it keeps at most two decimals; the bounds are the contract's.

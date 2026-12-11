@@ -57,6 +57,20 @@ describe('AdjustFeaturePricesSchema', () => {
     ).toBe(false);
   });
 
+  it('refuses a date after the supported range on both price-change routes', () => {
+    expect(
+      AdjustFeaturePricesSchema.safeParse({ ...adjust, effectiveFrom: '2100-12-31' }).success,
+    ).toBe(true);
+    expect(
+      AdjustFeaturePricesSchema.safeParse({ ...adjust, effectiveFrom: '2101-01-01' }).success,
+    ).toBe(false);
+    const exact = { amountMinor: 5200, ...operator };
+    expect(
+      ScheduleFeaturePriceVersionSchema.safeParse({ ...exact, effectiveFrom: '9999-12-31' })
+        .success,
+    ).toBe(false);
+  });
+
   it('refuses a malformed date', () => {
     expect(
       AdjustFeaturePricesSchema.safeParse({ ...adjust, effectiveFrom: '01/02/2027' }).success,

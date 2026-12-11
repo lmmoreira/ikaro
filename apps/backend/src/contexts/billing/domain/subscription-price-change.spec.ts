@@ -64,6 +64,21 @@ describe('previewPriceChange', () => {
     expect(preview?.firstAffectedDueDate.value).toBe('2078-02-10');
   });
 
+  it.each([
+    ['2100-12-31', '2101-01-10'],
+    ['2100-12-10', '2100-12-10'],
+    ['2027-01-10', '2027-01-10'],
+    ['2027-02-09', '2027-02-10'],
+    ['2027-02-11', '2027-03-10'],
+  ])(
+    'names the first period on or after %s as %s without walking month by month',
+    (from, expected) => {
+      expect(
+        previewPriceChange(input({ effectiveFrom: day(from) }))?.firstAffectedDueDate.value,
+      ).toBe(expected);
+    },
+  );
+
   it('refuses a plan total beyond the safe integer range', () => {
     expect(() =>
       previewPriceChange(

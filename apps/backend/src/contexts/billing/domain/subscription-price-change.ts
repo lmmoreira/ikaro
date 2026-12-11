@@ -49,8 +49,11 @@ export interface PriceChangePreview {
 
 /**
  * The first period start on or after `effectiveFrom`: the invoice that first carries the new
- * amount. Steps from the next unpaid period by the renewal anchor, the same calendar maths the issue
- * window uses; every step moves one period forward, so any valid date ends the walk. Without a known period (nothing to name) the change simply applies from its date.
+ * amount. One step from the next unpaid period lands on the renewal anchor; from there the periods
+ * are the anchor day of each month, so the answer is the anchor of `effectiveFrom`'s own month or
+ * of the next one, with no walk. Without a known period (nothing to name) the change simply applies
+ * from its date. The caller keeps `effectiveFrom` inside `MAX_PRICE_EFFECTIVE_DATE`, so the next
+ * month always exists.
  */
 function firstDueOnOrAfter(
   nextPeriodStart: CalendarDate | null,
@@ -58,11 +61,13 @@ function firstDueOnOrAfter(
   anchorDay: number,
 ): CalendarDate {
   if (nextPeriodStart === null) return effectiveFrom;
-  let start = nextPeriodStart;
-  while (start.isBefore(effectiveFrom)) {
-    start = CalendarDate.reconstitute(nextAnchorDate(start.value, anchorDay));
-  }
-  return start;
+  if (!nextPeriodStart.isBefore(effectiveFrom)) return nextPeriodStart;
+  const stepped = nextAnchorDate(nextPeriodStart.value, anchorDay);
+  if (stepped >= effectiveFrom.value) return CalendarDate.reconstitute(stepped);
+  const sameMonth = `${effectiveFrom.value.slice(0, 8)}${String(anchorDay).padStart(2, '0')}`;
+  return CalendarDate.reconstitute(
+    sameMonth >= effectiveFrom.value ? sameMonth : nextAnchorDate(sameMonth, anchorDay),
+  );
 }
 
 function addExact(total: number, amountMinor: number): number {
