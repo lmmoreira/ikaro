@@ -3080,7 +3080,7 @@ The public component and the editor panel for the 13th module. **Public:** a cal
 
 ## Wave 5 — Tests, operations and launch
 
-### M26-S35 — Money-loop and suspended-experience E2E on the fake
+### M26-S35 — Money-loop and suspended-experience E2E on the fake ✅ Done
 
 **Agent:** `frontend-ts + backend-ts`
 **Complexity:** L
