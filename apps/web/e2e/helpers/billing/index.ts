@@ -8,6 +8,54 @@ export type {
   SimulatedEvent,
   SimulatedProviderEvent,
 } from './billing-simulate';
+export {
+  addDays,
+  advancePastCancel,
+  advancePastTrialEnd,
+  advanceToLocalDate,
+  confirmPlanViaApi,
+  issueNextCharge,
+  letPeriodGoUnpaid,
+  payNowAndReturn,
+  payOpenCharge,
+  reachActive,
+  reachSuspendedForNonPayment,
+  readCharges,
+  readPlan,
+  readSummary,
+  readyTrialForFirstInvoice,
+  refundPaidCharge,
+  saveBillingAddress,
+  saveBillingIdentity,
+  savePlanViaApi,
+  suspendForNonPayment,
+  waitForFirstChargePaid,
+  waitForOpenCharge,
+  waitForStatus,
+} from './billing-seed';
+export { daysUntilLocalDate, localDateAt, localDateOfInstant } from './billing-dates';
+export {
+  FAKE_HOSTED_PAGE,
+  openBillingPage,
+  openBillingTab,
+  paneButton,
+  planRow,
+  planSwitch,
+  statusBadge,
+  stubHostedPaymentPage,
+  subscriptionBanner,
+  summaryTab,
+  tabTrigger,
+} from './billing-page';
+export type { BillingPaneKey, BillingTabName } from './billing-page';
+export {
+  fillSignupForm,
+  signInFirstManager,
+  signUpThroughUi,
+  startSignupSession,
+  submitSignupForm,
+  waitForTurnstileToken,
+} from './signup';
 export { hasValidCpfCheckDigits, uniqueSignupIdentity, uniqueValidCpf } from './signup-data';
 export type { SignupIdentity } from './signup-data';
 export type { ProvisionedTenant, ProvisionOptions } from './provisioning';
