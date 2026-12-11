@@ -56,7 +56,7 @@ UC-XXX: [Use Case Name]
   8. Guest optionally uploads one or more car photos (PNG/JPG).
   9. System validates: email format, phone format, slot availability, ≥ 1 service selected, file sizes, and — if any pickup service selected — pickup address is present and CEP is 8 digits.
   10. Guest clicks "Submit".
-  11. System creates the `Booking` aggregate with status = PENDING and one `BookingLine` per selected service. Each line snapshots `priceAtBooking`, `durationMinsAtBooking`, `pointsValueAtBooking`, and `requiresPickupAddressAtBooking`. `Booking.contactAddress` stored if provided. `Booking.pickupAddress` is set if any pickup service was selected. Photos stored. All rows scoped to tenant.
+  11. System creates the `Booking` aggregate with status = PENDING (`APPROVED` when every selected service resolves to `AUTO_CONFIRM`: UC-055; the tenant default is `booking.autoApproveEnabled`) and one `BookingLine` per selected service. Each line snapshots `priceAtBooking`, `durationMinsAtBooking`, `pointsValueAtBooking`, and `requiresPickupAddressAtBooking`. `Booking.contactAddress` stored if provided. `Booking.pickupAddress` is set if any pickup service was selected. Photos stored. All rows scoped to tenant.
   12. System publishes `BookingRequested` event (includes `pickupAddress` when applicable).
   13. Guest sees confirmation: "Your request is pending. You'll hear from us soon."
 
@@ -72,8 +72,8 @@ UC-XXX: [Use Case Name]
   - **A9: The chosen start is outside the booking window (M23-S33)** — a start in the past → `422 BOOKING_SCHEDULED_IN_PAST`; inside the minimum notice → `422 BOOKING_TOO_SOON`; after the last bookable day → `422 BOOKING_TOO_FAR_AHEAD`. The window is the tenant's `minBookingAdvanceHours` / `maxBookingAdvanceDays`, tightened by each selected service's own overrides (the strictest across the basket applies), and the last bookable day is `today + maxBookingAdvanceDays − 1` in the tenant timezone. The booking page never offers such a date or slot, so this only answers a direct API call or a stale page. UC-002 follows the same rule.
   - **A10: The chosen start is not one the business is open for (TD50)** → `409 BOOKING_SLOT_CLOSED` when the day is closed (a weekday the business does not work, a full-day closure, or a partial or resource closure over the booking), or `409 BOOKING_OUTSIDE_BUSINESS_HOURS` when the day is open but the booking starts before opening or ends after closing. The booking is the whole span the slot occupies (the service duration plus its trailing buffer and each resource's turnover), so a slot whose buffer runs past closing is refused as the availability read would refuse it. The rule is the availability read's own: the tenant hours, each resource's own hours, full and partial closures (tenant-wide and resource-scoped) and schedule openings; for an automatic resource choice a resource-scoped closure refuses a booking only when no other open resource can serve it, while a resource the customer chose is never swapped: a closure on it refuses the booking. The booking page never offers such a slot, so this only answers a direct API call, a page left open while a closure is created, or another client. Staff and managers are not exempt (UC-108 A8). Existing bookings are never re-checked when a closure is added later. UC-002 and UC-108 follow the same rule.
 
-- **Postconditions:** Booking exists in PENDING with ≥ 1 lines (and `pickupAddress` if applicable), scoped to tenant. Admin notified. Guest receives confirmation email listing services, total price, and pickup address if relevant.
-- **Events Triggered:** `BookingRequested` (envelope: `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable).
+- **Postconditions:** Booking exists in PENDING (or `APPROVED` under UC-055's auto-confirm rule, raising `BookingApproved` only) with ≥ 1 lines (and `pickupAddress` if applicable), scoped to tenant. Admin notified. Guest receives confirmation email listing services, total price, and pickup address if relevant.
+- **Events Triggered:** `BookingRequested` (envelope: `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable); when born `APPROVED` under auto-confirm, `BookingApproved` instead, with `approvedBy: null` and no `BookingRequested`).
 
 ---
 
@@ -91,7 +91,7 @@ UC-XXX: [Use Case Name]
   5. Customer optionally uploads car photos.
   6. Customer clicks "Submit". The UI sends only `serviceIds`, `scheduledAt`, `pickupAddress?`, and `beforeServicePhotoUrls?`.
   7. Backend validates slot (same rules as UC-001). Reads `contactEmail`, `contactName`, `contactPhone` from the Customer record (identified by JWT `sub`). Uses `Customer.defaultAddress` as `contactAddress`. If `pickupAddress` is absent from the request, falls back to `Customer.defaultAddress`; if that is also null and a service requires pickup, returns `400 BOOKING_PICKUP_ADDRESS_REQUIRED`.
-  8. System creates `Booking` with `status = PENDING`, `type = CUSTOMER`, `customerId` linked. `contactEmail`, `contactName`, `contactPhone` set from Customer record. `Booking.contactAddress` set from `Customer.defaultAddress` (may be null). `Booking.pickupAddress` set from the resolved pickup address (request body takes precedence over profile default).
+  8. System creates `Booking` with `status = PENDING` (`APPROVED` when every selected service resolves to `AUTO_CONFIRM`: UC-055), `type = CUSTOMER`, `customerId` linked. `contactEmail`, `contactName`, `contactPhone` set from Customer record. `Booking.contactAddress` set from `Customer.defaultAddress` (may be null). `Booking.pickupAddress` set from the resolved pickup address (request body takes precedence over profile default).
   9. System publishes `BookingRequested` event (envelope `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable).
   10. System displays: "Solicitação enviada. Veja seus agendamentos no seu perfil."
   11. System shows the customer's current active-points total (e.g., "47 pontos ativos").
@@ -104,7 +104,7 @@ UC-XXX: [Use Case Name]
   - **A12: The chosen start is not one the business is open for (TD50)** → same `409 BOOKING_SLOT_CLOSED` / `409 BOOKING_OUTSIDE_BUSINESS_HOURS` as UC-001 A10.
 
 - **Postconditions:** Booking created with ≥ 1 lines (and `pickupAddress` if applicable), linked to customer. `type = CUSTOMER`. No loyalty effect yet.
-- **Events Triggered:** `BookingRequested`
+- **Events Triggered:** `BookingRequested` (when born `APPROVED` under auto-confirm, `BookingApproved` instead, with `approvedBy: null` and no `BookingRequested`)
 
 ---
 
@@ -2537,7 +2537,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Actor:** Staff member with `MANAGER` role (to save changes)
 - **Preconditions:** Admin is authenticated. `GET /tenants/settings` (viewing the screen) allows `STAFF`|`MANAGER`; `PATCH /tenants/settings` (saving changes) is `MANAGER`-only. The API read is open to `STAFF`, but the dashboard settings screen itself is `MANAGER`-only (`apps/web/proxy.ts` `MANAGER_ONLY_ROUTES` includes `/dashboard/settings`; a STAFF user is sent back to the dashboard home) — so STAFF can call the read endpoint but never reaches the screen.
 - **Trigger:** Admin clicks "Configurações" → "Geral" in the dashboard.
-> **Scope expanded (`M13-S31`):** the shipped settings form covers substantially more than the original draft below — `booking.autoApproveEnabled` (the tenant default approval mode: a service with no `defaultApprovalMode` of its own inherits `AUTO_CONFIRM` when true, `MANUAL_APPROVAL` when false — read via `getAutoApproveEnabled` in the recurring-schedule request use case and `resolveApprovalMode` in `service-result.mapper.ts`), `minBookingAdvanceHours`, `maxBookingAdvanceDays`, `slotGranularityMinutes`, `welcomeStaffScreenDays`; `loyalty.expiryWarningDays`, `enableNotifications`, `notificationMinPoints` (the form and validator accept all three, but the weekly warning job reads only `notificationMinPoints`: `expiryWarningDays` and `enableNotifications` have no runtime effect yet); read-only **Localização** (`countryCode`-driven, see `docs/TENANTS_SETTINGS_SCHEMA.md`); and `businessInfo.socialLinks`. (The former **Notificações** section / `notification.fromEmail` was removed in `M18-S09` — emails are always sent From the platform sender with Reply-To = `businessInfo.email`.) See `docs/TENANTS_SETTINGS_SCHEMA.md` for the authoritative field list — the list below is illustrative, not exhaustive.
+> **Scope expanded (`M13-S31`):** the shipped settings form covers substantially more than the original draft below — `booking.autoApproveEnabled` (the tenant default approval mode: a service with no `defaultApprovalMode` of its own inherits `AUTO_CONFIRM` when true, `MANUAL_APPROVAL` when false — read via `getAutoApproveEnabled` in the recurring-schedule request use case, `resolveApprovalMode` in `service-result.mapper.ts`, and per request by the one-off customer and guest booking use cases, which create the booking `APPROVED` when every service of the basket resolves to `AUTO_CONFIRM` — UC-001, UC-002), `minBookingAdvanceHours`, `maxBookingAdvanceDays`, `slotGranularityMinutes`, `welcomeStaffScreenDays`; `loyalty.expiryWarningDays`, `enableNotifications`, `notificationMinPoints` (the form and validator accept all three, but the weekly warning job reads only `notificationMinPoints`: `expiryWarningDays` and `enableNotifications` have no runtime effect yet); read-only **Localização** (`countryCode`-driven, see `docs/TENANTS_SETTINGS_SCHEMA.md`); and `businessInfo.socialLinks`. (The former **Notificações** section / `notification.fromEmail` was removed in `M18-S09` — emails are always sent From the platform sender with Reply-To = `businessInfo.email`.) See `docs/TENANTS_SETTINGS_SCHEMA.md` for the authoritative field list — the list below is illustrative, not exhaustive.
 
 - **Main Flow:**
    1. System loads current `tenants.settings` JSONB and displays form with current values:
@@ -3446,8 +3446,8 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 | UC | Name | Actor | Domain Impact |
 |----|------|-------|----------------|
-| UC-001 | Guest requests booking | Guest | Creates PENDING booking with 1..N lines + photos |
-| UC-002 | Customer requests booking | Customer | Creates PENDING booking (auth'd) with 1..N lines |
+| UC-001 | Guest requests booking | Guest | Creates PENDING (or `APPROVED` under auto-confirm) booking with 1..N lines + photos |
+| UC-002 | Customer requests booking | Customer | Creates PENDING (or `APPROVED` under auto-confirm) booking (auth'd) with 1..N lines |
 | UC-003 | Admin approves booking | STAFF \| MANAGER | PENDING\|INFO_REQUESTED → APPROVED; line list frozen |
 | UC-004 | Admin rejects booking | STAFF \| MANAGER | PENDING \| INFO_REQUESTED → REJECTED |
 | UC-005 | Admin requests info | STAFF \| MANAGER (main); CUSTOMER \| GUEST (A2) | PENDING → INFO_REQUESTED (main); INFO_REQUESTED → PENDING (A2) |

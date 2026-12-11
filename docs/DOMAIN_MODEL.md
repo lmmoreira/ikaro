@@ -1301,7 +1301,7 @@ Every event below also has an `audit-log` consumer (one thin `<Context>AuditLogH
 | Event | Trigger | Consumers |
 |-------|---------|-----------|
 | `BookingRequested` | New booking submitted (1..N lines) | Notification Context |
-| `BookingApproved` | Admin approves booking, or staff create a booking directly in `APPROVED` on a customer's behalf (UC-108 — no `BookingRequested` is raised) | Notification Context |
+| `BookingApproved` | Admin approves booking, or staff create a booking directly in `APPROVED` on a customer's behalf (UC-108 — no `BookingRequested` is raised), or a customer or guest one-off booking whose services all resolve to `AUTO_CONFIRM` is born `APPROVED` (UC-001/UC-002 — no `BookingRequested`, `approvedBy: null`) | Notification Context |
 | `BookingRejected` | Admin rejects booking | Notification Context; Booking Context (`availability-alert-matching`) |
 | `BookingInfoRequested` | Admin requests more info (PENDING → INFO_REQUESTED) | Notification Context |
 | `BookingInfoSubmitted` | Customer / guest responds to an info request (INFO_REQUESTED → PENDING) | Notification Context |
