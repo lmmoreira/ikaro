@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { loginAsStaff } from './helpers/auth';
+import { deactivateResource } from './helpers/booking';
 import {
   confirmBooking,
   fillGuestContact,
@@ -11,7 +12,7 @@ import {
   openBooking,
   openFirstDayWithSlots,
   pickFirstSlot,
-  seedFixedService,
+  seedSingleRoomService,
   selectService,
   TENANT_SLUG,
 } from './helpers/booking-form';
@@ -61,19 +62,22 @@ test.describe('UC-001 — Guest booking golden path', () => {
 
 // TD65-S2 — a booking born APPROVED (every service of the basket resolves to AUTO_CONFIRM) ends on
 // the confirmed screen, not on the request screen. It cannot be a step of the golden path: it seeds
-// its own AUTO_CONFIRM service (the tenant default is manual), and the guest books in a separate
-// browser context so the manager's session never reaches the guest's requests.
+// its own AUTO_CONFIRM service (the tenant default is manual), on a room of its own so a parallel
+// spec cannot take the slot the guest picked, and the guest books in a separate browser context so
+// the manager's session never reaches the guest's requests.
 test.describe('UC-001 — Auto-confirmed booking', () => {
   test('guest books an AUTO_CONFIRM service and sees the confirmed screen', async ({
     page,
     browser,
   }) => {
     await loginAsStaff(page, MANAGER_EMAIL, TENANT_SLUG);
-    const service = await seedFixedService(page, 'e2e-auto-confirm');
-    await setBookingPolicy(page, service.serviceId, { defaultApprovalMode: 'AUTO_CONFIRM' });
     const guest = await newGuestPage(browser);
+    let seeded: Awaited<ReturnType<typeof seedSingleRoomService>> | undefined;
 
     try {
+      seeded = await seedSingleRoomService(page, 'e2e-auto-confirm', 30);
+      const { service } = seeded;
+      await setBookingPolicy(page, service.serviceId, { defaultApprovalMode: 'AUTO_CONFIRM' });
       await openBooking(guest.page);
       await selectService(guest.page, service.serviceId);
       await nextButton(guest.page).click();
@@ -107,7 +111,10 @@ test.describe('UC-001 — Auto-confirmed booking', () => {
       expect(results.violations).toEqual([]);
     } finally {
       await guest.close();
-      await deactivateService(page, service.serviceId);
+      if (seeded) {
+        await deactivateService(page, seeded.service.serviceId);
+        await deactivateResource(page, seeded.room.id);
+      }
     }
   });
 });
