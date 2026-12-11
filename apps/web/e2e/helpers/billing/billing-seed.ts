@@ -1,6 +1,7 @@
 import { expect, type APIResponse, type Page } from '@playwright/test';
 import type {
   BillingChargesResponse,
+  BillingIdentityResponse,
   BillingIdentityUpdateRequest,
   BillingPlanResponse,
   BillingPlanSaveResponse,
@@ -44,6 +45,13 @@ export async function readCharges(page: Page): Promise<BillingChargesResponse> {
   return readJson<BillingChargesResponse>(
     await page.request.get(`${BFF_URL}/billing/charges`, { headers: HEADERS }),
     'read the billing charges',
+  );
+}
+
+export async function readIdentity(page: Page): Promise<BillingIdentityResponse> {
+  return readJson<BillingIdentityResponse>(
+    await page.request.get(`${BFF_URL}/billing/identity`, { headers: HEADERS }),
+    'read the billing identity',
   );
 }
 
@@ -116,6 +124,20 @@ export async function savePlanViaApi(
   return readJson<BillingPlanSaveResponse>(
     await page.request.put(`${BFF_URL}/billing/plan`, { headers: HEADERS, data: { items } }),
     'save the plan',
+  );
+}
+
+export async function cancelViaApi(page: Page): Promise<void> {
+  await readJson(
+    await page.request.post(`${BFF_URL}/billing/cancel`, { headers: HEADERS, data: {} }),
+    'cancel the subscription',
+  );
+}
+
+export async function reactivateViaApi(page: Page): Promise<void> {
+  await readJson(
+    await page.request.post(`${BFF_URL}/billing/reactivate`, { headers: HEADERS, data: {} }),
+    'reactivate the subscription',
   );
 }
 
@@ -262,6 +284,18 @@ export async function suspendForNonPayment(
   );
   await publishBillingCron('billing-status-sweep');
   await waitForStatus(page, 'SUSPENDED');
+  return waitForOpenCharge(page, 'RECOVERY');
+}
+
+// An open charge WITHOUT moving the dev clock: an unpaid trial is canceled (suspended for the
+// cancellation) and reactivated, which opens the one-month `RECOVERY` charge with its payment link.
+// The billing identity comes first, because a charge needs the tax id and the address.
+export async function openRecoveryChargeOnTrial(
+  page: Page,
+): Promise<NonNullable<BillingSummaryReadyResponse['openCharge']>> {
+  await saveBillingIdentity(page);
+  await cancelViaApi(page);
+  await reactivateViaApi(page);
   return waitForOpenCharge(page, 'RECOVERY');
 }
 

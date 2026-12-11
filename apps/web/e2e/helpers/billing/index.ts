@@ -12,15 +12,19 @@ export {
   addDays,
   advancePastCancel,
   advancePastTrialEnd,
+  cancelViaApi,
   advanceToLocalDate,
   confirmPlanViaApi,
   issueNextCharge,
   letPeriodGoUnpaid,
+  openRecoveryChargeOnTrial,
   payNowAndReturn,
   payOpenCharge,
   reachActive,
+  reactivateViaApi,
   reachSuspendedForNonPayment,
   readCharges,
+  readIdentity,
   readPlan,
   readSummary,
   readyTrialForFirstInvoice,
@@ -35,19 +39,24 @@ export {
 } from './billing-seed';
 export { daysUntilLocalDate, localDateAt, localDateOfInstant } from './billing-dates';
 export {
+  fillBrazilianIdentity,
   FAKE_HOSTED_PAGE,
+  layoutColumns,
   openBillingPage,
   openBillingTab,
   paneButton,
   planRow,
   planSwitch,
+  sidebarOf,
   statusBadge,
+  STUBBED_ADDRESS,
   stubHostedPaymentPage,
+  stubZipLookup,
   subscriptionBanner,
   summaryTab,
   tabTrigger,
 } from './billing-page';
-export type { BillingPaneKey, BillingTabName } from './billing-page';
+export type { BillingPaneKey, BillingTabName, IdentityFormValues } from './billing-page';
 export {
   fillSignupForm,
   signInFirstManager,

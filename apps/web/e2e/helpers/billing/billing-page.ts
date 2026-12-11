@@ -45,6 +45,22 @@ export async function openBillingTab(page: Page, tab: BillingTabName): Promise<v
   await expect(tabTrigger(page, tab)).toHaveAttribute('data-state', 'active');
 }
 
+// How many columns the billing page's grid has on a desktop viewport: two while the tab has an action
+// pane (the content and the 22rem pane), one while it has none and its content spans the full width.
+// Only the real CSS layout can show it (`BillingTabs.tsx`), so the browser is the one that counts.
+export async function layoutColumns(page: Page): Promise<number> {
+  const grid = page.getByTestId('billing-tabs').locator('xpath=following-sibling::div[1]');
+  return grid.evaluate(
+    (element) => getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length,
+  );
+}
+
+// The dashboard's desktop sidebar: the `aside` that holds the billing nav entry (the sidebar has no test
+// id of its own, and the action pane is an `aside` too).
+export function sidebarOf(page: Page): Locator {
+  return page.locator('aside').filter({ has: page.getByTestId('sidebar-nav-billing') });
+}
+
 // A feature's row of the Plano tab and its switch (`role="switch"`, `aria-checked`).
 export function planRow(page: Page, featureKey: string): Locator {
   return page.locator(`[data-testid="billing-plan-row"][data-feature="${featureKey}"]`);
@@ -78,4 +94,46 @@ export async function stubHostedPaymentPage(page: Page): Promise<void> {
       body: '<!doctype html><html><body><h1 data-testid="fake-hosted-page">Fake hosted payment page</h1></body></html>',
     }),
   );
+}
+
+// The ZIP lookup of the Dados tab asks ViaCEP, a third party: a spec answers it with a fixed address so
+// the autofill is the same on every run and never depends on that service.
+export const STUBBED_ADDRESS = {
+  street: 'Rua das Flores',
+  neighborhood: 'Centro',
+  city: 'Belo Horizonte',
+  state: 'MG',
+} as const;
+
+export async function stubZipLookup(page: Page): Promise<void> {
+  await page.route('https://viacep.com.br/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        logradouro: STUBBED_ADDRESS.street,
+        bairro: STUBBED_ADDRESS.neighborhood,
+        localidade: STUBBED_ADDRESS.city,
+        uf: STUBBED_ADDRESS.state,
+      }),
+    }),
+  );
+}
+
+export interface IdentityFormValues {
+  readonly cpf: string;
+  readonly legalName: string;
+  readonly zipCode: string;
+  readonly number: string;
+}
+
+// Fills the Dados tab for a Brazilian tax id. The ZIP fills street, neighborhood, city and state (the
+// stubbed lookup); the number is the one field the lookup cannot know.
+export async function fillBrazilianIdentity(page: Page, values: IdentityFormValues): Promise<void> {
+  await page.getByTestId('billing-identity-tax-id-type').selectOption('CPF');
+  await page.getByTestId('billing-identity-tax-id').fill(values.cpf);
+  await page.getByTestId('billing-identity-legal-name').fill(values.legalName);
+  await page.getByTestId('billing-identity-zip-code').fill(values.zipCode);
+  await expect(page.getByTestId('billing-identity-street')).toHaveValue(STUBBED_ADDRESS.street);
+  await page.getByTestId('billing-identity-number').fill(values.number);
 }
