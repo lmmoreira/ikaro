@@ -6,7 +6,7 @@ Source: `docs/USE_CASES.md`. Working checklist for journeys in this folder — t
 |---|---|---|---|
 | UC-021 | Customer Login | Entry point — login-time multi-tenant selection descoped, see `customer/login.md` | `customer/login.md` |
 | UC-023 | Customer Switches Tenant | Action within customer area post-login | `customer/login.md` |
-| UC-002 | Authenticated Customer Requests Booking | | `customer/book-a-service.md` |
+| UC-002 | Authenticated Customer Requests Booking | The booking is born `APPROVED` when every service of the basket resolves to `AUTO_CONFIRM` (TD65): the success screen then reads "Agendamento confirmado!" (`04j`) | `customer/book-a-service.md` |
 | UC-005 (A2) | Customer submits requested info | Alt flow only — main flow (admin requests info) lives in `staff/use-cases.md`. Authenticated customer email links to `/{slug}/my-account/bookings/:id`, where the submission form is embedded in the booking detail page (built in `M13-S28`). Guest path documented in `guest/submit-info.md`. | `customer/minha-conta.md` |
 | UC-006 | Customer Views and Manages Bookings | A booking marked as a no-show (UC-074) appears in Histórico as read-only — prototype `02f` (added 2026-09-30). A cancelled or rejected booking also opens from Histórico: prototypes `02g` (cancelled) and `02h` (rejected), added 2026-10-16 (M23-S47) | `customer/minha-conta.md` |
 | UC-007 | Customer Cancels Booking | | `customer/minha-conta.md` |

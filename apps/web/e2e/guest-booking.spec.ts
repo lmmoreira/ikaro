@@ -1,7 +1,22 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { navigateToStep3, openFirstDayWithSlots } from './helpers/booking-form';
+import { loginAsStaff } from './helpers/auth';
+import {
+  confirmBooking,
+  fillGuestContact,
+  MANAGER_EMAIL,
+  navigateToStep3,
+  newGuestPage,
+  nextButton,
+  openBooking,
+  openFirstDayWithSlots,
+  pickFirstSlot,
+  seedFixedService,
+  selectService,
+  TENANT_SLUG,
+} from './helpers/booking-form';
 import { gotoBookingPage } from './helpers/booking-form/goto';
+import { deactivateService, setBookingPolicy } from './helpers/services';
 
 test.describe('UC-001 — Guest booking golden path', () => {
   test('guest navigates from hotsite to booking form and submits successfully', async ({
@@ -41,6 +56,59 @@ test.describe('UC-001 — Guest booking golden path', () => {
     // Step 4 — submit
     await page.locator('[data-testid="step-confirm"]').click();
     await expect(page.locator('[data-testid="booking-success"]')).toBeVisible();
+  });
+});
+
+// TD65-S2 — a booking born APPROVED (every service of the basket resolves to AUTO_CONFIRM) ends on
+// the confirmed screen, not on the request screen. It cannot be a step of the golden path: it seeds
+// its own AUTO_CONFIRM service (the tenant default is manual), and the guest books in a separate
+// browser context so the manager's session never reaches the guest's requests.
+test.describe('UC-001 — Auto-confirmed booking', () => {
+  test('guest books an AUTO_CONFIRM service and sees the confirmed screen', async ({
+    page,
+    browser,
+  }) => {
+    await loginAsStaff(page, MANAGER_EMAIL, TENANT_SLUG);
+    const service = await seedFixedService(page, 'e2e-auto-confirm');
+    await setBookingPolicy(page, service.serviceId, { defaultApprovalMode: 'AUTO_CONFIRM' });
+    const guest = await newGuestPage(browser);
+
+    try {
+      await openBooking(guest.page);
+      await selectService(guest.page, service.serviceId);
+      await nextButton(guest.page).click();
+      await pickFirstSlot(guest.page);
+      await nextButton(guest.page).click();
+      await fillGuestContact(guest.page);
+      await nextButton(guest.page).click();
+
+      const created = guest.page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith('/bookings'),
+      );
+      await confirmBooking(guest.page);
+
+      // The real create response says APPROVED, so the screen reads from the response, not a guess.
+      expect((await (await created).json()).status).toBe('APPROVED');
+      await expect(
+        guest.page.getByRole('heading', { name: 'Agendamento confirmado!' }),
+      ).toBeVisible();
+      await expect(guest.page.getByTestId('booking-success')).toHaveText(
+        'Seu horário já está reservado.',
+      );
+      await expect(guest.page.getByRole('heading', { name: 'Solicitação enviada!' })).toHaveCount(
+        0,
+      );
+
+      const results = await new AxeBuilder({ page: guest.page })
+        .disableRules(['color-contrast'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    } finally {
+      await guest.close();
+      await deactivateService(page, service.serviceId);
+    }
   });
 });
 

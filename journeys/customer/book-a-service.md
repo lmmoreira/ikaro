@@ -41,10 +41,11 @@ flowchart TD
     S4 --> Submit(("Confirmar agendamento"))
     Submit --> POST["POST /bookings/authenticated<br/>Auth: JWT cookie → X-Actor-* headers"]
     POST --> SlotOk{"HTTP status?"}
-    SlotOk -- 201 Created --> Done["'Solicitação enviada!<br/>Aguarde confirmação por email'<br/>+ booking-details box (04d, M23-S11a)"]
+    SlotOk -- "201 Created, status PENDING" --> Done["'Solicitação enviada!<br/>Aguarde confirmação por email'<br/>+ booking-details box (04d, M23-S11a)"]
+    SlotOk -- "201 Created, status APPROVED" --> Confirmed["'Agendamento confirmado!<br/>Seu horário já está reservado.' (04j)<br/>+ booking-details box"]
     SlotOk -- 409 Conflict --> S2Error["'Horário indisponível'<br/>→ back to step 2<br/>(shipped: BOOKING_SLOT_UNAVAILABLE, BOOKING_SLOT_CLOSED and BOOKING_OUTSIDE_BUSINESS_HOURS route to the availability step;<br/>no screen here — guest's 02e-slot-conflict.html is the pattern)"]
 
-    class S1,PickupField,S2,DayClick,SlotPicker,S4,Submit,POST,Done,LoginPage,Callback,Hotsite,CTA,S3,S2Error,Intake existing
+    class S1,PickupField,S2,DayClick,SlotPicker,S4,Submit,POST,Done,Confirmed,LoginPage,Callback,Hotsite,CTA,S3,S2Error,Intake existing
 ```
 
 > **M23 extension (✅ built by `M23-S11a` and `M23-S11b`):** between Step 1 and the calendar the flow can add one resource-picker step per unit that has a customer choice (none when everything is automatic), a duration step for a variable-duration service, and — after Personal Info — the intake step; a legged service ends with the journey confirmation. The authenticated customer uses the **same screens and the same step engine as the guest** — see the flow diagram in `guest/book-a-service.md` § M23; only the auth bar and `hideContactFields` differ.

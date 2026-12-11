@@ -50,7 +50,8 @@ None of these are new routes — each is the same component in a different state
 | `03c-photo-states.html` | 3 | Photo items: done / uploading / error | — | ✅ Error item shows "Remover" (`PhotoUpload`) — see Known limitations |
 | `04b-submitting.html` | 4 | `status = 'submitting'` | — | |
 | `04c-submission-error.html` | 4 | `status = 'error'` (non-409) | `confirmation-error` | |
-| `04d-success.html` | 4 | `status = 'success'` | `booking-success` | Terminal state |
+| `04d-success.html` | 4 | `status = 'success'`, booking `PENDING` (or none) | `booking-success` | Terminal state |
+| `04j-success-confirmed.html` | 4 | `status = 'success'`, booking `APPROVED` (every service of the basket resolves to `AUTO_CONFIRM`) | `booking-success` | Terminal state; TD65-S2 — only the copy differs from `04d` |
 | `03d-personal-info-with-intake.html` | 3 of 5 | Intake-path copy of `03` (service with an intake schema) | — | M23-S11a; Próximo → `13` |
 | `13b-intake-answers-error.html` | 4 of 5 | Required answer / consent missing; alt A1 notice | `intake-error-summary` | M23-S11a |
 | `04e-confirmation-with-intake.html` | 5 of 5 | Intake-path copy of `04` | — | M23-S11a; Voltar → `13` |
@@ -265,6 +266,7 @@ Every component for the guest path already exists (M12-S07, extended by M23-S11a
 | `10c-jornada-com-tempo-variavel.html` | Journey review in a basket that also holds a variable-duration line (chosen duration + quote on its row) | UC-065 / UC-067 | M23-S11b |
 | `04h-sucesso-cesta-combinada.html` | Success box of the combined basket — every line, assigned resources named from the response (pools never) | UC-065 / UC-067 | M23-S11b |
 | `04i-confirmacao-pacote-na-cesta.html` | Confirmation of a bundle (staff pick + automatic room) next to a fixed service — only the pick is named | UC-064 | M23-S11b |
+| `04j-success-confirmed.html` | Success box of a booking born `APPROVED`: heading "Agendamento confirmado!", body "Seu horário já está reservado." (never claims an e-mail was sent), details-box heading "Detalhes do seu agendamento"; same details box and link as `04d`. `ConfirmationStep` chooses it from `booking.status === 'APPROVED'` (the create response); `PENDING`, any other status and no booking keep `04d` | UC-001 / UC-002 | TD65-S2 |
 | `15-login-required.html` | A **class-waitlist** login screen (Pilates, "fila de espera") — an M24 screen, **out of M23-S11a/S11b's scope**; it is not the appointment availability-alert entry (see § Availability-alert entry below) | M24 | — |
 | `17-login-aviso.html` | The alert page's **login-required state** for a guest (no session): an "Entre para ser avisado" card whose "Entrar ou criar conta" goes to login with `returnTo` = the alert page URL, then back to the form (`customer/prototypes/book-a-service/16-novo-aviso.html`). It is a state of the alert page, not a separate route; ✅ built (`AvailabilityAlertLoginGate`) | UC-072 A1 | M23-S31 |
 

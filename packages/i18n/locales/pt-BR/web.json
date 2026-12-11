@@ -147,6 +147,8 @@
       "heading": "Confirme seu agendamento",
       "successHeading": "Solicitação enviada!",
       "successBody": "Aguarde a confirmação por email.",
+      "confirmedHeading": "Agendamento confirmado!",
+      "confirmedBody": "Seu horário já está reservado.",
       "backToSite": "Voltar para o site",
       "sending": "Enviando...",
       "submit": "Confirmar agendamento"
@@ -259,6 +261,7 @@
     },
     "submitted": {
       "heading": "Detalhes da sua solicitação",
+      "confirmedHeading": "Detalhes do seu agendamento",
       "total": "Total"
     },
     "duration": {

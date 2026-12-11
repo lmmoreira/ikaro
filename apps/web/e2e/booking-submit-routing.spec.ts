@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import { deactivateResource } from './helpers/booking';
 import { completeCustomerProfile } from './helpers/customer';
@@ -8,6 +8,7 @@ import {
   fillGuestContact,
   firstSlotOnDate,
   MANAGER_EMAIL,
+  newGuestPage,
   nextButton,
   openBooking,
   pickFirstSlot,
@@ -25,13 +26,6 @@ import { deactivateService } from './helpers/services';
 // M23-S11a — where a submit error returns the customer to, the per-time service card and the
 // booking-details box. Real conflicts are seeded where the stack can produce them; the rest
 // answer the booking POST with the wire code (the pattern guest-booking.spec.ts already uses).
-
-async function newGuestPage(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
-  const context = await browser.newContext({
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
-  });
-  return { page: await context.newPage(), close: () => context.close() };
-}
 
 function problemRoute(status: number, code: string) {
   return {

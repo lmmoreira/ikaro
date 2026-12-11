@@ -93,7 +93,7 @@ UC-XXX: [Use Case Name]
   7. Backend validates slot (same rules as UC-001). Reads `contactEmail`, `contactName`, `contactPhone` from the Customer record (identified by JWT `sub`). Uses `Customer.defaultAddress` as `contactAddress`. If `pickupAddress` is absent from the request, falls back to `Customer.defaultAddress`; if that is also null and a service requires pickup, returns `400 BOOKING_PICKUP_ADDRESS_REQUIRED`.
   8. System creates `Booking` with `status = PENDING` (`APPROVED` when every selected service resolves to `AUTO_CONFIRM`: UC-055), `type = CUSTOMER`, `customerId` linked. `contactEmail`, `contactName`, `contactPhone` set from Customer record. `Booking.contactAddress` set from `Customer.defaultAddress` (may be null). `Booking.pickupAddress` set from the resolved pickup address (request body takes precedence over profile default).
   9. System publishes `BookingRequested` event (envelope `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable).
-  10. System displays: "Solicitação enviada. Veja seus agendamentos no seu perfil."
+  10. System displays: "Solicitação enviada. Veja seus agendamentos no seu perfil." (when the booking is born `APPROVED` under auto-confirm, UC-055, the success screen reads "Agendamento confirmado!" / "Seu horário já está reservado." instead, and the details box is titled "Detalhes do seu agendamento")
   11. System shows the customer's current active-points total (e.g., "47 pontos ativos").
 
 - **Alternative Flows:**
@@ -1062,7 +1062,7 @@ Returns:
   1. Customer goes directly to the calendar/slot picker — no staff-selection step (unlike UC-061).
   2. Availability is the union across every active `STAFF` resource offering this service.
   3. Customer picks a slot and submits; system assigns whichever eligible staff member is free.
-  4. The booking-submitted view (the details box under "Solicitação enviada!", M23-S11a) reveals the assigned staff member's name (unlike UC-062, where no identity is shown).
+  4. The booking-submitted view (the details box under "Solicitação enviada!", or "Agendamento confirmado!" when the booking is born `APPROVED`, M23-S11a) reveals the assigned staff member's name (unlike UC-062, where no identity is shown).
 - **Alternative Flows:**
   - **A1: More than one staff member is free for the chosen slot** → System selects the one with the least already-locked workload on that tenant-local day; `resourceId` is the stable tie-breaker.
 - **Postconditions:** Booking exists with a resolved resource assignment the customer did not choose.
@@ -1097,7 +1097,7 @@ Returns:
 - **Main Flow:**
   1. Customer picks `CUSTOMER_CHOICE` resources per leg where applicable — one picker step per leg that has a choice, headed with the leg name; a leg with only automatic resources has no step.
   2. Calendar shows start times where the **entire chained itinerary** fits — every leg's resource(s) free at that leg's computed sub-window, honoring transition gaps.
-  3. Customer books; the booking-submitted view (the details box under "Solicitação enviada!", M23-S11b) shows the full itinerary (per-leg time + resource(s)).
+  3. Customer books; the booking-submitted view (the details box under "Solicitação enviada!", or "Agendamento confirmado!" when the booking is born `APPROVED`, M23-S11b) shows the full itinerary (per-leg time + resource(s)).
 - **Alternative Flows:**
   - **A1: A middle leg's resource(s) become unavailable between page load and submit** → System re-validates the whole chain atomically at submit time; `409 Conflict` — "one part of this journey is no longer available."
 - **Postconditions:** One `BookingLine` with a full leg-assignment snapshot.

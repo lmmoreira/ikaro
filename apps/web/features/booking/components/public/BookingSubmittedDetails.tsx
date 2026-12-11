@@ -2,15 +2,16 @@
 
 import type React from 'react';
 import { useTranslations } from 'next-intl';
-import type {
-  AvailableSlot,
-  BookingLineItineraryLegResponse,
-  BookingLineResponse,
-  BookingResponse,
-  HotsiteServiceResourceOptionsRequirement,
-  HotsiteServiceResponse,
-  ResourceSelectionItem,
-  ResourceType,
+import {
+  BOOKING_STATUS,
+  type AvailableSlot,
+  type BookingLineItineraryLegResponse,
+  type BookingLineResponse,
+  type BookingResponse,
+  type HotsiteServiceResourceOptionsRequirement,
+  type HotsiteServiceResponse,
+  type ResourceSelectionItem,
+  type ResourceType,
 } from '@ikaro/types';
 import { formatDuration } from '@/shared/lib/formatting/format-duration';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
@@ -178,7 +179,9 @@ export function BookingSubmittedDetails({
       data-testid="booking-submitted-details"
     >
       <h3 className="mb-2 text-lg font-bold" style={{ color: 'var(--ba-text)' }}>
-        {t('submitted.heading')}
+        {booking.status === BOOKING_STATUS.APPROVED
+          ? t('submitted.confirmedHeading')
+          : t('submitted.heading')}
       </h3>
       {rows.map(({ line, name, window, itinerary, resources }) => (
         <div key={line.lineId} className="mb-2" data-testid="submitted-line">

@@ -479,6 +479,61 @@ describe('BookingForm', () => {
     );
   });
 
+  it('shows the request copy when the created guest booking is PENDING', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createBooking).mockResolvedValue(bookingResponse());
+
+    await advanceToStep3(user, [makeService()]);
+    await fillContactFields(user);
+    await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Solicitação enviada!' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Agendamento confirmado!')).not.toBeInTheDocument();
+  });
+
+  it('shows the confirmed copy when the created guest booking is APPROVED', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createBooking).mockResolvedValue({ ...bookingResponse(), status: 'APPROVED' });
+
+    await advanceToStep3(user, [makeService()]);
+    await fillContactFields(user);
+    await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Agendamento confirmado!' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('booking-success')).toHaveTextContent(
+      'Seu horário já está reservado.',
+    );
+    expect(screen.queryByText('Solicitação enviada!')).not.toBeInTheDocument();
+  });
+
+  it('shows the confirmed copy when the created customer booking is APPROVED', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getHotsiteCustomerProfile).mockResolvedValue({
+      customerId: 'c-1',
+      email: 'joao@example.com',
+      name: 'João Silva',
+      phone: '+5511999999999',
+      defaultAddress: pickupAddress,
+    } satisfies CustomerProfileResponse);
+    vi.mocked(createAuthenticatedBooking).mockResolvedValue({
+      ...bookingResponse(),
+      status: 'APPROVED',
+    });
+
+    await advanceToStep3(user, [makeService()], false);
+    await user.click(screen.getByRole('button', { name: 'Próximo' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Agendamento confirmado!' }),
+    ).toBeInTheDocument();
+    expect(createBooking).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['BOOKING_SLOT_UNAVAILABLE', 'O horário solicitado não está mais disponível.'],
     ['BOOKING_SLOT_CLOSED', 'O negócio está fechado no horário solicitado.'],
