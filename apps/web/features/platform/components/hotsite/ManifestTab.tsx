@@ -8,6 +8,7 @@ import { Textarea } from '@/shared/components/ui/textarea';
 import { Button } from '@/shared/components/ui/button';
 import { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
 import { cn } from '@/shared/utils/cn';
+import type { LayoutOwnerContext } from '@/features/platform/hotsite/default-layout';
 import {
   parseManifestJson,
   type ManifestDraft,
@@ -16,6 +17,7 @@ import {
 
 interface ManifestTabProps {
   readonly value: ManifestDraft;
+  readonly ownerContext: LayoutOwnerContext;
   readonly onApply: (next: ManifestDraft) => void;
 }
 
@@ -52,7 +54,7 @@ function manifestErrorMessage(
 // another tab is active, switching away without clicking Aplicar discards the pending edit, and
 // switching back always reseeds from the current draft (mirrors ModuleConfigShell's existing
 // Cancelar-without-apply behavior elsewhere on this same screen).
-export function ManifestTab({ value, onApply }: ManifestTabProps): React.JSX.Element {
+export function ManifestTab({ value, ownerContext, onApply }: ManifestTabProps): React.JSX.Element {
   const t = useTranslations('dashboard.hotsitePage');
   const [text, setText] = useState(() => JSON.stringify(value, null, 2));
   const { fieldErrors, fieldProps, fieldErrorId, setFieldErrors, clear } = useFormFeedback();
@@ -63,7 +65,7 @@ export function ManifestTab({ value, onApply }: ManifestTabProps): React.JSX.Ele
   }
 
   function handleApply(): void {
-    const result = parseManifestJson(text);
+    const result = parseManifestJson(text, ownerContext);
     if (!result.success) {
       setFieldErrors({ manifest: manifestErrorMessage(t, result.reason) });
       return;

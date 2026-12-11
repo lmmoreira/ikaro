@@ -10,6 +10,8 @@ interface ModuleConfigShellProps {
   readonly onBack: () => void;
   readonly onApply: () => void;
   readonly onPreview: () => void;
+  // Why Apply is refused right now; when set, Apply is disabled and the pane shows it.
+  readonly applyBlockedMessage?: string | null;
   readonly children: React.ReactNode;
 }
 
@@ -27,10 +29,12 @@ export function ModuleConfigShell({
   onBack,
   onApply,
   onPreview,
+  applyBlockedMessage,
   children,
 }: ModuleConfigShellProps): React.JSX.Element {
   const t = useTranslations('dashboard.hotsitePage.layout.configShell');
   const tRoot = useTranslations('dashboard.hotsitePage');
+  const applyBlocked = Boolean(applyBlockedMessage);
 
   return (
     <div className="space-y-4 pb-28 lg:space-y-6 lg:pb-0">
@@ -46,12 +50,22 @@ export function ModuleConfigShell({
 
         <ActionPane
           mobileOffsetClassName={MOBILE_ACTION_BAR_CLEARANCE_CLASS}
+          feedback={
+            applyBlockedMessage
+              ? {
+                  variant: 'error',
+                  title: applyBlockedMessage,
+                  testId: 'module-config-apply-blocked',
+                }
+              : null
+          }
           actions={
             <>
               <Button
                 type="button"
                 className="w-full"
                 onClick={onApply}
+                disabled={applyBlocked}
                 data-testid="module-config-apply-desktop"
               >
                 {t('applyLabel')}
@@ -100,6 +114,7 @@ export function ModuleConfigShell({
                 type="button"
                 className="flex-1"
                 onClick={onApply}
+                disabled={applyBlocked}
                 data-testid="module-config-apply-mobile"
               >
                 {t('applyLabel')}

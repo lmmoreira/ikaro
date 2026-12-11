@@ -741,7 +741,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 | GUEST — Responder à Solicitação de Informação | `guest/submit-info.md` | `guest/prototypes/submit-info/` | Built (M13-S38/S39/S40) |
 | GUEST — Ask Chatbot | `guest/ask-chatbot.md` | `guest/prototypes/ask-chatbot/` | Built (M19-S11) |
 | GUEST — Página Indisponível (Unavailable Hotsite Page) | `guest/unpublished-hotsite.md` | `guest/prototypes/unpublished-hotsite/` | ✅ Shipped (M25-S30) |
-| GUEST — Teste Grátis da Ikaro (Self-Service Trial Signup) | `guest/ikaro-trial.md` | `guest/prototypes/ikaro-trial/` | Draft (BFF and backend built in M26-S22 to S24; still planned: S25 resend, S26 `TRIAL_SIGNUP_CTA`, S33 pages, S34 hotsite section) |
+| GUEST — Teste Grátis da Ikaro (Self-Service Trial Signup) | `guest/ikaro-trial.md` | `guest/prototypes/ikaro-trial/` | Draft (BFF and backend built in M26-S22 to S24; S25 resend, S26 `TRIAL_SIGNUP_CTA`, S33 pages and S34 hotsite section built) |
 | CUSTOMER — Book a Service | `customer/book-a-service.md` | `customer/prototypes/book-a-service/` | Reviewed (M23 extension: ✅ built — `M23-S11a`/`S11b`; ✅ built — `M23-S31` alert button on the calendar step) |
 | CUSTOMER — Login & Tenant Selection | `customer/login.md` | `customer/prototypes/login/` | Reviewed |
 | STAFF — Login & First Access | `staff/login.md` | `staff/prototypes/login/` | Shipped (M13-S13); billing extension (suspended notice, UC-121): Built (M25-S29, M25-S31a) |
@@ -752,7 +752,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 | STAFF — Fidelidade (Customer Loyalty Lookup) | `staff/fidelidade.md` | `staff/prototypes/fidelidade/` | Built (M13-S25; TD57-S15 feedback states built: `00c` redrawn, `01d`, `01e` added) |
 | MANAGER — Equipe (Team Management) | `manager/equipe.md` | `manager/prototypes/equipe/` | Built (M13-S43, M13-S44) |
 | MANAGER — Configurações (Tenant Settings) | `manager/configuracoes.md` | `manager/prototypes/configuracoes/` | Built (M13-S31) |
-| MANAGER — Hotsite (Branding & Content) | `manager/hotsite.md` | `manager/prototypes/hotsite/` | Built (M13-S35, S36, S37; visual editor TD55; templates, NAVIGATION/CONTENT_BLOCK panels and presentation controls TD56) (planned Billing extension: `TRIAL_SIGNUP_CTA` module panel `01g`/`01h`, Draft) |
+| MANAGER — Hotsite (Branding & Content) | `manager/hotsite.md` | `manager/prototypes/hotsite/` | Built (M13-S35, S36, S37; visual editor TD55; templates, NAVIGATION/CONTENT_BLOCK panels and presentation controls TD56) (Billing extension built in M26-S34: `TRIAL_SIGNUP_CTA` module panel `01g`/`01h`) |
 | GUEST — Submit Lead Form | `guest/submit-lead-form.md` | `guest/prototypes/lead-form/` | Built (M20-S07, M20-S09) |
 | CUSTOMER — Submit Lead Form | `customer/submit-lead-form.md` | `customer/prototypes/lead-form/` | Built (M20-S09) |
 | CUSTOMER — Form actions and unsaved changes (my-account kinds) | `customer/form-actions.md` | `customer/prototypes/form-actions/` | Built (TD75 Stories 4, 6, 7, 8) |

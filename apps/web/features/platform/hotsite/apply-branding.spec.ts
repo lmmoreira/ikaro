@@ -547,3 +547,53 @@ describe('dark palette used by the e2e helper (e2e/helpers/booking-form/theme.ts
     expect(tokens['--ba-field-border']).toBe('#A2A7B1');
   });
 });
+
+describe('--ba-section-button-text: readable on the button fill, never the background token', () => {
+  const PALETTES: readonly [string, Partial<HotsiteBrandingResponse>][] = [
+    ['light site', {}],
+    [
+      'dark site',
+      {
+        primaryColor: '#C5FF4A',
+        secondaryColor: '#1F1A2B',
+        backgroundColor: '#171321',
+        textColor: '#F3EFE6',
+      },
+    ],
+    ['mid-tone brand colours', { primaryColor: '#808080', secondaryColor: '#8A8A8A' }],
+  ];
+  const SURFACES = ['background', 'secondary', 'primary', 'custom'] as const;
+
+  it.each(
+    PALETTES.flatMap(([name, overrides]) =>
+      SURFACES.map((surface) => [name, overrides, surface] as const),
+    ),
+  )(
+    '%s, %s surface: meets AA against the fill (--ba-section-text)',
+    (_name, overrides, surface) => {
+      const tokens = deriveSectionTokens(makeBranding(overrides), surface, '#336699');
+
+      expect(
+        contrastRatio(tokens['--ba-section-text'], tokens['--ba-section-button-text'] ?? ''),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  // The overlay keeps the base background token while the text is derived from the composited
+  // colour: an opaque black overlay on a white base gives white text over a white background token.
+  // The button text must not be that background token.
+  it('differs from the kept background token over an opaque dark overlay on a light base', () => {
+    const tokens = deriveOverlayTextTokens(makeBranding(), 'background', {
+      type: 'solid',
+      color: '#000000',
+      opacity: 1,
+    });
+
+    // The collision this guards: the text token and the kept background token are the same colour.
+    expect(tokens['--ba-section-text']).toBe(tokens['--ba-section-bg']);
+    expect(tokens['--ba-section-button-text']).not.toBe(tokens['--ba-section-bg']);
+    expect(
+      contrastRatio(tokens['--ba-section-text'], tokens['--ba-section-button-text'] ?? ''),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+});

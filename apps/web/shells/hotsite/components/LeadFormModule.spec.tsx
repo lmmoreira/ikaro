@@ -13,6 +13,13 @@ function makeData(overrides?: Partial<LeadFormModuleData>): LeadFormModuleData {
   };
 }
 
+const SURFACE_TOKENS = {
+  '--ba-section-bg': '#112233',
+  '--ba-section-text': '#ffffff',
+  '--ba-section-card-bg': '#223344',
+  '--ba-section-divider': '#334455',
+} as const;
+
 describe('LeadFormModule', () => {
   it('renders title and CTA link to the dedicated lead-form page', () => {
     render(<LeadFormModule data={makeData()} slug="lavacar-beloauto" />);
@@ -254,5 +261,40 @@ describe('LeadFormModule immersive variant and presentation', () => {
     );
 
     expect(container.querySelector('.max-w-4xl')).toBeInTheDocument();
+  });
+
+  describe('the call-to-action button', () => {
+    // The tenant's branded button, exactly as it has always been drawn: an explicit section surface
+    // is the only thing that changes it.
+    it('is the branded button while no section surface is set', () => {
+      render(<LeadFormModule data={makeData()} slug="lavacar-beloauto" />);
+
+      const link = screen.getByRole('link', { name: 'Falar com a gente' });
+      expect(link.style.backgroundColor).toBe('var(--ba-btn-bg)');
+      expect(link.style.color).toBe('var(--ba-btn-text)');
+      expect(link.style.borderColor).toBe('var(--ba-btn-border)');
+      expect(link.className).toBe(
+        'inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
+      );
+    });
+
+    // An outline or ghost branded button is primary-coloured and would vanish into a primary or
+    // same-coloured surface, so an explicit surface gets the surface inverted.
+    it('is the surface inverted once a section surface is set', () => {
+      render(
+        <LeadFormModule
+          data={makeData()}
+          slug="lavacar-beloauto"
+          presentation={{ surface: 'primary' }}
+          sectionTokens={SURFACE_TOKENS}
+        />,
+      );
+
+      const link = screen.getByRole('link', { name: 'Falar com a gente' });
+      expect(link.style.backgroundColor).toBe('var(--ba-section-text)');
+      expect(link.style.color).toBe('var(--ba-section-button-text, var(--ba-section-bg))');
+      expect(link.style.borderColor).toBe('var(--ba-section-text)');
+      expect(link.className).not.toContain('--ba-btn-hover-bg');
+    });
   });
 });

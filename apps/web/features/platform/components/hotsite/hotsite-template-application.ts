@@ -8,6 +8,10 @@ import type {
   HotsiteTemplateDraftContent,
 } from '@ikaro/types';
 import { isStructurallyEqual } from '@/features/platform/hotsite/canonical-json';
+import {
+  materializeLayout,
+  type LayoutOwnerContext,
+} from '@/features/platform/hotsite/default-layout';
 import { collectModuleImagePaths } from '@/features/platform/hotsite/map-hotsite-image-fields';
 import { stripResolvedImageUrls } from '@/features/platform/hotsite/strip-resolved-image-urls';
 
@@ -66,8 +70,13 @@ export function buildApplyRequest(
 export function applyTemplateResult(
   draft: HotsiteAdminContentResponse,
   result: ApplyHotsiteTemplateResponse,
+  ownerContext: LayoutOwnerContext,
 ): HotsiteAdminContentResponse {
-  return { ...draft, ...result.content };
+  return {
+    ...draft,
+    ...result.content,
+    layout: materializeLayout(result.content.layout, ownerContext),
+  };
 }
 
 // True when the editable presentation of `current` differs from `earlier` — used to notice that

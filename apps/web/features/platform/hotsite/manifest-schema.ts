@@ -5,7 +5,7 @@ import type {
   HotsiteModuleType,
   HotsiteSeoResponse,
 } from '@ikaro/types';
-import { MODULE_ORDER, materializeLayout } from './default-layout';
+import { materializeLayout, moduleOrderFor, type LayoutOwnerContext } from './default-layout';
 import { isValidModuleData } from './module-schemas';
 import { isValidPresentation } from './presentation-schema';
 
@@ -84,8 +84,6 @@ const ManifestShapeSchema = z.object({
   seo: SeoStructuralSchema,
 });
 
-const MODULE_TYPE_SET: ReadonlySet<string> = new Set(MODULE_ORDER);
-
 type LayoutModuleEnvelope = z.infer<typeof LayoutModuleEnvelopeSchema>;
 
 // What breaks the *client* the moment Aplicar merges the manifest into `draft` is checked here,
@@ -97,13 +95,16 @@ type LayoutModuleEnvelope = z.infer<typeof LayoutModuleEnvelopeSchema>;
 // Publish through the existing banner.
 function validateLayoutModules(
   layout: readonly LayoutModuleEnvelope[],
+  ctx: LayoutOwnerContext,
 ): ManifestParseErrorReason | null {
-  if (layout.length > MODULE_ORDER.length) {
-    return { code: 'tooManyModules', max: MODULE_ORDER.length };
+  const moduleOrder = moduleOrderFor(ctx);
+  const knownTypes: ReadonlySet<string> = new Set(moduleOrder);
+  if (layout.length > moduleOrder.length) {
+    return { code: 'tooManyModules', max: moduleOrder.length };
   }
   const seenTypes = new Set<string>();
   for (const [index, layoutModule] of layout.entries()) {
-    if (!MODULE_TYPE_SET.has(layoutModule.type)) {
+    if (!knownTypes.has(layoutModule.type)) {
       return { code: 'unknownModuleType', moduleType: layoutModule.type };
     }
     if (seenTypes.has(layoutModule.type)) {
@@ -153,7 +154,7 @@ function describeReason(reason: ManifestParseErrorReason): string {
 // merges the edit into `draft`, not a full form-validation UI with per-field messages. The caller
 // (ManifestTab) maps `reason.code` to a localized message; `error` is plain English for
 // tests/debugging, not end-user copy.
-export function parseManifestJson(raw: string): ManifestParseResult {
+export function parseManifestJson(raw: string, ctx: LayoutOwnerContext): ManifestParseResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -168,7 +169,7 @@ export function parseManifestJson(raw: string): ManifestParseResult {
     return { success: false, error: describeReason(reason), reason };
   }
 
-  const layoutError = validateLayoutModules(shapeResult.data.layout);
+  const layoutError = validateLayoutModules(shapeResult.data.layout, ctx);
   if (layoutError) {
     return { success: false, error: describeReason(layoutError), reason: layoutError };
   }
@@ -177,7 +178,7 @@ export function parseManifestJson(raw: string): ManifestParseResult {
     success: true,
     value: {
       branding: shapeResult.data.branding as HotsiteBrandingResponse,
-      layout: materializeLayout(shapeResult.data.layout as HotsiteModuleResponse[]),
+      layout: materializeLayout(shapeResult.data.layout as HotsiteModuleResponse[], ctx),
       seo: shapeResult.data.seo,
     },
   };

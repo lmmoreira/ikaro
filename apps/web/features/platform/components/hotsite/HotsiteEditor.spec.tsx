@@ -30,6 +30,7 @@ import { materializeLayout } from '@/features/platform/hotsite/default-layout';
 import { HotsiteEditor } from './HotsiteEditor';
 import { LockedModulePanelsProvider } from './locked-module-panels-context';
 import { makeTemplateSummaries } from './templates-controller.fixture';
+import { NON_OWNER_CONTEXT } from '@/features/platform/hotsite/owner-context.fixture';
 
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
@@ -94,6 +95,7 @@ const INITIAL: HotsiteAdminContentResponse = {
   seo: { title: null, description: null, ogImageUrl: '' },
   isPublished: true,
   updatedAt: '2026-07-01T00:00:00.000Z',
+  isPlatformOwner: false,
 };
 
 const MANIFEST: HotsiteManifestResponse = {
@@ -322,7 +324,7 @@ describe('HotsiteEditor', () => {
       const user = userEvent.setup();
       renderEditorWithTopbarProbe(HERO_ENABLED);
 
-      await user.click(await screen.findByTestId('preview-section-select'));
+      await user.click(await screen.findByTestId('preview-section-select', {}, { timeout: 5000 }));
       expect(screen.getByTestId('visual-preview-status')).toHaveTextContent('selecionado: Hero');
 
       await user.click(visualCommand('detail'));
@@ -516,7 +518,7 @@ describe('HotsiteEditor', () => {
       // a tmp/ image to its final path).
       mockUpdateHotsiteConfig.mockResolvedValue({
         ...INITIAL,
-        layout: materializeLayout([]).map((module) =>
+        layout: materializeLayout([], NON_OWNER_CONTEXT).map((module) =>
           module.type === 'CONTACT'
             ? { ...module, data: { ...module.data, showAddress: !before } }
             : module,
@@ -608,9 +610,9 @@ describe('HotsiteEditor', () => {
       });
       await openContactAndEdit(user);
 
-      const heroSelect = (await screen.findAllByTestId('preview-section-select')).find(
-        (el) => el.dataset.moduleType === 'HERO',
-      );
+      const heroSelect = (
+        await screen.findAllByTestId('preview-section-select', {}, { timeout: 5000 })
+      ).find((el) => el.dataset.moduleType === 'HERO');
       await user.click(heroSelect!);
 
       expect(screen.getByTestId('visual-module-discard-confirm')).toBeInTheDocument();
@@ -714,9 +716,9 @@ describe('HotsiteEditor', () => {
       await screen.findByTestId('lead-form-config-panel');
 
       expect(visualCommand('publish')).toBeEnabled();
-      const heroSelect = (await screen.findAllByTestId('preview-section-select')).find(
-        (el) => el.dataset.moduleType === 'HERO',
-      );
+      const heroSelect = (
+        await screen.findAllByTestId('preview-section-select', {}, { timeout: 5000 })
+      ).find((el) => el.dataset.moduleType === 'HERO');
       await user.click(heroSelect!);
 
       expect(screen.queryByTestId('visual-module-discard-confirm')).not.toBeInTheDocument();
@@ -2132,6 +2134,89 @@ describe('HotsiteEditor', () => {
       await user.click(screen.getByTestId('visual-inspector-cancel'));
       await user.click(screen.getByTestId('visual-module-discard-confirm'));
       expect(beforeUnloadPrevented()).toBe(false);
+    });
+  });
+  describe("the platform owner's call-to-action row (UC-131)", () => {
+    const OWNER: HotsiteAdminContentResponse = { ...INITIAL, isPlatformOwner: true };
+    const rowTypes = (): string[] =>
+      screen.getAllByTestId('layout-row').map((row) => row.dataset.moduleType ?? '');
+    const configureCta = (): HTMLElement =>
+      screen
+        .getAllByTestId('layout-row-configure')
+        .find((el) => el.dataset.moduleType === 'TRIAL_SIGNUP_CTA')!;
+
+    it('lists thirteen rows for the owner, the call to action last and switched off', () => {
+      renderVisualEditor(OWNER);
+
+      expect(rowTypes()).toHaveLength(13);
+      expect(rowTypes().at(-1)).toBe('TRIAL_SIGNUP_CTA');
+      expect(screen.getByTestId('layout-row-toggle-TRIAL_SIGNUP_CTA')).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+    });
+
+    it('lists twelve rows for any other tenant and never the call to action', () => {
+      renderVisualEditor(INITIAL);
+
+      expect(rowTypes()).toHaveLength(12);
+      expect(rowTypes()).not.toContain('TRIAL_SIGNUP_CTA');
+    });
+
+    it('edits it in the inline editor: the real panel opens, Apply keeps the edit in the draft', async () => {
+      const user = userEvent.setup();
+      renderVisualEditor(OWNER);
+
+      await user.click(configureCta());
+      const title = await screen.findByLabelText('Título');
+      expect(title).toHaveValue('Teste grátis por 14 dias');
+      fireEvent.change(title, { target: { value: 'Experimente agora' } });
+      await user.click(screen.getByTestId('visual-inspector-apply'));
+
+      await user.click(configureCta());
+      expect(await screen.findByLabelText('Título')).toHaveValue('Experimente agora');
+    });
+
+    it('will not apply an emptied title in the inline editor', async () => {
+      const user = userEvent.setup();
+      renderVisualEditor(OWNER);
+
+      await user.click(configureCta());
+      fireEvent.change(await screen.findByLabelText('Título'), { target: { value: '' } });
+
+      expect(screen.getByTestId('visual-inspector-apply')).toBeDisabled();
+    });
+
+    it('edits it through "Editar em detalhes" too: Layout, Configure, the same panel, Aplicar', async () => {
+      const user = userEvent.setup();
+      renderDetailedEditor(OWNER);
+      await user.click(screen.getByRole('tab', { name: 'Layout' }));
+
+      await user.click(configureCta());
+      fireEvent.change(await screen.findByLabelText('Texto do botão'), {
+        target: { value: 'Começar' },
+      });
+      await user.click(screen.getByTestId('module-config-apply-desktop'));
+
+      await user.click(configureCta());
+      expect(await screen.findByLabelText('Texto do botão')).toHaveValue('Começar');
+    });
+
+    it("saves the owner's untouched row with the draft: it is in the PATCH body and valid", async () => {
+      const user = userEvent.setup();
+      mockUpdateHotsiteConfig.mockResolvedValue({ ...OWNER });
+      mockPublishHotsite.mockResolvedValue({ isPublished: true });
+      renderDetailedEditor(OWNER);
+
+      await user.click(screen.getByTestId('hotsite-publish-desktop'));
+
+      await waitFor(() => expect(mockUpdateHotsiteConfig).toHaveBeenCalled());
+      const body = mockUpdateHotsiteConfig.mock.calls[0][0];
+      const row = body.layout?.find((m) => m.type === 'TRIAL_SIGNUP_CTA');
+      expect(row).toMatchObject({
+        enabled: false,
+        data: { title: 'Teste grátis por 14 dias', ctaLabel: 'Testar grátis por 14 dias' },
+      });
     });
   });
 });

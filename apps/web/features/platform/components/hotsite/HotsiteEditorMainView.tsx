@@ -18,6 +18,7 @@ import { SeoTab } from '@/features/platform/components/hotsite/SeoTab';
 import { ManifestTab } from '@/features/platform/components/hotsite/ManifestTab';
 import { HotsiteTemplateGalleryTab } from '@/features/platform/components/hotsite/HotsiteTemplateGallery';
 import type { HotsiteTemplatesController } from '@/features/platform/components/hotsite/useHotsiteTemplateApplication';
+import { useLayoutOwnerContext } from '@/features/platform/components/hotsite/useLayoutOwnerContext';
 import {
   useHotsiteActionFeedback,
   type ActionBanner,
@@ -71,6 +72,7 @@ export function HotsiteEditorMainView({
 }: HotsiteEditorMainViewProps): React.JSX.Element {
   const t = useTranslations('dashboard.hotsitePage');
   const feedback = useHotsiteActionFeedback(actionBanner, tenantSlug);
+  const ownerContext = useLayoutOwnerContext(draft.isPlatformOwner);
 
   return (
     <Tabs
@@ -110,6 +112,7 @@ export function HotsiteEditorMainView({
           <TabsContent value="manifest">
             <ManifestTab
               value={{ branding: draft.branding, layout: draft.layout, seo: draft.seo }}
+              ownerContext={ownerContext}
               onApply={onManifestApply}
             />
           </TabsContent>

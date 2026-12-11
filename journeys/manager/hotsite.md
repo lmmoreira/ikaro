@@ -20,7 +20,7 @@ flowchart TD
     Editor --> ConfigModule(("Click 'Configurar' em um módulo (M13-S36)"))
     ConfigModule --> ModuleConfig["ModuleConfigShell + painel por tipo<br/>(ex.: HeroConfigPanel, 12 tipos)"]
     ModuleConfig --> Editor
-    ConfigModule -->|"UC-131 (só o tenant da Ikaro)"| TrialPanel["❓ GAP: TrialSignupCtaConfigPanel<br/>módulo TRIAL_SIGNUP_CTA (planejado, Billing)"]
+    ConfigModule -->|"UC-131 (só o tenant da Ikaro)"| TrialPanel["✅ TrialSignupCtaConfigPanel<br/>módulo TRIAL_SIGNUP_CTA (M26-S34)"]
     TrialPanel --> Editor
     Editor --> EditSeo(("Edita título/descrição SEO"))
 
@@ -54,8 +54,7 @@ flowchart TD
     UnpublishSuccess --> PublishBtn
     UnpublishSuccess --> DetailedEditor
 
-    class TrialPanel gap
-    class Editor,DetailedEditor,ColorError,UrlFallback,PreviewPane,PublishSuccess,UnpublishSuccess,ModuleConfig existing
+    class Editor,DetailedEditor,ColorError,UrlFallback,PreviewPane,PublishSuccess,UnpublishSuccess,ModuleConfig,TrialPanel existing
 ```
 
 **Also drifted from the prototype's documented shape (2026-07-31 docs audit):** the real branding editor has 5 sections/18 fields (adds `heroBgStyle`/`alternateSectionBg`/`dividerStyle`/`brandName`/`brandTagline` — already correctly described in `manager/prototypes/hotsite/dev-notes.md`, just not in the HTML screen itself) vs. the 13-field/4-section prototype; module count was 8 at that audit (`FOOTER` added during `M13-S36`) vs. the documented 7 (the module-count history below is historical: **today there are 12 module types** — `HotsiteModuleType`, `packages/types/src/enums.ts:43-55`: NAVIGATION, HERO, SERVICE_LIST, GALLERY, TESTIMONIALS, BOOKING_CTA, ABOUT, CONTENT_BLOCK, CONTACT, FOOTER, CHATBOT, LEAD_FORM); SEO limits are 60/158 chars (real-world Google truncation points) vs. the documented 70/160, and there's an OG-image field the prototype doesn't show. This was **resolved**: `01-hotsite-editor.html` was already updated the same day (2026-07-31) to add all of this (see its inline "adicionado 2026-07-31" comments). **Module count updated again 2026-08-08 (historical):** then 9 (`CHATBOT` added — promoted from `docs/USE_CASES.md` UC-033–UC-036 via `/discovery-to-milestone`, UC-027 Section B, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § CHATBOT). **Shipped 2026-08-18 (`M19-S12`):** `ChatbotConfigPanel.tsx` completes the config panel of the CHATBOT module type (9th when added) — see "Open questions / gaps" below. **Module count updated again 2026-08-23 (historical):** then 10 (`LEAD_FORM` added — promoted from `docs/USE_CASES.md` UC-037–UC-043 via `/discovery-to-milestone`, UC-037, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § LEAD_FORM). Shipped (`M20-S07` teaser module, `M20-S08` config panel). Its own config panel and prototype screens are documented in a separate journey file, not this one: `manager/lead-form-config.md` / `manager/prototypes/lead-form/` — cross-referenced here rather than duplicated, since UC-037 is a standalone use case, unlike CHATBOT's UC-027 Section B. **Controls added 2026-10-24 (`TD56-S06`):** the Branding tab now also edits soft corners, button corners, heading weight and uppercase headings (21 controls in total), the Service List panel edits the numbered and feature-cards layouts plus card columns and tone, and the About panel edits its section style (split, editorial, bleed). **Controls added 2026-10-24 (`TD56-S05`):** the Navigation and Content Block panels now edit the Navigation links and header button, every Content Block variant (trust-grid tiles, ruled-step labels, callout facts placement), and a shared "Aparência da seção" control edits each section's `presentation`; the Footer edits its surface. Nothing in the manifest is Manifesto-tab-only any more.
@@ -102,8 +101,8 @@ Folder: `manager/prototypes/hotsite/`
 | `01d-module-config-hero.html` | Per-module config drill-down (HERO, complete shipped field set) | — | ✅ Criado |
 | `01e-module-config-chatbot.html` | Per-module config drill-down (CHATBOT, 9º tipo — implementado `M19-S12`) | UC-027 Section B | ✅ Criado |
 | `01f-module-config.html` | Per-module config drill-down for the seven remaining module types | UC-027 Section B | ✅ Criado |
-| `01g-module-config-trial-signup-cta.html` | Per-module config drill-down for the planned `TRIAL_SIGNUP_CTA` module (Ikaro's tenant only) | UC-131 | ❓ GAP — planned Billing milestone (Draft) |
-| `01h-module-config-trial-signup-cta-erro.html` | Same panel with validation errors (title over 80 characters, empty button label) | UC-131 | ❓ GAP — planned Billing milestone (Draft) |
+| `01g-module-config-trial-signup-cta.html` | Per-module config drill-down for the `TRIAL_SIGNUP_CTA` module (Ikaro's tenant only) | UC-131 | ✅ Built (M26-S34) |
+| `01h-module-config-trial-signup-cta-erro.html` | Same panel with validation errors (title over 80 characters, empty button label) | UC-131 | ✅ Built (M26-S34) |
 | `02-preview.html` | Draft preview mock | — | ✅ Criado |
 | `03-publish-success.html` | Publish confirmation | UC-027 | ✅ Criado |
 | `03b-unpublish-success.html` | Unpublish confirmation (zona de risco) | UC-027 | ✅ Criado |
@@ -134,13 +133,13 @@ Templates é o primeiro comando do editor visual (abre a galeria no inspetor) e 
 - **Falhas:** se a lista ou a aplicação falham, um alerta com "Tentar novamente" aparece na galeria e o rascunho não muda.
 - **Edição depois:** todos os campos continuam editáveis nos dois editores (Branding, módulos e Compartilhamento); salvar funciona com as imagens compartilhadas do template.
 
-## Billing — módulo TRIAL_SIGNUP_CTA (planejado, só o tenant da Ikaro)
+## Billing — módulo TRIAL_SIGNUP_CTA (entregue, só o tenant da Ikaro)
 
-> **Planejado, ainda não construído** (marco Billing planejado, UC-131). Nada do fluxo entregue acima muda: o editor continua com os doze módulos entregues. Esta seção descreve apenas o **13º tipo de módulo**, que existe só para o tenant dono da plataforma (`PLATFORM_OWNER_TENANT_SLUG`) e que os demais tenants nunca veem.
+> **Entregue** (M26-S26 contrato e regra do dono, M26-S34 componente e painel, UC-131). Para qualquer outro tenant nada muda: o editor continua com os doze módulos. Esta seção descreve o **13º tipo de módulo**, que existe só para o tenant dono da plataforma (`PLATFORM_OWNER_TENANT_SLUG`) e que os demais tenants nunca veem.
 
 - **O que é:** um bloco de chamada para ação no hotsite da própria Ikaro — título, texto opcional e um botão que sempre abre a página pública `/ikaro-trial` (`guest/ikaro-trial.md`). O módulo não tem formulário e não é um recurso vendido (sem preço, sem direito de uso).
 - **Painel de configuração (`01g`):** segue o padrão dos painéis de módulo (`ModuleConfigPanelProps`): "Título" (1–80), "Descrição" (opcional, até 200), "Texto do botão" (1–30), alinhamento (centralizado ou à esquerda) e a "Aparência da seção" compartilhada (só o fundo da seção, como o rodapé). Não há botão de exibir/ocultar no painel: ligar e desligar o módulo é a chave da linha na aba Layout, como em todo módulo. O destino do botão é fixo e não editável. Os erros de validação estão em `01h`.
 - **Quem vê:** o editor só oferece o módulo ao tenant dono da plataforma — ele pergunta ao backend se o tenant é o dono, sem comparar o slug no cliente — e a API rejeita o módulo em qualquer outro tenant. Templates nunca trazem o módulo.
 - **Contrato e regras:** `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA; fluxo do gerente em `docs/USE_CASES.md` UC-131.
-- **Como o editor sabe:** o backend devolve `isPlatformOwner` no `GET`/`PATCH /v1/tenants/hotsite` (M26-S26); a linha do módulo e o painel real chegam na M26-S34.
+- **Como o editor sabe:** o backend devolve `isPlatformOwner` no `GET`/`PATCH /v1/tenants/hotsite` (M26-S26); a linha do módulo (a 13ª, desligada, com título e texto iniciais válidos) e o painel real, nos dois editores, foram entregues na M26-S34.
 

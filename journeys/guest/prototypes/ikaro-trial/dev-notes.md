@@ -1,16 +1,16 @@
 # Dev Notes — GUEST: Teste Grátis da Ikaro (`/ikaro-trial`)
 
-> The authoritative contracts are `docs/API_CONTRACTS.md` § Billing — Public Signup API (BFF, no JWT) and `docs/USE_CASES.md` UC-127 / UC-128; this file describes what the draft screens assume. Target implementation: M26-S33 (pages) on top of S22-S24 (slug check, prices, signup session and tenant routes: built) and S25 (resend: planned) and M26-S34 (hotsite CTA). `GAP` = does not exist yet. The call-to-action module on Ikaro's hotsite (`01`) is configured from `manager/prototypes/hotsite/01g` (UC-131).
+> The authoritative contracts are `docs/API_CONTRACTS.md` § Billing — Public Signup API (BFF, no JWT) and `docs/USE_CASES.md` UC-127 / UC-128; this file describes what the draft screens assume. Implemented by M26-S33 (pages) on top of S22-S24 (slug check, prices, signup session and tenant routes) and S25 (resend), plus M26-S34 (hotsite CTA): all built. `GAP` = does not exist yet. The call-to-action module on Ikaro's hotsite (`01`) is configured from `manager/prototypes/hotsite/01g` (UC-131).
 
 ## Overview
 
-16 screens for the self-service trial signup served at `/ikaro-trial`, branded as the Ikaro (platform-owner) tenant: hotsite CTA (`01`), details and price table (`02*`), Google step (`03*`), business form (`04*`), account created (`05`). The pages are a GAP (the BFF and backend half, S22-S24, is built); M26-S33 builds the pages (BR monthly only), S34 the CTA module. This file is shaped to the `journeys/README.md` dev-notes template; the per-screen sections hold props, BFF call, validation and states.
+16 screens for the self-service trial signup served at `/ikaro-trial`, branded as the Ikaro (platform-owner) tenant: hotsite CTA (`01`), details and price table (`02*`), Google step (`03*`), business form (`04*`), account created (`05`). The pages, the resend and the CTA module are all built (BFF and backend half S22-S25, pages S33 (BR monthly only), CTA module S34). This file is shaped to the `journeys/README.md` dev-notes template; the per-screen sections hold props, BFF call, validation and states.
 
 ## File map
 
 | File | Status | Action |
 |---|---|---|
-| `apps/web/shells/hotsite/components/TrialSignupCtaModule.tsx` (+ `TrialSignupCtaConfigPanel.tsx`) | ❌ Gap | Create — M26-S34 (contract: S26) |
+| `apps/web/shells/hotsite/components/TrialSignupCtaModule.tsx` (+ `TrialSignupCtaConfigPanel.tsx`) | ✅ Built | M26-S34 (contract: S26) |
 | `apps/web/app/[slug]/ikaro-trial/{page,signup/page,account-created/page,account-unverified/page,terms/page,privacy/page}.tsx` | ✅ Built | M26-S33 (thin; owner slug only through `isOwnerSlug`, `notFound()` otherwise; metadata and chrome from `features/billing/api/ikaro-trial-page.server.ts`) |
 | `apps/web/features/billing/components/public/IkaroTrialDetails.tsx`, `TrialPriceTable.tsx` | ✅ Built | M26-S33 (`02`, `02c`, `02d`) |
 | `apps/web/features/billing/components/public/TrialGoogleStep.tsx`, `TrialAlreadyUsedNotice.tsx`, `TrialEntryFlow.tsx` | ✅ Built | M26-S33 (`03`, `03c`; `TrialEntryFlow` picks the step from the signup session) |
@@ -44,7 +44,7 @@
 
 ## Screen 1 (`01`) — Ikaro hotsite with trial CTA (`TrialSignupCtaModule`)
 
-**File:** `apps/web/shells/hotsite/components/TrialSignupCtaModule.tsx` (GAP; mirrors `BookingCtaModule` in the same folder). Hero, booking CTA and `HotsiteAuthBar` EXIST.
+**File:** `apps/web/shells/hotsite/components/TrialSignupCtaModule.tsx` (built, M26-S34; mirrors `BookingCtaModule` in the same folder). Hero, booking CTA and `HotsiteAuthBar` EXIST.
 **Props:** `{ variant?: 'centered'|'left-aligned'; title: string; subtitle?: string; ctaLabel: string }` plus the section-level `presentation.surface` (same as every other hotsite module; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA) . Button links to `/ikaro-trial`.
 **BFF call:** `GET /v1/public/platform/manifest/ikaro` (existing; new module type `TRIAL_SIGNUP_CTA`).
 **States:** static. **Mobile:** sections stack, buttons centered, not full width on desktop.
@@ -52,7 +52,7 @@
 
 ## Screen 2 (`02` / `02b` / `02c` / `02d`) — /ikaro-trial details (`IkaroTrialDetails`, `TrialPriceTable`)
 
-**File:** `apps/web/app/[slug]/ikaro-trial/page.tsx` (thin) rendering `apps/web/features/billing/components/public/IkaroTrialDetails.tsx` and `TrialPriceTable.tsx`; `/ikaro-trial` is rewritten in `proxy.ts` to the platform-owner slug (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § The `/ikaro-trial` pages; GAP, M26-S33). Prices come from `usePublicPrices` (retry for `02d`). Table rows built from the price list; feature texts are i18n keys (both locales).
+**File:** `apps/web/app/[slug]/ikaro-trial/page.tsx` (thin) rendering `apps/web/features/billing/components/public/IkaroTrialDetails.tsx` and `TrialPriceTable.tsx`; `/ikaro-trial` is rewritten in `proxy.ts` to the platform-owner slug (`docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § The `/ikaro-trial` pages; built, M26-S33). Prices come from `usePublicPrices` (retry for `02d`). Table rows built from the price list; feature texts are i18n keys (both locales).
 **Props:** `{ country: 'BR'|'US' }` (switch state, default from browser locale, BR if unknown; only `BR` is offered until M28, `02b` is a documented non-goal).
 **BFF call:**
 ```

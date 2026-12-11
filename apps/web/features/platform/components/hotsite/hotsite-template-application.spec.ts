@@ -18,6 +18,10 @@ import {
   shouldConfirmUndo,
   undoSnapshotAfterApply,
 } from './hotsite-template-application';
+import {
+  NON_OWNER_CONTEXT,
+  OWNER_CONTEXT,
+} from '@/features/platform/hotsite/owner-context.fixture';
 
 const TENANT = 'tenant-1';
 const OWN = `tenants/${TENANT}/hotsite`;
@@ -186,11 +190,52 @@ describe('applyTemplateResult', () => {
   it('replaces the presentation and keeps the rest of the draft', () => {
     const draft = draftOf([module('ABOUT', {})]);
 
-    const next = applyTemplateResult(draft, result);
+    const next = applyTemplateResult(draft, result, NON_OWNER_CONTEXT);
 
-    expect(contentOf(next)).toEqual(result.content);
+    expect(next.branding).toEqual(result.content.branding);
+    expect(next.seo).toEqual(result.content.seo);
+    expect(next.layout.find((m) => m.type === 'HERO')).toEqual(module('HERO', { title: 'novo' }));
     expect(next.isPublished).toBe(true);
     expect(next.updatedAt).toBe(draft.updatedAt);
+  });
+
+  describe('the call-to-action row only the platform owner holds', () => {
+    const typesOf = (draft: HotsiteAdminContentResponse): string[] =>
+      draft.layout.map((m) => m.type);
+    const cta = module('TRIAL_SIGNUP_CTA', { title: 'Meu teste', ctaLabel: 'Ir' });
+    const withLayout = (layout: HotsiteModuleResponse[]): ApplyHotsiteTemplateResponse =>
+      ({ ...result, content: { ...result.content, layout } }) as ApplyHotsiteTemplateResponse;
+
+    it('gives the owner the disabled row after an apply that carries none', () => {
+      const next = applyTemplateResult(draftOf([]), result, OWNER_CONTEXT);
+
+      expect(next.layout.at(-1)).toMatchObject({ type: 'TRIAL_SIGNUP_CTA', enabled: false });
+    });
+
+    it("keeps the owner's own saved module as the server returned it", () => {
+      const next = applyTemplateResult(
+        draftOf([]),
+        withLayout([module('HERO', {}), cta]),
+        OWNER_CONTEXT,
+      );
+
+      expect(next.layout.filter((m) => m.type === 'TRIAL_SIGNUP_CTA')).toEqual([cta]);
+    });
+
+    it('adds nothing for another tenant', () => {
+      expect(typesOf(applyTemplateResult(draftOf([]), result, NON_OWNER_CONTEXT))).not.toContain(
+        'TRIAL_SIGNUP_CTA',
+      );
+    });
+
+    it('undo puts back the layout from before the apply', () => {
+      const before = draftOf([module('HERO', { title: 'antes' })]);
+      const applied = applyTemplateResult(before, result, OWNER_CONTEXT);
+
+      const restored = restoreUndoSnapshot(applied, undoSnapshotAfterApply(before, applied));
+
+      expect(restored.layout).toEqual(before.layout);
+    });
   });
 });
 

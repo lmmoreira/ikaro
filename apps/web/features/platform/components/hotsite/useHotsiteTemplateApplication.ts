@@ -11,6 +11,8 @@ import {
   useApplyHotsiteTemplate,
   useHotsiteTemplates,
 } from '@/features/platform/hotsite/useHotsite';
+import type { LayoutOwnerContext } from '@/features/platform/hotsite/default-layout';
+import { useLayoutOwnerContext } from './useLayoutOwnerContext';
 import {
   applyTemplateResult,
   buildApplyRequest,
@@ -169,6 +171,7 @@ interface AppliedState {
 
 interface AppliedHandlerDeps {
   readonly latestDraft: DraftRef;
+  readonly ownerContext: LayoutOwnerContext;
   readonly setDraft: SetDraft;
   readonly onDraftChanged: () => void;
   readonly record: (
@@ -183,7 +186,7 @@ interface AppliedHandlerDeps {
 function createAppliedHandler(deps: AppliedHandlerDeps): (r: ApplyHotsiteTemplateResponse) => void {
   return (result) => {
     const before = deps.latestDraft.current;
-    const next = applyTemplateResult(before, result);
+    const next = applyTemplateResult(before, result, deps.ownerContext);
     deps.record(before, next);
     deps.setApplied({
       id: result.appliedTemplate.id,
@@ -212,6 +215,7 @@ export function useHotsiteTemplateApplication({
 }: UseHotsiteTemplateApplicationArgs): HotsiteTemplatesController {
   const catalogue = useHotsiteTemplates();
   const latestDraft = useLatest(draft);
+  const ownerContext = useLayoutOwnerContext(draft.isPlatformOwner);
   const [applied, setApplied] = useState<AppliedState | null>(null);
   const undoStep = useUndoStep({
     latestDraft,
@@ -224,6 +228,7 @@ export function useHotsiteTemplateApplication({
     tenantId,
     onApplied: createAppliedHandler({
       latestDraft,
+      ownerContext,
       setDraft,
       onDraftChanged,
       record: undoStep.record,

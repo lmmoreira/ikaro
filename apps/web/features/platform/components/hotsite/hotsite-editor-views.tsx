@@ -8,6 +8,7 @@ import type {
 import { ModuleConfigShell } from '@/features/platform/components/hotsite/modules/ModuleConfigShell';
 import { MODULE_CONFIG_PANELS } from './hotsite-editor-lazy-panels';
 import { useLockedModulePanel } from './locked-module-panels-context';
+import { useApplyBlockedMessage } from './useApplyBlockedMessage';
 import type { ActionBanner } from './useHotsiteActionFeedback';
 import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error-message';
 import { hasQuestionValidationError } from './modules/LeadFormSortableQuestion';
@@ -179,12 +180,18 @@ export function ModuleConfigView({
 }): React.JSX.Element {
   const Panel = MODULE_CONFIG_PANELS[type];
   const lockedPanel = useLockedModulePanel(type);
+  const applyBlockedMessage = useApplyBlockedMessage(type, localData);
   if (!Panel) return <></>;
   // A module the plan does not hold has nothing to apply, preview or discard: the locked card is
   // the whole screen (the topbar already carries the way back), not content beside a button pane.
   if (lockedPanel) return <>{lockedPanel}</>;
   return (
-    <ModuleConfigShell onBack={onBack} onApply={onApply} onPreview={onPreview}>
+    <ModuleConfigShell
+      onBack={onBack}
+      onApply={onApply}
+      onPreview={onPreview}
+      applyBlockedMessage={applyBlockedMessage}
+    >
       <Panel data={localData} onChange={onChange} layout={layout} />
     </ModuleConfigShell>
   );

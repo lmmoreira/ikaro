@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { HotsiteAdminContentResponse } from '@ikaro/types';
+import { materializeLayout } from '@/features/platform/hotsite/default-layout';
 import { executeHotsitePublish } from './hotsite-editor-publish';
+import { isValidModuleData } from '@/features/platform/hotsite/module-schemas';
+import {
+  NON_OWNER_CONTEXT,
+  OWNER_CONTEXT,
+} from '@/features/platform/hotsite/owner-context.fixture';
 
 vi.mock('@/features/platform/hotsite/strip-resolved-image-urls', () => ({
   stripResolvedImageUrls: vi.fn((branding, layout, seo) => ({ branding, layout, seo })),
@@ -34,6 +40,7 @@ describe('executeHotsitePublish', () => {
       content,
       leadFormConfig: { audienceMode: 'GUEST_AND_CUSTOMER', questions: [] },
       tenantId: 'tenant-1',
+      ownerContext: NON_OWNER_CONTEXT,
       locale: 'pt-BR',
       updateConfig,
       publishHotsite,
@@ -82,6 +89,7 @@ describe('executeHotsitePublish', () => {
       content: withPresentation,
       leadFormConfig: null,
       tenantId: 'tenant-1',
+      ownerContext: NON_OWNER_CONTEXT,
       locale: 'pt-BR',
       updateConfig,
       publishHotsite: { mutateAsync: vi.fn().mockResolvedValue({}) },
@@ -108,6 +116,7 @@ describe('executeHotsitePublish', () => {
       content,
       leadFormConfig: null,
       tenantId: 'tenant-1',
+      ownerContext: NON_OWNER_CONTEXT,
       locale: 'pt-BR',
       updateConfig,
       publishHotsite,
@@ -133,6 +142,7 @@ describe('executeHotsitePublish', () => {
       content,
       leadFormConfig: null,
       tenantId: 'tenant-1',
+      ownerContext: NON_OWNER_CONTEXT,
       locale: 'pt-BR' as const,
       updateConfig: { mutateAsync: vi.fn().mockResolvedValue({ ...content }) },
       publishHotsite: { mutateAsync: vi.fn().mockResolvedValue({}) },
@@ -144,6 +154,65 @@ describe('executeHotsitePublish', () => {
       ...overrides,
     };
   }
+
+  describe("the platform owner's call-to-action row", () => {
+    const savedLayout = () =>
+      materializeLayout([], OWNER_CONTEXT) as HotsiteAdminContentResponse['layout'];
+    const typesOf = (draft: HotsiteAdminContentResponse): string[] =>
+      draft.layout.map((module) => module.type);
+
+    it("saves an owner's unrelated change with the untouched row in the body, and every body entry validates", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({ ...content });
+      const args = buildArgs({
+        content: { ...content, layout: savedLayout() } as HotsiteAdminContentResponse,
+        ownerContext: OWNER_CONTEXT,
+        updateConfig: { mutateAsync },
+      });
+
+      await executeHotsitePublish(args);
+
+      const body = mutateAsync.mock.calls[0][0];
+      const row = body.layout.find((m: { type: string }) => m.type === 'TRIAL_SIGNUP_CTA');
+      expect(row).toMatchObject({ enabled: false });
+      for (const entry of body.layout) {
+        expect(isValidModuleData(entry.type, entry.data), entry.type).toBe(true);
+      }
+    });
+
+    it('re-materializes the saved layout for the owner, so the row survives the save', async () => {
+      const setDraft = vi.fn();
+      const args = buildArgs({
+        content: { ...content, layout: savedLayout() } as HotsiteAdminContentResponse,
+        updateConfig: { mutateAsync: vi.fn().mockResolvedValue({ ...content, layout: [] }) },
+        ownerContext: OWNER_CONTEXT,
+        setDraft,
+      });
+
+      await executeHotsitePublish(args);
+
+      const [updater] = setDraft.mock.calls[0];
+      expect(typesOf(updater({ ...content } as HotsiteAdminContentResponse))).toContain(
+        'TRIAL_SIGNUP_CTA',
+      );
+    });
+
+    it("never lets another tenant's save carry the type, even if the response held it", async () => {
+      const cta = { type: 'TRIAL_SIGNUP_CTA', enabled: true, data: { title: 'T', ctaLabel: 'C' } };
+      const setDraft = vi.fn();
+      const args = buildArgs({
+        updateConfig: { mutateAsync: vi.fn().mockResolvedValue({ ...content, layout: [cta] }) },
+        ownerContext: NON_OWNER_CONTEXT,
+        setDraft,
+      });
+
+      await executeHotsitePublish(args);
+
+      const [updater] = setDraft.mock.calls[0];
+      expect(typesOf(updater({ ...content } as HotsiteAdminContentResponse))).not.toContain(
+        'TRIAL_SIGNUP_CTA',
+      );
+    });
+  });
 
   it('reports the saved draft once the save succeeds, before publishing', async () => {
     const args = buildArgs();
@@ -203,6 +272,7 @@ describe('executeHotsitePublish', () => {
       content,
       leadFormConfig: null,
       tenantId: 'tenant-1',
+      ownerContext: NON_OWNER_CONTEXT,
       locale: 'pt-BR',
       updateConfig: failing,
       publishHotsite: { mutateAsync: vi.fn() },

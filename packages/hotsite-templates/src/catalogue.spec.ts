@@ -1,4 +1,4 @@
-import { HOTSITE_TEMPLATE_IDS } from '@ikaro/types';
+import { HOTSITE_TEMPLATE_IDS, OWNER_ONLY_HOTSITE_MODULE_TYPES } from '@ikaro/types';
 import {
   HOTSITE_MODULE_TYPES,
   HotsiteBrandingSchema,
@@ -20,7 +20,7 @@ const LayoutSchema = z.array(HotsiteModuleSchema);
 // Module types a template never carries: only the platform-owner tenant may hold them, and a
 // template can be applied to any tenant (docs/HOTSITE_DYNAMIC_ARCHITECTURE.md § 12. Template
 // Catalogue). The owner's own module survives an apply in the materializer, not through a template.
-const OWNER_ONLY_MODULE_TYPES: readonly string[] = ['TRIAL_SIGNUP_CTA'];
+const OWNER_ONLY_MODULE_TYPES: readonly string[] = OWNER_ONLY_HOTSITE_MODULE_TYPES;
 const TEMPLATE_MODULE_TYPES = HOTSITE_MODULE_TYPES.filter(
   (type) => !OWNER_ONLY_MODULE_TYPES.includes(type),
 );

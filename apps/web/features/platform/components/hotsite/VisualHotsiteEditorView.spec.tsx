@@ -20,7 +20,7 @@ vi.mock('./hotsite-editor-lazy-panels', () => ({
     draft: { layout: { type: string; data: Record<string, unknown> }[] };
     selection?: {
       selectedType: string | null;
-      onSelect: (type: 'CONTACT') => void;
+      onSelect: (type: 'CONTACT' | 'TRIAL_SIGNUP_CTA') => void;
     };
   }) => {
     const contact = draft.layout.find((module) => module.type === 'CONTACT');
@@ -38,6 +38,13 @@ vi.mock('./hotsite-editor-lazy-panels', () => ({
           onClick={() => selection?.onSelect('CONTACT')}
         >
           select contact
+        </button>
+        <button
+          type="button"
+          data-testid="mock-select-trial-signup-cta"
+          onClick={() => selection?.onSelect('TRIAL_SIGNUP_CTA')}
+        >
+          select call to action
         </button>
       </div>
     );
@@ -129,6 +136,16 @@ const DRAFT: HotsiteAdminContentResponse = {
   seo: { title: null, description: null, ogImageUrl: '' },
   isPublished: false,
   updatedAt: '2026-07-01T00:00:00.000Z',
+  isPlatformOwner: false,
+};
+
+const OWNER_DRAFT_WITH_CTA: HotsiteAdminContentResponse = {
+  ...DRAFT,
+  isPlatformOwner: true,
+  layout: [
+    { type: 'HERO', enabled: true, data: {} },
+    { type: 'TRIAL_SIGNUP_CTA', enabled: true, data: { title: 'T', ctaLabel: 'C' } },
+  ],
 };
 
 const DRAFT_WITH_CONTACT: HotsiteAdminContentResponse = {
@@ -442,6 +459,104 @@ describe('VisualHotsiteEditorView', () => {
     await user.click(screen.getByTestId('layout-row-configure'));
 
     expect(props.onSelectModule).toHaveBeenCalledWith('CONTACT');
+  });
+
+  it("lists the platform owner's call-to-action row in the structure and opens it through onSelectModule", async () => {
+    const user = userEvent.setup();
+    const { props } = renderView({
+      draft: {
+        ...DRAFT,
+        isPlatformOwner: true,
+        layout: [
+          { type: 'HERO', enabled: true, data: {} },
+          { type: 'TRIAL_SIGNUP_CTA', enabled: false, data: { title: 'T', ctaLabel: 'C' } },
+        ],
+      },
+    });
+
+    const structure = screen.getByTestId('visual-structure');
+    expect(
+      within(structure)
+        .getAllByTestId('layout-row')
+        .map((row) => row.dataset.moduleType),
+    ).toEqual(['HERO', 'TRIAL_SIGNUP_CTA']);
+
+    await user.click(
+      within(structure)
+        .getAllByTestId('layout-row-configure')
+        .find((button) => button.dataset.moduleType === 'TRIAL_SIGNUP_CTA')!,
+    );
+    expect(props.onSelectModule).toHaveBeenCalledWith('TRIAL_SIGNUP_CTA');
+  });
+
+  it('lists no call-to-action row and no Configure for it when the tenant is not the platform owner', () => {
+    renderView({
+      draft: {
+        ...DRAFT,
+        isPlatformOwner: false,
+        layout: [{ type: 'HERO', enabled: true, data: {} }],
+      },
+    });
+
+    const structure = screen.getByTestId('visual-structure');
+    expect(
+      within(structure)
+        .getAllByTestId('layout-row')
+        .map((row) => row.dataset.moduleType),
+    ).not.toContain('TRIAL_SIGNUP_CTA');
+    expect(
+      within(structure)
+        .getAllByTestId('layout-row-configure')
+        .map((button) => button.dataset.moduleType),
+    ).not.toContain('TRIAL_SIGNUP_CTA');
+  });
+
+  it('reports the call-to-action section picked in the preview', async () => {
+    const user = userEvent.setup();
+    const { props } = renderView({ draft: OWNER_DRAFT_WITH_CTA });
+
+    await user.click(screen.getByTestId('mock-select-trial-signup-cta'));
+
+    expect(props.onSelectModule).toHaveBeenCalledWith('TRIAL_SIGNUP_CTA');
+  });
+
+  it('names the call to action in the preview status and hosts its panel in the inspector', () => {
+    renderView({
+      draft: OWNER_DRAFT_WITH_CTA,
+      visualContext: {
+        kind: 'module',
+        type: 'TRIAL_SIGNUP_CTA',
+        localData: { title: 'Teste grátis por 14 dias', ctaLabel: 'Testar' },
+      },
+    });
+
+    expect(screen.getByTestId('mock-canvas')).toHaveAttribute('data-selected', 'TRIAL_SIGNUP_CTA');
+    expect(screen.getByTestId('visual-preview-status')).toHaveTextContent(
+      'Rascunho — selecionado: Chamada para teste grátis',
+    );
+    const inspector = screen.getByTestId('visual-inspector');
+    expect(
+      within(inspector).getByRole('heading', { name: 'Chamada para teste grátis' }),
+    ).toBeInTheDocument();
+    expect(within(inspector).getByTestId('mock-panel-title')).toHaveValue(
+      'Teste grátis por 14 dias',
+    );
+  });
+
+  it('keeps a disabled call to action selectable and says it is not shown in the preview', () => {
+    renderView({
+      draft: {
+        ...OWNER_DRAFT_WITH_CTA,
+        layout: [{ type: 'TRIAL_SIGNUP_CTA', enabled: false, data: { title: 'T', ctaLabel: 'C' } }],
+      },
+      visualContext: {
+        kind: 'module',
+        type: 'TRIAL_SIGNUP_CTA',
+        localData: { title: 'T', ctaLabel: 'C' },
+      },
+    });
+
+    expect(screen.getByTestId('visual-inspector-disabled-note')).toBeInTheDocument();
   });
 
   it('shows the neutral empty state when nothing is selected', () => {

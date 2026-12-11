@@ -96,6 +96,7 @@ function makeDraft(
     seo: { title: null, description: null, ogImageUrl: '' },
     isPublished: false,
     updatedAt: '2026-07-08T00:00:00.000Z',
+    isPlatformOwner: false,
     ...overrides,
   };
 }
@@ -405,6 +406,62 @@ describe('HotsitePreviewCanvas', () => {
     await user.click(await screen.findByTestId('preview-section-select'));
 
     expect(onSelect).toHaveBeenCalledWith('HERO');
+  });
+
+  describe('the platform owner call to action in the preview', () => {
+    const CTA = {
+      title: 'Teste grátis por 14 dias',
+      ctaLabel: 'Testar grátis por 14 dias',
+    };
+    const draftWithCta = (enabled: boolean) =>
+      makeDraft({
+        isPlatformOwner: true,
+        layout: [...makeDraft().layout, { type: 'TRIAL_SIGNUP_CTA', enabled, data: CTA }],
+      });
+
+    it('renders the enabled call to action as a selectable section whose link is inert', async () => {
+      mockFetchManifest.mockResolvedValue(makeManifest());
+      const onSelect = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(
+        <HotsitePreviewCanvas
+          draft={draftWithCta(true)}
+          selection={{ selectedType: null, onSelect }}
+        />,
+      );
+
+      const link = await screen.findByTestId('trial-signup-cta-link');
+      expect(link.closest('[inert]')).not.toBeNull();
+      // The overlay appears once the wrapper has seen the module render an element (an effect), a tick
+      // after the link itself is in the document.
+      const overlay = await waitFor(() => {
+        const found = screen
+          .queryAllByTestId('preview-section-select')
+          .find((element) => element.dataset.moduleType === 'TRIAL_SIGNUP_CTA');
+        expect(found).toBeDefined();
+        return found as HTMLElement;
+      });
+      await user.click(overlay);
+      expect(onSelect).toHaveBeenCalledWith('TRIAL_SIGNUP_CTA');
+    });
+
+    it('renders no section and no overlay for a disabled call to action', async () => {
+      mockFetchManifest.mockResolvedValue(makeManifest());
+      renderWithIntl(
+        <HotsitePreviewCanvas
+          draft={draftWithCta(false)}
+          selection={{ selectedType: null, onSelect: vi.fn() }}
+        />,
+      );
+
+      await screen.findByTestId('preview-section-select');
+      expect(screen.queryByTestId('trial-signup-cta-link')).toBeNull();
+      expect(
+        screen
+          .getAllByTestId('preview-section-select')
+          .some((element) => element.dataset.moduleType === 'TRIAL_SIGNUP_CTA'),
+      ).toBe(false);
+    });
   });
 
   it('marks only the selected module as selected', async () => {

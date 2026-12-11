@@ -40,6 +40,7 @@ import {
 import { executeHotsitePublish } from './hotsite-editor-publish';
 import { applyModuleConfig } from './hotsite-module-buffer';
 import { useHotsiteTemplateApplication } from './useHotsiteTemplateApplication';
+import { useLayoutOwnerContext } from './useLayoutOwnerContext';
 import { useModuleConfigDiscard } from './useModuleConfigDiscard';
 import { ModuleConfigDiscardDialog } from './modules/ModuleConfigDiscardDialog';
 import { useHotsiteLeaveGuard } from './useHotsiteLeaveGuard';
@@ -75,9 +76,10 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
   // `initial` itself never changes under an already-mounted editor. A save (handlePublish) DOES
   // need to refresh this state afterward, but via an explicit setDraft() call using the mutation's
   // response — not by feeding a new `initial` prop back in — see handlePublish's comment on why.
+  const ownerContext = useLayoutOwnerContext(initial.isPlatformOwner);
   const [draft, setDraft] = useState<HotsiteAdminContentResponse>(() => ({
     ...initial,
-    layout: materializeLayout(initial.layout),
+    layout: materializeLayout(initial.layout, ownerContext),
   }));
   const [actionBanner, setActionBanner] = useState<ActionBanner | null>(null);
   const { tenantId, tenantSlug } = useTenant();
@@ -179,6 +181,7 @@ export function HotsiteEditor({ initial }: HotsiteEditorProps): React.JSX.Elemen
       content: contentOverride ?? draft,
       leadFormConfig: leadFormOverride ?? leadFormConfigDraft,
       tenantId,
+      ownerContext,
       locale,
       updateConfig,
       publishHotsite,

@@ -1,7 +1,10 @@
 'use client';
 
 import type { HotsiteAdminContentResponse } from '@ikaro/types';
-import { materializeLayout } from '@/features/platform/hotsite/default-layout';
+import {
+  materializeLayout,
+  type LayoutOwnerContext,
+} from '@/features/platform/hotsite/default-layout';
 import { stripResolvedImageUrls } from '@/features/platform/hotsite/strip-resolved-image-urls';
 import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error-message';
 import type { ActionBanner } from './useHotsiteActionFeedback';
@@ -27,6 +30,7 @@ type PublishArgs = {
   readonly content: HotsiteAdminContentResponse;
   readonly leadFormConfig: LeadFormConfigDraft | null;
   readonly tenantId: string;
+  readonly ownerContext: LayoutOwnerContext;
   readonly locale: 'pt-BR' | 'en';
   readonly updateConfig: HotsiteMutation;
   readonly publishHotsite: PublishMutation;
@@ -82,6 +86,7 @@ async function persistDraft({
   content,
   leadFormConfig,
   tenantId,
+  ownerContext,
   updateConfig,
   setDraft,
   onSaved,
@@ -102,6 +107,7 @@ async function persistDraft({
     ...leadFormConfig,
   });
 
-  setDraft((current) => ({ ...current, ...updated, layout: materializeLayout(updated.layout) }));
-  onSaved?.({ ...content, ...updated, layout: materializeLayout(updated.layout) });
+  const materialized = materializeLayout(updated.layout, ownerContext);
+  setDraft((current) => ({ ...current, ...updated, layout: materialized }));
+  onSaved?.({ ...content, ...updated, layout: materialized });
 }

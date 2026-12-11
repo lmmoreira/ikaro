@@ -5,6 +5,7 @@ import type { LeadFormModuleData } from '@ikaro/types';
 import {
   buildContentStageClasses,
   contentItemsClass,
+  sectionButton,
   sectionHeadingFont,
 } from '@/features/platform/hotsite/module-styles';
 import {
@@ -18,13 +19,6 @@ interface LeadFormModuleProps extends SectionPresentationProps {
   readonly data: LeadFormModuleData;
   readonly slug: string;
 }
-
-const btnStyle: React.CSSProperties = {
-  backgroundColor: 'var(--ba-btn-bg)',
-  color: 'var(--ba-btn-text)',
-  borderColor: 'var(--ba-btn-border)',
-  borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
-};
 
 function resolveSectionBg(bgStyle: LeadFormModuleData['bgStyle']): string {
   return bgStyle === 'background' ? 'var(--ba-background)' : 'var(--ba-primary)';
@@ -43,10 +37,12 @@ function LeadFormContent({
   data,
   slug,
   large = false,
+  onSurface,
 }: {
   readonly data: LeadFormModuleData;
   readonly slug: string;
   readonly large?: boolean;
+  readonly onSurface: boolean;
 }): React.JSX.Element {
   const textColor = resolveTextColor(data.bgStyle);
 
@@ -73,12 +69,7 @@ function LeadFormContent({
           {data.subtitle}
         </p>
       )}
-      <Link
-        href={`/${slug}/lead-form`}
-        data-testid="lead-form-cta"
-        style={btnStyle}
-        className="inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90"
-      >
+      <Link href={`/${slug}/lead-form`} data-testid="lead-form-cta" {...sectionButton(onSurface)}>
         {data.ctaLabel}
       </Link>
     </>
@@ -122,7 +113,7 @@ export function LeadFormModule({
             className={`grid grid-cols-1 gap-12 ${itemsClass} ${hasRightPanel ? 'sm:grid-cols-2' : ''}`}
           >
             <div>
-              <LeadFormContent data={data} slug={slug} />
+              <LeadFormContent data={data} slug={slug} onSurface={sectionTokens !== undefined} />
             </div>
             {bgUrl && (
               <div className="relative aspect-[21/9] sm:aspect-auto sm:h-full sm:min-h-[15.6vw]">
@@ -177,7 +168,12 @@ export function LeadFormModule({
     >
       <div className={stageClassName}>
         <div className={wrapperClassName}>
-          <LeadFormContent data={data} slug={slug} large={isImmersive} />
+          <LeadFormContent
+            data={data}
+            slug={slug}
+            large={isImmersive}
+            onSurface={sectionTokens !== undefined}
+          />
         </div>
       </div>
     </HotsiteSectionShell>

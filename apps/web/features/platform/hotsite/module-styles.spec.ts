@@ -3,6 +3,7 @@ import {
   LEGACY_SECTION_PADDING,
   legacySectionBackground,
   sectionCardBackground,
+  sectionButton,
   sectionCardTextColor,
   sectionHeadingStyle,
   sectionTextColor,
@@ -56,5 +57,32 @@ describe('sectionCardTextColor (TD51-S05)', () => {
 
   it('keeps the page text colour on the page-background card of an alternate section', () => {
     expect(sectionCardTextColor('alt')).toBe(sectionTextColor);
+  });
+});
+
+describe('sectionButton', () => {
+  it('is the branded button by default, with the exact style and class every module used before', () => {
+    expect(sectionButton(false)).toEqual({
+      style: {
+        backgroundColor: 'var(--ba-btn-bg)',
+        color: 'var(--ba-btn-text)',
+        borderColor: 'var(--ba-btn-border)',
+        borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
+      },
+      className:
+        'inline-block border-2 px-8 py-3 font-semibold transition-all hover:bg-[var(--ba-btn-hover-bg)] hover:opacity-90',
+    });
+  });
+
+  it('is the section surface inverted on an explicit surface, without the branded hover fill', () => {
+    expect(sectionButton(true)).toEqual({
+      style: {
+        backgroundColor: 'var(--ba-section-text)',
+        color: 'var(--ba-section-button-text, var(--ba-section-bg))',
+        borderColor: 'var(--ba-section-text)',
+        borderRadius: 'var(--ba-btn-radius, var(--ba-radius))',
+      },
+      className: 'inline-block border-2 px-8 py-3 font-semibold transition-all hover:opacity-90',
+    });
   });
 });

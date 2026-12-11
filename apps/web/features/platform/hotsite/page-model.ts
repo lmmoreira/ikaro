@@ -37,12 +37,14 @@ export type {
 // var(--ba-background), same reasoning as HERO/BOOKING_CTA/FOOTER's own self-contained treatment.
 // LEAD_FORM included for the same reason as BOOKING_CTA: it manages its own section background
 // via bgStyle (primary/background), same shape family, same self-contained treatment (M20-S07).
+// TRIAL_SIGNUP_CTA is a fixed secondary-colour band by default, so it never joins the alternation.
 const NON_ALTERNATING_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
   'HERO',
   'BOOKING_CTA',
   'FOOTER',
   'CHATBOT',
   'LEAD_FORM',
+  'TRIAL_SIGNUP_CTA',
 ]);
 
 const MODULE_SCHEMAS = {
@@ -98,13 +100,7 @@ export function shouldSkipDivider(
 // NAVIGATION is page chrome, consumed by the top bar through resolveHotsiteNavigation(); it is not
 // a section, so it never becomes a plan item, never takes part in alternation, and never shifts
 // the "first section has no divider" rule.
-// TRIAL_SIGNUP_CTA is listed until its component ships (M26-S34): HotsiteModuleView renders nothing
-// for it, and a plan item that renders nothing would still take an alternation slot and add a stray
-// divider. M26-S34 removes it here and decides whether it alternates.
-const NON_SECTION_TYPES: ReadonlySet<HotsiteModuleType> = new Set([
-  'NAVIGATION',
-  'TRIAL_SIGNUP_CTA',
-]);
+const NON_SECTION_TYPES: ReadonlySet<HotsiteModuleType> = new Set(['NAVIGATION']);
 
 // A plan item whose component actually draws a section. Gallery and Testimonials render nothing for
 // valid but empty data (no images, no items), so a link to them would point at an anchor that does
