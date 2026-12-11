@@ -40,7 +40,9 @@ test.describe('billing: cancel and reactivate', () => {
     await test.step('cancel: the paid period is kept and the Resumo says when it ends', async () => {
       await openBillingPage(page);
       await paneButton(page, 'cancel').click();
-      await expect(page).toHaveURL(/\/dashboard\/billing\/cancel$/);
+      // The cancel page is visited once per run: a dev server compiles it on that visit (and again after
+      // it sat idle), which takes longer than the default expectation.
+      await expect(page).toHaveURL(/\/dashboard\/billing\/cancel$/, { timeout: 20_000 });
       await expect(page.getByTestId('cancel-when')).toBeVisible();
       await page.getByTestId('cancel-confirm').click();
 

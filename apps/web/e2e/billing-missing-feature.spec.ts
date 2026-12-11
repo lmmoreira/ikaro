@@ -232,6 +232,20 @@ test.describe('billing: a tenant without a feature', () => {
           await expect(lockedCard(managerPage, feature).first(), type).toBeVisible();
         }
       });
+
+      // UC-122 A4 (M26-S35): the way forward from a locked feature is the Plano tab. The profile tenants are
+      // exempt, so that tab shows only the exempt notice; the click-through is what is asserted here, the
+      // plan editor is `billing-plan.spec.ts`.
+      await test.step('manager: "Contratar este recurso" opens the Plano tab of the billing page', async () => {
+        await managerPage.goto('/dashboard/settings');
+        const [locked] = profile.missing.filter((feature) =>
+          SETTINGS_SECTION_FEATURES.includes(feature),
+        );
+        await lockedCard(managerPage, locked!).getByTestId('locked-feature-buy').click();
+
+        await expect(managerPage).toHaveURL(/\/dashboard\/billing\?tab=plan$/);
+        await expect(managerPage.getByTestId('billing-tabs')).toBeVisible();
+      });
     });
   }
 });
