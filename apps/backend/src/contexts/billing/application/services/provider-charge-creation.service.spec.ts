@@ -254,6 +254,36 @@ describe('ProviderChargeCreationService', () => {
     expect(provider.charges.size).toBe(1);
   });
 
+  it('the creation-failure line carries the attempt number the stuck-creation alert reads', async () => {
+    await seedAccount();
+    const warn = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
+    warn.mockClear();
+    const attemptsLogged = () =>
+      warn.mock.calls
+        .filter(([message]) => String(message).startsWith('billing_charge_creation_failed'))
+        .map(([, context]) => (context as { attempts: number }).attempts);
+
+    // A first failure is attempt 1 (the claim counts the attempt, the line carries it).
+    provider.failNextCall('UNAVAILABLE');
+    await expect(run()).resolves.toBe('PROVIDER_FAILED');
+    expect(attemptsLogged()).toEqual([1]);
+
+    // A charge that already had two attempts fails on its third: the number the alert reads.
+    const retried = new ChargeBuilder()
+      .withTenantId(tenantId)
+      .withSubscriptionId(charge.subscriptionId)
+      .withPeriod('2026-04-10', '2026-05-09')
+      .withCreationAttempts(2, new Date(NOW.getTime() - 24 * 3_600_000))
+      .build();
+    await charges.save(retried);
+    provider.failNextCall('UNAVAILABLE');
+    await expect(
+      service.execute({ tenantId, chargeId: retried.id, correlationId: CORRELATION_ID }),
+    ).resolves.toBe('PROVIDER_FAILED');
+    expect(attemptsLogged()).toEqual([1, 3]);
+    warn.mockRestore();
+  });
+
   it('PROVIDER_FAILED: an account already bound to another provider customer never gets a charge created against a different one', async () => {
     await seedAccount((b) => b.withProvider('ASAAS', 'cus_bound_elsewhere'));
 

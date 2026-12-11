@@ -285,7 +285,7 @@ The HTML screens were redrawn in the 2026-10-27 follow-up (script-assisted, then
 - **Trial with a paid first invoice — new screen** `06e-cancel-trial-paid.html` (cancel scheduled at the end of the first paid period, nothing lost: access runs through the trial and the paid month). `06d` stays the immediate-cancel case for a trial with nothing paid, and `06f` the one for a `PAST_DUE` account.
 - **BR billing address — new screen** `02f-billing-identity-br-address-required.html`; the BR Dados tab text now says CPF/CNPJ and the full address are required before the first charge. Error `BILLING_ADDRESS_REQUIRED`, summary field `addressRequired`.
 - **Still to draw in story discovery:** receipts ("Recibo" link on paid Cobranças rows); the dunning, plan-confirmation-reminder (10, 7, 4 days before the trial end) and purge-warning e-mails (templates, not screens; the dunning cadence 1, 3, 7 and 12 days after the due date is already stated in `01c`); the "recovery charge has no period dates" detail on `01d`; the hours-level states of the suspension freeze, including the "payment pending, up to 3 business days" wait after trial end (no tenant-facing screen needed beyond 01i). Drawn since the last review: the confirm-plan step (09), the never-paid discard (10), PAYMENT_REVERSED (01m), OPERATOR (01n), failed payment return (01o), the trial-cancel variants (06d, 06e) and the US Plano panel (02c, 02e).
-- **No operator-facing screens.** Operator work is the short list of operator cases in `docs/RUNBOOKS.md` § Billing (planned); there is still no backoffice UI.
+- **No operator-facing screens.** Operator work is the short list of operator cases in `docs/RUNBOOKS.md` § Billing; there is still no backoffice UI.
 
 ## Addendum 4
 

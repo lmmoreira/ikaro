@@ -103,6 +103,9 @@ export class ProviderWebhookProcessor {
   ) {}
 
   async execute(input: ProviderWebhookInput): Promise<ProviderWebhookResult> {
+    // The instant the delivery reached the use case: the inbox row's `received_at`, so that
+    // `processed_at - received_at` measures the work in between (the provider re-read dominates it).
+    const receivedAt = this.clock.now();
     const event = this.parse(input);
     if (event === null) return 'MALFORMED';
     if (event.type === 'Ignored' || event.type.startsWith('AutoBilling')) {
@@ -115,7 +118,7 @@ export class ProviderWebhookProcessor {
     }
     const target = await this.resolveTarget(input.provider, chargeEvent);
     if (target === null) return 'UNKNOWN_TARGET';
-    return this.process(input, chargeEvent, target);
+    return this.process(input, chargeEvent, target, receivedAt);
   }
 
   // `parseWebhook` is local: the registry entry of the deployment's own BRL profile can parse it.
@@ -182,6 +185,7 @@ export class ProviderWebhookProcessor {
     input: ProviderWebhookInput,
     event: ChargeEvent,
     target: Target,
+    receivedAt: Date,
   ): Promise<ProviderWebhookResult> {
     let status: NormalizedChargeStatus | null = null;
     if (REREAD_TYPES.has(event.type)) {
@@ -195,7 +199,7 @@ export class ProviderWebhookProcessor {
       }
     }
     const fact = toChargeFact(event, status);
-    const inbox = this.inboxRow(input.provider, event, target.charge.tenantId);
+    const inbox = this.inboxRow(input.provider, event, target.charge.tenantId, receivedAt);
     if (fact === null) return this.record(event, inbox);
     const report = await this.applyFact.executeWithReport({
       tenantId: target.charge.tenantId,
@@ -229,15 +233,22 @@ export class ProviderWebhookProcessor {
     return 'RECORDED';
   }
 
-  private inboxRow(provider: BillingProvider, event: ChargeEvent, tenantId: string): ProviderEvent {
-    const now = this.clock.now();
+  // `processedAt` is read when the row is built, right before the apply transaction opens: the
+  // provider re-read is behind it, so the span `receivedAt → processedAt` is the webhook's own
+  // processing time that `billing_kpi_daily` reports (M26-S36).
+  private inboxRow(
+    provider: BillingProvider,
+    event: ChargeEvent,
+    tenantId: string,
+    receivedAt: Date,
+  ): ProviderEvent {
     return {
       provider,
       eventId: event.providerEventId,
       tenantId,
       eventType: event.type,
-      receivedAt: now,
-      processedAt: now,
+      receivedAt,
+      processedAt: this.clock.now(),
     };
   }
 }

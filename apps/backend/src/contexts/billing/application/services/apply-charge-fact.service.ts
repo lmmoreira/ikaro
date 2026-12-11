@@ -53,6 +53,16 @@ export interface ApplyChargeFactReport {
   realigned: boolean;
   /** The open replacement charge the revival made unnecessary, cancelled in the same transaction. */
   cancelledReplacementId: string | null;
+  /** Set when this call made the charge `PAID` (not a duplicate, a no-op or a refunded double payment). */
+  paid: PaidCharge | null;
+}
+
+/** What `billing_charge_paid` reports, kept out of the transaction so only a commit logs it. */
+interface PaidCharge {
+  readonly kind: Charge['kind'];
+  readonly paidAt: Date;
+  readonly appliedAt: Date;
+  readonly reactivated: boolean;
 }
 
 interface FollowUps {
@@ -74,6 +84,7 @@ const NOTHING_APPLIED: Omit<ApplyChargeFactReport, 'result'> = {
   revived: false,
   realigned: false,
   cancelledReplacementId: null,
+  paid: null,
 };
 
 /**
@@ -108,6 +119,13 @@ export class ApplyChargeFactService {
    * (`revived`), whether it moved the plan rows (`realigned`) and which open replacement it cancelled.
    */
   async executeWithReport(input: ApplyChargeFactInput): Promise<ApplyChargeFactReport> {
+    const report = await this.applyInTransaction(input);
+    // After the commit, so a rolled-back or redelivered application never logs a payment twice.
+    this.logPaid(input, report);
+    return report;
+  }
+
+  private applyInTransaction(input: ApplyChargeFactInput): Promise<ApplyChargeFactReport> {
     return this.txManager.run(async () => {
       if (input.inbox && !(await this.providerEvents.insertIfAbsent(input.inbox))) {
         return { ...NOTHING_APPLIED, result: 'DUPLICATE' };
@@ -138,7 +156,45 @@ export class ApplyChargeFactService {
         revived: outcome.revived,
         realigned: outcome.realigned,
         cancelledReplacementId: followUps.cancelledReplacement?.id ?? null,
+        paid: this.paidOf(input, outcome, charge, ctx.now),
       };
+    });
+  }
+
+  // A payment that really made the charge `PAID`: a recorded-`REFUNDED` double payment, a
+  // payment held by a sibling, a duplicate and a no-op are not one.
+  private paidOf(
+    input: ApplyChargeFactInput,
+    outcome: ChargeFactOutcome,
+    charge: Charge,
+    appliedAt: Date,
+  ): PaidCharge | null {
+    if (input.fact.type !== 'PAID' || outcome.result !== 'APPLIED' || outcome.doublePaid) {
+      return null;
+    }
+    return {
+      kind: charge.kind,
+      paidAt: input.fact.paidAt,
+      appliedAt,
+      reactivated: outcome.reactivated,
+    };
+  }
+
+  // M26-S36: the one source line of the "paid with no manual action" and "payment to reactivation
+  // time" KPIs. `WEBHOOK` when the delivery's inbox row was written in the transaction; every other
+  // caller (reconcile, the sweep's re-read, the on-demand refresh, a cancel that found the charge
+  // paid) is a provider read, which the webhook should have beaten.
+  private logPaid(input: ApplyChargeFactInput, report: ApplyChargeFactReport): void {
+    if (report.paid === null) return;
+    this.logger.log('billing_charge_paid', {
+      tenantId: input.tenantId,
+      chargeId: input.chargeId,
+      correlationId: input.correlationId,
+      source: input.inbox ? 'WEBHOOK' : 'PROVIDER_READ',
+      kind: report.paid.kind,
+      paidAt: report.paid.paidAt.toISOString(),
+      appliedAt: report.paid.appliedAt.toISOString(),
+      reactivated: report.paid.reactivated,
     });
   }
 

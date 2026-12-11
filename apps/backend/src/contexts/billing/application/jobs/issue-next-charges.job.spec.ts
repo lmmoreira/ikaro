@@ -1,3 +1,4 @@
+import { AppLogger } from '../../../../shared/observability/app-logger';
 import { SubscriptionBuilder } from '../../../../test/builders/billing';
 import { createIssueHarness } from '../../../../test/infrastructure/billing-issue-harness';
 import { BILLING_JOB_PAGE_SIZE } from '../../domain/billing-constants';
@@ -37,6 +38,26 @@ describe('IssueNextChargesJob (UC-113)', () => {
     expect(chargesOf(later)).toHaveLength(0);
     expect(chargesOf(dueA)[0].tenantId).toBe(dueA.tenantId);
     expect(chargesOf(dueB)[0].tenantId).toBe(dueB.tenantId);
+  });
+
+  // M26-S36: the "billing job did not run" alert counts this line, one per run, so its name is pinned.
+  it('logs its one billing_issue_charges_run line per run, with the counts and the correlation id', async () => {
+    const logged = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
+    await h.seedTenant(subscriptionDue('2026-03-20'));
+
+    await run();
+
+    const lines = logged.mock.calls.filter(([message]) => message === 'billing_issue_charges_run');
+    expect(lines).toHaveLength(1);
+    expect(lines[0][1]).toMatchObject({
+      correlationId: 'corr-1',
+      selected: 1,
+      outcomes: { ISSUED: 1 },
+      retrySelected: 0,
+      retryReady: 0,
+      failed: 0,
+    });
+    logged.mockRestore();
   });
 
   it('selects with a day of slack but issues only what is due in the subscription’s own zone', async () => {

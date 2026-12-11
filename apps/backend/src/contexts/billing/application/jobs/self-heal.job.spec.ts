@@ -43,6 +43,43 @@ describe('SelfHealJob (UC-140)', () => {
     expect(await h.subscriptions.findByTenantId(tenantId)).not.toBeNull();
   });
 
+  // M26-S36: the "billing job did not run" alert counts this line, one per run, so its name is pinned.
+  it('logs its one billing_self_heal_run line per run, carrying the five step results', async () => {
+    const logged = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
+    await h.subscriptions.save(new SubscriptionBuilder().build());
+
+    await run();
+
+    const lines = logged.mock.calls.filter(([message]) => message === 'billing_self_heal_run');
+    expect(lines).toHaveLength(1);
+    expect(Object.keys(lines[0][1] as object).sort()).toEqual([
+      'ambiguous',
+      'correlationId',
+      'freeze',
+      'health',
+      'release',
+      'repair',
+    ]);
+    logged.mockRestore();
+  });
+
+  // M26-S36: the "missing subscription" alert counts this line per `tenantId` (two within 3 hours).
+  it('logs one billing_self_heal_repair_failed line per tenant it could not repair, with the tenant id', async () => {
+    const tenantId = seedOldTenantWithoutSubscription();
+    await h.subscriptions.save(new SubscriptionBuilder().build());
+    jest.spyOn(h.createTrial, 'execute').mockRejectedValue(new Error('no price list'));
+    const error = jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
+
+    await expect(run()).rejects.toThrow('no price list');
+
+    expect(error).toHaveBeenCalledWith(
+      'billing_self_heal_repair_failed',
+      undefined,
+      expect.objectContaining({ tenantId, correlationId: 'corr-1', error: 'no price list' }),
+    );
+    error.mockRestore();
+  });
+
   it('one step failing does not stop the others, and the run rethrows the failure afterwards', async () => {
     const tenantId = seedOldTenantWithoutSubscription();
     await h.subscriptions.save(new SubscriptionBuilder().build());

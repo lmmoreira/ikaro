@@ -153,9 +153,12 @@ export class ProviderChargeCreationService {
       // A provider that is down is expected (warn); anything else (a provider charge id that
       // differs for one reference, a broken invariant, a bound customer mismatch) is a bug to read.
       const message = 'billing_charge_creation_failed: left for the retry';
+      // `attempts` is what the "charge creation stuck" alert reads (M26-S36): `charge` was read before
+      // the claim, whose UPDATE counted this attempt, so this attempt's number is one more.
       const context = {
         tenantId: command.tenantId,
         chargeId: command.chargeId,
+        attempts: charge.providerCreationAttempts + 1,
         error: err instanceof Error ? err.message : String(err),
       };
       if (err instanceof ProviderRequestError) this.logger.warn(message, context);

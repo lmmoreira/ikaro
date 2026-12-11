@@ -12,11 +12,13 @@ function fakeManager(): {
   manager: EntityManager;
   inserted: unknown[];
   lookups: unknown[];
-  state: { found: OperatorAuditEntity | null };
+  counts: { where: string; params: unknown }[];
+  state: { found: OperatorAuditEntity | null; count: number };
 } {
   const inserted: unknown[] = [];
   const lookups: unknown[] = [];
-  const state: { found: OperatorAuditEntity | null } = { found: null };
+  const counts: { where: string; params: unknown }[] = [];
+  const state: { found: OperatorAuditEntity | null; count: number } = { found: null, count: 0 };
   const manager = {
     insert: (_entity: unknown, value: unknown) => {
       inserted.push(value);
@@ -26,8 +28,18 @@ function fakeManager(): {
       lookups.push(options);
       return Promise.resolve(state.found);
     },
+    createQueryBuilder: () => {
+      const builder = {
+        where: (where: string, params: unknown) => {
+          counts.push({ where, params });
+          return builder;
+        },
+        getCount: () => Promise.resolve(state.count),
+      };
+      return builder;
+    },
   } as unknown as EntityManager;
-  return { manager, inserted, lookups, state };
+  return { manager, inserted, lookups, counts, state };
 }
 
 describe('operator audit mapper', () => {
@@ -95,5 +107,14 @@ describe('TypeOrmOperatorAuditRepository', () => {
 
   it('returns null when nothing matches', async () => {
     await expect(repo.findByIdAndTenant('t', 'i')).resolves.toBeNull();
+  });
+
+  it('counts the rows from a date on, with no tenant predicate (a platform count)', async () => {
+    own.state.count = 4;
+    const since = new Date('2026-11-01T00:00:00.000Z');
+
+    await expect(repo.countSince(since)).resolves.toBe(4);
+
+    expect(own.counts).toEqual([{ where: 'audit.occurredAt >= :since', params: { since } }]);
   });
 });

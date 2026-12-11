@@ -47,6 +47,12 @@ export interface ChargeFactOutcome {
   readonly revived: boolean;
   /** The subscription's plan rows were moved to match the revived charge's lines. */
   readonly realigned: boolean;
+  /**
+   * This payment took a `SUSPENDED` subscription out of that status (a recovery payment, or a period
+   * payment that made the recovery charge stale). The KPI line `billing_charge_paid` reads it
+   * (M26-S36: payment to reactivation time).
+   */
+  readonly reactivated: boolean;
 }
 
 const NO_CHANGE: ChargeFactOutcome = {
@@ -58,6 +64,7 @@ const NO_CHANGE: ChargeFactOutcome = {
   doublePaid: false,
   revived: false,
   realigned: false,
+  reactivated: false,
 };
 
 const ILLEGAL: ChargeFactOutcome = { ...NO_CHANGE, result: 'ILLEGAL' };
@@ -141,6 +148,7 @@ function applyPaid(
     charge.clearProviderCancelPending();
     return { ...NO_CHANGE, chargeChanged: flagged, doublePaid: true };
   }
+  const wasSuspended = subscription.status === 'SUSPENDED';
   charge.markPaid(
     fact.method,
     fact.paidAt,
@@ -149,10 +157,14 @@ function applyPaid(
     ctx.recipientEmail,
     subscription.exempt,
   );
-  const outcome =
+  const applied =
     charge.kind === 'RECOVERY'
       ? applyRecoveryPaid(charge, subscription, fact, ctx)
       : applyPeriodPaid(charge, subscription, ctx);
+  const outcome = {
+    ...applied,
+    reactivated: wasSuspended && subscription.status !== 'SUSPENDED',
+  };
   return wasCancelled && !outcome.doublePaid
     ? alignToRevivedCharge(charge, subscription, fact.paidAt, outcome)
     : outcome;

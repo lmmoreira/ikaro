@@ -1,3 +1,4 @@
+import { AppLogger } from '../../../../shared/observability/app-logger';
 import { ProviderEventBuilder, ProviderHealthBuilder } from '../../../../test/builders/billing';
 import {
   createSelfHealHarness,
@@ -17,6 +18,24 @@ describe('CheckProviderHealthUseCase (UC-140 step 2)', () => {
 
   const check = () =>
     h.checkHealth.execute({ merchantProfileKey: KEY, now: h.clock.now(), correlationId: 'corr-1' });
+
+  // M26-S36: the "webhook failure" alert's queue-paused leg counts the `RAISED` value of this line
+  // on every hourly run until a delivery succeeds after the re-enable, so the field is pinned.
+  it('logs one billing_provider_health line per run, whose webhookAlert is RAISED while the queue is paused', async () => {
+    const logged = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
+    h.provider.pauseWebhookQueue();
+
+    await check();
+    await check();
+
+    const lines = logged.mock.calls
+      .filter(([message]) => message === 'billing_provider_health')
+      .map(([, context]) => context as Record<string, unknown>);
+    expect(lines).toHaveLength(2);
+    expect(lines.map((line) => line.webhookAlert)).toEqual(['RAISED', 'RAISED']);
+    expect(lines[0]).toMatchObject({ merchantProfileKey: KEY, correlationId: 'corr-1' });
+    logged.mockRestore();
+  });
 
   it('records a healthy account: webhook OK, counter 0, and no alert', async () => {
     const result = await check();
