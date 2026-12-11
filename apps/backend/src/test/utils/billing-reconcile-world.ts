@@ -4,7 +4,7 @@ import { ProviderAccountsService } from '../../contexts/billing/application/serv
 import { ReconcileOneChargeUseCase } from '../../contexts/billing/application/use-cases/reconcile-one-charge.use-case';
 import { EmitBillingKpisUseCase } from '../../contexts/billing/application/use-cases/emit-billing-kpis.use-case';
 import { RecordReconcilePassUseCase } from '../../contexts/billing/application/use-cases/record-reconcile-pass.use-case';
-import { InMemoryBillingKpiReader } from '../repositories/billing/in-memory-billing-kpi.reader';
+import { InMemoryBillingKpiRepository } from '../repositories/billing/in-memory-billing-kpi.repository';
 import { InMemoryOperatorAuditRepository } from '../repositories/billing/in-memory-operator-audit.repository';
 import { GetOrRegenerateChargePaymentLinkUseCase } from '../../contexts/billing/application/use-cases/get-or-regenerate-charge-payment-link.use-case';
 import { RecordPaymentReturnUseCase } from '../../contexts/billing/application/use-cases/record-payment-return.use-case';
@@ -49,7 +49,7 @@ export async function createReconcileWorld() {
   // The daily KPI line is exercised by its own specs; the reconcile world only needs it not to touch
   // the database, so it reads from in-memory doubles.
   const emitKpis = new EmitBillingKpisUseCase(
-    new InMemoryBillingKpiReader(),
+    new InMemoryBillingKpiRepository(),
     new InMemoryOperatorAuditRepository(),
   );
   const reconcile = new ReconcileChargesJob(

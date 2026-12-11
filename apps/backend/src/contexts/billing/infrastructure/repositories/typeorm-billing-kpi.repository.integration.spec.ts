@@ -11,7 +11,7 @@ import { explainPlan } from '../../../../test/utils/explain-plan';
 import { ChargeEntity } from '../entities/charge.entity';
 import { ProviderEventEntity } from '../entities/provider-event.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
-import { READ_KPI_SQL, TypeOrmBillingKpiReader } from './typeorm-billing-kpi.reader';
+import { READ_KPI_SQL, TypeOrmBillingKpiRepository } from './typeorm-billing-kpi.repository';
 import { TypeOrmChargeRepository } from './typeorm-charge.repository';
 import { TypeOrmProviderEventRepository } from './typeorm-provider-event.repository';
 
@@ -23,16 +23,16 @@ const SINCE = new Date('2099-01-01T00:00:00.000Z');
 const IN_WINDOW = new Date('2099-01-10T12:00:00.000Z');
 const BEFORE_WINDOW = new Date('2098-12-01T12:00:00.000Z');
 
-describe('TypeOrmBillingKpiReader (integration)', () => {
+describe('TypeOrmBillingKpiRepository (integration)', () => {
   let dataSource: DataSource;
-  let reader: TypeOrmBillingKpiReader;
+  let kpiRepository: TypeOrmBillingKpiRepository;
   let charges: TypeOrmChargeRepository;
   let events: TypeOrmProviderEventRepository;
   const tenants: string[] = [];
   // Every charge created now is older than this cutoff: the "older than 24 h" test is the cutoff.
   const tomorrow = () => new Date(Date.now() + DAY_MS);
   const yesterday = () => new Date(Date.now() - DAY_MS);
-  const read = (staleBefore: Date) => reader.read({ since: SINCE, staleBefore });
+  const read = (staleBefore: Date) => kpiRepository.read({ since: SINCE, staleBefore });
 
   type Tenant = { tenantId: string; subscriptionId: string };
 
@@ -46,16 +46,17 @@ describe('TypeOrmBillingKpiReader (integration)', () => {
     return { tenantId, subscriptionId: subscription.id };
   };
 
+  // The default period is applied before the fixture callback: `withPeriod()` sets the kind to
+  // `PERIOD`, so applying it after would undo a callback's `asRecovery()` (a recovery has no period).
   let period = 0;
   const charge = async (t: Tenant, build: (b: ChargeBuilder) => ChargeBuilder): Promise<void> => {
     period += 1;
     const month = String(period).padStart(2, '0');
-    await charges.save(
-      build(new ChargeBuilder().withTenantId(t.tenantId).withSubscriptionId(t.subscriptionId))
-        .withPeriod(`2098-${month}-01`, `2098-${month}-28`)
-        .withVersion(undefined)
-        .build(),
-    );
+    const base = new ChargeBuilder()
+      .withTenantId(t.tenantId)
+      .withSubscriptionId(t.subscriptionId)
+      .withPeriod(`2098-${month}-01`, `2098-${month}-28`);
+    await charges.save(build(base).withVersion(undefined).build());
   };
 
   const event = (t: Tenant, receivedAt: Date, processingMs: number) =>
@@ -69,7 +70,7 @@ describe('TypeOrmBillingKpiReader (integration)', () => {
 
   beforeAll(async () => {
     dataSource = await createTestDataSource();
-    reader = new TypeOrmBillingKpiReader(dataSource.getRepository(ChargeEntity));
+    kpiRepository = new TypeOrmBillingKpiRepository(dataSource.getRepository(ChargeEntity));
     charges = new TypeOrmChargeRepository(
       dataSource.getRepository(ChargeEntity),
       new InMemoryOutboxPublisher(),
@@ -158,6 +159,23 @@ describe('TypeOrmBillingKpiReader (integration)', () => {
     expect(after.staleCreations - before.staleCreations).toBe(3);
   });
 
+  it('counts a held RECOVERY charge on its own: it is stored as a RECOVERY and the count rises by one', async () => {
+    const tenant = await subscribe((b) =>
+      b.withStatus('SUSPENDED').withSuspension('NON_PAYMENT', IN_WINDOW),
+    );
+    const before = await read(tomorrow());
+    await charge(tenant, (b) => b.asRecovery().withStatus('PENDING'));
+
+    const after = await read(tomorrow());
+
+    const kinds: { kind: string; period_start: string | null }[] = await dataSource.query(
+      `SELECT kind, period_start FROM billing.charges WHERE tenant_id = $1`,
+      [tenant.tenantId],
+    );
+    expect(kinds).toEqual([{ kind: 'RECOVERY', period_start: null }]);
+    expect(after.staleCreations - before.staleCreations).toBe(1);
+  });
+
   it('the 24 h cutoff is the age test: a charge created now is not stale yet', async () => {
     const tenant = await subscribe((b) => b.withStatus('ACTIVE'));
     const before = await read(yesterday());
@@ -181,7 +199,7 @@ describe('TypeOrmBillingKpiReader (integration)', () => {
     expect(after.staleProviderCancels - before.staleProviderCancels).toBe(1);
   });
 
-  // The reader is a cross-tenant read with no `tenant_id`, so each of its six counts must be served
+  // The kpiRepository is a cross-tenant read with no `tenant_id`, so each of its six counts must be served
   // by a standalone index and never by a sequential scan (sequential scans are off for the plan, so
   // a count the indexes cannot serve shows up as a `Seq Scan` node).
   it('plans every count on an index: no sequential scan, each index the story relies on', async () => {

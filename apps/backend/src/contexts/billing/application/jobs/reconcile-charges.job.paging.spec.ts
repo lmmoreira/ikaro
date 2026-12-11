@@ -155,6 +155,6 @@ describe('ReconcileChargesJob paging and the run limit (UC-116)', () => {
     expect(result).toMatchObject({ scope: 'FULL', truncated: true });
     expect((await h.health.findByKey(KEY))?.lastFullReconcileAt).toEqual(stale);
     // M26-S36: a truncated pass is not "the daily pass", so it emits no billing_kpi_daily line.
-    expect(h.kpiReader.windows).toHaveLength(0);
+    expect(h.kpiRepository.windows).toHaveLength(0);
   });
 });

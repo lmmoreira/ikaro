@@ -1,8 +1,8 @@
 import type {
   BillingKpiReading,
   BillingKpiWindow,
-  IBillingKpiReader,
-} from '../../../contexts/billing/application/ports/billing-kpi-reader.port';
+  IBillingKpiRepository,
+} from '../../../contexts/billing/application/ports/billing-kpi-repository.port';
 
 const EMPTY_READING: BillingKpiReading = {
   activeSubscriptions: 0,
@@ -14,7 +14,7 @@ const EMPTY_READING: BillingKpiReading = {
 };
 
 /** Returns what a spec seeds, records the windows it was asked for, and can be made to fail. */
-export class InMemoryBillingKpiReader implements IBillingKpiReader {
+export class InMemoryBillingKpiRepository implements IBillingKpiRepository {
   readonly windows: BillingKpiWindow[] = [];
   failWith: Error | null = null;
   private reading: BillingKpiReading = EMPTY_READING;

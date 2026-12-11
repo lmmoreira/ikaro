@@ -1,6 +1,6 @@
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { OperatorAuditBuilder } from '../../../../test/builders/billing';
-import { InMemoryBillingKpiReader } from '../../../../test/repositories/billing/in-memory-billing-kpi.reader';
+import { InMemoryBillingKpiRepository } from '../../../../test/repositories/billing/in-memory-billing-kpi.repository';
 import { InMemoryOperatorAuditRepository } from '../../../../test/repositories/billing/in-memory-operator-audit.repository';
 import { EmitBillingKpisUseCase } from './emit-billing-kpis.use-case';
 
@@ -8,7 +8,7 @@ const NOW = new Date('2026-12-11T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe('EmitBillingKpisUseCase', () => {
-  let reader: InMemoryBillingKpiReader;
+  let kpiRepository: InMemoryBillingKpiRepository;
   let audit: InMemoryOperatorAuditRepository;
   let useCase: EmitBillingKpisUseCase;
   let log: jest.SpyInstance;
@@ -22,9 +22,9 @@ describe('EmitBillingKpisUseCase', () => {
   const run = () => useCase.execute({ now: NOW, correlationId: 'corr-kpi' });
 
   beforeEach(() => {
-    reader = new InMemoryBillingKpiReader();
+    kpiRepository = new InMemoryBillingKpiRepository();
     audit = new InMemoryOperatorAuditRepository();
-    useCase = new EmitBillingKpisUseCase(reader, audit);
+    useCase = new EmitBillingKpisUseCase(kpiRepository, audit);
     log = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
     error = jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
   });
@@ -35,7 +35,7 @@ describe('EmitBillingKpisUseCase', () => {
   });
 
   it('emits one line with every value the dashboard reads, computed over the trailing windows', async () => {
-    reader.seed({
+    kpiRepository.seed({
       activeSubscriptions: 47,
       involuntarilySuspended: 3,
       webhookEvents: 120,
@@ -69,10 +69,10 @@ describe('EmitBillingKpisUseCase', () => {
     });
   });
 
-  it('asks the reader for the trailing 7 days and the 24 h cutoff', async () => {
+  it('asks the kpiRepository for the trailing 7 days and the 24 h cutoff', async () => {
     await run();
 
-    expect(reader.windows).toEqual([
+    expect(kpiRepository.windows).toEqual([
       {
         since: new Date(NOW.getTime() - 7 * DAY_MS),
         staleBefore: new Date(NOW.getTime() - DAY_MS),
@@ -93,7 +93,7 @@ describe('EmitBillingKpisUseCase', () => {
   });
 
   it('a zero denominator is a defined 0, never NaN, Infinity or a throw', async () => {
-    reader.seed({ activeSubscriptions: 0, involuntarilySuspended: 0 });
+    kpiRepository.seed({ activeSubscriptions: 0, involuntarilySuspended: 0 });
     await audit.save(new OperatorAuditBuilder().withOccurredAt(NOW).build());
 
     await expect(run()).resolves.toEqual({ emitted: true });
@@ -106,7 +106,7 @@ describe('EmitBillingKpisUseCase', () => {
   });
 
   it('a failure that is not an Error is logged too, as its string', async () => {
-    jest.spyOn(reader, 'read').mockRejectedValue('connection reset');
+    jest.spyOn(kpiRepository, 'read').mockRejectedValue('connection reset');
 
     await expect(run()).resolves.toEqual({ emitted: false });
 
@@ -116,8 +116,8 @@ describe('EmitBillingKpisUseCase', () => {
     });
   });
 
-  it('a reader failure is logged and never thrown into the host job', async () => {
-    reader.failWith = new Error('database unavailable');
+  it('a kpiRepository failure is logged and never thrown into the host job', async () => {
+    kpiRepository.failWith = new Error('database unavailable');
 
     await expect(run()).resolves.toEqual({ emitted: false });
 

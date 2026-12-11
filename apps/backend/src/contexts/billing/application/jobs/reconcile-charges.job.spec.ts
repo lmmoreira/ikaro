@@ -249,7 +249,7 @@ describe('ReconcileChargesJob (UC-116)', () => {
       expect((await run()).scope).toBe('FULL');
       expect((await run()).scope).toBe('AT_RISK');
 
-      expect(h.kpiReader.windows).toHaveLength(1);
+      expect(h.kpiRepository.windows).toHaveLength(1);
     });
 
     it('is not read on an at-risk run', async () => {
@@ -258,7 +258,7 @@ describe('ReconcileChargesJob (UC-116)', () => {
 
       expect((await run()).scope).toBe('AT_RISK');
 
-      expect(h.kpiReader.windows).toHaveLength(0);
+      expect(h.kpiRepository.windows).toHaveLength(0);
     });
 
     it('is not read on a FULL run that failed, and is read when the redelivery succeeds', async () => {
@@ -267,15 +267,15 @@ describe('ReconcileChargesJob (UC-116)', () => {
       jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
 
       await expect(run()).rejects.toBeDefined();
-      expect(h.kpiReader.windows).toHaveLength(0);
+      expect(h.kpiRepository.windows).toHaveLength(0);
 
       expect((await run()).scope).toBe('FULL');
-      expect(h.kpiReader.windows).toHaveLength(1);
+      expect(h.kpiRepository.windows).toHaveLength(1);
     });
 
     it('a KPI read that fails is logged and never fails the reconcile run', async () => {
       await seedOpenCharge();
-      h.kpiReader.failWith = new Error('kpi database unavailable');
+      h.kpiRepository.failWith = new Error('kpi database unavailable');
       const error = jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
 
       await expect(run()).resolves.toMatchObject({ scope: 'FULL', failed: 0 });
@@ -348,6 +348,35 @@ describe('ReconcileChargesJob (UC-116)', () => {
 
       expect((await healthRow())?.lastReconcileOkAt).toEqual(before);
       expect(before).not.toEqual(SWEEP_NOW);
+    });
+
+    // M26-S36: the "reconcile failing" alert counts a run as successful only when `failures` is 0. A
+    // provider account whose pass cannot be recorded fails the run without touching `failed` or
+    // `selectionFailed`, so those two counters alone would call such a run a success.
+    it('logs failures: 1 with failed and selectionFailed at 0 when only the account pass failed', async () => {
+      await tenant();
+      h.provider.failNextCall('UNAVAILABLE');
+      const logged = jest.spyOn(AppLogger.prototype, 'log');
+      jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
+
+      await expect(run()).rejects.toBeDefined();
+
+      expect(logged).toHaveBeenCalledWith(
+        'billing_reconcile_run',
+        expect.objectContaining({ failed: 0, selectionFailed: 0, failures: 1 }),
+      );
+    });
+
+    it('logs failures: 0 on a clean run', async () => {
+      await tenant();
+      const logged = jest.spyOn(AppLogger.prototype, 'log');
+
+      await run();
+
+      expect(logged).toHaveBeenCalledWith(
+        'billing_reconcile_run',
+        expect.objectContaining({ failures: 0 }),
+      );
     });
 
     it('one charge failing never stops the others: every charge is tried, the run is logged, then it fails', async () => {

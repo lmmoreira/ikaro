@@ -5,8 +5,8 @@ import { getActiveEntityManager } from '../../../../shared/infrastructure/transa
 import type {
   BillingKpiReading,
   BillingKpiWindow,
-  IBillingKpiReader,
-} from '../../application/ports/billing-kpi-reader.port';
+  IBillingKpiRepository,
+} from '../../application/ports/billing-kpi-repository.port';
 import { ChargeEntity } from '../entities/charge.entity';
 
 // One round trip, six scalar subqueries; each is served by an existing standalone index:
@@ -47,7 +47,7 @@ interface KpiRow {
 
 /** Platform-wide, read-only counts for the daily KPI line: no tenant predicate by design. */
 @Injectable()
-export class TypeOrmBillingKpiReader implements IBillingKpiReader {
+export class TypeOrmBillingKpiRepository implements IBillingKpiRepository {
   constructor(
     @InjectRepository(ChargeEntity)
     private readonly repo: Repository<ChargeEntity>,

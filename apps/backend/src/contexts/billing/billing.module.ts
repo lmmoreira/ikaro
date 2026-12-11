@@ -9,9 +9,9 @@ import { TenantProvisionedBillingHandler } from './infrastructure/events/tenant-
 import { GetFeaturePriceAtUseCase } from './application/use-cases/get-feature-price-at.use-case';
 import { ListSelectablePricesUseCase } from './application/use-cases/list-selectable-prices.use-case';
 import { BILLING_ACCOUNT_REPOSITORY } from './application/ports/billing-account-repository.port';
-import { BILLING_KPI_READER } from './application/ports/billing-kpi-reader.port';
+import { BILLING_KPI_REPOSITORY } from './application/ports/billing-kpi-repository.port';
 import { EmitBillingKpisUseCase } from './application/use-cases/emit-billing-kpis.use-case';
-import { TypeOrmBillingKpiReader } from './infrastructure/repositories/typeorm-billing-kpi.reader';
+import { TypeOrmBillingKpiRepository } from './infrastructure/repositories/typeorm-billing-kpi.repository';
 import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-repository.port';
 import { OperatorAuditEntity } from './infrastructure/entities/operator-audit.entity';
 import { TypeOrmOperatorAuditRepository } from './infrastructure/repositories/typeorm-operator-audit.repository';
@@ -193,7 +193,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     // Written by the operator use cases (M25-S15b), in the same transaction as the change they audit.
     { provide: OPERATOR_AUDIT_REPOSITORY, useClass: TypeOrmOperatorAuditRepository },
     // Platform-wide read-only counts for the daily `billing_kpi_daily` line (M26-S36).
-    { provide: BILLING_KPI_READER, useClass: TypeOrmBillingKpiReader },
+    { provide: BILLING_KPI_REPOSITORY, useClass: TypeOrmBillingKpiRepository },
     { provide: BILLING_APP_ENV, useFactory: () => resolveAppEnv(process.env) },
     FakeBillingProvider,
     { provide: BILLING_PROVIDER_REGISTRY, useClass: BillingProviderRegistry },

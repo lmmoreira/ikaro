@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
-import { BILLING_KPI_READER, IBillingKpiReader } from '../ports/billing-kpi-reader.port';
+import {
+  BILLING_KPI_REPOSITORY,
+  IBillingKpiRepository,
+} from '../ports/billing-kpi-repository.port';
 import {
   IOperatorAuditRepository,
   OPERATOR_AUDIT_REPOSITORY,
@@ -42,14 +45,14 @@ export class EmitBillingKpisUseCase {
   private readonly logger = new AppLogger(EmitBillingKpisUseCase.name);
 
   constructor(
-    @Inject(BILLING_KPI_READER) private readonly reader: IBillingKpiReader,
+    @Inject(BILLING_KPI_REPOSITORY) private readonly kpiRepository: IBillingKpiRepository,
     @Inject(OPERATOR_AUDIT_REPOSITORY) private readonly audit: IOperatorAuditRepository,
   ) {}
 
   async execute(input: EmitBillingKpisUseCaseInput): Promise<EmitBillingKpisUseCaseResult> {
     const { now, correlationId } = input;
     try {
-      const reading = await this.reader.read({
+      const reading = await this.kpiRepository.read({
         since: new Date(now.getTime() - WINDOW_DAYS * DAY_MS),
         staleBefore: new Date(now.getTime() - DAY_MS),
       });

@@ -52,8 +52,11 @@ const endOfLocalDay = (day: string): Date => {
 // Counts the provider re-reads: a replayed delivery must cost none.
 class CountingFakeProvider extends FakeBillingProvider {
   rereads = 0;
+  // Lets a spec spend time inside the re-read, as a slow provider does.
+  onReread: (() => void) | null = null;
   override async fetchChargeStatus(providerChargeId: string): Promise<NormalizedChargeStatus> {
     this.rereads += 1;
+    this.onReread?.();
     return super.fetchChargeStatus(providerChargeId);
   }
 }
@@ -295,6 +298,24 @@ describe('ProviderWebhookProcessor', () => {
       expect(charge.status).toBe('PENDING');
       expect(subscription.status).toBe('PAST_DUE');
       expect(outbox.published).toEqual([]);
+    });
+  });
+
+  // M26-S36: `billing_kpi_daily` reports the p95 of `processed_at - received_at`, so the inbox row
+  // must carry the instant the delivery arrived and the instant processing finished, not one `now`.
+  describe('the inbox row timestamps', () => {
+    it('received_at is the arrival and processed_at is after the provider re-read, so the span is the processing time', async () => {
+      const { providerChargeId } = await seed('PAST_DUE');
+      fake.simulatePayment(providerChargeId, 'PIX');
+      const arrival = clock.now();
+      fake.onReread = () => clock.advanceMs(250);
+
+      await deliverAll();
+
+      expect(providerEvents.saved).toHaveLength(1);
+      const [row] = providerEvents.saved;
+      expect(row.receivedAt).toEqual(arrival);
+      expect(row.processedAt.getTime() - row.receivedAt.getTime()).toBe(250);
     });
   });
 

@@ -1,4 +1,4 @@
-export const BILLING_KPI_READER = Symbol('IBillingKpiReader');
+export const BILLING_KPI_REPOSITORY = Symbol('IBillingKpiRepository');
 
 /** The two instants a reading is taken against: the trailing window and the "older than 24 h" cutoff. */
 export interface BillingKpiWindow {
@@ -31,6 +31,6 @@ export interface BillingKpiReading {
  * cross-tenant platform number, so the adapter runs without a `tenant_id` predicate and each query
  * is served by a standalone index (`docs/DATABASE_SCHEMA.md` § Indexing Strategy).
  */
-export interface IBillingKpiReader {
+export interface IBillingKpiRepository {
   read(window: BillingKpiWindow): Promise<BillingKpiReading>;
 }

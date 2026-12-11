@@ -141,7 +141,14 @@ export class ReconcileChargesJob {
     );
     await this.readSelections(run, now, scope);
     if (!run.result.truncated) await this.advance(run, keys, now);
-    this.logger.log('billing_reconcile_run', { correlationId: input.correlationId, ...run.result });
+    // `failures` counts every failure that will fail the run, including a provider account whose
+    // pass could not be recorded, which touches neither `failed` nor `selectionFailed`: the "reconcile
+    // failing" alert reads `failures = 0` as its success predicate (M26-S36).
+    this.logger.log('billing_reconcile_run', {
+      correlationId: input.correlationId,
+      ...run.result,
+      failures: run.failures.length,
+    });
     await this.emitDailyKpis(run, now);
     if (run.failures.length > 0) throw run.failures[0];
     return run.result;
