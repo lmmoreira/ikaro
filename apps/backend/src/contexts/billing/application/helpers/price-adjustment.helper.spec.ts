@@ -60,6 +60,17 @@ describe('adjustAmountMinor', () => {
     expect(adjustAmountMinor(300, 0.5, 1)).toBe(302);
   });
 
+  it('stays exact where a float product would lose a centavo', () => {
+    // 9007199254740000 * 0.9999 = 9006298534814526 exactly; the float product rounds to ...527.
+    expect(adjustAmountMinor(9_007_199_254_740_000, -0.01, 1)).toBe(9_006_298_534_814_526);
+  });
+
+  it('refuses a result beyond the safe integer range', () => {
+    expect(() => adjustAmountMinor(9_007_199_254_740_000, 100, 1)).toThrow(
+      MinorAmountValidationError,
+    );
+  });
+
   it('refuses an amount that rounds to zero', () => {
     expect(() => adjustAmountMinor(1, -80, 100)).toThrow(MinorAmountValidationError);
   });

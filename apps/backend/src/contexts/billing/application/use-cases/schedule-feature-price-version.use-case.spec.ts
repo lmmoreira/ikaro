@@ -44,9 +44,11 @@ describe('ScheduleFeaturePriceVersionUseCase', () => {
   let subscriptions: InMemorySubscriptionRepository;
   let outbox: InMemoryOutboxPublisher;
   let txManager: InMemoryTransactionManager;
+  let clock: AdvanceableClock;
   let useCase: ScheduleFeaturePriceVersionUseCase;
 
   beforeEach(() => {
+    clock = new AdvanceableClock(NOW);
     txManager = new InMemoryTransactionManager();
     outbox = new InMemoryOutboxPublisher(txManager);
     prices = new InMemoryFeaturePriceRepository();
@@ -57,12 +59,7 @@ describe('ScheduleFeaturePriceVersionUseCase', () => {
       new InMemoryChargeRepository(),
       new InMemoryDomainEventPublisher(outbox, outbox),
     );
-    useCase = new ScheduleFeaturePriceVersionUseCase(
-      prices,
-      txManager,
-      new AdvanceableClock(NOW),
-      applier,
-    );
+    useCase = new ScheduleFeaturePriceVersionUseCase(prices, txManager, clock, applier);
     prices.seed(
       new FeaturePriceBuilder()
         .withFeatureKey('HOTSITE')
@@ -119,6 +116,19 @@ describe('ScheduleFeaturePriceVersionUseCase', () => {
       tenantId: tenant.tenantId,
       data: { batchId: null, newMonthlyTotalMinor: 5200 },
     });
+  });
+
+  it('measures the notice at commit: a fan-out that crosses local midnight is refused', async () => {
+    await seedTenant();
+    const save = prices.save.bind(prices);
+    jest.spyOn(prices, 'save').mockImplementation((price) => {
+      clock.setTo(new Date('2026-12-12T04:00:00.000Z'));
+      return save(price);
+    });
+
+    await expect(useCase.execute(input({ effectiveFrom: '2027-01-20' }))).rejects.toBeInstanceOf(
+      PriceNoticeTooShortError,
+    );
   });
 
   it('supersedes the pending version it replaces', async () => {

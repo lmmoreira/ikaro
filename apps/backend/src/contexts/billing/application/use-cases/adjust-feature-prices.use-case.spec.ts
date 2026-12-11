@@ -49,6 +49,7 @@ describe('AdjustFeaturePricesUseCase', () => {
   let outbox: InMemoryOutboxPublisher;
   let publisher: InMemoryDomainEventPublisher;
   let txManager: InMemoryTransactionManager;
+  let clock: AdvanceableClock;
   let useCase: AdjustFeaturePricesUseCase;
 
   const seedPrice = (id: string, featureKey: 'HOTSITE' | 'BOOKING', amount: number) => {
@@ -86,6 +87,7 @@ describe('AdjustFeaturePricesUseCase', () => {
   };
 
   beforeEach(() => {
+    clock = new AdvanceableClock(NOW);
     txManager = new InMemoryTransactionManager();
     outbox = new InMemoryOutboxPublisher(txManager);
     publisher = new InMemoryDomainEventPublisher(outbox, outbox);
@@ -98,13 +100,7 @@ describe('AdjustFeaturePricesUseCase', () => {
       new InMemoryChargeRepository(),
       publisher,
     );
-    useCase = new AdjustFeaturePricesUseCase(
-      prices,
-      subscriptions,
-      txManager,
-      new AdvanceableClock(NOW),
-      applier,
-    );
+    useCase = new AdjustFeaturePricesUseCase(prices, subscriptions, txManager, clock, applier);
   });
 
   describe('preview (the dry run)', () => {
@@ -323,6 +319,24 @@ describe('AdjustFeaturePricesUseCase', () => {
       await expect(
         useCase.execute({ ...previewInput(), expectedPreviewHash: 'f'.repeat(64) }),
       ).rejects.toBeInstanceOf(PriceBatchChangedError);
+    });
+
+    it('measures the notice at commit: a fan-out that crosses local midnight is refused', async () => {
+      seedPrice('a', 'BOOKING', 9900);
+      await seedTenant('BOOKING');
+      const { previewHash } = await useCase.preview(previewInput({ effectiveFrom: '2027-01-20' }));
+      const save = prices.save.bind(prices);
+      jest.spyOn(prices, 'save').mockImplementation((price) => {
+        clock.setTo(new Date('2026-12-12T04:00:00.000Z'));
+        return save(price);
+      });
+
+      await expect(
+        useCase.execute({
+          ...previewInput({ effectiveFrom: '2027-01-20' }),
+          expectedPreviewHash: previewHash,
+        }),
+      ).rejects.toBeInstanceOf(PriceNoticeTooShortError);
     });
 
     it('enforces the notice rule on the apply too', async () => {

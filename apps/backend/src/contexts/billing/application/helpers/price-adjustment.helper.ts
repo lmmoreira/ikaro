@@ -62,14 +62,17 @@ export function adjustAmountMinor(
   percent: number,
   roundToMinor: number,
 ): number {
-  const basisPoints = Math.round(percent * 100);
-  const numerator = amountMinor * (BASIS_POINTS + basisPoints);
-  const divisor = BASIS_POINTS * roundToMinor;
-  const units = Math.floor((2 * numerator + divisor) / (2 * divisor));
-  const adjusted = units * roundToMinor;
-  if (!Number.isSafeInteger(adjusted)) {
-    throw new MinorAmountValidationError(`The adjusted amount is out of range: ${adjusted}`);
+  const basisPoints = BigInt(Math.round(percent * 100));
+  // BigInt: the product of a safe-integer amount and the basis points leaves the safe range long
+  // before the final price does, and a float there would change money silently.
+  const numerator = BigInt(amountMinor) * (BigInt(BASIS_POINTS) + basisPoints);
+  const divisor = BigInt(BASIS_POINTS) * BigInt(roundToMinor);
+  const units = (2n * numerator + divisor) / (2n * divisor);
+  const exact = units * BigInt(roundToMinor);
+  if (exact > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new MinorAmountValidationError(`The adjusted amount is out of range: ${exact}`);
   }
+  const adjusted = Number(exact);
   if (adjusted <= 0) {
     throw new MinorAmountValidationError(
       `Adjusting ${amountMinor} by ${percent}% rounds to ${adjusted}: a price must stay above zero`,

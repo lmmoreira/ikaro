@@ -6,6 +6,7 @@ import { makeConfigService } from '../../../test/infrastructure/fake-config-serv
 import { InMemoryEventBus } from '../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryInboxRepository } from '../../../test/infrastructure/in-memory-inbox.repository';
 import { StubCommand, StubEvent } from '../../../test/infrastructure/stub-envelope-classes';
+import { ScopedTypeOrmOutboxRepository } from '../../../test/infrastructure/scoped-typeorm-outbox.repository';
 import { createTestDataSource } from '../../../test/test-datasource';
 import { uuidv7 } from '../../domain/uuid-v7';
 import { Envelope } from '../../domain/envelope';
@@ -251,6 +252,17 @@ describe('OutboxPublisher (integration)', () => {
     const events = (tenantId: string, count: number) =>
       Array.from({ length: count }, () => new StubEvent(tenantId, uuidv7(), { value: 'x' }));
 
+    // The sweep is the real one, but it hands the relay only this test's rows: the database is shared
+    // with every other spec, and an unfiltered sweep would publish and mark theirs.
+    const sweepRelayFor = (batch: readonly Envelope[]): OutboxRelayService =>
+      new OutboxRelayService(
+        new ScopedTypeOrmOutboxRepository(outboxRepo, new Set(batch.map((e) => e.eventId))),
+        eventBus,
+        new InMemoryInboxRepository(),
+        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0, OUTBOX_SWEEP_BATCH_SIZE: 100_000 }),
+        txManager,
+      );
+
     it('inserts every row in one transaction and never dispatches inline, whatever the inline flag says', async () => {
       const publisher = makePublisher(true);
       const batch = events(uuidv7(), 1200);
@@ -324,13 +336,7 @@ describe('OutboxPublisher (integration)', () => {
       const publisher = makePublisher(true);
       const batch = events(uuidv7(), 6);
       await txManager.run(() => publisher.publishMany(batch));
-      const relay = new OutboxRelayService(
-        typeOrmOutboxRepo,
-        eventBus,
-        new InMemoryInboxRepository(),
-        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0 }),
-        txManager,
-      );
+      const relay = sweepRelayFor(batch);
 
       await relay.relay();
 
@@ -343,13 +349,7 @@ describe('OutboxPublisher (integration)', () => {
       const publisher = makePublisher(true);
       const batch = events(uuidv7(), 1);
       await txManager.run(() => publisher.publishMany(batch));
-      const relay = new OutboxRelayService(
-        typeOrmOutboxRepo,
-        eventBus,
-        new InMemoryInboxRepository(),
-        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0 }),
-        txManager,
-      );
+      const relay = sweepRelayFor(batch);
       const unpublished = () => outboxRepo.findOneByOrFail({ id: batch[0]!.eventId });
       eventBus.failNextPublish(new Error('pubsub unavailable'));
 

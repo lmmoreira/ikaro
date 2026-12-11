@@ -94,12 +94,14 @@ export class ScheduleFeaturePriceVersionUseCase {
   async execute(
     input: ScheduleFeaturePriceVersionUseCaseInput,
   ): Promise<ScheduleFeaturePriceVersionUseCaseResult> {
-    const { country, today, effectiveFrom } = this.read(input);
-    const now = this.clock.now();
+    const { country, effectiveFrom } = this.read(input);
     return this.txManager.run(async () => {
       // B-P1: the country's price rows, locked in one ordered query (the lock the percentage
       // adjustment takes), so two changes to the same price never interleave.
       const prices = await this.prices.findByCountryForUpdate(country);
+      // The day is read after the lock (it can wait) and checked again after the fan-out below.
+      const now = this.clock.now();
+      const today = CalendarDate.create(todayInTimezone(country.spec.defaultTimezone, now));
       const change = this.changeFor(prices, input, today, effectiveFrom);
       const batch: PriceChangeBatch = {
         countryCode: country,
@@ -114,6 +116,11 @@ export class ScheduleFeaturePriceVersionUseCase {
       const [scheduled] = this.applier.scheduleVersions([change], batch);
       await this.prices.save(change.price);
       const affectedTenants = await this.applier.announce(batch, [change], prices);
+      // Notice is measured at commit: a fan-out that ran past local midnight rolls back.
+      const committedOn = CalendarDate.create(
+        todayInTimezone(country.spec.defaultTimezone, this.clock.now()),
+      );
+      assertNotice(committedOn, effectiveFrom, requiredNoticeDays([change]));
       return { versionId: scheduled!.versionId, affectedTenants, announced: true as const };
     });
   }

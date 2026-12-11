@@ -135,12 +135,14 @@ export class AdjustFeaturePricesUseCase {
   }
 
   async execute(input: AdjustFeaturePricesUseCaseInput): Promise<AdjustFeaturePricesUseCaseResult> {
-    const { country, today, effectiveFrom, request } = this.read(input);
-    const now = this.clock.now();
+    const { country, effectiveFrom, request } = this.read(input);
     return this.txManager.run(async () => {
       // B-P1: every price row of the country, locked in one ordered query. The plan and its hash are
       // computed only after the lock, from rows no other change can move until this one commits.
       const prices = await this.prices.findByCountryForUpdate(country);
+      // The day is read after the lock (it can wait) and checked again after the fan-out below.
+      const now = this.clock.now();
+      const today = CalendarDate.create(todayInTimezone(country.spec.defaultTimezone, now));
       const plan = await this.planFor(prices, request, today);
       if (plan.previewHash !== input.expectedPreviewHash) throw new PriceBatchChangedError();
       assertSomethingChanges(plan.changes);
@@ -159,6 +161,11 @@ export class AdjustFeaturePricesUseCase {
       const scheduled = this.applier.scheduleVersions(plan.changes, batch);
       await mapSequentially(scheduled, ({ price }) => this.prices.save(price));
       const affectedTenants = await this.applier.announce(batch, plan.changes, prices);
+      // Notice is measured at commit: a fan-out that ran past local midnight rolls back.
+      const committedOn = CalendarDate.create(
+        todayInTimezone(country.spec.defaultTimezone, this.clock.now()),
+      );
+      assertNotice(committedOn, effectiveFrom, requiredNoticeDays(plan.changes));
       return {
         batchId: batch.batchId!,
         versions: scheduled.length,
