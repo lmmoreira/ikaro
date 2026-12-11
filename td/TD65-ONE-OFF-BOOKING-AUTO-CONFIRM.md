@@ -189,29 +189,45 @@ When the booking response says `APPROVED`, the success state of the booking form
 
 **Backend use case steps:** none. **Backend HTTP surface:** none. **BFF endpoint spec:** none (verify-only).
 **Prototype references:** `journeys/guest/prototypes/book-a-service/` and `journeys/customer/prototypes/book-a-service/` (new confirmed screen; `04d-success.html` is the pending variant).
-**New migration / i18n keys / env vars / feature flags:** i18n `confirmation.confirmedHeading` and `confirmation.confirmedBody` in `packages/i18n/locales/pt-BR/web.json` and `en/web.json`, both locales in the same change; no migration, env var or flag.
+**New migration / i18n keys / env vars / feature flags:** i18n `booking.confirmation.confirmedHeading` and `booking.confirmation.confirmedBody` in `packages/i18n/locales/pt-BR/web.json` and `en/web.json`, both locales in the same change; no migration, env var or flag.
 
 **Files to create/modify:**
-- `apps/web/features/booking/components/public/ConfirmationStep.tsx` and `ConfirmationStep.spec.tsx`
-- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
-- `journeys/guest/book-a-service.md`, `journeys/guest/use-cases.md`, `journeys/customer/book-a-service.md`, `journeys/customer/use-cases.md`, `journeys/README.md`, a new confirmed screen and `dev-notes.md`/`index.html` entries under both `prototypes/book-a-service/` folders
-- `apps/web/e2e/guest-booking.spec.ts` plus a seed helper for an `AUTO_CONFIRM` service modelled on `apps/web/e2e/helpers/recurring-schedule.ts`
-- verify-only: `apps/bff/**`, `BookingForm.tsx`
+- modify `apps/web/features/booking/components/public/ConfirmationStep.tsx` and `ConfirmationStep.spec.tsx` (the success branch picks its copy from `booking?.status === 'APPROVED'`)
+- modify `apps/web/features/booking/components/public/BookingForm.spec.tsx` (guest and authenticated submit cases that resolve `APPROVED`)
+- modify `packages/i18n/locales/pt-BR/web.json` and `packages/i18n/locales/en/web.json` (`booking.confirmation.confirmedHeading`, `booking.confirmation.confirmedBody`)
+- modify `apps/web/e2e/guest-booking.spec.ts` (W-5, a new `test` with its own seeded service, a separate guest browser context and `finally` cleanup)
+- modify `journeys/guest/book-a-service.md`, `journeys/guest/use-cases.md`, `journeys/customer/book-a-service.md`, `journeys/customer/use-cases.md`, `journeys/README.md` (a status note on the two book-a-service rows, lines 739 and 745; no new row)
+- create `journeys/guest/prototypes/book-a-service/04j-success-confirmed.html` and `journeys/customer/prototypes/book-a-service/04j-success-confirmed.html`; modify both folders' `dev-notes.md` and `index.html`
+- verify-only: `apps/bff/**`, `BookingForm.tsx`, `BookingSubmittedDetails.tsx`, `apps/web/e2e/helpers/booking-form/seeds.ts` (`seedFixedService`), `apps/web/e2e/helpers/services/service-config-api.ts` (`setBookingPolicy`); no new seed helper is needed
 
 **Acceptance criteria — product:**
-- [ ] A guest or customer who books an `AUTO_CONFIRM` service sees a confirmed message, not "Solicitação enviada!"; a manual service still shows the request message.
+- [ ] A guest or customer who books an `AUTO_CONFIRM` service sees "Agendamento confirmado!" and "Seu horário já está reservado.", not "Solicitação enviada!"; a manual service still shows the request message.
 - [ ] The journeys and prototypes show the confirmed state.
 
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] W-1 `ConfirmationStep.spec.tsx`: success with `booking.status === 'APPROVED'` shows the confirmed heading and body and keeps `data-testid="booking-success"`
-  - [ ] W-2 success with `PENDING` or `booking === null` keeps the existing copy
-  - [ ] W-3 both locales carry the two new keys (the locale parity test)
+- Unit (`apps/web/features/booking/components/public/ConfirmationStep.spec.tsx`):
+  - [ ] W-1 success with `booking.status === 'APPROVED'` shows the pt-BR confirmed heading and body, keeps `data-testid="booking-success"` and does not show "Aguarde a confirmação por email."; the same case rendered with `renderWithIntl(ui, { locale: 'en' })` shows the English confirmed copy (this also fails if either key is missing in a locale)
+  - [ ] W-2 success with `status: 'PENDING'` and success with `booking === null` keep the existing request copy (a manual booking never reads "confirmed")
+  - [ ] W-2b any other status string (for example `INFO_REQUESTED`) keeps the existing request copy, so only `APPROVED` flips it
+- Unit (`apps/web/features/booking/components/public/BookingForm.spec.tsx`, beside the submit tests at lines 430-469; `bookingResponse()` defaults to `PENDING`, so the new cases override `status`):
+  - [ ] W-6 guest submit where `createBooking` resolves `APPROVED` shows the confirmed copy; one that resolves `PENDING` shows the request copy
+  - [ ] W-7 customer submit through `createAuthenticatedBooking` resolving `APPROVED` shows the confirmed copy
+- Locale parity:
+  - [ ] W-3 `apps/web/shared/lib/i18n/locale-family-key-parity.spec.ts` stays green (both keys added to both locales); existence in each locale is pinned by W-1
 - Tenant isolation: not applicable (no data access).
-- E2E:
-  - [ ] W-5 `guest-booking.spec.ts` (a separate `test`, not a `test.step` of the golden path, because it seeds its own `AUTO_CONFIRM` service): the guest books it, sees the confirmed screen, passes the existing axe check (W-4), and the booking is `APPROVED` through the API
+- E2E (`apps/web/e2e/guest-booking.spec.ts`):
+  - [ ] W-5 a separate `test` (not a `test.step` of the golden path: it seeds its own service, and the nearest sibling that does is `booking-appointment-end.spec.ts`). The manager `page` seeds a service with `seedFixedService` and `setBookingPolicy({ defaultApprovalMode: 'AUTO_CONFIRM' })`; the guest books it in a separate browser context; the confirmed screen shows the heading and `booking-success`; an `AxeBuilder` scan of that screen has no violations (the existing axe tests cover only the hotsite landing page and booking step 1); the booking is `APPROVED` through the API; the seeded service is deactivated in a `finally` block
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-11):**
+- **Pattern:** plain composition (no named pattern) — force: `ConfirmationStep` is the single consumer of the success keys and serves the guest and the authenticated customer flows (`BookingForm.tsx:179`), so one comparison on data it already receives fixes both. A parent-resolved prop was rejected: it duplicates a derivation the child can do from the response.
+- **Decisions:** 1. Only `booking?.status === 'APPROVED'` flips the copy; `PENDING`, any other status and `booking === null` keep today's copy (decided by: evidence, S1 contract; the web never reads per-service approval mode). 2. Copy: heading "Agendamento confirmado!" / "Booking confirmed!", body "Seu horário já está reservado." / "Your time slot is reserved." (decided by: user, 2026-12-11). The body does not claim an email was sent: the approval notification use case returns `emailSent: false` when the tenant has no template (`send-booking-approved-notification.use-case.ts:68-74`) and the create response does not prove delivery (reviewer-accepted). 3. No new seed helper: `seedFixedService` and `setBookingPolicy` already exist (author). 4. W-5 includes an axe scan of the confirmed screen, because no existing axe test covers a success screen (author). 5. Form-level wiring tests go in `BookingForm.spec.tsx`, which already covers both submit paths (reviewer-accepted). 6. The authenticated customer path has unit coverage only (W-7), no second E2E: the same component, and the BFF create routes are symmetric pass-throughs (`bookings.controller.ts:119-139`) (decided by: evidence; the reviewer agreed the question needed no ask). 7. The new prototype screen is `04j-success-confirmed.html` in both folders (English name; guest's highest is `04i`, customer's `04e`).
+- **Design review:** `ConfirmationStep` success branch — no port (no I/O); second change likely a third state (for example approved but unpaid) → one more branch, two keys and a prototype screen; a "Ver meus agendamentos" CTA (the documented GAP in `journeys/customer/prototypes/book-a-service/dev-notes.md:239`) → `ConfirmationStep.tsx` and both locales.
+- **Out of scope / Non-goals:** the "Ver meus agendamentos" CTA; the confirmation e-mail copy or any claim about e-mail; BFF changes; tightening `BookingResponse.status` from `string` to `BookingStatus`; a feature flag; a customer E2E.
+- **Order of work (CLAUDE.md §15 hard stop):** run `/docs-audit` and report a clean baseline first; then the guest and customer journey `.md`, their `use-cases.md` and the `journeys/README.md` notes (this also removes "POST /bookings (always created PENDING)" at `journeys/guest/book-a-service.md:81`); only then the prototype screens and their `dev-notes.md`/`index.html` entries; then the code.
+- **Independent review:** Codex, 1 round, final VERDICT CHANGES_REQUESTED (critical=0, important=3, minor=1, drop=1), every finding re-verified and accepted and reflected here; no disagreements.
+- **Not verified:** `newGuestPage` is a local function in `booking-appointment-end.spec.ts:45`, not exported: the implementer extracts it to a helper only if a second spec needs it, otherwise inlines it in the new test; the customer prototype folder's `index.html` structure is read when registering the new screen; the `/docs-audit` baseline result for `journeys/` is unknown until it runs.
 
 ## Self-dry-run findings
 
