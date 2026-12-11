@@ -366,7 +366,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Reading, adding or validating a `tenants.settings` key | `docs/TENANTS_SETTINGS_SCHEMA.md` § Settings by Category (the key's own entry; 55 KB) |
 | Implementing a milestone story | If the story extends a done milestone's code, load its `plan/<M0X>-<NAME>_IMPLEMENTATION_DETAILS_IA.md` (`ls plan/*_IMPLEMENTATION_DETAILS_IA.md`); else skip. Special case: `plan/M115-PRODUCTION-READINESS_IMPLEMENTATION_DETAILS_IA.md` |
 | Multivertical scheduling: `Resource` aggregate (M21); `Service.resourceRequirements`/`legs`/`bookingModel`/booking-policy/intake-schema, `resource_occupancy` exclusivity engine, day grid (M22); recurring reservations, availability alerts, future-commitment worklist, no-show, booking window, full booking detail (M23) | `plan/M21-MULTIVERTICAL-FOUNDATION_IMPLEMENTATION_DETAILS_IA.md` · `plan/M22-MULTIVERTICAL-SERVICE-AVAILABILITY_IMPLEMENTATION_DETAILS_IA.md` · `plan/M23-MULTIVERTICAL-APPOINTMENT-BOOKING_IMPLEMENTATION_DETAILS_IA.md` |
-| New journey or prototype | `journeys/README.md` |
+| New journey or prototype | `/prototype` first, then `journeys/README.md` |
 | Starting a new discovery from an idea | `/create-discovery` |
 | Promoting a `docs/discovery/` doc into a milestone | `/discovery-to-milestone` |
 | Creating a brand-new TD | `/create-td` |
@@ -425,6 +425,8 @@ Three slice types, consistent across all three apps:
 > `/docs-audit` MUST run and report a clean baseline first. Then: (1) write `<actor>/<slug>.md`, (2) update `<actor>/use-cases.md`, (3) update `journeys/README.md`'s index, (4) **only then** create files under `<actor>/prototypes/<slug>/`.
 
 **Scope of the hard stop:** it covers *creating or restructuring* journeys and prototypes. A one-sentence factual sync of an existing `journeys/**` file (e.g. correcting a `dev-notes.md` line after the implementation changed) needs only the normal doc-gate yes — no `/docs-audit` baseline.
+
+**Any request for a new journey or prototype, or to change a prototype screen, starts with `/prototype`** — it finds the real component and the nearest sibling prototype first, treats built code as the source of truth (the prototype is updated, never the code), and keeps the journey `.md`, `dev-notes.md`, README index and story in step.
 
 Full rules, folder structure, and CSS gotchas (`.topbar-avatar`, `.week-nav`, `padding-bottom`, floating toast, etc.): `journeys/README.md` — load whenever working on any journey file or prototype folder.
 
