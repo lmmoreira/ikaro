@@ -9,6 +9,7 @@ import {
   paneButton,
   signInAsOwnerManager,
   signInFirstManager,
+  snapshotOwnerHotsite,
   startSignupSession,
   statusBadge,
   submitSignupForm,
@@ -78,6 +79,10 @@ test.describe('the self-signup journey', () => {
         ]);
         await expect(legal).toHaveURL(new RegExp(`/ikaro-trial/${path}\\?v=`));
         await expect(legal.getByTestId('legal-title')).toBeVisible();
+        // The hosted text itself, not only its title: at least one section with a heading and a paragraph
+        // (a page that lost its body would keep a title and a back button).
+        await expect(legal.getByTestId('trial-page').locator('section h2').first()).toBeVisible();
+        await expect(legal.getByTestId('trial-page').locator('section p').first()).toBeVisible();
         await expect(legal.getByTestId('legal-back')).toBeVisible();
         await legal.close();
       }
@@ -134,7 +139,9 @@ test.describe('the self-signup journey', () => {
   }) => {
     const ownerPage = await newActorPage(browser);
     await signInAsOwnerManager(ownerPage);
-    restoreHotsite = await unpublishOwnerHotsite(ownerPage);
+    // The undo is armed before anything changes.
+    restoreHotsite = await snapshotOwnerHotsite(ownerPage);
+    await unpublishOwnerHotsite(ownerPage);
 
     await test.step('a draft hotsite still serves the details and signup pages', async () => {
       const visitor = await newActorPage(browser);

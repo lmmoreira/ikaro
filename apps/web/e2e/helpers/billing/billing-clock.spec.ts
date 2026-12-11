@@ -144,6 +144,11 @@ test.describe('assertCleanClock', () => {
   });
 });
 
+// The scan below reads the real e2e tree, which a unit spec normally does not (the lint and the detectors
+// do): there is no lint rule for "only the clock scope names this route", so the scan is the guard and it was
+// SHOWN TO FAIL before merge (M26-S35): naming the route in another e2e file fails it with that file's path,
+// and removing the route from `billing-clock.ts` fails its second assertion. It reads plain text, so it stays
+// well inside the unit time limit however many specs the folder grows to.
 // The needle is built, not written, so this file never contains it.
 const ADVANCE_ROUTE = ['dev', 'clock', 'advance'].join('/');
 const E2E_DIR = path.resolve(__dirname, '../..');

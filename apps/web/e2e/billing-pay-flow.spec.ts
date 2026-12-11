@@ -1,83 +1,36 @@
-import { expect, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import {
   clockTest as test,
   closeActorPages,
-  issueNextCharge,
+  expectAccess,
+  expectFeatures,
   layoutColumns,
-  newActorPage,
+  managerWithCanceledTrialRecoveryCharge,
+  managerWithFirstInvoice,
+  managerWithSuspendedRecoveryCharge,
   openBillingPage,
   openBillingTab,
   paneButton,
+  passTheWaitWindow,
+  payNowAndReturn,
   payOpenCharge,
-  provisionTenant,
   readSummary,
-  readyTrialForFirstInvoice,
   reloadAfterSummaryRead,
-  signInManager,
-  stubHostedPaymentPage,
+  statusBadge,
   summaryTab,
   waitForFirstChargePaid,
-  type BillingClock,
+  waitForReturnRecorded,
+  waitForStatus,
 } from './helpers/billing';
 
 // "Pagar agora" and the way back from the provider's page (M26-S35, UC-119, the notes of M26-S28): what
 // jsdom cannot show about the return, the stored marker, the Back button, a lost report and the wait.
-// The charge is the trial's FIRST invoice, issued ten days before the trial ends (so each test moves the
-// dev clock through the `clockTest` fixture); the hosted page is the fake provider's address, answered
-// by a stub. Each test owns one tenant: paying changes the account.
-//
-// A canceled trial reactivated by paying would open a charge without moving the clock, but it ends
-// `ACTIVE` with no entitled feature (found while writing this spec, see the PR), so it is not used.
+// Most scenarios pay the trial's FIRST invoice, issued ten days before the trial ends (so they move the dev
+// clock through the `clockTest` fixture); two pay a RECOVERY charge (a suspended account's, and a canceled
+// unpaid trial's, which needs no clock). The hosted page is the fake provider's address, answered by a stub.
+// Each test owns one tenant: paying changes the account.
 
 test.afterEach(closeActorPages);
-
-interface Scenario {
-  readonly page: Page;
-  readonly tenantId: string;
-  readonly chargeId: string;
-  // The `payment-return` requests the page sent, aborted ones included.
-  readonly reports: string[];
-}
-
-// A manager with the first invoice open and a page that counts the `payment-return` reports it sends.
-async function managerWithFirstInvoice(
-  browser: Browser,
-  clock: BillingClock,
-  prefix: string,
-): Promise<Scenario> {
-  const tenant = await provisionTenant({ exempt: false, prefix });
-  const page = await newActorPage(browser);
-  await signInManager(page, tenant);
-  await stubHostedPaymentPage(page);
-  const reports: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().includes('/payment-return')) {
-      reports.push(request.url());
-    }
-  });
-  await readyTrialForFirstInvoice(page);
-  const charge = await issueNextCharge(page, clock);
-  return { page, tenantId: tenant.tenantId, chargeId: charge.id, reports };
-}
-
-// The page's 60 s wait window runs on the page clock. A jump forward only fires a timer that already
-// exists, and the timer is armed a moment after the waiting notice appears, so the jump is repeated until
-// the window has ended and every sign of it is on screen in the SAME look (what `ended` shows), instead of
-// being timed against React's effects.
-async function passTheWaitWindow(page: Page, ...ended: Locator[]): Promise<void> {
-  await expect(async () => {
-    await page.clock.fastForward(61_000);
-    for (const sign of ended) await expect(sign).toBeVisible({ timeout: 1_500 });
-  }).toPass({ timeout: 30_000 });
-}
-
-async function waitForReturnRecorded(page: Page): Promise<void> {
-  await expect
-    .poll(async () => (await readSummary(page)).paymentConfirmationPending, {
-      message: 'the server to record the return',
-    })
-    .toBe(true);
-}
 
 test.describe('billing: paying and coming back', () => {
   test('returning through the address reports once, waits, and ends paid on its own', async ({
@@ -248,5 +201,70 @@ test.describe('billing: paying and coming back', () => {
     await payOpenCharge(tenantId);
     await expect(page.getByTestId('billing-notice-pending')).toHaveCount(0, { timeout: 20_000 });
     await waitForFirstChargePaid(page);
+  });
+
+  // A trial that never paid and was canceled can come back by paying one month: the recovery charge opens
+  // with no dev clock. The account must end ACTIVE WITH its features (its selection waited for the trial's
+  // end, so the payment has to bring it back) and a billing page that still works.
+  test('a canceled trial that pays its recovery charge ends active with its features and a working billing page', async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { page, tenantId, chargeId } = await managerWithCanceledTrialRecoveryCharge(
+      browser,
+      'e2e-pay-trial',
+    );
+    await openBillingPage(page);
+    await expect(statusBadge(page)).toHaveText('Suspensa');
+
+    await payNowAndReturn(page, tenantId, chargeId);
+    await waitForStatus(page, 'ACTIVE');
+    await expectAccess(tenantId, { operational: true });
+
+    await test.step('every feature of the selection is entitled, not only the status', async () => {
+      await expectFeatures(tenantId, ['BOOKING', 'CHATBOT', 'HOTSITE', 'LEAD_FORM', 'LOYALTY']);
+    });
+
+    await test.step('the billing page reads its own summary and shows the active account', async () => {
+      await openBillingPage(page);
+      await expect(statusBadge(page)).toHaveText('Ativa');
+      expect((await readSummary(page)).openCharge).toBeNull();
+    });
+  });
+
+  // The recovery charge of an account suspended for non-payment, through the same return: it waits for the
+  // confirmation (and, while it waits, the Plano tab has no pane), then the account is restored.
+  test('the recovery charge of a suspended account: the return waits, the payment restores the account', async ({
+    browser,
+    clock,
+  }) => {
+    test.setTimeout(180_000);
+    const { page, tenantId, chargeId, reports } = await managerWithSuspendedRecoveryCharge(
+      browser,
+      clock,
+      'e2e-pay-recov',
+    );
+    await openBillingPage(page);
+    await paneButton(page, 'pay').click();
+    await expect(page.getByTestId('fake-hosted-page')).toBeVisible();
+
+    await page.goto(`/dashboard/billing?tab=summary&payment=return&charge=${chargeId}`);
+    await expect(page.getByTestId('billing-notice-pending')).toBeVisible();
+    await expect.poll(() => reports.length, { message: 'the return to be reported' }).toBe(1);
+    await waitForReturnRecorded(page);
+
+    await test.step('while it waits the Plano tab has no action pane and no caption', async () => {
+      await openBillingTab(page, 'plan');
+      await expect(page.getByTestId('billing-plan-payment-pending')).toBeVisible();
+      await expect(page.getByTestId('action-pane-desktop')).toHaveCount(0);
+      expect(await layoutColumns(page)).toBe(1);
+      await openBillingTab(page, 'summary');
+    });
+
+    await payOpenCharge(tenantId);
+    await expect(page.getByTestId('billing-notice-pending')).toHaveCount(0, { timeout: 20_000 });
+    await waitForStatus(page, 'ACTIVE');
+    await expectAccess(tenantId, { operational: true });
+    await expectFeatures(tenantId, ['BOOKING', 'CHATBOT', 'HOTSITE', 'LEAD_FORM', 'LOYALTY']);
   });
 });

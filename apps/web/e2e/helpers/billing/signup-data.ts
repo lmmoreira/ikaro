@@ -16,16 +16,23 @@ function checkDigit(digits: readonly number[]): number {
   return remainder === 10 ? 0 : remainder;
 }
 
+// Every CPF this process handed out: a draw that repeats one is thrown away, so two calls of one run never
+// collide (a run's own tests would otherwise fail now and then on a coincidence, about 0.05% per 1,000).
+const issuedCpfs = new Set<string>();
+
 // 11 digits. The nine-digit body is random and never one repeated digit (`11111111111` passes the
 // check-digit rule and is refused as a CPF).
 export function uniqueValidCpf(): string {
-  let body: number[];
-  do {
-    body = Array.from({ length: 9 }, () => randomInt(0, 10));
-  } while (body.every((digit) => digit === body[0]));
-  const first = checkDigit(body);
-  const second = checkDigit([...body, first]);
-  return [...body, first, second].join('');
+  for (;;) {
+    const body = Array.from({ length: 9 }, () => randomInt(0, 10));
+    if (body.every((digit) => digit === body[0])) continue;
+    const first = checkDigit(body);
+    const second = checkDigit([...body, first]);
+    const cpf = [...body, first, second].join('');
+    if (issuedCpfs.has(cpf)) continue;
+    issuedCpfs.add(cpf);
+    return cpf;
+  }
 }
 
 export function hasValidCpfCheckDigits(cpf: string): boolean {
@@ -46,10 +53,15 @@ export interface SignupIdentity {
   readonly slug: string;
 }
 
-// Lowercase letters, digits and hyphens only (the slug rule), short enough for any slug limit.
+// A process-local sequence: two calls in the same millisecond still differ, whatever the random part draws.
+let identitySequence = 0;
+
+// Lowercase letters, digits and hyphens only (the slug rule), short enough for any slug limit: the prefix is
+// what gets shortened, never the part that makes the slug unique.
 export function uniqueSignupIdentity(prefix = 'e2e-trial'): SignupIdentity {
-  const stamp = `${Date.now().toString(36)}${randomInt(0, 1296).toString(36)}`;
-  const slug = `${prefix}-${stamp}`.slice(0, 40);
+  identitySequence += 1;
+  const stamp = `${Date.now().toString(36)}${randomInt(0, 1296).toString(36)}${identitySequence.toString(36)}`;
+  const slug = `${prefix.slice(0, 40 - stamp.length - 1)}-${stamp}`;
   return {
     email: `owner-${slug}@e2e.example.com`,
     name: `E2E Owner ${stamp}`,

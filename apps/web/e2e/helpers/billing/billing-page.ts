@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Response } from '@playwright/test';
+import { BFF_URL, WEB_INTERNAL_KEY } from '../auth/shared';
 
 // The billing page (`/dashboard/billing`) as the specs see it: one page, five tabs, one action pane
 // with a primary action per tab. Locators only (test ids and data attributes, never translated text
@@ -83,6 +84,21 @@ function isSummaryRead(response: Response): boolean {
   return response.request().method() === 'GET' && /\/billing\/summary(\?|$)/.test(response.url());
 }
 
+// The answer must be a real, ready summary: a failed read (the banner fails silent and never retries) or a
+// provisioning answer would also "end" the wait and then prove nothing about what the page shows. The body
+// of a response can be gone once the page has navigated (a reload cancels what is in flight), so only its
+// status is read from it and the ready state is read again through the API.
+async function expectReadySummary(page: Page, answered: Promise<Response>): Promise<void> {
+  const response = await answered;
+  expect(response.ok(), `the billing summary read answered ${response.status()}`).toBe(true);
+  const read = await page.request.get(`${BFF_URL}/billing/summary`, {
+    headers: { 'X-Web-Internal-Key': WEB_INTERNAL_KEY! },
+  });
+  expect(read.ok(), `the billing summary answered ${read.status()}`).toBe(true);
+  const body = (await read.json()) as { provisioning?: boolean };
+  expect(body.provisioning, 'the billing summary is still provisioning').toBe(false);
+}
+
 // Two animation frames: React has drawn what the answer carried.
 async function afterNextPaint(page: Page): Promise<void> {
   await page.evaluate(
@@ -97,7 +113,7 @@ async function afterNextPaint(page: Page): Promise<void> {
 export async function gotoAfterSummaryRead(page: Page, path: string): Promise<void> {
   const answered = page.waitForResponse(isSummaryRead);
   await page.goto(path);
-  await answered;
+  await expectReadySummary(page, answered);
   await afterNextPaint(page);
 }
 
@@ -106,7 +122,7 @@ export async function gotoAfterSummaryRead(page: Page, path: string): Promise<vo
 export async function reloadAfterSummaryRead(page: Page): Promise<void> {
   const answered = page.waitForResponse(isSummaryRead);
   await page.reload();
-  await answered;
+  await expectReadySummary(page, answered);
   await afterNextPaint(page);
 }
 

@@ -27,6 +27,13 @@ const CTA = 'TRIAL_SIGNUP_CTA';
 
 let restoreHotsite: (() => Promise<void>) | undefined;
 
+// A row's switch is set to ON, not toggled: a click on a switch that is already on would turn the section off.
+async function switchRowOn(page: Page, type: string): Promise<void> {
+  const row = page.locator(toggle(type));
+  if ((await row.getAttribute('aria-checked')) !== 'true') await row.click();
+  await expect(row).toHaveAttribute('aria-checked', 'true');
+}
+
 test.afterEach(async () => {
   try {
     await restoreHotsite?.();
@@ -70,7 +77,7 @@ test.describe('the TRIAL_SIGNUP_CTA section', () => {
     await expect(page.locator(OWNER_ROW)).toHaveCount(13);
 
     await test.step('the 13th row is switched on and its panel opens in the inspector', async () => {
-      await page.locator(toggle(CTA)).click();
+      await switchRowOn(page, CTA);
       await page.locator(configure(CTA)).click();
       await expect(page.locator('#trial-signup-cta-title')).toBeVisible();
     });
@@ -110,7 +117,7 @@ test.describe('the TRIAL_SIGNUP_CTA section', () => {
     await page.getByRole('tab', { name: 'Layout' }).click();
     await expect(page.locator(OWNER_ROW)).toHaveCount(13);
 
-    await page.locator(toggle(CTA)).click();
+    await switchRowOn(page, CTA);
     await page.locator(configure(CTA)).click();
     await page.locator('#trial-signup-cta-title').fill(copy.title);
     await page.locator('#trial-signup-cta-cta-label').fill(copy.ctaLabel);

@@ -3,6 +3,7 @@ import {
   newActorPage,
   publishOwnerSignupCta,
   signInAsOwnerManager,
+  snapshotOwnerHotsite,
   startSignupSession,
   uniqueSignupIdentity,
   waitForTurnstileToken,
@@ -36,7 +37,9 @@ test('the Turnstile widget loads when the visitor reaches the signup form from t
 }) => {
   const ownerPage = await newActorPage(browser);
   await signInAsOwnerManager(ownerPage);
-  restoreHotsite = await publishOwnerSignupCta(ownerPage, {
+  // The undo is armed before anything changes: a publish that stalls until the timeout is still undone.
+  restoreHotsite = await snapshotOwnerHotsite(ownerPage);
+  await publishOwnerSignupCta(ownerPage, {
     title: 'Teste grátis por 14 dias',
     ctaLabel: 'Começar teste grátis',
   });
@@ -47,17 +50,29 @@ test('the Turnstile widget loads when the visitor reaches the signup form from t
 
   await test.step('the visitor opens the hotsite and follows the CTA by client navigation', async () => {
     await visitor.goto('/ikaro');
+    // A mark on THIS document: it survives a client-side navigation and is gone after a full page load, so
+    // the URL and visibility checks below cannot pass through a reload that would use the destination's own
+    // Content-Security-Policy and prove nothing about the hotsite's.
+    await visitor.evaluate(() => {
+      (window as unknown as { __softNav: string }).__softNav = 'from-the-hotsite';
+    });
     const cta = visitor.locator('#trial-signup a[href="/ikaro-trial"]');
     await expect(cta).toBeVisible();
     await cta.click();
     await expect(visitor).toHaveURL(/\/ikaro-trial$/);
     await expect(visitor.getByTestId('trial-page')).toBeVisible();
+    expect(
+      await visitor.evaluate(() => (window as unknown as { __softNav?: string }).__softNav),
+    ).toBe('from-the-hotsite');
   });
 
   await test.step('the start button reaches the form, still without a full page load', async () => {
     await visitor.getByTestId('trial-start').click();
     await expect(visitor).toHaveURL(/\/ikaro-trial\/signup$/);
     await expect(visitor.getByTestId('trial-signup-form')).toBeVisible();
+    expect(
+      await visitor.evaluate(() => (window as unknown as { __softNav?: string }).__softNav),
+    ).toBe('from-the-hotsite');
   });
 
   await test.step('the widget answers: its script was allowed on every page the visitor came through', async () => {

@@ -109,6 +109,8 @@ test.describe('billing plan', () => {
     });
 
     await openBillingPage(managerPage, 'plan');
+    const planBefore = await readPlan(managerPage);
+    if (planBefore.provisioning) throw new Error('the plan is still provisioning');
     // LOYALTY requires BOOKING, so BOOKING's switch stays locked until LOYALTY is off.
     await planSwitch(managerPage, 'LOYALTY').click();
     await planSwitch(managerPage, 'BOOKING').click();
@@ -118,8 +120,11 @@ test.describe('billing plan', () => {
     await expect(managerPage.getByTestId('billing-plan-in-use-blockers')).toBeVisible();
     // Nothing was saved: the plan is still unconfirmed and still holds BOOKING.
     expect((await readSummary(managerPage)).planConfirmationRequired).toBe(true);
-    const plan = await readPlan(managerPage);
-    if (plan.provisioning) throw new Error('the plan is still provisioning');
-    expect(plan.features.map((feature) => feature.featureKey)).toContain('BOOKING');
+    // The catalog (`features`) lists every feature whatever was selected, so it proves nothing: the
+    // selection is what `scheduled` and the priced total hold, and both are as they were before the save.
+    const planAfter = await readPlan(managerPage);
+    if (planAfter.provisioning) throw new Error('the plan is still provisioning');
+    expect(planAfter.scheduled).toEqual(planBefore.scheduled);
+    expect(planAfter.totalMinor).toBe(planBefore.totalMinor);
   });
 });

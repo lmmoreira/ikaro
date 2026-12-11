@@ -77,6 +77,14 @@ export {
   submitSignupForm,
   waitForTurnstileToken,
 } from './signup';
+export {
+  managerWithCanceledTrialRecoveryCharge,
+  managerWithFirstInvoice,
+  managerWithSuspendedRecoveryCharge,
+  passTheWaitWindow,
+  waitForReturnRecorded,
+} from './billing-pay';
+export type { PayScenario } from './billing-pay';
 export { hasValidCpfCheckDigits, uniqueSignupIdentity, uniqueValidCpf } from './signup-data';
 export type { SignupIdentity } from './signup-data';
 export type { ProvisionedTenant, ProvisionOptions } from './provisioning';
