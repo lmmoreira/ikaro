@@ -432,11 +432,16 @@ describe('HotsitePreviewCanvas', () => {
 
       const link = await screen.findByTestId('trial-signup-cta-link');
       expect(link.closest('[inert]')).not.toBeNull();
-      const overlay = screen
-        .getAllByTestId('preview-section-select')
-        .find((element) => element.dataset.moduleType === 'TRIAL_SIGNUP_CTA');
-      expect(overlay).toBeDefined();
-      await user.click(overlay!);
+      // The overlay appears once the wrapper has seen the module render an element (an effect), a tick
+      // after the link itself is in the document.
+      const overlay = await waitFor(() => {
+        const found = screen
+          .queryAllByTestId('preview-section-select')
+          .find((element) => element.dataset.moduleType === 'TRIAL_SIGNUP_CTA');
+        expect(found).toBeDefined();
+        return found as HTMLElement;
+      });
+      await user.click(overlay);
       expect(onSelect).toHaveBeenCalledWith('TRIAL_SIGNUP_CTA');
     });
 
