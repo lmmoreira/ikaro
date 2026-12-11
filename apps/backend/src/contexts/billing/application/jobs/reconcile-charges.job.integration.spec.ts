@@ -121,6 +121,7 @@ describe('ReconcileChargesJob (integration, UC-116)', () => {
           tenantId: tenant.tenantId,
           chargeId: charge.id,
           correlationId: 'corr-reconcile',
+          scope: 'FULL',
         });
 
       const [applied, synced] = await Promise.all([webhook(), reconcile()]);
@@ -141,6 +142,7 @@ describe('ReconcileChargesJob (integration, UC-116)', () => {
         tenantId: tenant.tenantId,
         chargeId: charge.id,
         correlationId: 'corr-reconcile',
+        scope: 'FULL' as const,
       };
       await world.reconcileOne.execute(input);
       world.outbox.published.length = 0;

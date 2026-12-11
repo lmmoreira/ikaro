@@ -543,10 +543,11 @@ run "drift_has_a_warning_for_any_difference_and_a_critical_above_the_threshold" 
   }
 
   assert {
-    # The same sync service serves the manager's return from the hosted payment page, where a
-    # payment applied before its webhook is normal and must never page: the lines carry their origin.
-    condition     = strcontains(google_logging_metric.billing_reconcile_drift.filter, "jsonPayload.origin=\"RECONCILE\"")
-    error_message = "The drift metric must count only the lines the reconcile job itself logged (origin RECONCILE), not the on-demand refresh."
+    # The same sync service serves the hourly at-risk pass (a missed webhook applied: the automatic
+    # response working) and the manager's return from the hosted payment page (a payment applied
+    # before its webhook: normal), so the lines carry their origin and only the daily pass pages.
+    condition     = strcontains(google_logging_metric.billing_reconcile_drift.filter, "jsonPayload.origin=\"RECONCILE_FULL\"")
+    error_message = "The drift metric must count only the differences the daily FULL pass found (origin RECONCILE_FULL), not the hourly at-risk pass or the on-demand refresh."
   }
 }
 

@@ -354,8 +354,8 @@ resource "google_monitoring_alert_policy" "billing_reconcile_truncated" {
 resource "google_logging_metric" "billing_reconcile_drift" {
   project     = var.project_id
   name        = "ikaro-${var.environment}-billing-reconcile-drift"
-  description = "Charges the reconcile job found differing from the provider: corrected ones (billing_reconcile_drift) and ones it cannot correct (billing_reconcile_drift_unapplied), one line each. Only the job's own pass counts (origin RECONCILE): a manager's return from the hosted payment page applies a payment the same way and may beat the webhook, which is normal and never pages."
-  filter      = "resource.type=\"cloud_run_revision\" AND (jsonPayload.message=\"billing_reconcile_drift\" OR jsonPayload.message=\"billing_reconcile_drift_unapplied\") AND jsonPayload.origin=\"RECONCILE\""
+  description = "Charges the reconcile job found differing from the provider: corrected ones (billing_reconcile_drift) and ones it cannot correct (billing_reconcile_drift_unapplied), one line each. Only the daily FULL pass counts (origin RECONCILE_FULL): the hourly at-risk pass exists to apply a payment whose webhook was missed or late, which is the automatic response working, and a manager's return from the hosted payment page may beat the webhook, which is normal. Neither pages."
+  filter      = "resource.type=\"cloud_run_revision\" AND (jsonPayload.message=\"billing_reconcile_drift\" OR jsonPayload.message=\"billing_reconcile_drift_unapplied\") AND jsonPayload.origin=\"RECONCILE_FULL\""
 
   metric_descriptor {
     metric_kind = "DELTA"
@@ -896,7 +896,7 @@ locals {
     {
       # An exact count, not a percentile of a per-run distribution: a percentile is estimated from
       # bucket bounds, so a quiet day (zero corrections) would chart as a fraction.
-      title = "Charges reconcile found differing from the provider, per hour"
+      title = "Charges the daily reconcile pass found differing from the provider, per day"
       xyChart = {
         dataSets = [
           {
@@ -904,7 +904,7 @@ locals {
               timeSeriesFilter = {
                 filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reconcile_drift.name}\""
                 aggregation = {
-                  alignmentPeriod    = "3600s"
+                  alignmentPeriod    = "86400s"
                   perSeriesAligner   = "ALIGN_SUM"
                   crossSeriesReducer = "REDUCE_SUM"
                 }

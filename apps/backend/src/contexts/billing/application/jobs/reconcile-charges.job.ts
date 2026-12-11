@@ -268,6 +268,7 @@ export class ReconcileChargesJob {
       tenantId: ref.tenantId,
       chargeId: ref.id,
       correlationId: run.input.correlationId,
+      scope: run.result.scope,
     });
     run.result.outcomes[read.outcome] = (run.result.outcomes[read.outcome] ?? 0) + 1;
     if (read.outcome === 'APPLIED') run.result.drifted += 1;

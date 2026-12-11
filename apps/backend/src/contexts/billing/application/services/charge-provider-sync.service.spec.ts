@@ -6,6 +6,7 @@ import {
 } from '../../../../test/builders/billing';
 import { createReconcileHarness } from '../../../../test/infrastructure/billing-reconcile-harness';
 import type { Charge } from '../../domain/charge.aggregate';
+import type { ChargeSyncOrigin } from './charge-provider-sync.service';
 import { providerOfMerchantProfileKey } from '../../domain/merchant-profile-key';
 import type { Subscription } from '../../domain/subscription.aggregate';
 
@@ -17,7 +18,7 @@ describe('ChargeProviderSyncService (UC-116)', () => {
     jest.restoreAllMocks();
   });
 
-  const command = (charge: Charge, origin: 'RECONCILE' | 'REFRESH' = 'RECONCILE') => ({
+  const command = (charge: Charge, origin: ChargeSyncOrigin = 'RECONCILE_FULL') => ({
     tenantId: charge.tenantId,
     chargeId: charge.id,
     correlationId: 'corr-sync',
@@ -182,7 +183,7 @@ describe('ChargeProviderSyncService (UC-116)', () => {
         expect.objectContaining({
           chargeId: charge.id,
           providerState: 'CANCELED',
-          origin: 'RECONCILE',
+          origin: 'RECONCILE_FULL',
         }),
       );
     });
@@ -192,7 +193,7 @@ describe('ChargeProviderSyncService (UC-116)', () => {
   // the hosted payment page runs the same read and may apply a payment before its webhook, which is
   // normal and must never page, so the lines say who asked.
   describe('who asked for the read, on the drift lines', () => {
-    it.each(['RECONCILE', 'REFRESH'] as const)(
+    it.each(['RECONCILE_FULL', 'RECONCILE_AT_RISK', 'REFRESH'] as const)(
       'a payment applied on the %s path is logged as billing_reconcile_drift with that origin',
       async (origin) => {
         const { charge } = await tenantWithCharge();

@@ -24,12 +24,14 @@ import { ApplyChargeFactService } from './apply-charge-fact.service';
 import { ProviderChargeCreationService } from './provider-charge-creation.service';
 
 /**
- * Who asked for the read: `RECONCILE` is the job's own pass, `REFRESH` is the manager's return from
- * the hosted payment page. Both apply the same difference, but only a difference reconcile finds is
- * an automatic response that missed something: the drift alert counts `RECONCILE` lines only, and a
- * refresh that beats the webhook is normal (M26-S36).
+ * Who asked for the read. `RECONCILE_AT_RISK` is the hourly pass over the open charges that are due,
+ * which exists to apply a payment whose webhook was missed or is late: that is the automatic response
+ * working. `RECONCILE_FULL` is the daily pass over every open and recently paid charge: a difference
+ * it finds is one the hourly pass did not catch, which is what the drift alert is for. `REFRESH` is
+ * the manager's return from the hosted payment page, where a payment applied before its webhook is
+ * normal. The drift alert counts `RECONCILE_FULL` lines only (M26-S36).
  */
-export type ChargeSyncOrigin = 'RECONCILE' | 'REFRESH';
+export type ChargeSyncOrigin = 'RECONCILE_FULL' | 'RECONCILE_AT_RISK' | 'REFRESH';
 
 export interface SyncChargeCommand {
   tenantId: string;
