@@ -516,6 +516,20 @@ describe('InternalBillingPricesAdminController (integration)', () => {
       expect(hotsite.upcoming).toEqual({ amountMinor: 5200, effectiveFrom: body.effectiveFrom });
     });
 
+    it('rolls the version back when the announcement fails, and a dry run changes nothing', async () => {
+      await seedTenant();
+      const before = await liveVersions('HOTSITE', 'STANDARD');
+      const body = { amountMinor: 5200, effectiveFrom: isoDay(60), ...OPERATOR };
+      await post(`${VERSIONS_URL}?dryRun=true`, body).expect(200);
+      expect(await liveVersions('HOTSITE', 'STANDARD')).toEqual(before);
+      const outbox = app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false });
+      jest.spyOn(outbox, 'insertMany').mockRejectedValueOnce(new Error('outbox down'));
+
+      await post(VERSIONS_URL, body).expect(500);
+
+      expect(await liveVersions('HOTSITE', 'STANDARD')).toEqual(before);
+    });
+
     it('refuses the same amount (422) and too little notice (422)', async () => {
       const current = await liveVersions('HOTSITE', 'STANDARD');
       const same = await post(VERSIONS_URL, {
