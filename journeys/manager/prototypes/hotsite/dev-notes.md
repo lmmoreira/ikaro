@@ -77,7 +77,7 @@ The editor exposed the 18 fields above (before TD56-S06) in five sections: Cores
 
 ## Module types (`hotsite-config.aggregate.ts` layout)
 
-`NAVIGATION | HERO | SERVICE_LIST | GALLERY | TESTIMONIALS | BOOKING_CTA | ABOUT | CONTENT_BLOCK | CONTACT | FOOTER | CHATBOT | LEAD_FORM` — 12 types (`FOOTER` added `M13-S36`, `CHATBOT` added 2026-08-08, `LEAD_FORM` added 2026-08-23, both via `/discovery-to-milestone`; `NAVIGATION` and `CONTENT_BLOCK` added by TD56, whose panels are `NavigationConfigPanel` and `ContentBlockConfigPanel` — this folder's screens predate them, see `editor-vision/` for the delivered editor). Order in the JSONB array determines render order on the public hotsite. Each module has `enabled: boolean` plus its own config shape (see `HeroModuleData`, etc. in the aggregate file).
+`NAVIGATION | HERO | SERVICE_LIST | GALLERY | TESTIMONIALS | BOOKING_CTA | ABOUT | CONTENT_BLOCK | CONTACT | FOOTER | CHATBOT | LEAD_FORM` — 12 types for every tenant, plus a 13th, `TRIAL_SIGNUP_CTA`, offered only to the platform-owner tenant (M26-S26 contract, M26-S34 component and panel; `01g`/`01h` below) (`FOOTER` added `M13-S36`, `CHATBOT` added 2026-08-08, `LEAD_FORM` added 2026-08-23, both via `/discovery-to-milestone`; `NAVIGATION` and `CONTENT_BLOCK` added by TD56, whose panels are `NavigationConfigPanel` and `ContentBlockConfigPanel` — this folder's screens predate them, see `editor-vision/` for the delivered editor). Order in the JSONB array determines render order on the public hotsite. Each module has `enabled: boolean` plus its own config shape (see `HeroModuleData`, etc. in the aggregate file).
 
 **Per-module config — the ten original module types are clickable in this prototype (`NAVIGATION` and `CONTENT_BLOCK` are prototyped in `editor-vision/`):**
 - HERO (`01d-module-config-hero.html`) is the complete baseline for its shipped panel: title, subtitle, eyebrow, variant, X/Y content position, primary and secondary CTAs, lateral panel, optional background image, and its focal point.
@@ -123,13 +123,13 @@ The editor exposed the 18 fields above (before TD56-S06) in five sections: Cores
 
 ---
 
-# Billing — módulo TRIAL_SIGNUP_CTA (planejado, só o tenant da Ikaro)
+# Billing — módulo TRIAL_SIGNUP_CTA (entregue, só o tenant da Ikaro)
 
-> **Planejado, ainda não construído** (UC-131). Movido como está das notas do protótipo de descoberta do Billing; reformatar para o modelo do `journeys/README.md` na discovery da story. O contrato do módulo está em `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA.
+> **Entregue** (UC-131; contrato M26-S26, componente e painel M26-S34, nos dois editores: o inspetor do editor visual e a tela de detalhe). O contrato do módulo está em `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` § TRIAL_SIGNUP_CTA.
 
-## Billing (planejado) — `01g`: Editor do hotsite, módulo Chamada para teste grátis (`TrialSignupCtaConfigPanel`)
+## Billing (entregue) — `01g`: Editor do hotsite, módulo Chamada para teste grátis (`TrialSignupCtaConfigPanel`)
 
-Arquivo: `01g-module-config-trial-signup-cta.html` — Status: GAP. Mirrors `ChatbotConfigPanel` / hero panel (same `ModuleConfigPanelProps`).
+Arquivo: `01g-module-config-trial-signup-cta.html` — Status: ✅ Built (M26-S34). Mirrors `ChatbotConfigPanel` / hero panel (same `ModuleConfigPanelProps`).
 Availability: module offered only for the platform owner tenant (slug = `PLATFORM_OWNER_TENANT_SLUG`; `ikaro` is this prototype's illustrative value). The editor asks the backend; it does not hardcode the slug.
 BFF: `PATCH /v1/tenants/hotsite` (module data).
 Fields and validation:
@@ -140,16 +140,17 @@ Fields and validation:
 | `subtitle` | optional, max 200 chars (`TrialSignupCtaModuleData.subtitle`) | "A descrição pode ter no máximo 200 caracteres." |
 | `ctaLabel` | required, 1-30 chars | "Informe o texto do botão." / "O texto do botão pode ter no máximo 30 caracteres." |
 | `variant` | `centered` \| `left-aligned`, default `centered` | — |
-| `presentation.surface` | `background` \| `secondary` \| `primary` \| `custom` (+ `customColor`); unset = "Automático", which the S34 component renders as a primary-colour band, as drawn. Section-level presentation, not module data; surface only (no width, height, padding, overlay or image), edited through the shared "Aparência da seção" | — |
+| `presentation.surface` | `background` \| `secondary` \| `primary` \| `custom` (+ `customColor`); unset = "Automático", which the component renders as the secondary-colour band (`--ba-secondary`); an explicit surface replaces it and the button becomes the surface inverted (`--ba-section-text` fill, `--ba-section-button-text` text), the same inverted button `BOOKING_CTA` and `LEAD_FORM` use on an explicit surface. Section-level presentation, not module data; surface only (no width, height, padding, overlay or image), edited through the shared "Aparência da seção" | — |
 | `enabled` | not a field of this panel: it is the module's row switch in the Layout tab, as for every module | — |
 
 Button target is fixed to `/ikaro-trial` (not editable). Edits go to the draft; publishing is the existing hotsite publish flow.
 States: default (this file); validation (`01h`); submitting = "Aplicar" disabled with spinner label "Aplicando…"; submission error = inline red banner "Não foi possível aplicar as alterações. Tente novamente." above the form; success = returns to the editor with the existing inline confirmation.
 Mobile: fixed action bar above the bottom nav (`bottom: 3.75rem`, main `padding-bottom: 9rem`); desktop uses the aside.
+Both editors host the same panel: the inline visual editor's inspector and this detail screen. Each text shows a character counter and, over the limit or empty, a field error; "Aplicar" is disabled with a one-line reason in the action pane (also when the section surface is invalid). The owner's row starts disabled, with a valid default title and button label in the manager's locale.
 
-## Billing (planejado) — `01h`: Painel TRIAL_SIGNUP_CTA com erros
+## Billing (entregue) — `01h`: Painel TRIAL_SIGNUP_CTA com erros
 
-Arquivo: `01h-module-config-trial-signup-cta-erro.html` — Status: GAP (same component).
+Arquivo: `01h-module-config-trial-signup-cta-erro.html` — Status: ✅ Built (M26-S34, same component).
 Whole panel shown; invalid fields only highlighted: title over 80 chars (counter `105/80`), empty button label. "Aplicar" disabled until fixed; aside shows the summary error. Server 422 re-renders the same state.
 
 ## TD51-S3 — units on the module number fields

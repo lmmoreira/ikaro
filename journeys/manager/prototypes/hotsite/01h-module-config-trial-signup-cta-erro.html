@@ -42,12 +42,12 @@
 <body>
 
   <!--
-    DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only, not built.
+    BUILT (M26-S34) -- the panel is implemented in both editors; this file is the reference drawing.
     Validation-error variant of 01g-module-config-trial-signup-cta.html: the WHOLE panel is shown, only the invalid fields are highlighted (title over 80 chars, button label empty). Aplicar is disabled until fixed; same client-side Zod rules, re-checked server-side (422).
     Per-module config drill-down for the NEW hotsite module TRIAL_SIGNUP_CTA (text + button linking to /ikaro-trial). Mirrors the other module panels in journeys/manager/prototypes/hotsite/01d-module-config-hero.html and 01e-module-config-chatbot.html (same topbar back to the editor, detail-layout, pill options, fixed mobile action bar, desktop aside with Aplicar / Preview / Cancelar).
     Available ONLY to the platform-owner tenant (Ikaro's own marketing hotsite; the editor reads isPlatformOwner from the hotsite admin GET); the module is not offered in the "adicionar módulo" list of any other tenant. Button destination is fixed to /ikaro-trial (not editable).
-    Grounds the self-signup CTA of the planned Billing milestone (UC-131).
-    COMPONENT (GAP): TrialSignupCtaConfigPanel -- apps/web/features/platform/components/hotsite/modules/TrialSignupCtaConfigPanel.tsx; props = ModuleConfigPanelProps (data: Record<string, unknown> cast to TrialSignupCtaModuleData from @ikaro/types: title, subtitle?, ctaLabel, variant? ('centered' | 'left-aligned'); no enabled flag and no background field -- enable/disable is the Layout row's switch and the section background is the section-level presentation.surface), onChange.
+    Grounds the self-signup CTA of the Billing milestone (UC-131).
+    COMPONENT (BUILT, M26-S34): TrialSignupCtaConfigPanel -- apps/web/features/platform/components/hotsite/modules/TrialSignupCtaConfigPanel.tsx; props = ModuleConfigPanelProps (data: Record<string, unknown> cast to TrialSignupCtaModuleData from @ikaro/types: title, subtitle?, ctaLabel, variant? ('centered' | 'left-aligned'); no enabled flag and no background field -- enable/disable is the Layout row's switch and the section background is the section-level presentation.surface), onChange. Hosted by both editors: the inline visual editor's VisualModuleInspector and the detail screen (ModuleConfigView). Each limit shows a counter and a field error; Apply is disabled, with a one-line reason in the action pane, while a text is empty or too long or the presentation is invalid (isModuleDataApplicable). Unset surface (Automatico) renders the --ba-secondary band; an explicit surface inverts the button (--ba-section-text fill, --ba-section-button-text text). The owner's row starts disabled with a localized, valid default title and button label.
     BFF CALL: PATCH /v1/tenants/hotsite  (module data, existing pattern -- same call as every other module panel)
   -->
 

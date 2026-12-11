@@ -461,6 +461,10 @@ SonarCloud gates on ≤ 3% duplicated lines on **new code**. A private method du
 
 ---
 
+## `pnpm dep-cruise` `no-circular` after a new hook borrows a predicate that lives next to a component
+
+`ci:fast` does not run dependency-cruiser, so the cycle first shows on the PR. The shape: a component file (`hotsite-editor-views.tsx`) imports a new hook, the hook imports a helper that sits in a module the component file already imports (`hotsite-module-buffer.ts`), and the module imports the component file back. A `import type` still counts as an edge. **Fix:** move the shared predicate into its own leaf file that imports neither side (`module-data-applicable.ts`), and point both at it. Run `pnpm dep-cruise` after adding a hook or a file, before the push (M26-S34).
+
 ## Bulk find-and-replace refactors (snake_case → camelCase, renames)
 
 A blanket `sed`/find-replace on a field name is unsafe the moment that exact identifier is reused by a **different, unrelated** DTO or contract. `country_code` existed both in `TenantSettingsProps.localization` (the rename target, M13-S10) and in the unrelated `ProvisionTenantDto`/`POST /internal/tenants` request body — a repo-wide rename silently corrupted the second one twice in the same session, each time only caught by a failing integration test, never by `tsc`.
