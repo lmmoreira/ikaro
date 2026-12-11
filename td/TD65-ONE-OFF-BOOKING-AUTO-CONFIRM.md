@@ -7,7 +7,7 @@
 - **Context**: Booking (aggregate, request use cases, approval), Notification (booking emails), Loyalty (consumes booking events), BFF/web booking flows
 - **Created**: 2026-11-29
 - **Discovered**: TD63-S0 story discovery, while re-verifying the documentation audit against the code. The user decided the intended rule there.
-- **State**: Open — Story 0 discovered (2026-12-10); its decision record and the implementation Stories 1 and 2 are below, each awaiting its own `/story-discovery`.
+- **State**: Open — Story 0 discovered (2026-12-10); Story 1 (backend) done, merged via PR #907 (2026-12-11); Story 2 (web) remains and awaits its own `/story-discovery`.
 - **Related**: `archive/td/TD63-DOCUMENTATION-AUDIT-DRIFT.md` (the docs already describe the intended rule and state today's behavior as this gap), `docs/USE_CASES.md` UC-055, UC-001/UC-002, UC-061–065, UC-070, `docs/discovery/multivertical-booking/multivertical-booking.md` (decision items 20, 21 and 32: service-owned approval policy with a tenant default, snapshotted onto the booking)
 
 ## Problem
@@ -98,7 +98,7 @@ Output: a decision record appended to this file, then the implementation stories
 
 **Consequences accepted:** a customer cannot self-cancel an auto-confirmed booking inside the cancellation window (it is `APPROVED` from birth, as after a staff approval); the manager gets no email for it; a degenerate service on `AUTO_CONFIRM` refuses a concurrent second request for the same slot.
 
-### Story 1 — One-off AUTO_CONFIRM: backend creates the booking APPROVED
+### Story 1 — One-off AUTO_CONFIRM: backend creates the booking APPROVED ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
