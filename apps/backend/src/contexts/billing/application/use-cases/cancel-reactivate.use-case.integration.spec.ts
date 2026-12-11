@@ -310,6 +310,49 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
       expect(row.status).toBe('ACTIVE');
     });
 
+    // A trial's selection is stored as items that start at the trial's end. A trial that never paid and was
+    // canceled has none of them in force, so a recovery payment used to leave it ACTIVE with no feature.
+    it('a trial that never paid and was canceled: paying its recovery charge ends ACTIVE with its selection in force from the payment', async () => {
+      const trialEnd = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('TRIALING')
+            .withTrialEndsAt(trialEnd)
+            .withNextDueDate(addDaysUTC(today(), 10)),
+      });
+      await world.ds
+        .getRepository(SubscriptionItemEntity)
+        .update({ tenantId: tenant.tenantId }, { startsAt: trialEnd });
+
+      await doCancel(tenant);
+      await doReactivate(tenant);
+      const [recovery] = await openRecovery(tenant);
+      expect(recovery).toBeDefined();
+      const paidAt = new Date();
+      await world.applyFact.execute({
+        tenantId: tenant.tenantId,
+        chargeId: recovery!.id,
+        fact: { type: 'PAID', method: 'PIX', paidAt, receiptUrl: null },
+        recipientEmail: null,
+        correlationId: 'corr-trial-recovery',
+      });
+
+      expect((await world.subscriptionRow(tenant.tenantId)).status).toBe('ACTIVE');
+      const items = await world.ds
+        .getRepository(SubscriptionItemEntity)
+        .find({ where: { tenantId: tenant.tenantId } });
+      expect(items.length).toBeGreaterThan(0);
+      const now = Date.now();
+      // Entitled now: every item is in force, none still waits for the trial's old end.
+      expect(
+        items.every(
+          (item) =>
+            item.startsAt.getTime() <= now && (item.endsAt === null || item.endsAt.getTime() > now),
+        ),
+      ).toBe(true);
+    });
+
     it('undoing a scheduled cancel inside the paid period invoices the cancelled period exactly once, with its own dates and no due-date advance beyond it', async () => {
       const { tenant, effective } = await seedActive();
       const original = await world.subscriptionRow(tenant.tenantId);

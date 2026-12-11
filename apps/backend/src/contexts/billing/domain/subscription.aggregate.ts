@@ -939,7 +939,9 @@ export class Subscription extends AggregateRoot {
    * day clamped to 28, and the next invoice falls due the day after the month ends. Raises
    * `SubscriptionReactivated`. Always records `hasEverPaid`; an exempt subscription, an `OPERATOR`
    * suspension and a subscription that is not suspended are left as they are (a payment never lifts
-   * an operator suspension). Returns whether the subscription changed.
+   * an operator suspension). A trial that never paid and was suspended before its end has its selection
+   * waiting for that end (`[trialEndsAt, ∞)`): paying before it brings the selection back from the
+   * payment, and the unused trial days are forfeited (UC-134). Returns whether the subscription changed.
    */
   reactivateOnPayment(
     paidAt: Date,
@@ -965,8 +967,25 @@ export class Subscription extends AggregateRoot {
     this._currentPeriodEnd = window.periodEnd;
     this._anchorDay = window.anchorDay;
     this._nextDueDate = window.nextDueDate;
+    this.openWaitingItemsForTrialAt(paidAt);
     this.addReactivated(now, suspendedAt, correlationId, recipientEmail);
     return true;
+  }
+
+  /**
+   * A trial's selection is stored as items that start at the trial's end (trial access comes from the
+   * status, there are no trial rows). A recovery payment that lands before that end makes the subscription
+   * `ACTIVE` while none of them is in force yet, so every feature would be gone: they open at the payment.
+   * Only the trial's own waiting items move: after the trial's end, an item that starts later is a scheduled
+   * plan change and keeps its date.
+   */
+  private openWaitingItemsForTrialAt(at: Date): void {
+    if (this._trialEndsAt === null || at.getTime() >= this._trialEndsAt.getTime()) return;
+    const waiting = (item: SubscriptionItem): boolean =>
+      item.startsAfter(at) && item.startsAt.getTime() === this._trialEndsAt?.getTime();
+    if (!this._items.some(waiting)) return;
+    this._items = this._items.map((item) => (waiting(item) ? item.openedAt(at) : item));
+    this._itemsDirty = true;
   }
 
   /**

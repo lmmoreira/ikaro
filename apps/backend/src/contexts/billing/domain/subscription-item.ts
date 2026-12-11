@@ -83,6 +83,17 @@ export class SubscriptionItem {
     return new SubscriptionItem({ ...this, endsAt });
   }
 
+  /**
+   * The same item opening at `startsAt` instead: a plan that was waiting for a date (a trial's selection
+   * waits for the trial's end) takes effect now. The end, when it has one, must stay after the new start.
+   */
+  openedAt(startsAt: Date): SubscriptionItem {
+    if (this.endsAt !== null && this.endsAt.getTime() <= startsAt.getTime()) {
+      throw new SubscriptionInvariantError('A subscription item must end after it starts');
+    }
+    return new SubscriptionItem({ ...this, startsAt });
+  }
+
   /** The same item with no end date: a pending removal that is withdrawn keeps its row and its history. */
   reopened(): SubscriptionItem {
     return new SubscriptionItem({ ...this, endsAt: null });

@@ -1,5 +1,5 @@
 import { CalendarDate } from '../../../shared/value-objects/calendar-date.vo';
-import { SubscriptionBuilder } from '../../../test/builders/billing';
+import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../test/builders/billing';
 import type { SuspensionReason } from './subscription.types';
 
 // Subscription timezone is America/Sao_Paulo (UTC-3, no DST): 2026-03-10T15:00Z is 12:00 local.
@@ -256,6 +256,100 @@ describe('Subscription — payment facts (UC-114)', () => {
       expect(changed).toBe(false);
       expect(subscription.currentPeriodStart).toEqual(startOfLocalDay('2026-03-01'));
       expect(subscription.domainEvents).toEqual([]);
+    });
+
+    // A trial's selection is stored as items starting at the trial's end, and a trial that never paid and was
+    // suspended before that end (the manager canceled it) has none of them in force: paying the recovery charge
+    // made it ACTIVE with no entitled feature. Paying brings the selection back from the payment (UC-134).
+    describe('a trial that never paid, suspended before its end', () => {
+      const trialEnd = at('2026-03-24T03:00:00Z');
+      const canceledTrial = (...features: ('HOTSITE' | 'BOOKING' | 'LOYALTY')[]) =>
+        new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('CANCELED', at('2026-03-05T03:00:00Z'))
+          .withTrialEndsAt(trialEnd)
+          .withItems(
+            features.map((featureKey) =>
+              new SubscriptionItemBuilder()
+                .withFeatureKey(featureKey)
+                .withStartsAt(trialEnd)
+                .build(),
+            ),
+          )
+          .build();
+
+      it('opens the selection at the payment, keeping exactly the features the manager chose', () => {
+        const subscription = canceledTrial('HOTSITE', 'BOOKING');
+        const idsBefore = subscription.items.map((item) => item.id);
+        const paidAt = at('2026-03-10T15:00:00Z');
+
+        subscription.reactivateOnPayment(paidAt, NOW, CORRELATION, EMAIL);
+
+        expect(subscription.status).toBe('ACTIVE');
+        expect(subscription.items.map((item) => item.featureKey).sort()).toEqual([
+          'BOOKING',
+          'HOTSITE',
+        ]);
+        expect(subscription.items.every((item) => item.isActiveAt(paidAt))).toBe(true);
+        expect(
+          subscription.items.every((item) => item.startsAt.getTime() === paidAt.getTime()),
+        ).toBe(true);
+        expect(subscription.items.map((item) => item.id)).toEqual(idsBefore);
+        expect(subscription.itemsDirty).toBe(true);
+        expect(subscription.trialEndsAt).toEqual(trialEnd);
+      });
+
+      it('leaves the items alone when the payment lands after the trial would have ended', () => {
+        const subscription = canceledTrial('HOTSITE', 'BOOKING');
+        const before = [...subscription.items];
+
+        subscription.reactivateOnPayment(at('2026-03-25T15:00:00Z'), NOW, CORRELATION, EMAIL);
+
+        expect(subscription.status).toBe('ACTIVE');
+        expect(subscription.items).toEqual(before);
+        expect(subscription.itemsDirty).toBe(false);
+      });
+
+      it('never moves a scheduled plan change of a subscription whose trial is over', () => {
+        const scheduled = new SubscriptionItemBuilder()
+          .withFeatureKey('LOYALTY')
+          .withStartsAt(at('2026-04-01T03:00:00Z'))
+          .build();
+        const running = new SubscriptionItemBuilder()
+          .withFeatureKey('HOTSITE')
+          .withStartsAt(at('2026-02-01T03:00:00Z'))
+          .build();
+        const subscription = new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('NON_PAYMENT', at('2026-03-05T03:00:00Z'))
+          .withTrialEndsAt(at('2026-02-01T03:00:00Z'))
+          .withItems([running, scheduled])
+          .build();
+
+        subscription.reactivateOnPayment(NOW, NOW, CORRELATION, EMAIL);
+
+        expect(subscription.items.find((item) => item.featureKey === 'LOYALTY')?.startsAt).toEqual(
+          at('2026-04-01T03:00:00Z'),
+        );
+        expect(subscription.itemsDirty).toBe(false);
+      });
+
+      it('does nothing for items when an OPERATOR suspension stays in force', () => {
+        const subscription = new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('OPERATOR', at('2026-03-05T03:00:00Z'))
+          .withTrialEndsAt(trialEnd)
+          .withItems([
+            new SubscriptionItemBuilder().withFeatureKey('HOTSITE').withStartsAt(trialEnd).build(),
+          ])
+          .build();
+
+        subscription.reactivateOnPayment(at('2026-03-10T15:00:00Z'), NOW, CORRELATION, EMAIL);
+
+        expect(subscription.status).toBe('SUSPENDED');
+        expect(subscription.items[0]?.startsAt).toEqual(trialEnd);
+        expect(subscription.itemsDirty).toBe(false);
+      });
     });
   });
 
