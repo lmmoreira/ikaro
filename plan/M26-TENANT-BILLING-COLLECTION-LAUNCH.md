@@ -3013,7 +3013,7 @@ The public self-signup flow, following `journeys/guest/prototypes/ikaro-trial/`:
 
 ---
 
-### M26-S34 — `TRIAL_SIGNUP_CTA` component and editor panel (UC-131)
+### M26-S34 — `TRIAL_SIGNUP_CTA` component and editor panel (UC-131) ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** M
