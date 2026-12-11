@@ -358,12 +358,13 @@ run "webhook_failure_policy_has_the_count_the_5xx_and_the_paused_queue_legs" {
     condition = (
       length(google_monitoring_alert_policy.billing_webhook_failure.conditions) == 3 &&
       google_monitoring_alert_policy.billing_webhook_failure.combiner == "OR" &&
-      google_monitoring_alert_policy.billing_webhook_failure.conditions[0].condition_threshold[0].threshold_value == 3 &&
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[0].condition_threshold[0].comparison == "COMPARISON_GT" &&
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[0].condition_threshold[0].threshold_value == 2 &&
       google_monitoring_alert_policy.billing_webhook_failure.conditions[0].condition_threshold[0].aggregations[0].alignment_period == "900s" &&
-      google_monitoring_alert_policy.billing_webhook_failure.conditions[1].condition_threshold[0].threshold_value == 1 &&
-      google_monitoring_alert_policy.billing_webhook_failure.conditions[2].condition_threshold[0].threshold_value == 1
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[1].condition_threshold[0].threshold_value == 0 &&
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[2].condition_threshold[0].threshold_value == 0
     )
-    error_message = "The webhook alert must OR three legs: 3 failures in 15 min, any 5xx, and the paused provider queue."
+    error_message = "The webhook alert must OR three legs: more than 2 failures (3 or more) in 15 min, any 5xx (more than 0), and the paused provider queue (more than 0)."
   }
 
   assert {
@@ -475,10 +476,13 @@ run "missing_subscription_counts_per_tenant_not_across_tenants" {
 
   assert {
     condition = (
-      google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].aggregations[0].cross_series_reducer == null &&
-      google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].threshold_value == 2
+      google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].aggregations[0].cross_series_reducer == "REDUCE_SUM" &&
+      length(google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].aggregations[0].group_by_fields) == 1 &&
+      contains(google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].aggregations[0].group_by_fields, "metric.label.tenant_id") &&
+      google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].comparison == "COMPARISON_GT" &&
+      google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].threshold_value == 1
     )
-    error_message = "The count must be per tenant (no cross-series reducer): two repair failures for the same tenant, not two across the platform."
+    error_message = "The count must be per tenant and not per Cloud Run revision: summed across revisions and grouped by the tenant label, two repair failures (more than 1) for the same tenant, not two across the platform."
   }
 }
 
@@ -521,12 +525,13 @@ run "drift_has_a_warning_for_any_difference_and_a_critical_above_the_threshold" 
   assert {
     condition = (
       google_monitoring_alert_policy.billing_reconcile_drift_warning.severity == "WARNING" &&
-      google_monitoring_alert_policy.billing_reconcile_drift_warning.conditions[0].condition_threshold[0].threshold_value == 1 &&
+      google_monitoring_alert_policy.billing_reconcile_drift_warning.conditions[0].condition_threshold[0].comparison == "COMPARISON_GT" &&
+      google_monitoring_alert_policy.billing_reconcile_drift_warning.conditions[0].condition_threshold[0].threshold_value == 0 &&
       google_monitoring_alert_policy.billing_reconcile_drift_critical.severity == "CRITICAL" &&
       google_monitoring_alert_policy.billing_reconcile_drift_critical.conditions[0].condition_threshold[0].comparison == "COMPARISON_GT" &&
       google_monitoring_alert_policy.billing_reconcile_drift_critical.conditions[0].condition_threshold[0].threshold_value == 5
     )
-    error_message = "Drift: a warning from 1 differing charge and a critical above 5 in the hour."
+    error_message = "Drift: a warning from 1 differing charge (more than 0) and a critical above 5 in the hour."
   }
 
   assert {
@@ -572,30 +577,71 @@ run "every_metric_an_alert_reads_triggers_the_propagation_wait" {
   }
 }
 
-run "billing_dashboard_has_the_kpi_tiles_and_the_alert_incident_list" {
+run "billing_dashboard_shows_exact_kpi_numbers_and_the_weekly_share" {
   # Widgets are asserted through the local: the policy names inside the incident list are
   # unknown at plan time, so the dashboard JSON is not decodable here. Like every query string in
   # this module, the rendered tiles are validated live by Cloud Monitoring.
   command = plan
 
   assert {
-    condition     = length(local.billing_dashboard_widgets) == 4 + 4 + 1
-    error_message = "Expected 4 source tiles (paid by source, reactivation time, reconcile corrections, webhook deliveries), 4 KPI tiles from billing_kpi_daily and 1 incident list."
+    condition     = length(local.billing_dashboard_widgets) == 7
+    error_message = "Expected 7 tiles: the weekly provider-read share, paid by source, reactivation time, reconcile differences per hour, webhook deliveries, the daily KPI lines and the alert incident list."
   }
 
   assert {
     condition = alltrue([
+      contains([for w in local.billing_dashboard_widgets : w.title], "Share of charges paid by a provider read, weekly (drift indicator)"),
       contains([for w in local.billing_dashboard_widgets : w.title], "Charges paid, by source (WEBHOOK vs PROVIDER_READ)"),
       contains([for w in local.billing_dashboard_widgets : w.title], "Payment to reactivation time, p95 (ms)"),
-      contains([for w in local.billing_dashboard_widgets : w.title], "Involuntary churn (suspended for non-payment, 7 days)"),
-      contains([for w in local.billing_dashboard_widgets : w.title], "Operator interventions per 100 active tenants (30 days)"),
+      contains([for w in local.billing_dashboard_widgets : w.title], "Daily billing KPIs (the billing_kpi_daily lines)"),
       contains([for w in local.billing_dashboard_widgets : w.title], "Billing alerts (open incidents)"),
     ])
-    error_message = "The Billing dashboard must carry the KPI tiles the story names and the alert incident list."
+    error_message = "The Billing dashboard must carry the tiles the story names and the alert incident list."
   }
 
   assert {
-    condition     = length(google_logging_metric.billing_kpi) == 4
-    error_message = "One distribution metric per numeric field of billing_kpi_daily the dashboard shows."
+    condition = (
+      length([for w in local.billing_dashboard_widgets : w if can(w.logsPanel)]) == 1 &&
+      strcontains([for w in local.billing_dashboard_widgets : w.logsPanel.filter if can(w.logsPanel)][0], "jsonPayload.message=\"billing_kpi_daily\"")
+    )
+    error_message = "The daily KPI values are shown by a logs panel over the billing_kpi_daily lines: a percentile of a distribution metric would chart a bucket estimate (a zero as a fraction), never the daily value."
+  }
+
+  assert {
+    condition = (
+      strcontains([for w in local.billing_dashboard_widgets : w.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilterRatio.numerator.filter if can(w.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilterRatio)][0], "metric.label.source=\"PROVIDER_READ\"") &&
+      [for w in local.billing_dashboard_widgets : w.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilterRatio.numerator.aggregation.alignmentPeriod if can(w.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilterRatio)][0] == "604800s"
+    )
+    error_message = "The paid-with-no-manual-action KPI is the weekly PROVIDER_READ share of every billing_charge_paid line, not two daily bars."
+  }
+}
+
+run "no_billing_policy_uses_a_comparison_the_live_api_rejects" {
+  # infra/terraform/README.md § Gotchas: Cloud Monitoring accepts only COMPARISON_GT and
+  # COMPARISON_LT on a threshold condition, while Terraform's schema (and `terraform validate`)
+  # lists all six, so a COMPARISON_GE passes every offline check and fails the apply.
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for policy in concat(
+        [
+          google_monitoring_alert_policy.billing_webhook_failure,
+          google_monitoring_alert_policy.billing_reconcile_failing,
+          google_monitoring_alert_policy.billing_reconcile_truncated,
+          google_monitoring_alert_policy.billing_reconcile_drift_warning,
+          google_monitoring_alert_policy.billing_reconcile_drift_critical,
+          google_monitoring_alert_policy.billing_charge_creation_stuck,
+          google_monitoring_alert_policy.billing_missing_subscription,
+          google_monitoring_alert_policy.billing_suspension_freeze,
+          google_monitoring_alert_policy.billing_template_missing,
+          google_monitoring_alert_policy.billing_dispute_opened,
+        ],
+        [for policy in google_monitoring_alert_policy.billing_job_did_not_run : policy],
+        ) : [
+        for condition in policy.conditions : contains(["COMPARISON_GT", "COMPARISON_LT"], condition.condition_threshold[0].comparison)
+      ]
+    ]))
+    error_message = "Every billing alert condition must use COMPARISON_GT or COMPARISON_LT: the live Cloud Monitoring API rejects the other operators at apply time."
   }
 }

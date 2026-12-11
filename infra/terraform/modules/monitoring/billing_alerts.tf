@@ -7,13 +7,17 @@
 # The webhook signal reads the `ikaro-web` Cloud Run request log, because the provider calls the web
 # gateway, which returns the BFF's status unchanged, and the BFF logs nothing per request.
 #
+# Cloud Monitoring's live API accepts only COMPARISON_GT and COMPARISON_LT on a threshold condition
+# (infra/terraform/README.md § Gotchas: Terraform's schema lists all six and `terraform validate` passes),
+# so a count of "N or more" is written `> N - 1`; the display names and descriptions keep the "N or more".
+#
 # Like every filter and dashboard string in this module, the strings below are validated server-side
 # by Cloud Monitoring, not by `terraform validate` or `terraform test`: apply to staging and trigger
 # each alert once before trusting it (docs/RUNBOOKS.md § Simulate an incident, step 8).
 #
 # One shape differs from the rest of the module: the four "billing job did not run" metric and
-# policy pairs, and the four KPI distribution metrics, are `for_each` over a locals map, because
-# each group is four resources that differ in only a few values.
+# policy pairs are `for_each` over a locals map, because they are four resources that differ in
+# only a few values.
 
 locals {
   billing_web_service = var.cloud_run_services["web"].service_name
@@ -64,35 +68,6 @@ locals {
       message       = "billing_reconcile_run"
       window        = var.billing_hourly_job_window_seconds
       title         = "reconcile (hourly)"
-    }
-  }
-
-  # The numbers `billing_kpi_daily` carries, one distribution metric each (the value is the rolling
-  # figure the use case computed, so the dashboard shows the latest day's value, never a sum).
-  billing_kpi_metrics = {
-    churn_rate = {
-      field   = "involuntaryChurnRate"
-      unit    = "1"
-      buckets = { count = 20, width = 0.05 }
-      title   = "Involuntary churn (suspended for non-payment, 7 days)"
-    }
-    webhook_p95_ms = {
-      field   = "webhookProcessingP95Ms"
-      unit    = "ms"
-      buckets = { count = 40, width = 250 }
-      title   = "Webhook processing time, p95 (ms, 7 days)"
-    }
-    open_exceptions = {
-      field   = "openExceptions"
-      unit    = "1"
-      buckets = { count = 40, width = 1 }
-      title   = "Open exceptions older than 24 h"
-    }
-    interventions_per_100 = {
-      field   = "operatorInterventionsPer100"
-      unit    = "1"
-      buckets = { count = 40, width = 0.25 }
-      title   = "Operator interventions per 100 active tenants (30 days)"
     }
   }
 
@@ -209,8 +184,8 @@ resource "google_monitoring_alert_policy" "billing_webhook_failure" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_webhook_failure.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = var.billing_webhook_failure_threshold
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.billing_webhook_failure_threshold - 1
       duration        = "0s"
 
       aggregations {
@@ -229,8 +204,8 @@ resource "google_monitoring_alert_policy" "billing_webhook_failure" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_webhook_5xx.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = 1
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
       duration        = "0s"
 
       aggregations {
@@ -249,8 +224,8 @@ resource "google_monitoring_alert_policy" "billing_webhook_failure" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_webhook_queue_paused.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = 1
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
       duration        = "0s"
 
       aggregations {
@@ -355,8 +330,8 @@ resource "google_monitoring_alert_policy" "billing_reconcile_truncated" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reconcile_truncated.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = var.billing_reconcile_truncated_threshold
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.billing_reconcile_truncated_threshold - 1
       duration        = "0s"
 
       aggregations {
@@ -405,8 +380,8 @@ resource "google_monitoring_alert_policy" "billing_reconcile_drift_warning" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reconcile_drift.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = 1
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
       duration        = "0s"
 
       aggregations {
@@ -495,8 +470,8 @@ resource "google_monitoring_alert_policy" "billing_charge_creation_stuck" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_charge_creation_stuck.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = 1
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
       duration        = "0s"
 
       aggregations {
@@ -554,14 +529,18 @@ resource "google_monitoring_alert_policy" "billing_missing_subscription" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_missing_subscription.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = var.billing_missing_subscription_failures
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.billing_missing_subscription_failures - 1
       duration        = "0s"
 
-      # No cross-series reducer: one series per tenant, so the count is per tenant.
+      # One series per tenant: a log-based series also carries the Cloud Run revision, so two failures
+      # for the same tenant across a deploy are two series; summing across revisions and grouping by
+      # the tenant label keeps the count per tenant and not per revision.
       aggregations {
-        alignment_period   = "${var.billing_reconcile_failing_window_seconds}s"
-        per_series_aligner = "ALIGN_SUM"
+        alignment_period     = "${var.billing_reconcile_failing_window_seconds}s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.tenant_id"]
       }
     }
   }
@@ -603,8 +582,8 @@ resource "google_monitoring_alert_policy" "billing_suspension_freeze" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_suspension_freeze.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = 1
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
       duration        = "0s"
 
       aggregations {
@@ -656,8 +635,8 @@ resource "google_monitoring_alert_policy" "billing_template_missing" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_template_missing.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = 1
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
       duration        = "0s"
 
       aggregations {
@@ -705,8 +684,8 @@ resource "google_monitoring_alert_policy" "billing_dispute_opened" {
         "resource.type=\"cloud_run_revision\"",
         "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_dispute_opened.name}\"",
       ])
-      comparison      = "COMPARISON_GE"
-      threshold_value = 1
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
       duration        = "0s"
 
       aggregations {
@@ -838,68 +817,34 @@ resource "google_logging_metric" "billing_reactivation_lag" {
   }
 }
 
-resource "google_logging_metric" "billing_reconcile_corrections" {
-  project     = var.project_id
-  name        = "ikaro-${var.environment}-billing-reconcile-corrections"
-  description = "Charges one reconcile run corrected (billing_reconcile_run.drifted), one sample per run."
-  filter      = "resource.type=\"cloud_run_revision\" AND jsonPayload.message=\"billing_reconcile_run\""
-
-  metric_descriptor {
-    metric_kind = "DELTA"
-    value_type  = "DISTRIBUTION"
-    unit        = "1"
-  }
-
-  value_extractor = "EXTRACT(jsonPayload.drifted)"
-
-  bucket_options {
-    linear_buckets {
-      num_finite_buckets = 20
-      width              = 1
-      offset             = 0
-    }
-  }
-}
-
-resource "google_logging_metric" "billing_kpi" {
-  for_each = local.billing_kpi_metrics
-
-  project     = var.project_id
-  name        = "ikaro-${var.environment}-billing-kpi-${replace(each.key, "_", "-")}"
-  description = "${each.value.title}: the ${each.value.field} value of the daily billing_kpi_daily line (a rolling figure computed in code)."
-  filter      = "resource.type=\"cloud_run_revision\" AND jsonPayload.message=\"billing_kpi_daily\""
-
-  metric_descriptor {
-    metric_kind = "DELTA"
-    value_type  = "DISTRIBUTION"
-    unit        = each.value.unit
-  }
-
-  value_extractor = "EXTRACT(jsonPayload.${each.value.field})"
-
-  bucket_options {
-    linear_buckets {
-      num_finite_buckets = each.value.buckets.count
-      width              = each.value.buckets.width
-      offset             = 0
-    }
-  }
-}
-
 locals {
-  # A KPI widget: one daily value per day, so the weekly view is a chart over a week.
-  billing_kpi_widgets = [
-    for key, kpi in local.billing_kpi_metrics : {
-      title = kpi.title
+  billing_charge_paid_metric = "${local.billing_metric_type_prefix}/${google_logging_metric.billing_charge_paid.name}"
+
+  billing_dashboard_widgets = [
+    {
+      # The KPI "paid with no manual action": a high value is drift (the webhook should have applied
+      # the payment). A weekly share over the whole week, not a daily count.
+      title = "Share of charges paid by a provider read, weekly (drift indicator)"
       xyChart = {
         dataSets = [
           {
             timeSeriesQuery = {
-              timeSeriesFilter = {
-                filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_kpi[key].name}\""
-                aggregation = {
-                  alignmentPeriod  = "86400s"
-                  perSeriesAligner = "ALIGN_PERCENTILE_50"
+              timeSeriesFilterRatio = {
+                numerator = {
+                  filter = "metric.type=\"${local.billing_charge_paid_metric}\" AND metric.label.source=\"PROVIDER_READ\""
+                  aggregation = {
+                    alignmentPeriod    = "604800s"
+                    perSeriesAligner   = "ALIGN_SUM"
+                    crossSeriesReducer = "REDUCE_SUM"
+                  }
+                }
+                denominator = {
+                  filter = "metric.type=\"${local.billing_charge_paid_metric}\""
+                  aggregation = {
+                    alignmentPeriod    = "604800s"
+                    perSeriesAligner   = "ALIGN_SUM"
+                    crossSeriesReducer = "REDUCE_SUM"
+                  }
                 }
               }
             }
@@ -907,128 +852,134 @@ locals {
           }
         ]
       }
-    }
+    },
+    {
+      title = "Charges paid, by source (WEBHOOK vs PROVIDER_READ)"
+      xyChart = {
+        dataSets = [
+          {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "metric.type=\"${local.billing_charge_paid_metric}\""
+                aggregation = {
+                  alignmentPeriod    = "86400s"
+                  perSeriesAligner   = "ALIGN_SUM"
+                  crossSeriesReducer = "REDUCE_SUM"
+                  groupByFields      = ["metric.label.source"]
+                }
+              }
+            }
+            plotType = "STACKED_BAR"
+          }
+        ]
+      }
+    },
+    {
+      title = "Payment to reactivation time, p95 (ms)"
+      xyChart = {
+        dataSets = [
+          {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reactivation_lag.name}\""
+                aggregation = {
+                  alignmentPeriod  = "86400s"
+                  perSeriesAligner = "ALIGN_PERCENTILE_95"
+                }
+              }
+            }
+            plotType = "LINE"
+          }
+        ]
+      }
+    },
+    {
+      # An exact count, not a percentile of a per-run distribution: a percentile is estimated from
+      # bucket bounds, so a quiet day (zero corrections) would chart as a fraction.
+      title = "Charges reconcile found differing from the provider, per hour"
+      xyChart = {
+        dataSets = [
+          {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reconcile_drift.name}\""
+                aggregation = {
+                  alignmentPeriod    = "3600s"
+                  perSeriesAligner   = "ALIGN_SUM"
+                  crossSeriesReducer = "REDUCE_SUM"
+                }
+              }
+            }
+            plotType = "STACKED_BAR"
+          }
+        ]
+      }
+    },
+    {
+      title = "Webhook deliveries answered 2xx vs failed"
+      xyChart = {
+        dataSets = [
+          {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_webhook_ok.name}\""
+                aggregation = {
+                  alignmentPeriod    = "3600s"
+                  perSeriesAligner   = "ALIGN_SUM"
+                  crossSeriesReducer = "REDUCE_SUM"
+                }
+              }
+            }
+            plotType = "STACKED_BAR"
+          },
+          {
+            timeSeriesQuery = {
+              timeSeriesFilter = {
+                filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_webhook_failure.name}\""
+                aggregation = {
+                  alignmentPeriod    = "3600s"
+                  perSeriesAligner   = "ALIGN_SUM"
+                  crossSeriesReducer = "REDUCE_SUM"
+                }
+              }
+            }
+            plotType = "STACKED_BAR"
+          }
+        ]
+      }
+    },
+    {
+      # The daily KPI values (active subscriptions, involuntary churn, webhook p95, open exceptions,
+      # operator interventions per 100 tenants) are rolling figures the use case computed, so the
+      # panel shows the line itself: a log-based distribution metric could only chart a bucket
+      # estimate of a single daily value, never the value.
+      title = "Daily billing KPIs (the billing_kpi_daily lines)"
+      logsPanel = {
+        filter        = "resource.type=\"cloud_run_revision\" AND jsonPayload.message=\"billing_kpi_daily\""
+        resourceNames = ["projects/${var.project_id}"]
+      }
+    },
+    {
+      title = "Billing alerts (open incidents)"
+      incidentList = {
+        policyNames = concat(
+          [
+            google_monitoring_alert_policy.billing_webhook_failure.name,
+            google_monitoring_alert_policy.billing_reconcile_failing.name,
+            google_monitoring_alert_policy.billing_reconcile_truncated.name,
+            google_monitoring_alert_policy.billing_reconcile_drift_warning.name,
+            google_monitoring_alert_policy.billing_reconcile_drift_critical.name,
+            google_monitoring_alert_policy.billing_charge_creation_stuck.name,
+            google_monitoring_alert_policy.billing_missing_subscription.name,
+            google_monitoring_alert_policy.billing_suspension_freeze.name,
+            google_monitoring_alert_policy.billing_template_missing.name,
+            google_monitoring_alert_policy.billing_dispute_opened.name,
+          ],
+          [for policy in google_monitoring_alert_policy.billing_job_did_not_run : policy.name],
+        )
+      }
+    },
   ]
-
-  billing_dashboard_widgets = concat(
-    [
-      {
-        title = "Charges paid, by source (WEBHOOK vs PROVIDER_READ)"
-        xyChart = {
-          dataSets = [
-            {
-              timeSeriesQuery = {
-                timeSeriesFilter = {
-                  filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_charge_paid.name}\""
-                  aggregation = {
-                    alignmentPeriod    = "86400s"
-                    perSeriesAligner   = "ALIGN_SUM"
-                    crossSeriesReducer = "REDUCE_SUM"
-                    groupByFields      = ["metric.label.source"]
-                  }
-                }
-              }
-              plotType = "STACKED_BAR"
-            }
-          ]
-        }
-      },
-      {
-        title = "Payment to reactivation time, p95 (ms)"
-        xyChart = {
-          dataSets = [
-            {
-              timeSeriesQuery = {
-                timeSeriesFilter = {
-                  filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reactivation_lag.name}\""
-                  aggregation = {
-                    alignmentPeriod  = "86400s"
-                    perSeriesAligner = "ALIGN_PERCENTILE_95"
-                  }
-                }
-              }
-              plotType = "LINE"
-            }
-          ]
-        }
-      },
-      {
-        title = "Reconcile corrections per run, p95"
-        xyChart = {
-          dataSets = [
-            {
-              timeSeriesQuery = {
-                timeSeriesFilter = {
-                  filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reconcile_corrections.name}\""
-                  aggregation = {
-                    alignmentPeriod  = "86400s"
-                    perSeriesAligner = "ALIGN_PERCENTILE_95"
-                  }
-                }
-              }
-              plotType = "LINE"
-            }
-          ]
-        }
-      },
-      {
-        title = "Webhook deliveries answered 2xx vs failed"
-        xyChart = {
-          dataSets = [
-            {
-              timeSeriesQuery = {
-                timeSeriesFilter = {
-                  filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_webhook_ok.name}\""
-                  aggregation = {
-                    alignmentPeriod    = "3600s"
-                    perSeriesAligner   = "ALIGN_SUM"
-                    crossSeriesReducer = "REDUCE_SUM"
-                  }
-                }
-              }
-              plotType = "STACKED_BAR"
-            },
-            {
-              timeSeriesQuery = {
-                timeSeriesFilter = {
-                  filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_webhook_failure.name}\""
-                  aggregation = {
-                    alignmentPeriod    = "3600s"
-                    perSeriesAligner   = "ALIGN_SUM"
-                    crossSeriesReducer = "REDUCE_SUM"
-                  }
-                }
-              }
-              plotType = "STACKED_BAR"
-            }
-          ]
-        }
-      },
-    ],
-    local.billing_kpi_widgets,
-    [
-      {
-        title = "Billing alerts (open incidents)"
-        incidentList = {
-          policyNames = concat(
-            [
-              google_monitoring_alert_policy.billing_webhook_failure.name,
-              google_monitoring_alert_policy.billing_reconcile_failing.name,
-              google_monitoring_alert_policy.billing_reconcile_truncated.name,
-              google_monitoring_alert_policy.billing_reconcile_drift_warning.name,
-              google_monitoring_alert_policy.billing_reconcile_drift_critical.name,
-              google_monitoring_alert_policy.billing_charge_creation_stuck.name,
-              google_monitoring_alert_policy.billing_missing_subscription.name,
-              google_monitoring_alert_policy.billing_suspension_freeze.name,
-              google_monitoring_alert_policy.billing_template_missing.name,
-              google_monitoring_alert_policy.billing_dispute_opened.name,
-            ],
-            [for policy in google_monitoring_alert_policy.billing_job_did_not_run : policy.name],
-          )
-        }
-      },
-    ],
-  )
 }
 
 resource "google_monitoring_dashboard" "billing" {
