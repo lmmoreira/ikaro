@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { CLOCK, type IClock } from '../../../../shared/ports/clock.port';
+import { EmitBillingKpisUseCase } from '../use-cases/emit-billing-kpis.use-case';
 import { utcDateString } from '../../../../shared/utils/calendar-date';
 import { mapConcurrentlyIsolated } from '../../../../shared/utils/concurrent-isolated';
 import { mapSequentially } from '../../../../shared/utils/sequential';
@@ -105,6 +106,7 @@ export class ReconcileChargesJob {
     private readonly reconcileOne: ReconcileOneChargeUseCase,
     private readonly retryCancel: RetryProviderChargeCancelUseCase,
     private readonly recordPass: RecordReconcilePassUseCase,
+    private readonly emitKpis: EmitBillingKpisUseCase,
   ) {}
 
   async run(input: ReconcileChargesJobInput): Promise<ReconcileChargesJobResult> {
@@ -140,8 +142,18 @@ export class ReconcileChargesJob {
     await this.readSelections(run, now, scope);
     if (!run.result.truncated) await this.advance(run, keys, now);
     this.logger.log('billing_reconcile_run', { correlationId: input.correlationId, ...run.result });
+    await this.emitDailyKpis(run, now);
     if (run.failures.length > 0) throw run.failures[0];
     return run.result;
+  }
+
+  // M26-S36: the daily `billing_kpi_daily` line rides on the one complete FULL pass of the day (an
+  // AT_RISK, truncated or failed run emits none, and a redelivered failed run emits when it succeeds).
+  // The use case logs its own failure and never throws, so it can never fail the reconcile run.
+  private async emitDailyKpis(run: Run, now: Date): Promise<void> {
+    const { scope, truncated } = run.result;
+    if (scope !== 'FULL' || truncated || run.failures.length > 0) return;
+    await this.emitKpis.execute({ now, correlationId: run.input.correlationId });
   }
 
   // The full pass is due when it is at or past the daily hour and some provider account has no

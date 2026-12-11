@@ -70,6 +70,32 @@ describe('TypeOrmOperatorAuditRepository (integration)', () => {
     await expect(repo.findByIdAndTenant(newTenant(), uuidv7())).resolves.toBeNull();
   });
 
+  it('countSince counts only the rows from the date on, across tenants', async () => {
+    // Dates in 2099: no other spec writes an audit row that late, so the platform-wide count is ours.
+    const since = new Date('2099-01-10T00:00:00.000Z');
+    const at = (iso: string, tenantId: string) =>
+      new OperatorAuditBuilder().withTenantId(tenantId).withOccurredAt(new Date(iso)).build();
+    const tenantA = newTenant();
+    const tenantB = newTenant();
+    await repo.save(at('2099-01-09T23:59:59.999Z', tenantA));
+    await repo.save(at('2099-01-10T00:00:00.000Z', tenantA));
+    await repo.save(at('2099-01-11T08:00:00.000Z', tenantB));
+    await repo.save(at('2099-02-01T08:00:00.000Z', tenantB));
+
+    await expect(repo.countSince(since)).resolves.toBe(3);
+    await expect(repo.countSince(new Date('2099-03-01T00:00:00.000Z'))).resolves.toBe(0);
+  });
+
+  it('has the standalone occurred_at index the cross-tenant count needs', async () => {
+    const rows: { indexdef: string }[] = await dataSource.query(
+      `SELECT indexdef FROM pg_indexes
+        WHERE schemaname = 'billing' AND indexname = 'IDX_billing_operator_audit_occurred_at'`,
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].indexdef).toContain('(occurred_at)');
+  });
+
   it('the action CHECK rejects a value outside the closed set', async () => {
     const entity = new OperatorAuditEntityBuilder()
       .withTenantId(newTenant())

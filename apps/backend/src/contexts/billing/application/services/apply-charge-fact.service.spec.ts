@@ -1,3 +1,4 @@
+import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
   ChargeBuilder,
   FeaturePriceBuilder,
@@ -510,6 +511,142 @@ describe('ApplyChargeFactService', () => {
 
       expect(result).toBe('CHARGE_NOT_FOUND');
       expect(otherCharge.status).toBe('PENDING');
+    });
+  });
+
+  // M26-S36: the one source line of the "paid with no manual action" and "payment to reactivation
+  // time" KPIs; the alert metrics read its message and these field names, so they are pinned here.
+  describe('the billing_charge_paid line', () => {
+    let log: jest.SpyInstance;
+    const paidLines = () =>
+      log.mock.calls
+        .filter(([message]) => message === 'billing_charge_paid')
+        .map(([, context]) => context as Record<string, unknown>);
+
+    beforeEach(() => {
+      log = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
+    });
+    afterEach(() => log.mockRestore());
+
+    it('one line per paid charge, source WEBHOOK when the delivery wrote its inbox row', async () => {
+      const subscription = await subscriptionOf(new SubscriptionBuilder().withStatus('PAST_DUE'));
+      const charge = await periodCharge(subscription, '2026-03-10', '2026-04-09');
+      const inbox = new ProviderEventBuilder().withTenantId(subscription.tenantId).build();
+
+      await apply(subscription, charge, PAID, inbox);
+
+      expect(paidLines()).toEqual([
+        {
+          tenantId: subscription.tenantId,
+          chargeId: charge.id,
+          correlationId: 'corr-webhook',
+          source: 'WEBHOOK',
+          kind: 'PERIOD',
+          paidAt: '2026-03-10T14:55:00.000Z',
+          appliedAt: NOW.toISOString(),
+          reactivated: false,
+        },
+      ]);
+    });
+
+    it('source PROVIDER_READ for every caller that passes no inbox row (reconcile, sweep, refresh)', async () => {
+      const subscription = await subscriptionOf(new SubscriptionBuilder().withStatus('PAST_DUE'));
+      const charge = await periodCharge(subscription, '2026-03-10', '2026-04-09');
+
+      await apply(subscription, charge, PAID);
+
+      expect(paidLines().map((line) => line.source)).toEqual(['PROVIDER_READ']);
+    });
+
+    it('reactivated is true for a recovery payment that lifts a suspension', async () => {
+      const subscription = await subscriptionOf(
+        new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('NON_PAYMENT', new Date('2026-03-01T03:00:00Z')),
+      );
+      const recovery = new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .asRecovery()
+        .build();
+      await charges.save(recovery);
+
+      await apply(subscription, recovery, PAID);
+
+      expect(paidLines()).toEqual([
+        expect.objectContaining({ kind: 'RECOVERY', reactivated: true }),
+      ]);
+    });
+
+    it('reactivated is true for a period payment that ends a payment suspension', async () => {
+      const subscription = await subscriptionOf(
+        new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('NON_PAYMENT', new Date('2026-03-01T03:00:00Z')),
+      );
+      const stale = await periodCharge(subscription, '2026-02-10', '2026-03-09');
+
+      await apply(subscription, stale, PAID);
+
+      expect(paidLines()).toEqual([expect.objectContaining({ kind: 'PERIOD', reactivated: true })]);
+    });
+
+    it('reactivated is false when an OPERATOR suspension is not lifted by the payment', async () => {
+      const subscription = await subscriptionOf(
+        new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('OPERATOR', new Date('2026-03-01T03:00:00Z')),
+      );
+      const stale = await periodCharge(subscription, '2026-02-10', '2026-03-09');
+
+      await apply(subscription, stale, PAID);
+
+      expect(paidLines()).toEqual([expect.objectContaining({ reactivated: false })]);
+    });
+
+    it('logs nothing for a replayed delivery, a second paid fact, a refund or an illegal fact', async () => {
+      const subscription = await subscriptionOf(new SubscriptionBuilder().withStatus('PAST_DUE'));
+      const charge = await periodCharge(subscription, '2026-03-10', '2026-04-09');
+      const inbox = new ProviderEventBuilder().withTenantId(subscription.tenantId).build();
+      await apply(subscription, charge, PAID, inbox);
+      log.mockClear();
+
+      await apply(subscription, charge, PAID, inbox);
+      await apply(subscription, charge, { ...PAID, method: 'CARD' });
+      await apply(subscription, charge, REFUNDED);
+      const unpaid = await periodCharge(subscription, '2026-04-10', '2026-05-09');
+      await apply(subscription, unpaid, REFUNDED);
+
+      expect(paidLines()).toEqual([]);
+    });
+
+    it('logs nothing for a double payment recorded REFUNDED (the charge never became PAID)', async () => {
+      const subscription = await subscriptionOf(
+        new SubscriptionBuilder()
+          .withStatus('ACTIVE')
+          .withCurrentPeriod(startOfLocalDay('2026-03-10'), endOfLocalDay('2026-04-09')),
+      );
+      const recovery = new ChargeBuilder()
+        .withTenantId(subscription.tenantId)
+        .withSubscriptionId(subscription.id)
+        .asRecovery()
+        .build();
+      await charges.save(recovery);
+
+      await apply(subscription, recovery, PAID);
+
+      expect(recovery.status).toBe('REFUNDED');
+      expect(paidLines()).toEqual([]);
+    });
+
+    it('logs nothing when the transaction fails: only a commit reports a payment', async () => {
+      const subscription = await subscriptionOf(new SubscriptionBuilder().withStatus('PAST_DUE'));
+      const charge = await periodCharge(subscription, '2026-03-10', '2026-04-09');
+      jest.spyOn(charges, 'save').mockRejectedValueOnce(new Error('write failed'));
+
+      await expect(apply(subscription, charge, PAID)).rejects.toThrow('write failed');
+
+      expect(paidLines()).toEqual([]);
     });
   });
 });

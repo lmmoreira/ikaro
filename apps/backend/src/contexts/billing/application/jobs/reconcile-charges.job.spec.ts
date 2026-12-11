@@ -241,6 +241,58 @@ describe('ReconcileChargesJob (UC-116)', () => {
     });
   });
 
+  // M26-S36: the daily `billing_kpi_daily` line rides on the one complete FULL pass of the day.
+  describe('the daily KPI line', () => {
+    it('is read once on a complete FULL pass, and not again on the at-risk runs that follow', async () => {
+      await seedOpenCharge();
+
+      expect((await run()).scope).toBe('FULL');
+      expect((await run()).scope).toBe('AT_RISK');
+
+      expect(h.kpiReader.windows).toHaveLength(1);
+    });
+
+    it('is not read on an at-risk run', async () => {
+      await fullPassDone();
+      await h.seedCharge(await tenant('PAST_DUE'), { dueDate: '2026-03-01' });
+
+      expect((await run()).scope).toBe('AT_RISK');
+
+      expect(h.kpiReader.windows).toHaveLength(0);
+    });
+
+    it('is not read on a FULL run that failed, and is read when the redelivery succeeds', async () => {
+      await h.seedCharge(await tenant('PAST_DUE'), { dueDate: '2026-03-01' });
+      h.provider.failNextCall('UNAVAILABLE');
+      jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
+
+      await expect(run()).rejects.toBeDefined();
+      expect(h.kpiReader.windows).toHaveLength(0);
+
+      expect((await run()).scope).toBe('FULL');
+      expect(h.kpiReader.windows).toHaveLength(1);
+    });
+
+    it('a KPI read that fails is logged and never fails the reconcile run', async () => {
+      await seedOpenCharge();
+      h.kpiReader.failWith = new Error('kpi database unavailable');
+      const error = jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
+
+      await expect(run()).resolves.toMatchObject({ scope: 'FULL', failed: 0 });
+
+      expect(error).toHaveBeenCalledWith(
+        'billing_kpi_daily_failed',
+        expect.any(String),
+        expect.objectContaining({ error: 'kpi database unavailable' }),
+      );
+    });
+
+    // One open charge, so the FULL pass has something to read and answers.
+    const seedOpenCharge = async (): Promise<void> => {
+      await h.seedCharge(await tenant('PAST_DUE'), { dueDate: '2026-03-01' });
+    };
+  });
+
   describe('when it advances last_reconcile_ok_at', () => {
     beforeEach(fullPassDone);
 

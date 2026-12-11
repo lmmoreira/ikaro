@@ -2,7 +2,10 @@ import { ReconcileChargesJob } from '../../contexts/billing/application/jobs/rec
 import { ChargeProviderSyncService } from '../../contexts/billing/application/services/charge-provider-sync.service';
 import { ProviderAccountsService } from '../../contexts/billing/application/services/provider-accounts.service';
 import { ReconcileOneChargeUseCase } from '../../contexts/billing/application/use-cases/reconcile-one-charge.use-case';
+import { EmitBillingKpisUseCase } from '../../contexts/billing/application/use-cases/emit-billing-kpis.use-case';
 import { RecordReconcilePassUseCase } from '../../contexts/billing/application/use-cases/record-reconcile-pass.use-case';
+import { InMemoryBillingKpiReader } from '../repositories/billing/in-memory-billing-kpi.reader';
+import { InMemoryOperatorAuditRepository } from '../repositories/billing/in-memory-operator-audit.repository';
 import { GetOrRegenerateChargePaymentLinkUseCase } from '../../contexts/billing/application/use-cases/get-or-regenerate-charge-payment-link.use-case';
 import { RecordPaymentReturnUseCase } from '../../contexts/billing/application/use-cases/record-payment-return.use-case';
 import { RetryProviderChargeCancelUseCase } from '../../contexts/billing/application/use-cases/retry-provider-charge-cancel.use-case';
@@ -47,6 +50,8 @@ export function createReconcileHarness() {
     base.clock,
   );
   const providerAccounts = new ProviderAccountsService(base.subscriptions, registry);
+  const kpiReader = new InMemoryBillingKpiReader();
+  const operatorAudit = new InMemoryOperatorAuditRepository();
   const reconcile = new ReconcileChargesJob(
     providerAccounts,
     base.charges,
@@ -55,9 +60,12 @@ export function createReconcileHarness() {
     reconcileOne,
     retryCancel,
     recordPass,
+    new EmitBillingKpisUseCase(kpiReader, operatorAudit),
   );
   return {
     ...base,
+    kpiReader,
+    operatorAudit,
     registry,
     providerAccounts,
     sync,

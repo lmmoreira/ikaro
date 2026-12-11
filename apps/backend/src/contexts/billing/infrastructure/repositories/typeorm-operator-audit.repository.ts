@@ -24,4 +24,12 @@ export class TypeOrmOperatorAuditRepository implements IOperatorAuditRepository 
     const entity = await manager.findOne(OperatorAuditEntity, { where: { tenantId, id } });
     return entity ? operatorAuditToDomain(entity) : null;
   }
+
+  async countSince(since: Date): Promise<number> {
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    return manager
+      .createQueryBuilder(OperatorAuditEntity, 'audit')
+      .where('audit.occurredAt >= :since', { since })
+      .getCount();
+  }
 }

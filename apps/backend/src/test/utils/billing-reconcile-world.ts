@@ -2,7 +2,10 @@ import { ReconcileChargesJob } from '../../contexts/billing/application/jobs/rec
 import { ChargeProviderSyncService } from '../../contexts/billing/application/services/charge-provider-sync.service';
 import { ProviderAccountsService } from '../../contexts/billing/application/services/provider-accounts.service';
 import { ReconcileOneChargeUseCase } from '../../contexts/billing/application/use-cases/reconcile-one-charge.use-case';
+import { EmitBillingKpisUseCase } from '../../contexts/billing/application/use-cases/emit-billing-kpis.use-case';
 import { RecordReconcilePassUseCase } from '../../contexts/billing/application/use-cases/record-reconcile-pass.use-case';
+import { InMemoryBillingKpiReader } from '../repositories/billing/in-memory-billing-kpi.reader';
+import { InMemoryOperatorAuditRepository } from '../repositories/billing/in-memory-operator-audit.repository';
 import { GetOrRegenerateChargePaymentLinkUseCase } from '../../contexts/billing/application/use-cases/get-or-regenerate-charge-payment-link.use-case';
 import { RecordPaymentReturnUseCase } from '../../contexts/billing/application/use-cases/record-payment-return.use-case';
 import { RetryProviderChargeCancelUseCase } from '../../contexts/billing/application/use-cases/retry-provider-charge-cancel.use-case';
@@ -43,6 +46,12 @@ export async function createReconcileWorld() {
     world.clock,
   );
   const providerAccounts = new ProviderAccountsService(world.subscriptions, world.registry);
+  // The daily KPI line is exercised by its own specs; the reconcile world only needs it not to touch
+  // the database, so it reads from in-memory doubles.
+  const emitKpis = new EmitBillingKpisUseCase(
+    new InMemoryBillingKpiReader(),
+    new InMemoryOperatorAuditRepository(),
+  );
   const reconcile = new ReconcileChargesJob(
     providerAccounts,
     world.charges,
@@ -51,6 +60,7 @@ export async function createReconcileWorld() {
     reconcileOne,
     retryCancel,
     recordPass,
+    emitKpis,
   );
   world.trackHealthKey('BRL_FAKE');
   // `cleanup` clears the tracked keys, and the job writes this row in every test: track it again.

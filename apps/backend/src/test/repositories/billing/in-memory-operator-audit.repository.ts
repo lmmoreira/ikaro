@@ -11,4 +11,8 @@ export class InMemoryOperatorAuditRepository implements IOperatorAuditRepository
   async findByIdAndTenant(tenantId: string, id: string): Promise<OperatorAudit | null> {
     return this.saved.find((row) => row.tenantId === tenantId && row.id === id) ?? null;
   }
+
+  async countSince(since: Date): Promise<number> {
+    return this.saved.filter((row) => row.occurredAt.getTime() >= since.getTime()).length;
+  }
 }

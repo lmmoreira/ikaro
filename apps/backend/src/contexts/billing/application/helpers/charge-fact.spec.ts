@@ -53,6 +53,36 @@ describe('applyChargeFact', () => {
       expect(subscription.status).toBe('ACTIVE');
     });
 
+    it('reactivated is true only when the payment took a SUSPENDED subscription out of that status', () => {
+      const suspended = () =>
+        new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('NON_PAYMENT', new Date('2026-03-01T03:00:00Z'))
+          .build();
+
+      expect(applyChargeFact(recovery(), suspended(), PAID, CTX).reactivated).toBe(true);
+      expect(applyChargeFact(period(), suspended(), PAID, CTX).reactivated).toBe(true);
+      expect(
+        applyChargeFact(
+          period(),
+          new SubscriptionBuilder().withStatus('PAST_DUE').build(),
+          PAID,
+          CTX,
+        ).reactivated,
+      ).toBe(false);
+      expect(
+        applyChargeFact(
+          period(),
+          new SubscriptionBuilder()
+            .withStatus('SUSPENDED')
+            .withSuspension('OPERATOR', new Date('2026-03-01T03:00:00Z'))
+            .build(),
+          PAID,
+          CTX,
+        ).reactivated,
+      ).toBe(false);
+    });
+
     it('is a no-op on a charge that is already PAID (the later of CONFIRMED / RECEIVED)', () => {
       const outcome = applyChargeFact(period('PAID'), current(), PAID, CTX);
 
