@@ -91,8 +91,8 @@ Every event — Booking, Loyalty, Notification, or any future event — is publi
 ---
 
 #### **BookingApproved**
-- **Trigger:** Admin approves a booking that is in `PENDING` or `INFO_REQUESTED`, **or** staff create a booking directly in `APPROVED` on a customer's behalf (UC-108, M23-S39 — the only event that creation raises; `BookingRequested` is not raised)
-- **State change:** `PENDING | INFO_REQUESTED` → `APPROVED`, or none for a UC-108 booking (it starts `APPROVED`). After this, the line collection is frozen.
+- **Trigger:** Admin approves a booking that is in `PENDING` or `INFO_REQUESTED`, **or** staff create a booking directly in `APPROVED` on a customer's behalf (UC-108, M23-S39 — the only event that creation raises; `BookingRequested` is not raised), **or** a customer or guest one-off booking whose services all resolve to `AUTO_CONFIRM` is created directly `APPROVED` (UC-001/UC-002, TD65 — likewise the only event raised, with `approvedBy: null`)
+- **State change:** `PENDING | INFO_REQUESTED` → `APPROVED`, or none for a UC-108 or auto-confirmed booking (it starts `APPROVED`). After this, the line collection is frozen.
 - **Data:**
   ```
   {
@@ -109,13 +109,15 @@ Every event — Booking, Loyalty, Notification, or any future event — is publi
         priceAtBooking:       { amount: string, currency: string }
       }
     ]
-    approvedBy:          string    // staff id
+    approvedBy:          string | null    // staff id; null when the booking was born APPROVED by the AUTO_CONFIRM policy (TD65), no human approver
   }
   ```
 - **Consumers:**
   - **Notification Context** → email to customer/guest: "Your booking is confirmed for [date/time]" (lists every service in the booking + total)
 
 > Loyalty Context does NOT consume this event.
+>
+> **`approvedBy` widened to `string | null` at `eventVersion` 1 (TD65).** No subscriber reads the field: the Notification handler forwards only `bookingId`, `contactEmail`, `contactName`, `approvedSlot`, `totalPrice` and `lineSummary`, the audit-log handler stores the payload as is, and the bus routes by event name only. An in-flight message published before the change still carries a staff id and is handled the same way (pinned by `booking-approved.handler.spec.ts`). A future consumer of `approvedBy` must tolerate `null`.
 
 ---
 

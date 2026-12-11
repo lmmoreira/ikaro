@@ -21,6 +21,7 @@ import {
   ServiceBuilder,
 } from '../../../../test/builders/booking/index';
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
+import { TenantSettings } from '../../../platform/domain/value-objects/tenant-settings.vo';
 import { openSlot } from '../../../../test/utils/date-helpers';
 import { AvailabilityService } from '../../domain/services/availability.service';
 import { ResourceRequirement } from '../../domain/resource-requirement';
@@ -46,6 +47,9 @@ const CORRELATION_ID = 'corr-booking-ctrl-test';
 describe('BookingController', () => {
   let controller: BookingController;
   let customerController: BookingController;
+  let buildCustomerController: (
+    ctx: ConstructorParameters<typeof BookingController>[0],
+  ) => BookingController;
   let serviceRepo: InMemoryServiceRepository;
   let resourceRepo: InMemoryResourceRepository;
   let occupancyRepo: InMemoryResourceOccupancyRepository;
@@ -147,14 +151,16 @@ describe('BookingController', () => {
       uc.getBooking,
     );
     const ucC = makeUseCases(bookingRepo);
-    customerController = new BookingController(
-      customerCtx,
-      ucC.requestBooking,
-      ucC.requestAuthenticatedBooking,
-      ucC.createBookingByStaff,
-      ucC.listBookings,
-      ucC.getBooking,
-    );
+    buildCustomerController = (ctx) =>
+      new BookingController(
+        ctx,
+        ucC.requestBooking,
+        ucC.requestAuthenticatedBooking,
+        ucC.createBookingByStaff,
+        ucC.listBookings,
+        ucC.getBooking,
+      );
+    customerController = buildCustomerController(customerCtx);
     const service = new ServiceBuilder().withTenantId(TENANT_A).build();
     await serviceRepo.save(service);
     serviceId = service.id;
@@ -313,6 +319,50 @@ describe('BookingController', () => {
         .catch((e: unknown) => e);
       expect(err).toBeInstanceOf(HttpException);
       expect((err as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    });
+  });
+
+  // TD65: the tenant default reaches both request use cases from the request context's settings.
+  // The real use cases run, so the resulting status proves the value was forwarded.
+  describe.each([
+    [true, 'APPROVED'],
+    [false, 'PENDING'],
+  ])('tenant autoApproveEnabled = %s', (autoApproveEnabled, expectedStatus) => {
+    let forwarding: BookingController;
+
+    beforeEach(() => {
+      const defaults = TenantSettings.default().toJSON();
+      forwarding = buildCustomerController(
+        new RequestContextBuilder()
+          .withTenantId(TENANT_A)
+          .withCorrelationId(CORRELATION_ID)
+          .withActorId(CUSTOMER_ID)
+          .withActorType('CUSTOMER')
+          .withActorRole('CUSTOMER')
+          .withSettings({ ...defaults, booking: { ...defaults.booking, autoApproveEnabled } })
+          .build(),
+      );
+    });
+
+    it(`books a guest request ${expectedStatus}`, async () => {
+      const result = await forwarding.create({
+        contactEmail: 'guest@example.com',
+        contactName: 'João Silva',
+        contactPhone: '+5531999999999',
+        scheduledAt: openSlot(1),
+        serviceIds: [serviceId],
+      });
+
+      expect(result.status).toBe(expectedStatus);
+    });
+
+    it(`books an authenticated request ${expectedStatus}`, async () => {
+      const result = await forwarding.createAuthenticated({
+        scheduledAt: openSlot(1),
+        serviceIds: [serviceId],
+      });
+
+      expect(result.status).toBe(expectedStatus);
     });
   });
 

@@ -793,6 +793,7 @@ Public — requires only `X-Tenant-Slug` header. No authentication.
   - `intakeSchemaVersion`/`intakeAnswers`/`consentAccepted`/`attendees` (M23-S02, UC-068) — required when the basket includes a service with an active `service_booking_intake_schema`; `intakeSchemaVersion` must be the currently-active version or an explicitly-displayed prior one (never rejected solely for "not the latest"). `consentAccepted` must be `true` — `false`/omitted is `422 BOOKING_INTAKE_ANSWER_MISSING` naming `consentAccepted` (UC-068 A3). Submitted for a service with no active schema → silently ignored, not an error. `attendees` populated only when that schema's `requiresNamedAttendees = true`.
   - **At most one service in `serviceIds` may be `CUSTOMER_SELECTED` and/or intake-bearing per request** — a basket combining two such services (or the same one twice) is rejected with `422 BOOKING_INVALID_MULTIPLE_VARIABLE_SERVICES` (UC-067 A4/UC-068 A4). A customer-built cart mixing multiple variable-duration/intake services in one submission is out of scope; multi-service bookings remain business-configured bundles/journeys.
 
+- **Approval mode (TD65):** the booking is created `APPROVED` directly when **every** service of `serviceIds` resolves to `AUTO_CONFIRM` (a service's own `defaultApprovalMode`, else the tenant default `booking.autoApproveEnabled`), and `PENDING` otherwise. The booking window (minimum notice included), the business-hours gate, availability, the billing cap and every error below apply identically; an `APPROVED` booking takes a `COMMITTED` occupancy with no expiry on the resources assigned to it, so a later request that needs any of those resources at an overlapping time is refused `409 BOOKING_SLOT_UNAVAILABLE` (a service with another eligible free resource can still be booked on that one).
 - **Response (`201 Created`):** see [Shared Response Shape](#shared-booking-201-response-shape) below.
 
 - **Errors (RFC 9457 Problem Details):**
@@ -841,6 +842,7 @@ Requires JWT with `role: CUSTOMER`. Tenant resolved from JWT `tenantId` — no `
   - `beforeServicePhotoUrls` optional, defaults to `[]`.
   - `resourceSelections`, `durationMinutes`, `participantCount`, `intakeSchemaVersion`, `intakeAnswers`, `consentAccepted`, `attendees` — identical shape, semantics, and validation rules (including the single-variable-service-per-basket restriction) as the guest endpoint above.
 
+- **Approval mode (TD65):** resolved exactly as for `POST /bookings` above: `APPROVED` directly when every service resolves to `AUTO_CONFIRM`, `PENDING` otherwise.
 - **Response (`201 Created`):** see [Shared Response Shape](#shared-booking-201-response-shape) below.
 
 - **Errors (RFC 9457 Problem Details):**
@@ -869,7 +871,7 @@ Requires JWT with `role: CUSTOMER`. Tenant resolved from JWT `tenantId` — no `
 ```json
 {
   "bookingId":              "uuid",
-  "status":                 "PENDING",
+  "status":                 "PENDING",   // "APPROVED" when every service resolved to AUTO_CONFIRM (TD65)
   "scheduledAt":            "ISO8601",
   "totalPrice":             { "amount": 120.00, "currency": "BRL" },
   "totalDurationMins":      85,

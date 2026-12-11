@@ -12,7 +12,9 @@ interface BookingApprovedData extends Record<string, unknown> {
     serviceNameAtBooking: string;
     priceAtBooking: { amount: string; currency: string };
   }[];
-  approvedBy: string;
+  // null when the booking was born APPROVED by the tenant's AUTO_CONFIRM policy (TD65): no human
+  // approver. No subscriber reads this field; the bus routes by event name only.
+  approvedBy: string | null;
 }
 
 export class BookingApproved extends DomainEvent<BookingApprovedData> {

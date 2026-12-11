@@ -40,6 +40,33 @@ describe('BookingApprovedHandler', () => {
     expect(dto.lineSummary[0].serviceNameAtBooking).toBe('Lavagem Completa');
   });
 
+  // TD65: eventVersion stays 1 while approvedBy widens to string | null. The handler never reads
+  // the field, so a message from before the change (staff id) and one after (null, auto-confirm)
+  // produce the same notification input.
+  it.each([
+    ['an old in-flight payload with a staff approver', 'staffid-0000-4000-8000-000000000001'],
+    ['a born-APPROVED payload with no approver', null],
+  ])('sends the same notification input for %s', async (_label, approvedBy) => {
+    const event = new BookingApprovedEventBuilder()
+      .withTenantId(TENANT_ID)
+      .withApprovedBy(approvedBy)
+      .build();
+
+    await handler.handle(event);
+
+    expect(event.eventVersion).toBe(1);
+    expect(useCase.execute.mock.calls[0][0]).toEqual({
+      tenantId: TENANT_ID,
+      correlationId: 'corr-approved-1',
+      eventId: event.eventId,
+      contactEmail: 'joao@example.com',
+      contactName: 'João Silva',
+      approvedSlot: event.data.approvedSlot,
+      totalPrice: event.data.totalPrice,
+      lineSummary: event.data.lineSummary,
+    });
+  });
+
   it('rethrows errors from the use case', async () => {
     const err = new Error('use case failure');
     useCase.execute.mockRejectedValue(err);

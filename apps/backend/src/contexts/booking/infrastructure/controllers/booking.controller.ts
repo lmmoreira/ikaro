@@ -124,6 +124,7 @@ export class BookingController {
         timezone: settings.businessHours.timezone,
         businessHours: settings.businessHours,
         tenantServiceBufferMinutes: settings.booking.serviceBufferMinutes,
+        tenantAutoApproveEnabled: settings.booking.autoApproveEnabled,
         tenantBookingWindow: this.tenantBookingWindow(),
       })
       .catch(mapBookingError);
@@ -146,6 +147,7 @@ export class BookingController {
         timezone: settings.businessHours.timezone,
         businessHours: settings.businessHours,
         tenantServiceBufferMinutes: settings.booking.serviceBufferMinutes,
+        tenantAutoApproveEnabled: settings.booking.autoApproveEnabled,
         tenantBookingWindow: this.tenantBookingWindow(),
       })
       .catch(mapBookingError);

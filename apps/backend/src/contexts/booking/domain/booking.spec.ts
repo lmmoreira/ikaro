@@ -829,3 +829,115 @@ describe('Booking.createByStaff()', () => {
     expect(request().createdByStaffId).toBeNull();
   });
 });
+
+// TD65 — a one-off whose services all resolve to AUTO_CONFIRM: the third entry state.
+describe('Booking.requestAutoApprovedBooking()', () => {
+  const CUSTOMER_ID = '00000000-0000-7000-8000-000000000004';
+
+  function autoApproved(overrides: Partial<RequestBookingInput> = {}): Booking {
+    return Booking.requestAutoApprovedBooking({
+      tenantId: TENANT_ID,
+      contactEmail: 'ana@test.com',
+      contactName: 'Ana Souza',
+      contactPhone: '+5531999999999',
+      scheduledAt: new Date(Date.now() + 86_400_000),
+      lineInputs: [lineInput().withDurationMinsAtBooking(60).build()],
+      type: 'CUSTOMER',
+      customerId: CUSTOMER_ID,
+      correlationId: CORRELATION_ID,
+      ...overrides,
+    });
+  }
+
+  it.each(['CUSTOMER', 'GUEST'] as const)(
+    'is born APPROVED with no human approver or creator for a %s booking',
+    (type) => {
+      const booking = autoApproved({
+        type,
+        customerId: type === 'CUSTOMER' ? CUSTOMER_ID : undefined,
+      });
+
+      expect(booking.status).toBe(BookingStatus.APPROVED);
+      expect(booking.type).toBe(type);
+      expect(booking.customerId).toBe(type === 'CUSTOMER' ? CUSTOMER_ID : null);
+      expect(booking.approvedAt).toBeInstanceOf(Date);
+      expect(booking.approvedBy).toBeNull();
+      expect(booking.createdByStaffId).toBeNull();
+      expect(booking.linesModified).toBe(true);
+    },
+  );
+
+  it('raises BookingApproved with a null approver and no BookingRequested', () => {
+    const booking = autoApproved();
+
+    expect(booking.domainEvents).toHaveLength(1);
+    const event = booking.domainEvents[0] as BookingApproved;
+    expect(event).toBeInstanceOf(BookingApproved);
+    expect(event.eventVersion).toBe(1);
+    expect(event.correlationId).toBe(CORRELATION_ID);
+    expect(event.data.approvedBy).toBeNull();
+    expect(event.data.contactEmail).toBe('ana@test.com');
+    expect(event.data.lineSummary).toHaveLength(1);
+    expect(booking.domainEvents.some((e) => e instanceof BookingRequested)).toBe(false);
+  });
+
+  // Negative guarantee: creation is not a transition, so no audit row is written.
+  it('records no status transition, even though it is created APPROVED', () => {
+    expect(autoApproved().drainStatusTransitions()).toEqual([]);
+  });
+
+  it('keeps the totals, lines and pickup rules of requestBooking', () => {
+    const booking = autoApproved({
+      lineInputs: [
+        lineInput().withPriceAtBooking(Money.from(80, 'BRL')).withDurationMinsAtBooking(20).build(),
+        lineInput().withPriceAtBooking(Money.from(50, 'BRL')).withDurationMinsAtBooking(15).build(),
+      ],
+    });
+    expect(booking.totalDurationMins).toBe(35);
+    expect(booking.totalPrice.amount.toFixed(2)).toBe('130.00');
+
+    expect(() => autoApproved({ lineInputs: [] })).toThrow(BookingLineRequiredError);
+    const lineInputs = [lineInput().withRequiresPickupAddressAtBooking(true).build()];
+    expect(() => autoApproved({ lineInputs })).toThrow(PickupAddressRequiredError);
+  });
+
+  it('is already APPROVED, so approve() refuses it', () => {
+    expect(() => autoApproved().approve(STAFF, CORRELATION_ID)).toThrow(
+      InvalidBookingTransitionError,
+    );
+  });
+
+  describe('lifecycle with a null approver', () => {
+    it('can be rescheduled and stays APPROVED', () => {
+      const booking = autoApproved();
+      booking.clearDomainEvents();
+      const newDate = new Date(Date.now() + 3 * 86_400_000);
+
+      booking.reschedule(CUSTOMER_ID, newDate, CORRELATION_ID, false);
+
+      expect(booking.status).toBe(BookingStatus.APPROVED);
+      expect(booking.scheduledAt).toBe(newDate);
+      expect(booking.approvedBy).toBeNull();
+    });
+
+    it('can be cancelled', () => {
+      const booking = autoApproved();
+      booking.cancel({ type: 'CUSTOMER', id: CUSTOMER_ID }, CORRELATION_ID, 'changed my mind');
+      expect(booking.status).toBe(BookingStatus.CANCELLED);
+    });
+
+    it('can be completed', () => {
+      const booking = autoApproved();
+      const prices = new Map(booking.lines.map((l) => [l.lineId, l.priceAtBooking]));
+      booking.complete(STAFF, prices, [], CORRELATION_ID);
+      expect(booking.status).toBe(BookingStatus.COMPLETED);
+    });
+
+    it('can be marked no-show once the appointment has ended', () => {
+      const booking = autoApproved();
+      const endsAfter = new Date(booking.scheduledAt.getTime() + 2 * 3_600_000);
+      booking.markNoShow(STAFF, CORRELATION_ID, undefined, endsAfter);
+      expect(booking.status).toBe(BookingStatus.NO_SHOW);
+    });
+  });
+});

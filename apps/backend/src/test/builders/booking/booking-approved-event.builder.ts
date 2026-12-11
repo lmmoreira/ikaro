@@ -19,7 +19,7 @@ export class BookingApprovedEventBuilder {
       priceAtBooking: { amount: '150.00', currency: 'BRL' },
     },
   ];
-  private readonly approvedBy = 'staffid-0000-4000-8000-000000000001';
+  private approvedBy: string | null = 'staffid-0000-4000-8000-000000000001';
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
@@ -38,6 +38,12 @@ export class BookingApprovedEventBuilder {
 
   withCustomerId(customerId: string | null): this {
     this.customerId = customerId;
+    return this;
+  }
+
+  // null = born APPROVED by the tenant's AUTO_CONFIRM policy (TD65), no human approver.
+  withApprovedBy(approvedBy: string | null): this {
+    this.approvedBy = approvedBy;
     return this;
   }
 

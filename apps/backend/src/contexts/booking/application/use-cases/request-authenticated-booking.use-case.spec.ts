@@ -123,6 +123,7 @@ describe('RequestAuthenticatedBookingUseCase', () => {
     timezone: 'America/Sao_Paulo',
     businessHours: DEFAULT_TEST_BUSINESS_HOURS,
     tenantServiceBufferMinutes: 60,
+    tenantAutoApproveEnabled: false,
     tenantBookingWindow: { minBookingAdvanceHours: 0, maxBookingAdvanceDays: 90 },
   });
 
@@ -436,6 +437,7 @@ describe('RequestAuthenticatedBookingUseCase', () => {
       await expect(
         useCase.execute({
           ...baseInput(),
+          tenantAutoApproveEnabled: false,
           tenantBookingWindow: { minBookingAdvanceHours: 24 * 10, maxBookingAdvanceDays: 90 },
         }),
       ).rejects.toBeInstanceOf(BookingTooSoonError);
@@ -502,6 +504,120 @@ describe('RequestAuthenticatedBookingUseCase', () => {
 
       expect(result.status).toBe(BookingStatus.PENDING);
       expect(guardParts.lock.calls).toEqual([{ mode: 'shared', tenantId: TENANT_A }]);
+    });
+  });
+
+  // TD65: born APPROVED when every service resolves to AUTO_CONFIRM.
+  describe('approval mode', () => {
+    it('creates an APPROVED CUSTOMER booking when the tenant default is on', async () => {
+      const result = await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+
+      expect(result.status).toBe(BookingStatus.APPROVED);
+      const saved = await bookingRepo.findById(result.bookingId, TENANT_A);
+      expect(saved!.type).toBe('CUSTOMER');
+      expect(saved!.customerId).toBe(CUSTOMER_ID);
+      expect(saved!.approvedBy).toBeNull();
+      expect(saved!.createdByStaffId).toBeNull();
+    });
+
+    it('publishes BookingApproved with a null approver and no BookingRequested', async () => {
+      await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+
+      expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingApproved']);
+      expect(eventBus.published[0].data).toMatchObject({ approvedBy: null });
+    });
+
+    it('takes a COMMITTED occupancy with no hold expiry', async () => {
+      const result = await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+
+      const rows = await occupancyRepo.findOccupancyByBookingLines(
+        TENANT_A,
+        result.lines.map((l) => l.lineId),
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.lockState === 'COMMITTED' && r.holdExpiresAt === null)).toBe(true);
+    });
+
+    it('keeps a MANUAL_APPROVAL service PENDING even when the tenant default is on', async () => {
+      const manual = new ServiceBuilder()
+        .withTenantId(TENANT_A)
+        .withBookingPolicy({ defaultApprovalMode: 'MANUAL_APPROVAL' })
+        .build();
+      await serviceRepo.save(manual);
+
+      const result = await useCase.execute({
+        ...baseInput(),
+        serviceIds: [manual.id],
+        tenantAutoApproveEnabled: true,
+      });
+
+      expect(result.status).toBe(BookingStatus.PENDING);
+      expect(eventBus.published.map((e) => e.eventName)).toEqual(['BookingRequested']);
+    });
+
+    it('still refuses an auto-confirmed booking on an occupied slot, saving and publishing nothing more', async () => {
+      await useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true });
+      const publishedBefore = eventBus.published.length;
+
+      await expect(
+        useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
+      ).rejects.toBeInstanceOf(BookingSlotUnavailableError);
+
+      expect(await bookingRepo.findAllByTenant(TENANT_A)).toHaveLength(1);
+      expect(eventBus.published).toHaveLength(publishedBefore);
+    });
+
+    it('still enforces the minimum notice on an auto-confirmed booking', async () => {
+      await expect(
+        useCase.execute({
+          ...baseInput(),
+          tenantAutoApproveEnabled: true,
+          tenantBookingWindow: { minBookingAdvanceHours: 24 * 10, maxBookingAdvanceDays: 90 },
+        }),
+      ).rejects.toBeInstanceOf(BookingTooSoonError);
+    });
+
+    it('still refuses an auto-confirmed booking on a closed day and publishes nothing', async () => {
+      await expect(
+        useCase.execute({
+          ...baseInput(),
+          tenantAutoApproveEnabled: true,
+          scheduledAt: `${nextWeekday(0)}T13:00:00.000Z`,
+        }),
+      ).rejects.toBeInstanceOf(BookingSlotClosedError);
+
+      expect(eventBus.published).toHaveLength(0);
+    });
+
+    it('still applies the billing bookable-until cap to an auto-confirmed booking, lock first', async () => {
+      guardParts.access.seed(TENANT_A, {
+        status: 'ACTIVE',
+        suspensionReason: null,
+        operational: true,
+        features: [{ key: 'BOOKING', tier: 'STANDARD' }],
+        bookableUntil: utcDateToLocalDate(new Date(scheduledAt), 'America/Sao_Paulo'),
+      });
+
+      await expect(
+        useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
+      ).rejects.toBeInstanceOf(BookingTooFarAheadError);
+
+      expect(guardParts.lock.calls).toEqual([{ mode: 'shared', tenantId: TENANT_A }]);
+      expect(await bookingRepo.findAllByTenant(TENANT_A)).toHaveLength(0);
+      expect(eventBus.published).toHaveLength(0);
+    });
+
+    it('still refuses a customer without a phone (CustomerPhoneNotSetError) when auto-confirming', async () => {
+      customerProfilePort.setProfile(CUSTOMER_ID, {
+        email: 'sem@example.com',
+        name: 'Sem Telefone',
+        phone: null,
+        defaultAddress: null,
+      });
+
+      await expect(
+        useCase.execute({ ...baseInput(), tenantAutoApproveEnabled: true }),
+      ).rejects.toBeInstanceOf(CustomerPhoneNotSetError);
     });
   });
 });
