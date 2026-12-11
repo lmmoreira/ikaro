@@ -1679,7 +1679,7 @@ All sit under the four-layer protection described in "Internal Platform API (Ope
 | `GET /internal/billing/registrations/eligibility?googleSub=` *(M26-S24, live)* | Read-only trial-eligibility check (no lock, no insert) → `{ trialAvailable, existingTenantSlug, termsVersion }`; feeds `GET /v1/public/signup/session`. `trialAvailable` is the Google half of the rule only (the tax id is checked at the reservation); `existingTenantSlug` is the earliest unpaid tenant's slug, read through `BillingPlatformPort.getTenantInfo`, or `null`; `termsVersion` is `CURRENT_TERMS_VERSION` | UC-127 |
 | `GET /internal/billing/public-prices?country=` *(M26-S23, live)* | The selectable list prices for a country, behind the BFF's public `GET /v1/public/billing/prices` (`InternalApiGuard`, tenant-less). `200 { offered: true, countryCode, currency, taxBehavior, prices: [{ featureKey, tier, cycle, currency, amountMinor, effectiveFrom, upcoming? }] }` for a country a visitor can sign up from (`SIGNUP_SUPPORTED_COUNTRIES`), `200 { offered: false }` for any other country (the US included) and for a two-letter code the platform does not know; `400 COUNTRY_CODE_FORMAT_INVALID` for a malformed or missing one. "Today" is the date in the country's own timezone, read from the `CLOCK` port | UC-128 |
 | `POST /internal/billing/webhooks/{provider}` *(M26-S04, live; `asaas` only, Stripe is M28)* | Normalised processing of the provider webhook, see above. `InternalApiGuard`, `@NoFeatureGate()` and `@SuspensionAccess(ANY_AUTHENTICATED)` (a payment must reach a suspended tenant); tenant-less. **Body:** the provider's JSON, as the BFF forwarded it and with no shape check of its own (the adapter is the one reader: a body it cannot read is logged at error level and acknowledged with `200`); the path slug is `asaas` (`stripe` is `400` until M28). **Response:** exactly `200`, empty (every outcome above; only a backend failure is non-2xx). An event that is processed (applied, or a log-only type whose tenant and charge resolve) leaves a `provider_events` row; `Ignored` events, unknown-tenant or unknown-charge events and events the provider re-read does not confirm leave none, so a later delivery of the same event id is evaluated again | UC-114 |
-| *(planned)* `PUT /internal/billing/feature-prices` | Create a price (feature × country × tier × cycle) with its first amount, or set `selectable = false` | UC-112 |
+| *(planned)* `PUT /internal/billing/feature-prices` | Create a price (feature × country × tier × cycle) with its first amount, or set `selectable = false`; the shapes are in the section below the table | UC-112 |
 | *(planned)* `POST /internal/billing/feature-prices/adjust?dryRun=` | Percentage adjustment of every price in force for a country | UC-112 |
 | *(planned)* `POST /internal/billing/feature-prices/{featureKey}/{countryCode}/{tier}/versions?dryRun=` | Schedule one exact price change | UC-112 |
 | `POST /internal/tenants/{tenantId}/billing/suspend` \| `/unsuspend` \| `/grace` | The mapped operator edge cases: `OPERATOR` suspension, its lifting, a grace extension. Never a payment override or a reactivation of a payment-based suspension. **Body:** `{ operator, reason }`, plus `graceUntil` (ISO-8601 UTC) for `/grace`; `operator` is the person's name (stored as `operator_audit.actor`, trimmed, 1–100 characters), `reason` is trimmed, 1–500 characters, and a missing, blank or over-long one is `400`. **Response:** `200 { status, suspensionReason, exempt, graceUntil }`; a call that finds the tenant already in the requested state returns the same `200` with no audit row and no event. An operator `suspend` of a tenant that is already suspended, for any reason, changes nothing (no reason change, no audit row, no event): it can never turn a payment suspension into one the operator could lift. `unsuspend` of a tenant that is not suspended is the same no-op `200`; of a payment-based suspension it is `409 BILLING_UNSUSPEND_NOT_ALLOWED`. `/grace` is refused (`409 BILLING_GRACE_NOT_ALLOWED`) when the instant is earlier than `pastDueSince` + 14 days or earlier than a grace already set. Every write can also answer `409 BILLING_CONCURRENT_MODIFICATION` when it loses an optimistic-version race against another writer: reload and retry. Refusals: `403 BILLING_EXEMPT_PROTECTED` (suspend of an `exempt` tenant), `409 BILLING_GRACE_NOT_ALLOWED` (grace when not `PAST_DUE`), `409 BILLING_UNSUSPEND_NOT_ALLOWED` (unsuspend of a non-`OPERATOR` suspension, including a payment-based one) | UC-111 |
@@ -1693,36 +1693,53 @@ All sit under the four-layer protection described in "Internal Platform API (Ope
 
 `GET /internal/tenants/{tenantId}/billing/tenant-info` is **not** an endpoint: it names the read-only tenant-info **port** that the self-heal job, the release backfill and (for `created_at`, the 15-minute provisioning window) the access resolver use: country (`settings.localization.countryCode`), timezone (`settings.businessHours.timezone`), `slug`, `created_at`, `is_active`, served by a Platform read use case. **The port returns `{ tenantId, slug, countryCode, timezone, createdAt, isActive }`** (`isActive` since M26-S05, which the charge issue job reads to skip a deactivated tenant, UC-113 A11); the `listTenantsCreatedBefore(cutoff, limit, after?)` keyset lister (M26-S08: a second target path, `ListTenantsCreatedBeforeUseCase`, of the same exact-path edge) that self-heal walks returns the same six values, oldest tenant first. Self-heal lists tenants through it and diffs against `subscriptions` in application code — no cross-schema join.
 
+#### `PUT /internal/billing/feature-prices` — create or hide a price (UC-112)
+
+```
+Create: { "featureKey","countryCode","tier","cycle":"MONTHLY","amountMinor","currency","operator","reason" }
+        201 { "priceId", "versionId" }
+Hide:   { "featureKey","countryCode","tier","cycle","selectable": false, "operator","reason" }
+        200 { "priceId", "selectable": false }
+422 BILLING_PRICE_CURRENCY_MISMATCH | 422 BILLING_CYCLE_NOT_AVAILABLE | 409 BILLING_PRICE_ALREADY_EXISTS (create for an existing price)
+```
+
+A new price's first version takes effect **today in the country's timezone**, keeps `announced_at` NULL (nobody holds it) and has no notice rule; no dry run, because it touches no subscription. Hiding keeps `versionInForceAt` working, so existing subscribers keep renewing the price; turning a hidden price back on is not part of this route yet. Hiding writes one structured log line (price key, `operator`, `reason`) because a price row carries no audit columns. Two concurrent creates of the same key end in one `201` and one `409` (the unique key `UQ_billing_feature_prices_key`).
+
 #### `POST /internal/billing/feature-prices/adjust` — percentage adjustment (UC-112)
 
 ```
 POST /internal/billing/feature-prices/adjust?dryRun=true
-Body: { "countryCode": "BR", "percent": 20, "roundToMinor": 100, "effectiveFrom": "2027-01-10",
-        "reason": "annual adjustment",
+Body: { "countryCode": "BR", "percent": 20, "roundToMinor": 1 (optional, default 1 = exact to the cent; 100 = whole reais),
+        "effectiveFrom": "2027-01-10", "reason": "annual adjustment", "operator": "<name>",
         "cycles": ["MONTHLY"]  (optional, default all),
         "exclude": [ { "featureKey": "LEAD_FORM", "tier": "STANDARD" } ]  (optional) }
 200 (dryRun) { "batchPreview": [ { "featureKey","tier","cycle","oldAmountMinor","newAmountMinor" } ],
+               "unchanged": [ { "featureKey","tier","cycle","amountMinor" } ]  (prices that round to their current amount: left out of the batch),
                "affectedTenants": 14,
                "sampleTenantTotals": [ { "tenantId","oldTotalMinor","newTotalMinor" } ],
                "minNoticeDays": 40, "effectiveFrom": "2027-01-10", "previewHash": "…" }
 Without dryRun the body also carries "expectedPreviewHash":
 201 { "batchId": "…", "versions": 6, "affectedTenants": 14, "announced": true }
-422 BILLING_PRICE_NOTICE_TOO_SHORT | 409 BILLING_PRICE_BATCH_CHANGED | 422 BILLING_PRICE_UNCHANGED
+422 BILLING_PRICE_NOTICE_TOO_SHORT | 409 BILLING_PRICE_BATCH_CHANGED | 422 BILLING_PRICE_UNCHANGED (only when nothing in the run changes)
 ```
 
-It selects every price of the country that is in force today (a version with `effective_from <= today`, not superseded) and is either `selectable` or still used by a non-exempt subscription item, applies `percent` (negative = decrease) and rounds half-up to a multiple of `roundToMinor`. In **one transaction** it inserts one `feature_price_versions` row per price sharing a `batch_id`, `effective_from` and `reason`, supersedes any pending version of those prices, and writes **one** `SubscriptionPriceChangeAnnounced` outbox event per affected tenant. The notice check runs once for the batch: 40 days (`PRICE_CHANGE_MIN_NOTICE_DAYS` 30 + `CHARGE_ISSUE_LEAD_DAYS` 10), 60 when an annual price is included (slice H). `previewHash` makes the apply fail if the active prices changed after the dry run.
+`percent` is non-zero, greater than -90, at most +100, at most 2 decimals; a rounded amount of 0 is `400`. `operator` (1-100 characters) and `reason` (1-500) are required on every price write, as on the other operator routes; `operator` is stored as `feature_price_versions.created_by`.
+
+It selects every price of the country that is in force today (a version with `effective_from <= today`, not superseded) and is either `selectable` or still used by a non-exempt subscription item, applies `percent` (negative = decrease) and rounds half-up to a multiple of `roundToMinor` (default 1). A price that would not change after rounding is left out of the batch and listed under `unchanged`. In **one transaction** it inserts one `feature_price_versions` row per price sharing a `batch_id`, `effective_from` and `reason`, supersedes any pending version of those prices, and writes **one** `SubscriptionPriceChangeAnnounced` outbox event per affected tenant (a tenant is affected when its `TRIALING` / `ACTIVE` / `PAST_DUE`, non-exempt subscription in the country has an open-ended item for the price; one bulk outbox insert in the same transaction, delivered by the outbox sweep; there is no tenant-count ceiling). The notice check runs once for the batch: 40 days (`PRICE_CHANGE_MIN_NOTICE_DAYS` 30 + `CHARGE_ISSUE_LEAD_DAYS` 10) for an increase, 60 when an annual price is included (slice H); a decrease needs `effectiveFrom` after today (`minNoticeDays: 1`). `previewHash` makes the apply fail if the active prices changed after the dry run.
 
 #### `POST /internal/billing/feature-prices/{featureKey}/{countryCode}/{tier}/versions` — one exact price (UC-112)
 
 ```
-Body: { "amountMinor": 4900, "effectiveFrom": "2026-12-10", "reason": "correction" }
+Body: { "amountMinor": 4900, "effectiveFrom": "2026-12-10", "reason": "correction", "operator": "<name>" }
 200 (dryRun) { "affectedTenants": 14, "currency": "BRL", "oldAmountMinor": 3900, "newAmountMinor": 4900,
                "minNoticeDays": 40, "effectiveFrom": "2026-12-10" }      // nothing saved, nothing sent
 Without dryRun: 201 { "versionId": "…", "affectedTenants": 14, "announced": true }
-422 BILLING_PRICE_NOTICE_TOO_SHORT
+422 BILLING_PRICE_NOTICE_TOO_SHORT | 422 BILLING_PRICE_UNCHANGED (same amount as the current one)
 ```
 
-The affected tenants are those `TRIALING`, `ACTIVE` or `PAST_DUE` with an active or next-period scheduled item for that feature and tier in that country, not `exempt`; suspended tenants are not notified.
+No `previewHash` here: the guards are the price-row lock and the unique index on `(feature_price_id, effective_from)`.
+
+The affected tenants are those `TRIALING`, `ACTIVE` or `PAST_DUE` with an open-ended item (no end date) for that feature and tier in that country, not `exempt`; suspended tenants are not notified.
 
 ### Billing cron triggers (UC-113, UC-114, UC-115, UC-116, UC-132, UC-139, UC-140)
 
