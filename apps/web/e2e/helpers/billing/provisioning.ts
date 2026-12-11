@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import type { FeatureKey } from '@ikaro/types';
 import { withClient } from '../db/e2e-db';
 import { backendCall } from './backend';
+import { assertCleanClockNow } from './billing-clock';
 
 // A tenant a spec owns. The seeded tenants are shared by dozens of specs (run in parallel locally),
 // and suspension, the access cache and the feature rows are all keyed by tenant, so a scenario
@@ -58,6 +59,9 @@ async function waitFor<T>(
 // `TenantProvisioned` handler, so the function returns only once the subscription exists, and the
 // manager's first login is the caller's (it retries until the manager exists).
 export async function provisionTenant(options: ProvisionOptions): Promise<ProvisionedTenant> {
+  // A tenant born while the dev clock is moved outside a clock scope would start in the wrong time:
+  // fail here, loudly, instead of poisoning the spec (M26-S35).
+  await assertCleanClockNow();
   const slug = uniqueSlug(options.prefix);
   const adminEmail = `admin-${slug}@e2e.example.com`;
   const name = `E2E ${slug}`;
