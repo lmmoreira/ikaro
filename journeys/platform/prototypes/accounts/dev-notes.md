@@ -9,7 +9,7 @@ Naming: everything in code is English (`CLAUDE.md` §7). The route, the folders 
 
 | File | Status | Action |
 |---|---|---|
-| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | Add a third `section` value (`platform`, below `main` and `manager`) and an owner-only rule; the sidebar, the bottom bar and the "Mais" sheet are three views of this one list |
+| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | An item has `group: 'main' \| 'manager'` (no `section` field), `roles`, `surfaces` and optional `toggle`; the only filters are the role and the toggle / locked state. Add `group: 'platform'` (label "Somente Ikaro"), an optional `ownerOnly` flag and an `isPlatformOwner` input to `resolveDashboardNav`; the sidebar, the bottom bar and the "Mais" sheet are three views of this one list |
 | `apps/web/app/dashboard/platform/layout.tsx` | ❌ GAP | Create: reads the owner flag from the backend and calls `notFound()` when false (`07-not-available.html`); thin |
 | `apps/web/app/dashboard/platform/accounts/page.tsx` | ❌ GAP | Create: thin, renders `PlatformAccountsPage` |
 | `apps/web/app/dashboard/platform/accounts/[tenantId]/{suspend,unsuspend,grace,exempt}/page.tsx` | ❌ GAP | Create: four thin pages, each renders `AccountActionPage` with its `action` |
@@ -38,7 +38,7 @@ GET /v1/billing/operator/accounts?status=&limit=25&offset=0
                         overdueDays, lastCharge, openRecovery }],
               pagination: { limit, offset, total, hasMore } }
 ```
-Backend source: `GET /internal/billing/tenants` (built, M25-S15b): offset-paginated, `status` one of `TRIALING | ACTIVE | PAST_DUE | SUSPENDED`, `limit` 1–100 (default 25), newest first. It returns **no name or slug** (`docs/API_CONTRACTS.md`: "Platform data; the operator looks a tenant up by id"): the BFF adds them from a Platform read (cross-context data through the BFF, never a SQL join). The field list above is the documented one (the last three are Charge-derived, M26-S14); the prototype draws `suspendedAt`, `pastDueSince`, `graceUntil` and `trialEndsAt` in the Detalhe column and does not yet draw `overdueDays`, `lastCharge` or `openRecovery`.
+Backend source: `GET /internal/billing/tenants` (built, M25-S15b): offset-paginated, `status` one of `TRIALING | ACTIVE | PAST_DUE | SUSPENDED`, `limit` 1–100 (default 25), newest first. It returns **no name or slug** (`docs/API_CONTRACTS.md`: "Platform data; the operator looks a tenant up by id"): the BFF adds them from a Platform read (cross-context data through the BFF, never a SQL join). The field list above is the documented one (the last three are Charge-derived, M26-S14); the prototype draws `suspendedAt`, `pastDueSince`, `graceUntil`, `trialEndsAt` and, under each detail, the last paid charge, the overdue charge with its days or the open recovery charge (`lastCharge`, `overdueDays`, `openRecovery`).
 
 **Actions each row offers** (the rule lives in `model/account-actions.ts`, one function, unit-tested per state):
 
@@ -86,7 +86,6 @@ A manager of any other tenant typing `/dashboard/platform/...` gets the app's no
 ## Known limitations
 - **No search by name** (`01-accounts-list.html`): the read filters by status only. Proposed: a second read parameter later; not part of M26-S42.
 - **A dedicated "payment-based suspension" row cannot be reactivated by the owner** (`03b-unsuspend-not-allowed.html`): by design (UC-111 A2); the only route is making the account exempt, which the message offers.
-- **The Detalhe column does not use `lastCharge`, `openRecovery` or `overdueDays`** even though the read returns them: the screens were drawn around the four operator cases, and an amount or an overdue-days count would help judge a suspension. Decide at story discovery whether to add them (they cost no extra read).
 
 ## Open questions (carried from the journey)
 - Guard shape for the dashboard path (`accounts.md`, "Guard shape"): decided at story discovery together with M26-S38's price routes.
