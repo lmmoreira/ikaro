@@ -28,6 +28,8 @@ GET /v1/billing/operator/prices?countryCode=BR
   Response: [{ featureKey, tier, cycle, currency, amountMinor, selectable,
                upcoming: { amountMinor, effectiveFrom, announcedAt } | null }]
 ```
+**Topbar badge:** the screens that act on one price (schedule, schedule preview, stop offering) show its situation in the topbar (`Oferecido`). The list, the bulk adjust and its preview, and create have none.
+
 The country tabs are the same rounded filter chips as the accounts list, the rows are the same avatar rows as `manager/prototypes/resources/01-resources-list.html`, and "+ Novo preço" is the topbar button on desktop and the floating `+` on mobile, as on that page. Country is a tab, never a currency switch inside one list. Amounts are minor units; the page formats them (`R$ 49,00`). Seeded BR monthly list (M25-S04): HOTSITE 4900 · BOOKING 10900 · LOYALTY 2900 · CHATBOT BASIC 3900 / PLUS 7900 · LEAD_FORM 1900. The "Próximo preço" column is the pending version (amount, date); the "Oferecido / Não oferecido a novos" chip is `selectable`.
 Action pane: **Reajustar todos os preços** (primary), **Novo preço** (secondary). Row actions: **Agendar preço**, **Parar de oferecer**.
 **States:** loading (`01b`) · fetch error (`01c`) · loaded. After any change the list shows a success `FeedbackMessage` (see the action-pane question in `accounts/dev-notes.md`).

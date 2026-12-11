@@ -53,6 +53,8 @@ Backend source: `GET /internal/billing/tenants` (built, M25-S15b): offset-pagina
 
 The backend is still the authority: every refusal below can happen on a stale list, and the page shows the typed error instead of trusting the row.
 
+**Topbar badge:** the action screens (suspend, unsuspend, grace, exempt) show the account's current status in the topbar next to the date (`Ativa`, `Em atraso`, `Suspensa`, plus `Isenta`), the way `staff/prototypes/servicos/03-service-edit.html` shows `Ativo`/`Inativo`. The list, the result screens (the list already carries the status per row), and the 404 have none.
+
 **List pattern (same as `manager/prototypes/resources/01-resources-list.html` and `leads/01-submissions-list.html`):** status filter = rounded chips with counts, built with `shared/components/ui/filter-chip.tsx` (`FilterChip`, `aria-pressed`); one row per account = coloured initials avatar (`.list-avatar`, cycling the five colours by row index) + name and slug + status text, status badges on the right, row actions as text links; pagination = the numbered `‹ 1 2 3 … N ›` bar, the markup `LeadFormSubmissionsList` renders (`buildPageWindow`, `aria-current="page"`). The prototype uses `.filter-tab`, `.member-row` and `.page-btn`, the class names those two prototypes already use.
 
 **States:** loading (`01b`, skeleton rows, filter usable) · fetch error (`01c`, `FeedbackMessage` with retry) · empty filter (`01d`) · loaded.
