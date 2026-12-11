@@ -23,10 +23,19 @@ import {
 import { ApplyChargeFactService } from './apply-charge-fact.service';
 import { ProviderChargeCreationService } from './provider-charge-creation.service';
 
+/**
+ * Who asked for the read: `RECONCILE` is the job's own pass, `REFRESH` is the manager's return from
+ * the hosted payment page. Both apply the same difference, but only a difference reconcile finds is
+ * an automatic response that missed something: the drift alert counts `RECONCILE` lines only, and a
+ * refresh that beats the webhook is normal (M26-S36).
+ */
+export type ChargeSyncOrigin = 'RECONCILE' | 'REFRESH';
+
 export interface SyncChargeCommand {
   tenantId: string;
   chargeId: string;
   correlationId: string;
+  origin: ChargeSyncOrigin;
 }
 
 /**
@@ -106,6 +115,7 @@ export class ChargeProviderSyncService {
     if (outcome === 'APPLIED') {
       this.logger.warn('billing_reconcile_drift', {
         ...this.ids(command),
+        origin: command.origin,
         localStatus: charge.status,
         providerState: status.state,
       });
@@ -159,6 +169,7 @@ export class ChargeProviderSyncService {
       this.logger.warn('billing_reconcile_drift_unapplied', {
         tenantId: command.tenantId,
         chargeId: command.chargeId,
+        origin: command.origin,
         localStatus,
         providerState: state,
       });

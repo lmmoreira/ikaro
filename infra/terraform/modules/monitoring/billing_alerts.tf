@@ -354,8 +354,8 @@ resource "google_monitoring_alert_policy" "billing_reconcile_truncated" {
 resource "google_logging_metric" "billing_reconcile_drift" {
   project     = var.project_id
   name        = "ikaro-${var.environment}-billing-reconcile-drift"
-  description = "Charges whose local state differed from the provider's: corrected ones (billing_reconcile_drift) and ones reconcile cannot correct (billing_reconcile_drift_unapplied), one line each."
-  filter      = "resource.type=\"cloud_run_revision\" AND (jsonPayload.message=\"billing_reconcile_drift\" OR jsonPayload.message=\"billing_reconcile_drift_unapplied\")"
+  description = "Charges the reconcile job found differing from the provider: corrected ones (billing_reconcile_drift) and ones it cannot correct (billing_reconcile_drift_unapplied), one line each. Only the job's own pass counts (origin RECONCILE): a manager's return from the hosted payment page applies a payment the same way and may beat the webhook, which is normal and never pages."
+  filter      = "resource.type=\"cloud_run_revision\" AND (jsonPayload.message=\"billing_reconcile_drift\" OR jsonPayload.message=\"billing_reconcile_drift_unapplied\") AND jsonPayload.origin=\"RECONCILE\""
 
   metric_descriptor {
     metric_kind = "DELTA"

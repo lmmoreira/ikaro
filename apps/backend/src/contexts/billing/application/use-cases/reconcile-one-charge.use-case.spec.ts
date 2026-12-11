@@ -11,7 +11,8 @@ describe('ReconcileOneChargeUseCase', () => {
 
     const result = await new ReconcileOneChargeUseCase(sync).execute(input);
 
-    expect(sync.sync).toHaveBeenCalledWith(input);
+    // Its own pass is the origin the drift alert counts; the payment-return refresh passes REFRESH.
+    expect(sync.sync).toHaveBeenCalledWith({ ...input, origin: 'RECONCILE' });
     expect(result).toEqual({ outcome: 'APPLIED', merchantProfileKey: 'BRL_FAKE' });
   });
 

@@ -22,6 +22,6 @@ export class ReconcileOneChargeUseCase {
   constructor(private readonly sync: ChargeProviderSyncService) {}
 
   execute(input: ReconcileOneChargeUseCaseInput): Promise<ReconcileOneChargeUseCaseResult> {
-    return this.sync.sync(input);
+    return this.sync.sync({ ...input, origin: 'RECONCILE' });
   }
 }

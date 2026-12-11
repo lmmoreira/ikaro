@@ -73,7 +73,12 @@ export class RecordPaymentReturnUseCase {
 
   private async refresh(input: RecordPaymentReturnUseCaseInput): Promise<void> {
     try {
-      await this.sync.sync(input);
+      await this.sync.sync({
+        tenantId: input.tenantId,
+        chargeId: input.chargeId,
+        correlationId: input.correlationId,
+        origin: 'REFRESH',
+      });
     } catch (err) {
       this.logger.warn('billing_refresh_failed: the charge is returned unchanged', {
         tenantId: input.tenantId,

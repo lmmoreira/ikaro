@@ -173,6 +173,7 @@ describe('ReconcileChargesJob (UC-116)', () => {
         tenantId: subscription.tenantId,
         chargeId: recentlyPaid.id,
         correlationId: 'seed',
+        origin: 'RECONCILE',
       });
       const oldPaid = await h.seedCharge(subscription, {
         dueDate: '2025-12-18',
@@ -183,6 +184,7 @@ describe('ReconcileChargesJob (UC-116)', () => {
         tenantId: subscription.tenantId,
         chargeId: oldPaid.id,
         correlationId: 'seed',
+        origin: 'RECONCILE',
       });
       return { futureRenewal, recentlyPaid, oldPaid };
     };

@@ -541,6 +541,13 @@ run "drift_has_a_warning_for_any_difference_and_a_critical_above_the_threshold" 
     )
     error_message = "The drift metric must count both the corrected charges and the ones reconcile cannot correct."
   }
+
+  assert {
+    # The same sync service serves the manager's return from the hosted payment page, where a
+    # payment applied before its webhook is normal and must never page: the lines carry their origin.
+    condition     = strcontains(google_logging_metric.billing_reconcile_drift.filter, "jsonPayload.origin=\"RECONCILE\"")
+    error_message = "The drift metric must count only the lines the reconcile job itself logged (origin RECONCILE), not the on-demand refresh."
+  }
 }
 
 run "every_metric_an_alert_reads_triggers_the_propagation_wait" {

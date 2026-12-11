@@ -17,10 +17,11 @@ describe('ChargeProviderSyncService (UC-116)', () => {
     jest.restoreAllMocks();
   });
 
-  const command = (charge: Charge) => ({
+  const command = (charge: Charge, origin: 'RECONCILE' | 'REFRESH' = 'RECONCILE') => ({
     tenantId: charge.tenantId,
     chargeId: charge.id,
     correlationId: 'corr-sync',
+    origin,
   });
 
   const tenantWithCharge = async (
@@ -178,7 +179,45 @@ describe('ChargeProviderSyncService (UC-116)', () => {
       expect(result.outcome).toBe('UNCHANGED');
       expect(warned).toHaveBeenCalledWith(
         'billing_reconcile_drift_unapplied',
-        expect.objectContaining({ chargeId: charge.id, providerState: 'CANCELED' }),
+        expect.objectContaining({
+          chargeId: charge.id,
+          providerState: 'CANCELED',
+          origin: 'RECONCILE',
+        }),
+      );
+    });
+  });
+
+  // M26-S36: the drift alert counts the lines whose `origin` is RECONCILE. A manager's return from
+  // the hosted payment page runs the same read and may apply a payment before its webhook, which is
+  // normal and must never page, so the lines say who asked.
+  describe('who asked for the read, on the drift lines', () => {
+    it.each(['RECONCILE', 'REFRESH'] as const)(
+      'a payment applied on the %s path is logged as billing_reconcile_drift with that origin',
+      async (origin) => {
+        const { charge } = await tenantWithCharge();
+        h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
+        const warned = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
+
+        await h.sync.sync(command(charge, origin));
+
+        expect(warned).toHaveBeenCalledWith(
+          'billing_reconcile_drift',
+          expect.objectContaining({ chargeId: charge.id, origin }),
+        );
+      },
+    );
+
+    it('an unapplied drift carries the origin of a refresh too', async () => {
+      const { charge } = await tenantWithCharge();
+      await h.provider.cancelCharge(charge.providerChargeId!);
+      const warned = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
+
+      await h.sync.sync(command(charge, 'REFRESH'));
+
+      expect(warned).toHaveBeenCalledWith(
+        'billing_reconcile_drift_unapplied',
+        expect.objectContaining({ origin: 'REFRESH' }),
       );
     });
   });
