@@ -105,6 +105,17 @@ describe('EmitBillingKpisUseCase', () => {
     });
   });
 
+  it('a failure that is not an Error is logged too, as its string', async () => {
+    jest.spyOn(reader, 'read').mockRejectedValue('connection reset');
+
+    await expect(run()).resolves.toEqual({ emitted: false });
+
+    expect(error).toHaveBeenCalledWith('billing_kpi_daily_failed', undefined, {
+      correlationId: 'corr-kpi',
+      error: 'connection reset',
+    });
+  });
+
   it('a reader failure is logged and never thrown into the host job', async () => {
     reader.failWith = new Error('database unavailable');
 

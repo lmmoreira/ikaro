@@ -7,10 +7,11 @@ import {
 } from '../../../../test/builders/billing';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
+import { explainPlan } from '../../../../test/utils/explain-plan';
 import { ChargeEntity } from '../entities/charge.entity';
 import { ProviderEventEntity } from '../entities/provider-event.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
-import { TypeOrmBillingKpiReader } from './typeorm-billing-kpi.reader';
+import { READ_KPI_SQL, TypeOrmBillingKpiReader } from './typeorm-billing-kpi.reader';
 import { TypeOrmChargeRepository } from './typeorm-charge.repository';
 import { TypeOrmProviderEventRepository } from './typeorm-provider-event.repository';
 
@@ -178,6 +179,32 @@ describe('TypeOrmBillingKpiReader (integration)', () => {
     const after = await read(tomorrow());
 
     expect(after.staleProviderCancels - before.staleProviderCancels).toBe(1);
+  });
+
+  // The reader is a cross-tenant read with no `tenant_id`, so each of its six counts must be served
+  // by a standalone index and never by a sequential scan (sequential scans are off for the plan, so
+  // a count the indexes cannot serve shows up as a `Seq Scan` node).
+  it('plans every count on an index: no sequential scan, each index the story relies on', async () => {
+    const plan = await explainPlan(dataSource, READ_KPI_SQL, [SINCE, tomorrow()]);
+
+    expect(plan.nodes.filter((node) => node['Node Type'] === 'Seq Scan')).toEqual([]);
+    const indexes = plan.nodes.map((node) => node['Index Name']).filter(Boolean);
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        'IDX_billing_subscriptions_suspended_at',
+        'IDX_billing_provider_events_received_at',
+        'IDX_billing_charges_cancel_pending',
+      ]),
+    );
+    // Two partial indexes serve the active count; the planner picks the narrower one by statistics.
+    expect(
+      indexes.some((index) =>
+        /^IDX_billing_subscriptions_(status_past_due_since|reminders)$/.test(String(index)),
+      ),
+    ).toBe(true);
+    expect(
+      indexes.some((index) => /^IDX_billing_charges_(creation_retry|open)$/.test(String(index))),
+    ).toBe(true);
   });
 
   it('counts across tenants: two tenants each contribute their rows (a platform count, no tenant filter)', async () => {

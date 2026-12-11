@@ -10,13 +10,13 @@ import type {
 import { ChargeEntity } from '../entities/charge.entity';
 
 // One round trip, six scalar subqueries; each is served by an existing standalone index:
-//  - active: `(status, past_due_since)` leads with `status`;
+//  - active: `(status, past_due_since)` or the partial `reminders` index, whichever the planner picks;
 //  - suspended: `(suspended_at) WHERE status = 'SUSPENDED'`;
 //  - provider events: `(received_at)`;
 //  - stale creations: `(provider_creation_status, provider_creation_last_attempt_at) WHERE provider_charge_id IS NULL`;
 //  - stale cancels: `(status, due_date) WHERE provider_cancel_pending`.
 // `$1` is the trailing-window start, `$2` the "older than 24 h" cutoff.
-const READ_KPI_SQL = `
+export const READ_KPI_SQL = `
   SELECT
     (SELECT count(*) FROM "billing"."subscriptions"
       WHERE "status" IN ('ACTIVE', 'PAST_DUE') AND NOT "exempt") AS "active_subscriptions",
