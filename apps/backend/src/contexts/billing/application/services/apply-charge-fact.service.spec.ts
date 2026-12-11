@@ -544,6 +544,8 @@ describe('ApplyChargeFactService', () => {
           kind: 'PERIOD',
           paidAt: '2026-03-10T14:55:00.000Z',
           appliedAt: NOW.toISOString(),
+          // 15:00:00 applied − 14:55:00 paid: the number a log-based metric extracts.
+          lagMs: 300_000,
           reactivated: false,
         },
       ]);

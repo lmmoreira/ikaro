@@ -265,3 +265,337 @@ run "engineering_dashboard_has_no_dashboard_filters" {
     error_message = "Engineering dashboard must not declare dashboardFilters — its widgets carry no tenant_id label, so a tenant filter there would be dead/misleading UI."
   }
 }
+
+# ---------------------------------------------------------------------------
+# M26-S36: the billing alerts, their runbook links and the Billing dashboard
+# ---------------------------------------------------------------------------
+
+run "every_billing_alert_notifies_the_shared_channel_and_links_its_own_runbook" {
+  # An alert body must name its runbook with an exact link (the `####` heading of
+  # docs/RUNBOOKS.md), and every policy must notify the one shared channel.
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for policy in [
+        google_monitoring_alert_policy.billing_webhook_failure,
+        google_monitoring_alert_policy.billing_reconcile_failing,
+        google_monitoring_alert_policy.billing_reconcile_truncated,
+        google_monitoring_alert_policy.billing_reconcile_drift_warning,
+        google_monitoring_alert_policy.billing_reconcile_drift_critical,
+        google_monitoring_alert_policy.billing_charge_creation_stuck,
+        google_monitoring_alert_policy.billing_missing_subscription,
+        google_monitoring_alert_policy.billing_suspension_freeze,
+        google_monitoring_alert_policy.billing_template_missing,
+        google_monitoring_alert_policy.billing_dispute_opened,
+      ] : length(policy.notification_channels) == 1
+    ])
+    error_message = "Every billing alert policy must declare exactly one notification channel."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in google_monitoring_alert_policy.billing_job_did_not_run : length(policy.notification_channels) == 1
+    ])
+    error_message = "Every billing job-did-not-run policy must declare exactly one notification channel."
+  }
+
+  assert {
+    condition = alltrue([
+      strcontains(google_monitoring_alert_policy.billing_webhook_failure.documentation[0].content, "${var.runbook_base_url}#webhook"),
+      strcontains(google_monitoring_alert_policy.billing_reconcile_failing.documentation[0].content, "${var.runbook_base_url}#reconcile-failing"),
+      strcontains(google_monitoring_alert_policy.billing_reconcile_truncated.documentation[0].content, "${var.runbook_base_url}#reconcile-truncated"),
+      strcontains(google_monitoring_alert_policy.billing_reconcile_drift_warning.documentation[0].content, "${var.runbook_base_url}#drift"),
+      strcontains(google_monitoring_alert_policy.billing_reconcile_drift_critical.documentation[0].content, "${var.runbook_base_url}#drift"),
+      strcontains(google_monitoring_alert_policy.billing_charge_creation_stuck.documentation[0].content, "${var.runbook_base_url}#charge-creation"),
+      strcontains(google_monitoring_alert_policy.billing_missing_subscription.documentation[0].content, "${var.runbook_base_url}#provisioned-but-no-subscription"),
+      strcontains(google_monitoring_alert_policy.billing_suspension_freeze.documentation[0].content, "${var.runbook_base_url}#suspension-freeze-active"),
+      strcontains(google_monitoring_alert_policy.billing_template_missing.documentation[0].content, "${var.runbook_base_url}#billing-email-not-received"),
+      strcontains(google_monitoring_alert_policy.billing_dispute_opened.documentation[0].content, "${var.runbook_base_url}#dispute-opened"),
+    ])
+    error_message = "Each billing alert body must carry the exact link to its own `####` runbook heading in docs/RUNBOOKS.md, not a link to the section."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in google_monitoring_alert_policy.billing_job_did_not_run :
+      strcontains(policy.documentation[0].content, "${var.runbook_base_url}#billing-job-did-not-run")
+    ])
+    error_message = "Each billing-job-did-not-run body must link the 'Billing job did not run' runbook entry."
+  }
+}
+
+run "webhook_metrics_read_the_web_request_log_and_exclude_a_401" {
+  # The provider calls the web gateway and the BFF logs nothing per request, so the signal is the
+  # ikaro-web Cloud Run request log. A 401 (wrong or rotated token, a scanner) must never count.
+  command = plan
+
+  assert {
+    condition = alltrue([
+      strcontains(google_logging_metric.billing_webhook_failure.filter, "resource.labels.service_name=\"ikaro-web\""),
+      strcontains(google_logging_metric.billing_webhook_failure.filter, "run.googleapis.com%2Frequests"),
+      strcontains(google_logging_metric.billing_webhook_failure.filter, "/v1/public/billing/webhooks/asaas"),
+      strcontains(google_logging_metric.billing_webhook_failure.filter, "httpRequest.status>=300"),
+    ])
+    error_message = "The webhook failure metric must read the ikaro-web request log for the provider's route and count non-2xx statuses."
+  }
+
+  assert {
+    condition     = strcontains(google_logging_metric.billing_webhook_failure.filter, "httpRequest.status!=401")
+    error_message = "The webhook failure metric must exclude a 401: a token rotation produces a burst of them by design and it is not a processing failure."
+  }
+
+  assert {
+    condition     = strcontains(google_logging_metric.billing_webhook_5xx.filter, "httpRequest.status>=500") && !strcontains(google_logging_metric.billing_webhook_5xx.filter, "401")
+    error_message = "The 5xx metric counts statuses of 500 and above only."
+  }
+}
+
+run "webhook_failure_policy_has_the_count_the_5xx_and_the_paused_queue_legs" {
+  command = plan
+
+  assert {
+    condition = (
+      length(google_monitoring_alert_policy.billing_webhook_failure.conditions) == 3 &&
+      google_monitoring_alert_policy.billing_webhook_failure.combiner == "OR" &&
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[0].condition_threshold[0].threshold_value == 3 &&
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[0].condition_threshold[0].aggregations[0].alignment_period == "900s" &&
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[1].condition_threshold[0].threshold_value == 1 &&
+      google_monitoring_alert_policy.billing_webhook_failure.conditions[2].condition_threshold[0].threshold_value == 1
+    )
+    error_message = "The webhook alert must OR three legs: 3 failures in 15 min, any 5xx, and the paused provider queue."
+  }
+
+  assert {
+    condition     = strcontains(google_logging_metric.billing_webhook_queue_paused.filter, "jsonPayload.webhookAlert=\"RAISED\"")
+    error_message = "The paused-queue leg reads billing_provider_health with webhookAlert RAISED."
+  }
+}
+
+run "reconcile_failing_reads_a_success_predicate_that_includes_every_failure" {
+  # A provider account whose pass cannot be recorded fails the run without touching `failed` or
+  # `selectionFailed`, so the success metric must read `failures = 0`, and the policy must treat a
+  # series that stopped reporting as a violation (evaluation_missing_data ACTIVE, which needs a
+  # non-zero duration).
+  command = plan
+
+  assert {
+    condition     = strcontains(google_logging_metric.billing_reconcile_success.filter, "jsonPayload.failures=0")
+    error_message = "The reconcile success metric must count runs whose `failures` field is 0."
+  }
+
+  assert {
+    condition = (
+      google_monitoring_alert_policy.billing_reconcile_failing.conditions[0].condition_threshold[0].comparison == "COMPARISON_LT" &&
+      google_monitoring_alert_policy.billing_reconcile_failing.conditions[0].condition_threshold[0].threshold_value == 1 &&
+      google_monitoring_alert_policy.billing_reconcile_failing.conditions[0].condition_threshold[0].evaluation_missing_data == "EVALUATION_MISSING_DATA_ACTIVE" &&
+      google_monitoring_alert_policy.billing_reconcile_failing.conditions[0].condition_threshold[0].duration == "60s" &&
+      google_monitoring_alert_policy.billing_reconcile_failing.conditions[0].condition_threshold[0].aggregations[0].alignment_period == "10800s"
+    )
+    error_message = "Reconcile failing must fire on fewer than 1 successful run in 3 h, with missing data counted as a violation and a duration of at least 60 s (the setting is ignored with a zero duration)."
+  }
+
+  assert {
+    condition     = google_monitoring_alert_policy.billing_reconcile_failing.enabled
+    error_message = "With no paused jobs (staging), the reconcile-failing alert must be enabled."
+  }
+}
+
+run "paused_jobs_disable_their_own_did_not_run_alert_and_the_reconcile_failing_alert" {
+  # Production creates all six billing jobs paused until M26-S39: a job paused on purpose never
+  # writes its per-run line, so its alert must not page. Enabling the job is one edit in the env
+  # root, which also enables its alert.
+  command = plan
+
+  variables {
+    billing_paused_scheduler_jobs = ["ikaro-cron-billing-issue-charges", "ikaro-cron-billing-reconcile"]
+  }
+
+  assert {
+    condition = (
+      !google_monitoring_alert_policy.billing_job_did_not_run["issue"].enabled &&
+      !google_monitoring_alert_policy.billing_job_did_not_run["reconcile"].enabled &&
+      google_monitoring_alert_policy.billing_job_did_not_run["sweep"].enabled &&
+      google_monitoring_alert_policy.billing_job_did_not_run["reminders"].enabled
+    )
+    error_message = "Only the alerts of the jobs in billing_paused_scheduler_jobs may be disabled."
+  }
+
+  assert {
+    condition     = !google_monitoring_alert_policy.billing_reconcile_failing.enabled
+    error_message = "The reconcile-failing alert must be disabled while the reconcile job is paused."
+  }
+}
+
+run "job_did_not_run_windows_are_two_hours_for_hourly_jobs_and_25_hours_for_daily_ones" {
+  # Cloud Monitoring caps an alerting policy's alignment period at 25 hours (90000 s), so the
+  # daily jobs get 25 h and not the 26 h first written.
+  command = plan
+
+  assert {
+    condition = (
+      google_monitoring_alert_policy.billing_job_did_not_run["sweep"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "7200s" &&
+      google_monitoring_alert_policy.billing_job_did_not_run["reconcile"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "7200s" &&
+      google_monitoring_alert_policy.billing_job_did_not_run["issue"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "90000s" &&
+      google_monitoring_alert_policy.billing_job_did_not_run["reminders"].conditions[0].condition_threshold[0].aggregations[0].alignment_period == "90000s"
+    )
+    error_message = "Hourly jobs (sweep, reconcile) get a 2 h window and daily jobs (issue, reminders) a 25 h window."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in google_monitoring_alert_policy.billing_job_did_not_run : (
+        policy.conditions[0].condition_threshold[0].comparison == "COMPARISON_LT" &&
+        policy.conditions[0].condition_threshold[0].threshold_value == 1 &&
+        policy.conditions[0].condition_threshold[0].evaluation_missing_data == "EVALUATION_MISSING_DATA_ACTIVE" &&
+        policy.conditions[0].condition_threshold[0].duration == "60s"
+      )
+    ])
+    error_message = "Every job-did-not-run policy must fire on fewer than 1 run line, count a series that never reported or stopped as a violation, and use a duration of at least 60 s."
+  }
+
+  assert {
+    condition = alltrue([
+      strcontains(google_logging_metric.billing_job_run["issue"].filter, "billing_issue_charges_run"),
+      strcontains(google_logging_metric.billing_job_run["sweep"].filter, "billing_status_sweep_run"),
+      strcontains(google_logging_metric.billing_job_run["reminders"].filter, "billing_reminders_run"),
+      strcontains(google_logging_metric.billing_job_run["reconcile"].filter, "billing_reconcile_run"),
+    ])
+    error_message = "Each job's metric must read exactly that job's per-run line."
+  }
+}
+
+run "missing_subscription_counts_per_tenant_not_across_tenants" {
+  command = plan
+
+  assert {
+    condition     = google_logging_metric.billing_missing_subscription.label_extractors["tenant_id"] == "EXTRACT(jsonPayload.tenantId)"
+    error_message = "The missing-subscription metric must carry the tenant id as a label."
+  }
+
+  assert {
+    condition = (
+      google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].aggregations[0].cross_series_reducer == null &&
+      google_monitoring_alert_policy.billing_missing_subscription.conditions[0].condition_threshold[0].threshold_value == 2
+    )
+    error_message = "The count must be per tenant (no cross-series reducer): two repair failures for the same tenant, not two across the platform."
+  }
+}
+
+run "template_missing_reads_the_event_field_not_the_message" {
+  # The line is logged with the message 'Billing platform template missing' and the fixed field
+  # `event: billing_template_missing`: the field is the contract.
+  command = plan
+
+  assert {
+    condition     = strcontains(google_logging_metric.billing_template_missing.filter, "jsonPayload.event=\"billing_template_missing\"") && !strcontains(google_logging_metric.billing_template_missing.filter, "jsonPayload.message")
+    error_message = "The missing-template metric must filter on jsonPayload.event, not on the message."
+  }
+}
+
+run "creation_stuck_filters_on_the_attempt_number_and_follows_the_variable" {
+  command = plan
+
+  assert {
+    condition     = strcontains(google_logging_metric.billing_charge_creation_stuck.filter, "jsonPayload.attempts>=3")
+    error_message = "By default the stuck alert fires from the third failed attempt."
+  }
+}
+
+run "creation_stuck_attempts_follows_a_non_default_value" {
+  command = plan
+
+  variables {
+    billing_creation_stuck_attempts = 5
+  }
+
+  assert {
+    condition     = strcontains(google_logging_metric.billing_charge_creation_stuck.filter, "jsonPayload.attempts>=5")
+    error_message = "The attempts threshold must come from billing_creation_stuck_attempts, not a hardcoded 3."
+  }
+}
+
+run "drift_has_a_warning_for_any_difference_and_a_critical_above_the_threshold" {
+  command = plan
+
+  assert {
+    condition = (
+      google_monitoring_alert_policy.billing_reconcile_drift_warning.severity == "WARNING" &&
+      google_monitoring_alert_policy.billing_reconcile_drift_warning.conditions[0].condition_threshold[0].threshold_value == 1 &&
+      google_monitoring_alert_policy.billing_reconcile_drift_critical.severity == "CRITICAL" &&
+      google_monitoring_alert_policy.billing_reconcile_drift_critical.conditions[0].condition_threshold[0].comparison == "COMPARISON_GT" &&
+      google_monitoring_alert_policy.billing_reconcile_drift_critical.conditions[0].condition_threshold[0].threshold_value == 5
+    )
+    error_message = "Drift: a warning from 1 differing charge and a critical above 5 in the hour."
+  }
+
+  assert {
+    condition = (
+      strcontains(google_logging_metric.billing_reconcile_drift.filter, "billing_reconcile_drift\"") &&
+      strcontains(google_logging_metric.billing_reconcile_drift.filter, "billing_reconcile_drift_unapplied")
+    )
+    error_message = "The drift metric must count both the corrected charges and the ones reconcile cannot correct."
+  }
+}
+
+run "every_metric_an_alert_reads_triggers_the_propagation_wait" {
+  # An alert created in the same apply as its metric can 404 for up to ten minutes, and a later
+  # change to a metric must re-run the wait: each metric a billing policy reads is a trigger key.
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for key in [
+        "billing_webhook_failure_id",
+        "billing_webhook_5xx_id",
+        "billing_webhook_queue_paused_id",
+        "billing_reconcile_success_id",
+        "billing_reconcile_truncated_id",
+        "billing_reconcile_drift_id",
+        "billing_charge_creation_stuck_id",
+        "billing_missing_subscription_id",
+        "billing_suspension_freeze_id",
+        "billing_template_missing_id",
+        "billing_dispute_opened_id",
+        "billing_job_run_issue_id",
+        "billing_job_run_sweep_id",
+        "billing_job_run_reminders_id",
+        "billing_job_run_reconcile_id",
+      ] : contains(keys(time_sleep.log_metric_propagation.triggers), key)
+    ])
+    error_message = "time_sleep.log_metric_propagation.triggers must hold the id of every log-based metric a billing alert policy reads."
+  }
+
+  assert {
+    condition     = length(time_sleep.log_metric_propagation.triggers) == 3 + 11 + 4
+    error_message = "The trigger set is the 3 earlier metrics plus the 11 billing alert metrics plus one per billing job: a dashboard-only metric must not be added."
+  }
+}
+
+run "billing_dashboard_has_the_kpi_tiles_and_the_alert_incident_list" {
+  # Widgets are asserted through the local: the policy names inside the incident list are
+  # unknown at plan time, so the dashboard JSON is not decodable here. Like every query string in
+  # this module, the rendered tiles are validated live by Cloud Monitoring.
+  command = plan
+
+  assert {
+    condition     = length(local.billing_dashboard_widgets) == 4 + 4 + 1
+    error_message = "Expected 4 source tiles (paid by source, reactivation time, reconcile corrections, webhook deliveries), 4 KPI tiles from billing_kpi_daily and 1 incident list."
+  }
+
+  assert {
+    condition = alltrue([
+      contains([for w in local.billing_dashboard_widgets : w.title], "Charges paid, by source (WEBHOOK vs PROVIDER_READ)"),
+      contains([for w in local.billing_dashboard_widgets : w.title], "Payment to reactivation time, p95 (ms)"),
+      contains([for w in local.billing_dashboard_widgets : w.title], "Involuntary churn (suspended for non-payment, 7 days)"),
+      contains([for w in local.billing_dashboard_widgets : w.title], "Operator interventions per 100 active tenants (30 days)"),
+      contains([for w in local.billing_dashboard_widgets : w.title], "Billing alerts (open incidents)"),
+    ])
+    error_message = "The Billing dashboard must carry the KPI tiles the story names and the alert incident list."
+  }
+
+  assert {
+    condition     = length(google_logging_metric.billing_kpi) == 4
+    error_message = "One distribution metric per numeric field of billing_kpi_daily the dashboard shows."
+  }
+}
