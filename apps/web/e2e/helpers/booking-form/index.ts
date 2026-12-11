@@ -53,6 +53,7 @@ export async function navigateToAuthenticatedStep3(
 }
 
 export * from './flow';
+export * from './guest-page';
 
 export * from './seeds';
 export * from './theme';

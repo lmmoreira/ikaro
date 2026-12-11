@@ -2,12 +2,13 @@
 
 import type React from 'react';
 import { useTranslations } from 'next-intl';
-import type {
-  AvailableSlot,
-  BookingResponse,
-  HotsiteServiceResourceOptionsRequirement,
-  HotsiteServiceResponse,
-  ResourceSelectionItem,
+import {
+  BOOKING_STATUS,
+  type AvailableSlot,
+  type BookingResponse,
+  type HotsiteServiceResourceOptionsRequirement,
+  type HotsiteServiceResponse,
+  type ResourceSelectionItem,
 } from '@ikaro/types';
 import { composeBasket, type ChosenDuration } from '@/features/booking/model/basket-lines';
 import { useBasketTotalText } from '@/features/booking/hooks/useBasketText';
@@ -70,12 +71,17 @@ export function ConfirmationStep({
   const totalText = useBasketTotalText(basket);
 
   if (status === 'success') {
+    // A booking born APPROVED (every service of the basket auto-confirms) is already reserved;
+    // PENDING, any other status and no booking keep the request copy.
+    const confirmed = booking?.status === BOOKING_STATUS.APPROVED;
     return (
       <div>
         <h2 className="mb-4 text-2xl font-bold" style={{ color: 'var(--ba-text)' }}>
-          {t('confirmation.successHeading')}
+          {confirmed ? t('confirmation.confirmedHeading') : t('confirmation.successHeading')}
         </h2>
-        <p data-testid="booking-success">{t('confirmation.successBody')}</p>
+        <p data-testid="booking-success">
+          {confirmed ? t('confirmation.confirmedBody') : t('confirmation.successBody')}
+        </p>
         {booking && (
           <BookingSubmittedDetails
             services={services}

@@ -57,8 +57,8 @@ UC-XXX: [Use Case Name]
   9. System validates: email format, phone format, slot availability, ≥ 1 service selected, file sizes, and — if any pickup service selected — pickup address is present and CEP is 8 digits.
   10. Guest clicks "Submit".
   11. System creates the `Booking` aggregate with status = PENDING (`APPROVED` when every selected service resolves to `AUTO_CONFIRM`: UC-055; the tenant default is `booking.autoApproveEnabled`) and one `BookingLine` per selected service. Each line snapshots `priceAtBooking`, `durationMinsAtBooking`, `pointsValueAtBooking`, and `requiresPickupAddressAtBooking`. `Booking.contactAddress` stored if provided. `Booking.pickupAddress` is set if any pickup service was selected. Photos stored. All rows scoped to tenant.
-  12. System publishes `BookingRequested` event (includes `pickupAddress` when applicable).
-  13. Guest sees confirmation: "Your request is pending. You'll hear from us soon."
+  12. System publishes `BookingRequested` event (includes `pickupAddress` when applicable); a booking born `APPROVED` under UC-055's auto-confirm publishes `BookingApproved` instead.
+  13. Guest sees confirmation: "Your request is pending. You'll hear from us soon." (when the booking is born `APPROVED` under auto-confirm, UC-055, the guest sees "Agendamento confirmado!" / "Seu horário já está reservado." instead, and the details box is titled "Detalhes do seu agendamento")
 
 - **Alternative Flows:**
   - **A1: Invalid email** → System shows error, guest corrects.
@@ -72,7 +72,7 @@ UC-XXX: [Use Case Name]
   - **A9: The chosen start is outside the booking window (M23-S33)** — a start in the past → `422 BOOKING_SCHEDULED_IN_PAST`; inside the minimum notice → `422 BOOKING_TOO_SOON`; after the last bookable day → `422 BOOKING_TOO_FAR_AHEAD`. The window is the tenant's `minBookingAdvanceHours` / `maxBookingAdvanceDays`, tightened by each selected service's own overrides (the strictest across the basket applies), and the last bookable day is `today + maxBookingAdvanceDays − 1` in the tenant timezone. The booking page never offers such a date or slot, so this only answers a direct API call or a stale page. UC-002 follows the same rule.
   - **A10: The chosen start is not one the business is open for (TD50)** → `409 BOOKING_SLOT_CLOSED` when the day is closed (a weekday the business does not work, a full-day closure, or a partial or resource closure over the booking), or `409 BOOKING_OUTSIDE_BUSINESS_HOURS` when the day is open but the booking starts before opening or ends after closing. The booking is the whole span the slot occupies (the service duration plus its trailing buffer and each resource's turnover), so a slot whose buffer runs past closing is refused as the availability read would refuse it. The rule is the availability read's own: the tenant hours, each resource's own hours, full and partial closures (tenant-wide and resource-scoped) and schedule openings; for an automatic resource choice a resource-scoped closure refuses a booking only when no other open resource can serve it, while a resource the customer chose is never swapped: a closure on it refuses the booking. The booking page never offers such a slot, so this only answers a direct API call, a page left open while a closure is created, or another client. Staff and managers are not exempt (UC-108 A8). Existing bookings are never re-checked when a closure is added later. UC-002 and UC-108 follow the same rule.
 
-- **Postconditions:** Booking exists in PENDING (or `APPROVED` under UC-055's auto-confirm rule, raising `BookingApproved` only) with ≥ 1 lines (and `pickupAddress` if applicable), scoped to tenant. Admin notified. Guest receives confirmation email listing services, total price, and pickup address if relevant.
+- **Postconditions:** Booking exists in PENDING (or `APPROVED` under UC-055's auto-confirm rule, raising `BookingApproved` only) with ≥ 1 lines (and `pickupAddress` if applicable), scoped to tenant. On the `PENDING` path the admin is notified; a booking born `APPROVED` raises no `BookingRequested`, so no manager e-mail goes out. Guest receives confirmation email listing services, total price, and pickup address if relevant.
 - **Events Triggered:** `BookingRequested` (envelope: `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable); when born `APPROVED` under auto-confirm, `BookingApproved` instead, with `approvedBy: null` and no `BookingRequested`).
 
 ---
@@ -92,8 +92,8 @@ UC-XXX: [Use Case Name]
   6. Customer clicks "Submit". The UI sends only `serviceIds`, `scheduledAt`, `pickupAddress?`, and `beforeServicePhotoUrls?`.
   7. Backend validates slot (same rules as UC-001). Reads `contactEmail`, `contactName`, `contactPhone` from the Customer record (identified by JWT `sub`). Uses `Customer.defaultAddress` as `contactAddress`. If `pickupAddress` is absent from the request, falls back to `Customer.defaultAddress`; if that is also null and a service requires pickup, returns `400 BOOKING_PICKUP_ADDRESS_REQUIRED`.
   8. System creates `Booking` with `status = PENDING` (`APPROVED` when every selected service resolves to `AUTO_CONFIRM`: UC-055), `type = CUSTOMER`, `customerId` linked. `contactEmail`, `contactName`, `contactPhone` set from Customer record. `Booking.contactAddress` set from `Customer.defaultAddress` (may be null). `Booking.pickupAddress` set from the resolved pickup address (request body takes precedence over profile default).
-  9. System publishes `BookingRequested` event (envelope `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable).
-  10. System displays: "Solicitação enviada. Veja seus agendamentos no seu perfil."
+  9. System publishes `BookingRequested` event (envelope `tenantId`; `data.lines[]` ≥ 1; `data.pickupAddress` if applicable); a booking born `APPROVED` under auto-confirm publishes `BookingApproved` instead.
+  10. System displays: "Solicitação enviada. Veja seus agendamentos no seu perfil." (when the booking is born `APPROVED` under auto-confirm, UC-055, the success screen reads "Agendamento confirmado!" / "Seu horário já está reservado." instead, and the details box is titled "Detalhes do seu agendamento")
   11. System shows the customer's current active-points total (e.g., "47 pontos ativos").
 
 - **Alternative Flows:**
@@ -1031,7 +1031,7 @@ Returns:
   - **A1: Chosen staff member has no availability in the visible range** → Customer goes Back to pick a different one, or picks a later date.
   - **A2: A requirement has no active resource to offer (every resource of its pool is inactive)** → The service cannot be booked: Step 1 shows an inline "service unavailable" message and the flow does not advance (the backend would answer `BOOKING_SERVICE_RESOURCE_TYPE_UNAVAILABLE` at submit).
 - **Postconditions:** Booking exists with a resolved resource assignment for the chosen staff.
-- **Events Triggered:** `BookingRequested` (unchanged envelope, now implies a resource-scoped slot).
+- **Events Triggered:** `BookingRequested` (unchanged envelope, now implies a resource-scoped slot). When born `APPROVED` under auto-confirm (cluster intro, UC-055), `BookingApproved` is raised instead, with `approvedBy: null` and no `BookingRequested`.
 
 ---
 
@@ -1048,7 +1048,7 @@ Returns:
 - **Alternative Flows:**
   - **A1: All pool members already booked for that window** → Slot doesn't appear as available at all.
 - **Postconditions:** Booking locks one specific pool resource, invisibly to the customer.
-- **Events Triggered:** `BookingRequested`.
+- **Events Triggered:** `BookingRequested`. When born `APPROVED` under auto-confirm (cluster intro, UC-055), `BookingApproved` is raised instead, with `approvedBy: null` and no `BookingRequested`.
 
 ---
 
@@ -1062,11 +1062,11 @@ Returns:
   1. Customer goes directly to the calendar/slot picker — no staff-selection step (unlike UC-061).
   2. Availability is the union across every active `STAFF` resource offering this service.
   3. Customer picks a slot and submits; system assigns whichever eligible staff member is free.
-  4. The booking-submitted view (the details box under "Solicitação enviada!", M23-S11a) reveals the assigned staff member's name (unlike UC-062, where no identity is shown).
+  4. The booking-submitted view (the details box under "Solicitação enviada!", or "Agendamento confirmado!" when the booking is born `APPROVED`, M23-S11a) reveals the assigned staff member's name (unlike UC-062, where no identity is shown).
 - **Alternative Flows:**
   - **A1: More than one staff member is free for the chosen slot** → System selects the one with the least already-locked workload on that tenant-local day; `resourceId` is the stable tie-breaker.
 - **Postconditions:** Booking exists with a resolved resource assignment the customer did not choose.
-- **Events Triggered:** `BookingRequested`.
+- **Events Triggered:** `BookingRequested`. When born `APPROVED` under auto-confirm (cluster intro, UC-055), `BookingApproved` is raised instead, with `approvedBy: null` and no `BookingRequested`.
 
 ---
 
@@ -1084,7 +1084,7 @@ Returns:
   - **A1: Chosen staff is free but the auto-assigned equipment isn't** → Slot doesn't appear as available (intersection, not union).
   - **A2: A bundle member becomes unavailable between page load and submit (race)** → System re-validates the whole bundle atomically at submit time; `409 Conflict` — "part of this booking is no longer available."
 - **Postconditions:** Booking's resource assignments list every locked resource.
-- **Events Triggered:** `BookingRequested`.
+- **Events Triggered:** `BookingRequested`. When born `APPROVED` under auto-confirm (cluster intro, UC-055), `BookingApproved` is raised instead, with `approvedBy: null` and no `BookingRequested`.
 
 ---
 
@@ -1097,11 +1097,11 @@ Returns:
 - **Main Flow:**
   1. Customer picks `CUSTOMER_CHOICE` resources per leg where applicable — one picker step per leg that has a choice, headed with the leg name; a leg with only automatic resources has no step.
   2. Calendar shows start times where the **entire chained itinerary** fits — every leg's resource(s) free at that leg's computed sub-window, honoring transition gaps.
-  3. Customer books; the booking-submitted view (the details box under "Solicitação enviada!", M23-S11b) shows the full itinerary (per-leg time + resource(s)).
+  3. Customer books; the booking-submitted view (the details box under "Solicitação enviada!", or "Agendamento confirmado!" when the booking is born `APPROVED`, M23-S11b) shows the full itinerary (per-leg time + resource(s)).
 - **Alternative Flows:**
   - **A1: A middle leg's resource(s) become unavailable between page load and submit** → System re-validates the whole chain atomically at submit time; `409 Conflict` — "one part of this journey is no longer available."
 - **Postconditions:** One `BookingLine` with a full leg-assignment snapshot.
-- **Events Triggered:** `BookingRequested`.
+- **Events Triggered:** `BookingRequested`. When born `APPROVED` under auto-confirm (cluster intro, UC-055), `BookingApproved` is raised instead, with `approvedBy: null` and no `BookingRequested`.
 
 ---
 

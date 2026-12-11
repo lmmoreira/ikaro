@@ -1,9 +1,10 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {
   confirmBooking,
   fillGuestContact,
   MANAGER_EMAIL,
+  newGuestPage,
   nextButton,
   openBooking,
   openFirstDayWithSlots,
@@ -41,13 +42,6 @@ const toMinutes = (label: string): number => {
 
 const label = (minutes: number): string =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-
-async function newGuestPage(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
-  const context = await browser.newContext({
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
-  });
-  return { page: await context.newPage(), close: () => context.close() };
-}
 
 test.describe('TD51-S01 — appointment end vs reserved end', () => {
   test('guest booking: the picker and the details show the 50-minute appointment, never the 10-minute buffer', async ({

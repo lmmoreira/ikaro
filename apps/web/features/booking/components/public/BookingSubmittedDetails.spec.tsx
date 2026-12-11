@@ -90,6 +90,17 @@ describe('BookingSubmittedDetails', () => {
     expect(screen.getByTestId('submitted-total')).toHaveTextContent('Total: R$ 80,00 · 1h 15min');
   });
 
+  it('names the details a booking instead of a request once the booking is APPROVED', () => {
+    renderDetails({ booking: { ...makeBooking(), status: 'APPROVED' } });
+
+    expect(
+      screen.getByRole('heading', { name: 'Detalhes do seu agendamento' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Detalhes da sua solicitação' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('never shows the buffer-inclusive end of the slot (TD51-S01 regression)', () => {
     const buffered: AvailableSlot = {
       startsAt: '2026-06-15T12:00:00.000Z',

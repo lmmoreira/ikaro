@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passo 4 — Agendamento confirmado</title>
+  <link rel="stylesheet" href="../../../shared/tokens.css">
+</head>
+<body>
+  <!--
+    VARIANT OF: 04d-success.html (the PENDING variant)
+    SCENARIO:   POST /bookings/authenticated returned 201 Created with status = 'APPROVED' (every service of the
+                basket resolves to AUTO_CONFIRM, TD65). status = 'success' — the entire step content is replaced
+                with this view. Terminal state — no nav-buttons. Only the copy differs from 04d.
+    COMPONENT:  ConfirmationStep  apps/web/features/booking/components/public/ConfirmationStep.tsx  (EXISTS)
+    SUCCESS:    "Agendamento confirmado! Seu horário já está reservado."
+                (data-testid="booking-success"; the copy never claims an e-mail was sent — a tenant may have no template)
+    DETAILS BOX (M23-S11a, same BookingSubmittedDetails component as the guest path — see
+    ../../../guest/prototypes/book-a-service/04d-success.html and 04f-success-details-resources.html for the
+    resource and leg-timeline variants): services, date/time (tenant timezone), totals, and resource names only
+    when applicable. No hold deadline, countdown or alert button.
+    PRIMARY CTA links to the Agendamentos list (not the Início overview) — "go see what I
+    just booked" intent.
+  -->
+  <!-- BRAND + AUTH BAR -->
+  <div style="background:white;border-bottom:1px solid var(--ba-secondary);
+              padding:0.625rem 1.5rem;display:flex;align-items:center;justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:0.625rem;">
+      <div style="width:1.875rem;height:1.875rem;border-radius:0.375rem;background:var(--ba-primary);
+                  color:white;display:flex;align-items:center;justify-content:center;
+                  font-weight:700;font-size:0.8125rem;">B</div>
+      <span style="font-weight:700;font-size:0.9375rem;color:var(--ba-text);">BeloAuto Demo</span>
+    </div>
+    <div style="position: relative;">
+      <details>
+        <summary style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; list-style: none;
+                        color: var(--ba-text); font-size: 0.875rem; font-weight: 500; padding: 0;">
+          <div class="auth-avatar">JS</div>
+          <span>João Silva</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </summary>
+        <div style="
+          position: absolute; right: 0; top: calc(100% + 0.5rem);
+          background: white; border: 1px solid var(--ba-secondary);
+          border-radius: var(--ba-radius); box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+          min-width: 11rem; overflow: hidden; z-index: 50;
+        ">
+          <a href="../../../shared/customer-dashboard.html"
+             style="display: block; padding: 0.625rem 1rem; font-size: 0.875rem;
+                    color: var(--ba-text); text-decoration: none; font-weight: 500;">
+            Minha conta
+          </a>
+          <hr style="border: none; border-top: 1px solid var(--ba-secondary); margin: 0;">
+          <a href="../../../shared/hotsite.html"
+             style="display: block; padding: 0.625rem 1rem; font-size: 0.875rem;
+                    color: var(--ba-text); text-decoration: none; opacity: 0.6;">
+            Sair
+          </a>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="step-container">
+
+    <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:var(--ba-radius);
+                padding:1.125rem 1.25rem;margin-bottom:1.5rem;
+                display:flex;align-items:flex-start;gap:0.875rem;">
+      <div style="width:2rem;height:2rem;border-radius:9999px;background:#16a34a;
+                  display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="white"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <div>
+        <p style="font-weight:700;font-size:0.9375rem;color:#15803d;margin-bottom:0.125rem;" data-testid="booking-success">Agendamento confirmado!</p>
+        <p style="font-size:0.875rem;color:#166534;opacity:0.85;line-height:1.5;">Seu horário já está reservado.</p>
+      </div>
+    </div>
+
+    <div class="card" data-testid="booking-submitted-details" style="margin-bottom:1.5rem;font-size:.875rem;color:var(--ba-text);">
+      <p style="font-weight:600;margin-bottom:.5rem;">Detalhes do seu agendamento</p>
+      <div style="display:flex;justify-content:space-between;gap:1rem;padding:.25rem 0;"><span style="opacity:.7;">Lavagem Simples</span><span style="text-align:right;">R$ 60,00 · 30 min</span></div>
+      <div style="display:flex;justify-content:space-between;gap:1rem;padding:.25rem 0;"><span style="opacity:.7;">Data e horário</span><span style="text-align:right;">qua, 18 de junho de 2026 · 10:00</span></div>
+      <hr style="border:none;border-top:1px solid var(--ba-secondary);margin:.5rem 0;">
+      <div style="display:flex;justify-content:space-between;gap:1rem;padding:.25rem 0;"><span style="opacity:.7;"><strong>Total</strong></span><span style="text-align:right;"><strong>R$ 60,00 · 30 min</strong></span></div>
+    </div>
+
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <!-- GAP: not built — ConfirmationStep.tsx renders only "Voltar para o site" (confirmation.backToSite). -->
+      <a href="../minha-conta/01-minha-conta.html" class="btn-primary">
+        Ver meus agendamentos
+      </a>
+      <a href="../../../shared/hotsite-logged-in.html"
+         style="display: inline-block; padding: 0.75rem 1.5rem;
+                border: 1px solid var(--ba-secondary); border-radius: var(--ba-radius);
+                color: var(--ba-text); text-decoration: none;">
+        Voltar ao site
+      </a>
+    </div>
+  </div>
+</body>
+</html>

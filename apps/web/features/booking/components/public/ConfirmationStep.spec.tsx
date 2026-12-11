@@ -305,7 +305,7 @@ describe('ConfirmationStep', () => {
       ],
     };
 
-    function renderSuccess() {
+    function renderSuccess(options: { status?: string; locale?: string } = {}) {
       return renderWithIntl(
         <ConfirmationStep
           slug="lavacar-beloauto"
@@ -315,14 +315,58 @@ describe('ConfirmationStep', () => {
           selectedSlot={slot}
           status="success"
           errorMessage={null}
-          booking={booking}
+          booking={{ ...booking, status: options.status ?? booking.status }}
           picks={[]}
           requirements={[]}
           onSubmit={vi.fn()}
           onBack={vi.fn()}
         />,
+        { locale: options.locale },
       );
     }
+
+    it('shows the confirmed copy, the details box and the back link for an APPROVED booking', () => {
+      renderSuccess({ status: 'APPROVED' });
+
+      expect(screen.getByRole('heading', { name: 'Agendamento confirmado!' })).toBeInTheDocument();
+      expect(screen.getByTestId('booking-success')).toHaveTextContent(
+        'Seu horário já está reservado.',
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Detalhes do seu agendamento' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Solicitação enviada!' }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/Aguarde a confirmação por email/)).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Voltar para o site' })).toBeInTheDocument();
+    });
+
+    it('shows the English confirmed copy for an APPROVED booking', () => {
+      renderSuccess({ status: 'APPROVED', locale: 'en' });
+
+      expect(screen.getByRole('heading', { name: 'Booking confirmed!' })).toBeInTheDocument();
+      expect(screen.getByTestId('booking-success')).toHaveTextContent(
+        'Your time slot is reserved.',
+      );
+      expect(screen.getByRole('heading', { name: 'Your booking details' })).toBeInTheDocument();
+    });
+
+    it.each(['PENDING', 'INFO_REQUESTED'])(
+      'keeps the request copy for a %s booking, so only APPROVED reads as confirmed',
+      (status) => {
+        renderSuccess({ status });
+
+        expect(screen.getByRole('heading', { name: 'Solicitação enviada!' })).toBeInTheDocument();
+        expect(screen.getByTestId('booking-success')).toHaveTextContent(
+          'Aguarde a confirmação por email.',
+        );
+        expect(
+          screen.getByRole('heading', { name: 'Detalhes da sua solicitação' }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Agendamento confirmado!')).not.toBeInTheDocument();
+      },
+    );
 
     it('keeps the unchanged message and the back link around the details box', () => {
       renderSuccess();

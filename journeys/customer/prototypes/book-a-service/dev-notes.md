@@ -56,13 +56,15 @@ No separate review component was built — `PersonalInfoStep` handles both paths
 |---|---|---|---|
 | `'idle'` | "Confirmar agendamento" | enabled | Normal view |
 | `'submitting'` | "Enviando..." | disabled | Normal view — see `04b-submitting.html` |
-| `'success'` | — | — | Success view replaces step (data-testid: `booking-success`) — see `04d-success.html` |
+| `'success'` | — | — | Success view replaces step (data-testid: `booking-success`) — see `04d-success.html` (booking `PENDING`) and `04j-success-confirmed.html` (booking `APPROVED`) |
 | `'error'` | "Confirmar agendamento" | enabled | Error message shown (data-testid: `confirmation-error`) — see `04c-submission-error.html` |
 
 **Error messages:**
 - `errorMessage` is the catalogue message for the response's error code, routed by `resolveErrorStep()` (`apps/web/features/booking/model/booking-steps.ts`); the generic message is the fallback when the code has no mapped step
 - 409 → navigate back to step 2, not shown in step 4
 - 401 (session expired) → no screen shown: `useErrorRouting` (`useBookingFormCore.ts`) sends the customer to `/{slug}/login?returnTo=/{slug}/booking` (`useLoginRedirect` in `useBookingFormController.ts`). **Not drawn** — it is a redirect, not a state of this page.
+
+**Confirmed variant (TD65-S2, `04j`):** a one-off booking whose services all resolve to `AUTO_CONFIRM` is created `APPROVED`, and `ConfirmationStep` then shows "Agendamento confirmado!" / "Seu horário já está reservado." and the details box heading "Detalhes do seu agendamento" instead of the request copy of `04d`. Only the copy changes: same box, same link. The body never claims an e-mail was sent, because a tenant may have no template.
 
 **Success view — what is built:** `ConfirmationStep` renders the heading, `booking-success`, the submitted-details block and a single link, "Voltar para o site" (`confirmation.backToSite`) to `/{slug}` (`apps/web/features/booking/components/public/ConfirmationStep.tsx`). The "Ver meus agendamentos" CTA drawn in `04d` is a **GAP — not built**.
 

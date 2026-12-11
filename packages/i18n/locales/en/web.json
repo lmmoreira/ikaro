@@ -147,6 +147,8 @@
       "heading": "Confirm your booking",
       "successHeading": "Request submitted!",
       "successBody": "Please wait for email confirmation.",
+      "confirmedHeading": "Booking confirmed!",
+      "confirmedBody": "Your time slot is reserved.",
       "backToSite": "Back to website",
       "sending": "Sending...",
       "submit": "Confirm booking"
@@ -259,6 +261,7 @@
     },
     "submitted": {
       "heading": "Your request details",
+      "confirmedHeading": "Your booking details",
       "total": "Total"
     },
     "duration": {
