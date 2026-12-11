@@ -108,13 +108,11 @@ export class InternalBillingPricesAdminController {
     }
     const { expectedPreviewHash } = dto;
     if (expectedPreviewHash === undefined) {
-      return Promise.reject(
-        throwProblemDetail(
-          HttpStatus.BAD_REQUEST,
-          GenericErrorCode.FIELD_REQUIRED,
-          'expectedPreviewHash is required to apply an adjustment',
-          'expectedPreviewHash',
-        ),
+      throw throwProblemDetail(
+        HttpStatus.BAD_REQUEST,
+        GenericErrorCode.FIELD_REQUIRED,
+        'expectedPreviewHash is required to apply an adjustment',
+        'expectedPreviewHash',
       );
     }
     const applied = await this.adjustFeaturePrices

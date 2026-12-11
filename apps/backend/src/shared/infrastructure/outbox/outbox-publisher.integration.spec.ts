@@ -298,6 +298,20 @@ describe('OutboxPublisher (integration)', () => {
       expect(count).toBe(4);
     });
 
+    it('keeps one row when the same dedup key sits in two different chunks of one batch', async () => {
+      const publisher = makePublisher(true);
+      const batch = events(uuidv7(), 600);
+      const repeated = [...batch, batch[0]!];
+
+      await txManager.run(() => publisher.publishMany(repeated));
+
+      const [{ count }] = await ds.query(
+        `SELECT count(*)::int AS count FROM "shared"."outbox" WHERE "id" = ANY($1::uuid[])`,
+        [batch.map((e) => e.eventId)],
+      );
+      expect(count).toBe(600);
+    });
+
     it('refuses to run outside a transaction', async () => {
       const publisher = makePublisher(true);
 
@@ -323,6 +337,30 @@ describe('OutboxPublisher (integration)', () => {
       const rows = await outboxRepo.find({ where: batch.map((e) => ({ id: e.eventId })) });
       expect(rows).toHaveLength(6);
       expect(rows.every((row) => row.publishedAt !== null)).toBe(true);
+    });
+
+    it('retries a row whose publication failed on the next sweep tick', async () => {
+      const publisher = makePublisher(true);
+      const batch = events(uuidv7(), 1);
+      await txManager.run(() => publisher.publishMany(batch));
+      const relay = new OutboxRelayService(
+        typeOrmOutboxRepo,
+        eventBus,
+        new InMemoryInboxRepository(),
+        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0 }),
+        txManager,
+      );
+      const unpublished = () => outboxRepo.findOneByOrFail({ id: batch[0]!.eventId });
+      eventBus.failNextPublish(new Error('pubsub unavailable'));
+
+      await relay.relay();
+      const afterFailure = await unpublished();
+      await relay.relay();
+      const afterRetry = await unpublished();
+
+      expect(afterFailure.publishedAt).toBeNull();
+      expect(afterFailure.leaseToken).toBeNull();
+      expect(afterRetry.publishedAt).not.toBeNull();
     });
   });
 });

@@ -17,6 +17,7 @@ import {
   BILLING_ACCOUNT_REPOSITORY,
   IBillingAccountRepository,
 } from '../ports/billing-account-repository.port';
+import { mapSequentially } from '../../../../shared/utils/sequential';
 import { CHARGE_REPOSITORY, IChargeRepository } from '../ports/charge-repository.port';
 import {
   ISubscriptionRepository,
@@ -115,11 +116,12 @@ export class PriceChangeApplierService {
     const impact: PriceChangeImpact = { affectedTenants: 0, sampleTenantTotals: [] };
     const quotes = this.quotesFor(context, changes, countryPrices);
     await this.forEachAffectedPage(context, changes, async (page) => {
-      for (const subscription of page) {
+      const paid = await mapSequentially(page, (s) => this.nextPeriodPaid(s, context));
+      for (const [index, subscription] of page.entries()) {
         const preview = subscription.previewPriceChange({
           effectiveFrom: context.effectiveFrom,
           quotes,
-          nextPeriodPaid: await this.nextPeriodPaid(subscription, context),
+          nextPeriodPaid: paid[index]!,
         });
         if (preview === null) continue;
         impact.affectedTenants++;
@@ -149,11 +151,12 @@ export class PriceChangeApplierService {
     let announced = 0;
     await this.forEachAffectedPage(batch, changes, async (page, emails) => {
       const told: Subscription[] = [];
-      for (const subscription of page) {
+      const paid = await mapSequentially(page, (s) => this.nextPeriodPaid(s, batch));
+      for (const [index, subscription] of page.entries()) {
         const raised = subscription.announcePriceChange({
           effectiveFrom: batch.effectiveFrom,
           quotes,
-          nextPeriodPaid: await this.nextPeriodPaid(subscription, batch),
+          nextPeriodPaid: paid[index]!,
           batchId: batch.batchId,
           recipientEmail: emails.get(subscription.tenantId) ?? null,
           correlationId: batch.correlationId,
@@ -196,7 +199,7 @@ export class PriceChangeApplierService {
       );
       await handle(page, emails);
       if (page.length < BILLING_JOB_PAGE_SIZE) return;
-      afterTenantId = page[page.length - 1]!.tenantId;
+      afterTenantId = page.at(-1)!.tenantId;
     }
   }
 

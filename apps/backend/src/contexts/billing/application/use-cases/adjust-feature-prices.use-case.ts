@@ -7,6 +7,7 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import { todayInTimezone } from '../../../../shared/utils/calendar-date';
+import { mapSequentially } from '../../../../shared/utils/sequential';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
 import { PriceBatchChangedError } from '../../domain/errors/feature-price-change.errors';
@@ -156,7 +157,7 @@ export class AdjustFeaturePricesUseCase {
         now,
       };
       const scheduled = this.applier.scheduleVersions(plan.changes, batch);
-      for (const { price } of scheduled) await this.prices.save(price);
+      await mapSequentially(scheduled, ({ price }) => this.prices.save(price));
       const affectedTenants = await this.applier.announce(batch, plan.changes, prices);
       return {
         batchId: batch.batchId!,

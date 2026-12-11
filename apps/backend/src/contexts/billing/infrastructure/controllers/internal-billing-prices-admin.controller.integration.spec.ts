@@ -14,6 +14,13 @@ import {
   SubscriptionEntityBuilder,
   SubscriptionItemEntityBuilder,
 } from '../../../../test/builders/billing';
+import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
+import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
+import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
+import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
+import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { BillingAccountEntity } from '../entities/billing-account.entity';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
@@ -411,6 +418,26 @@ describe('InternalBillingPricesAdminController (integration)', () => {
       expect(rows).toHaveLength(count);
       expect(new Set(rows.map((r) => r.tenant_id)).size).toBe(count);
       expect(elapsedMs).toBeLessThan(30_000);
+
+      const relay = new OutboxRelayService(
+        new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity)),
+        new InMemoryEventBus(),
+        new InMemoryInboxRepository(),
+        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0 }),
+        new TypeOrmTransactionManager(ds),
+      );
+      const drainStarted = Date.now();
+      await relay.relay();
+      const drainMs = Date.now() - drainStarted;
+      process.stdout.write(
+        `price-change capacity: ${count} events drained by the sweep in ${drainMs} ms\n`,
+      );
+      const [{ unpublished }] = await ds.query(
+        `SELECT count(*)::int AS unpublished FROM "shared"."outbox"
+         WHERE "tenant_id" = ANY($1::uuid[]) AND "published_at" IS NULL`,
+        [tenantIds],
+      );
+      expect(unpublished).toBe(0);
     });
   });
 

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { mapSequentially } from '../../utils/sequential';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Envelope } from '../../domain/envelope';
@@ -132,7 +133,11 @@ export class TypeOrmOutboxRepository implements IOutboxRepository {
     if (!manager) {
       throw new OutboxPublishedOutsideTransactionError(first.event.eventName);
     }
-    for (let start = 0; start < entries.length; start += OUTBOX_INSERT_MANY_CHUNK_SIZE) {
+    const starts = Array.from(
+      { length: Math.ceil(entries.length / OUTBOX_INSERT_MANY_CHUNK_SIZE) },
+      (_, i) => i * OUTBOX_INSERT_MANY_CHUNK_SIZE,
+    );
+    await mapSequentially(starts, async (start) => {
       const chunk = entries.slice(start, start + OUTBOX_INSERT_MANY_CHUNK_SIZE);
       const params = chunk.flatMap(({ event, dedupKey }) => [
         event.eventId,
@@ -142,7 +147,7 @@ export class TypeOrmOutboxRepository implements IOutboxRepository {
         JSON.stringify(event),
       ]);
       await manager.query(buildInsertManySql(chunk.length), params);
-    }
+    });
   }
 
   async claimUnpublishedById(

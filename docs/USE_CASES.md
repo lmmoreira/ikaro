@@ -2792,7 +2792,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ### **UC-112: Operator Maintains the List Prices (`FeaturePrice`)**
 
-> **Use case planned, supporting pieces built:** none of the operator endpoints below exists, and nothing publishes `SubscriptionPriceChangeAnnounced` yet. Already built: the `feature_price_versions` table and entity, the event class (with its audit-log subscription) and the Notification handler that emails the manager when it arrives.
+> **Built (M26-S38):** the three operator endpoints below exist and publish one `SubscriptionPriceChangeAnnounced` per affected tenant, through the bulk outbox path. Built earlier: the `feature_price_versions` table and entity, the event class (with its audit-log subscription) and the Notification handler that emails the manager when it arrives.
 
 - **Actor:** Operator
 - **Endpoints:** *(built, M26-S38)* `PUT /internal/billing/feature-prices` (create a price with its first amount, or hide it with `selectable = false`); `POST /internal/billing/feature-prices/adjust?dryRun=` (percentage adjustment — the normal way to raise prices); `POST /internal/billing/feature-prices/{featureKey}/{countryCode}/{tier}/versions?dryRun=` (one exact price). All `InternalApiGuard` + `PlatformAdminGuard`.

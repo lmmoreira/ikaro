@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { mapSequentially } from '../../../../shared/utils/sequential';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { FeatureKey } from '@ikaro/validation';
 import { EntityManager, In, QueryFailedError, Repository } from 'typeorm';
@@ -87,7 +88,7 @@ export class TypeOrmFeaturePriceRepository implements IFeaturePriceRepository {
     if (!manager) {
       throw new Error('findByCountryForUpdate must be called inside an active transaction');
     }
-    if (ids && ids.length === 0) return [];
+    if (ids?.length === 0) return [];
     const builder = manager
       .getRepository(FeaturePriceEntity)
       .createQueryBuilder('p')
@@ -119,13 +120,13 @@ export class TypeOrmFeaturePriceRepository implements IFeaturePriceRepository {
         [price.id, price.selectable],
       );
     }
-    for (const version of changes.supersededVersions) {
-      await manager.update(
+    await mapSequentially(changes.supersededVersions, (version) =>
+      manager.update(
         FeaturePriceVersionEntity,
         { id: version.id },
         { supersededAt: version.supersededAt },
-      );
-    }
+      ),
+    );
     if (changes.addedVersions.length > 0) {
       await manager.insert(
         FeaturePriceVersionEntity,
