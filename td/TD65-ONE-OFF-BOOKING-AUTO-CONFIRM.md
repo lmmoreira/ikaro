@@ -7,7 +7,7 @@
 - **Context**: Booking (aggregate, request use cases, approval), Notification (booking emails), Loyalty (consumes booking events), BFF/web booking flows
 - **Created**: 2026-11-29
 - **Discovered**: TD63-S0 story discovery, while re-verifying the documentation audit against the code. The user decided the intended rule there.
-- **State**: Open — Story 0 discovered (2026-12-10); Story 1 (backend) done, merged via PR #907 (2026-12-11); Story 2 (web) remains and awaits its own `/story-discovery`.
+- **State**: ✅ Done — Story 0 discovered (2026-12-10); Story 1 (backend) done, merged via PR #907 (2026-12-11); Story 2 (web) done, merged via PR #909 (2026-12-11).
 - **Related**: `archive/td/TD63-DOCUMENTATION-AUDIT-DRIFT.md` (the docs already describe the intended rule and state today's behavior as this gap), `docs/USE_CASES.md` UC-055, UC-001/UC-002, UC-061–065, UC-070, `docs/discovery/multivertical-booking/multivertical-booking.md` (decision items 20, 21 and 32: service-owned approval policy with a tenant default, snapshotted onto the booking)
 
 ## Problem
@@ -175,7 +175,7 @@ A one-off guest or customer request on a service whose effective approval mode i
 - **Implementation deviations from the locked list (recorded while implementing):** (a) The real-Postgres tests are in a new `booking-auto-confirm.controller.integration.spec.ts`, not appended to the 3000-line `booking.controller.integration.spec.ts`, because the tenant default has to be driven through an overridden `TENANT_SETTINGS_PORT` (the harness interceptor reads the app-root in-memory port, so `PATCH /tenants/settings` does not reach it; precedent `booking-list.controller.integration.spec.ts`) and that override would change the big spec's other settings tests. T-24 therefore flips the in-memory port between requests instead of patching through the API. (b) T-31 lives in the same new spec and runs `ExpireBookingHoldsJob.expireForTenant` a year ahead; `cron-booking.controller.integration.spec.ts` covers only reminders and is untouched. (c) T-36 is covered through `reschedule-customer` and `reschedule-admin` (the story named a `/reschedule` route that does not exist). (d) none: T-9b/T-25b assert the degenerate manual booking's `REQUESTED` rows with no expiry, in the unit and the integration spec. (e) T-29 asserts the 422 inside the 48h window only; the outside-the-window `200` is already covered by the existing cancel-customer specs. (f) `request-authenticated-booking.use-case.ts` computes `autoConfirm` inside `prepareBooking` (the 40-line function cap).
 - **Not verified:** that `BookingAuditLogHandler` actually receives the event inside the outbox test app (the module wires it, delivery is not asserted by T-32 and need not be); other callers of the two request use cases must be re-grepped at implementation (found: controller, controller spec, module providers, `create-booking-by-staff.use-case.spec.ts`).
 
-### Story 2 — One-off AUTO_CONFIRM: confirmed success screen and journeys
+### Story 2 — One-off AUTO_CONFIRM: confirmed success screen and journeys ✅ Done
 
 **Agent:** web-ts
 **Complexity:** S
