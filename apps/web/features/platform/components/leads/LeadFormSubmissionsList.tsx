@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { LeadFormSubmissionListItem } from '@ikaro/types';
 import { Card } from '@/shared/components/ui/card';
-import { getInitials } from '@/shared/utils/initials';
+import { Pagination } from '@/shared/components/ui/pagination';
+import { InitialsAvatar } from '@/shared/components/ui/initials-avatar';
+import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import {
   buildLeadsSearchQuery,
@@ -65,36 +66,6 @@ function resolveNoResultsCopy(
     body: t('searchNoResultsBody'),
     clearLabel: t('searchNoResultsClear'),
   };
-}
-
-const PAGE_WINDOW_DELTA = 2;
-
-type PageWindowEntry =
-  | { readonly type: 'page'; readonly value: number }
-  | { readonly type: 'ellipsis'; readonly key: string };
-
-// Bounded page-number window (max ~9 entries: first, last, up to 5 around current, 2 ellipses) —
-// renders the same DOM size regardless of totalPages. Without this, a tenant retaining up to
-// 24 months of submissions at up to 1,000/day rendered one link per page, unbounded (Codex PR
-// #435 review). Each ellipsis carries a key derived from the page number right after it (a
-// window has at most 2 ellipses, each preceding a distinct page, so this is always unique —
-// avoids the array-index-as-key smell, SonarCloud S6479).
-function buildPageWindow(current: number, total: number): readonly PageWindowEntry[] {
-  const pages = new Set<number>([1, total]);
-  for (let p = current - PAGE_WINDOW_DELTA; p <= current + PAGE_WINDOW_DELTA; p++) {
-    if (p >= 1 && p <= total) pages.add(p);
-  }
-  const sorted = Array.from(pages).sort((a, b) => a - b);
-  const result: PageWindowEntry[] = [];
-  let previous = 0;
-  for (const p of sorted) {
-    if (previous !== 0 && p - previous > 1) {
-      result.push({ type: 'ellipsis', key: `ellipsis-before-${p}` });
-    }
-    result.push({ type: 'page', value: p });
-    previous = p;
-  }
-  return result;
 }
 
 // page.tsx re-fetches server-side via URL navigation (search panel's Aplicar/Limpar, or a
@@ -180,8 +151,8 @@ export function LeadFormSubmissionsList({
             {t('totalCount', { count: total })}
           </p>
 
-          <Card className="overflow-hidden">
-            <div className="divide-y divide-border">
+          <ListCard>
+            <ListCardRows>
               {items.map((item) => (
                 <Link
                   key={item.id}
@@ -190,12 +161,7 @@ export function LeadFormSubmissionsList({
                   data-submission-id={item.id}
                   className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600"
-                  >
-                    {getInitials(item.name)}
-                  </span>
+                  <InitialsAvatar name={item.name} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
                     <p className="truncate text-sm text-gray-500">
@@ -208,60 +174,17 @@ export function LeadFormSubmissionsList({
                   </p>
                 </Link>
               ))}
-            </div>
-          </Card>
+            </ListCardRows>
+          </ListCard>
 
-          {totalPages > 1 && (
-            <nav
-              className="flex items-center justify-center gap-2"
-              aria-label={t('paginationAriaLabel')}
-            >
-              <Link
-                href={buildPageHref(searchQuery, page - 1)}
-                aria-disabled={page <= 1}
-                aria-label={t('previousPage')}
-                className={
-                  page <= 1
-                    ? 'pointer-events-none rounded-md border px-3 py-1.5 text-sm opacity-40'
-                    : 'rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50'
-                }
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Link>
-              {buildPageWindow(page, totalPages).map((entry) =>
-                entry.type === 'ellipsis' ? (
-                  <span key={entry.key} aria-hidden="true" className="px-1.5 text-sm text-gray-400">
-                    …
-                  </span>
-                ) : (
-                  <Link
-                    key={entry.value}
-                    href={buildPageHref(searchQuery, entry.value)}
-                    aria-current={entry.value === page ? 'page' : undefined}
-                    className={
-                      entry.value === page
-                        ? 'rounded-md border border-blue-600 bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white'
-                        : 'rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50'
-                    }
-                  >
-                    {entry.value}
-                  </Link>
-                ),
-              )}
-              <Link
-                href={buildPageHref(searchQuery, page + 1)}
-                aria-disabled={page >= totalPages}
-                aria-label={t('nextPage')}
-                className={
-                  page >= totalPages
-                    ? 'pointer-events-none rounded-md border px-3 py-1.5 text-sm opacity-40'
-                    : 'rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50'
-                }
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-            </nav>
-          )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            ariaLabel={t('paginationAriaLabel')}
+            previousLabel={t('previousPage')}
+            nextLabel={t('nextPage')}
+            hrefFor={(target) => buildPageHref(searchQuery, target)}
+          />
         </>
       )}
     </div>

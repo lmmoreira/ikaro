@@ -74,7 +74,7 @@
 
   <!--
     COMPONENT: PlatformAccountsPage (empty filter)
-    FILE:      apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx  (GAP — M26-S42)
+    FILE:      apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx  (EXISTS — M26-S42)
     BFF CALL:  GET /v1/billing/operator/accounts?status=&limit=25&offset=0  →  { items: [{ tenantId, name, slug, status, suspensionReason, exempt, trialEndsAt, graceUntil, pastDueSince, suspendedAt, hasEverPaid }], pagination }  (name and slug added by the BFF from Platform: GAP)
     A filter with no match: the empty-state card (same shape as the leads "no results" card) with a clear action; the chips stay visible.
   -->
@@ -111,7 +111,7 @@
 
     <main class="main-content" style="padding-bottom:5.5rem;">
       <div class="dashboard-body">
-<div class="filter-tabs"><a href="01-accounts-list.html" class="filter-tab">Todos (112)</a><a href="01-accounts-list.html" class="filter-tab">Em teste (9)</a><a href="01-accounts-list.html" class="filter-tab">Ativas (86)</a><a href="01-accounts-list.html" class="filter-tab">Em atraso (4)</a><a href="01-accounts-list.html" class="filter-tab active">Suspensas (0)</a></div><div class="card" style="max-width:28rem;margin:0 auto;padding:2rem;text-align:center;"><p style="font-weight:700;margin:0 0 0.5rem;color:var(--ba-text);">Nenhuma conta suspensa</p><p class="muted" style="margin:0 0 1rem;">Quando uma conta for suspensa, ela aparece aqui.</p><a class="btn-secondary" href="01-accounts-list.html" style="display:inline-block;">Limpar filtro</a></div>
+<div class="card" style="max-width:28rem;margin:0 auto;padding:2rem;text-align:center;"><div class="filter-tabs" style="padding:1rem;border-bottom:1px solid var(--ba-secondary);"><a href="01-accounts-list.html" class="filter-tab">Todos (112)</a><a href="01-accounts-list.html" class="filter-tab">Em teste (9)</a><a href="01-accounts-list.html" class="filter-tab">Ativas (86)</a><a href="01-accounts-list.html" class="filter-tab">Em atraso (4)</a><a href="01-accounts-list.html" class="filter-tab active">Suspensas (0)</a></div><p style="font-weight:700;margin:0 0 0.5rem;color:var(--ba-text);">Nenhuma conta suspensa</p><p class="muted" style="margin:0 0 1rem;">Quando uma conta for suspensa, ela aparece aqui.</p><a class="btn-secondary" href="01-accounts-list.html" style="display:inline-block;">Limpar filtro</a></div>
       </div>
     </main>
   </div>

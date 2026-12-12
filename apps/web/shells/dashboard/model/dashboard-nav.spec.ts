@@ -280,3 +280,71 @@ describe('resolveDashboardNav: the "Mais" sheet', () => {
     expect(resolve('STAFF', false, ['BOOKING']).hasSheet).toBe(false);
   });
 });
+
+describe('resolveDashboardNav: "Somente Ikaro", the platform owner\'s own section (M26-S42)', () => {
+  const PLATFORM = ['/dashboard/platform/accounts', '/dashboard/platform/prices'];
+  const resolveAs = (role: DashboardNavRole, isPlatformOwner?: boolean) =>
+    resolveDashboardNav({
+      role,
+      lockedFeatures: [],
+      toggles: { leadForm: true },
+      isPlatformOwner,
+    });
+
+  it('shows Contas then Preços, in the sidebar and in the "Mais" sheet, to the owner\'s manager', () => {
+    const nav = resolveAs('MANAGER', true);
+
+    expect(hrefs(nav.sidebarPlatform)).toEqual(PLATFORM);
+    expect(hrefs(nav.sheetPlatform)).toEqual(PLATFORM);
+  });
+
+  it('never puts them on the bottom bar or in another group', () => {
+    const nav = resolveAs('MANAGER', true);
+
+    for (const href of PLATFORM) {
+      expect(hrefs(nav.bottomTabs)).not.toContain(href);
+      expect(hrefs([...nav.sidebarMain, ...nav.sidebarManager])).not.toContain(href);
+      expect(hrefs([...nav.sheetMain, ...nav.sheetManager])).not.toContain(href);
+    }
+  });
+
+  it.each([
+    ['a manager of another tenant', 'MANAGER', false],
+    ['a manager whose owner read failed (unknown)', 'MANAGER', undefined],
+    ['staff of the owner tenant', 'STAFF', true],
+    ['staff of another tenant', 'STAFF', false],
+  ] as const)('NEGATIVE: shows nothing to %s, on any surface', (_who, role, isPlatformOwner) => {
+    const nav = resolveAs(role, isPlatformOwner);
+
+    expect(nav.sidebarPlatform).toEqual([]);
+    expect(nav.sheetPlatform).toEqual([]);
+    for (const href of PLATFORM) {
+      expect(
+        hrefs([...nav.sidebarMain, ...nav.sidebarManager, ...nav.bottomTabs, ...nav.sheetMain]),
+      ).not.toContain(href);
+    }
+  });
+
+  it('draws them disabled while the tenant is suspended, like every page but billing', () => {
+    const nav = resolveDashboardNav({
+      role: 'MANAGER',
+      lockedFeatures: [],
+      toggles: { leadForm: true },
+      isPlatformOwner: true,
+      operational: false,
+    });
+
+    expect(nav.sidebarPlatform.every((item) => item.disabled)).toBe(true);
+  });
+
+  it('points at routes no feature owns, so they are never locked', () => {
+    const nav = resolveDashboardNav({
+      role: 'MANAGER',
+      lockedFeatures: ALL_FEATURES,
+      toggles: { leadForm: true },
+      isPlatformOwner: true,
+    });
+
+    expect(nav.sidebarPlatform.some((item) => item.locked)).toBe(false);
+  });
+});

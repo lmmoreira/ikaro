@@ -10,13 +10,13 @@ Naming: everything in code is English (`CLAUDE.md` §7). The route, the folders 
 | File | Status | Action |
 |---|---|---|
 | `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | An item has `group: 'main' \| 'manager'` (no `section` field), `roles`, `surfaces` and optional `toggle`; the only filters are the role and the toggle / locked state. Add `group: 'platform'` (label "Somente Ikaro"), an optional `ownerOnly` flag and an `isPlatformOwner` input to `resolveDashboardNav`; the sidebar, the bottom bar and the "Mais" sheet are three views of this one list |
-| `apps/web/app/dashboard/platform/layout.tsx` | ❌ GAP | Create: reads the owner flag from the backend and calls `notFound()` when false (`07-not-available.html`); thin |
-| `apps/web/app/dashboard/platform/accounts/page.tsx` | ❌ GAP | Create: thin, renders `PlatformAccountsPage` |
-| `apps/web/app/dashboard/platform/accounts/[tenantId]/{suspend,unsuspend,grace,exempt}/page.tsx` | ❌ GAP | Create: four thin pages, each renders `AccountActionPage` with its `action` |
-| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx`, `AccountRow.tsx` (+ `.spec.tsx` each; no `AccountsStatusFilter`: the filter is `FilterChip`s in the page) | ❌ GAP | Create |
-| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` (+ `.spec.tsx`) | ❌ GAP | Create: one component, four actions, shared reason field and "registered as" line |
-| `apps/web/features/billing/api/operator-accounts.ts`, `hooks/useOperatorAccounts.ts`, `model/account-actions.ts` | ❌ GAP | Create: fetchers through `bffServerFetch` / `bffClient`, the per-status action rule in one function |
-| `apps/bff/src/features/billing/billing-operator.controller.ts`, `billing-operator.mapper.ts`, `billing-operator.schemas.ts` | ❌ GAP | Create: `/v1/billing/operator/accounts*`, thin, forwards the backend's typed answers |
+| `apps/web/app/dashboard/platform/layout.tsx` | ✅ EXISTS | Create: reads the owner flag from the backend and calls `notFound()` when false (`07-not-available.html`); thin |
+| `apps/web/app/dashboard/platform/accounts/page.tsx` | ✅ EXISTS | Create: thin, renders `PlatformAccountsPage` |
+| `apps/web/app/dashboard/platform/accounts/[tenantId]/{suspend,unsuspend,grace,exempt}/page.tsx` | ✅ EXISTS | Create: four thin pages, each renders `AccountActionPage` with its `action` |
+| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx`, `AccountRow.tsx` (+ `.spec.tsx` each; no `AccountsStatusFilter`: the filter is `FilterChip`s in the page) | ✅ EXISTS | Create |
+| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` (+ `.spec.tsx`) | ✅ EXISTS | Create: one component, four actions, shared reason field and "registered as" line |
+| `apps/web/features/billing/api/operator.ts` and `operator.server.ts`, `hooks/useOperatorAccounts.ts`, `model/account-actions.ts` | ✅ EXISTS | Create: fetchers through `bffServerFetch` / `bffClient`, the per-status action rule in one function |
+| `apps/bff/src/features/billing/billing-operator.controller.ts`, `billing-operator.schemas.ts` | ✅ EXISTS | Create: `/v1/billing/operator/accounts*`, thin, forwards the backend's typed answers |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys for every string drawn here, in both locales |
 | `apps/web/e2e/` platform-owner spec | ❌ GAP | Create: owner sees the section, a manager of another tenant gets a 404 |
 
@@ -28,7 +28,7 @@ Naming: everything in code is English (`CLAUDE.md` §7). The route, the folders 
 
 ## Screen 1 — Contas list (`PlatformAccountsPage`) — `01-accounts-list.html`
 
-**File:** `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` (GAP)
+**File:** `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` (EXISTS)
 
 **BFF call:**
 ```
@@ -55,7 +55,7 @@ The backend is still the authority: every refusal below can happen on a stale li
 
 **Topbar badge:** the action screens (suspend, unsuspend, grace, exempt) show the account's current status in the topbar next to the date (`Ativa`, `Em atraso`, `Suspensa`, plus `Isenta`), the way `staff/prototypes/servicos/03-service-edit.html` shows `Ativo`/`Inativo`. The list, the result screens (the list already carries the status per row), and the 404 have none.
 
-**List pattern (same as `manager/prototypes/resources/01-resources-list.html` and `leads/01-submissions-list.html`):** status filter = rounded chips with counts, built with `shared/components/ui/filter-chip.tsx` (`FilterChip`, `aria-pressed`); one row per account = coloured initials avatar (`.list-avatar`, cycling the five colours by row index) + name and slug + status text, status badges on the right, row actions as text links; pagination = the numbered `‹ 1 2 3 … N ›` bar as a shared `shared/components/ui/pagination` extracted from `LeadFormSubmissionsList` (`buildPageWindow`, `aria-current="page"`); the leads list then uses it too, with its own spec as the safety net. The prototype uses `.filter-tab`, `.member-row` and `.page-btn`, the class names those two prototypes already use.
+**List pattern (same as `manager/prototypes/resources/01-resources-list.html` and `leads/01-submissions-list.html`):** status filter = rounded chips with counts in the header of the list card (a `border-b border-border` row inside the same `Card`, as the built `ResourceListPage` draws it, not a row above the card), built with `shared/components/ui/filter-chip.tsx` (`FilterChip`, `aria-pressed`); one row per account = coloured initials avatar (`.list-avatar`, cycling the five colours by row index) + name and slug + status text, status badges on the right, row actions as text links; the rows are separated by `divide-y divide-border` (a bare `divide-y` draws black lines); pagination = the numbered `‹ 1 2 3 … N ›` bar as a shared `shared/components/ui/pagination` extracted from `LeadFormSubmissionsList` (`buildPageWindow`, `aria-current="page"`); the leads list then uses it too, with its own spec as the safety net. The prototype uses `.filter-tab`, `.member-row` and `.page-btn`, the class names those two prototypes already use.
 
 **States:** loading (`01b`, skeleton rows, filter usable) · fetch error (`01c`, `FeedbackMessage` with retry) · empty filter (`01d`) · loaded.
 

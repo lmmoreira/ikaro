@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { isBillingCancelRoute } from './billing-route';
+import { matchPlatformRoute } from './platform-route';
 import { isBookingCreateRoute, matchBookingDetailRoute } from './booking-route';
 import { isResourceCreateRoute, matchResourceRoute } from './resource-route';
 import {
@@ -26,6 +27,8 @@ export const PAGE_TITLE_KEYS: ReadonlyArray<[string, string]> = [
   ['/dashboard/resources', 'nav.resources'],
   ['/dashboard/scheduling-exceptions', 'nav.schedulingExceptions'],
   ['/dashboard/billing', 'nav.billing'],
+  ['/dashboard/platform/accounts', 'nav.platformAccounts'],
+  ['/dashboard/platform/prices', 'nav.platformPrices'],
 ];
 
 export interface TopbarRouteState {
@@ -221,6 +224,27 @@ function resolveBillingTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLi
   };
 }
 
+// The pages of "Somente Ikaro" that act on one account or price, or build a change (M26-S42): drill-downs
+// of the two lists, which are top-level pages (title from PAGE_TITLE_KEYS, no back link).
+function resolvePlatformTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLink | null {
+  const match = matchPlatformRoute(ctx.pathname);
+  if (match?.kind === 'accountAction') {
+    return {
+      pageTitle: ctx.dashboardT(`platform.accounts.${match.action}.pageTitle`),
+      backHref: '/dashboard/platform/accounts',
+      backLabel: ctx.dashboardT('nav.platformAccounts'),
+    };
+  }
+  if (match?.kind === 'priceAction') {
+    return {
+      pageTitle: ctx.dashboardT(`platform.prices.${match.action}.pageTitle`),
+      backHref: '/dashboard/platform/prices',
+      backLabel: ctx.dashboardT('nav.platformPrices'),
+    };
+  }
+  return null;
+}
+
 function resolveSectionTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLink | null {
   return (
     resolveRecurringScheduleTitleAndBackLink(ctx) ??
@@ -230,7 +254,8 @@ function resolveSectionTitleAndBackLink(ctx: TopbarRouteContext): TitleAndBackLi
     resolveTeamTitleAndBackLink(ctx) ??
     resolveResourceTitleAndBackLink(ctx) ??
     resolveSchedulingExceptionTitleAndBackLink(ctx) ??
-    resolveBillingTitleAndBackLink(ctx)
+    resolveBillingTitleAndBackLink(ctx) ??
+    resolvePlatformTitleAndBackLink(ctx)
   );
 }
 

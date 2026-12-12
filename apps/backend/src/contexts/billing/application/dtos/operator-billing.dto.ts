@@ -1,3 +1,4 @@
+import { OperatorAccountsQuerySchema } from '@ikaro/validation';
 import { z } from 'zod';
 
 // The operator routes (M25-S15b, UC-111 / UC-137). `operator` is the person's name, sent by
@@ -31,9 +32,5 @@ export const SUBSCRIPTION_STATUS_VALUES = ['TRIALING', 'ACTIVE', 'PAST_DUE', 'SU
 
 // Pattern A offset pagination, the same bounds as the other lists (docs/API_CONTRACTS.md § Base
 // Standards): limit 1-100 (default 25), offset >= 0 (default 0); `status` omitted = every status.
-export const ListTenantBillingStatusSchema = z.object({
-  status: z.enum(SUBSCRIPTION_STATUS_VALUES).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  offset: z.coerce.number().int().min(0).default(0),
-});
+export const ListTenantBillingStatusSchema = OperatorAccountsQuerySchema;
 export type ListTenantBillingStatusDto = z.infer<typeof ListTenantBillingStatusSchema>;

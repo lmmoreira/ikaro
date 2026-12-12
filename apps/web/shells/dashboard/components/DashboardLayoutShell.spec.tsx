@@ -74,6 +74,7 @@ const SHELL: DashboardShellContext = {
   locale: 'pt-BR',
   messages: {},
   operational: true,
+  isPlatformOwner: false,
   formatting: {
     locale: 'pt-BR',
     currency: 'BRL',

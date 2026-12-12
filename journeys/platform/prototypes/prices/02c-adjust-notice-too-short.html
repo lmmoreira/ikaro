@@ -74,7 +74,7 @@
 
   <!--
     COMPONENT: PriceAdjustForm
-    FILE:      apps/web/features/billing/components/operator/prices/PriceAdjustForm.tsx  (GAP — M26-S42)
+    FILE:      apps/web/features/billing/components/operator/prices/PriceAdjustForm.tsx  (EXISTS — M26-S42)
     BFF CALL:  POST /v1/billing/operator/prices/adjust?dryRun=true  { countryCode, percent, roundToMinor, effectiveFrom, reason, cycles?, exclude? }  →  200 { batchPreview, affectedTenants, sampleTenantTotals, minNoticeDays, effectiveFrom, previewHash }  |  422 BILLING_PRICE_NOTICE_TOO_SHORT | 422 BILLING_PRICE_UNCHANGED | 422 BILLING_CYCLE_NOT_AVAILABLE | 422 BILLING_PRICE_CURRENCY_MISMATCH
     422 BILLING_PRICE_NOTICE_TOO_SHORT: an increase needs PRICE_CHANGE_MIN_NOTICE_DAYS (30) + CHARGE_ISSUE_LEAD_DAYS (10) = 40 days. A decrease is not subject to it.
   -->

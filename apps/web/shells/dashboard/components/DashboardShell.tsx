@@ -20,8 +20,11 @@ interface DashboardShellProps {
   readonly leadFormEnabled: boolean;
   readonly lockedFeatures: readonly FeatureKey[];
   // False while the tenant is suspended (the nav disables every entry but the subscription page).
-  // Optional so a layout that does not pass it keeps rendering as an operational tenant.
-  readonly operational?: boolean;
+  // Required, with no default: a layout that forgets it would silently render the wrong shell.
+  readonly operational: boolean;
+  // Whether the manager belongs to the platform owner ("Somente Ikaro"). Required for the same reason:
+  // a layout that forgot it hid the section on every route it served.
+  readonly isPlatformOwner: boolean;
   readonly topbarAction?: React.ReactNode;
 }
 
@@ -33,7 +36,8 @@ export function DashboardShell({
   role,
   leadFormEnabled,
   lockedFeatures,
-  operational = true,
+  operational,
+  isPlatformOwner,
   topbarAction,
 }: DashboardShellProps): React.JSX.Element {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -50,6 +54,7 @@ export function DashboardShell({
     lockedFeatures,
     toggles: { leadForm: leadFormEnabled },
     operational,
+    isPlatformOwner,
   });
 
   return (
@@ -69,6 +74,7 @@ export function DashboardShell({
         <main
           ref={mainRef}
           tabIndex={-1}
+          data-slot="dashboard-main"
           className="flex-1 bg-surface-app p-4 pb-24 focus:outline-none lg:p-6 lg:pb-6"
         >
           {showBanner && <SubscriptionBanner returnFocusRef={mainRef} />}

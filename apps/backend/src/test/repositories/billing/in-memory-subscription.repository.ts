@@ -221,7 +221,10 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
   ): Promise<{ items: OperatorSubscriptionSummary[]; total: number }> {
     const matching = [...this.saved]
       .reverse()
-      .filter((subscription) => query.status === undefined || subscription.status === query.status);
+      .filter((subscription) => query.status === undefined || subscription.status === query.status)
+      .filter(
+        (subscription) => query.tenantId === undefined || subscription.tenantId === query.tenantId,
+      );
     return {
       items: matching.slice(query.offset, query.offset + query.limit).map((subscription) => ({
         tenantId: subscription.tenantId,

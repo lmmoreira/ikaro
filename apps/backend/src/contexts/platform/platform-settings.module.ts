@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ApplicationConfigModule } from '../../shared/infrastructure/application-config.module';
+import { APPLICATION_CONFIG, IApplicationConfig } from '../../shared/ports/application-config.port';
 import { SharedCacheModule } from '../../shared/infrastructure/cache/shared-cache.module';
 import { TENANT_DIRECTORY_PORT } from '../../shared/ports/tenant-directory.port';
 import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
@@ -12,6 +14,7 @@ import { GetTenantByIdUseCase } from './application/use-cases/get-tenant-by-id.u
 import { ListTenantsCreatedBeforeUseCase } from './application/use-cases/list-tenants-created-before.use-case';
 import { GetTenantsUseCase } from './application/use-cases/get-tenants.use-case';
 import { GetTenantBusinessHoursForUpdateUseCase } from './application/use-cases/get-tenant-business-hours-for-update.use-case';
+import { PLATFORM_OWNER_POLICY, PlatformOwnerPolicy } from './domain/platform-owner.policy';
 import { HotsiteConfigEntity } from './infrastructure/entities/hotsite-config.entity';
 import { TenantEntity } from './infrastructure/entities/tenant.entity';
 import { FrontendRevalidationAdapter } from './infrastructure/adapters/frontend-revalidation.adapter';
@@ -22,7 +25,11 @@ import { TypeOrmHotsiteConfigRepository } from './infrastructure/repositories/ty
 import { TypeOrmTenantRepository } from './infrastructure/repositories/typeorm-tenant.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TenantEntity, HotsiteConfigEntity]), SharedCacheModule],
+  imports: [
+    TypeOrmModule.forFeature([TenantEntity, HotsiteConfigEntity]),
+    SharedCacheModule,
+    ApplicationConfigModule,
+  ],
   providers: [
     TypeOrmTenantRepository,
     CachingTenantRepository,
@@ -38,6 +45,13 @@ import { TypeOrmTenantRepository } from './infrastructure/repositories/typeorm-t
     GetHotsiteBookingPickerUseCase,
     GetTenantBillingInfoUseCase,
     ListTenantsCreatedBeforeUseCase,
+    {
+      // Unset means nobody is the owner (UC-131). The only input is the owner slug.
+      provide: PLATFORM_OWNER_POLICY,
+      useFactory: (config: IApplicationConfig) =>
+        new PlatformOwnerPolicy(config.getOptional('PLATFORM_OWNER_TENANT_SLUG')),
+      inject: [APPLICATION_CONFIG],
+    },
   ],
   exports: [
     GetTenantByIdUseCase,
@@ -49,6 +63,7 @@ import { TypeOrmTenantRepository } from './infrastructure/repositories/typeorm-t
     TENANT_SETTINGS_PORT,
     TENANT_DIRECTORY_PORT,
     FRONTEND_REVALIDATION_PORT,
+    PLATFORM_OWNER_POLICY,
   ],
 })
 export class PlatformSettingsModule {}

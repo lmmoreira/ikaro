@@ -16,6 +16,9 @@ const MANAGER_ONLY_ROUTES = [
   '/dashboard/resources',
   '/dashboard/scheduling-exceptions',
   '/dashboard/billing',
+  // "Somente Ikaro" (M26-S42): staff never reach it. A manager of another tenant gets the layout's
+  // not-found page, because only the backend knows who the platform owner is.
+  '/dashboard/platform',
 ];
 
 function isManagerOnlyRoute(pathname: string): boolean {

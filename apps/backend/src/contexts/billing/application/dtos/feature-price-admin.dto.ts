@@ -36,25 +36,34 @@ const percentField = z
     message: 'percent allows at most 2 decimals',
   });
 
+const createFeaturePriceFields = {
+  countryCode: CountryCodeSchema,
+  cycle: z.enum(PRICE_CYCLE_VALUES),
+  amountMinor: amountMinorField,
+  currency: z.string().trim().length(3).toUpperCase(),
+};
+const hideFeaturePriceFields = {
+  countryCode: CountryCodeSchema,
+  cycle: z.enum(PRICE_CYCLE_VALUES),
+  selectable: z.literal(false),
+};
+
 /** `PUT /internal/billing/feature-prices`, create shape: a new price with its first amount. */
 const CreateFeaturePriceBodySchema = PlanSelectionItemSchema.and(
-  z.object({
-    countryCode: CountryCodeSchema,
-    cycle: z.enum(PRICE_CYCLE_VALUES),
-    amountMinor: amountMinorField,
-    currency: z.string().trim().length(3).toUpperCase(),
-    ...operatorFields,
-  }),
+  z.object({ ...createFeaturePriceFields, ...operatorFields }),
 );
 
 /** `PUT /internal/billing/feature-prices`, hide shape: `selectable: false` on an existing price. */
 const HideFeaturePriceBodySchema = PlanSelectionItemSchema.and(
-  z.object({
-    countryCode: CountryCodeSchema,
-    cycle: z.enum(PRICE_CYCLE_VALUES),
-    selectable: z.literal(false),
-    ...operatorFields,
-  }),
+  z.object({ ...hideFeaturePriceFields, ...operatorFields }),
+);
+
+/** The owner's dashboard bodies (M26-S42): the same two shapes without `operator`, which the controller sets. */
+export const OwnerCreateFeaturePriceBodySchema = PlanSelectionItemSchema.and(
+  z.object({ ...createFeaturePriceFields, reason: operatorFields.reason }),
+);
+export const OwnerHideFeaturePriceBodySchema = PlanSelectionItemSchema.and(
+  z.object({ ...hideFeaturePriceFields, reason: operatorFields.reason }),
 );
 
 // A body with `selectable` is a hide; anything else is a create (so a malformed create reports its
@@ -64,6 +73,12 @@ export const PutFeaturePriceSchema = z.union([
   CreateFeaturePriceBodySchema,
 ]);
 export type PutFeaturePriceDto = z.infer<typeof PutFeaturePriceSchema>;
+
+export const OwnerPutFeaturePriceSchema = z.union([
+  OwnerHideFeaturePriceBodySchema,
+  OwnerCreateFeaturePriceBodySchema,
+]);
+export type OwnerPutFeaturePriceDto = z.infer<typeof OwnerPutFeaturePriceSchema>;
 
 export const AdjustFeaturePricesSchema = z.object({
   countryCode: CountryCodeSchema,

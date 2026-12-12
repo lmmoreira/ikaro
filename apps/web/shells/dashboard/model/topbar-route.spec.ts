@@ -70,3 +70,41 @@ describe('resolveTopbarRouteState: the other sections still resolve as before', 
     expect(resolve(pathname).pageTitle).toBe(key);
   });
 });
+
+describe('resolveTopbarRouteState: "Somente Ikaro" (M26-S42)', () => {
+  it.each([
+    ['/dashboard/platform/accounts', 'nav.platformAccounts'],
+    ['/dashboard/platform/prices', 'nav.platformPrices'],
+  ])('titles the list %s with its nav label and no back link', (pathname, title) => {
+    const state = resolve(pathname);
+
+    expect(state.pageTitle).toBe(title);
+    expect(state.backHref).toBeNull();
+  });
+
+  it.each(['suspend', 'unsuspend', 'grace', 'exempt'])(
+    'gives the account %s page its own title and a back link to Contas',
+    (action) => {
+      const state = resolve(
+        `/dashboard/platform/accounts/0197b0a0-0000-7000-8000-0000000000a1/${action}`,
+      );
+
+      expect(state.pageTitle).toBe(`platform.accounts.${action}.pageTitle`);
+      expect(state.backHref).toBe('/dashboard/platform/accounts');
+      expect(state.backLabel).toBe('nav.platformAccounts');
+    },
+  );
+
+  it.each([
+    ['/dashboard/platform/prices/adjust', 'adjust'],
+    ['/dashboard/platform/prices/new', 'new'],
+    ['/dashboard/platform/prices/HOTSITE/BR/STANDARD/schedule', 'schedule'],
+    ['/dashboard/platform/prices/CHATBOT/BR/PLUS/unselect', 'unselect'],
+  ])('gives %s its own title and a back link to Preços', (pathname, action) => {
+    const state = resolve(pathname);
+
+    expect(state.pageTitle).toBe(`platform.prices.${action}.pageTitle`);
+    expect(state.backHref).toBe('/dashboard/platform/prices');
+    expect(state.backLabel).toBe('nav.platformPrices');
+  });
+});

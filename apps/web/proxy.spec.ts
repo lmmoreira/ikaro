@@ -193,6 +193,27 @@ describe('proxy', () => {
     },
   );
 
+  // "Somente Ikaro" (M26-S42): a manager reaches the layout (which decides owner or not-found), staff never.
+  const PLATFORM_PATHS = [
+    '/dashboard/platform/accounts',
+    '/dashboard/platform/prices/adjust',
+    '/dashboard/platform/accounts/t-1/suspend',
+  ];
+
+  it.each(PLATFORM_PATHS)('redirects a STAFF token away from %s (manager-only)', async (path) => {
+    const response = await proxy(makeRequest(path, validStaffToken));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard');
+  });
+
+  it.each(PLATFORM_PATHS)('passes %s through with a valid MANAGER token', async (path) => {
+    const response = await proxy(makeRequest(path, validManagerToken));
+
+    expect(response.status).not.toBe(307);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
   it('sends a request with no token on /dashboard/billing to the login page', async () => {
     const response = await proxy(makeRequest('/dashboard/billing'));
 

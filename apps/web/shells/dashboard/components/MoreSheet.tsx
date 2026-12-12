@@ -130,6 +130,26 @@ export function MoreSheet({
           </>
         )}
 
+        {nav.sheetPlatform.length > 0 && (
+          <>
+            <p className="px-5 pb-1 pt-3 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-gray-900/40">
+              {t('nav.platformOnly')}
+            </p>
+            {nav.sheetPlatform.map(({ href, labelKey, Icon, disabled }) => (
+              <ShellNavLink
+                key={href}
+                href={href}
+                disabled={disabled}
+                onClick={onClose}
+                className={sheetItemClass(disabled)}
+              >
+                <Icon className="h-5 w-5 shrink-0 opacity-60" />
+                {t(labelKey)}
+              </ShellNavLink>
+            ))}
+          </>
+        )}
+
         {/* Sair */}
         <div className="mt-1 border-t border-gray-100 px-5 py-3">
           <a

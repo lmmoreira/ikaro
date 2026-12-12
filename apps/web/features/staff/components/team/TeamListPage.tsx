@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { StaffListItem, StaffStatus } from '@ikaro/types';
 import { FloatingCreateButton } from '@/shared/components/ui/floating-create-button';
-import { Card } from '@/shared/components/ui/card';
+import { ListCard, ListCardMessage, ListCardRows } from '@/shared/components/ui/list-card';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { MemberRow } from './MemberRow';
@@ -77,25 +77,28 @@ export function TeamListPage({
         </FeedbackMessage>
       )}
 
-      <Card className="overflow-hidden" data-testid="team-list-card">
-        <div className="space-y-3 border-b border-border p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {FILTERS.map(({ key, labelKey }) => (
-              <FilterChip key={key} selected={filter === key} onClick={() => setFilter(key)}>
-                {t(labelKey, { count: counts[key] })}
-              </FilterChip>
-            ))}
-          </div>
+      <ListCard
+        data-testid="team-list-card"
+        header={
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {FILTERS.map(({ key, labelKey }) => (
+                <FilterChip key={key} selected={filter === key} onClick={() => setFilter(key)}>
+                  {t(labelKey, { count: counts[key] })}
+                </FilterChip>
+              ))}
+            </div>
 
-          {hasMore && (
-            <p className="text-sm text-gray-500" data-testid="team-list-truncated-notice">
-              {t('truncatedNotice')}
-            </p>
-          )}
-        </div>
-
+            {hasMore && (
+              <p className="text-sm text-gray-500" data-testid="team-list-truncated-notice">
+                {t('truncatedNotice')}
+              </p>
+            )}
+          </>
+        }
+      >
         {filteredMembers.length > 0 ? (
-          <div className="divide-y divide-border">
+          <ListCardRows>
             {filteredMembers.map((member) => (
               <MemberRow
                 key={member.id}
@@ -103,11 +106,11 @@ export function TeamListPage({
                 isCurrentUser={member.id === currentStaffId}
               />
             ))}
-          </div>
+          </ListCardRows>
         ) : (
-          <div className="px-4 py-10 text-center text-sm text-gray-500">{t('empty')}</div>
+          <ListCardMessage>{t('empty')}</ListCardMessage>
         )}
-      </Card>
+      </ListCard>
 
       <FloatingCreateButton href="/dashboard/team/invite" label={t('invite')} />
     </div>

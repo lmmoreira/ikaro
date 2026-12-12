@@ -112,6 +112,15 @@ describe('BottomNav', () => {
       'the billing cancel confirmation page (its action bar owns the bottom edge)',
       '/dashboard/billing/cancel',
     ],
+    [
+      'an owner account action page (its action bar owns the bottom edge)',
+      '/dashboard/platform/accounts/0197b0a0-0000-7000-8000-0000000000a1/suspend',
+    ],
+    ['the owner price adjustment page', '/dashboard/platform/prices/adjust'],
+    [
+      'the owner page that stops offering a price',
+      '/dashboard/platform/prices/HOTSITE/BR/STANDARD/unselect',
+    ],
   ])('hides itself on %s', (_label, pathname) => {
     vi.mocked(usePathname).mockReturnValue(pathname);
     const { container } = render(

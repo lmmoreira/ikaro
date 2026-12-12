@@ -44,6 +44,19 @@ export const UNGATED_ROUTES: readonly string[] = [
   // The cancel confirmation (M26-S31) is a page of its own, and the registry spec requires every
   // `page.tsx` to be listed exactly: the prefix match of `featureForPath` is not enough for it.
   '/dashboard/billing/cancel',
+  // "Somente Ikaro" (M26-S42): the platform owner's own pages. They sell nothing and belong to no feature,
+  // so a missing feature never locks them; the owner flag (layout `notFound()`, backend guard) gates them.
+  '/dashboard/platform',
+  '/dashboard/platform/accounts',
+  '/dashboard/platform/accounts/[tenantId]/suspend',
+  '/dashboard/platform/accounts/[tenantId]/unsuspend',
+  '/dashboard/platform/accounts/[tenantId]/grace',
+  '/dashboard/platform/accounts/[tenantId]/exempt',
+  '/dashboard/platform/prices',
+  '/dashboard/platform/prices/adjust',
+  '/dashboard/platform/prices/new',
+  '/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule',
+  '/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/unselect',
 ];
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

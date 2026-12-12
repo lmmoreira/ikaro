@@ -1,4 +1,10 @@
 export { provisionTenant, removeFeatures } from './provisioning';
+export {
+  deleteScheduledVersions,
+  readScheduledVersions,
+  snapshotPendingVersions,
+} from './price-versions';
+export type { PriceKey, ScheduledVersion } from './price-versions';
 export { assertCleanClockNow, backendClock, clockTest } from './billing-clock';
 export type { BillingClock, ClockStep } from './clock-scope';
 export { publishBillingCron, simulateProviderEvent } from './billing-simulate';

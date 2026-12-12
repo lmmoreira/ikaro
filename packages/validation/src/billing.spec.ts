@@ -3,6 +3,10 @@ import {
   BillingIdentityUpdateSchema,
   CHATBOT_TIERS,
   FEATURE_KEYS,
+  OperatorAccountsQuerySchema,
+  OwnerExtendGraceSchema,
+  OwnerOperatorActionSchema,
+  OwnerSetExemptSchema,
   PlanPreviewSchema,
 } from './billing';
 
@@ -124,5 +128,38 @@ describe('BillingIdentityUpdateSchema (M26-S16)', () => {
     expect(BillingIdentityUpdateSchema.parse({ taxIdType: null, taxId: '529.982.247-25' })).toEqual(
       { taxIdType: null, taxId: '529.982.247-25' },
     );
+  });
+});
+
+describe('owner operator schemas', () => {
+  it('trims the reason and strips an operator a caller sends', () => {
+    expect(OwnerOperatorActionSchema.parse({ reason: '  abuse  ', operator: 'mallory' })).toEqual({
+      reason: 'abuse',
+    });
+  });
+
+  it.each([[''], ['   '], ['x'.repeat(501)]])('NEGATIVE: rejects the reason %j', (reason) => {
+    expect(OwnerOperatorActionSchema.safeParse({ reason }).success).toBe(false);
+  });
+
+  it('grace needs an ISO instant and exempt a boolean', () => {
+    expect(
+      OwnerExtendGraceSchema.safeParse({ reason: 'r', graceUntil: '2027-01-01T00:00:00Z' }).success,
+    ).toBe(true);
+    expect(OwnerExtendGraceSchema.safeParse({ reason: 'r', graceUntil: 'tomorrow' }).success).toBe(
+      false,
+    );
+    expect(OwnerSetExemptSchema.safeParse({ reason: 'r', exempt: 'yes' }).success).toBe(false);
+  });
+
+  it('accounts query defaults to 25/0, coerces, and bounds the page', () => {
+    expect(OperatorAccountsQuerySchema.parse({})).toEqual({ limit: 25, offset: 0 });
+    expect(OperatorAccountsQuerySchema.parse({ limit: '100', status: 'ACTIVE' })).toEqual({
+      limit: 100,
+      offset: 0,
+      status: 'ACTIVE',
+    });
+    expect(OperatorAccountsQuerySchema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(OperatorAccountsQuerySchema.safeParse({ status: 'GONE' }).success).toBe(false);
   });
 });

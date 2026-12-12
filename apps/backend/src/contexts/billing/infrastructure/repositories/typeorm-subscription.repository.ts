@@ -134,6 +134,7 @@ export class TypeOrmSubscriptionRepository
   ): Promise<{ items: OperatorSubscriptionSummary[]; total: number }> {
     const builder = this.repo.createQueryBuilder('s');
     if (query.status) builder.where('s.status = :status', { status: query.status });
+    if (query.tenantId) builder.andWhere('s.tenantId = :tenantId', { tenantId: query.tenantId });
     const [rows, total] = await builder
       .orderBy('s.createdAt', 'DESC')
       .addOrderBy('s.id', 'DESC')

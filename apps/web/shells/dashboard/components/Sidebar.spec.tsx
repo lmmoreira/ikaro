@@ -12,14 +12,21 @@ import { Sidebar as SidebarView } from './Sidebar';
 type SidebarProps = Omit<ComponentProps<typeof SidebarView>, 'nav'> & {
   readonly leadFormEnabled: boolean;
   readonly operational?: boolean;
+  readonly isPlatformOwner?: boolean;
 };
 
-function Sidebar({ leadFormEnabled, operational, ...props }: SidebarProps): React.JSX.Element {
+function Sidebar({
+  leadFormEnabled,
+  operational,
+  isPlatformOwner,
+  ...props
+}: SidebarProps): React.JSX.Element {
   const nav = resolveDashboardNav({
     role: props.role,
     lockedFeatures: props.lockedFeatures,
     toggles: { leadForm: leadFormEnabled },
     operational,
+    isPlatformOwner,
   });
   return <SidebarView {...props} nav={nav} />;
 }
@@ -39,6 +46,9 @@ vi.mock('next-intl', () => ({
       'nav.billing': 'Assinatura',
       'nav.hotsite': 'Hotsite',
       'nav.managerOnly': 'Somente Gerente',
+      'nav.platformOnly': 'Somente Ikaro',
+      'nav.platformAccounts': 'Contas',
+      'nav.platformPrices': 'Preços',
       'sidebar.roleManager': 'Gerente',
       'sidebar.roleStaff': 'Staff',
       'sidebar.signOut': 'Sair',
@@ -576,5 +586,51 @@ describe('Sidebar for a suspended tenant (UC-121)', () => {
     expect(screen.getByRole('link', { name: /Agenda/ })).toHaveAttribute('href');
     expect(screen.getByRole('link', { name: /Equipe/ })).not.toHaveAttribute('aria-disabled');
     expect(countQuery).toHaveBeenCalled();
+  });
+});
+
+describe('Sidebar: "Somente Ikaro" (M26-S42)', () => {
+  const renderAs = (role: 'STAFF' | 'MANAGER', isPlatformOwner: boolean) =>
+    render(
+      <Sidebar
+        tenantName="Ikaro"
+        tenantSlug="ikaro"
+        userName="Marina Costa"
+        role={role}
+        leadFormEnabled={false}
+        lockedFeatures={[]}
+        isPlatformOwner={isPlatformOwner}
+      />,
+    );
+
+  it('shows the label, then Contas and Preços, below the manager section for the owner', () => {
+    renderAs(MANAGER, true);
+
+    const label = screen.getByTestId('sidebar-platform-label');
+    expect(label).toHaveTextContent('Somente Ikaro');
+    expect(screen.getByTestId('sidebar-nav-platform-accounts')).toHaveAttribute(
+      'href',
+      '/dashboard/platform/accounts',
+    );
+    expect(screen.getByTestId('sidebar-nav-platform-prices')).toHaveAttribute(
+      'href',
+      '/dashboard/platform/prices',
+    );
+    expect(
+      screen.getByText('Somente Gerente').compareDocumentPosition(label) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['a manager of another tenant', MANAGER, false],
+    ['staff', STAFF, false],
+    ['staff even when told the tenant is the owner', STAFF, true],
+  ] as const)('NEGATIVE: shows nothing for %s', (_who, role, isPlatformOwner) => {
+    renderAs(role, isPlatformOwner);
+
+    expect(screen.queryByTestId('sidebar-platform-label')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sidebar-nav-platform-accounts')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sidebar-nav-platform-prices')).not.toBeInTheDocument();
   });
 });

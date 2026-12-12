@@ -2,31 +2,21 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 import type { useTranslations } from 'next-intl';
 import type { CustomerSearchListResponse } from '@ikaro/types';
-import { Avatar, AvatarFallback } from '@/shared/components/ui/avatar';
 import { Badge } from '@/shared/components/ui/badge';
 import { Card } from '@/shared/components/ui/card';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { cn } from '@/shared/utils/cn';
-import { getInitials } from '@/shared/utils/initials';
+import { InitialsAvatar, avatarToneAt } from '@/shared/components/ui/initials-avatar';
+import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
 
 const SKELETON_ROW_KEYS = ['top', 'middle', 'bottom'] as const;
-const AVATAR_FALLBACK_CLASSES = [
-  'bg-blue-600',
-  'bg-violet-600',
-  'bg-cyan-600',
-  'bg-amber-600',
-  'bg-pink-600',
-] as const;
 
 function LoyaltySearchSkeleton(): React.JSX.Element {
   return (
-    <Card className="overflow-hidden">
-      <div className="space-y-0">
+    <ListCard>
+      <ListCardRows>
         {SKELETON_ROW_KEYS.map((key) => (
-          <div
-            key={key}
-            className="flex items-center gap-3 border-b border-gray-100 px-4 py-4 last:border-b-0"
-          >
+          <div key={key} className="flex items-center gap-3 px-4 py-4">
             <div className="h-10 w-10 rounded-full bg-gray-100" />
             <div className="min-w-0 flex-1 space-y-2">
               <div className="h-4 w-40 rounded bg-gray-100" />
@@ -35,8 +25,8 @@ function LoyaltySearchSkeleton(): React.JSX.Element {
             <div className="h-6 w-16 rounded-full bg-gray-100" />
           </div>
         ))}
-      </div>
-    </Card>
+      </ListCardRows>
+    </ListCard>
   );
 }
 
@@ -67,18 +57,12 @@ function CustomerRow({
   readonly index: number;
   readonly pointsBadge: (count: number) => string;
 }): React.JSX.Element {
-  const avatarClassName = AVATAR_FALLBACK_CLASSES[index % AVATAR_FALLBACK_CLASSES.length];
-
   return (
     <Link
       href={`/dashboard/loyalty/${customer.customerId}`}
-      className="flex items-center gap-3 border-b border-gray-200 px-4 py-3.5 transition-colors hover:bg-gray-50 last:border-b-0"
+      className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-gray-50"
     >
-      <Avatar className="h-10 w-10 shrink-0">
-        <AvatarFallback className={cn('text-xs font-bold text-white', avatarClassName)}>
-          {getInitials(customer.name)}
-        </AvatarFallback>
-      </Avatar>
+      <InitialsAvatar name={customer.name} tone={avatarToneAt(index)} />
 
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-gray-900">{customer.name}</p>
@@ -139,16 +123,18 @@ export function LoyaltySearchResults({
 
   if (customers.length > 0) {
     return (
-      <Card className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-none">
-        {customers.map((customer, index) => (
-          <CustomerRow
-            key={customer.customerId}
-            customer={customer}
-            index={index}
-            pointsBadge={pointsBadge}
-          />
-        ))}
-      </Card>
+      <ListCard>
+        <ListCardRows>
+          {customers.map((customer, index) => (
+            <CustomerRow
+              key={customer.customerId}
+              customer={customer}
+              index={index}
+              pointsBadge={pointsBadge}
+            />
+          ))}
+        </ListCardRows>
+      </ListCard>
     );
   }
 

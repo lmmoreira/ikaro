@@ -10,7 +10,7 @@ import { Badge } from '@/shared/components/ui/badge';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { resolveApiErrorFeedback } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
-import { getInitials } from '@/shared/utils/initials';
+import { InitialsAvatar } from '@/shared/components/ui/initials-avatar';
 import { cn } from '@/shared/utils/cn';
 import { Button } from '@/shared/components/ui/button';
 
@@ -183,12 +183,7 @@ export function MemberRow({ member, isCurrentUser }: MemberRowProps): React.JSX.
         className="absolute inset-0 z-10"
         aria-label={t('viewDetailsAriaLabel', { name: member.name ?? member.email })}
       />
-      <span
-        aria-hidden="true"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600"
-      >
-        {getInitials(member.name)}
-      </span>
+      <InitialsAvatar name={member.name} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-gray-900">
           {member.name ?? member.email}

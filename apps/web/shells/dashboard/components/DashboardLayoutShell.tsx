@@ -43,6 +43,7 @@ export function DashboardLayoutShell({
               leadFormEnabled={shell.leadFormEnabled}
               lockedFeatures={shell.lockedFeatures}
               operational={shell.operational}
+              isPlatformOwner={shell.isPlatformOwner}
               // A locked route shows the locked page, so the section's create action goes with it.
               topbarAction={isShellRouteLocked(shell) ? null : (topbarAction ?? null)}
             >

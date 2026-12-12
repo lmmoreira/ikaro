@@ -56,6 +56,8 @@ export interface ListAffectedByPriceChangeQuery {
 
 export interface ListOperatorSubscriptionsQuery {
   status?: SubscriptionStatus;
+  /** Narrows the page to one tenant's subscription (`UNIQUE (tenant_id)`). */
+  tenantId?: string;
   limit: number;
   offset: number;
 }

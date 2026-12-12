@@ -1,9 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PlatformErrorCode } from '@ikaro/types/protocol/errors';
 import { GetTenantBillingInfoUseCase } from '../../../platform/application/use-cases/get-tenant-billing-info.use-case';
+import {
+  PLATFORM_OWNER_POLICY,
+  PlatformOwnerPolicy,
+} from '../../../platform/domain/platform-owner.policy';
+import { GetTenantsUseCase } from '../../../platform/application/use-cases/get-tenants.use-case';
 import { ListTenantsCreatedBeforeUseCase } from '../../../platform/application/use-cases/list-tenants-created-before.use-case';
 import type {
   BillingTenantCursor,
+  BillingTenantIdentity,
   BillingTenantInfo,
   IBillingPlatformPort,
 } from '../../application/ports/billing-platform.port';
@@ -15,7 +21,25 @@ export class BillingPlatformAdapter implements IBillingPlatformPort {
   constructor(
     private readonly getTenantBillingInfo: GetTenantBillingInfoUseCase,
     private readonly listTenantsCreatedBeforeUseCase: ListTenantsCreatedBeforeUseCase,
+    private readonly getTenants: GetTenantsUseCase,
+    @Inject(PLATFORM_OWNER_POLICY) private readonly ownerPolicy: PlatformOwnerPolicy,
   ) {}
+
+  async isPlatformOwner(tenantId: string): Promise<boolean> {
+    try {
+      const info = await this.getTenantBillingInfo.execute({ tenantId });
+      return this.ownerPolicy.isOwner(info.slug);
+    } catch (err: unknown) {
+      if (isTenantNotFound(err)) return false;
+      throw err;
+    }
+  }
+
+  async getTenantIdentities(tenantIds: readonly string[]): Promise<BillingTenantIdentity[]> {
+    if (tenantIds.length === 0) return [];
+    const { items } = await this.getTenants.execute({ ids: [...tenantIds] });
+    return items.map((t) => ({ tenantId: t.id, name: t.name, slug: t.slug }));
+  }
 
   listTenantsCreatedBefore(
     cutoff: Date,

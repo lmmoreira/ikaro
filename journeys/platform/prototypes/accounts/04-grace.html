@@ -74,7 +74,7 @@
 
   <!--
     COMPONENT: AccountActionPage (action = grace)
-    FILE:      apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx  (GAP — M26-S42)
+    FILE:      apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx  (EXISTS — M26-S42)
     BFF CALL:  POST /v1/billing/operator/accounts/:tenantId/grace  { graceUntil (ISO-8601 UTC), reason }  →  200  |  409 BILLING_GRACE_NOT_ALLOWED (not PAST_DUE, or the date is earlier than pastDueSince + 14 days or an existing grace) | 409 BILLING_CONCURRENT_MODIFICATION
 
   -->
