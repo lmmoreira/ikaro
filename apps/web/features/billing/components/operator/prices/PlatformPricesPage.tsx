@@ -52,7 +52,7 @@ function DoneMessage({ currency }: Readonly<{ currency: string }>): React.JSX.El
 
 function RowsSkeleton(): React.JSX.Element {
   return (
-    <ul aria-busy="true" data-testid="prices-skeleton" className="divide-y">
+    <ul aria-busy="true" data-testid="prices-skeleton" className="divide-y divide-border">
       {[0, 1, 2, 3].map((n) => (
         <li key={n} className="flex items-center gap-3 px-4 py-4">
           <div className="h-10 w-10 animate-pulse rounded-full bg-gray-100" />
@@ -83,21 +83,6 @@ export function PlatformPricesPage(): React.JSX.Element {
   return (
     <div className="space-y-4">
       <DoneMessage currency={currency} />
-      <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
-        <legend className="sr-only">{t('country.aria')}</legend>
-        {COUNTRIES.map((code) => (
-          <FilterChip
-            key={code}
-            selected={country === code}
-            onClick={() => setCountry(code)}
-            data-testid="prices-country"
-            data-country={code}
-          >
-            {t(`country.${code}`)}
-          </FilterChip>
-        ))}
-      </fieldset>
-
       <Card>
         <CardContent className="space-y-3 p-5">
           <p className="text-sm text-gray-600">{t('intro', { days: PRICE_INCREASE_MIN_DAYS })}</p>
@@ -111,7 +96,23 @@ export function PlatformPricesPage(): React.JSX.Element {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden">
+        <div className="border-b border-border p-4">
+          <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
+            <legend className="sr-only">{t('country.aria')}</legend>
+            {COUNTRIES.map((code) => (
+              <FilterChip
+                key={code}
+                selected={country === code}
+                onClick={() => setCountry(code)}
+                data-testid="prices-country"
+                data-country={code}
+              >
+                {t(`country.${code}`)}
+              </FilterChip>
+            ))}
+          </fieldset>
+        </div>
         <CardContent className="p-0">
           {query.isError ? (
             <div className="p-5">
@@ -132,7 +133,7 @@ export function PlatformPricesPage(): React.JSX.Element {
             </p>
           ) : null}
           {query.data !== undefined && query.data.items.length > 0 ? (
-            <ul className="divide-y" data-testid="prices-list">
+            <ul className="divide-y divide-border" data-testid="prices-list">
               {query.data.items.map((price) => (
                 <PriceRow
                   key={`${price.featureKey}-${price.tier}-${price.cycle}`}

@@ -94,7 +94,10 @@ export function PriceAdjustPreview({
             </p>
           </div>
 
-          <ul className="divide-y rounded-md border" data-testid="adjust-changes">
+          <ul
+            className="divide-y divide-border rounded-md border border-border"
+            data-testid="adjust-changes"
+          >
             {preview.batchPreview.map((row) => (
               <li
                 key={`${row.featureKey}-${row.tier}-${row.cycle}`}

@@ -101,6 +101,39 @@ describe('PriceAdjustPage', () => {
     expect(screen.queryByTestId('adjust-load-error')).not.toBeInTheDocument();
   });
 
+  it('NEGATIVE: locks the form while the preview is pending and applies exactly what was previewed', async () => {
+    const user = userEvent.setup();
+    let release: (value: BillingOperatorAdjustPreviewResponse) => void = () => undefined;
+    api.previewOperatorAdjust.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    renderPage();
+    await fill(user);
+
+    await user.click(screen.getByTestId('adjust-preview'));
+
+    await waitFor(() => expect(screen.getByTestId('adjust-percent')).toBeDisabled());
+    expect(screen.getByTestId('adjust-reason')).toBeDisabled();
+    expect(screen.getByTestId('adjust-effective')).toBeDisabled();
+    expect(screen.getByTestId('adjust-round')).toBeDisabled();
+
+    release(PREVIEW);
+    await user.click(await screen.findByTestId('adjust-apply'));
+
+    await waitFor(() => expect(api.applyOperatorAdjust).toHaveBeenCalled());
+    expect(api.applyOperatorAdjust).toHaveBeenCalledWith(
+      expect.objectContaining({
+        percent: 10,
+        roundToMinor: 1,
+        effectiveFrom: '2027-01-25',
+        reason: 'Reajuste anual',
+        expectedPreviewHash: 'hash-1',
+      }),
+    );
+  });
+
   it('previews with the typed values and the default exact rounding, saving nothing', async () => {
     const user = userEvent.setup();
     renderPage();

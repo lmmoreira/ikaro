@@ -51,7 +51,7 @@ function DoneMessage(): React.JSX.Element | null {
 
 function RowsSkeleton(): React.JSX.Element {
   return (
-    <ul aria-busy="true" data-testid="accounts-skeleton" className="divide-y">
+    <ul aria-busy="true" data-testid="accounts-skeleton" className="divide-y divide-border">
       {[0, 1, 2, 3].map((n) => (
         <li key={n} className="flex items-center gap-3 px-4 py-4">
           <div className="h-10 w-10 animate-pulse rounded-full bg-gray-100" />
@@ -92,22 +92,23 @@ export function PlatformAccountsPage(): React.JSX.Element {
   return (
     <div className="space-y-4">
       <DoneMessage />
-      <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
-        <legend className="sr-only">{t('filter.aria')}</legend>
-        {(['ALL', ...ACCOUNT_FILTERS] as const).map((key) => (
-          <FilterChip
-            key={key}
-            selected={filter === key}
-            onClick={() => choose(key)}
-            data-testid="accounts-filter"
-            data-filter={key}
-          >
-            {label(key)}
-          </FilterChip>
-        ))}
-      </fieldset>
-
-      <Card>
+      <Card className="overflow-hidden">
+        <div className="border-b border-border p-4">
+          <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
+            <legend className="sr-only">{t('filter.aria')}</legend>
+            {(['ALL', ...ACCOUNT_FILTERS] as const).map((key) => (
+              <FilterChip
+                key={key}
+                selected={filter === key}
+                onClick={() => choose(key)}
+                data-testid="accounts-filter"
+                data-filter={key}
+              >
+                {label(key)}
+              </FilterChip>
+            ))}
+          </fieldset>
+        </div>
         <CardContent className="p-0">
           {query.isError ? (
             <div className="p-5">
@@ -134,7 +135,7 @@ export function PlatformAccountsPage(): React.JSX.Element {
             </div>
           ) : null}
           {query.data !== undefined && query.data.items.length > 0 ? (
-            <ul className="divide-y" data-testid="accounts-list">
+            <ul className="divide-y divide-border" data-testid="accounts-list">
               {query.data.items.map((account, index) => (
                 <AccountRow
                   key={account.tenantId}

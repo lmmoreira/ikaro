@@ -65,6 +65,9 @@ export function PriceAdjustPage({
   const [values, setValues] = useState<AdjustValues>(EMPTY);
   const [invalid, setInvalid] = useState<readonly AdjustField[]>([]);
   const [preview, setPreview] = useState<BillingOperatorAdjustPreviewResponse | null>(null);
+  // The exact request the preview was run with: the preview screen and the apply use this one, never the
+  // form's current fields.
+  const [previewed, setPreviewed] = useState<OperatorAdjustRequest | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
 
   const request = useMemo<OperatorAdjustRequest | null>(() => {
@@ -96,18 +99,20 @@ export function PriceAdjustPage({
     setInvalid(bad);
     if (bad.length > 0 || request === null) return;
     try {
-      setPreview(await previewMutation.mutateAsync(request));
+      const result = await previewMutation.mutateAsync(request);
+      setPreviewed(request);
+      setPreview(result);
     } catch (error) {
       setFailure(error);
     }
   }
 
   async function apply(): Promise<void> {
-    if (preview === null || request === null) return;
+    if (preview === null || previewed === null) return;
     setFailure(null);
     try {
       const done = await applyMutation.mutateAsync({
-        ...request,
+        ...previewed,
         expectedPreviewHash: preview.previewHash,
       });
       const query = new URLSearchParams({
@@ -140,6 +145,7 @@ export function PriceAdjustPage({
               ? {
                   onRetry: () => {
                     setPreview(null);
+                    setPreviewed(null);
                     setFailure(null);
                   },
                   retryLabel: t('preview.regenerate'),
@@ -150,12 +156,13 @@ export function PriceAdjustPage({
       <PriceAdjustPreview
         preview={preview}
         countryCode={countryCode}
-        percent={request?.percent ?? 0}
-        roundToMinor={values.roundToMinor}
+        percent={previewed?.percent ?? 0}
+        roundToMinor={previewed?.roundToMinor ?? values.roundToMinor}
         formatters={formatters}
         onApply={() => void apply()}
         onBack={() => {
           setPreview(null);
+          setPreviewed(null);
           setFailure(null);
         }}
         pending={applyMutation.isPending}
