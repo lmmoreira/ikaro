@@ -1,0 +1,134 @@
+# Billing — Operator price changes (UC-112). LOCAL USE ONLY.
+# In staging and production the backend is on internal ingress: use scripts/billing-operator.sh from
+# the relay VM shell instead (docs/RUNBOOKS.md § Operator cases). Every route needs both keys.
+#
+# `operator` is your name (stored on each price version as `created_by`); `reason` is required.
+#
+# A percentage change is two calls: the dry run (`?dryRun=true`) shows the new amounts, the prices it
+# leaves alone, how many tenants it reaches and a `previewHash`; the apply sends that hash back as
+# `expectedPreviewHash`. If the prices moved in between, the apply is refused (409
+# BILLING_PRICE_BATCH_CHANGED): run the dry run again.
+#
+# Notice: an increase needs at least 40 days (30 days of notice plus the 10-day invoice lead), a
+# decrease only a date after today (the country's own calendar). Less is 422
+# BILLING_PRICE_NOTICE_TOO_SHORT with the minimum in `params.minNoticeDays`.
+#
+# Prerequisites:
+#   1. pnpm infra:up
+#   2. pnpm --filter @ikaro/backend run dev
+#
+# REST Client environment: select "local" in VS Code status bar
+
+@baseUrl     = {{backendUrl}}
+@internalKey = {{$dotenv INTERNAL_API_KEY}}
+@platformKey = {{$dotenv PLATFORM_ADMIN_KEY}}
+# The service-period start from which the new amounts are invoiced.
+@effectiveFrom = 2027-03-01
+# Paste the previewHash of the dry run here before applying.
+@previewHash = 0000000000000000000000000000000000000000000000000000000000000000
+
+### Dry run of a +10% adjustment of every BR price, rounded to the cent. Saves and sends nothing
+POST {{baseUrl}}/internal/billing/feature-prices/adjust?dryRun=true
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{
+  "countryCode": "BR",
+  "percent": 10,
+  "roundToMinor": 1,
+  "effectiveFrom": "{{effectiveFrom}}",
+  "operator": "Your Name",
+  "reason": "annual adjustment"
+}
+
+###
+
+### Apply the same adjustment: versions and the per-tenant announcements in one transaction (201)
+POST {{baseUrl}}/internal/billing/feature-prices/adjust
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{
+  "countryCode": "BR",
+  "percent": 10,
+  "roundToMinor": 1,
+  "effectiveFrom": "{{effectiveFrom}}",
+  "expectedPreviewHash": "{{previewHash}}",
+  "operator": "Your Name",
+  "reason": "annual adjustment"
+}
+
+###
+
+### Round to R$ 1,00 (100 centavos) and leave two prices out
+POST {{baseUrl}}/internal/billing/feature-prices/adjust?dryRun=true
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{
+  "countryCode": "BR",
+  "percent": 7.5,
+  "roundToMinor": 100,
+  "effectiveFrom": "{{effectiveFrom}}",
+  "exclude": [
+    { "featureKey": "HOTSITE", "tier": "STANDARD" },
+    { "featureKey": "LEAD_FORM", "tier": "STANDARD" }
+  ],
+  "operator": "Your Name",
+  "reason": "annual adjustment without the entry plans"
+}
+
+###
+
+### One exact price for one feature: dry run (200), then the same body without ?dryRun=true (201)
+POST {{baseUrl}}/internal/billing/feature-prices/HOTSITE/BR/STANDARD/versions?dryRun=true
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{
+  "amountMinor": 5200,
+  "effectiveFrom": "{{effectiveFrom}}",
+  "operator": "Your Name",
+  "reason": "correction"
+}
+
+###
+
+### Create a price (201; 409 BILLING_PRICE_ALREADY_EXISTS when the key exists). Effective today, not announced
+PUT {{baseUrl}}/internal/billing/feature-prices
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{
+  "featureKey": "CHATBOT",
+  "tier": "PLUS",
+  "countryCode": "BR",
+  "cycle": "MONTHLY",
+  "amountMinor": 7900,
+  "currency": "BRL",
+  "operator": "Your Name",
+  "reason": "new offer"
+}
+
+###
+
+### Hide a price from new selection (200): subscribers who hold it keep renewing at it
+PUT {{baseUrl}}/internal/billing/feature-prices
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{
+  "featureKey": "CHATBOT",
+  "tier": "PLUS",
+  "countryCode": "BR",
+  "cycle": "MONTHLY",
+  "selectable": false,
+  "operator": "Your Name",
+  "reason": "stop offering"
+}

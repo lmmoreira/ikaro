@@ -853,7 +853,7 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 - **Consumers:** Notification (consumer `send-billing-reminder-notification`, built in M26-S12, which also creates the topic: dunning email, one template key per kind). **Freshness is Billing's job:** Billing re-checks "charge still open" and "tenant not exempt" immediately before writing the outbox row; Notification does no re-check and has no read port into Billing. A small stale window is accepted and the copy is tolerant
 
 #### **SubscriptionPriceChangeAnnounced**
-- **Trigger:** the operator schedules a list-price change (UC-112). **One event per affected tenant per adjustment** (the envelope requires a `tenantId`, so a platform-wide change fans out per tenant); a tenant with five changed features gets one email
+- **Trigger:** the operator schedules a list-price change (UC-112; **published by M26-S38**: `Subscription.announcePriceChange`, raised for each affected tenant and sent to the outbox with one multi-row insert per page of 500 tenants, in the transaction that writes the versions, never dispatched inline: the sweep delivers). **One event per affected tenant per adjustment** (the envelope requires a `tenantId`, so a platform-wide change fans out per tenant); a tenant with five changed features gets one email
 - **Data:** `changes[]` (`featureKey`, `tier`, `cycle`, `oldAmountMinor`, `newAmountMinor`) limited to the features this tenant actually has, `currency`, `effectiveFrom`, `firstAffectedDueDate`, `newMonthlyTotalMinor` (or the annual total), `batchId?`, `recipientEmail?`
 - **Consumers:** Notification (to the billing email, else the managers; consumer `send-price-change-announced-notification`); `audit-log`
 

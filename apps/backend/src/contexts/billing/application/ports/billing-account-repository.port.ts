@@ -29,6 +29,13 @@ export interface IBillingAccountRepository {
     providerCustomerId: string,
   ): Promise<BillingAccount | null>;
 
+  /**
+   * The billing email of each tenant's account, for a whole page of tenants in one read (the price
+   * announcement resolves a page of recipients without a query per tenant). Only tenants whose
+   * account holds an email appear; the caller treats a missing key as "no billing email".
+   */
+  findBillingEmailsByTenantIds(tenantIds: readonly string[]): Promise<Map<string, string>>;
+
   /** Inserts or updates the account; never writes the country (it lives on the subscription). */
   save(account: BillingAccount): Promise<void>;
 

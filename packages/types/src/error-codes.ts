@@ -395,6 +395,16 @@ export const BillingErrorCode = {
   ALREADY_CANCELLING: 'BILLING_ALREADY_CANCELLING',
   CANCEL_NOT_ALLOWED: 'BILLING_CANCEL_NOT_ALLOWED',
   REACTIVATE_NOT_ALLOWED: 'BILLING_REACTIVATE_NOT_ALLOWED',
+  // The operator's price changes (M26-S38, UC-112): a change with less notice than the Terms
+  // promise, one that changes no price, a currency that is not the country's and a cycle that is
+  // not sold yet (422 each); the active prices moved between the dry run and the apply, and a create
+  // for a price that already exists (409 each).
+  PRICE_NOTICE_TOO_SHORT: 'BILLING_PRICE_NOTICE_TOO_SHORT',
+  PRICE_UNCHANGED: 'BILLING_PRICE_UNCHANGED',
+  PRICE_CURRENCY_MISMATCH: 'BILLING_PRICE_CURRENCY_MISMATCH',
+  CYCLE_NOT_AVAILABLE: 'BILLING_CYCLE_NOT_AVAILABLE',
+  PRICE_BATCH_CHANGED: 'BILLING_PRICE_BATCH_CHANGED',
+  PRICE_ALREADY_EXISTS: 'BILLING_PRICE_ALREADY_EXISTS',
 } as const;
 export type BillingErrorCode = (typeof BillingErrorCode)[keyof typeof BillingErrorCode];
 

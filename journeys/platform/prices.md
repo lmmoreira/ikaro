@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`)
 **Goal:** See every list price with the next scheduled one, raise or lower prices (a percentage over a country, or one exact price on a date), add a price, and stop offering one, with the 40-day notice rule and the affected-tenant count shown before anything is applied.
 **UCs covered:** UC-112 (operator maintains the list prices)
-**Status:** Draft (no screen built; the three price routes are `M26-S38`, not built either; the screens are the proposed story `M26-S42`)
+**Status:** Draft (no screen built; the three price routes are built, `M26-S38`; the screens are the proposed story `M26-S42`)
 
 > The rules (rounding, the 40-day notice, `previewHash`, `announced_at`, the per-tenant announcement email) are `docs/USE_CASES.md` UC-112 and `docs/API_CONTRACTS.md` § Billing — Provider Webhooks and Internal API; they are not restated here. Visibility rule: the same as `accounts.md` (owner's manager only, direct URL looks like a missing page).
 >
@@ -53,7 +53,7 @@ flowchart TD
 | `/dashboard/platform/prices/adjust` (form, preview) | `PriceAdjustForm`, `PriceAdjustPreview` | M26-S42 (proposed) | ❓ GAP |
 | `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule` | `PriceScheduleForm` | M26-S42 (proposed) | ❓ GAP |
 | `/dashboard/platform/prices/new` | `PriceCreateForm` | M26-S42 (proposed) | ❓ GAP |
-| `PUT /internal/billing/feature-prices`, `POST …/adjust`, `POST …/{featureKey}/{countryCode}/{tier}/versions` | `internal-billing-prices-admin.controller.ts` | M26-S38 | ❓ GAP (backend, not built) |
+| `PUT /internal/billing/feature-prices`, `POST …/adjust`, `POST …/{featureKey}/{countryCode}/{tier}/versions` | `internal-billing-prices-admin.controller.ts` | M26-S38 | ✅ Built (backend) |
 
 ## Open questions / gaps
 

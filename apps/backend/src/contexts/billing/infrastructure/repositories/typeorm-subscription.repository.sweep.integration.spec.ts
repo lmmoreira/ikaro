@@ -201,6 +201,9 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
 
       const plan = await explain(
         buildGraceExpiredQuery(dataSource.getRepository(SubscriptionEntity), NOW, 500),
+        // The reminders index serves the same status predicate; on a table whose statistics moved
+        // the planner can prefer it and sort, so the competitor is taken away like the cancel case.
+        ['IDX_billing_subscriptions_reminders'],
       );
 
       expect(plan).toUseIndex('IDX_billing_subscriptions_status_past_due_since');

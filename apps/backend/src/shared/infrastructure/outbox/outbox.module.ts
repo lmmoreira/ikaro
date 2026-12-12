@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventBusModule } from '../event-bus/event-bus.module';
 import { DOMAIN_EVENT_PUBLISHER } from '../../ports/domain-event-publisher.port';
+import { BULK_OUTBOX_PUBLISHER } from '../../ports/bulk-outbox-publisher.port';
 import { OUTBOX_PUBLISHER } from '../../ports/outbox-publisher.port';
 import { OUTBOX_REPOSITORY } from '../../ports/outbox-repository.port';
 import { OutboxDomainEventPublisher } from './outbox-domain-event-publisher';
@@ -25,6 +26,7 @@ import { TypeOrmOutboxRepository } from './typeorm-outbox.repository';
   providers: [
     { provide: OUTBOX_REPOSITORY, useClass: TypeOrmOutboxRepository },
     { provide: OUTBOX_PUBLISHER, useClass: OutboxPublisher },
+    { provide: BULK_OUTBOX_PUBLISHER, useClass: OutboxPublisher },
     { provide: DOMAIN_EVENT_PUBLISHER, useClass: OutboxDomainEventPublisher },
     OutboxRelayService,
     OutboxRelayTriggerHandler,

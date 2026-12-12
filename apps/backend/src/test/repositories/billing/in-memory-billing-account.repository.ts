@@ -17,6 +17,16 @@ export class InMemoryBillingAccountRepository implements IBillingAccountReposito
     return this.findByTenantId(tenantId);
   }
 
+  async findBillingEmailsByTenantIds(tenantIds: readonly string[]): Promise<Map<string, string>> {
+    const wanted = new Set(tenantIds);
+    const emails = new Map<string, string>();
+    for (const account of this.saved) {
+      const address = account.billingEmail?.address;
+      if (wanted.has(account.tenantId) && address) emails.set(account.tenantId, address);
+    }
+    return emails;
+  }
+
   async findByProviderCustomerIdForJob(
     provider: BillingProvider,
     providerCustomerId: string,

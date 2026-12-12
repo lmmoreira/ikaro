@@ -284,5 +284,11 @@
   "BILLING_PROVISIONING": "We are still preparing your account. Try again in a moment.",
   "BILLING_ALREADY_CANCELLING": "The subscription is already scheduled to be cancelled.",
   "BILLING_CANCEL_NOT_ALLOWED": "There is no active subscription to cancel.",
-  "BILLING_REACTIVATE_NOT_ALLOWED": "This subscription cannot be reactivated from here. Please contact us."
+  "BILLING_REACTIVATE_NOT_ALLOWED": "This subscription cannot be reactivated from here. Please contact us.",
+  "BILLING_PRICE_NOTICE_TOO_SHORT": "The effective date is too close: a price change needs more notice.",
+  "BILLING_PRICE_UNCHANGED": "This change would not alter any price.",
+  "BILLING_PRICE_CURRENCY_MISMATCH": "The price currency does not match the currency of the country.",
+  "BILLING_CYCLE_NOT_AVAILABLE": "This billing cycle is not available yet.",
+  "BILLING_PRICE_BATCH_CHANGED": "The prices changed since the preview. Run the preview again before applying.",
+  "BILLING_PRICE_ALREADY_EXISTS": "A price already exists for this feature, country, tier and cycle."
 }

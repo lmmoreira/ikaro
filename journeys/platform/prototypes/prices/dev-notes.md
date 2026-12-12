@@ -17,7 +17,7 @@ Everything in code is English; Portuguese is only the visible copy.
 | `…/prices/PriceAdjustForm.tsx`, `PriceAdjustPreview.tsx`, `PriceScheduleForm.tsx`, `PriceCreateForm.tsx`, `PriceUnselectConfirm.tsx` (+ `.spec.tsx`) | ❌ GAP | Create |
 | `apps/web/features/billing/api/operator-prices.ts`, `hooks/useOperatorPrices.ts`, `model/price-change.ts` | ❌ GAP | Create: fetchers, the rounding display helper, the 40-day minimum date |
 | `apps/bff/src/features/billing/billing-operator.controller.ts` (+ mapper, schemas) | ❌ GAP | Same controller as `accounts` (one operator controller for both pages) |
-| `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-prices-admin.controller.ts` | ❌ GAP (M26-S38) | Built by S38; its guard must also accept the owner's manager (`accounts.md`, "Guard shape") |
+| `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-prices-admin.controller.ts` | ✅ Built (M26-S38) | Key-guarded only (`InternalApiGuard` + `PlatformAdminGuard`); S42 adds the guard that also accepts the owner's manager (`accounts.md`, "Guard shape") |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys, both locales |
 
 ## Screen 1 — Preços list (`PlatformPricesPage`) — `01-prices-list.html`
