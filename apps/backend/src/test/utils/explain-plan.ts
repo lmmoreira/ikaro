@@ -91,20 +91,28 @@ export async function explainPlan(
     if (options.planner?.nestloop === 'off') await runner.query('SET LOCAL enable_nestloop = off');
     if (options.onlyIndex) {
       const specs = 'table' in options.onlyIndex ? [options.onlyIndex] : options.onlyIndex;
-      const dropped: string[] = [];
-      for (const { table, keep } of specs) {
-        const others: Array<{ name: string }> = await runner.query(
-          `SELECT format('%I.%I', n.nspname, i.relname) AS name
-             FROM pg_index x
-             JOIN pg_class i ON i.oid = x.indexrelid
-             JOIN pg_namespace n ON n.oid = i.relnamespace
-            WHERE x.indrelid = $1::regclass AND i.relname <> ALL($2::text[])
-              AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = x.indexrelid)`,
-          [table, typeof keep === 'string' ? [keep] : [...keep]],
-        );
-        dropped.push(...others.map((index) => index.name));
+      // One catalog query for every table of the call: the specs travel as a JSON array of
+      // `{ table, keep: [names] }`, so there is no per-table round trip to loop over.
+      const others: Array<{ name: string }> = await runner.query(
+        `SELECT format('%I.%I', n.nspname, i.relname) AS name
+           FROM jsonb_to_recordset($1::jsonb) AS spec("table" text, keep jsonb)
+           JOIN pg_index x ON x.indrelid = spec."table"::regclass
+           JOIN pg_class i ON i.oid = x.indexrelid
+           JOIN pg_namespace n ON n.oid = i.relnamespace
+          WHERE NOT (spec.keep @> to_jsonb(i.relname::text))
+            AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = x.indexrelid)`,
+        [
+          JSON.stringify(
+            specs.map(({ table, keep }) => ({
+              table,
+              keep: typeof keep === 'string' ? [keep] : keep,
+            })),
+          ),
+        ],
+      );
+      if (others.length) {
+        await runner.query(`DROP INDEX ${others.map((index) => index.name).join(', ')}`);
       }
-      if (dropped.length) await runner.query(`DROP INDEX ${dropped.join(', ')}`);
     }
     if (options.withoutIndexes?.length) {
       const names = options.withoutIndexes.map((index) => `"billing"."${index}"`).join(', ');
