@@ -16,11 +16,6 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-03-10T15:00:00Z');
 const ago = (days: number): Date => new Date(NOW.getTime() - days * DAY_MS);
-// The two indexes that can serve a TRIALING query besides the standalone `trial_ends_at` one.
-const TRIAL_QUERY_COMPETITORS = [
-  'IDX_billing_subscriptions_reminders',
-  'IDX_billing_subscriptions_status_past_due_since',
-] as const;
 
 describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-115)', () => {
   let dataSource: DataSource;
@@ -37,15 +32,19 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
     return tenantId;
   };
 
-  // Plans the exact SQL the repository runs (sequential scans off, see `explainPlan`). Two partial
-  // indexes that can both serve a query tie on the statistics of an empty table, so a caller names
-  // the competitors to take away (`withoutIndexes`, dropped inside the rolled-back transaction).
+  // Plans the exact SQL the repository runs (sequential scans off, see `explainPlan`) with `index`
+  // as the only index of the table the planner may use. Several partial indexes can serve one of
+  // these queries (the reminders index also fits every status predicate here) and tie on the
+  // statistics a near-empty table, an autovacuum or a parallel suite leaves, so the choice is taken
+  // out of the planner's hands instead of naming the competitors one by one.
   const explain = (
     query: SelectQueryBuilder<SubscriptionEntity>,
-    withoutIndexes: readonly string[] = [],
+    index: string,
   ): Promise<ExplainedPlan> => {
     const [sql, parameters] = query.getQueryAndParameters();
-    return explainPlan(dataSource, sql, parameters, { withoutIndexes });
+    return explainPlan(dataSource, sql, parameters, {
+      onlyIndex: { table: 'billing.subscriptions', keep: index },
+    });
   };
 
   beforeAll(async () => {
@@ -106,9 +105,7 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
 
       const plan = await explain(
         buildTrialEndedQuery(dataSource.getRepository(SubscriptionEntity), NOW, 500),
-        // Its TRIALING predicate also lets the planner use the reminders index or a seek on
-        // (status, past_due_since); on a near-empty table they tie on cost and CI picked one.
-        TRIAL_QUERY_COMPETITORS,
+        'IDX_billing_subscriptions_trial_ends_at',
       );
 
       expect(plan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
@@ -166,7 +163,7 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
 
       const plan = await explain(
         buildTrialEndingQuery(dataSource.getRepository(SubscriptionEntity), from, to, 500),
-        TRIAL_QUERY_COMPETITORS,
+        'IDX_billing_subscriptions_trial_ends_at',
       );
 
       expect(plan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
@@ -210,6 +207,7 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
 
       const plan = await explain(
         buildGraceExpiredQuery(dataSource.getRepository(SubscriptionEntity), NOW, 500),
+        'IDX_billing_subscriptions_status_past_due_since',
       );
 
       expect(plan).toUseIndex('IDX_billing_subscriptions_status_past_due_since');
@@ -247,9 +245,7 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
 
       const plan = await explain(
         buildCancelDueQuery(dataSource.getRepository(SubscriptionEntity), NOW, 500),
-        // Its status predicate (TRIALING / ACTIVE / PAST_DUE, not exempt) also lets the planner use
-        // the reminders index or a seek on (status, past_due_since); on an empty table they tie.
-        ['IDX_billing_subscriptions_reminders', 'IDX_billing_subscriptions_status_past_due_since'],
+        'IDX_billing_subscriptions_cancel_at',
       );
 
       expect(plan).toUseIndex('IDX_billing_subscriptions_cancel_at');

@@ -29,6 +29,14 @@ export interface ExplainOptions {
   readonly planner?: { readonly sort?: 'off'; readonly indexscan?: 'off' };
   /** Indexes dropped inside the transaction (rolled back) so a tied competitor cannot be chosen. */
   readonly withoutIndexes?: readonly string[];
+  /**
+   * The one index of `table` the plan may use: every other index on it that no constraint depends on
+   * is dropped inside the transaction (rolled back). Naming competitors by hand (`withoutIndexes`)
+   * leaves a tie the day someone adds an index; this leaves the planner no other legal index path,
+   * so the plan no longer depends on the statistics a parallel suite or an autovacuum left behind.
+   * `table` is anything `regclass` resolves (`billing.subscriptions`, a temp table's bare name).
+   */
+  readonly onlyIndex?: { readonly table: string; readonly keep: string };
   /** Runs inside the same transaction before the plan is taken (seed rows, create a table). */
   readonly prepare?: (runner: QueryRunner) => Promise<void>;
 }
@@ -68,6 +76,21 @@ export async function explainPlan(
     if (options.planner?.sort === 'off') await runner.query('SET LOCAL enable_sort = off');
     if (options.planner?.indexscan === 'off')
       await runner.query('SET LOCAL enable_indexscan = off');
+    if (options.onlyIndex) {
+      const { table, keep } = options.onlyIndex;
+      const others: Array<{ name: string }> = await runner.query(
+        `SELECT format('%I.%I', n.nspname, i.relname) AS name
+           FROM pg_index x
+           JOIN pg_class i ON i.oid = x.indexrelid
+           JOIN pg_namespace n ON n.oid = i.relnamespace
+          WHERE x.indrelid = $1::regclass AND i.relname <> $2
+            AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = x.indexrelid)`,
+        [table, keep],
+      );
+      if (others.length) {
+        await runner.query(`DROP INDEX ${others.map((index) => index.name).join(', ')}`);
+      }
+    }
     if (options.withoutIndexes?.length) {
       const names = options.withoutIndexes.map((index) => `"billing"."${index}"`).join(', ');
       await runner.query(`DROP INDEX ${names}`);
