@@ -3315,7 +3315,7 @@ Any divergence is fixed in the **fake** (and the corrected sequences in `docs/TE
 
 ---
 
-### M26-S38 — Operator price changes — exact, percentage and the announcement fan-out (UC-112)
+### M26-S38 — Operator price changes — exact, percentage and the announcement fan-out (UC-112) ✅ Done
 
 **Agent:** `backend-ts`
 **Complexity:** L
