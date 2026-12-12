@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { BillingOperatorAdjustPreviewResponse, FeatureKey } from '@ikaro/types';
-import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
+import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feedback-message';
 import { extractProblemDetailShape } from '@/shared/lib/api/errors';
 import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
@@ -163,13 +163,37 @@ export function PriceAdjustPage({
     );
   }
 
+  // The exclusions come from the price list: without it the form would hide them and still preview
+  // (and apply) a change to every price, so the form waits for the list and offers a retry.
+  if (prices.isError) {
+    return (
+      <FeedbackMessage
+        title={t('loadErrorTitle')}
+        onRetry={() => void prices.refetch()}
+        retryLabel={t('retry')}
+        testId="adjust-load-error"
+      >
+        {t('loadErrorBody')}
+      </FeedbackMessage>
+    );
+  }
+  if (prices.data === undefined) {
+    return (
+      <div
+        aria-busy="true"
+        data-testid="adjust-skeleton"
+        className="h-72 animate-pulse rounded-lg bg-gray-100"
+      />
+    );
+  }
+
   let feedback: FeedbackModel | null = null;
   if (invalid.length > 0) feedback = paneError(t('failureTitle'), t('invalid'));
   else if (failureBody !== null) feedback = paneError(t('failureTitle'), failureBody);
   return (
     <PriceAdjustForm
       countryCode={countryCode}
-      prices={prices.data?.items ?? []}
+      prices={prices.data.items}
       values={values}
       onChange={setValues}
       onSubmit={() => void runPreview()}

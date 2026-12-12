@@ -3976,6 +3976,9 @@
           }
         },
         "adjust": {
+          "loadErrorTitle": "Could not load the prices",
+          "loadErrorBody": "The adjustment needs the price list to offer the exclusions. Try again in a moment.",
+          "retry": "Try again",
           "action": "Adjust all prices",
           "pageTitle": "Adjust prices",
           "title": "Adjust prices",

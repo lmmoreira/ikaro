@@ -9,6 +9,6 @@ export function pickOperatorDay(testId: string, day: number): void {
   fireEvent.click(screen.getByTestId(testId));
   const calendar = screen.getByRole('grid');
   fireEvent.click(
-    within(calendar).getByRole('button', { name: new RegExp(`(^|\\D)${day}(\\D|$)`) }),
+    within(calendar).getByRole('button', { name: new RegExp(String.raw`(^|\D)${day}(\D|$)`) }),
   );
 }

@@ -78,6 +78,29 @@ const renderPage = () =>
   renderWithIntl(<PriceAdjustPage countryCode="BR" />, { contextWrapper: Providers });
 
 describe('PriceAdjustPage', () => {
+  it('NEGATIVE: waits for the price list, with no form to preview from', async () => {
+    api.getOperatorPrices.mockReturnValue(new Promise(() => undefined));
+    renderPage();
+
+    expect(await screen.findByTestId('adjust-skeleton')).toBeInTheDocument();
+    expect(screen.queryByTestId('adjust-preview')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVE: a failed price list offers a retry and no form, so no exclusion is silently lost', async () => {
+    const user = userEvent.setup();
+    api.getOperatorPrices.mockRejectedValueOnce(new ApiError(500, 'Boom'));
+    renderPage();
+
+    expect(await screen.findByTestId('adjust-load-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('adjust-preview')).not.toBeInTheDocument();
+    expect(api.previewOperatorAdjust).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(await screen.findByTestId('adjust-percent')).toBeInTheDocument();
+    expect(screen.queryByTestId('adjust-load-error')).not.toBeInTheDocument();
+  });
+
   it('previews with the typed values and the default exact rounding, saving nothing', async () => {
     const user = userEvent.setup();
     renderPage();

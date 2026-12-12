@@ -3976,6 +3976,9 @@
           }
         },
         "adjust": {
+          "loadErrorTitle": "Não foi possível carregar os preços",
+          "loadErrorBody": "O reajuste precisa da lista de preços para oferecer as exclusões. Tente novamente em instantes.",
+          "retry": "Tentar novamente",
           "action": "Reajustar todos os preços",
           "pageTitle": "Reajustar preços",
           "title": "Reajustar preços",
