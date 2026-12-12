@@ -1446,9 +1446,9 @@ Immutable tax snapshot, zero or more per US charge: `tenant_id`, `charge_id` (co
 | event_id | VARCHAR(100) | NOT NULL — the provider's event id |
 | tenant_id | UUID | NOT NULL — **resolved before insert** from `billing_accounts` (the provider customer id) or, when that customer is not stored yet, from the charge's `external_reference`, which is our own charge id (M26-S04); events whose tenant resolves neither way are acknowledged and logged, not stored |
 | event_type | VARCHAR(60) | NOT NULL |
-| received_at / processed_at | TIMESTAMP WITH TIME ZONE | NOT NULL — `processed_at` is set in the same transaction as the local change and the outbox rows |
+| received_at / processed_at | TIMESTAMP WITH TIME ZONE | NOT NULL — `received_at` is taken when the delivery reaches the use case and `processed_at` right before the apply transaction opens (the provider re-read is inside the span), and is saved in that transaction with the local change and the outbox rows |
 | **PRIMARY KEY** | (provider, event_id) | tenant-first exemption (see above) |
-| **INDEX** (standalone) | (received_at) | retention purge (rows older than 30 days) |
+| **INDEX** (standalone) | (received_at) | retention purge (rows older than 30 days) and the webhook processing-lag KPI (p95 of `processed_at − received_at` over the trailing 7 days, M26-S36) |
 
 ### `billing.signup_registrations` — the provisioning registration
 Created **before** the tenant exists, by every provisioning path (self-signup through BFF orchestration, the operator script through `POST /internal/billing/registrations`, with `source = OPERATOR`); `TenantProvisioned` carries only its `registrationId` as the billing reference (it also carries `adminEmail`, the tenant's first manager, as it always did), so the Google `sub`, the tax id and the terms never travel through Pub/Sub or the audit log.
