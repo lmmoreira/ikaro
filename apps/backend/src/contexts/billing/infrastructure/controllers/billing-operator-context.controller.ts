@@ -9,7 +9,7 @@ import {
 import { mapBillingError } from '../http/billing-error.mapper';
 
 // The one read the dashboard nav takes to decide whether to show "Somente Ikaro" (M26-S42). It is
-// NOT behind `PlatformOwnerGuard`: any MANAGER may ask, and every tenant but Ikaro's own gets
+// NOT behind `PlatformOwnerGuard`, so every MANAGER may ask, and every tenant but Ikaro's own gets
 // `{ isPlatformOwner: false }` (a 404 here would make the nav fail for every ordinary manager).
 // It lives apart from `BillingOwnerOperatorController`, whose every route is owner-only, so that
 // class never needs a route-level exception to its guard.

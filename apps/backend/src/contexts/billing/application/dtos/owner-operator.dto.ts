@@ -3,7 +3,8 @@ import {
   ScheduleFeaturePriceVersionSchema,
 } from './feature-price-admin.dto';
 import { ExtendGraceSchema, OperatorActionSchema, SetExemptSchema } from './operator-billing.dto';
-import type { z } from 'zod';
+import { z } from 'zod';
+import { CountryCodeSchema } from '../../../../shared/schemas/country-code.schema';
 
 // The owner's dashboard routes (M26-S42, UC-111 / UC-112 / UC-137): the key-guarded bodies of the
 // same use cases, minus `operator`. The audit actor is never a request field: the controller sets
@@ -27,3 +28,6 @@ export const OwnerScheduleFeaturePriceVersionSchema = ScheduleFeaturePriceVersio
 export type OwnerScheduleFeaturePriceVersionDto = z.infer<
   typeof OwnerScheduleFeaturePriceVersionSchema
 >;
+
+// The price list of one country (`GET /billing/operator/prices?countryCode=`).
+export const ListPricesQuerySchema = z.object({ countryCode: CountryCodeSchema });

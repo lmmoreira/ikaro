@@ -35,6 +35,7 @@ import { ListTenantBillingStatusSchema } from '../../application/dtos/operator-b
 import type { ListTenantBillingStatusDto } from '../../application/dtos/operator-billing.dto';
 import {
   OwnerAdjustFeaturePricesDto,
+  ListPricesQuerySchema,
   OwnerAdjustFeaturePricesSchema,
   OwnerExtendGraceDto,
   OwnerExtendGraceSchema,
@@ -82,13 +83,9 @@ import {
 } from '../../application/use-cases/unsuspend-tenant.use-case';
 import { mapBillingError } from '../http/billing-error.mapper';
 import { PlatformOwnerGuard } from '../http/platform-owner.guard';
-import { z } from 'zod';
-import { CountryCodeSchema } from '../../../../shared/schemas/country-code.schema';
 
 type PutPriceResponse =
   { priceId: string; versionId: string } | { priceId: string; selectable: false };
-
-const ListPricesQuerySchema = z.object({ countryCode: CountryCodeSchema });
 
 // The owner's way in to the operator cases (UC-111, UC-112, UC-137) from the dashboard, on the
 // manager's own session: the same use cases as the key-guarded `/internal/*` controllers, with the
