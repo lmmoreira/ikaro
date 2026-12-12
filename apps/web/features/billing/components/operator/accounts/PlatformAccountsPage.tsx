@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { TenantAccessStatus } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent } from '@/shared/components/ui/card';
+import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { Pagination } from '@/shared/components/ui/pagination';
@@ -51,7 +51,7 @@ function DoneMessage(): React.JSX.Element | null {
 
 function RowsSkeleton(): React.JSX.Element {
   return (
-    <ul aria-busy="true" data-testid="accounts-skeleton" className="divide-y divide-border">
+    <ListCardRows as="ul" aria-busy="true" data-testid="accounts-skeleton">
       {[0, 1, 2, 3].map((n) => (
         <li key={n} className="flex items-center gap-3 px-4 py-4">
           <div className="h-10 w-10 animate-pulse rounded-full bg-gray-100" />
@@ -61,7 +61,7 @@ function RowsSkeleton(): React.JSX.Element {
           </div>
         </li>
       ))}
-    </ul>
+    </ListCardRows>
   );
 }
 
@@ -92,8 +92,8 @@ export function PlatformAccountsPage(): React.JSX.Element {
   return (
     <div className="space-y-4">
       <DoneMessage />
-      <Card className="overflow-hidden">
-        <div className="border-b border-border p-4">
+      <ListCard
+        header={
           <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
             <legend className="sr-only">{t('filter.aria')}</legend>
             {(['ALL', ...ACCOUNT_FILTERS] as const).map((key) => (
@@ -108,8 +108,9 @@ export function PlatformAccountsPage(): React.JSX.Element {
               </FilterChip>
             ))}
           </fieldset>
-        </div>
-        <CardContent className="p-0">
+        }
+      >
+        <>
           {query.isError ? (
             <div className="p-5">
               <FeedbackMessage
@@ -135,7 +136,7 @@ export function PlatformAccountsPage(): React.JSX.Element {
             </div>
           ) : null}
           {query.data !== undefined && query.data.items.length > 0 ? (
-            <ul className="divide-y divide-border" data-testid="accounts-list">
+            <ListCardRows as="ul" data-testid="accounts-list">
               {query.data.items.map((account, index) => (
                 <AccountRow
                   key={account.tenantId}
@@ -144,10 +145,10 @@ export function PlatformAccountsPage(): React.JSX.Element {
                   ownTenantId={ownTenantId}
                 />
               ))}
-            </ul>
+            </ListCardRows>
           ) : null}
-        </CardContent>
-      </Card>
+        </>
+      </ListCard>
 
       {totalPages > 1 ? (
         <Pagination

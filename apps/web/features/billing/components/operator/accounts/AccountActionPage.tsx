@@ -3,6 +3,7 @@
 import { useContext, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { countrySpec } from '@ikaro/i18n';
 import type { BillingOperatorAccountDto } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feedback-message';
@@ -55,6 +56,10 @@ function variantOf(action: PlatformAccountAction, account: BillingOperatorAccoun
   return doneKeyOf(action, account);
 }
 
+// The grace deadline is the end of the chosen day in Brasília, as the field's hint says, whatever time
+// zone the owner's own tenant is set to.
+const GRACE_TIMEZONE = countrySpec('BR').defaultTimezone;
+
 interface FormProps {
   readonly account: BillingOperatorAccountDto;
   readonly action: PlatformAccountAction;
@@ -78,7 +83,7 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
     () => earliestGraceInstant(account.pastDueSince, account.graceUntil),
     [account.pastDueSince, account.graceUntil],
   );
-  const earliestDay = earliest === null ? undefined : toISODateInTimezone(earliest, timezone);
+  const earliestDay = earliest === null ? undefined : toISODateInTimezone(earliest, GRACE_TIMEZONE);
   const earliestLabel =
     earliestDay === undefined
       ? ''
@@ -122,7 +127,7 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
     if (trimmed === '') return setFieldError('reason');
     if (action === 'grace' && graceDay === '') return setFieldError('date');
     setFieldError(null);
-    const graceUntil = action === 'grace' ? endOfDayInstant(graceDay, timezone) : undefined;
+    const graceUntil = action === 'grace' ? endOfDayInstant(graceDay, GRACE_TIMEZONE) : undefined;
     try {
       const result = await write.mutateAsync({
         action,

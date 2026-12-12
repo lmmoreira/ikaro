@@ -74,6 +74,7 @@ export function DashboardShell({
         <main
           ref={mainRef}
           tabIndex={-1}
+          data-slot="dashboard-main"
           className="flex-1 bg-surface-app p-4 pb-24 focus:outline-none lg:p-6 lg:pb-6"
         >
           {showBanner && <SubscriptionBanner returnFocusRef={mainRef} />}

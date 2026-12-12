@@ -6,8 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { BillingOperatorAccountDto } from '@ikaro/types';
 import { Badge, type BadgeTone } from '@/shared/components/ui/badge';
 import { FormattingContext } from '@/shared/lib/formatting/formatting-context';
-import { getInitials } from '@/shared/utils/initials';
-import { cn } from '@/shared/utils/cn';
+import { InitialsAvatar, avatarToneAt } from '@/shared/components/ui/initials-avatar';
 import { createBillingFormatters, type BillingFormatters } from '../../../model/billing-format';
 import {
   accountActionsOf,
@@ -15,15 +14,6 @@ import {
   situationOf,
   type AccountSituation,
 } from '../../../model/account-actions';
-
-// The five avatar colours of the row lists, cycled by the row's position.
-const AVATAR_CLASSES = [
-  'bg-blue-100 text-blue-700',
-  'bg-emerald-100 text-emerald-700',
-  'bg-amber-100 text-amber-700',
-  'bg-violet-100 text-violet-700',
-  'bg-rose-100 text-rose-700',
-] as const;
 
 const SITUATION_TONE: Readonly<Record<AccountSituation, BadgeTone>> = {
   ACTIVE: 'success',
@@ -110,15 +100,7 @@ export function AccountRow({
       className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <div
-          aria-hidden="true"
-          className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold',
-            AVATAR_CLASSES[index % AVATAR_CLASSES.length],
-          )}
-        >
-          {getInitials(name)}
-        </div>
+        <InitialsAvatar name={name} tone={avatarToneAt(index)} />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-gray-900">
             {isOwn ? t('own', { name }) : name}

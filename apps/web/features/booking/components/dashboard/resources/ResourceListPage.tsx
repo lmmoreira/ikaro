@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { useResources } from '@/features/booking/hooks/useResources';
 import { FloatingCreateButton } from '@/shared/components/ui/floating-create-button';
-import { Card } from '@/shared/components/ui/card';
+import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { resolveApiErrorFeedback } from '@/shared/lib/i18n/resolve-error-message';
@@ -130,11 +130,11 @@ export function ResourceListPage(): React.JSX.Element {
             >
               {t(TYPE_LABEL_KEYS[group.type])}
             </p>
-            <div className="divide-y divide-border">
+            <ListCardRows>
               {group.items.map((resource) => (
                 <ResourceRow key={resource.id} resource={resource} />
               ))}
-            </div>
+            </ListCardRows>
           </div>
         ))}
       </div>
@@ -145,30 +145,37 @@ export function ResourceListPage(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden" data-testid="resource-list-card">
-        <div className="space-y-3 border-b border-border p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {FILTERS.map(({ key, labelKey }) => (
-              <FilterChip key={key} selected={filter === key} onClick={() => setFilter(key)}>
-                {t(labelKey, { count: counts[key] })}
-              </FilterChip>
-            ))}
-          </div>
+      <ListCard
+        data-testid="resource-list-card"
+        header={
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {FILTERS.map(({ key, labelKey }) => (
+                <FilterChip key={key} selected={filter === key} onClick={() => setFilter(key)}>
+                  {t(labelKey, { count: counts[key] })}
+                </FilterChip>
+              ))}
+            </div>
 
-          <div data-testid="resource-status-filters" className="flex flex-wrap items-center gap-2">
-            {STATUS_FILTERS.map(({ key, labelKey }) => (
-              <FilterChip
-                key={key}
-                selected={statusFilter === key}
-                onClick={() => setStatusFilter(key)}
-              >
-                {t(labelKey, { count: statusCounts[key] })}
-              </FilterChip>
-            ))}
-          </div>
-        </div>
+            <div
+              data-testid="resource-status-filters"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {STATUS_FILTERS.map(({ key, labelKey }) => (
+                <FilterChip
+                  key={key}
+                  selected={statusFilter === key}
+                  onClick={() => setStatusFilter(key)}
+                >
+                  {t(labelKey, { count: statusCounts[key] })}
+                </FilterChip>
+              ))}
+            </div>
+          </>
+        }
+      >
         {cardContent}
-      </Card>
+      </ListCard>
 
       <FloatingCreateButton href="/dashboard/resources/new" label={t('create')} />
     </div>

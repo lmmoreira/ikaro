@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
+import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { FloatingCreateButton } from '@/shared/components/ui/floating-create-button';
@@ -52,7 +53,7 @@ function DoneMessage({ currency }: Readonly<{ currency: string }>): React.JSX.El
 
 function RowsSkeleton(): React.JSX.Element {
   return (
-    <ul aria-busy="true" data-testid="prices-skeleton" className="divide-y divide-border">
+    <ListCardRows as="ul" aria-busy="true" data-testid="prices-skeleton">
       {[0, 1, 2, 3].map((n) => (
         <li key={n} className="flex items-center gap-3 px-4 py-4">
           <div className="h-10 w-10 animate-pulse rounded-full bg-gray-100" />
@@ -62,7 +63,7 @@ function RowsSkeleton(): React.JSX.Element {
           </div>
         </li>
       ))}
-    </ul>
+    </ListCardRows>
   );
 }
 
@@ -96,8 +97,8 @@ export function PlatformPricesPage(): React.JSX.Element {
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden">
-        <div className="border-b border-border p-4">
+      <ListCard
+        header={
           <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
             <legend className="sr-only">{t('country.aria')}</legend>
             {COUNTRIES.map((code) => (
@@ -112,8 +113,9 @@ export function PlatformPricesPage(): React.JSX.Element {
               </FilterChip>
             ))}
           </fieldset>
-        </div>
-        <CardContent className="p-0">
+        }
+      >
+        <>
           {query.isError ? (
             <div className="p-5">
               <FeedbackMessage
@@ -133,7 +135,7 @@ export function PlatformPricesPage(): React.JSX.Element {
             </p>
           ) : null}
           {query.data !== undefined && query.data.items.length > 0 ? (
-            <ul className="divide-y divide-border" data-testid="prices-list">
+            <ListCardRows as="ul" data-testid="prices-list">
               {query.data.items.map((price) => (
                 <PriceRow
                   key={`${price.featureKey}-${price.tier}-${price.cycle}`}
@@ -142,10 +144,10 @@ export function PlatformPricesPage(): React.JSX.Element {
                   formatters={formatters}
                 />
               ))}
-            </ul>
+            </ListCardRows>
           ) : null}
-        </CardContent>
-      </Card>
+        </>
+      </ListCard>
       <FloatingCreateButton
         href={`/dashboard/platform/prices/new${countryQuery}`}
         label={t('new.action')}

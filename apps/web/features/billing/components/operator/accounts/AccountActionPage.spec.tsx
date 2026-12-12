@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
+import { FormattingContext } from '@/shared/lib/formatting/formatting-context';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorAccount, makeOperatorAccountsPage } from '../../../test/operator-test-data';
 import { AccountActionPage } from './AccountActionPage';
@@ -156,6 +157,40 @@ describe('AccountActionPage', () => {
         graceUntil: '2026-12-24T02:59:59.000Z',
         reason: 'Cliente em viagem',
       }),
+    );
+  });
+
+  // The hint promises the end of the day in Brasília: an owner whose own tenant is in another zone gets
+  // the same deadline, and the earliest day is counted in Brasília too.
+  it("saves the end of the chosen day in Brasília whatever the owner's own time zone is", async () => {
+    const user = userEvent.setup();
+    api.getOperatorAccounts.mockResolvedValue(
+      makeOperatorAccountsPage([
+        makeOperatorAccount({ status: 'PAST_DUE', pastDueSince: '2026-12-02T12:00:00.000Z' }),
+      ]),
+    );
+    renderWithIntl(<AccountActionPage tenantId={ID} action="grace" actorName="Marina Costa" />, {
+      locale: 'pt-BR',
+      contextWrapper: ({ children }: { readonly children: React.ReactNode }) => (
+        <FormattingContext.Provider
+          value={
+            { locale: 'pt-BR', dateFormat: 'DD/MM/YYYY', timezone: 'Pacific/Auckland' } as never
+          }
+        >
+          <Providers>{children}</Providers>
+        </FormattingContext.Provider>
+      ),
+    });
+    await screen.findByText('Estender a carência?');
+
+    pickOperatorDay('grace-until', 23);
+    await user.type(screen.getByTestId('operator-reason'), 'Cliente em viagem');
+    await user.click(screen.getByTestId('account-action-confirm'));
+
+    await waitFor(() => expect(api.writeOperatorAccount).toHaveBeenCalled());
+    expect(api.writeOperatorAccount).toHaveBeenCalledWith(
+      'grace',
+      expect.objectContaining({ graceUntil: '2026-12-24T02:59:59.000Z' }),
     );
   });
 

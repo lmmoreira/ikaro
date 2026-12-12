@@ -4,18 +4,17 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { BillingOperatorPriceDto } from '@ikaro/types';
 import { Badge } from '@/shared/components/ui/badge';
-import { getInitials } from '@/shared/utils/initials';
-import { cn } from '@/shared/utils/cn';
+import { InitialsAvatar, type AvatarTone } from '@/shared/components/ui/initials-avatar';
 import { useFeatureLabel } from '../../../hooks/useFeatureLabel';
 import type { OperatorFormatters } from '../../../hooks/useOperatorFormatters';
 
 // The avatar colour follows the feature, so a feature keeps its colour whichever country is shown.
-const AVATAR_CLASSES: Readonly<Record<string, string>> = {
-  HOTSITE: 'bg-blue-100 text-blue-700',
-  BOOKING: 'bg-emerald-100 text-emerald-700',
-  LOYALTY: 'bg-amber-100 text-amber-700',
-  CHATBOT: 'bg-violet-100 text-violet-700',
-  LEAD_FORM: 'bg-rose-100 text-rose-700',
+const AVATAR_TONE: Readonly<Record<string, AvatarTone>> = {
+  HOTSITE: 'blue',
+  BOOKING: 'emerald',
+  LOYALTY: 'amber',
+  CHATBOT: 'violet',
+  LEAD_FORM: 'rose',
 };
 
 interface PriceRowProps {
@@ -47,15 +46,7 @@ export function PriceRow({
       className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <div
-          aria-hidden="true"
-          className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold',
-            AVATAR_CLASSES[price.featureKey] ?? 'bg-slate-100 text-slate-600',
-          )}
-        >
-          {getInitials(name).slice(0, 2)}
-        </div>
+        <InitialsAvatar name={name} tone={AVATAR_TONE[price.featureKey] ?? 'slate'} />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-gray-900">{name}</p>
           <p className="text-[0.8125rem] text-gray-600">

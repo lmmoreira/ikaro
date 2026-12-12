@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { StaffServiceResponse } from '@ikaro/types';
 import { FloatingCreateButton } from '@/shared/components/ui/floating-create-button';
-import { Card } from '@/shared/components/ui/card';
+import { ListCard, ListCardMessage, ListCardRows } from '@/shared/components/ui/list-card';
 import { FilterChip } from '@/shared/components/ui/filter-chip';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { ServiceCard } from './ServiceCard';
@@ -48,23 +48,38 @@ export function ServiceListPage({
     emptyMessage = t('emptyInactive');
   }
 
+  let body: React.JSX.Element;
+  if (loadFailed) {
+    body = (
+      <div className="p-4">
+        <FeedbackMessage
+          title={t('listLoadFailedTitle')}
+          onRetry={() => router.refresh()}
+          retryLabel={t('loadRetry')}
+          testId="page-feedback"
+        >
+          {t('listLoadFailedBody')}
+        </FeedbackMessage>
+      </div>
+    );
+  } else if (filteredServices.length > 0) {
+    body = (
+      <ListCardRows>
+        {filteredServices.map((service) => (
+          <ServiceCard key={service.serviceId} service={service} />
+        ))}
+      </ListCardRows>
+    );
+  } else {
+    body = <ListCardMessage>{emptyMessage}</ListCardMessage>;
+  }
+
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden">
-        {loadFailed ? (
-          <div className="p-4">
-            <FeedbackMessage
-              title={t('listLoadFailedTitle')}
-              onRetry={() => router.refresh()}
-              retryLabel={t('loadRetry')}
-              testId="page-feedback"
-            >
-              {t('listLoadFailedBody')}
-            </FeedbackMessage>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-2 border-b border-border px-4 py-3.5">
+      <ListCard
+        header={
+          loadFailed ? undefined : (
+            <div className="flex flex-wrap gap-2">
               <FilterChip selected={filter === 'all'} onClick={() => setFilter('all')}>
                 {t('tabAll', { count: counts.all })}
               </FilterChip>
@@ -75,19 +90,11 @@ export function ServiceListPage({
                 {t('tabInactive', { count: counts.inactive })}
               </FilterChip>
             </div>
-
-            {filteredServices.length > 0 ? (
-              <div className="divide-y divide-border">
-                {filteredServices.map((service) => (
-                  <ServiceCard key={service.serviceId} service={service} />
-                ))}
-              </div>
-            ) : (
-              <div className="px-4 py-10 text-center text-sm text-gray-500">{emptyMessage}</div>
-            )}
-          </>
-        )}
-      </Card>
+          )
+        }
+      >
+        {body}
+      </ListCard>
 
       <FloatingCreateButton href="/dashboard/services/new" label={t('create')} />
     </div>
