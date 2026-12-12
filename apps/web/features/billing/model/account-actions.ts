@@ -1,4 +1,9 @@
+import { countrySpec } from '@ikaro/i18n';
 import type { BillingSuspensionReason, TenantAccessStatus } from '@ikaro/types';
+
+// The grace deadline is the end of the chosen day in Brasília, as the field's hint says, whatever time
+// zone the owner's own tenant is set to. Saving it and showing it both read this zone.
+export const GRACE_TIMEZONE = countrySpec('BR').defaultTimezone;
 
 // What the owner's account list offers per row (UC-111, UC-137), in one function so the list and the
 // action pages can never disagree. The backend stays the authority: every refusal can still happen on

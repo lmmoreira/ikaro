@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import type { LeadFormSubmissionListItem } from '@ikaro/types';
 import { Card } from '@/shared/components/ui/card';
 import { Pagination } from '@/shared/components/ui/pagination';
-import { getInitials } from '@/shared/utils/initials';
+import { InitialsAvatar } from '@/shared/components/ui/initials-avatar';
+import { ListCard, ListCardRows } from '@/shared/components/ui/list-card';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import {
   buildLeadsSearchQuery,
@@ -150,8 +151,8 @@ export function LeadFormSubmissionsList({
             {t('totalCount', { count: total })}
           </p>
 
-          <Card className="overflow-hidden">
-            <div className="divide-y divide-border">
+          <ListCard>
+            <ListCardRows>
               {items.map((item) => (
                 <Link
                   key={item.id}
@@ -160,12 +161,7 @@ export function LeadFormSubmissionsList({
                   data-submission-id={item.id}
                   className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600"
-                  >
-                    {getInitials(item.name)}
-                  </span>
+                  <InitialsAvatar name={item.name} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
                     <p className="truncate text-sm text-gray-500">
@@ -178,8 +174,8 @@ export function LeadFormSubmissionsList({
                   </p>
                 </Link>
               ))}
-            </div>
-          </Card>
+            </ListCardRows>
+          </ListCard>
 
           <Pagination
             page={page}

@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FormattingContext } from '@/shared/lib/formatting/formatting-context';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorAccount, makeOperatorAccountsPage } from '../../../test/operator-test-data';
 import { PlatformAccountsPage } from './PlatformAccountsPage';
@@ -220,6 +221,27 @@ describe('PlatformAccountsPage', () => {
     search.value = 'done=grace&name=Brilho&until=2026-12-24T02%3A59%3A59.000Z';
     answer({ pages: { 'ALL:0': makeOperatorAccountsPage([makeOperatorAccount()]) } });
     render();
+
+    expect(await screen.findByTestId('accounts-done')).toHaveTextContent(
+      'Brilho tem carência até 23/12/2026.',
+    );
+  });
+
+  it("prints the grace day in Brasília whatever the owner's own time zone is", async () => {
+    search.value = 'done=grace&name=Brilho&until=2026-12-24T02%3A59%3A59.000Z';
+    answer({ pages: { 'ALL:0': makeOperatorAccountsPage([makeOperatorAccount()]) } });
+    renderWithIntl(<PlatformAccountsPage />, {
+      locale: 'pt-BR',
+      contextWrapper: ({ children }: { readonly children: React.ReactNode }) => (
+        <FormattingContext.Provider
+          value={
+            { locale: 'pt-BR', dateFormat: 'DD/MM/YYYY', timezone: 'Pacific/Auckland' } as never
+          }
+        >
+          <Providers>{children}</Providers>
+        </FormattingContext.Provider>
+      ),
+    });
 
     expect(await screen.findByTestId('accounts-done')).toHaveTextContent(
       'Brilho tem carência até 23/12/2026.',

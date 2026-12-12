@@ -3,7 +3,6 @@
 import { useContext, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { countrySpec } from '@ikaro/i18n';
 import type { BillingOperatorAccountDto } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feedback-message';
@@ -23,6 +22,7 @@ import { useOperatorAccount, useOperatorAccountWrite } from '../../../hooks/useO
 import {
   earliestGraceInstant,
   endOfDayInstant,
+  GRACE_TIMEZONE,
   situationOf,
   type AccountSituation,
 } from '../../../model/account-actions';
@@ -55,10 +55,6 @@ function doneKeyOf(action: PlatformAccountAction, account: BillingOperatorAccoun
 function variantOf(action: PlatformAccountAction, account: BillingOperatorAccountDto): string {
   return doneKeyOf(action, account);
 }
-
-// The grace deadline is the end of the chosen day in Brasília, as the field's hint says, whatever time
-// zone the owner's own tenant is set to.
-const GRACE_TIMEZONE = countrySpec('BR').defaultTimezone;
 
 interface FormProps {
   readonly account: BillingOperatorAccountDto;

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { FormattingContext } from '@/shared/lib/formatting/formatting-context';
 import { renderWithIntl } from '@/test-utils';
 import { makeOperatorAccount } from '../../../test/operator-test-data';
 import { AccountRow } from './AccountRow';
@@ -22,6 +23,14 @@ function renderRow(account = makeOperatorAccount(), ownTenantId = OWN, locale = 
     { locale },
   );
 }
+
+const inAuckland = ({ children }: { readonly children: React.ReactNode }) => (
+  <FormattingContext.Provider
+    value={{ locale: 'pt-BR', dateFormat: 'DD/MM/YYYY', timezone: 'Pacific/Auckland' } as never}
+  >
+    {children}
+  </FormattingContext.Provider>
+);
 
 const actionIds = () =>
   screen.queryAllByTestId('account-action').map((el) => el.getAttribute('data-action'));
@@ -66,6 +75,26 @@ describe('AccountRow', () => {
     expect(screen.getByTestId('account-status')).toHaveTextContent('Em teste');
     expect(screen.getByText('Teste termina em 03/01/2027')).toBeInTheDocument();
     expect(screen.getByText('Sem cobrança ainda')).toBeInTheDocument();
+  });
+
+  // The grace deadline is the end of a day in Brasília: an owner whose own zone is another reads the same day.
+  it("reads the grace date in Brasília whatever the owner's own time zone is", () => {
+    renderWithIntl(
+      <ul>
+        <AccountRow
+          account={makeOperatorAccount({
+            status: 'PAST_DUE',
+            overdueDays: 9,
+            graceUntil: '2026-12-24T02:59:59.000Z',
+          })}
+          index={0}
+          ownTenantId={OWN}
+        />
+      </ul>,
+      { locale: 'pt-BR', contextWrapper: inAuckland },
+    );
+
+    expect(screen.getByText(/carência até 23\/12\/2026/)).toBeInTheDocument();
   });
 
   it('offers the grace extension to a past-due account and names its days and grace date', () => {

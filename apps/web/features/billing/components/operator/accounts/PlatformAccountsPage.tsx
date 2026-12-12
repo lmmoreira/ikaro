@@ -17,6 +17,7 @@ import {
   useOperatorAccountCounts,
   useOperatorAccounts,
 } from '../../../hooks/useOperatorAccounts';
+import { GRACE_TIMEZONE } from '../../../model/account-actions';
 import { createBillingFormatters } from '../../../model/billing-format';
 import { AccountRow } from './AccountRow';
 
@@ -34,11 +35,16 @@ function isDoneAction(value: string | null): value is DoneAction {
 function DoneMessage(): React.JSX.Element | null {
   const t = useTranslations('dashboard.platform.accounts.done');
   const params = useSearchParams();
-  const { locale, dateFormat, timezone } = useContext(FormattingContext);
+  const { locale, dateFormat } = useContext(FormattingContext);
   const done = params.get('done');
   if (!isDoneAction(done)) return null;
   const until = params.get('until');
-  const f = createBillingFormatters({ locale, dateFormat, currency: 'BRL', timezone });
+  const f = createBillingFormatters({
+    locale,
+    dateFormat,
+    currency: 'BRL',
+    timezone: GRACE_TIMEZONE,
+  });
   return (
     <FeedbackMessage variant="success" title={t(`${done}.title`)} testId="accounts-done">
       {t(`${done}.body`, {

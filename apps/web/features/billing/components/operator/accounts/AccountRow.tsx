@@ -10,6 +10,7 @@ import { InitialsAvatar, avatarToneAt } from '@/shared/components/ui/initials-av
 import { createBillingFormatters, type BillingFormatters } from '../../../model/billing-format';
 import {
   accountActionsOf,
+  GRACE_TIMEZONE,
   routeOfAction,
   situationOf,
   type AccountSituation,
@@ -37,6 +38,7 @@ type Translate = ReturnType<typeof useTranslations>;
 function situationLine(
   account: BillingOperatorAccountDto,
   f: BillingFormatters,
+  graceF: BillingFormatters,
   t: Translate,
 ): string {
   if (account.exempt) return t('detail.exempt');
@@ -49,7 +51,7 @@ function situationLine(
     const days = account.overdueDays ?? 0;
     return account.graceUntil === null
       ? t('detail.pastDue', { days })
-      : t('detail.pastDueGrace', { days, date: f.instant(account.graceUntil) });
+      : t('detail.pastDueGrace', { days, date: graceF.instant(account.graceUntil) });
   }
   if (account.status === 'SUSPENDED') {
     const reason = t(`detail.suspendedBy.${account.suspensionReason ?? 'OPERATOR'}`);
@@ -89,6 +91,12 @@ export function AccountRow({
   const isOwn = account.tenantId === ownTenantId;
   const currency = (account.openRecovery ?? account.lastCharge)?.currency ?? 'BRL';
   const f = createBillingFormatters({ locale, dateFormat, currency, timezone });
+  const graceF = createBillingFormatters({
+    locale,
+    dateFormat,
+    currency,
+    timezone: GRACE_TIMEZONE,
+  });
   const situation = situationOf(account);
   const actions = accountActionsOf(account, ownTenantId);
   const name = account.name ?? account.slug ?? account.tenantId;
@@ -109,7 +117,7 @@ export function AccountRow({
             ) : null}
           </p>
           <p className="text-[0.8125rem] text-gray-600">
-            {isOwn ? t('detail.own') : situationLine(account, f, t)}
+            {isOwn ? t('detail.own') : situationLine(account, f, graceF, t)}
           </p>
           {isOwn ? null : <p className="text-xs text-gray-500">{chargeLine(account, f, t)}</p>}
         </div>
