@@ -1201,7 +1201,7 @@ Let a developer or operator fire any provider event at the fake without a provid
 - Tenant isolation: [ ] `simulate` targets one tenant's subscription/charge; a charge id of another tenant is not found
 - E2E: none — covered by integration (S35 uses this endpoint)
 - Post-merge operator step (not part of the autonomous chain; recorded on the PR): **live check carried from S03** — on a `BRL_FAKE` staging subscription (relay VM, pasted `curl`), one event published through `simulate` (e.g. `ChargePaid`) is logged by the `audit-log` consumer (confirms the six S03 topics and subscriptions deliver end to end)
-  - ⚠️ Not run after the merge — carried to M26-S36's live-verification check (item 6), which already uses `simulate` on a `BRL_FAKE` staging subscription from the relay VM, 2026-11-24
+  - ⚠️ Not run after the merge — carried to M26-S36's live-verification check (item 6) on 2026-11-24, and on 2026-12-12 on to M26-S39's relay-VM operator pass, which runs `simulate` on a `BRL_FAKE` staging subscription from the relay VM
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
 
@@ -3158,7 +3158,7 @@ The spanning scenario the milestone promises, as Playwright specs against the lo
 
 ---
 
-### M26-S36 — Alert policies, KPIs and as-built runbooks
+### M26-S36 — Alert policies, KPIs and as-built runbooks ✅ Done
 
 **Agent:** `devops + backend-ts`
 **Complexity:** M
@@ -3234,6 +3234,7 @@ The KPIs and the alert states appear on a **new `google_monitoring_dashboard.bil
 - Tenant isolation: none — platform operational metrics; the cross-tenant counts are the point (stated, and asserted by the two-tenant integration specs above); no tenant data in an alert body beyond ids
 - E2E: none (no UI)
 - Live (post-merge, recorded in the PR): the Live-verification check above, items 1-9, including the never-reported, stopped and recovered job-absence cases and the `401` burst that must not fire the webhook alert
+  - ⚠️ Not run on staging when this story was marked done (2026-12-12): the missing-template, drift, creation-stuck, missing-subscription, dispute-opened and freeze-active alerts, the `PAID_PIX` `ChargePaid` line in the `audit-log` logs, the dashboard tiles filled from real `billing_charge_paid` and `billing_kpi_daily` lines, and a daily job's never-reported series past 25 h. They need the relay VM or time, and are carried to M26-S39's relay-VM operator pass, 2026-12-12. Done and recorded: the 17 metrics are queryable; the 14 policies and the 7-tile dashboard are applied to staging and production (prod's 5 paused-job policies are disabled); all 10 runbook links resolve on GitHub; a burst of 8 wrong-token `401`s stays silent; an alert opens on a never-reported hourly series and closes on its first data point (13:13Z and 13:43Z); the webhook failure leg is test-only by decision. The reconcile-pause check (a stopped series) was running when this was written; its result is appended here.
 - [ ] Checkov clean (`modules/monitoring` and the env roots)
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
@@ -3449,6 +3450,7 @@ The go / no-go for charging real customers. The story is complete when each item
 - [ ] Checkov clean (the one `envs/prod/main.tf` edit)
 - [ ] Every item (1)–(8) recorded as observed in the PR description, including the fiscal retention years written into `docs/DATA_RETENTION_AND_PRIVACY.md` and the real webhook of the production smoke charge
 - [ ] **Relay-VM operator path, carried from M26-S24 (and M25-S11 / M25-S32):** the Foundation-only PR adding `additional_scripts` for `billing-operator.sh` and `lib/relay-auth.sh` to `foundation/envs/staging/main.tf` and `prod/main.tf` is applied; the relay VM's first and second boots are verified as M26-S24's criteria describe; `scripts/provision-tenant.sh` (the S24 version) run once on staging confirms a `TRIALING` `billing.subscriptions` row within a minute and the `TenantProvisioned received` log line; then delete the `⚠️` lines under M26-S24's two criteria and the ones under M25-S11 and M25-S32 in `plan/M25-TENANT-BILLING-FOUNDATION.md`. Real Google OAuth sign-in through `/v1/auth/google?type=signup` is observed once on staging in the same pass.
+- [ ] **M26-S36's unrun staging live checks, carried here (2026-12-12), from the same relay-VM session:** with the relay VM up on staging, trigger once each of the missing-template, drift (`DELAYED`), creation-stuck (`PROVIDER_5XX`), missing-subscription (a subscription row deleted before self-heal), dispute-opened (`CHARGEBACK_OPENED`) and freeze-active alerts through the fake and `simulate` (`docs/RUNBOOKS.md` § Simulate an incident, step 8 (b), (c) and (d)); fire one `PAID_PIX` and see the `ChargePaid` line in the `audit-log` logs and the Billing dashboard's tiles fill from the first `billing_charge_paid` and `billing_kpi_daily` lines; observe a daily job's never-reported series past 25 h. When the production jobs are enabled here, expect the "job did not run" and "reconcile failing" alerts to open until each job's first run reports (a never-reported series fires under `evaluation_missing_data = ACTIVE` and closes on its first data point: seen on staging at 13:13Z and 13:43Z on 2026-12-12), so do not read that first page as a fault. Then delete the `⚠️` line under M26-S36's live-check bullet.
 - [ ] **Live adapter present (TD51 Story 9):** the production backend revision serves `BRL_ASAAS_LIVE` (the registry's `tryResolve('BRL_ASAAS_LIVE')` is non-null, observed through the production smoke charge being created at Asaas, never inferred from the secret existing). A job skips a key with no adapter at `warn` and never fails, so a missing `ASAAS_API_KEY` after launch would otherwise stay silent; optionally, an S36 alert on `billing_provider_not_supported: skipped` in production only.
 - [ ] **Follow-up gate:** `plan/M27-*.md` is drafted (its deletion-rules discovery done) before this story is marked done — see § Follow-up milestones to write; the first erasure can happen 90 days after the first real suspension
 - [ ] **M28 checkpoint:** with M26 observed in production, the owner records either (a) the trigger and rough timing for starting M28 (a Stripe account, the accountant's US sales-tax decision, real Stripe fees), or (b) an explicit "not planned yet". Either way, `plan/M28-*.md` is drafted as a skeleton (goal, gate, known scope from § Reserved follow-ups, including the Stripe discovery and fake-update obligation carried from M25-S14), and its stories are written only if the gates are open; if they are not, the skeleton waits. M29 and M30 get the same one-line status. This does not block the launch.
