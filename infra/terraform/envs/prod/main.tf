@@ -14,6 +14,19 @@
 # S37 go-live (M17-S12 discovery decision).
 
 locals {
+  # The six billing Cloud Scheduler jobs, created paused until M26-S39 enables
+  # Billing in prod. One list feeds both modules/scheduler (`paused_job_keys`)
+  # and modules/monitoring (`billing_paused_scheduler_jobs`), so a paused job's
+  # "did not run" alert is disabled by the same line that pauses the job.
+  paused_billing_scheduler_jobs = [
+    "ikaro-cron-billing-issue-charges",
+    "ikaro-cron-billing-status-sweep",
+    "ikaro-cron-billing-reminders",
+    "ikaro-cron-billing-reconcile",
+    "ikaro-cron-billing-self-heal",
+    "ikaro-cron-billing-provider-events-purge",
+  ]
+
   # Fixed, self-chosen OIDC audience for Pub/Sub push -> backend (S19).
   # NOT derived from the service's own URL: a real staging apply (2026-07-19)
   # proved the *.run.app URL is a per-project hash, not the deterministic
@@ -559,15 +572,10 @@ module "scheduler" {
 
   # Billing collection is not launched in prod yet: the jobs exist but stay
   # paused. Keys not yet in the module's jobs (added by later M26 stories) are
-  # ignored until they exist.
-  paused_job_keys = [
-    "ikaro-cron-billing-issue-charges",
-    "ikaro-cron-billing-status-sweep",
-    "ikaro-cron-billing-reminders",
-    "ikaro-cron-billing-reconcile",
-    "ikaro-cron-billing-self-heal",
-    "ikaro-cron-billing-provider-events-purge",
-  ]
+  # ignored until they exist. The same list is passed to the monitoring module
+  # below, so enabling a job (taking it out of the list) also enables its
+  # "did not run" alert: one switch, not two (M26-S36).
+  paused_job_keys = local.paused_billing_scheduler_jobs
 }
 
 # Dashboards, alerts & uptime checks as code (M17-S35, narrowed 2026-08-08 —
@@ -595,6 +603,11 @@ module "monitoring" {
   labels      = var.labels
 
   notification_email = var.notification_email
+
+  # Billing is not launched in prod yet: a paused job never writes its
+  # per-run line, so its "did not run" and reconcile-failing alerts stay
+  # disabled until it leaves the list (M26-S36, see locals above).
+  billing_paused_scheduler_jobs = local.paused_billing_scheduler_jobs
 
   cloud_run_services = {
     backend = { service_name = module.cloudrun_backend.service_name, max_instance_count = var.backend_max_instances }

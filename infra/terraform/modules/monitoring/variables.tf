@@ -1,3 +1,108 @@
+variable "billing_creation_stuck_attempts" {
+  description = "Failed provider-creation attempts of one charge at which the billing charge-creation-stuck alert fires. The creation retry runs once a day (the issue job), so 3 is three days; there is deliberately no \"older than 1 hour\" leg, which would page after the first failure, before any automatic response ran (M26-S36)."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.billing_creation_stuck_attempts >= 1
+    error_message = "billing_creation_stuck_attempts must be at least 1 — 0 would match every failed creation attempt line."
+  }
+}
+
+variable "billing_daily_job_window_seconds" {
+  description = "How long a daily billing job (issue charges, reminders) may write no per-run line before the billing-job-did-not-run alert fires. Cloud Monitoring caps an alerting policy's alignment period at 25 hours (90000 s), so a job that runs every 24 hours gets 25 hours, not more."
+  type        = number
+  default     = 90000
+
+  validation {
+    condition     = var.billing_daily_job_window_seconds >= 3600 && var.billing_daily_job_window_seconds <= 90000
+    error_message = "billing_daily_job_window_seconds must be between 3600 and 90000 (25 h): Cloud Monitoring rejects a longer alignment period on an alerting policy."
+  }
+}
+
+variable "billing_drift_critical_threshold" {
+  description = "Number of charges differing from the provider within an hour (the reconcile job is hourly, so one run) above which the critical drift alert fires. Any single difference already fires the warning one."
+  type        = number
+  default     = 5
+
+  validation {
+    condition     = var.billing_drift_critical_threshold >= 1
+    error_message = "billing_drift_critical_threshold must be at least 1 — the warning alert already covers a single difference."
+  }
+}
+
+variable "billing_hourly_job_window_seconds" {
+  description = "How long an hourly billing job (status sweep, reconcile) may write no per-run line before the billing-job-did-not-run alert fires, and the window of the webhook queue-paused leg (self-heal is hourly too). Two hours leaves one missed run of slack."
+  type        = number
+  default     = 7200
+
+  validation {
+    condition     = var.billing_hourly_job_window_seconds >= 3600 && var.billing_hourly_job_window_seconds <= 90000
+    error_message = "billing_hourly_job_window_seconds must be between 3600 and 90000 (25 h): Cloud Monitoring rejects a longer alignment period on an alerting policy."
+  }
+}
+
+variable "billing_missing_subscription_failures" {
+  description = "Self-heal repair failures for the same tenant within billing_reconcile_failing_window_seconds at which the missing-subscription alert fires. Two hourly runs is about 90 minutes after the tenant was created: an earlier alert would fire before self-heal has had its run."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.billing_missing_subscription_failures >= 1
+    error_message = "billing_missing_subscription_failures must be at least 1."
+  }
+}
+
+variable "billing_paused_scheduler_jobs" {
+  description = "Names of the Cloud Scheduler jobs this environment creates paused (the same list the env root passes to modules/scheduler as paused_job_keys; production pauses all six billing jobs until M26-S39). The billing-job-did-not-run alert and the reconcile-failing alert of a job in this list are disabled, so a job paused on purpose never pages. One list, one switch: enabling a job and its alert is a single edit in the env root."
+  type        = list(string)
+  default     = []
+}
+
+variable "billing_reconcile_failing_window_seconds" {
+  description = "Window of the reconcile-failing alert (no successful reconcile run in this long: the job is hourly, so 3 hours is three missed or failed runs), of the reconcile-truncated alert and of the per-tenant missing-subscription count."
+  type        = number
+  default     = 10800
+
+  validation {
+    condition     = var.billing_reconcile_failing_window_seconds >= 3600 && var.billing_reconcile_failing_window_seconds <= 90000
+    error_message = "billing_reconcile_failing_window_seconds must be between 3600 and 90000 (25 h): Cloud Monitoring rejects a longer alignment period on an alerting policy."
+  }
+}
+
+variable "billing_reconcile_truncated_threshold" {
+  description = "Truncated reconcile runs within billing_reconcile_failing_window_seconds at which the truncation warning fires. A truncated run advances nothing and there is no cursor between runs, so a set that keeps outgrowing the run limit or budget is the signal that a cursor must be added."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.billing_reconcile_truncated_threshold >= 1
+    error_message = "billing_reconcile_truncated_threshold must be at least 1."
+  }
+}
+
+variable "billing_webhook_failure_threshold" {
+  description = "Provider webhook deliveries answered non-2xx (other than 401, which is a wrong or rotated token and never pages) within billing_webhook_failure_window_seconds at which the webhook-failure alert fires. A count over a window, because a log-based metric cannot express \"consecutive\"; any 5xx fires it on its own."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.billing_webhook_failure_threshold >= 1
+    error_message = "billing_webhook_failure_threshold must be at least 1."
+  }
+}
+
+variable "billing_webhook_failure_window_seconds" {
+  description = "Window of the webhook failure count and of the any-5xx leg. 15 minutes."
+  type        = number
+  default     = 900
+
+  validation {
+    condition     = var.billing_webhook_failure_window_seconds >= 60 && var.billing_webhook_failure_window_seconds <= 90000
+    error_message = "billing_webhook_failure_window_seconds must be between 60 and 90000 (25 h): Cloud Monitoring rejects a longer alignment period on an alerting policy."
+  }
+}
+
 variable "cloud_run_services" {
   description = "Map of logical service name (backend/bff/web) -> { service_name, max_instance_count }. Drives the 5xx-rate, p99-latency, and instance-count-stuck-at-max alert policies generically, and the dashboard's per-service tiles — this module never hardcodes a service name itself."
   type = map(object({
@@ -96,6 +201,17 @@ variable "region" {
   description = "GCP region for regional resources"
   type        = string
   default     = "southamerica-east1"
+}
+
+variable "runbook_base_url" {
+  description = "URL of docs/RUNBOOKS.md on the default branch, without an anchor. Every billing alert body links `<this>#<heading-slug>` to its own `####` runbook entry; the repository is public, so the link resolves for the on-call reader."
+  type        = string
+  default     = "https://github.com/lmmoreira/ikaro/blob/main/docs/RUNBOOKS.md"
+
+  validation {
+    condition     = startswith(var.runbook_base_url, "https://") && !strcontains(var.runbook_base_url, "#")
+    error_message = "runbook_base_url must be an https URL without an anchor: each alert appends its own."
+  }
 }
 
 variable "sql_cpu_threshold" {

@@ -183,7 +183,9 @@ export class ApplyChargeFactService {
   // M26-S36: the one source line of the "paid with no manual action" and "payment to reactivation
   // time" KPIs. `WEBHOOK` when the delivery's inbox row was written in the transaction; every other
   // caller (reconcile, the sweep's re-read, the on-demand refresh, a cancel that found the charge
-  // paid) is a provider read, which the webhook should have beaten.
+  // paid) is a provider read, which the webhook should have beaten. `lagMs` (`appliedAt − paidAt`)
+  // is the number the dashboard's log-based metric extracts, because a metric cannot subtract the
+  // two ISO strings.
   private logPaid(input: ApplyChargeFactInput, report: ApplyChargeFactReport): void {
     if (report.paid === null) return;
     this.logger.log('billing_charge_paid', {
@@ -194,6 +196,7 @@ export class ApplyChargeFactService {
       kind: report.paid.kind,
       paidAt: report.paid.paidAt.toISOString(),
       appliedAt: report.paid.appliedAt.toISOString(),
+      lagMs: report.paid.appliedAt.getTime() - report.paid.paidAt.getTime(),
       reactivated: report.paid.reactivated,
     });
   }

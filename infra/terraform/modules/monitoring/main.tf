@@ -436,13 +436,19 @@ resource "google_logging_metric" "error_count" {
 resource "time_sleep" "log_metric_propagation" {
   create_duration = "600s"
 
-  triggers = {
-    error_count_id              = google_logging_metric.error_count.id
-    outbox_backlog_age_id       = google_logging_metric.outbox_backlog_age.id
-    collector_export_failure_id = google_logging_metric.collector_export_failure.id
-    # M17-S54: none of the 6 new business counters have their own alert
-    # policy, so none need a propagation-wait trigger here.
-  }
+  # M26-S36: every log-based metric a billing alert policy reads is added by
+  # billing_alerts.tf (local.billing_alert_metric_triggers); the dashboard-only
+  # billing metrics are not, like the 6 business counters of M17-S54.
+  triggers = merge(
+    {
+      error_count_id              = google_logging_metric.error_count.id
+      outbox_backlog_age_id       = google_logging_metric.outbox_backlog_age.id
+      collector_export_failure_id = google_logging_metric.collector_export_failure.id
+      # M17-S54: none of the 6 new business counters have their own alert
+      # policy, so none need a propagation-wait trigger here.
+    },
+    local.billing_alert_metric_triggers,
+  )
 }
 
 resource "google_monitoring_alert_policy" "error_burst" {

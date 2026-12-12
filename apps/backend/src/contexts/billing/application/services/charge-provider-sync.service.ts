@@ -23,10 +23,21 @@ import {
 import { ApplyChargeFactService } from './apply-charge-fact.service';
 import { ProviderChargeCreationService } from './provider-charge-creation.service';
 
+/**
+ * Who asked for the read. `RECONCILE_AT_RISK` is the hourly pass over the open charges that are due,
+ * which exists to apply a payment whose webhook was missed or is late: that is the automatic response
+ * working. `RECONCILE_FULL` is the daily pass over every open and recently paid charge: a difference
+ * it finds is one the hourly pass did not catch, which is what the drift alert is for. `REFRESH` is
+ * the manager's return from the hosted payment page, where a payment applied before its webhook is
+ * normal. The drift alert counts `RECONCILE_FULL` lines only (M26-S36).
+ */
+export type ChargeSyncOrigin = 'RECONCILE_FULL' | 'RECONCILE_AT_RISK' | 'REFRESH';
+
 export interface SyncChargeCommand {
   tenantId: string;
   chargeId: string;
   correlationId: string;
+  origin: ChargeSyncOrigin;
 }
 
 /**
@@ -106,6 +117,7 @@ export class ChargeProviderSyncService {
     if (outcome === 'APPLIED') {
       this.logger.warn('billing_reconcile_drift', {
         ...this.ids(command),
+        origin: command.origin,
         localStatus: charge.status,
         providerState: status.state,
       });
@@ -159,6 +171,7 @@ export class ChargeProviderSyncService {
       this.logger.warn('billing_reconcile_drift_unapplied', {
         tenantId: command.tenantId,
         chargeId: command.chargeId,
+        origin: command.origin,
         localStatus,
         providerState: state,
       });

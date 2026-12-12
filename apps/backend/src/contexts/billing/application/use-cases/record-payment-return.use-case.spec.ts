@@ -68,6 +68,21 @@ describe('RecordPaymentReturnUseCase (UC-119, the on-demand refresh of UC-116)',
   });
 
   describe('the on-demand refresh', () => {
+    // M26-S36: a refresh that beats the webhook is normal; the drift alert counts RECONCILE lines only.
+    it('reads the provider with the REFRESH origin, so the drift alert does not count it', async () => {
+      h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
+      const sync = jest.spyOn(h.sync, 'sync');
+
+      await returnTo();
+
+      expect(sync).toHaveBeenCalledWith({
+        tenantId: charge.tenantId,
+        chargeId: charge.id,
+        correlationId: 'corr-return',
+        origin: 'REFRESH',
+      });
+    });
+
     it('answers paid as soon as the provider says so, without waiting for the webhook', async () => {
       h.provider.simulatePayment(charge.providerChargeId!, 'PIX');
 

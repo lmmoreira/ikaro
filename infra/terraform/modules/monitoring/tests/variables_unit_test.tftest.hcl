@@ -156,3 +156,135 @@ run "sql_disk_threshold_rejects_out_of_range_values" {
 
   expect_failures = [var.sql_disk_threshold]
 }
+
+run "billing_creation_stuck_attempts_rejects_out_of_range_values" {
+  # a zero attempts threshold would match every failed creation line.
+  command = plan
+
+  variables {
+    billing_creation_stuck_attempts = 0
+  }
+
+  expect_failures = [var.billing_creation_stuck_attempts]
+}
+
+run "billing_daily_job_window_seconds_rejects_out_of_range_values" {
+  # longer than the 25 h Cloud Monitoring allows an alerting policy alignment period.
+  command = plan
+
+  variables {
+    billing_daily_job_window_seconds = 90001
+  }
+
+  expect_failures = [var.billing_daily_job_window_seconds]
+}
+
+run "billing_daily_job_window_seconds_2_rejects_out_of_range_values" {
+  # shorter than an hour.
+  command = plan
+
+  variables {
+    billing_daily_job_window_seconds = 3599
+  }
+
+  expect_failures = [var.billing_daily_job_window_seconds]
+}
+
+run "billing_hourly_job_window_seconds_rejects_out_of_range_values" {
+  # longer than the 25 h alignment cap.
+  command = plan
+
+  variables {
+    billing_hourly_job_window_seconds = 90001
+  }
+
+  expect_failures = [var.billing_hourly_job_window_seconds]
+}
+
+run "billing_drift_critical_threshold_rejects_out_of_range_values" {
+  # the warning alert already covers a single difference.
+  command = plan
+
+  variables {
+    billing_drift_critical_threshold = 0
+  }
+
+  expect_failures = [var.billing_drift_critical_threshold]
+}
+
+run "billing_missing_subscription_failures_rejects_out_of_range_values" {
+  # a zero failure count.
+  command = plan
+
+  variables {
+    billing_missing_subscription_failures = 0
+  }
+
+  expect_failures = [var.billing_missing_subscription_failures]
+}
+
+run "billing_reconcile_failing_window_seconds_rejects_out_of_range_values" {
+  # longer than the 25 h alignment cap.
+  command = plan
+
+  variables {
+    billing_reconcile_failing_window_seconds = 100000
+  }
+
+  expect_failures = [var.billing_reconcile_failing_window_seconds]
+}
+
+run "billing_reconcile_truncated_threshold_rejects_out_of_range_values" {
+  # a zero truncation count.
+  command = plan
+
+  variables {
+    billing_reconcile_truncated_threshold = 0
+  }
+
+  expect_failures = [var.billing_reconcile_truncated_threshold]
+}
+
+run "billing_webhook_failure_threshold_rejects_out_of_range_values" {
+  # a zero failure count.
+  command = plan
+
+  variables {
+    billing_webhook_failure_threshold = 0
+  }
+
+  expect_failures = [var.billing_webhook_failure_threshold]
+}
+
+run "billing_webhook_failure_window_seconds_rejects_out_of_range_values" {
+  # shorter than a minute.
+  command = plan
+
+  variables {
+    billing_webhook_failure_window_seconds = 59
+  }
+
+  expect_failures = [var.billing_webhook_failure_window_seconds]
+}
+
+run "runbook_base_url_rejects_an_invalid_url" {
+  # not https.
+  command = plan
+
+  variables {
+    runbook_base_url = "http://example.test/RUNBOOKS.md"
+  }
+
+  expect_failures = [var.runbook_base_url]
+}
+
+run "runbook_base_url_2_rejects_an_invalid_url" {
+  # it carries an anchor, and each alert appends its own.
+  command = plan
+
+  variables {
+    runbook_base_url = "https://example.test/RUNBOOKS.md#webhook"
+  }
+
+  expect_failures = [var.runbook_base_url]
+}

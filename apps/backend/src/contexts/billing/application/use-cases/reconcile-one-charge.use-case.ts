@@ -8,6 +8,8 @@ export interface ReconcileOneChargeUseCaseInput {
   tenantId: string;
   chargeId: string;
   correlationId: string;
+  /** The pass the job is in: the daily `FULL` one or the hourly `AT_RISK` one (the drift alert reads it). */
+  scope: 'FULL' | 'AT_RISK';
 }
 
 export type ReconcileOneChargeUseCaseResult = ChargeSyncResult;
@@ -22,6 +24,10 @@ export class ReconcileOneChargeUseCase {
   constructor(private readonly sync: ChargeProviderSyncService) {}
 
   execute(input: ReconcileOneChargeUseCaseInput): Promise<ReconcileOneChargeUseCaseResult> {
-    return this.sync.sync(input);
+    const { scope, ...command } = input;
+    return this.sync.sync({
+      ...command,
+      origin: scope === 'FULL' ? 'RECONCILE_FULL' : 'RECONCILE_AT_RISK',
+    });
   }
 }

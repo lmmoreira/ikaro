@@ -173,6 +173,7 @@ describe('ReconcileChargesJob (UC-116)', () => {
         tenantId: subscription.tenantId,
         chargeId: recentlyPaid.id,
         correlationId: 'seed',
+        origin: 'RECONCILE_FULL',
       });
       const oldPaid = await h.seedCharge(subscription, {
         dueDate: '2025-12-18',
@@ -183,6 +184,7 @@ describe('ReconcileChargesJob (UC-116)', () => {
         tenantId: subscription.tenantId,
         chargeId: oldPaid.id,
         correlationId: 'seed',
+        origin: 'RECONCILE_FULL',
       });
       return { futureRenewal, recentlyPaid, oldPaid };
     };
@@ -291,6 +293,40 @@ describe('ReconcileChargesJob (UC-116)', () => {
     const seedOpenCharge = async (): Promise<void> => {
       await h.seedCharge(await tenant('PAST_DUE'), { dueDate: '2026-03-01' });
     };
+  });
+
+  // M26-S36: the drift alert counts the differences the daily FULL pass finds. The hourly at-risk
+  // pass exists to apply a payment whose webhook was missed or late (the automatic response working),
+  // so its findings carry their own origin and never page.
+  describe('the origin on the drift a pass finds', () => {
+    const driftOrigins = (warned: jest.SpyInstance): unknown[] =>
+      warned.mock.calls
+        .filter(([message]) => message === 'billing_reconcile_drift')
+        .map(([, context]) => (context as { origin: string }).origin);
+
+    const seedMissedPayment = async (): Promise<void> => {
+      const charge = await h.seedCharge(await tenant('PAST_DUE'), { dueDate: '2026-03-01' });
+      h.provider.simulatePayment(charge.providerChargeId!, 'PIX'); // the webhook is never drained
+    };
+
+    it('a payment the daily FULL pass applies is logged RECONCILE_FULL', async () => {
+      await seedMissedPayment();
+      const warned = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
+
+      expect((await run()).scope).toBe('FULL');
+
+      expect(driftOrigins(warned)).toEqual(['RECONCILE_FULL']);
+    });
+
+    it('the same payment applied by the hourly at-risk pass is logged RECONCILE_AT_RISK', async () => {
+      await fullPassDone();
+      await seedMissedPayment();
+      const warned = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
+
+      expect((await run()).scope).toBe('AT_RISK');
+
+      expect(driftOrigins(warned)).toEqual(['RECONCILE_AT_RISK']);
+    });
   });
 
   describe('when it advances last_reconcile_ok_at', () => {
