@@ -882,9 +882,13 @@ locals {
             timeSeriesQuery = {
               timeSeriesFilter = {
                 filter = "metric.type=\"${local.billing_metric_type_prefix}/${google_logging_metric.billing_reactivation_lag.name}\""
+                # A log-based series carries the Cloud Run revision, so a percentile per series is
+                # one line per revision on a deploy day. ALIGN_DELTA keeps each series a distribution
+                # and REDUCE_PERCENTILE_95 combines them across revisions: the platform-wide p95.
                 aggregation = {
-                  alignmentPeriod  = "86400s"
-                  perSeriesAligner = "ALIGN_PERCENTILE_95"
+                  alignmentPeriod    = "86400s"
+                  perSeriesAligner   = "ALIGN_DELTA"
+                  crossSeriesReducer = "REDUCE_PERCENTILE_95"
                 }
               }
             }

@@ -622,6 +622,16 @@ run "billing_dashboard_shows_exact_kpi_numbers_and_the_weekly_share" {
     )
     error_message = "The paid-with-no-manual-action KPI is the weekly PROVIDER_READ share of every billing_charge_paid line, not two daily bars."
   }
+
+  assert {
+    # A log-based series carries the Cloud Run revision: a percentile per series is one line per
+    # revision on a deploy day, and none of them is the platform-wide p95.
+    condition = (
+      [for w in local.billing_dashboard_widgets : w.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter.aggregation.crossSeriesReducer if w.title == "Payment to reactivation time, p95 (ms)"][0] == "REDUCE_PERCENTILE_95" &&
+      [for w in local.billing_dashboard_widgets : w.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter.aggregation.perSeriesAligner if w.title == "Payment to reactivation time, p95 (ms)"][0] == "ALIGN_DELTA"
+    )
+    error_message = "The payment-to-reactivation p95 must combine the distributions across Cloud Run revisions (ALIGN_DELTA then REDUCE_PERCENTILE_95), not align a percentile per revision."
+  }
 }
 
 run "no_billing_policy_uses_a_comparison_the_live_api_rejects" {
