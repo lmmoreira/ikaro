@@ -56,7 +56,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
   const router = useRouter();
   const locale = useResolvedLocale();
   const label = useFeatureLabel();
-  const f = useOperatorFormatters(price.currency);
+  const f = useOperatorFormatters(price.currency, countryCode);
   const previewMutation = useSchedulePreview();
   const applyMutation = useScheduleApply();
   const [amount, setAmount] = useState('');
@@ -178,6 +178,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
               inputMode="decimal"
               value={amount}
               aria-invalid={invalid.includes('amount')}
+              aria-describedby={invalid.includes('amount') ? 'schedule-amount-error' : undefined}
               onChange={(event) => setAmount(event.target.value)}
               data-testid="schedule-amount"
             />
@@ -193,6 +194,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
               min={earliest}
               value={effectiveFrom}
               invalid={invalid.includes('effectiveFrom')}
+              errorId="schedule-effective-error"
               onChange={setEffectiveFrom}
             />
             <p className="mt-1.5 text-xs text-gray-500">
@@ -209,6 +211,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
               value={reason}
               maxLength={REASON_MAX}
               aria-invalid={invalid.includes('reason')}
+              aria-describedby={invalid.includes('reason') ? 'schedule-reason-error' : undefined}
               onChange={(event) => setReason(event.target.value)}
               data-testid="schedule-reason"
             />

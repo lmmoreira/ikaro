@@ -105,6 +105,9 @@ describe('PriceAdjustForm', () => {
     expect(screen.getByTestId('adjust-percent')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('adjust-effective')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('adjust-reason')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('adjust-percent')).toHaveAccessibleDescription(/\S/);
+    expect(screen.getByTestId('adjust-effective')).toHaveAccessibleDescription(/\S/);
+    expect(screen.getByTestId('adjust-reason')).toHaveAccessibleDescription(/\S/);
     expect(screen.getByText('Informe a porcentagem.')).toBeInTheDocument();
     expect(screen.getByText('Informe a data.')).toBeInTheDocument();
     expect(screen.getByText('Informe o motivo.')).toBeInTheDocument();

@@ -46,4 +46,17 @@ describe('useOperatorFormatters', () => {
     expect(saoPaulo.current.today()).toBe('2026-12-11');
     expect(utc.current.today()).toBe('2026-12-12');
   });
+
+  // 02:00 UTC on the 12th is the 11th in Brasília but already the 12th in the owner's Auckland: the
+  // minimum effective date counts from the edited country's day, as the backend does.
+  it("answers today in the edited country's time zone when one is given", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-12T02:00:00Z'));
+
+    const { result } = renderHook(() => useOperatorFormatters('BRL', 'BR'), {
+      wrapper: wrapperFor('Pacific/Auckland'),
+    });
+
+    expect(result.current.today()).toBe('2026-12-11');
+  });
 });

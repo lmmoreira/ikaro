@@ -110,6 +110,7 @@ function Confirm({
               value={reason}
               maxLength={REASON_MAX}
               aria-invalid={missingReason}
+              aria-describedby={missingReason ? 'unselect-reason-error' : undefined}
               onChange={(event) => setReason(event.target.value)}
               data-testid="unselect-reason"
             />

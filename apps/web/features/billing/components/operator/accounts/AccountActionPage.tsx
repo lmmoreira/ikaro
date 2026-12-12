@@ -166,6 +166,7 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
                 value={graceDay}
                 min={earliestDay}
                 invalid={fieldError === 'date'}
+                errorId="grace-until-error"
                 onChange={setGraceDay}
               />
               <p className="mt-1.5 text-xs text-gray-500">
@@ -186,6 +187,7 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
               value={reason}
               maxLength={REASON_MAX}
               aria-invalid={fieldError === 'reason'}
+              aria-describedby={fieldError === 'reason' ? 'operator-reason-error' : undefined}
               onChange={(event) => setReason(event.target.value)}
               data-testid="operator-reason"
             />

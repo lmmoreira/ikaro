@@ -109,6 +109,10 @@ describe('PriceCreateForm', () => {
 
     expect(await screen.findByText(/Informe um valor válido/)).toBeInTheDocument();
     expect(screen.getByText('Informe o motivo.')).toBeInTheDocument();
+    expect(screen.getByTestId('create-amount')).toHaveAccessibleDescription(
+      /Informe um valor válido/,
+    );
+    expect(screen.getByTestId('create-reason')).toHaveAccessibleDescription('Informe o motivo.');
     expect(api.createOperatorPrice).not.toHaveBeenCalled();
   });
 

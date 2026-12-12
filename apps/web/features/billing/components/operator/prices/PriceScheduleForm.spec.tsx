@@ -158,6 +158,8 @@ describe('PriceScheduleForm', () => {
 
     expect(await screen.findByText('Informe a data.')).toBeInTheDocument();
     expect(screen.getByText('Informe o motivo.')).toBeInTheDocument();
+    expect(screen.getByTestId('schedule-effective')).toHaveAccessibleDescription('Informe a data.');
+    expect(screen.getByTestId('schedule-reason')).toHaveAccessibleDescription('Informe o motivo.');
   });
 
   it('prints a too-short notice from the backend in the pane', async () => {

@@ -100,6 +100,7 @@ export function PriceAdjustForm({
               inputMode="decimal"
               value={values.percent}
               aria-invalid={bad('percent')}
+              aria-describedby={bad('percent') ? 'adjust-percent-error' : undefined}
               onChange={(event) => set({ percent: event.target.value })}
               data-testid="adjust-percent"
             />
@@ -133,6 +134,7 @@ export function PriceAdjustForm({
               min={earliest}
               value={values.effectiveFrom}
               invalid={bad('effectiveFrom')}
+              errorId="adjust-effective-error"
               onChange={(effectiveFrom) => set({ effectiveFrom })}
             />
             <p className="mt-1.5 text-xs text-gray-500">
@@ -154,6 +156,7 @@ export function PriceAdjustForm({
               value={values.reason}
               maxLength={REASON_MAX}
               aria-invalid={bad('reason')}
+              aria-describedby={bad('reason') ? 'adjust-reason-error' : undefined}
               onChange={(event) => set({ reason: event.target.value })}
               data-testid="adjust-reason"
             />

@@ -104,6 +104,7 @@ describe('AccountActionPage', () => {
       'Não foi possível suspender',
     );
     expect(screen.getAllByText('Informe o motivo.').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('operator-reason')).toHaveAccessibleDescription('Informe o motivo.');
     expect(api.writeOperatorAccount).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -172,6 +173,7 @@ describe('AccountActionPage', () => {
     expect(await screen.findByTestId('account-action-feedback')).toHaveTextContent(
       'Informe a data.',
     );
+    expect(screen.getByTestId('grace-until')).toHaveAccessibleDescription('Informe a data.');
     expect(api.writeOperatorAccount).not.toHaveBeenCalled();
   });
 

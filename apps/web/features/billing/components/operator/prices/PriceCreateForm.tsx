@@ -176,6 +176,7 @@ export function PriceCreateForm({
               inputMode="decimal"
               value={amount}
               aria-invalid={invalid.includes('amount')}
+              aria-describedby={invalid.includes('amount') ? 'create-amount-error' : undefined}
               onChange={(event) => setAmount(event.target.value)}
               data-testid="create-amount"
             />
@@ -191,6 +192,7 @@ export function PriceCreateForm({
               value={reason}
               maxLength={REASON_MAX}
               aria-invalid={invalid.includes('reason')}
+              aria-describedby={invalid.includes('reason') ? 'create-reason-error' : undefined}
               onChange={(event) => setReason(event.target.value)}
               data-testid="create-reason"
             />

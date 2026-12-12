@@ -58,6 +58,7 @@ export function PriceAdjustPage({
   const prices = useOperatorPrices(countryCode);
   const formatters = useOperatorFormatters(
     prices.data?.currency ?? currencyOfCountry(countryCode) ?? 'BRL',
+    countryCode,
   );
   const previewMutation = useAdjustPreview();
   const applyMutation = useAdjustApply();

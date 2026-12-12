@@ -63,6 +63,18 @@ describe('OperatorDateField', () => {
     expect(screen.getByTestId('f')).toHaveAttribute('id', 'f-id');
   });
 
+  it('points the trigger at its error message only while invalid', () => {
+    renderField({ invalid: true, errorId: 'f-error' });
+
+    expect(screen.getByTestId('f')).toHaveAttribute('aria-describedby', 'f-error');
+  });
+
+  it('NEGATIVE: carries no description while valid', () => {
+    renderField({ errorId: 'f-error' });
+
+    expect(screen.getByTestId('f')).not.toHaveAttribute('aria-describedby');
+  });
+
   it('is not marked invalid while valid', () => {
     renderField();
 

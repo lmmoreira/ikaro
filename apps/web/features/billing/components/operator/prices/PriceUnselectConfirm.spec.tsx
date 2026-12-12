@@ -91,6 +91,7 @@ describe('PriceUnselectConfirm', () => {
     await user.click(screen.getByTestId('unselect-confirm'));
 
     expect(await screen.findAllByText('Informe o motivo.')).not.toHaveLength(0);
+    expect(screen.getByTestId('unselect-reason')).toHaveAccessibleDescription('Informe o motivo.');
     expect(api.hideOperatorPrice).not.toHaveBeenCalled();
   });
 
