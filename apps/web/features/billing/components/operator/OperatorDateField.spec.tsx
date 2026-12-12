@@ -83,6 +83,12 @@ describe('OperatorDateField', () => {
     expect(screen.getByTestId('a')).toHaveTextContent('10/01/2027');
   });
 
+  it('NEGATIVE: cannot be opened while disabled', () => {
+    renderField({ disabled: true });
+
+    expect(screen.getByTestId('f')).toBeDisabled();
+  });
+
   it('points the trigger at its error message only while invalid', () => {
     renderField({ invalid: true, errorId: 'f-error' });
 

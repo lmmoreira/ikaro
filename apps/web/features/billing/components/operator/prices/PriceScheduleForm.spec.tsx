@@ -121,6 +121,41 @@ describe('PriceScheduleForm', () => {
     expect(target).toContain('tenants=9');
   });
 
+  it('NEGATIVE: locks the fields while the preview is pending and applies exactly what was previewed', async () => {
+    const user = userEvent.setup();
+    let release: (value: unknown) => void = () => undefined;
+    api.previewOperatorSchedule.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    renderForm();
+    await fill(user);
+
+    await user.click(screen.getByTestId('schedule-preview'));
+
+    await waitFor(() => expect(screen.getByTestId('schedule-amount')).toBeDisabled());
+    expect(screen.getByTestId('schedule-reason')).toBeDisabled();
+    expect(screen.getByTestId('schedule-effective')).toBeDisabled();
+
+    release({
+      affectedTenants: 9,
+      currency: 'BRL',
+      amountMinor: 5400,
+      effectiveFrom: '2027-01-25',
+    });
+    await user.click(await screen.findByTestId('schedule-apply'));
+
+    await waitFor(() => expect(api.applyOperatorSchedule).toHaveBeenCalled());
+    expect(api.applyOperatorSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountMinor: 5400,
+        effectiveFrom: '2027-01-25',
+        reason: 'Correção de tabela',
+      }),
+    );
+  });
+
   it('goes back to the form with the typed values', async () => {
     const user = userEvent.setup();
     renderForm();

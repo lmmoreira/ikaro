@@ -64,7 +64,10 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
   const [reason, setReason] = useState('');
   const [invalid, setInvalid] = useState<readonly Field[]>([]);
   const [preview, setPreview] = useState<BillingOperatorSchedulePreviewResponse | null>(null);
+  // The exact request the preview was run with: confirming sends this, never the form's current fields.
+  const [previewed, setPreviewed] = useState<OperatorScheduleRequest | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
+  const locked = previewMutation.isPending;
 
   const amountMinor = parseAmountToMinor(amount);
   const name = label(price.featureKey, price.tier, 'sentence');
@@ -104,14 +107,16 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
     const body = request();
     if (bad.length > 0 || body === null) return;
     try {
-      setPreview(await previewMutation.mutateAsync(body));
+      const result = await previewMutation.mutateAsync(body);
+      setPreviewed(body);
+      setPreview(result);
     } catch (error_) {
       setFailure(error_);
     }
   }
 
   async function apply(): Promise<void> {
-    const body = request();
+    const body = previewed;
     if (body === null) return;
     setFailure(null);
     try {
@@ -140,6 +145,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
         onApply={() => void apply()}
         onBack={() => {
           setPreview(null);
+          setPreviewed(null);
           setFailure(null);
         }}
         pending={applyMutation.isPending}
@@ -177,6 +183,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
               id="schedule-amount"
               inputMode="decimal"
               value={amount}
+              disabled={locked}
               aria-invalid={invalid.includes('amount')}
               aria-describedby={invalid.includes('amount') ? 'schedule-amount-error' : undefined}
               onChange={(event) => setAmount(event.target.value)}
@@ -193,6 +200,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
               testId="schedule-effective"
               min={earliest}
               value={effectiveFrom}
+              disabled={locked}
               invalid={invalid.includes('effectiveFrom')}
               errorId="schedule-effective-error"
               onChange={setEffectiveFrom}
@@ -209,6 +217,7 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
             <Textarea
               id="schedule-reason"
               value={reason}
+              disabled={locked}
               maxLength={REASON_MAX}
               aria-invalid={invalid.includes('reason')}
               aria-describedby={invalid.includes('reason') ? 'schedule-reason-error' : undefined}

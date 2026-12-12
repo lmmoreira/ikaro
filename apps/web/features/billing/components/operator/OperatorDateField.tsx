@@ -25,6 +25,8 @@ interface OperatorDateFieldProps {
   /** The earliest selectable day (`YYYY-MM-DD`); none when omitted. */
   readonly min?: string;
   readonly invalid: boolean;
+  /** True while something is in flight that must not see the value change. */
+  readonly disabled?: boolean;
   // The id of the message that explains an invalid value, so a screen reader reads it with the control.
   readonly errorId?: string;
   readonly onChange: (isoDate: string) => void;
@@ -37,6 +39,7 @@ export function OperatorDateField({
   value,
   min,
   invalid,
+  disabled,
   errorId,
   onChange,
 }: OperatorDateFieldProps): React.JSX.Element {
@@ -53,6 +56,7 @@ export function OperatorDateField({
         <Button
           id={id}
           type="button"
+          disabled={disabled}
           variant="outline"
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? errorId : undefined}
