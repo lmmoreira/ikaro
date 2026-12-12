@@ -2,7 +2,11 @@ import {
   AdjustFeaturePricesSchema,
   ScheduleFeaturePriceVersionSchema,
 } from './feature-price-admin.dto';
-import { ExtendGraceSchema, OperatorActionSchema, SetExemptSchema } from './operator-billing.dto';
+import {
+  OwnerExtendGraceSchema,
+  OwnerOperatorActionSchema,
+  OwnerSetExemptSchema,
+} from '@ikaro/validation';
 import { z } from 'zod';
 import { CountryCodeSchema } from '../../../../shared/schemas/country-code.schema';
 
@@ -10,13 +14,13 @@ import { CountryCodeSchema } from '../../../../shared/schemas/country-code.schem
 // same use cases, minus `operator`. The audit actor is never a request field: the controller sets
 // it from the signed-in manager's `RequestContext.actorId`, and a body that still carries one has it
 // stripped by these schemas (an object schema drops unknown keys).
-export const OwnerOperatorActionSchema = OperatorActionSchema.omit({ operator: true });
+export { OwnerOperatorActionSchema };
 export type OwnerOperatorActionDto = z.infer<typeof OwnerOperatorActionSchema>;
 
-export const OwnerExtendGraceSchema = ExtendGraceSchema.omit({ operator: true });
+export { OwnerExtendGraceSchema };
 export type OwnerExtendGraceDto = z.infer<typeof OwnerExtendGraceSchema>;
 
-export const OwnerSetExemptSchema = SetExemptSchema.omit({ operator: true });
+export { OwnerSetExemptSchema };
 export type OwnerSetExemptDto = z.infer<typeof OwnerSetExemptSchema>;
 
 export const OwnerAdjustFeaturePricesSchema = AdjustFeaturePricesSchema.omit({ operator: true });

@@ -1,4 +1,12 @@
-import { CHATBOT_TIERS, FEATURE_KEYS, PlanSelectionItemSchema } from '@ikaro/validation';
+import {
+  CHATBOT_TIERS,
+  FEATURE_KEYS,
+  OperatorAccountsQuerySchema,
+  OwnerExtendGraceSchema,
+  OwnerOperatorActionSchema,
+  OwnerSetExemptSchema,
+  PlanSelectionItemSchema,
+} from '@ikaro/validation';
 import { z } from 'zod';
 import { FEATURE_KEY, MINOR, TIER } from './billing.schemas';
 
@@ -14,18 +22,14 @@ const REASON = z.string().trim().min(1).max(500);
 const CYCLE = z.enum(['MONTHLY', 'ANNUAL']);
 const CALENDAR_DAY = z.iso.date();
 
-export const OperatorActionBodySchema = z.object({ reason: REASON });
-export const OperatorGraceBodySchema = z.object({ reason: REASON, graceUntil: z.iso.datetime() });
-export const OperatorExemptBodySchema = z.object({ reason: REASON, exempt: z.boolean() });
+export const OperatorActionBodySchema = OwnerOperatorActionSchema;
+export const OperatorGraceBodySchema = OwnerExtendGraceSchema;
+export const OperatorExemptBodySchema = OwnerSetExemptSchema;
 export type OperatorActionBody = z.infer<typeof OperatorActionBodySchema>;
 export type OperatorGraceBody = z.infer<typeof OperatorGraceBodySchema>;
 export type OperatorExemptBody = z.infer<typeof OperatorExemptBodySchema>;
 
-export const OperatorAccountsQuerySchema = z.object({
-  status: z.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'SUSPENDED']).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  offset: z.coerce.number().int().min(0).default(0),
-});
+export { OperatorAccountsQuerySchema };
 export type OperatorAccountsQuery = z.infer<typeof OperatorAccountsQuerySchema>;
 
 export const OperatorPricesQuerySchema = z.object({ countryCode: z.string().trim().length(2) });

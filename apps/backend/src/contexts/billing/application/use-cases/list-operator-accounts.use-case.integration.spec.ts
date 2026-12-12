@@ -8,6 +8,7 @@ import { TenantEntity } from '../../../platform/infrastructure/entities/tenant.e
 import { ChargeEntity } from '../../infrastructure/entities/charge.entity';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
 import { ListOperatorAccountsUseCase } from './list-operator-accounts.use-case';
+import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 
 const DAY_MS = 24 * 3_600_000;
 
@@ -80,14 +81,16 @@ describe('ListOperatorAccountsUseCase (integration)', () => {
   it('keeps the billing facts of UC-111 on each item (overdue days, the last charge)', async () => {
     const tenantId = await seed({ slug: `acc-c-${uuidv7().slice(-10)}`, name: 'Lava Gama' });
     const subscription = await ds.getRepository(SubscriptionEntity).findOneByOrFail({ tenantId });
-    await ds.getRepository(ChargeEntity).insert(
-      new ChargeEntityBuilder()
-        .withTenantId(tenantId)
-        .withSubscriptionId(subscription.id)
-        .withStatus('OVERDUE')
-        .withDueDate(new Date(Date.now() - 5 * DAY_MS).toISOString().slice(0, 10))
-        .build(),
-    );
+    await ds
+      .getRepository(ChargeEntity)
+      .insert(
+        new ChargeEntityBuilder()
+          .withTenantId(tenantId)
+          .withSubscriptionId(subscription.id)
+          .withStatus('OVERDUE')
+          .withDueDate(addDaysUTC(todayUTC(), -5))
+          .build(),
+      );
 
     const [item] = await pageContaining([tenantId]);
 

@@ -13,6 +13,7 @@ import { TenantEntity } from '../../../platform/infrastructure/entities/tenant.e
 import { OperatorAuditEntity } from '../entities/operator-audit.entity';
 import { FeaturePriceVersionEntity } from '../entities/feature-price-version.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
+import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 
 const OWNER_SLUG = `owner-${uuidv7().slice(-12)}`;
 const ACTOR_ID = uuidv7();
@@ -235,7 +236,7 @@ describe('BillingOwnerOperatorController (integration)', () => {
         .send({
           countryCode: 'BR',
           percent: 10,
-          effectiveFrom: new Date(Date.now() + 90 * 24 * 3_600_000).toISOString().slice(0, 10),
+          effectiveFrom: addDaysUTC(todayUTC(), 90),
           reason: 'annual adjustment',
         })
         .expect(200);
@@ -250,7 +251,7 @@ describe('BillingOwnerOperatorController (integration)', () => {
       const body = {
         countryCode: 'BR',
         percent: 10,
-        effectiveFrom: new Date(Date.now() + 90 * 24 * 3_600_000).toISOString().slice(0, 10),
+        effectiveFrom: addDaysUTC(todayUTC(), 90),
         reason: 'annual adjustment',
       };
       try {
@@ -286,7 +287,7 @@ describe('BillingOwnerOperatorController (integration)', () => {
         .send({
           countryCode: 'BR',
           percent: 10,
-          effectiveFrom: new Date(Date.now() + 90 * 24 * 3_600_000).toISOString().slice(0, 10),
+          effectiveFrom: addDaysUTC(todayUTC(), 90),
           reason: 'annual adjustment',
           expectedPreviewHash: 'a'.repeat(64),
         })
