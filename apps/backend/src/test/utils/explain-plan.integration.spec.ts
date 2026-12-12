@@ -245,21 +245,4 @@ describe('explainPlan', () => {
     expect(plan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
     expect(await countIndexes()).toBe(before);
   });
-
-  it('drops withoutIndexes only inside the transaction', async () => {
-    const index = 'IDX_billing_subscriptions_suspended_at';
-    const plan = await explainPlan(
-      dataSource,
-      `SELECT id FROM billing.subscriptions WHERE status = 'SUSPENDED' ORDER BY suspended_at`,
-      [],
-      { withoutIndexes: [index] },
-    );
-
-    expect(plan.json).not.toContain(index);
-    const rows = await dataSource.query<{ indexname: string }[]>(
-      `SELECT indexname FROM pg_indexes WHERE schemaname = 'billing' AND indexname = $1`,
-      [index],
-    );
-    expect(rows).toHaveLength(1);
-  });
 });

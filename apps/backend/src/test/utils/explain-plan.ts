@@ -37,12 +37,10 @@ export interface ExplainOptions {
     readonly indexscan?: 'off';
     readonly nestloop?: 'off';
   };
-  /** Indexes dropped inside the transaction (rolled back) so a tied competitor cannot be chosen. */
-  readonly withoutIndexes?: readonly string[];
   /**
    * The only indexes of a table the plan may use: every other index on it that no constraint depends
-   * on is dropped inside the transaction (rolled back). Naming competitors by hand (`withoutIndexes`)
-   * leaves a tie the day someone adds an index; this leaves the planner no other legal index path,
+   * on is dropped inside the transaction (rolled back). Naming the competitors one by one would
+   * leave a tie the day someone adds an index; this leaves the planner no other legal index path,
    * so the plan no longer depends on the statistics a parallel suite or an autovacuum left behind.
    * A plan over several tables (a join) takes one spec per table, so a competitor on the other side
    * of the join is removed too. `table` is anything `regclass` resolves (`billing.subscriptions`, a
@@ -113,10 +111,6 @@ export async function explainPlan(
       if (others.length) {
         await runner.query(`DROP INDEX ${others.map((index) => index.name).join(', ')}`);
       }
-    }
-    if (options.withoutIndexes?.length) {
-      const names = options.withoutIndexes.map((index) => `"billing"."${index}"`).join(', ');
-      await runner.query(`DROP INDEX ${names}`);
     }
     const rows: Array<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }> = await runner.query(
       `EXPLAIN (FORMAT JSON) ${sql}`,
