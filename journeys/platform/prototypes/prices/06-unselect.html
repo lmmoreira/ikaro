@@ -74,8 +74,8 @@
 
   <!--
     COMPONENT: PriceUnselectConfirm
-    FILE:      apps/web/features/billing/components/operator/prices/PriceUnselectConfirm.tsx  (GAP — M26-S42)
-    BFF CALL:  PUT /v1/billing/operator/prices  { featureKey, countryCode, tier, cycle, selectable: false }  →  200
+    FILE:      apps/web/features/billing/components/operator/prices/PriceUnselectConfirm.tsx  (EXISTS — M26-S42)
+    BFF CALL:  PUT /v1/billing/operator/prices  { featureKey, countryCode, tier, cycle, reason }  →  200
     A2: existing subscribers keep renewing it.
   -->
 
@@ -111,7 +111,7 @@
 
     <main class="main-content" style="padding-bottom:9rem;">
       <div class="dashboard-body">
-<div class="fb-layout"><div><section class="section-card"><div style="margin-bottom:1rem;"><h2 class="page-h">Parar de oferecer este preço?</h2></div><p class="eyebrow">Item</p><p style="margin:0 0 0.75rem;"><strong>Chatbot</strong> <span class="muted">· Básico · Brasil · R$ 39,00/mês</span></p><p class="muted">Novas contas deixam de poder escolher este plano. Quem já o tem continua sendo cobrado normalmente e renova no mesmo preço. Dá para voltar a oferecer depois.</p></section><p class="muted">Registrado como <strong>Marina Costa</strong> (gerente da Ikaro). O nome sai do seu login e não pode ser editado.</p><div class="fb-mobile-clearance"></div></div><aside class="fb-pane" aria-label="Ações" data-testid="action-pane-desktop"><div class="card"><div class="fb-buttons"><a class="btn-secondary btn-danger" href="06b-unselect-done.html">Parar de oferecer</a><a class="btn-secondary" href="01-prices-list.html">Cancelar</a></div></div></aside></div>
+<div class="fb-layout"><div><section class="section-card"><div style="margin-bottom:1rem;"><h2 class="page-h">Parar de oferecer este preço?</h2></div><p class="eyebrow">Item</p><p style="margin:0 0 0.75rem;"><strong>Chatbot</strong> <span class="muted">· Básico · Brasil · R$ 39,00/mês</span></p><p class="muted">Novas contas deixam de poder escolher este plano. Quem já o tem continua sendo cobrado normalmente e renova no mesmo preço.</p><div class="field"><label class="form-label">Motivo</label><textarea class="form-input" rows="3">Plano descontinuado</textarea></div></section><p class="muted">Registrado como <strong>Marina Costa</strong> (gerente da Ikaro). O nome sai do seu login e não pode ser editado.</p><div class="fb-mobile-clearance"></div></div><aside class="fb-pane" aria-label="Ações" data-testid="action-pane-desktop"><div class="card"><div class="fb-buttons"><a class="btn-secondary btn-danger" href="06b-unselect-done.html">Parar de oferecer</a><a class="btn-secondary" href="01-prices-list.html">Cancelar</a></div></div></aside></div>
       </div>
     </main>
   </div>

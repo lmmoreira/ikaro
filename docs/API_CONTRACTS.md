@@ -1888,6 +1888,29 @@ A tenant with no subscription row yet (the provisioning window, or one the self-
 
 ---
 
+## Billing — Owner Operator API (BFF, MANAGER of the platform owner)
+
+> **Built (M26-S42).** The routes behind the dashboard's "Somente Ikaro" section: the owner's manager suspends, reactivates, extends the grace of and exempts tenant accounts, and maintains the list prices, without the relay VM. The same use cases as `scripts/billing-operator.sh` and the three `/internal/billing/feature-prices*` routes; only the way in differs.
+
+- **Placement:** the BFF `billing-operator.controller.ts` (with `billing-operator.schemas.ts`) and the backend `billing-owner-operator.controller.ts` + `billing-operator-context.controller.ts`, all under `billing/operator`.
+- **Who may call:** the BFF routes are `@Roles('MANAGER')`; the **backend** `PlatformOwnerGuard` decides whether the session's tenant is the platform owner (`PlatformSettingsModule` provides the owner policy). A manager of any other tenant gets `404` (the section is not revealed), STAFF and CUSTOMER `403`. The tenant is the session's and no route takes one for the actor; the audit actor is the staff UUID (`RequestContext.actorId`). The web never compares slugs: it reads `isPlatformOwner` from `GET /v1/billing/operator/context`, fails closed, and asks only for a MANAGER.
+- **Tenant access:** the context route declares `@SuspensionAccess('MANAGER_BILLING')` and the other routes `@SuspensionAccess('ANY_AUTHENTICATED')` (the owner's section is not a feature a suspension may take away); none declares a Billing feature gate.
+
+| Method / path | Purpose | UC |
+|---|---|---|
+| `GET /v1/billing/operator/context` | `{ isPlatformOwner }` for the session's tenant | all |
+| `GET /v1/billing/operator/accounts?status=&limit=&offset=` | Paginated tenant accounts (Pattern A) with status, dates, exempt, last charge and open recovery | UC-111, UC-137 |
+| `POST /v1/billing/operator/accounts/{tenantId}/suspend` \| `/unsuspend` \| `/grace` | `{ reason }`; `grace` also `{ graceUntil }` (ISO-8601 UTC instant) | UC-111 |
+| `PUT /v1/billing/operator/accounts/{tenantId}/exempt` | `{ reason, exempt }` | UC-137 |
+| `GET /v1/billing/operator/prices?countryCode=` | Every price of a country (offered or not) with its pending version | UC-112 |
+| `PUT /v1/billing/operator/prices` | Create a price (`featureKey, countryCode, tier, cycle, amountMinor, currency, reason`), or hide one with `selectable: false` (+ `reason`) | UC-112 |
+| `POST /v1/billing/operator/prices/adjust?dryRun=` | Percentage adjustment; the apply repeats the body with `expectedPreviewHash` | UC-112 |
+| `POST /v1/billing/operator/prices/{featureKey}/{countryCode}/{tier}/versions?dryRun=` | One exact price on a date | UC-112 |
+
+Errors are the typed ones of the internal routes (`BILLING_UNSUSPEND_NOT_ALLOWED`, `BILLING_PRICE_NOTICE_TOO_SHORT`, `BILLING_PRICE_BATCH_CHANGED`, ...), forwarded unchanged. Response shapes: `BillingOperator*` in `@ikaro/types`.
+
+---
+
 ## Billing — Access Resolution and Suspended-State Effects
 
 > **PARTLY BUILT** (Billing milestone): `GET /v1/billing/access` is live (M25-S13) and the HTTP gate is built, in the backend only (M25-S16; the BFF gate was removed, M25-S33: the BFF carries no annotation and forwards the backend's typed `403` unchanged); the Platform (M25-S17), Booking (M25-S18a, M25-S18b), Loyalty, Customer and Staff (M25-S19) and cross-cutting (auth, internal, cron, Pub/Sub, health; M25-S20) backend routes carry their entitlement and suspension metadata, while the web effects below are built (the locked dashboard items and pages and the suspended-manager redirect, M25-S29; the hotsite "Página indisponível" page, M25-S30; the staff tenant list and notice, the customer "Empresa inativa" surfaces and the hotsite feature surfaces, M25-S31a and the feature-surface contract specs under `apps/web/shared/lib/billing/`). The read side of enforcement: how the web learns whether a tenant is operational and what a `SUSPENDED` tenant changes on routes that already exist (UC-120–UC-125). Unlike the manager routes above, these are not `MANAGER`-only. The mechanism (guard, decorators, event and cron gates) is in `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement — the declarative choke points; the access contract itself (fields, TTLs, fail-open) is in `docs/DOMAIN_MODEL.md` § Entry point: `TenantAccessPort`.

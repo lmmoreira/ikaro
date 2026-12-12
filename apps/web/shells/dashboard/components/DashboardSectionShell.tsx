@@ -42,6 +42,7 @@ export function DashboardSectionShell({
               leadFormEnabled={shell.leadFormEnabled}
               lockedFeatures={shell.lockedFeatures}
               operational={shell.operational}
+              isPlatformOwner={shell.isPlatformOwner}
             >
               <FeatureGate
                 feature={shell.routeFeature}

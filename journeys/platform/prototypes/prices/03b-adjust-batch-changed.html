@@ -74,7 +74,7 @@
 
   <!--
     COMPONENT: PriceAdjustPreview
-    FILE:      apps/web/features/billing/components/operator/prices/PriceAdjustPreview.tsx  (GAP — M26-S42)
+    FILE:      apps/web/features/billing/components/operator/prices/PriceAdjustPreview.tsx  (EXISTS — M26-S42)
     BFF CALL:  POST /v1/billing/operator/prices/adjust  { …same body…, expectedPreviewHash }  →  201 { batchId, versions, affectedTenants, announced }  |  409 BILLING_PRICE_BATCH_CHANGED | refused when affectedTenants > PRICE_ANNOUNCE_MAX_TENANTS (5000)
     409 BILLING_PRICE_BATCH_CHANGED: the active prices changed between the preview and the apply (another apply won the lock). Nothing was applied; the user must regenerate the preview.
   -->

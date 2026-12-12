@@ -13,14 +13,21 @@ import { MoreSheet as MoreSheetView } from './MoreSheet';
 type MoreSheetProps = Omit<ComponentProps<typeof MoreSheetView>, 'nav'> & {
   readonly leadFormEnabled: boolean;
   readonly operational?: boolean;
+  readonly isPlatformOwner?: boolean;
 };
 
-function MoreSheet({ leadFormEnabled, operational, ...props }: MoreSheetProps): React.JSX.Element {
+function MoreSheet({
+  leadFormEnabled,
+  operational,
+  isPlatformOwner,
+  ...props
+}: MoreSheetProps): React.JSX.Element {
   const nav = resolveDashboardNav({
     role: props.role,
     lockedFeatures: props.lockedFeatures,
     toggles: { leadForm: leadFormEnabled },
     operational,
+    isPlatformOwner,
   });
   return <MoreSheetView {...props} nav={nav} />;
 }
@@ -36,6 +43,9 @@ vi.mock('next-intl', () => ({
       'nav.hotsite': 'Hotsite',
       'nav.billing': 'Assinatura',
       'nav.managerOnly': 'Somente Gerente',
+      'nav.platformOnly': 'Somente Ikaro',
+      'nav.platformAccounts': 'Contas',
+      'nav.platformPrices': 'Preços',
       'sidebar.signOut': 'Sair',
     };
     return map[key] ?? key;
@@ -470,5 +480,63 @@ describe('MoreSheet for a suspended tenant (UC-121)', () => {
     await userEvent.click(screen.getByText('Equipe'));
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('MoreSheet: "Somente Ikaro" (M26-S42)', () => {
+  const renderAs = (role: 'STAFF' | 'MANAGER', isPlatformOwner: boolean) =>
+    render(
+      <MoreSheet
+        open
+        onClose={vi.fn()}
+        tenantSlug="ikaro"
+        role={role}
+        leadFormEnabled
+        lockedFeatures={[]}
+        isPlatformOwner={isPlatformOwner}
+      />,
+    );
+
+  it('lists Contas and Preços under their own label for the owner', () => {
+    renderAs(MANAGER, true);
+
+    expect(screen.getByText('Somente Ikaro')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Contas/ })).toHaveAttribute(
+      'href',
+      '/dashboard/platform/accounts',
+    );
+    expect(screen.getByRole('link', { name: /Preços/ })).toHaveAttribute(
+      'href',
+      '/dashboard/platform/prices',
+    );
+  });
+
+  it('closes the sheet when one is chosen', async () => {
+    const onClose = vi.fn();
+    render(
+      <MoreSheet
+        open
+        onClose={onClose}
+        tenantSlug="ikaro"
+        role={MANAGER}
+        leadFormEnabled
+        lockedFeatures={[]}
+        isPlatformOwner
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('link', { name: /Contas/ }));
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a manager of another tenant', MANAGER, false],
+    ['staff', STAFF, true],
+  ] as const)('NEGATIVE: shows nothing for %s', (_who, role, isPlatformOwner) => {
+    renderAs(role, isPlatformOwner);
+
+    expect(screen.queryByText('Somente Ikaro')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Contas/ })).not.toBeInTheDocument();
   });
 });

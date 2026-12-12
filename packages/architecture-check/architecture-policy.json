@@ -576,9 +576,11 @@
         "target": "platform",
         "targetPaths": [
           "apps/backend/src/contexts/platform/application/use-cases/get-tenant-billing-info.use-case.ts",
-          "apps/backend/src/contexts/platform/application/use-cases/list-tenants-created-before.use-case.ts"
+          "apps/backend/src/contexts/platform/application/use-cases/get-tenants.use-case.ts",
+          "apps/backend/src/contexts/platform/application/use-cases/list-tenants-created-before.use-case.ts",
+          "apps/backend/src/contexts/platform/domain/platform-owner.policy.ts"
         ],
-        "rationale": "Billing's access resolver reads a tenant's creation time for the 15-minute provisioning window (UC-120 A1), through the narrow GetTenantBillingInfoUseCase; the self-heal job (UC-140) pages tenants by age through the read-only ListTenantsCreatedBeforeUseCase.",
+        "rationale": "Billing's access resolver reads a tenant's creation time for the 15-minute provisioning window (UC-120 A1), through the narrow GetTenantBillingInfoUseCase; the self-heal job (UC-140) pages tenants by age through the read-only ListTenantsCreatedBeforeUseCase; the owner's account list (M26-S42) reads the page's tenant names and slugs in one batch through the read-only GetTenantsUseCase, and answers whether a tenant is the platform owner through Platform's own PlatformOwnerPolicy token (the one owner decision, UC-131).",
         "owner": "billing",
         "reviewBy": "2027-05-12"
       },

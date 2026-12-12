@@ -5,6 +5,8 @@ import {
   CreditCard,
   FileText,
   Globe,
+  Landmark,
+  Tags,
   Settings,
   Star,
   Users,
@@ -41,14 +43,17 @@ type DashboardNavLabelKey =
   | 'nav.team'
   | 'nav.settings'
   | 'nav.hotsite'
-  | 'nav.billing';
+  | 'nav.billing'
+  | 'nav.platformAccounts'
+  | 'nav.platformPrices';
 
 interface DashboardNavEntry {
   readonly href: string;
   readonly labelKey: DashboardNavLabelKey;
   readonly Icon: LucideIcon;
-  // `main` items sit above the "Somente Gerente" label, `manager` items below it.
-  readonly group: 'main' | 'manager';
+  // `main` items sit above the "Somente Gerente" label, `manager` items below it, and `platform`
+  // items below "Somente Ikaro" (the platform owner's own section, M26-S42).
+  readonly group: 'main' | 'manager' | 'platform';
   readonly roles: readonly DashboardNavRole[];
   readonly surfaces: {
     readonly sidebar: boolean;
@@ -56,6 +61,9 @@ interface DashboardNavEntry {
     readonly sheet: boolean;
   };
   readonly toggle?: DashboardNavToggle;
+  // Shown only to the manager of the platform owner's own tenant (`isPlatformOwner`, answered by the
+  // backend). The web never compares a slug.
+  readonly ownerOnly?: boolean;
   // The item stays a link while the tenant is suspended (the subscription page: the one page a
   // suspended manager works in). Every item without it is drawn disabled then.
   readonly reachableWhenSuspended?: boolean;
@@ -154,6 +162,28 @@ export const DASHBOARD_NAV: readonly DashboardNavEntry[] = [
     reachableWhenSuspended: true,
     testId: 'sidebar-nav-billing',
   },
+  // "Somente Ikaro": the platform owner's operator cases (M26-S42). Not feature-gated (no
+  // `ROUTE_FEATURES` row) and unreachable while the tenant is suspended, like every page but billing.
+  {
+    href: '/dashboard/platform/accounts',
+    labelKey: 'nav.platformAccounts',
+    Icon: Landmark,
+    group: 'platform',
+    roles: MANAGER_ONLY,
+    ownerOnly: true,
+    surfaces: { sidebar: true, bottomTab: false, sheet: true },
+    testId: 'sidebar-nav-platform-accounts',
+  },
+  {
+    href: '/dashboard/platform/prices',
+    labelKey: 'nav.platformPrices',
+    Icon: Tags,
+    group: 'platform',
+    roles: MANAGER_ONLY,
+    ownerOnly: true,
+    surfaces: { sidebar: true, bottomTab: false, sheet: true },
+    testId: 'sidebar-nav-platform-prices',
+  },
 ];
 
 export interface ResolvedDashboardNavItem extends DashboardNavEntry {
@@ -168,10 +198,13 @@ export interface ResolvedDashboardNavItem extends DashboardNavEntry {
 export interface DashboardNav {
   readonly sidebarMain: readonly ResolvedDashboardNavItem[];
   readonly sidebarManager: readonly ResolvedDashboardNavItem[];
+  // The "Somente Ikaro" items: empty for everyone but the platform owner's manager.
+  readonly sidebarPlatform: readonly ResolvedDashboardNavItem[];
   readonly bottomTabs: readonly ResolvedDashboardNavItem[];
   // The sheet's header-less items (either role), then its manager section.
   readonly sheetMain: readonly ResolvedDashboardNavItem[];
   readonly sheetManager: readonly ResolvedDashboardNavItem[];
+  readonly sheetPlatform: readonly ResolvedDashboardNavItem[];
   // Whether the "Mais" button and the sheet exist for this caller: a manager always has items in
   // it, staff only when a toggled module's item is shown (or locked).
   readonly hasSheet: boolean;
@@ -187,6 +220,9 @@ interface ResolveInput {
   readonly toggles: DashboardNavToggles;
   // Defaults to `true` (a failed access read fails open).
   readonly operational?: boolean;
+  // Whether the caller's tenant is the platform owner's. Defaults to `false` (a failed read fails
+  // CLOSED: the section is never shown on a doubt).
+  readonly isPlatformOwner?: boolean;
 }
 
 // What each surface draws for this caller. An item is shown to a role it is meant for. A toggled item
@@ -198,8 +234,10 @@ export function resolveDashboardNav({
   lockedFeatures,
   toggles,
   operational = true,
+  isPlatformOwner = false,
 }: ResolveInput): DashboardNav {
   const visible = DASHBOARD_NAV.filter((entry) => entry.roles.includes(role))
+    .filter((entry) => entry.ownerOnly !== true || isPlatformOwner)
     .map((entry): ResolvedDashboardNavItem => {
       const disabled = !operational && entry.reachableWhenSuspended !== true;
       // A suspended account still holds what it bought (its access answer lists no feature, so every
@@ -217,9 +255,11 @@ export function resolveDashboardNav({
   return {
     sidebarMain: on('sidebar', 'main'),
     sidebarManager: on('sidebar', 'manager'),
+    sidebarPlatform: on('sidebar', 'platform'),
     bottomTabs: on('bottomTab'),
     sheetMain,
     sheetManager: on('sheet', 'manager'),
+    sheetPlatform: on('sheet', 'platform'),
     hasSheet: role === 'MANAGER' || sheetMain.length > 0,
     operational,
   };

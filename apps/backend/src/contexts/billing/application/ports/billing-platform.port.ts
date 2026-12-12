@@ -11,6 +11,13 @@ export interface BillingTenantInfo {
   isActive: boolean;
 }
 
+/** A tenant's name and slug: all the operator's account list reads of Platform besides the id (M26-S42). */
+export interface BillingTenantIdentity {
+  tenantId: string;
+  name: string;
+  slug: string;
+}
+
 /** The keyset position of the last tenant of a page: the next page starts after it. */
 export interface BillingTenantCursor {
   createdAt: Date;
@@ -35,4 +42,18 @@ export interface IBillingPlatformPort {
     limit: number,
     after?: BillingTenantCursor,
   ): Promise<BillingTenantInfo[]>;
+
+  /**
+   * The name and slug of the given tenants in ONE read (the operator's account page, at most 100
+   * ids). An unknown id is simply absent from the answer, never an error: a list must not fail
+   * because one tenant row is gone. An empty `tenantIds` answers `[]` without reading.
+   */
+  getTenantIdentities(tenantIds: readonly string[]): Promise<BillingTenantIdentity[]>;
+
+  /**
+   * Whether the tenant is Ikaro's own (the platform-owner tenant, UC-131): Platform's
+   * `PlatformOwnerPolicy` applied to the tenant's slug. An unknown tenant is not the owner, never
+   * an error: the one question the owner guard and the nav read ask, so neither re-implements it.
+   */
+  isPlatformOwner(tenantId: string): Promise<boolean>;
 }
