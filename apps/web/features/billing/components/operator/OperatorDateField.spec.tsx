@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { FormattingContext } from '@/shared/lib/formatting/formatting-context';
 import { renderWithIntl } from '@/test-utils';
 import { OperatorDateField } from './OperatorDateField';
 import { pickOperatorDay } from './pick-operator-day';
@@ -61,6 +62,25 @@ describe('OperatorDateField', () => {
 
     expect(screen.getByTestId('f')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('f')).toHaveAttribute('id', 'f-id');
+  });
+
+  // The submitted value is a calendar day, never an instant: in Auckland summer noon UTC is already the next day.
+  it('shows the chosen day itself in a time zone ahead of UTC, not the next day', () => {
+    renderWithIntl(
+      <FormattingContext.Provider
+        value={{ locale: 'pt-BR', dateFormat: 'DD/MM/YYYY', timezone: 'Pacific/Auckland' } as never}
+      >
+        <OperatorDateField
+          id="a"
+          testId="a"
+          value="2027-01-10"
+          invalid={false}
+          onChange={vi.fn()}
+        />
+      </FormattingContext.Provider>,
+    );
+
+    expect(screen.getByTestId('a')).toHaveTextContent('10/01/2027');
   });
 
   it('points the trigger at its error message only while invalid', () => {

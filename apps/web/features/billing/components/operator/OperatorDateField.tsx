@@ -1,14 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CalendarIcon } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Calendar } from '@/shared/components/ui/calendar';
 import { FIELD_INVALID_CLASS } from '@/shared/components/ui/field-feedback';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
-import { localDateFromISO, toLocalISODate } from '@/shared/lib/formatting/calendar-day';
-import { useFormatting } from '@/shared/lib/formatting/use-formatting';
+import {
+  localDateFromISO,
+  toLocalISODate,
+  utcDateFromISO,
+} from '@/shared/lib/formatting/calendar-day';
+import { FormattingContext } from '@/shared/lib/formatting/formatting-context';
+import { formatDate } from '@/shared/lib/formatting/format-time';
 
 interface OperatorDateFieldProps {
   /** The trigger's id, so the field's `Label htmlFor` reaches it. */
@@ -36,7 +41,7 @@ export function OperatorDateField({
   onChange,
 }: OperatorDateFieldProps): React.JSX.Element {
   const t = useTranslations('dashboard.platform');
-  const { formatDate } = useFormatting();
+  const { dateFormat } = useContext(FormattingContext);
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() =>
     localDateFromISO(value || min || toLocalISODate(new Date())),
@@ -58,7 +63,9 @@ export function OperatorDateField({
           }`}
         >
           <CalendarIcon className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
-          {value === '' ? t('datePlaceholder') : formatDate(new Date(`${value}T12:00:00Z`))}
+          {value === ''
+            ? t('datePlaceholder')
+            : formatDate(utcDateFromISO(value), 'UTC', dateFormat)}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
