@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {
   OWNER_SLUG,
-  deleteScheduledVersions,
+  snapshotPendingVersions,
   operatorUnsuspend,
   provisionTenant,
   readScheduledVersions,
@@ -17,13 +17,19 @@ import {
 
 let tenantToRestore: string | undefined;
 
-// The one price the apply scenario schedules a change for, and the reason it types: the cleanup removes
-// exactly the versions that carry it, whatever way the test ended.
+// The one price the apply scenario schedules a change for, and the reason it types. Scheduling replaces
+// every pending version of that price, so the scenario snapshots them first and its cleanup removes the
+// versions that carry the reason and puts the replaced ones back, whatever way the test ended.
 const SCHEDULED_PRICE = { featureKey: 'HOTSITE', countryCode: 'BR', tier: 'STANDARD' } as const;
 const SCHEDULE_REASON = 'E2E: owner applies a scheduled price';
 
+let restorePrice: ((reason: string) => Promise<void>) | undefined;
+
 test.afterEach(async () => {
-  await deleteScheduledVersions(SCHEDULED_PRICE, SCHEDULE_REASON);
+  if (restorePrice !== undefined) {
+    await restorePrice(SCHEDULE_REASON);
+    restorePrice = undefined;
+  }
   if (tenantToRestore !== undefined) {
     await operatorUnsuspend(tenantToRestore);
     tenantToRestore = undefined;
@@ -104,6 +110,7 @@ test.describe('platform owner: "Somente Ikaro"', () => {
     page,
   }) => {
     test.setTimeout(120_000);
+    restorePrice = await snapshotPendingVersions(SCHEDULED_PRICE);
     await signInAsOwnerManager(page);
 
     await page.goto('/dashboard/platform/prices/HOTSITE/BR/STANDARD/schedule');

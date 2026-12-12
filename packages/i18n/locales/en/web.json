@@ -4038,7 +4038,7 @@
         "schedule": {
           "action": "Schedule price",
           "pageTitle": "Schedule price",
-          "intro": "Sets an exact price for a date. It replaces a price already scheduled for the same day.",
+          "intro": "Sets an exact price for a date. It replaces every price already scheduled for this price, whatever its date.",
           "item": "Item",
           "noCurrent": "no price in force",
           "current": "current {amount}/month",

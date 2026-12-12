@@ -4038,7 +4038,7 @@
         "schedule": {
           "action": "Agendar preço",
           "pageTitle": "Agendar preço",
-          "intro": "Define um preço exato para uma data. Substitui um preço já agendado para o mesmo dia.",
+          "intro": "Define um preço exato para uma data. Substitui todo preço já agendado para este preço, seja qual for a data.",
           "item": "Item",
           "noCurrent": "sem preço em vigor",
           "current": "atual {amount}/mês",

@@ -48,3 +48,34 @@ export async function deleteScheduledVersions(price: PriceKey, reason: string): 
     );
   });
 }
+
+const PRICE_ROWS = `
+  FROM billing.feature_price_versions v
+  JOIN billing.feature_prices p ON p.id = v.feature_price_id
+ WHERE p.feature_key = $1 AND p.country_code = $2 AND p.tier = $3 AND p.cycle = 'MONTHLY'`;
+
+// Scheduling a change replaces EVERY pending version of the price, whatever its date, and keeps the
+// replaced rows as history. A spec that schedules on a shared price therefore snapshots the pending
+// versions first and registers the returned restore for its `afterEach` BEFORE it schedules: the restore
+// removes the rows the spec's own reason created and puts the replaced ones back in force, on any path.
+export async function snapshotPendingVersions(
+  price: PriceKey,
+): Promise<(reason: string) => Promise<void>> {
+  const pendingIds = await withClient(async (client) => {
+    const result = await client.query(
+      `SELECT v.id ${PRICE_ROWS} AND v.superseded_at IS NULL AND v.effective_from > CURRENT_DATE`,
+      [price.featureKey, price.countryCode, price.tier],
+    );
+    return result.rows.map((row) => String(row.id));
+  });
+  return async (reason) => {
+    await deleteScheduledVersions(price, reason);
+    if (pendingIds.length === 0) return;
+    await withClient(async (client) => {
+      await client.query(
+        'UPDATE billing.feature_price_versions SET superseded_at = NULL WHERE id = ANY($1::uuid[])',
+        [pendingIds],
+      );
+    });
+  };
+}
