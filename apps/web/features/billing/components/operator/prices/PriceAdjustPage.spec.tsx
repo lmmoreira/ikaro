@@ -9,6 +9,7 @@ import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorPrice } from '../../../test/operator-test-data';
 import { PriceAdjustPage } from './PriceAdjustPage';
+import { pickOperatorDay } from '../pick-operator-day';
 
 const api = vi.hoisted(() => ({
   getOperatorPrices: vi.fn(),
@@ -52,7 +53,7 @@ const problem = (code: string, status = 422) => new ApiError(status, 'Problem', 
 async function fill(user: ReturnType<typeof userEvent.setup>, percent = '10') {
   await screen.findByTestId('adjust-percent');
   await user.type(screen.getByTestId('adjust-percent'), percent);
-  await user.type(screen.getByTestId('adjust-effective'), '2099-02-01');
+  pickOperatorDay('adjust-effective', 25);
   await user.type(screen.getByTestId('adjust-reason'), 'Reajuste anual');
 }
 
@@ -89,7 +90,7 @@ describe('PriceAdjustPage', () => {
       countryCode: 'BR',
       percent: 10,
       roundToMinor: 1,
-      effectiveFrom: '2099-02-01',
+      effectiveFrom: '2027-01-25',
       reason: 'Reajuste anual',
       exclude: [],
     });
@@ -133,7 +134,7 @@ describe('PriceAdjustPage', () => {
       countryCode: 'BR',
       percent: 10,
       roundToMinor: 1,
-      effectiveFrom: '2099-02-01',
+      effectiveFrom: '2027-01-25',
       reason: 'Reajuste anual',
       exclude: [],
       expectedPreviewHash: 'hash-1',

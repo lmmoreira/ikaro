@@ -163,12 +163,9 @@ export function PriceAdjustPage({
     );
   }
 
-  const feedback: FeedbackModel | null =
-    invalid.length > 0
-      ? paneError(t('failureTitle'), t('invalid'))
-      : failureBody === null
-        ? null
-        : paneError(t('failureTitle'), failureBody);
+  let feedback: FeedbackModel | null = null;
+  if (invalid.length > 0) feedback = paneError(t('failureTitle'), t('invalid'));
+  else if (failureBody !== null) feedback = paneError(t('failureTitle'), failureBody);
   return (
     <PriceAdjustForm
       countryCode={countryCode}

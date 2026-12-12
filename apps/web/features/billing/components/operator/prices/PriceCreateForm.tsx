@@ -67,12 +67,9 @@ export function PriceCreateForm({
     body,
     testId: 'create-feedback',
   });
-  const feedback: FeedbackModel | null =
-    invalid.length > 0
-      ? error(t('invalid'))
-      : failure === null
-        ? null
-        : error(resolveErrorMessageFromApiError(failure, locale));
+  let feedback: FeedbackModel | null = null;
+  if (invalid.length > 0) feedback = error(t('invalid'));
+  else if (failure !== null) feedback = error(resolveErrorMessageFromApiError(failure, locale));
 
   function chooseFeature(next: FeatureKey): void {
     setFeatureKey(next);
@@ -103,8 +100,8 @@ export function PriceCreateForm({
         name: `${label(featureKey, tier as 'STANDARD', 'sentence')} — ${country}`,
       });
       router.push(`${LIST}?${query.toString()}`);
-    } catch (caught) {
-      setFailure(caught);
+    } catch (error_) {
+      setFailure(error_);
     }
   }
 

@@ -43,21 +43,15 @@ function Confirm({
   const [failure, setFailure] = useState<unknown>(null);
   const name = label(price.featureKey, price.tier, 'sentence');
 
-  const feedback: FeedbackModel | null = missingReason
-    ? {
-        variant: 'error',
-        title: t('failureTitle'),
-        body: t('reason.required'),
-        testId: 'unselect-feedback',
-      }
-    : failure === null
-      ? null
-      : {
-          variant: 'error',
-          title: t('failureTitle'),
-          body: resolveErrorMessageFromApiError(failure, locale),
-          testId: 'unselect-feedback',
-        };
+  const paneError = (body: string): FeedbackModel => ({
+    variant: 'error',
+    title: t('failureTitle'),
+    body,
+    testId: 'unselect-feedback',
+  });
+  let feedback: FeedbackModel | null = null;
+  if (missingReason) feedback = paneError(t('reason.required'));
+  else if (failure !== null) feedback = paneError(resolveErrorMessageFromApiError(failure, locale));
 
   async function confirm(): Promise<void> {
     setFailure(null);
@@ -74,8 +68,8 @@ function Confirm({
       });
       const query = new URLSearchParams({ done: 'unselect', country: countryCode, name });
       router.push(`${LIST}?${query.toString()}`);
-    } catch (caught) {
-      setFailure(caught);
+    } catch (error_) {
+      setFailure(error_);
     }
   }
 

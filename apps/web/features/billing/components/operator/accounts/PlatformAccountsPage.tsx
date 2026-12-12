@@ -92,7 +92,8 @@ export function PlatformAccountsPage(): React.JSX.Element {
   return (
     <div className="space-y-4">
       <DoneMessage />
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('filter.aria')}>
+      <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+        <legend className="sr-only">{t('filter.aria')}</legend>
         {(['ALL', ...ACCOUNT_FILTERS] as const).map((key) => (
           <FilterChip
             key={key}
@@ -104,7 +105,7 @@ export function PlatformAccountsPage(): React.JSX.Element {
             {label(key)}
           </FilterChip>
         ))}
-      </div>
+      </fieldset>
 
       <Card>
         <CardContent className="p-0">
@@ -121,7 +122,7 @@ export function PlatformAccountsPage(): React.JSX.Element {
             </div>
           ) : null}
           {!query.isError && query.data === undefined ? <RowsSkeleton /> : null}
-          {query.data !== undefined && query.data.items.length === 0 ? (
+          {query.data?.items.length === 0 ? (
             <div className="space-y-2 p-8 text-center" data-testid="accounts-empty">
               <p className="text-sm font-semibold text-gray-900">{t(`empty.title.${filter}`)}</p>
               <p className="text-sm text-gray-500">{t(`empty.body.${filter}`)}</p>

@@ -121,6 +121,8 @@ export const OPERATOR_ACCOUNT_STATUSES = ['TRIALING', 'ACTIVE', 'PAST_DUE', 'SUS
 // Pattern A offset pagination: limit 1-100 (default 25), offset >= 0 (default 0); `status` omitted = all.
 export const OperatorAccountsQuerySchema = z.object({
   status: z.enum(OPERATOR_ACCOUNT_STATUSES).optional(),
+  // One account: the action pages read the row they act on by its id, not by paging the list.
+  tenantId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0),
 });

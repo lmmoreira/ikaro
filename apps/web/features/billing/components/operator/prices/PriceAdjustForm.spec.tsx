@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
@@ -60,7 +60,10 @@ describe('PriceAdjustForm', () => {
 
   it('hints the 40-day minimum for an increase and tomorrow for a decrease', async () => {
     const increase = renderForm({ values: { ...VALUES, percent: '10' } });
-    expect(screen.getByTestId('adjust-effective')).toHaveAttribute('min', '2027-01-20');
+    fireEvent.click(screen.getByTestId('adjust-effective'));
+    const grid = within(screen.getByRole('grid'));
+    expect(grid.getByRole('button', { name: /(^|\D)19(\D|$)/ })).toBeDisabled();
+    expect(grid.getByRole('button', { name: /(^|\D)20(\D|$)/ })).toBeEnabled();
     expect(screen.getByText(/a partir de 20\/01\/2027/)).toBeInTheDocument();
     expect(increase.onChange).not.toHaveBeenCalled();
   });
@@ -68,7 +71,10 @@ describe('PriceAdjustForm', () => {
   it('lowers the minimum to tomorrow when the percentage is negative', () => {
     renderForm({ values: { ...VALUES, percent: '-5' } });
 
-    expect(screen.getByTestId('adjust-effective')).toHaveAttribute('min', '2026-12-12');
+    fireEvent.click(screen.getByTestId('adjust-effective'));
+    const grid = within(screen.getByRole('grid'));
+    expect(grid.getByRole('button', { name: /(^|\D)11(\D|$)/ })).toBeDisabled();
+    expect(grid.getByRole('button', { name: /(^|\D)12(\D|$)/ })).toBeEnabled();
   });
 
   it('reports each edit with the other values intact', async () => {

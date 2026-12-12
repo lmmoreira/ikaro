@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorAccount, makeOperatorAccountsPage } from '../../../test/operator-test-data';
 import { AccountActionPage } from './AccountActionPage';
+import { pickOperatorDay } from '../pick-operator-day';
 
 const api = vi.hoisted(() => ({ getOperatorAccounts: vi.fn(), writeOperatorAccount: vi.fn() }));
 vi.mock('@/features/billing/api/operator', () => api);
@@ -134,9 +135,16 @@ describe('AccountActionPage', () => {
     );
     await screen.findByText('Estender a carência?');
 
-    expect(screen.getByTestId('grace-until')).toHaveAttribute('min', '2026-12-16');
+    fireEvent.click(screen.getByTestId('grace-until'));
+    expect(
+      within(screen.getByRole('grid')).getByRole('button', { name: /(^|\D)15(\D|$)/ }),
+    ).toBeDisabled();
+    expect(
+      within(screen.getByRole('grid')).getByRole('button', { name: /(^|\D)16(\D|$)/ }),
+    ).toBeEnabled();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(screen.getByText(/Mínimo: 16\/12\/2026/)).toBeInTheDocument();
-    await user.type(screen.getByTestId('grace-until'), '2026-12-23');
+    pickOperatorDay('grace-until', 23);
     await user.type(screen.getByTestId('operator-reason'), 'Cliente em viagem');
     await user.click(screen.getByTestId('account-action-confirm'));
 
@@ -246,25 +254,18 @@ describe('AccountActionPage', () => {
     expect(screen.getByTestId('account-action-skeleton')).toBeInTheDocument();
   });
 
-  it('finds an account past the first 100 rows of the list', async () => {
-    const filler = Array.from({ length: 100 }, (_, n) =>
-      makeOperatorAccount({ tenantId: `f-${n}` }),
-    );
-    api.getOperatorAccounts
-      .mockResolvedValueOnce({
-        items: filler,
-        pagination: { limit: 100, offset: 0, total: 101, hasMore: true },
-      })
-      .mockResolvedValueOnce({
-        items: [makeOperatorAccount()],
-        pagination: { limit: 100, offset: 100, total: 101, hasMore: false },
-      });
+  it('reads the account by its id in one request, however long the list is', async () => {
+    api.getOperatorAccounts.mockResolvedValueOnce({
+      items: [makeOperatorAccount()],
+      pagination: { limit: 1, offset: 0, total: 1, hasMore: false },
+    });
     renderWithIntl(<AccountActionPage tenantId={ID} action="suspend" actorName="Marina" />, {
       contextWrapper: Providers,
     });
 
     expect(await screen.findByText('Suspender esta conta?')).toBeInTheDocument();
-    expect(api.getOperatorAccounts).toHaveBeenCalledTimes(2);
+    expect(api.getOperatorAccounts).toHaveBeenCalledTimes(1);
+    expect(api.getOperatorAccounts).toHaveBeenCalledWith({ tenantId: ID, limit: 1, offset: 0 });
   });
 
   it('speaks English in the English locale', async () => {

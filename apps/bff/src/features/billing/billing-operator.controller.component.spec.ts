@@ -136,6 +136,35 @@ describe('BillingOperatorController (component)', () => {
       });
     });
 
+    it('GET accounts forwards a tenantId filter to the backend', async () => {
+      const auth = asManager();
+      backendHttpService.get.mockResolvedValue({
+        items: [],
+        pagination: { limit: 1, offset: 0, total: 0, hasMore: false },
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(`/v1/billing/operator/accounts?tenantId=${TARGET}&limit=1`)
+        .set('Authorization', auth);
+
+      expect(res.status).toBe(200);
+      expect(backendHttpService.get).toHaveBeenCalledWith(
+        '/billing/operator/accounts',
+        expect.objectContaining({ tenantId: TARGET, limit: 1 }),
+      );
+    });
+
+    it('GET accounts → 400 for a malformed tenantId, before any backend call', async () => {
+      const auth = asManager();
+
+      const res = await request(app.getHttpServer())
+        .get('/v1/billing/operator/accounts?tenantId=not-a-uuid')
+        .set('Authorization', auth);
+
+      expect(res.status).toBe(400);
+      expect(backendHttpService.get).not.toHaveBeenCalled();
+    });
+
     it('GET accounts → 400 for a page size over the cap, before any backend call', async () => {
       const auth = asManager();
 

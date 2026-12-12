@@ -11,6 +11,7 @@ import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { NativeSelect } from '@/shared/components/ui/native-select';
 import { Textarea } from '@/shared/components/ui/textarea';
+import { OperatorDateField } from '../OperatorDateField';
 import { useFeatureLabel } from '../../../hooks/useFeatureLabel';
 import type { OperatorFormatters } from '../../../hooks/useOperatorFormatters';
 import {
@@ -126,14 +127,13 @@ export function PriceAdjustForm({
 
           <div>
             <Label htmlFor="adjust-effective">{t('effective.label')}</Label>
-            <Input
+            <OperatorDateField
               id="adjust-effective"
-              type="date"
+              testId="adjust-effective"
               min={earliest}
               value={values.effectiveFrom}
-              aria-invalid={bad('effectiveFrom')}
-              onChange={(event) => set({ effectiveFrom: event.target.value })}
-              data-testid="adjust-effective"
+              invalid={bad('effectiveFrom')}
+              onChange={(effectiveFrom) => set({ effectiveFrom })}
             />
             <p className="mt-1.5 text-xs text-gray-500">
               {t('effective.hint', {

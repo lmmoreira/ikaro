@@ -3779,6 +3779,7 @@
       }
     },
     "platform": {
+      "datePlaceholder": "Escolher data",
       "accounts": {
         "filter": {
           "aria": "Filtrar por situação",

@@ -71,25 +71,14 @@ export function useOperatorAccountCounts(): Readonly<
   };
 }
 
-// An action page needs the account it acts on (its name, status and dates). There is no read of one
-// account, so it is read from the list 100 at a time. Never from a cached list page: the page states
-// what it is about to change (a status, the direction of the exempt flag), and a row kept from before
-// a write, or from before a `409`, would state, and post, the wrong thing. A bounded number of pages:
-// a tenant that is not found in them is reported as such.
-const LOOKUP_PAGE_SIZE = 100;
-const LOOKUP_MAX_PAGES = 20;
-
+// An action page needs the account it acts on (its name, status and dates), read by its id: one
+// request, whatever the size of the list. Never from a cached list page: the page states what it is
+// about to change (a status, the direction of the exempt flag), and a row kept from before a write, or
+// from before a `409`, would state, and post, the wrong thing. An id the backend does not list is
+// reported as not found.
 async function findAccount(accountId: string): Promise<BillingOperatorAccountDto | null> {
-  for (let page = 0; page < LOOKUP_MAX_PAGES; page++) {
-    const { items, pagination } = await getOperatorAccounts({
-      limit: LOOKUP_PAGE_SIZE,
-      offset: page * LOOKUP_PAGE_SIZE,
-    });
-    const found = items.find((item) => item.tenantId === accountId);
-    if (found) return found;
-    if (!pagination.hasMore) return null;
-  }
-  return null;
+  const { items } = await getOperatorAccounts({ tenantId: accountId, limit: 1, offset: 0 });
+  return items.find((item) => item.tenantId === accountId) ?? null;
 }
 
 export function useOperatorAccount(accountId: string) {

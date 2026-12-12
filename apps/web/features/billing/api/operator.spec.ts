@@ -31,6 +31,14 @@ describe('getOperatorAccounts', () => {
     expect(lastRequest()?.params).toEqual({ status: 'SUSPENDED', limit: 25, offset: 50 });
   });
 
+  it('narrows the read to one account by its tenant id', async () => {
+    mock.onGet('/billing/operator/accounts').reply(200, { items: [] });
+
+    await getOperatorAccounts({ tenantId: 'abc', limit: 1, offset: 0 });
+
+    expect(lastRequest()?.params).toMatchObject({ tenantId: 'abc', limit: 1, offset: 0 });
+  });
+
   it('rejects with an ApiError when the backend refuses', async () => {
     mock.onGet('/billing/operator/accounts').reply(404, { title: 'Not found' });
 

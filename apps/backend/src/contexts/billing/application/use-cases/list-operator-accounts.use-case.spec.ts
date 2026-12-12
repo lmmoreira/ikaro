@@ -85,4 +85,32 @@ describe('ListOperatorAccountsUseCase', () => {
     expect(platform.identityReads[0]).toHaveLength(2);
     expect(page.pagination).toMatchObject({ total: 3, hasMore: true });
   });
+
+  it('narrows the page to one tenant and reads only that tenant from Platform', async () => {
+    const wanted = new SubscriptionBuilder().withStatus('ACTIVE').build();
+    const other = new SubscriptionBuilder().withStatus('ACTIVE').build();
+    await subscriptions.save(wanted);
+    await subscriptions.save(other);
+    seedTenant(platform, wanted.tenantId, 'wanted');
+    seedTenant(platform, other.tenantId, 'other');
+
+    const page = await useCase.execute({ tenantId: wanted.tenantId, limit: 1, offset: 0 });
+
+    expect(page.items.map((item) => item.tenantId)).toEqual([wanted.tenantId]);
+    expect(page.pagination.total).toBe(1);
+    expect(platform.identityReads[0]).toEqual([wanted.tenantId]);
+  });
+
+  it('NEGATIVE: a tenant with no subscription answers an empty page, not another tenant', async () => {
+    await subscriptions.save(new SubscriptionBuilder().withStatus('ACTIVE').build());
+
+    const page = await useCase.execute({
+      tenantId: '00000000-0000-4000-8000-000000000999',
+      limit: 1,
+      offset: 0,
+    });
+
+    expect(page.items).toEqual([]);
+    expect(page.pagination.total).toBe(0);
+  });
 });

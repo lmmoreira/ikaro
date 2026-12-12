@@ -3,6 +3,7 @@ import type { OperatorChargeFact } from '../ports/charge-repository.port';
 
 export interface ListTenantBillingStatusUseCaseInput {
   status?: SubscriptionStatus;
+  tenantId?: string;
   limit: number;
   offset: number;
 }

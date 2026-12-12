@@ -72,27 +72,27 @@ describe('useOperatorAccountCounts', () => {
 describe('useOperatorAccount', () => {
   const target = makeOperatorAccount({ tenantId: 'wanted' });
 
-  it('finds the account on a later page of the list', async () => {
-    api.getOperatorAccounts
-      .mockResolvedValueOnce({
-        items: [makeOperatorAccount()],
-        pagination: { limit: 100, offset: 0, total: 150, hasMore: true },
-      })
-      .mockResolvedValueOnce({
-        items: [target],
-        pagination: { limit: 100, offset: 100, total: 150, hasMore: false },
-      });
+  it('reads one account by its id in a single request, however large the list is', async () => {
+    api.getOperatorAccounts.mockResolvedValue({
+      items: [target],
+      pagination: { limit: 1, offset: 0, total: 1, hasMore: false },
+    });
 
     const { result } = renderHook(() => useOperatorAccount('wanted'), { wrapper });
 
     await waitFor(() => expect(result.current.data).toEqual(target));
-    expect(api.getOperatorAccounts).toHaveBeenLastCalledWith({ limit: 100, offset: 100 });
+    expect(api.getOperatorAccounts).toHaveBeenCalledTimes(1);
+    expect(api.getOperatorAccounts).toHaveBeenCalledWith({
+      tenantId: 'wanted',
+      limit: 1,
+      offset: 0,
+    });
   });
 
-  it('NEGATIVE: answers null for an account that is not in the list, and stops there', async () => {
+  it('NEGATIVE: answers null for an account the backend does not list', async () => {
     api.getOperatorAccounts.mockResolvedValue({
-      items: [makeOperatorAccount()],
-      pagination: { limit: 100, offset: 0, total: 1, hasMore: false },
+      items: [],
+      pagination: { limit: 1, offset: 0, total: 0, hasMore: false },
     });
 
     const { result } = renderHook(() => useOperatorAccount('nobody'), { wrapper });
@@ -100,19 +100,6 @@ describe('useOperatorAccount', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeNull();
     expect(api.getOperatorAccounts).toHaveBeenCalledTimes(1);
-  });
-
-  it('NEGATIVE: gives up after 20 pages when the list never ends', async () => {
-    api.getOperatorAccounts.mockResolvedValue({
-      items: [makeOperatorAccount()],
-      pagination: { limit: 100, offset: 0, total: 99999, hasMore: true },
-    });
-
-    const { result } = renderHook(() => useOperatorAccount('nobody'), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toBeNull();
-    expect(api.getOperatorAccounts).toHaveBeenCalledTimes(20);
   });
 
   it('NEGATIVE: never trusts a row cached from the list, it reads the backend', async () => {

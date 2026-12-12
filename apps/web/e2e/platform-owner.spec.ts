@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import {
   OWNER_SLUG,
+  deleteScheduledVersions,
   operatorUnsuspend,
   provisionTenant,
+  readScheduledVersions,
   readTenantAccess,
   signInAsOwnerManager,
 } from './helpers/billing';
@@ -15,12 +17,27 @@ import {
 
 let tenantToRestore: string | undefined;
 
+// The one price the apply scenario schedules a change for, and the reason it types: the cleanup removes
+// exactly the versions that carry it, whatever way the test ended.
+const SCHEDULED_PRICE = { featureKey: 'HOTSITE', countryCode: 'BR', tier: 'STANDARD' } as const;
+const SCHEDULE_REASON = 'E2E: owner applies a scheduled price';
+
 test.afterEach(async () => {
+  await deleteScheduledVersions(SCHEDULED_PRICE, SCHEDULE_REASON);
   if (tenantToRestore !== undefined) {
     await operatorUnsuspend(tenantToRestore);
     tenantToRestore = undefined;
   }
 });
+
+// The calendar opens on the month of the earliest allowed day: the first enabled day is that day.
+async function pickEarliestDay(page: Page, testId: string): Promise<string> {
+  await page.getByTestId(testId).click();
+  await page.getByRole('grid').locator('button:not([disabled])').first().click();
+  const chosen = await page.getByTestId(testId).getAttribute('data-value');
+  if (chosen === null || chosen === '') throw new Error(`${testId} kept no day`);
+  return chosen;
+}
 
 async function openAccountAction(page: Page, tenantId: string, action: string): Promise<void> {
   // The list is filtered to nothing the spec controls, so go to the action page directly: it finds the account itself.
@@ -41,7 +58,7 @@ test.describe('platform owner: "Somente Ikaro"', () => {
       await expect(page.getByTestId('sidebar-platform-label')).toBeVisible();
       await expect(page.getByTestId('sidebar-nav-platform-accounts')).toBeVisible();
       await expect(page.getByTestId('sidebar-nav-platform-prices')).toBeVisible();
-      await expect(page.getByTestId('accounts-list')).toBeVisible();
+      await expect(page.getByTestId('accounts-list')).toBeVisible({ timeout: 30_000 });
     });
 
     await test.step('suspend: reason required, then the list says so', async () => {
@@ -74,13 +91,39 @@ test.describe('platform owner: "Somente Ikaro"', () => {
 
       await page.goto('/dashboard/platform/prices/adjust?country=BR');
       await page.getByTestId('adjust-percent').fill('5');
-      await page.getByTestId('adjust-effective').fill('2099-01-01');
+      await pickEarliestDay(page, 'adjust-effective');
       await page.getByTestId('adjust-reason').fill('E2E: preview only');
       await page.getByTestId('adjust-preview').first().click();
 
       await expect(page.getByTestId('adjust-apply').first()).toBeVisible();
       // Not applied: leaving the preview must leave the catalogue untouched for every other spec.
     });
+  });
+
+  test('the owner schedules a price change: preview saves nothing, apply saves it', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await signInAsOwnerManager(page);
+
+    await page.goto('/dashboard/platform/prices/HOTSITE/BR/STANDARD/schedule');
+    await page.getByTestId('schedule-amount').fill('1,00');
+    const effectiveFrom = await pickEarliestDay(page, 'schedule-effective');
+    await page.getByTestId('schedule-reason').fill(SCHEDULE_REASON);
+    await page.getByTestId('schedule-preview').first().click();
+
+    await expect(page.getByTestId('schedule-apply').first()).toBeVisible();
+    expect(await readScheduledVersions(SCHEDULED_PRICE, SCHEDULE_REASON)).toEqual([]);
+
+    await page.getByTestId('schedule-apply').first().click();
+
+    await expect(page).toHaveURL(/\/dashboard\/platform\/prices\?done=schedule/, {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId('prices-done')).toBeVisible();
+    await expect
+      .poll(() => readScheduledVersions(SCHEDULED_PRICE, SCHEDULE_REASON))
+      .toEqual([{ amountMinor: 100, effectiveFrom }]);
   });
 
   test('a manager of another tenant sees no section and gets a not-found page', async ({

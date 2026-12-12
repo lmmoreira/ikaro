@@ -50,6 +50,7 @@ export async function loadTenantBillingStatusPage(
 ): Promise<ListTenantBillingStatusUseCaseResult> {
   const { items, total } = await subscriptions.listSummaries({
     status: input.status,
+    tenantId: input.tenantId,
     limit: input.limit,
     offset: input.offset,
   });

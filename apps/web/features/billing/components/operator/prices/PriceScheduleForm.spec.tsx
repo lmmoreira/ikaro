@@ -8,6 +8,7 @@ import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorPrice } from '../../../test/operator-test-data';
 import { PriceScheduleForm } from './PriceScheduleForm';
+import { pickOperatorDay } from '../pick-operator-day';
 
 const api = vi.hoisted(() => ({
   getOperatorPrices: vi.fn(),
@@ -42,7 +43,7 @@ const renderForm = (featureKey = 'HOTSITE', tier = 'STANDARD') =>
 async function fill(user: ReturnType<typeof userEvent.setup>, amount = '54,00') {
   await screen.findByTestId('schedule-amount');
   await user.type(screen.getByTestId('schedule-amount'), amount);
-  await user.type(screen.getByTestId('schedule-effective'), '2099-02-01');
+  pickOperatorDay('schedule-effective', 25);
   await user.type(screen.getByTestId('schedule-reason'), 'Correção de tabela');
 }
 
@@ -95,7 +96,7 @@ describe('PriceScheduleForm', () => {
       tier: 'STANDARD',
       countryCode: 'BR',
       amountMinor: 5400,
-      effectiveFrom: '2099-02-01',
+      effectiveFrom: '2027-01-25',
       reason: 'Correção de tabela',
     });
     expect(api.applyOperatorSchedule).not.toHaveBeenCalled();
@@ -111,12 +112,12 @@ describe('PriceScheduleForm', () => {
 
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(api.applyOperatorSchedule).toHaveBeenCalledWith(
-      expect.objectContaining({ amountMinor: 5400, effectiveFrom: '2099-02-01' }),
+      expect.objectContaining({ amountMinor: 5400, effectiveFrom: '2027-01-25' }),
     );
     const target = router.push.mock.calls[0]?.[0] as string;
     expect(target).toContain('done=schedule');
     expect(target).toContain('amount=5400');
-    expect(target).toContain('date=2099-02-01');
+    expect(target).toContain('date=2027-01-25');
     expect(target).toContain('tenants=9');
   });
 
@@ -138,7 +139,7 @@ describe('PriceScheduleForm', () => {
       renderForm();
       await screen.findByTestId('schedule-amount');
       if (amount !== '') await user.type(screen.getByTestId('schedule-amount'), amount);
-      await user.type(screen.getByTestId('schedule-effective'), '2099-02-01');
+      pickOperatorDay('schedule-effective', 25);
       await user.type(screen.getByTestId('schedule-reason'), 'x');
 
       await user.click(screen.getByTestId('schedule-preview'));

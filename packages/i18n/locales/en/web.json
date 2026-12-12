@@ -3779,6 +3779,7 @@
       }
     },
     "platform": {
+      "datePlaceholder": "Pick a date",
       "accounts": {
         "filter": {
           "aria": "Filter by status",

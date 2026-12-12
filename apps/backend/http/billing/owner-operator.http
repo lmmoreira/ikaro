@@ -38,6 +38,13 @@ x-actor-id: {{actorId}}
 x-actor-type: STAFF
 x-actor-role: MANAGER
 
+### One account by its tenant id (what an action page reads)
+GET {{baseUrl}}/billing/operator/accounts?tenantId={{accountId}}&limit=1
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+
 ### Suspend (the audit row's actor is {{actorId}}, whatever the body says)
 POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/suspend
 x-tenant-id: {{ownerTenantId}}

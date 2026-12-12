@@ -19,6 +19,7 @@ const BASE = '/billing/operator';
 
 export interface OperatorAccountsQuery {
   readonly status?: TenantAccessStatus;
+  readonly tenantId?: string;
   readonly limit: number;
   readonly offset: number;
 }
@@ -27,7 +28,12 @@ export async function getOperatorAccounts(
   query: OperatorAccountsQuery,
 ): Promise<BillingOperatorAccountsResponse> {
   const res = await bffClient.get<BillingOperatorAccountsResponse>(`${BASE}/accounts`, {
-    params: { status: query.status, limit: query.limit, offset: query.offset },
+    params: {
+      status: query.status,
+      tenantId: query.tenantId,
+      limit: query.limit,
+      offset: query.offset,
+    },
   });
   return res.data;
 }

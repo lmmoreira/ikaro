@@ -42,6 +42,11 @@ GET {{bffUrl}}/v1/billing/operator/accounts?status=ACTIVE&limit=25&offset=0
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}
 
+### One account by its tenant id (what an action page reads)
+GET {{bffUrl}}/v1/billing/operator/accounts?tenantId={{accountId}}&limit=1
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
 ### Suspend for abuse / takedown (reason required; 403 BILLING_EXEMPT_PROTECTED for an exempt account)
 POST {{bffUrl}}/v1/billing/operator/accounts/{{accountId}}/suspend
 X-Web-Internal-Key: {{webInternalKey}}

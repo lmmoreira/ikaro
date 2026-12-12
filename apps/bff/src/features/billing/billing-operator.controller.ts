@@ -81,6 +81,7 @@ export class BillingOperatorController {
   ): Promise<BillingOperatorAccountsResponse> {
     const raw = await this.backendHttp.get<unknown>('/billing/operator/accounts', {
       status: query.status,
+      tenantId: query.tenantId,
       limit: query.limit,
       offset: query.offset,
     });

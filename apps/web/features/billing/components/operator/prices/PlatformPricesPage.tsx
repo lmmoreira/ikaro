@@ -83,7 +83,8 @@ export function PlatformPricesPage(): React.JSX.Element {
   return (
     <div className="space-y-4">
       <DoneMessage currency={currency} />
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('country.aria')}>
+      <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+        <legend className="sr-only">{t('country.aria')}</legend>
         {COUNTRIES.map((code) => (
           <FilterChip
             key={code}
@@ -95,7 +96,7 @@ export function PlatformPricesPage(): React.JSX.Element {
             {t(`country.${code}`)}
           </FilterChip>
         ))}
-      </div>
+      </fieldset>
 
       <Card>
         <CardContent className="space-y-3 p-5">
@@ -125,7 +126,7 @@ export function PlatformPricesPage(): React.JSX.Element {
             </div>
           ) : null}
           {!query.isError && query.data === undefined ? <RowsSkeleton /> : null}
-          {query.data !== undefined && query.data.items.length === 0 ? (
+          {query.data?.items.length === 0 ? (
             <p className="p-8 text-center text-sm text-gray-500" data-testid="prices-empty">
               {t('empty')}
             </p>

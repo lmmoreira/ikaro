@@ -19,6 +19,7 @@ import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { TopbarStatusBadge } from '@/shells/dashboard/components/TopbarStatusBadge';
 import type { OperatorScheduleRequest } from '../../../api/operator';
+import { OperatorDateField } from '../OperatorDateField';
 import { useFeatureLabel } from '../../../hooks/useFeatureLabel';
 import { useOperatorFormatters } from '../../../hooks/useOperatorFormatters';
 import {
@@ -89,12 +90,9 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
     body,
     testId: 'schedule-feedback',
   });
-  const feedback: FeedbackModel | null =
-    invalid.length > 0
-      ? error(t('invalid'))
-      : failure === null
-        ? null
-        : error(resolveErrorMessageFromApiError(failure, locale));
+  let feedback: FeedbackModel | null = null;
+  if (invalid.length > 0) feedback = error(t('invalid'));
+  else if (failure !== null) feedback = error(resolveErrorMessageFromApiError(failure, locale));
 
   async function runPreview(): Promise<void> {
     setFailure(null);
@@ -107,8 +105,8 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
     if (bad.length > 0 || body === null) return;
     try {
       setPreview(await previewMutation.mutateAsync(body));
-    } catch (caught) {
-      setFailure(caught);
+    } catch (error_) {
+      setFailure(error_);
     }
   }
 
@@ -127,8 +125,8 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
         tenants: String(done.affectedTenants),
       });
       router.push(`${LIST}?${query.toString()}`);
-    } catch (caught) {
-      setFailure(caught);
+    } catch (error_) {
+      setFailure(error_);
     }
   }
 
@@ -189,14 +187,13 @@ function ScheduleFlow({ price, countryCode }: Readonly<FormProps>): React.JSX.El
           </div>
           <div>
             <Label htmlFor="schedule-effective">{t('effective.label')}</Label>
-            <Input
+            <OperatorDateField
               id="schedule-effective"
-              type="date"
+              testId="schedule-effective"
               min={earliest}
               value={effectiveFrom}
-              aria-invalid={invalid.includes('effectiveFrom')}
-              onChange={(event) => setEffectiveFrom(event.target.value)}
-              data-testid="schedule-effective"
+              invalid={invalid.includes('effectiveFrom')}
+              onChange={setEffectiveFrom}
             />
             <p className="mt-1.5 text-xs text-gray-500">
               {t('effective.hint', { days: PRICE_INCREASE_MIN_DAYS, date: f.day(earliest) })}

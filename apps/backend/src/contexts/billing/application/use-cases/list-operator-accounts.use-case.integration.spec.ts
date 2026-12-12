@@ -115,4 +115,14 @@ describe('ListOperatorAccountsUseCase (integration)', () => {
     expect(pagination.total).toBeGreaterThan(1);
     expect(pagination.hasMore).toBe(true);
   });
+
+  it('reads one account by its tenant id, whatever page it would sit on in the list', async () => {
+    const wanted = await seed({ slug: `acc-e-${uuidv7().slice(-10)}`, name: 'Lava Echo' });
+
+    const { items, pagination } = await useCase.execute({ tenantId: wanted, limit: 1, offset: 0 });
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ tenantId: wanted, name: 'Lava Echo' });
+    expect(pagination).toMatchObject({ total: 1, hasMore: false });
+  });
 });

@@ -8,7 +8,6 @@ import { Card, CardContent } from '@/shared/components/ui/card';
 import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feedback-message';
 import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { FormActionPane } from '@/shared/components/ui/form-action-pane';
-import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { Textarea } from '@/shared/components/ui/textarea';
 import { FormattingContext } from '@/shared/lib/formatting/formatting-context';
@@ -18,6 +17,7 @@ import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { createBillingFormatters } from '../../../model/billing-format';
 import { TopbarStatusBadge } from '@/shells/dashboard/components/TopbarStatusBadge';
 import type { BadgeTone } from '@/shared/components/ui/badge';
+import { OperatorDateField } from '../OperatorDateField';
 import { useOperatorAccount, useOperatorAccountWrite } from '../../../hooks/useOperatorAccounts';
 import {
   earliestGraceInstant,
@@ -115,7 +115,7 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
     };
   }, [fieldError, failure, locale, t, variant]);
 
-  async function onSubmit(event: React.FormEvent): Promise<void> {
+  async function onSubmit(event: React.SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setFailure(null);
     const trimmed = reason.trim();
@@ -160,14 +160,13 @@ function ActionForm({ account, action, actorName }: Readonly<FormProps>): React.
           {action === 'grace' ? (
             <div>
               <Label htmlFor="grace-until">{t('grace.label')}</Label>
-              <Input
+              <OperatorDateField
                 id="grace-until"
-                type="date"
+                testId="grace-until"
                 value={graceDay}
                 min={earliestDay}
-                aria-invalid={fieldError === 'date'}
-                onChange={(event) => setGraceDay(event.target.value)}
-                data-testid="grace-until"
+                invalid={fieldError === 'date'}
+                onChange={setGraceDay}
               />
               <p className="mt-1.5 text-xs text-gray-500">
                 {earliestDay === undefined
