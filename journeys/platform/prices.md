@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`)
 **Goal:** See every list price with the next scheduled one, raise or lower prices (a percentage over a country, or one exact price on a date), add a price, and stop offering one, with the 40-day notice rule and the affected-tenant count shown before anything is applied.
 **UCs covered:** UC-112 (operator maintains the list prices)
-**Status:** Draft (no screen built; the three price routes are built, `M26-S38`; the screens are the proposed story `M26-S42`)
+**Status:** Draft (no screen built; the three price routes and use cases are built, `M26-S38`; the owner-session routes, the guard and the screens are story `M26-S42`, discovery 2026-12-12)
 
 > The rules (rounding, the 40-day notice, `previewHash`, `announced_at`, the per-tenant announcement email) are `docs/USE_CASES.md` UC-112 and `docs/API_CONTRACTS.md` § Billing — Provider Webhooks and Internal API; they are not restated here. Visibility rule: the same as `accounts.md` (owner's manager only, direct URL looks like a missing page).
 >
@@ -28,7 +28,6 @@ flowchart TD
     Adjust -->|"nothing would change → 422"| AdjustUnchanged["02d"]:::gap
     Adjust -->|"Ver prévia (dryRun)"| Preview["❓ GAP: Prévia do reajuste — old → new, affected tenants, sample totals (03)"]:::gap
     Preview -->|"prices moved since the preview → 409"| BatchChanged["03b"]:::gap
-    Preview -->|"more tenants than the cap → refused (dropped: M26-S38 has no ceiling; M26-S42 removes 03c)"| TooMany["03c"]:::gap
     Preview -->|"Aplicar reajuste"| Applied["List + 'Reajuste agendado' (03d)"]:::gap
 
     List -->|"Agendar preço (row)"| Schedule["❓ GAP: Agendar um preço exato — amount, date, reason (04)"]:::gap
@@ -49,16 +48,23 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard/platform/prices` | `PlatformPricesPage`, `PriceCountryTabs`, `PriceRow` | M26-S42 (proposed) | ❓ GAP |
-| `/dashboard/platform/prices/adjust` (form, preview) | `PriceAdjustForm`, `PriceAdjustPreview` | M26-S42 (proposed) | ❓ GAP |
-| `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule` | `PriceScheduleForm` | M26-S42 (proposed) | ❓ GAP |
-| `/dashboard/platform/prices/new` | `PriceCreateForm` | M26-S42 (proposed) | ❓ GAP |
+| `/dashboard/platform/prices` | `PlatformPricesPage`, `PriceRow` | M26-S42 | ❓ GAP |
+| `/dashboard/platform/prices/adjust` (form, preview) | `PriceAdjustForm`, `PriceAdjustPreview` | M26-S42 | ❓ GAP |
+| `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule` | `PriceScheduleForm` | M26-S42 | ❓ GAP |
+| `/dashboard/platform/prices/new` | `PriceCreateForm` | M26-S42 | ❓ GAP |
 | `PUT /internal/billing/feature-prices`, `POST …/adjust`, `POST …/{featureKey}/{countryCode}/{tier}/versions` | `internal-billing-prices-admin.controller.ts` | M26-S38 | ✅ Built (backend) |
+
+## Decided at M26-S42 discovery (2026-12-12)
+
+- **Guard.** Same owner-session controller as `accounts.md` (`PlatformOwnerGuard`, 404 for a non-owner); the three price routes are fronted one-to-one under `/v1/billing/operator/prices*`, with S38's `dryRun` and `expectedPreviewHash` contract unchanged.
+- **The price list read.** A new `ListOperatorPricesUseCase` (every price of a country, offered or not, with its pending version): `ListSelectablePricesUseCase` and `GetFeaturePriceAtUseCase` return neither a non-offered price nor the pending version.
+- **Rounding.** `roundToMinor` defaults to R$ 0,01 (the exact percentage); R$ 0,10 and R$ 1,00 (whole reais) are options. A price that rounds to its current amount is left out of a percentage run and listed as unchanged in the preview.
+- **No tenant ceiling.** The fan-out has none (M26-S38), so the "too many tenants" screen (`03c`) is gone.
+- **Sample tenant names** in the preview are enriched in the backend with the same batched Platform read as the accounts list (`sampleTenantTotals` carries only `tenantId`).
 
 ## Open questions / gaps
 
-- [ ] **Depends on M26-S38.** The screens only consume the three routes; S38 must also accept the owner's manager (see `accounts.md`, guard shape), decided once for both stories.
-- [ ] **UC text.** UC-112 names only "Operator"; it needs the dashboard alternative before implementation (`/story-discovery` for M26-S42).
-- [ ] **A read route for the price list.** The page needs the current price, the pending version (amount and date) and `selectable` per price. Confirm whether the existing read use cases (M25-S04, S23's public prices) cover it or a new read route is needed.
+- [ ] **UC text.** UC-112 names only "Operator"; M26-S42 adds the dashboard alternative to `docs/USE_CASES.md`.
 - [ ] **Which tenants are affected.** The preview returns a count and sample totals; the list of affected tenants is not in the contract and is not drawn.
 - [ ] **No edit or delete of a pending version.** A pending version is replaced by scheduling another for the same date (supersession, UC-112 A5); the screen draws no "cancelar agendamento" because the contract has none. Raise it if the product wants one.
+- [ ] **"Oferecer de novo".** Turning an offered flag back on is not drawn and not built in M26-S42.

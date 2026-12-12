@@ -3,13 +3,13 @@
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`), never a manager of any other tenant
 **Goal:** Look up the billing state of every tenant and run the operator cases (suspend, lift an operator suspension, extend grace, set or clear `exempt`) from the dashboard, with the person's own login as the audit actor, instead of `scripts/billing-operator.sh` on the relay VM.
 **UCs covered:** UC-111 (grace, suspend, unsuspend, the investigation list), UC-137 (set or clear `exempt`)
-**Status:** Draft (no screen built; the routes behind it exist since M25-S15b through the operator script, and a dashboard guard for the owner's manager is part of the proposed story `M26-S42`)
+**Status:** Draft (no screen built; the use cases exist since M25-S15b behind the operator script; the owner-session routes, the guard and the screens are story `M26-S42`, discovery 2026-12-12)
 
 > The source of the rules is `docs/USE_CASES.md` UC-111 and UC-137; this file only draws the screens and does not restate them. "Operator" in those UCs is Ikaro staff; here the operator is the manager who signs in to Ikaro's own tenant.
 >
-> **Visibility rule (decided with the product owner, 2026-12-11).** The `Platform` section ("Somente Ikaro" in the sidebar) and its routes exist only for a MANAGER of the tenant whose slug is `PLATFORM_OWNER_TENANT_SLUG`. The backend decides it (`PlatformOwnerPolicy`, the `isPlatformOwner` flag the hotsite editor already uses, M26-S26); the web never compares a slug. A manager of any other tenant never sees the nav item, and a direct URL answers like a page that does not exist (`07-not-available.html`), so the route does not reveal the section.
+> **Visibility rule (decided with the product owner, 2026-12-11).** The `Platform` section ("Somente Ikaro" in the sidebar) and its routes exist only for a MANAGER of the tenant whose slug is `PLATFORM_OWNER_TENANT_SLUG`. The backend decides it (`PlatformOwnerPolicy`, M26-S26) in one `PlatformOwnerGuard` on the owner routes; the web learns it from one read, `GET /v1/billing/operator/context` → `{ isPlatformOwner }`, never from a slug or from the hotsite editor's flag. A manager of any other tenant never sees the nav item, and a direct URL answers like a page that does not exist (`07-not-available.html`), so the route does not reveal the section.
 >
-> **What changes against the script.** The audit row records the signed-in manager's name (`operator`), not a name typed by whoever holds the shared key; `reason` is still required (1–500 characters). The relay VM is no longer the way to run these cases; it stays for staging verification (`provision-tenant.sh`, `billing-simulate.sh`).
+> **What changes against the script.** The audit row records the signed-in manager's staff id (`actorId` from the session, decided at M26-S42 discovery), never a name typed by whoever holds the shared key; the page prints "Registrado como <name>" read-only from the session; `reason` is still required (1–500 characters). The relay VM is no longer the way to run these cases; it stays for staging verification (`provision-tenant.sh`, `billing-simulate.sh`).
 
 ## Flow
 
@@ -52,17 +52,23 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard/platform/accounts` | `PlatformAccountsPage`, `AccountsStatusFilter`, `AccountRow` | M26-S42 (proposed) | ❓ GAP |
-| `/dashboard/platform/accounts/[tenantId]/suspend` and `/unsuspend`, `/grace`, `/exempt` | `AccountActionPage` (one component, four actions) | M26-S42 (proposed) | ❓ GAP |
+| `/dashboard/platform/accounts` | `PlatformAccountsPage`, `AccountRow` (the status filter is `FilterChip`s inside the page) | M26-S42 | ❓ GAP |
+| `/dashboard/platform/accounts/[tenantId]/suspend` and `/unsuspend`, `/grace`, `/exempt` | `AccountActionPage` (one component, four actions) | M26-S42 | ❓ GAP |
 | `GET /internal/billing/tenants`, `POST /internal/tenants/{id}/billing/suspend` \| `unsuspend` \| `grace`, `PUT …/exempt` | operator controller (built) | M25-S15b | ✅ Built (internal, script only) |
-| Owner guard on those routes and the BFF routes under `/v1/billing/operator/*` (the data is Billing's, so the code lives in `features/billing/`, not `features/platform/`) | to be decided at story discovery | M26-S42 (proposed) | ❓ GAP |
+| Owner guard on those routes and the BFF routes under `/v1/billing/operator/*` (the data is Billing's, so the code lives in `features/billing/`, not `features/platform/`) | `PlatformOwnerGuard` + `billing-owner-operator.controller.ts` (backend `/billing/operator/*`), `billing-operator.controller.ts` (BFF) | M26-S42 | ❓ GAP |
+
+## Decided at M26-S42 discovery (2026-12-12)
+
+- **Guard shape.** New backend controller on the manager's own session, `ManagerRoleGuard` then `PlatformOwnerGuard` (404 for a non-owner), reusing the same use cases as the key-guarded routes; the BFF holds no key and no owner check. `PLATFORM_OWNER_POLICY` is provided and exported by `PlatformSettingsModule` (the lighter module Billing already imports).
+- **Audit actor.** The staff UUID from `RequestContext`, never a request field.
+- **Tenant names.** One batched read added to `IBillingPlatformPort`; the backend list use case enriches the page, the BFF forwards it.
+- **Pagination.** The numbered bar becomes a shared `ui/pagination` extracted from `LeadFormSubmissionsList`.
+- **Success message.** A `FeedbackMessage` above the list after an action, as `TeamListPage` does after an invite; a row whose badge changes needs no other confirmation.
+- **Charge-derived fields** (`overdueDays`, `lastCharge`, `openRecovery`, M26-S14) are returned by the read and drawn in the row's detail lines.
 
 ## Open questions / gaps
 
-- [ ] **UC text.** UC-111 and UC-137 name only "Operator" and `scripts/billing-operator.sh` as the way in. They need an alternative for "the owner's manager from the dashboard" (and the audit actor rule above) before the story is implemented. `docs/USE_CASES.md` is not edited by this journey; `/story-discovery` for M26-S42 decides where it lands.
-- [ ] **Guard shape.** Today the routes sit behind `InternalApiGuard` + `PlatformAdminGuard` (a shared key). The dashboard path must not put that key in the browser or make the BFF carry the owner decision (CLAUDE.md §7: a layer never re-implements a decision another layer makes). Candidate: new backend routes under the manager's own session, guarded by `PlatformOwnerPolicy`, reusing the same use cases. Decided at story discovery.
-- [ ] **Tenant names.** `GET /internal/billing/tenants` returns `tenantId` and billing fields only. The list needs the tenant's name and slug, so the BFF would orchestrate one Platform read (cross-context data through the BFF, never a SQL join). Not decided.
+- [ ] **UC text.** UC-111 and UC-137 name only "Operator" and `scripts/billing-operator.sh` as the way in. M26-S42 adds the "owner's manager from the dashboard" alternative to `docs/USE_CASES.md` (`docs/USE_CASES.md` is not edited by this journey).
 - [ ] **No free-text search.** The read is offset-paginated and filterable by `status` only. The prototype draws a status filter and paging, not a search box; searching by name is a separate decision.
 - [ ] **The owner's own tenant.** Its row is never given a suspend or exempt action (clearing `exempt` on it is refused by the backend, `BILLING_EXEMPT_PROTECTED`; the screen hides every action on it).
-- [ ] **Operator identity.** `operator` is the signed-in manager's name from the JWT (`userName`); confirm the field can be filled by the server so a client never sends it.
-- [ ] **Relay VM carry in M26-S39.** The criteria that run `provision-tenant.sh` and validate the relay VM boot stay (they are staging verification), but "operator path through the relay VM" stops being a production requirement once this ships; `billing-operator.sh` is marked obsolete, not deleted, until then.
+- [ ] **Relay VM carry in M26-S39.** The criteria that run `provision-tenant.sh` and validate the relay VM boot stay (they are staging verification), but "operator path through the relay VM" stops being a production requirement once this ships; `billing-operator.sh` is marked obsolete for production in `docs/RUNBOOKS.md`, not deleted.

@@ -1,7 +1,7 @@
 # Dev Notes — PLATFORM: Prices (list prices, adjustments and scheduled changes)
 
 ## Overview
-The second "Somente Ikaro" page: the owner's manager sees every list price with the next scheduled one, raises or lowers prices by a percentage over a country or by one exact price on a date, adds a price, and stops offering one. **Every change is a preview first** (`dryRun=true`), then an apply that carries the preview's hash. Journey: `platform/prices.md`. Target story: `M26-S42` (proposed), which consumes the three routes of `M26-S38` (not built yet). Rules (rounding, the 40-day notice, `previewHash`, `announced_at`, the one email per affected tenant): `docs/USE_CASES.md` UC-112 and `docs/API_CONTRACTS.md` § Billing — Provider Webhooks and Internal API; none is restated here.
+The second "Somente Ikaro" page: the owner's manager sees every list price with the next scheduled one, raises or lowers prices by a percentage over a country or by one exact price on a date, adds a price, and stops offering one. **Every change is a preview first** (`dryRun=true`), then an apply that carries the preview's hash. Journey: `platform/prices.md`. Story: `M26-S42` (discovery 2026-12-12), which fronts the three use cases of `M26-S38` (built) through owner-session routes. Rules (rounding, the 40-day notice, `previewHash`, `announced_at`, the one email per affected tenant): `docs/USE_CASES.md` UC-112 and `docs/API_CONTRACTS.md` § Billing — Provider Webhooks and Internal API; none is restated here.
 
 Everything in code is English; Portuguese is only the visible copy.
 
@@ -9,20 +9,20 @@ Everything in code is English; Portuguese is only the visible copy.
 
 | File | Status | Action |
 |---|---|---|
-| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | Same entry as `accounts/dev-notes.md` (the "Preços" item of the `platform` section) |
+| `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | Same entry as `accounts/dev-notes.md` (the "Preços" item of the `platform` group) |
 | `apps/web/app/dashboard/platform/prices/page.tsx` | ❌ GAP | Create: thin, renders `PlatformPricesPage` |
 | `apps/web/app/dashboard/platform/prices/{adjust,new}/page.tsx` | ❌ GAP | Create: thin; `adjust` renders the form and, after "Ver prévia", the preview in the same route |
 | `apps/web/app/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/{schedule,unselect}/page.tsx` | ❌ GAP | Create: thin |
-| `apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx`, `PriceCountryTabs.tsx`, `PriceRow.tsx` (+ `.spec.tsx`) | ❌ GAP | Create |
+| `apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx`, `PriceRow.tsx` (+ `.spec.tsx`; the country tabs are `FilterChip`s in the page, no `PriceCountryTabs`) | ❌ GAP | Create |
 | `…/prices/PriceAdjustForm.tsx`, `PriceAdjustPreview.tsx`, `PriceScheduleForm.tsx`, `PriceCreateForm.tsx`, `PriceUnselectConfirm.tsx` (+ `.spec.tsx`) | ❌ GAP | Create |
 | `apps/web/features/billing/api/operator-prices.ts`, `hooks/useOperatorPrices.ts`, `model/price-change.ts` | ❌ GAP | Create: fetchers, the rounding display helper, the 40-day minimum date |
 | `apps/bff/src/features/billing/billing-operator.controller.ts` (+ mapper, schemas) | ❌ GAP | Same controller as `accounts` (one operator controller for both pages) |
-| `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-prices-admin.controller.ts` | ✅ Built (M26-S38) | Key-guarded only (`InternalApiGuard` + `PlatformAdminGuard`); S42 adds the guard that also accepts the owner's manager (`accounts.md`, "Guard shape") |
+| `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-prices-admin.controller.ts` | ✅ Built (M26-S38) | Key-guarded only (`InternalApiGuard` + `PlatformAdminGuard`) and unchanged; S42 adds `billing-owner-operator.controller.ts` (`ManagerRoleGuard` + `PlatformOwnerGuard`) calling the same use cases |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys, both locales |
 
 ## Screen 1 — Preços list (`PlatformPricesPage`) — `01-prices-list.html`
 
-**BFF call (read route not decided, see open questions):**
+**BFF call (read: new `ListOperatorPricesUseCase`, backend `GET /billing/operator/prices?countryCode=`):**
 ```
 GET /v1/billing/operator/prices?countryCode=BR
   Response: [{ featureKey, tier, cycle, currency, amountMinor, selectable,
@@ -32,7 +32,7 @@ GET /v1/billing/operator/prices?countryCode=BR
 
 The country tabs are the same rounded filter chips as the accounts list, the rows are the same avatar rows as `manager/prototypes/resources/01-resources-list.html`, and "+ Novo preço" is the topbar button on desktop and the floating `+` on mobile, as on that page. Country is a tab, never a currency switch inside one list. Amounts are minor units; the page formats them (`R$ 49,00`). Seeded BR monthly list (M25-S04): HOTSITE 4900 · BOOKING 10900 · LOYALTY 2900 · CHATBOT BASIC 3900 / PLUS 7900 · LEAD_FORM 1900. The "Próximo preço" column is the pending version (amount, date); the "Oferecido / Não oferecido a novos" chip is `selectable`.
 Action pane: **Reajustar todos os preços** (primary), **Novo preço** (secondary). Row actions: **Agendar preço**, **Parar de oferecer**.
-**States:** loading (`01b`) · fetch error (`01c`) · loaded. After any change the list shows a success `FeedbackMessage` (see the action-pane question in `accounts/dev-notes.md`).
+**States:** loading (`01b`) · fetch error (`01c`) · loaded. After any change the list shows a success `FeedbackMessage` above it, as `TeamListPage` does after an invite (decided at M26-S42 discovery).
 
 ## Screen 2 — Reajustar todos os preços (`PriceAdjustForm`) — `02`, `02b`, `02c`, `02d`
 
@@ -51,7 +51,7 @@ POST /v1/billing/operator/prices/adjust?dryRun=true
 | Field | Rule | Error message |
 |---|---|---|
 | `percent` | required, number, negative = decrease | "Informe a porcentagem." |
-| `roundToMinor` | one of R$ 0,01 (default 1: the exact percentage to the cent), R$ 0,10, R$ 1,00 (100: whole reais). Decided at M26-S38 discovery, replacing the earlier whole-reais default; the prototype's copy and default selection are corrected in M26-S42's own prototype pass | — |
+| `roundToMinor` | one of R$ 0,01 (default 1: the exact percentage to the cent), R$ 0,10, R$ 1,00 (100: whole reais). Decided at M26-S38 discovery; the screens draw R$ 0,01 selected, and `02d` the R$ 1,00 case that leaves every price unchanged. A price that rounds to its current amount is left out of the batch and listed as unchanged in the preview | — |
 | `effectiveFrom` | required; for an increase, at least 40 days from today (30 notice + 10 issue lead: `PRICE_CHANGE_MIN_NOTICE_DAYS`, which M26-S38 adds, and `CHARGE_ISSUE_LEAD_DAYS`, already in `billing-constants.ts`); a decrease needs only a future date | "Informe a data." / `02c` copy |
 | `reason` | required, 1–500 characters | "Informe o motivo." |
 | cycle | locked to Mensal (annual is refused until M30) | — |
@@ -59,17 +59,17 @@ POST /v1/billing/operator/prices/adjust?dryRun=true
 
 The minimum date shown in the hint is computed on the client for display only; the server decides (`422`). `02b` draws the whole form with every invalid field outlined (per `journeys/README.md`: never only the errored section).
 
-## Screen 3 — Prévia do reajuste (`PriceAdjustPreview`) — `03`, `03b`, `03c`, `03d`
+## Screen 3 — Prévia do reajuste (`PriceAdjustPreview`) — `03`, `03b`, `03d`
 The dry-run answer: the old → new table, the number of affected tenants and sample totals. "Aplicar reajuste" re-sends the same body **without** `dryRun` and with `expectedPreviewHash`:
 ```
 POST /v1/billing/operator/prices/adjust
   Body: { …same…, expectedPreviewHash }
   201: { batchId, versions, affectedTenants, announced }
   409 BILLING_PRICE_BATCH_CHANGED        → 03b: prices moved since the preview; nothing applied; regenerate
-  (no tenant ceiling: M26-S38 decided at discovery that the fan-out has none, so screen 03c, "too many tenants",
-   and PRICE_ANNOUNCE_MAX_TENANTS no longer exist; M26-S42 removes 03c from the prototype in its own pass)
+  (no tenant ceiling: M26-S38 decided at discovery that the fan-out has none, so the former "too many tenants"
+   screen and PRICE_ANNOUNCE_MAX_TENANTS no longer exist)
 ```
-The preview states plainly that nothing was saved or sent. Sample tenant names are enriched by the BFF (the contract returns only `tenantId`).
+The preview states plainly that nothing was saved or sent. Sample tenant names are enriched in the backend (the contract returns only `tenantId`), with the same batched Platform read as the accounts list. The drawn amounts are the exact +10% to the cent (R$ 49,00 → 53,90 …).
 
 ## Screen 4 — Agendar preço (`PriceScheduleForm`) — `04`, `04b`, `04c`, `04d`
 ```
@@ -92,8 +92,6 @@ Scheduling for a date that already has a pending version replaces it (UC-112 A5)
 - **No list of the affected tenants** (`03-adjust-preview.html`): the preview returns a count and sample totals only.
 - **US prices are not drawn** beyond the country tab: the same screens apply with USD amounts; the screens draw BR only.
 
-## Open questions (carried from the journey)
-- A read route for the price list with the pending version and `selectable` (`prices.md`); check whether M25-S04's read use cases or M26-S23's public prices cover it.
-- Same guard decision as `accounts.md`.
-- UC-112 needs the dashboard alternative added.
-- "Oferecer de novo" for an unselected price.
+## Open questions
+- UC-112 needs the dashboard alternative added (done by M26-S42 in `docs/USE_CASES.md`).
+- "Oferecer de novo" for an unselected price: not drawn, not built in M26-S42.
