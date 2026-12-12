@@ -39,13 +39,16 @@ describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () 
   };
 
   // See typeorm-charge.repository.queries.integration.spec.ts: the plan is made in a rolled-back
-  // transaction with sequential scans off, and a competing partial index is taken away by name.
+  // transaction with sequential scans off, and `index` is the only index of `billing.charges` the
+  // planner may use, so a competing partial index cannot tie with it.
   const explain = (
     query: SelectQueryBuilder<ChargeEntity>,
-    withoutIndexes: readonly string[] = [],
+    index: string,
   ): Promise<ExplainedPlan> => {
     const [sql, parameters] = query.getQueryAndParameters();
-    return explainPlan(dataSource, sql, parameters, { withoutIndexes });
+    return explainPlan(dataSource, sql, parameters, {
+      onlyIndex: { table: 'billing.charges', keep: index },
+    });
   };
 
   beforeAll(async () => {
@@ -154,8 +157,7 @@ describe('TypeOrmChargeRepository status-sweep reads (integration, UC-115)', () 
 
       const plan = await explain(
         buildOverdueCandidatesQuery(dataSource.getRepository(ChargeEntity), '2026-03-10', 10),
-        // Both partial indexes are (status, due_date); a near-empty table ties them.
-        ['IDX_billing_charges_cancel_pending'],
+        'IDX_billing_charges_open',
       );
 
       expect(plan).toUseIndex('IDX_billing_charges_open');

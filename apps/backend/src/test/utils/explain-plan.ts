@@ -19,24 +19,36 @@ export interface ExplainedPlan {
   readonly json: string;
 }
 
+export interface OnlyIndexSpec {
+  readonly table: string;
+  readonly keep: string | readonly string[];
+}
+
 export interface ExplainOptions {
   /**
    * Planner settings turned off for this transaction on top of `enable_seqscan`. Name the one a
    * query needs and nothing more: `sort` for a query whose `ORDER BY` an index serves (without it a
    * stale-statistics tie makes the planner pick another index and sort), `indexscan` to force a
-   * bitmap scan.
+   * bitmap scan, `nestloop` for a join whose inner side a constraint index (which `onlyIndex`
+   * cannot drop) could look up one row at a time, so only the index named for that side is left.
    */
-  readonly planner?: { readonly sort?: 'off'; readonly indexscan?: 'off' };
+  readonly planner?: {
+    readonly sort?: 'off';
+    readonly indexscan?: 'off';
+    readonly nestloop?: 'off';
+  };
   /** Indexes dropped inside the transaction (rolled back) so a tied competitor cannot be chosen. */
   readonly withoutIndexes?: readonly string[];
   /**
-   * The one index of `table` the plan may use: every other index on it that no constraint depends on
-   * is dropped inside the transaction (rolled back). Naming competitors by hand (`withoutIndexes`)
+   * The only indexes of a table the plan may use: every other index on it that no constraint depends
+   * on is dropped inside the transaction (rolled back). Naming competitors by hand (`withoutIndexes`)
    * leaves a tie the day someone adds an index; this leaves the planner no other legal index path,
    * so the plan no longer depends on the statistics a parallel suite or an autovacuum left behind.
-   * `table` is anything `regclass` resolves (`billing.subscriptions`, a temp table's bare name).
+   * A plan over several tables (a join) takes one spec per table, so a competitor on the other side
+   * of the join is removed too. `table` is anything `regclass` resolves (`billing.subscriptions`, a
+   * temp table's bare name); `keep` is one index name or a list (a plan that needs two on a table).
    */
-  readonly onlyIndex?: { readonly table: string; readonly keep: string };
+  readonly onlyIndex?: OnlyIndexSpec | readonly OnlyIndexSpec[];
   /** Runs inside the same transaction before the plan is taken (seed rows, create a table). */
   readonly prepare?: (runner: QueryRunner) => Promise<void>;
 }
@@ -76,20 +88,23 @@ export async function explainPlan(
     if (options.planner?.sort === 'off') await runner.query('SET LOCAL enable_sort = off');
     if (options.planner?.indexscan === 'off')
       await runner.query('SET LOCAL enable_indexscan = off');
+    if (options.planner?.nestloop === 'off') await runner.query('SET LOCAL enable_nestloop = off');
     if (options.onlyIndex) {
-      const { table, keep } = options.onlyIndex;
-      const others: Array<{ name: string }> = await runner.query(
-        `SELECT format('%I.%I', n.nspname, i.relname) AS name
-           FROM pg_index x
-           JOIN pg_class i ON i.oid = x.indexrelid
-           JOIN pg_namespace n ON n.oid = i.relnamespace
-          WHERE x.indrelid = $1::regclass AND i.relname <> $2
-            AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = x.indexrelid)`,
-        [table, keep],
-      );
-      if (others.length) {
-        await runner.query(`DROP INDEX ${others.map((index) => index.name).join(', ')}`);
+      const specs = 'table' in options.onlyIndex ? [options.onlyIndex] : options.onlyIndex;
+      const dropped: string[] = [];
+      for (const { table, keep } of specs) {
+        const others: Array<{ name: string }> = await runner.query(
+          `SELECT format('%I.%I', n.nspname, i.relname) AS name
+             FROM pg_index x
+             JOIN pg_class i ON i.oid = x.indexrelid
+             JOIN pg_namespace n ON n.oid = i.relnamespace
+            WHERE x.indrelid = $1::regclass AND i.relname <> ALL($2::text[])
+              AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = x.indexrelid)`,
+          [table, typeof keep === 'string' ? [keep] : [...keep]],
+        );
+        dropped.push(...others.map((index) => index.name));
       }
+      if (dropped.length) await runner.query(`DROP INDEX ${dropped.join(', ')}`);
     }
     if (options.withoutIndexes?.length) {
       const names = options.withoutIndexes.map((index) => `"billing"."${index}"`).join(', ');
