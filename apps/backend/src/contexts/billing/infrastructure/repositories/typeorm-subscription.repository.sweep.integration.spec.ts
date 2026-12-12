@@ -16,6 +16,11 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-03-10T15:00:00Z');
 const ago = (days: number): Date => new Date(NOW.getTime() - days * DAY_MS);
+// The two indexes that can serve a TRIALING query besides the standalone `trial_ends_at` one.
+const TRIAL_QUERY_COMPETITORS = [
+  'IDX_billing_subscriptions_reminders',
+  'IDX_billing_subscriptions_status_past_due_since',
+] as const;
 
 describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-115)', () => {
   let dataSource: DataSource;
@@ -101,6 +106,9 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
 
       const plan = await explain(
         buildTrialEndedQuery(dataSource.getRepository(SubscriptionEntity), NOW, 500),
+        // Its TRIALING predicate also lets the planner use the reminders index or a seek on
+        // (status, past_due_since); on a near-empty table they tie on cost and CI picked one.
+        TRIAL_QUERY_COMPETITORS,
       );
 
       expect(plan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
@@ -158,6 +166,7 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
 
       const plan = await explain(
         buildTrialEndingQuery(dataSource.getRepository(SubscriptionEntity), from, to, 500),
+        TRIAL_QUERY_COMPETITORS,
       );
 
       expect(plan).toUseIndex('IDX_billing_subscriptions_trial_ends_at');
