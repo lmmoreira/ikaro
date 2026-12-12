@@ -395,3 +395,120 @@ export interface BillingIdentityUpdateRequest {
   billingEmail?: string | null;
   address?: BillingIdentityAddressPatch;
 }
+
+// ── The owner's "Somente Ikaro" section (M26-S42, UC-111 / UC-112 / UC-137) ────────────────────
+// The BFF answers the platform owner's dashboard with these. Nothing here is a provider URL or a
+// payment link: the operator sees charge facts and subscription state only.
+
+/** `GET /v1/billing/operator/context`: whether the signed-in manager belongs to the platform owner. */
+export interface BillingOperatorContextResponse {
+  isPlatformOwner: boolean;
+}
+
+export interface BillingOperatorChargeFactDto {
+  id: string;
+  kind: BillingChargeKind;
+  status: BillingChargeStatus;
+  amountMinor: number;
+  currency: string;
+  /** `YYYY-MM-DD`. */
+  dueDate: string;
+}
+
+export interface BillingOperatorAccountDto {
+  tenantId: string;
+  /** `null` when the tenant row is gone (an orphan subscription). */
+  name: string | null;
+  slug: string | null;
+  status: TenantAccessStatus;
+  suspensionReason: BillingSuspensionReason | null;
+  exempt: boolean;
+  trialEndsAt: string | null;
+  graceUntil: string | null;
+  pastDueSince: string | null;
+  suspendedAt: string | null;
+  hasEverPaid: boolean;
+  overdueDays: number | null;
+  lastCharge: BillingOperatorChargeFactDto | null;
+  openRecovery: BillingOperatorChargeFactDto | null;
+}
+
+/** `GET /v1/billing/operator/accounts`. */
+export interface BillingOperatorAccountsResponse {
+  items: BillingOperatorAccountDto[];
+  pagination: Pagination;
+}
+
+/** The answer of every account write: the subscription state after it. */
+export interface BillingOperatorStateResponse {
+  status: TenantAccessStatus;
+  suspensionReason: BillingSuspensionReason | null;
+  exempt: boolean;
+  graceUntil: string | null;
+}
+
+export interface BillingOperatorPriceDto {
+  featureKey: FeatureKey;
+  tier: ChatbotTier | 'STANDARD';
+  cycle: 'MONTHLY' | 'ANNUAL';
+  currency: string;
+  /** What a subscriber pays today; `null` when every version starts later. */
+  amountMinor: number | null;
+  selectable: boolean;
+  upcoming: { amountMinor: number; effectiveFrom: string; announcedAt: string | null } | null;
+}
+
+/** `GET /v1/billing/operator/prices`. */
+export interface BillingOperatorPricesResponse {
+  countryCode: string;
+  currency: string;
+  items: BillingOperatorPriceDto[];
+}
+
+/** `PUT /v1/billing/operator/prices`: a created price (201) or a hidden one (200). */
+export type BillingOperatorPutPriceResponse =
+  { priceId: string; versionId: string } | { priceId: string; selectable: false };
+
+export interface BillingOperatorAdjustPreviewResponse {
+  batchPreview: {
+    featureKey: FeatureKey;
+    tier: ChatbotTier | 'STANDARD';
+    cycle: string;
+    oldAmountMinor: number;
+    newAmountMinor: number;
+  }[];
+  unchanged: {
+    featureKey: FeatureKey;
+    tier: ChatbotTier | 'STANDARD';
+    cycle: string;
+    amountMinor: number;
+  }[];
+  affectedTenants: number;
+  /** Tenant totals before and after, keyed by an opaque id: never a name. */
+  sampleTenantTotals: { tenantId: string; oldTotalMinor: number; newTotalMinor: number }[];
+  minNoticeDays: number;
+  effectiveFrom: string;
+  previewHash: string;
+}
+
+export interface BillingOperatorAdjustAppliedResponse {
+  batchId: string;
+  versions: number;
+  affectedTenants: number;
+  announced: true;
+}
+
+export interface BillingOperatorSchedulePreviewResponse {
+  affectedTenants: number;
+  currency: string;
+  oldAmountMinor: number;
+  newAmountMinor: number;
+  minNoticeDays: number;
+  effectiveFrom: string;
+}
+
+export interface BillingOperatorScheduleAppliedResponse {
+  versionId: string;
+  affectedTenants: number;
+  announced: true;
+}

@@ -3125,7 +3125,10 @@
       "managerOnly": "Somente Gerente",
       "more": "Mais",
       "moreOptions": "Mais opções",
-      "billing": "Assinatura"
+      "billing": "Assinatura",
+      "platformOnly": "Somente Ikaro",
+      "platformAccounts": "Contas",
+      "platformPrices": "Preços"
     },
     "sidebar": {
       "roleManager": "Gerente",
@@ -3773,6 +3776,348 @@
       },
       "reactivate": {
         "failureTitle": "Não foi possível reativar a assinatura"
+      }
+    },
+    "platform": {
+      "accounts": {
+        "filter": {
+          "aria": "Filtrar por situação",
+          "ALL": "Todos",
+          "TRIALING": "Em teste",
+          "ACTIVE": "Ativas",
+          "PAST_DUE": "Em atraso",
+          "SUSPENDED": "Suspensas",
+          "withCount": "{label} ({count})"
+        },
+        "loadErrorTitle": "Não foi possível carregar as contas",
+        "loadErrorBody": "Tente novamente em instantes.",
+        "retry": "Tentar novamente",
+        "empty": {
+          "title": {
+            "ALL": "Nenhuma conta",
+            "TRIALING": "Nenhuma conta em teste",
+            "ACTIVE": "Nenhuma conta ativa",
+            "PAST_DUE": "Nenhuma conta em atraso",
+            "SUSPENDED": "Nenhuma conta suspensa"
+          },
+          "body": {
+            "ALL": "Quando uma conta for criada, ela aparece aqui.",
+            "TRIALING": "Quando uma conta estiver em teste, ela aparece aqui.",
+            "ACTIVE": "Quando uma conta estiver ativa, ela aparece aqui.",
+            "PAST_DUE": "Quando uma conta ficar em atraso, ela aparece aqui.",
+            "SUSPENDED": "Quando uma conta for suspensa, ela aparece aqui."
+          },
+          "clear": "Limpar filtro"
+        },
+        "own": "{name} (esta conta)",
+        "noActions": "Sem ações",
+        "status": {
+          "ACTIVE": "Ativa",
+          "TRIALING": "Em teste",
+          "PAST_DUE": "Em atraso",
+          "SUSPENDED": "Suspensa",
+          "EXEMPT": "Isenta"
+        },
+        "action": {
+          "grace": "Estender carência",
+          "suspend": "Suspender",
+          "unsuspend": "Reativar",
+          "exempt": "Isentar",
+          "clearExempt": "Remover isenção"
+        },
+        "detail": {
+          "own": "Conta da plataforma · sem ações",
+          "exempt": "Conta isenta",
+          "active": "Conta ativa",
+          "trialing": "Em teste",
+          "trialEnds": "Teste termina em {date}",
+          "pastDue": "Em atraso há {days} dias",
+          "pastDueGrace": "Em atraso há {days} dias · carência até {date}",
+          "suspended": "Suspensa em {date} · {reason}",
+          "suspendedBy": {
+            "OPERATOR": "pelo Ikaro",
+            "NON_PAYMENT": "falta de pagamento. Só o pagamento reativa.",
+            "CANCELED": "assinatura cancelada. Só o pagamento reativa.",
+            "PAYMENT_REVERSED": "pagamento estornado. Só o pagamento reativa."
+          },
+          "recoveryOpen": "Cobrança de recuperação em aberto: {amount}",
+          "noCharge": "Sem cobrança ainda",
+          "lastPaid": "Última cobrança paga: {amount} em {date}",
+          "overdueCharge": "Cobrança de {amount} vencida em {date}"
+        },
+        "pagination": {
+          "aria": "Paginação das contas",
+          "previous": "Anterior",
+          "next": "Próxima"
+        },
+        "done": {
+          "suspend": {
+            "title": "Conta suspensa",
+            "body": "{name} foi suspensa. O motivo ficou registrado com o seu nome."
+          },
+          "unsuspend": {
+            "title": "Conta reativada",
+            "body": "{name} voltou a ter acesso."
+          },
+          "grace": {
+            "title": "Carência estendida",
+            "body": "{name} tem carência até {date}."
+          },
+          "exempt": {
+            "title": "Conta isenta",
+            "body": "{name} foi reativada sem pagamento e agora é isenta."
+          },
+          "clearExempt": {
+            "title": "Isenção removida",
+            "body": "{name} voltou ao plano pago, com um novo teste de 14 dias."
+          }
+        },
+        "page": {
+          "loadErrorTitle": "Não foi possível carregar a conta",
+          "loadErrorBody": "Tente novamente em instantes.",
+          "retry": "Tentar novamente",
+          "notFoundTitle": "Conta não encontrada",
+          "notFoundBody": "Volte à lista de contas e escolha outra.",
+          "status": {
+            "ACTIVE": "Ativa",
+            "TRIALING": "Em teste",
+            "PAST_DUE": "Em atraso",
+            "SUSPENDED": "Suspensa",
+            "EXEMPT": "Isenta"
+          },
+          "cancel": "Cancelar",
+          "reasonRequired": "Informe o motivo.",
+          "dateRequired": "Informe a data.",
+          "registeredAs": "Registrado como {name}. O nome sai do seu login e não pode ser editado.",
+          "reason": {
+            "label": "Motivo",
+            "hint": "Obrigatório, até {max} caracteres. Fica registrado na auditoria junto com o seu nome."
+          },
+          "suspend": {
+            "question": "Suspender esta conta?",
+            "explain": "A conta fica suspensa por decisão do Ikaro (abuso ou retirada). O pagamento não reverte a suspensão e nenhuma cobrança de recuperação é gerada. Só você pode reativá-la depois.",
+            "confirm": "Suspender conta",
+            "failureTitle": "Não foi possível suspender"
+          },
+          "unsuspend": {
+            "question": "Reativar esta conta?",
+            "explain": "Devolve o acesso à conta. Vale só para suspensão feita pelo Ikaro; a suspensão por falta de pagamento só sai com o pagamento.",
+            "confirm": "Reativar conta",
+            "failureTitle": "Não foi possível reativar"
+          },
+          "grace": {
+            "label": "Carência até",
+            "hint": "Mínimo: {date}. Horário de Brasília, fim do dia.",
+            "hintNoMin": "Escolha o último dia da carência. Horário de Brasília, fim do dia.",
+            "question": "Estender a carência?",
+            "explain": "Estende o prazo antes da suspensão por falta de pagamento. O prazo padrão são 14 dias; a nova data só pode ser depois dele e nunca antes de uma carência já definida.",
+            "confirm": "Estender carência",
+            "failureTitle": "Não foi possível estender"
+          },
+          "exempt": {
+            "question": "Isentar esta conta?",
+            "explain": "A conta passa a ter acesso gratuito, sem cobrança. Efeitos: ela é reativada sem pagamento, qualquer cobrança em aberto é cancelada e todos os recursos ficam liberados. Isenção é uma marca, não um preço zero.",
+            "confirm": "Isentar conta",
+            "failureTitle": "Não foi possível isentar"
+          },
+          "clearExempt": {
+            "question": "Remover a isenção?",
+            "explain": "A conta volta ao plano pago e começa um novo teste de 14 dias. O gerente da conta precisa escolher e confirmar o plano antes do fim do teste; nada é cobrado antes disso.",
+            "confirm": "Remover isenção",
+            "failureTitle": "Não foi possível remover a isenção"
+          }
+        },
+        "suspend": {
+          "pageTitle": "Suspender conta"
+        },
+        "unsuspend": {
+          "pageTitle": "Reativar conta"
+        },
+        "grace": {
+          "pageTitle": "Estender carência"
+        },
+        "exempt": {
+          "pageTitle": "Isenção da conta"
+        }
+      },
+      "prices": {
+        "country": {
+          "aria": "País",
+          "BR": "Brasil (BRL)",
+          "US": "Estados Unidos (USD)"
+        },
+        "intro": "Valores mensais, impostos incluídos. Um aumento exige pelo menos {days} dias de aviso; uma redução só precisa de data futura. Faturas já emitidas nunca mudam.",
+        "rowDetail": "Plano {tier} · {key} · mensal",
+        "upcoming": "Próximo preço: {amount} a partir de {date}",
+        "noCurrent": "Sem preço em vigor",
+        "offered": "Oferecido",
+        "notOffered": "Não oferecido a novos",
+        "loadErrorTitle": "Não foi possível carregar os preços",
+        "loadErrorBody": "Tente novamente em instantes.",
+        "retry": "Tentar novamente",
+        "empty": "Nenhum preço neste país.",
+        "done": {
+          "adjust": {
+            "title": "Reajuste agendado",
+            "body": "{versions} preços mudam em {date}. {tenants} contas foram avisadas por e-mail."
+          },
+          "schedule": {
+            "title": "Preço agendado",
+            "body": "{name} passa a {amount} em {date}. {tenants} contas foram avisadas por e-mail."
+          },
+          "create": {
+            "title": "Preço criado",
+            "body": "{name} agora tem preço e já pode ser oferecido."
+          },
+          "unselect": {
+            "title": "Preço desativado para novas contratações",
+            "body": "{name} continua valendo para quem já o tem."
+          }
+        },
+        "adjust": {
+          "action": "Reajustar todos os preços",
+          "pageTitle": "Reajustar preços",
+          "title": "Reajustar preços",
+          "intro": "Aplica uma porcentagem a todos os preços do país em vigor hoje. Você vê a prévia antes de confirmar.",
+          "country": "País",
+          "percent": {
+            "label": "Porcentagem",
+            "hint": "Use um número negativo para reduzir.",
+            "required": "Informe a porcentagem."
+          },
+          "round": {
+            "label": "Arredondar para",
+            "option": {
+              "1": "{amount} (exato, padrão)",
+              "10": "{amount}",
+              "100": "{amount} (reais inteiros)"
+            }
+          },
+          "effective": {
+            "label": "Vale a partir de",
+            "hint": "Início do período de serviço. Aumentos: pelo menos {days} dias a partir de hoje ({today}), ou seja, a partir de {date}.",
+            "required": "Informe a data."
+          },
+          "reason": {
+            "label": "Reajuste anual",
+            "hint": "Fica registrado nas versões de preço.",
+            "required": "Informe o motivo."
+          },
+          "cycle": {
+            "label": "Ciclo",
+            "monthly": "Mensal",
+            "annualSoon": "Anual: em breve"
+          },
+          "exclude": {
+            "label": "Não reajustar (opcional)"
+          },
+          "previewAction": "Ver prévia",
+          "cancel": "Cancelar",
+          "failureTitle": "Não foi possível gerar a prévia",
+          "invalid": "Preencha a porcentagem, a data e o motivo.",
+          "preview": {
+            "title": "Prévia do reajuste",
+            "nothingSaved": "Nada foi salvo nem enviado ainda. {country} · {percent} · arredondado a {rounding} · vale a partir de {date}.",
+            "unchanged": "Não mudam: {items}.",
+            "whoTitle": "Quem será avisado",
+            "who": "{count, plural, one {# conta recebe} other {# contas recebem}} um e-mail com o novo valor e a data. Contas suspensas e isentas não são avisadas.",
+            "sample": "Conta de exemplo {index}: {oldTotal} → {newTotal}/mês",
+            "invoicesUnchanged": "Faturas já emitidas e o período atual não mudam.",
+            "apply": "Aplicar reajuste",
+            "applying": "Aplicando…",
+            "back": "Voltar e editar",
+            "changedTitle": "Os preços mudaram desde a prévia",
+            "regenerate": "Gerar nova prévia",
+            "failureTitle": "Não foi possível aplicar o reajuste"
+          }
+        },
+        "schedule": {
+          "action": "Agendar preço",
+          "pageTitle": "Agendar preço",
+          "intro": "Define um preço exato para uma data. Substitui um preço já agendado para o mesmo dia.",
+          "item": "Item",
+          "noCurrent": "sem preço em vigor",
+          "current": "atual {amount}/mês",
+          "amount": {
+            "label": "Novo preço ({currency})",
+            "required": "Informe um valor válido, por exemplo 54,00."
+          },
+          "effective": {
+            "label": "Vale a partir de",
+            "hint": "Aumento: pelo menos {days} dias (a partir de {date}). Redução: qualquer data futura.",
+            "required": "Informe a data."
+          },
+          "reason": {
+            "label": "Motivo",
+            "required": "Informe o motivo."
+          },
+          "preview": "Ver prévia",
+          "cancel": "Cancelar",
+          "failureTitle": "Não foi possível agendar",
+          "invalid": "Preencha o valor, a data e o motivo.",
+          "previewTitle": "Prévia",
+          "nothingSaved": "Nada foi salvo nem enviado ainda.",
+          "perMonth": "/mês",
+          "who": "{count, plural, one {# conta será avisada} other {# contas serão avisadas}} por e-mail (suspensas e isentas não são avisadas).",
+          "apply": "Confirmar agendamento",
+          "back": "Voltar e editar",
+          "loadErrorTitle": "Não foi possível carregar o preço",
+          "loadErrorBody": "Tente novamente em instantes.",
+          "retry": "Tentar novamente",
+          "notFoundTitle": "Preço não encontrado",
+          "notFoundBody": "Volte à lista de preços e escolha outro.",
+          "offered": "Oferecido",
+          "notOffered": "Não oferecido a novos"
+        },
+        "new": {
+          "action": "Novo preço",
+          "pageTitle": "Novo preço",
+          "title": "Novo preço",
+          "intro": "Cria um preço para um recurso, país e plano que ainda não tem preço.",
+          "feature": "Recurso",
+          "tier": "Plano",
+          "country": "País",
+          "countries": {
+            "BR": "Brasil",
+            "US": "Estados Unidos"
+          },
+          "currency": "Moeda",
+          "amount": {
+            "label": "Preço inicial ({currency})",
+            "required": "Informe um valor válido, por exemplo 49,00."
+          },
+          "cycleMonthly": "Cobrança mensal. Só o ciclo mensal está disponível por enquanto.",
+          "reason": {
+            "label": "Motivo",
+            "required": "Informe o motivo."
+          },
+          "submit": "Criar preço",
+          "cancel": "Cancelar",
+          "failureTitle": "Não foi possível criar o preço",
+          "invalid": "Preencha o valor e o motivo."
+        },
+        "unselect": {
+          "action": "Parar de oferecer",
+          "pageTitle": "Parar de oferecer",
+          "question": "Parar de oferecer este preço?",
+          "explain": "Novas contas deixam de poder escolher este plano. Quem já o tem continua sendo cobrado normalmente e renova no mesmo preço.",
+          "perMonth": "/mês",
+          "reason": {
+            "label": "Motivo",
+            "required": "Informe o motivo."
+          },
+          "confirm": "Parar de oferecer",
+          "cancel": "Cancelar",
+          "failureTitle": "Não foi possível parar de oferecer",
+          "offered": "Oferecido",
+          "loadErrorTitle": "Não foi possível carregar o preço",
+          "loadErrorBody": "Tente novamente em instantes.",
+          "retry": "Tentar novamente",
+          "notFoundTitle": "Preço não encontrado",
+          "notFoundBody": "Volte à lista de preços e escolha outro.",
+          "alreadyTitle": "Este preço já não é oferecido",
+          "alreadyBody": "Não há nada a parar. Quem já o tem continua sendo cobrado normalmente."
+        }
       }
     }
   }

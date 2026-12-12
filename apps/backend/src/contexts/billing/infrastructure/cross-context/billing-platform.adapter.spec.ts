@@ -1,7 +1,9 @@
 import { TenantBuilder } from '../../../../test/builders/platform';
 import { InMemoryTenantRepository } from '../../../../test/repositories/platform/in-memory-tenant.repository';
 import { GetTenantBillingInfoUseCase } from '../../../platform/application/use-cases/get-tenant-billing-info.use-case';
+import { GetTenantsUseCase } from '../../../platform/application/use-cases/get-tenants.use-case';
 import { ListTenantsCreatedBeforeUseCase } from '../../../platform/application/use-cases/list-tenants-created-before.use-case';
+import { PlatformOwnerPolicy } from '../../../platform/domain/platform-owner.policy';
 import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
 import { BillingPlatformAdapter } from './billing-platform.adapter';
 
@@ -14,6 +16,8 @@ describe('BillingPlatformAdapter', () => {
     adapter = new BillingPlatformAdapter(
       new GetTenantBillingInfoUseCase(tenants),
       new ListTenantsCreatedBeforeUseCase(tenants),
+      new GetTenantsUseCase(tenants),
+      new PlatformOwnerPolicy('ikaro'),
     );
   });
 
@@ -71,8 +75,63 @@ describe('BillingPlatformAdapter', () => {
     const failing = new BillingPlatformAdapter(
       new GetTenantBillingInfoUseCase(failingTenants),
       new ListTenantsCreatedBeforeUseCase(failingTenants),
+      new GetTenantsUseCase(failingTenants),
+      new PlatformOwnerPolicy('ikaro'),
     );
 
     await expect(failing.getTenantInfo('t-1')).rejects.toBe(boom);
+  });
+
+  describe('isPlatformOwner', () => {
+    it('is true only for the tenant whose slug is the owner slug', async () => {
+      const owner = new TenantBuilder().withSlug('ikaro').build();
+      const other = new TenantBuilder().withSlug('some-wash').build();
+      await tenants.save(owner);
+      await tenants.save(other);
+
+      await expect(adapter.isPlatformOwner(owner.id)).resolves.toBe(true);
+      await expect(adapter.isPlatformOwner(other.id)).resolves.toBe(false);
+    });
+
+    it('is false for an unknown tenant, never an error', async () => {
+      await expect(adapter.isPlatformOwner('00000000-0000-4000-8000-000000000000')).resolves.toBe(
+        false,
+      );
+    });
+  });
+
+  describe('getTenantIdentities', () => {
+    it('answers the name and slug of the requested tenants only, one read for the whole batch', async () => {
+      const one = new TenantBuilder().withSlug('one-wash').build();
+      const two = new TenantBuilder().withSlug('two-wash').build();
+      const outside = new TenantBuilder().withSlug('not-asked').build();
+      await Promise.all([one, two, outside].map((t) => tenants.save(t)));
+
+      const identities = await adapter.getTenantIdentities([one.id, two.id]);
+
+      expect(identities).toHaveLength(2);
+      expect(identities).toEqual(
+        expect.arrayContaining([
+          { tenantId: one.id, name: one.name, slug: 'one-wash' },
+          { tenantId: two.id, name: two.name, slug: 'two-wash' },
+        ]),
+      );
+    });
+
+    it('leaves an unknown id out of the answer instead of failing the page', async () => {
+      const known = new TenantBuilder().withSlug('known-wash').build();
+      await tenants.save(known);
+
+      const identities = await adapter.getTenantIdentities([
+        known.id,
+        '00000000-0000-4000-8000-000000000000',
+      ]);
+
+      expect(identities.map((i) => i.tenantId)).toEqual([known.id]);
+    });
+
+    it('answers [] for no ids without reading', async () => {
+      await expect(adapter.getTenantIdentities([])).resolves.toEqual([]);
+    });
   });
 });

@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`), never a manager of any other tenant
 **Goal:** Look up the billing state of every tenant and run the operator cases (suspend, lift an operator suspension, extend grace, set or clear `exempt`) from the dashboard, with the person's own login as the audit actor, instead of `scripts/billing-operator.sh` on the relay VM.
 **UCs covered:** UC-111 (grace, suspend, unsuspend, the investigation list), UC-137 (set or clear `exempt`)
-**Status:** Draft (no screen built; the use cases exist since M25-S15b behind the operator script; the owner-session routes, the guard and the screens are story `M26-S42`, discovery 2026-12-12)
+**Status:** Built in story `M26-S42` (the screens, the owner guard and the owner-session routes; the use cases are M25-S15b and M26-S38)
 
 > The source of the rules is `docs/USE_CASES.md` UC-111 and UC-137; this file only draws the screens and does not restate them. "Operator" in those UCs is Ikaro staff; here the operator is the manager who signs in to Ikaro's own tenant.
 >
@@ -18,33 +18,33 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
     Nav(["Sidebar 'Somente Ikaro' → Contas (owner's manager only)"]) --> List
-    NotOwner["Direct URL by a manager of another tenant<br/>looks like a missing page (07)"]:::gap
-    List["❓ GAP: /dashboard/platform/accounts<br/>Contas — status filter, rows with the cases each state allows (01), UC-111"]:::gap
+    NotOwner["Direct URL by a manager of another tenant<br/>looks like a missing page (07)"]
+    List["/dashboard/platform/accounts<br/>Contas — status filter, rows with the cases each state allows (01), UC-111"]
 
-    List -->|"loading / fetch error / empty filter"| ListStates["01b / 01c / 01d"]:::gap
+    List -->|"loading / fetch error / empty filter"| ListStates["01b / 01c / 01d"]
     ListStates --> List
 
-    List -->|"Suspender (ACTIVE, TRIALING, PAST_DUE)"| Suspend["❓ GAP: Suspender conta — reason (02), UC-111"]:::gap
-    Suspend -->|"empty reason"| SuspendInvalid["02b"]:::gap
-    Suspend -->|"tenant is exempt → 403"| SuspendProtected["02c"]:::gap
-    Suspend -->|"confirm"| Suspended["List + 'Conta suspensa' (02d)"]:::gap
+    List -->|"Suspender (ACTIVE, TRIALING, PAST_DUE)"| Suspend["Suspender conta — reason (02), UC-111"]
+    Suspend -->|"empty reason"| SuspendInvalid["02b"]
+    Suspend -->|"tenant is exempt → 403"| SuspendProtected["02c"]
+    Suspend -->|"confirm"| Suspended["List + 'Conta suspensa' (02d)"]
 
-    List -->|"Reativar (SUSPENDED, reason OPERATOR)"| Unsuspend["❓ GAP: Reativar conta (03), UC-111"]:::gap
-    Unsuspend -->|"suspension is payment-based → 409"| UnsuspendRefused["03b"]:::gap
-    Unsuspend -->|"confirm"| Unsuspended["List + 'Conta reativada' (03c)"]:::gap
+    List -->|"Reativar (SUSPENDED, reason OPERATOR)"| Unsuspend["Reativar conta (03), UC-111"]
+    Unsuspend -->|"suspension is payment-based → 409"| UnsuspendRefused["03b"]
+    Unsuspend -->|"confirm"| Unsuspended["List + 'Conta reativada' (03c)"]
 
-    List -->|"Estender carência (PAST_DUE)"| Grace["❓ GAP: Estender carência — date + reason (04), UC-111"]:::gap
-    Grace -->|"date too early → 409"| GraceEarly["04b"]:::gap
-    Grace -->|"no longer past due → 409"| GraceNotAllowed["04c"]:::gap
-    Grace -->|"confirm"| GraceDone["List + 'Carência estendida' (04d)"]:::gap
+    List -->|"Estender carência (PAST_DUE)"| Grace["Estender carência — date + reason (04), UC-111"]
+    Grace -->|"date too early → 409"| GraceEarly["04b"]
+    Grace -->|"no longer past due → 409"| GraceNotAllowed["04c"]
+    Grace -->|"confirm"| GraceDone["List + 'Carência estendida' (04d)"]
 
-    List -->|"Isentar (any status)"| ExemptSet["❓ GAP: Isentar conta (05), UC-137"]:::gap
-    List -->|"Remover isenção (exempt)"| ExemptClear["❓ GAP: Remover isenção (05b), UC-137"]:::gap
-    ExemptClear -->|"Ikaro's own tenant → 403"| ExemptProtected["05c"]:::gap
-    ExemptSet -->|"confirm"| ExemptDone["List + 'Conta isenta' (05d)"]:::gap
+    List -->|"Isentar (any status)"| ExemptSet["Isentar conta (05), UC-137"]
+    List -->|"Remover isenção (exempt)"| ExemptClear["Remover isenção (05b), UC-137"]
+    ExemptClear -->|"Ikaro's own tenant → 403"| ExemptProtected["05c"]
+    ExemptSet -->|"confirm"| ExemptDone["List + 'Conta isenta' (05d)"]
     ExemptClear -->|"confirm"| ExemptDone
 
-    Suspend -.->|"another writer won the race → 409 BILLING_CONCURRENT_MODIFICATION"| Concurrent["Reload and retry (06)"]:::gap
+    Suspend -.->|"another writer won the race → 409 BILLING_CONCURRENT_MODIFICATION"| Concurrent["Reload and retry (06)"]
     Concurrent -.-> List
 ```
 
@@ -52,10 +52,10 @@ flowchart TD
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard/platform/accounts` | `PlatformAccountsPage`, `AccountRow` (the status filter is `FilterChip`s inside the page) | M26-S42 | ❓ GAP |
-| `/dashboard/platform/accounts/[tenantId]/suspend` and `/unsuspend`, `/grace`, `/exempt` | `AccountActionPage` (one component, four actions) | M26-S42 | ❓ GAP |
+| `/dashboard/platform/accounts` | `PlatformAccountsPage`, `AccountRow` (the status filter is `FilterChip`s inside the page) | M26-S42 | ✅ Done |
+| `/dashboard/platform/accounts/[tenantId]/suspend` and `/unsuspend`, `/grace`, `/exempt` | `AccountActionPage` (one component, four actions) | M26-S42 | ✅ Done |
 | `GET /internal/billing/tenants`, `POST /internal/tenants/{id}/billing/suspend` \| `unsuspend` \| `grace`, `PUT …/exempt` | operator controller (built) | M25-S15b | ✅ Built (internal, script only) |
-| Owner guard on those routes and the BFF routes under `/v1/billing/operator/*` (the data is Billing's, so the code lives in `features/billing/`, not `features/platform/`) | `PlatformOwnerGuard` + `billing-owner-operator.controller.ts` (backend `/billing/operator/*`), `billing-operator.controller.ts` (BFF) | M26-S42 | ❓ GAP |
+| Owner guard on those routes and the BFF routes under `/v1/billing/operator/*` (the data is Billing's, so the code lives in `features/billing/`, not `features/platform/`) | `PlatformOwnerGuard` + `billing-owner-operator.controller.ts` (backend `/billing/operator/*`), `billing-operator.controller.ts` (BFF) | M26-S42 | ✅ Done |
 
 ## Decided at M26-S42 discovery (2026-12-12)
 

@@ -10,13 +10,13 @@ Everything in code is English; Portuguese is only the visible copy.
 | File | Status | Action |
 |---|---|---|
 | `apps/web/shells/dashboard/model/dashboard-nav.ts` | ✅ EXISTS | Same entry as `accounts/dev-notes.md` (the "Preços" item of the `platform` group) |
-| `apps/web/app/dashboard/platform/prices/page.tsx` | ❌ GAP | Create: thin, renders `PlatformPricesPage` |
-| `apps/web/app/dashboard/platform/prices/{adjust,new}/page.tsx` | ❌ GAP | Create: thin; `adjust` renders the form and, after "Ver prévia", the preview in the same route |
-| `apps/web/app/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/{schedule,unselect}/page.tsx` | ❌ GAP | Create: thin |
-| `apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx`, `PriceRow.tsx` (+ `.spec.tsx`; the country tabs are `FilterChip`s in the page, no `PriceCountryTabs`) | ❌ GAP | Create |
-| `…/prices/PriceAdjustForm.tsx`, `PriceAdjustPreview.tsx`, `PriceScheduleForm.tsx`, `PriceCreateForm.tsx`, `PriceUnselectConfirm.tsx` (+ `.spec.tsx`) | ❌ GAP | Create |
-| `apps/web/features/billing/api/operator-prices.ts`, `hooks/useOperatorPrices.ts`, `model/price-change.ts` | ❌ GAP | Create: fetchers, the rounding display helper, the 40-day minimum date |
-| `apps/bff/src/features/billing/billing-operator.controller.ts` (+ mapper, schemas) | ❌ GAP | Same controller as `accounts` (one operator controller for both pages) |
+| `apps/web/app/dashboard/platform/prices/page.tsx` | ✅ EXISTS | Create: thin, renders `PlatformPricesPage` |
+| `apps/web/app/dashboard/platform/prices/{adjust,new}/page.tsx` | ✅ EXISTS | Create: thin; `adjust` renders the form and, after "Ver prévia", the preview in the same route |
+| `apps/web/app/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/{schedule,unselect}/page.tsx` | ✅ EXISTS | Create: thin |
+| `apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx`, `PriceRow.tsx` (+ `.spec.tsx`; the country tabs are `FilterChip`s in the page, no `PriceCountryTabs`) | ✅ EXISTS | Create |
+| `…/prices/PriceAdjustForm.tsx`, `PriceAdjustPreview.tsx`, `PriceScheduleForm.tsx`, `PriceCreateForm.tsx`, `PriceUnselectConfirm.tsx` (+ `.spec.tsx`) | ✅ EXISTS | Create |
+| `apps/web/features/billing/api/operator.ts`, `hooks/useOperatorPrices.ts`, `model/price-change.ts` | ✅ EXISTS | Create: fetchers, the rounding display helper, the 40-day minimum date |
+| `apps/bff/src/features/billing/billing-operator.controller.ts` (+ schemas; no mapper file) | ✅ EXISTS | Same controller as `accounts` (one operator controller for both pages) |
 | `apps/backend/src/contexts/billing/infrastructure/controllers/internal-billing-prices-admin.controller.ts` | ✅ Built (M26-S38) | Key-guarded only (`InternalApiGuard` + `PlatformAdminGuard`) and unchanged; S42 adds `billing-owner-operator.controller.ts` (`ManagerRoleGuard` + `PlatformOwnerGuard`) calling the same use cases |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | Add the keys, both locales |
 
@@ -82,10 +82,10 @@ POST /v1/billing/operator/prices/:featureKey/:countryCode/:tier/versions?dryRun=
 Scheduling for a date that already has a pending version replaces it (UC-112 A5); there is no cancel of a pending version in the contract.
 
 ## Screen 5 — Novo preço (`PriceCreateForm`) — `05`, `05b`, `05c`, `05d`
-`PUT /v1/billing/operator/prices { featureKey, countryCode, tier, cycle, amountMinor, currency, selectable }`. The country and currency are chosen as a pair (the form offers only the matching currency); `05b` and `05c` draw the two `422` answers that remain reachable by a stale form or a direct call. No dry run: a new price touches no existing subscription.
+`PUT /v1/billing/operator/prices { featureKey, countryCode, tier, cycle, amountMinor, currency, reason }`. The body cannot carry `selectable` (a `selectable: false` body means "hide"), so a created price is offered at once and the form has no "offered" switch. The chatbot has two plans (Básico, Plus), every other feature one (Padrão). The country and currency are chosen as a pair (the form offers only the matching currency); `05b` and `05c` draw the two `422` answers that remain reachable by a stale form or a direct call. No dry run: a new price touches no existing subscription.
 
 ## Screen 6 — Parar de oferecer (`PriceUnselectConfirm`) — `06`, `06b`
-`PUT … { selectable: false }`. Existing subscribers keep renewing the price (UC-112 A2); only new selections are blocked. Turning it back on is the same route with `selectable: true` (not drawn: the row would show an "Oferecer de novo" action, to be decided).
+`PUT … { featureKey, countryCode, tier, cycle, reason }` with `selectable: false` added by the web client (`hideOperatorPrice`). The reason is required and is recorded in the audit trail. Existing subscribers keep renewing the price (UC-112 A2); only new selections are blocked. Turning it back on is not built and not drawn in M26-S42.
 
 ## Known limitations
 - **No cancel of a scheduled price** (`01-prices-list.html`, "Próximo preço"): the contract has no operation for it; the only way to change a pending version is to schedule another for the same date.

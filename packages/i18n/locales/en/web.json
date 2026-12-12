@@ -3125,7 +3125,10 @@
       "managerOnly": "Manager only",
       "more": "More",
       "moreOptions": "More options",
-      "billing": "Subscription"
+      "billing": "Subscription",
+      "platformOnly": "Ikaro only",
+      "platformAccounts": "Accounts",
+      "platformPrices": "Prices"
     },
     "sidebar": {
       "roleManager": "Manager",
@@ -3773,6 +3776,348 @@
       },
       "reactivate": {
         "failureTitle": "Could not reactivate the subscription"
+      }
+    },
+    "platform": {
+      "accounts": {
+        "filter": {
+          "aria": "Filter by status",
+          "ALL": "All",
+          "TRIALING": "Trialing",
+          "ACTIVE": "Active",
+          "PAST_DUE": "Past due",
+          "SUSPENDED": "Suspended",
+          "withCount": "{label} ({count})"
+        },
+        "loadErrorTitle": "Could not load the accounts",
+        "loadErrorBody": "Try again in a moment.",
+        "retry": "Try again",
+        "empty": {
+          "title": {
+            "ALL": "No accounts",
+            "TRIALING": "No accounts on trial",
+            "ACTIVE": "No active accounts",
+            "PAST_DUE": "No past-due accounts",
+            "SUSPENDED": "No suspended accounts"
+          },
+          "body": {
+            "ALL": "When an account is created, it shows up here.",
+            "TRIALING": "When an account is on trial, it shows up here.",
+            "ACTIVE": "When an account is active, it shows up here.",
+            "PAST_DUE": "When an account goes past due, it shows up here.",
+            "SUSPENDED": "When an account is suspended, it shows up here."
+          },
+          "clear": "Clear filter"
+        },
+        "own": "{name} (this account)",
+        "noActions": "No actions",
+        "status": {
+          "ACTIVE": "Active",
+          "TRIALING": "Trialing",
+          "PAST_DUE": "Past due",
+          "SUSPENDED": "Suspended",
+          "EXEMPT": "Exempt"
+        },
+        "action": {
+          "grace": "Extend grace",
+          "suspend": "Suspend",
+          "unsuspend": "Reactivate",
+          "exempt": "Make exempt",
+          "clearExempt": "Remove exemption"
+        },
+        "detail": {
+          "own": "Platform account · no actions",
+          "exempt": "Exempt account",
+          "active": "Active account",
+          "trialing": "On trial",
+          "trialEnds": "Trial ends on {date}",
+          "pastDue": "Past due for {days} days",
+          "pastDueGrace": "Past due for {days} days · grace until {date}",
+          "suspended": "Suspended on {date} · {reason}",
+          "suspendedBy": {
+            "OPERATOR": "by Ikaro",
+            "NON_PAYMENT": "non-payment. Only payment reactivates it.",
+            "CANCELED": "subscription canceled. Only payment reactivates it.",
+            "PAYMENT_REVERSED": "payment reversed. Only payment reactivates it."
+          },
+          "recoveryOpen": "Open recovery charge: {amount}",
+          "noCharge": "No charge yet",
+          "lastPaid": "Last paid charge: {amount} on {date}",
+          "overdueCharge": "Charge of {amount} overdue since {date}"
+        },
+        "pagination": {
+          "aria": "Accounts pagination",
+          "previous": "Previous",
+          "next": "Next"
+        },
+        "done": {
+          "suspend": {
+            "title": "Account suspended",
+            "body": "{name} was suspended. The reason was recorded under your name."
+          },
+          "unsuspend": {
+            "title": "Account reactivated",
+            "body": "{name} has access again."
+          },
+          "grace": {
+            "title": "Grace extended",
+            "body": "{name} has grace until {date}."
+          },
+          "exempt": {
+            "title": "Account exempt",
+            "body": "{name} was reactivated without payment and is now exempt."
+          },
+          "clearExempt": {
+            "title": "Exemption removed",
+            "body": "{name} is back on the paid plan, with a new 14-day trial."
+          }
+        },
+        "page": {
+          "loadErrorTitle": "Could not load the account",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Try again",
+          "notFoundTitle": "Account not found",
+          "notFoundBody": "Go back to the accounts list and pick another one.",
+          "status": {
+            "ACTIVE": "Active",
+            "TRIALING": "Trialing",
+            "PAST_DUE": "Past due",
+            "SUSPENDED": "Suspended",
+            "EXEMPT": "Exempt"
+          },
+          "cancel": "Cancel",
+          "reasonRequired": "Enter the reason.",
+          "dateRequired": "Enter the date.",
+          "registeredAs": "Recorded as {name}. The name comes from your login and cannot be edited.",
+          "reason": {
+            "label": "Reason",
+            "hint": "Required, up to {max} characters. Recorded in the audit log with your name."
+          },
+          "suspend": {
+            "question": "Suspend this account?",
+            "explain": "The account stays suspended by Ikaro's decision (abuse or withdrawal). Payment does not reverse the suspension and no recovery charge is created. Only you can reactivate it later.",
+            "confirm": "Suspend account",
+            "failureTitle": "Could not suspend"
+          },
+          "unsuspend": {
+            "question": "Reactivate this account?",
+            "explain": "Gives the account its access back. Only for a suspension made by Ikaro; a non-payment suspension only ends with the payment.",
+            "confirm": "Reactivate account",
+            "failureTitle": "Could not reactivate"
+          },
+          "grace": {
+            "label": "Grace until",
+            "hint": "Earliest: {date}. Brasília time, end of day.",
+            "hintNoMin": "Pick the last day of the grace. Brasília time, end of day.",
+            "question": "Extend the grace?",
+            "explain": "Extends the time before the non-payment suspension. The default is 14 days; the new date must be after it and never before a grace already set.",
+            "confirm": "Extend grace",
+            "failureTitle": "Could not extend"
+          },
+          "exempt": {
+            "question": "Make this account exempt?",
+            "explain": "The account gets free access, with no billing. Effects: it is reactivated without payment, any open charge is canceled and every feature is unlocked. Exempt is a flag, not a zero price.",
+            "confirm": "Make exempt",
+            "failureTitle": "Could not make exempt"
+          },
+          "clearExempt": {
+            "question": "Remove the exemption?",
+            "explain": "The account goes back to the paid plan and starts a new 14-day trial. The account's manager must pick and confirm the plan before the trial ends; nothing is charged before that.",
+            "confirm": "Remove exemption",
+            "failureTitle": "Could not remove the exemption"
+          }
+        },
+        "suspend": {
+          "pageTitle": "Suspend account"
+        },
+        "unsuspend": {
+          "pageTitle": "Reactivate account"
+        },
+        "grace": {
+          "pageTitle": "Extend grace"
+        },
+        "exempt": {
+          "pageTitle": "Account exemption"
+        }
+      },
+      "prices": {
+        "country": {
+          "aria": "Country",
+          "BR": "Brazil (BRL)",
+          "US": "United States (USD)"
+        },
+        "intro": "Monthly amounts, taxes included. An increase needs at least {days} days of notice; a decrease only needs a future date. Invoices already issued never change.",
+        "rowDetail": "{tier} plan · {key} · monthly",
+        "upcoming": "Next price: {amount} from {date}",
+        "noCurrent": "No price in force",
+        "offered": "Offered",
+        "notOffered": "Not offered to new accounts",
+        "loadErrorTitle": "Could not load the prices",
+        "loadErrorBody": "Try again in a moment.",
+        "retry": "Try again",
+        "empty": "No prices in this country.",
+        "done": {
+          "adjust": {
+            "title": "Adjustment scheduled",
+            "body": "{versions} prices change on {date}. {tenants} accounts were notified by e-mail."
+          },
+          "schedule": {
+            "title": "Price scheduled",
+            "body": "{name} becomes {amount} on {date}. {tenants} accounts were notified by e-mail."
+          },
+          "create": {
+            "title": "Price created",
+            "body": "{name} now has a price and can be offered."
+          },
+          "unselect": {
+            "title": "Price turned off for new sign-ups",
+            "body": "{name} stays valid for whoever already has it."
+          }
+        },
+        "adjust": {
+          "action": "Adjust all prices",
+          "pageTitle": "Adjust prices",
+          "title": "Adjust prices",
+          "intro": "Applies a percentage to every price in force today in the country. You see a preview before confirming.",
+          "country": "Country",
+          "percent": {
+            "label": "Percentage",
+            "hint": "Use a negative number to reduce.",
+            "required": "Enter the percentage."
+          },
+          "round": {
+            "label": "Round to",
+            "option": {
+              "1": "{amount} (exact, default)",
+              "10": "{amount}",
+              "100": "{amount} (whole units)"
+            }
+          },
+          "effective": {
+            "label": "Effective from",
+            "hint": "Start of the service period. Increases: at least {days} days from today ({today}), that is, from {date}.",
+            "required": "Enter the date."
+          },
+          "reason": {
+            "label": "Reason",
+            "hint": "Recorded in the price versions.",
+            "required": "Enter the reason."
+          },
+          "cycle": {
+            "label": "Cycle",
+            "monthly": "Monthly",
+            "annualSoon": "Annual: coming soon"
+          },
+          "exclude": {
+            "label": "Do not adjust (optional)"
+          },
+          "previewAction": "See preview",
+          "cancel": "Cancel",
+          "failureTitle": "Could not generate the preview",
+          "invalid": "Fill in the percentage, the date and the reason.",
+          "preview": {
+            "title": "Adjustment preview",
+            "nothingSaved": "Nothing was saved or sent yet. {country} · {percent} · rounded to {rounding} · effective from {date}.",
+            "unchanged": "Unchanged: {items}.",
+            "whoTitle": "Who will be notified",
+            "who": "{count, plural, one {# account gets} other {# accounts get}} an e-mail with the new amount and the date. Suspended and exempt accounts are not notified.",
+            "sample": "Sample account {index}: {oldTotal} → {newTotal}/month",
+            "invoicesUnchanged": "Invoices already issued and the current period do not change.",
+            "apply": "Apply adjustment",
+            "applying": "Applying…",
+            "back": "Back and edit",
+            "changedTitle": "The prices changed since the preview",
+            "regenerate": "Generate a new preview",
+            "failureTitle": "Could not apply the adjustment"
+          }
+        },
+        "schedule": {
+          "action": "Schedule price",
+          "pageTitle": "Schedule price",
+          "intro": "Sets an exact price for a date. It replaces a price already scheduled for the same day.",
+          "item": "Item",
+          "noCurrent": "no price in force",
+          "current": "current {amount}/month",
+          "amount": {
+            "label": "New price ({currency})",
+            "required": "Enter a valid amount, for example 54.00."
+          },
+          "effective": {
+            "label": "Effective from",
+            "hint": "Increase: at least {days} days (from {date}). Decrease: any future date.",
+            "required": "Enter the date."
+          },
+          "reason": {
+            "label": "Reason",
+            "required": "Enter the reason."
+          },
+          "preview": "See preview",
+          "cancel": "Cancel",
+          "failureTitle": "Could not schedule",
+          "invalid": "Fill in the amount, the date and the reason.",
+          "previewTitle": "Preview",
+          "nothingSaved": "Nothing was saved or sent yet.",
+          "perMonth": "/month",
+          "who": "{count, plural, one {# account will be notified} other {# accounts will be notified}} by e-mail (suspended and exempt accounts are not notified).",
+          "apply": "Confirm schedule",
+          "back": "Back and edit",
+          "loadErrorTitle": "Could not load the price",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Try again",
+          "notFoundTitle": "Price not found",
+          "notFoundBody": "Go back to the prices list and pick another one.",
+          "offered": "Offered",
+          "notOffered": "Not offered to new accounts"
+        },
+        "new": {
+          "action": "New price",
+          "pageTitle": "New price",
+          "title": "New price",
+          "intro": "Creates a price for a feature, country and plan that has none yet.",
+          "feature": "Feature",
+          "tier": "Plan",
+          "country": "Country",
+          "countries": {
+            "BR": "Brazil",
+            "US": "United States"
+          },
+          "currency": "Currency",
+          "amount": {
+            "label": "Initial price ({currency})",
+            "required": "Enter a valid amount, for example 49.00."
+          },
+          "cycleMonthly": "Monthly billing. Only the monthly cycle is available for now.",
+          "reason": {
+            "label": "Reason",
+            "required": "Enter the reason."
+          },
+          "submit": "Create price",
+          "cancel": "Cancel",
+          "failureTitle": "Could not create the price",
+          "invalid": "Fill in the amount and the reason."
+        },
+        "unselect": {
+          "action": "Stop offering",
+          "pageTitle": "Stop offering",
+          "question": "Stop offering this price?",
+          "explain": "New accounts can no longer pick this plan. Whoever already has it keeps being billed normally and renews at the same price.",
+          "perMonth": "/month",
+          "reason": {
+            "label": "Reason",
+            "required": "Enter the reason."
+          },
+          "confirm": "Stop offering",
+          "cancel": "Cancel",
+          "failureTitle": "Could not stop offering",
+          "offered": "Offered",
+          "loadErrorTitle": "Could not load the price",
+          "loadErrorBody": "Try again in a moment.",
+          "retry": "Try again",
+          "notFoundTitle": "Price not found",
+          "notFoundBody": "Go back to the prices list and pick another one.",
+          "alreadyTitle": "This price is no longer offered",
+          "alreadyBody": "There is nothing to stop. Whoever already has it keeps being billed normally."
+        }
       }
     }
   }

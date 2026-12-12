@@ -1,0 +1,131 @@
+import MockAdapter from 'axios-mock-adapter';
+import { afterEach, describe, expect, it } from 'vitest';
+import { bffClient } from '@/shared/lib/api/bff-client';
+import { ApiError } from '@/shared/lib/api/errors';
+import {
+  applyOperatorAdjust,
+  applyOperatorSchedule,
+  createOperatorPrice,
+  getOperatorAccounts,
+  getOperatorPrices,
+  hideOperatorPrice,
+  previewOperatorAdjust,
+  previewOperatorSchedule,
+  writeOperatorAccount,
+} from './operator';
+
+const mock = new MockAdapter(bffClient);
+afterEach(() => mock.reset());
+
+const lastRequest = () => {
+  const all = [...mock.history.get, ...mock.history.post, ...mock.history.put];
+  return all[all.length - 1];
+};
+
+describe('getOperatorAccounts', () => {
+  it('reads the page with its status filter and window', async () => {
+    mock.onGet('/billing/operator/accounts').reply(200, { items: [] });
+
+    await getOperatorAccounts({ status: 'SUSPENDED', limit: 25, offset: 50 });
+
+    expect(lastRequest()?.params).toEqual({ status: 'SUSPENDED', limit: 25, offset: 50 });
+  });
+
+  it('rejects with an ApiError when the backend refuses', async () => {
+    mock.onGet('/billing/operator/accounts').reply(404, { title: 'Not found' });
+
+    await expect(getOperatorAccounts({ limit: 25, offset: 0 })).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('writeOperatorAccount', () => {
+  const url = (action: string) => `/billing/operator/accounts/t%2F1/${action}`;
+
+  it.each(['suspend', 'unsuspend'] as const)('POSTs %s with the reason only', async (action) => {
+    mock.onPost(url(action)).reply(200, { ok: true });
+
+    await writeOperatorAccount(action, { tenantId: 't/1', reason: 'why', graceUntil: 'ignored' });
+
+    expect(JSON.parse(lastRequest()?.data as string)).toEqual({ reason: 'why' });
+  });
+
+  it('POSTs grace with the instant it runs to', async () => {
+    mock.onPost(url('grace')).reply(200, { ok: true });
+
+    await writeOperatorAccount('grace', {
+      tenantId: 't/1',
+      reason: 'why',
+      graceUntil: '2027-01-05T02:59:59.999Z',
+    });
+
+    expect(JSON.parse(lastRequest()?.data as string)).toEqual({
+      reason: 'why',
+      graceUntil: '2027-01-05T02:59:59.999Z',
+    });
+  });
+
+  it('PUTs exempt with the value to set', async () => {
+    mock.onPut(url('exempt')).reply(200, { ok: true });
+
+    await writeOperatorAccount('exempt', { tenantId: 't/1', reason: 'why', exempt: false });
+
+    expect(JSON.parse(lastRequest()?.data as string)).toEqual({ reason: 'why', exempt: false });
+  });
+});
+
+describe('prices', () => {
+  const target = { featureKey: 'CHATBOT' as const, tier: 'PLUS', countryCode: 'BR' };
+
+  it('reads one country', async () => {
+    mock.onGet('/billing/operator/prices').reply(200, { items: [] });
+
+    await getOperatorPrices('US');
+
+    expect(lastRequest()?.params).toEqual({ countryCode: 'US' });
+  });
+
+  const adjust = {
+    countryCode: 'BR',
+    percent: 5,
+    roundToMinor: 1,
+    effectiveFrom: '2027-02-01',
+    reason: 'x',
+  };
+
+  it('previews an adjustment with dryRun and applies it with the hash and no dryRun', async () => {
+    mock.onPost('/billing/operator/prices/adjust').reply(200, {});
+
+    await previewOperatorAdjust(adjust);
+    expect(lastRequest()?.params).toEqual({ dryRun: true });
+
+    await applyOperatorAdjust({ ...adjust, expectedPreviewHash: 'h' });
+    expect(lastRequest()?.params).toBeUndefined();
+    expect(JSON.parse(lastRequest()?.data as string)).toMatchObject({ expectedPreviewHash: 'h' });
+  });
+
+  it('schedules one price on its own path, sending only the schedule fields', async () => {
+    mock.onPost('/billing/operator/prices/CHATBOT/BR/PLUS/versions').reply(200, {});
+    const request = { ...target, amountMinor: 7900, effectiveFrom: '2027-02-01', reason: 'x' };
+
+    await previewOperatorSchedule(request);
+    expect(lastRequest()?.params).toEqual({ dryRun: true });
+    await applyOperatorSchedule(request);
+
+    expect(JSON.parse(lastRequest()?.data as string)).toEqual({
+      amountMinor: 7900,
+      effectiveFrom: '2027-02-01',
+      reason: 'x',
+    });
+  });
+
+  it('creates a price without selectable and hides one with selectable false', async () => {
+    mock.onPut('/billing/operator/prices').reply(200, {});
+    const body = { ...target, cycle: 'MONTHLY' as const, reason: 'x' };
+
+    await createOperatorPrice({ ...body, amountMinor: 7900, currency: 'BRL' });
+    expect(JSON.parse(lastRequest()?.data as string)).not.toHaveProperty('selectable');
+
+    await hideOperatorPrice(body);
+    expect(JSON.parse(lastRequest()?.data as string)).toMatchObject({ selectable: false });
+  });
+});

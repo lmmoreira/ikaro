@@ -63,6 +63,7 @@ function buildShell(overrides?: Partial<DashboardShellContext>): DashboardShellC
     locale: 'pt-BR',
     messages: {},
     operational: true,
+    isPlatformOwner: false,
     formatting: {
       locale: 'pt-BR',
       currency: 'BRL',

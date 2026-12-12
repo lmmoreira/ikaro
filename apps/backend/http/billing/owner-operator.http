@@ -1,0 +1,122 @@
+# Billing — the platform owner's dashboard routes (M26-S42, UC-111 / UC-112 / UC-137). LOCAL USE ONLY.
+# /billing/operator/*: reached through the BFF on the owner manager's own session, so the backend
+# reads the tenant and actor from the headers the BFF derives from the JWT. A MANAGER of any tenant
+# other than PLATFORM_OWNER_TENANT_SLUG's gets 404 on every route here, except GET context (200,
+# { "isPlatformOwner": false }). The audit actor is X-Actor-ID, never a body field.
+#
+# Prerequisites:
+#   1. pnpm infra:up
+#   2. PLATFORM_OWNER_TENANT_SLUG in apps/backend/.env = the slug of the tenant @ownerTenantId names
+#   3. pnpm --filter @ikaro/backend run dev
+#
+# REST Client environment: select "local" in VS Code status bar
+
+@baseUrl       = {{backendUrl}}
+@ownerTenantId = 00000000-0000-0000-0000-000000000004
+@actorId       = 00000000-0000-0000-0000-0000000000a1
+@otherTenantId = 00000000-0000-0000-0000-000000000005
+@accountId     = 00000000-0000-0000-0000-000000000000
+
+### Is this tenant the platform owner? (the owner: true; any other manager: false, still 200)
+GET {{baseUrl}}/billing/operator/context
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+
+### Accounts (UC-111) with each tenant's name and slug
+GET {{baseUrl}}/billing/operator/accounts?limit=25&offset=0
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+
+### The same route as any other tenant's manager: 404
+GET {{baseUrl}}/billing/operator/accounts
+x-tenant-id: {{otherTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+
+### Suspend (the audit row's actor is {{actorId}}, whatever the body says)
+POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/suspend
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c1
+Content-Type: application/json
+
+{ "reason": "abuse report #42" }
+
+### Unsuspend
+POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/unsuspend
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c1
+Content-Type: application/json
+
+{ "reason": "resolved" }
+
+### Extend grace
+POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/grace
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+Content-Type: application/json
+
+{ "reason": "paying on Friday", "graceUntil": "2030-01-01T00:00:00Z" }
+
+### Set free access
+PUT {{baseUrl}}/billing/operator/accounts/{{accountId}}/exempt
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c1
+Content-Type: application/json
+
+{ "reason": "partner account", "exempt": true }
+
+### Prices of a country (UC-112): offered or not, with the pending version
+GET {{baseUrl}}/billing/operator/prices?countryCode=BR
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+
+### Adjust by percent, dry run
+POST {{baseUrl}}/billing/operator/prices/adjust?dryRun=true
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c1
+Content-Type: application/json
+
+{ "countryCode": "BR", "percent": 10, "effectiveFrom": "2030-03-01", "reason": "annual adjustment" }
+
+### Schedule one exact price, dry run
+POST {{baseUrl}}/billing/operator/prices/HOTSITE/BR/STANDARD/versions?dryRun=true
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c1
+Content-Type: application/json
+
+{ "amountMinor": 12900, "effectiveFrom": "2030-03-01", "reason": "correction" }
+
+### Hide a price from new subscribers
+PUT {{baseUrl}}/billing/operator/prices
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c1
+Content-Type: application/json
+
+{ "featureKey": "HOTSITE", "tier": "STANDARD", "countryCode": "BR", "cycle": "MONTHLY", "selectable": false, "reason": "retired" }

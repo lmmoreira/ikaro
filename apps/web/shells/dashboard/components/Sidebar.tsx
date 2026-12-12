@@ -123,6 +123,32 @@ export function Sidebar({
         </>
       )}
 
+      {/* "Somente Ikaro": the platform owner's own section, empty for everyone else (M26-S42) */}
+      {nav.sidebarPlatform.length > 0 && (
+        <>
+          <p
+            data-testid="sidebar-platform-label"
+            className="px-4 pb-1 pt-[0.875rem] text-[0.625rem] font-bold uppercase tracking-[0.09em] text-white/35"
+          >
+            {t('nav.platformOnly')}
+          </p>
+          <nav className="flex flex-col gap-0.5 px-2">
+            {nav.sidebarPlatform.map(({ href, labelKey, Icon, disabled, testId }) => (
+              <ShellNavLink
+                key={href}
+                href={href}
+                disabled={disabled}
+                data-testid={testId}
+                className={navItemClass(pathname.startsWith(href), disabled)}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {t(labelKey)}
+              </ShellNavLink>
+            ))}
+          </nav>
+        </>
+      )}
+
       {/* Footer — avatar + user name + role badge + logout */}
       <div className="mt-auto flex items-center gap-2.5 border-t border-white/[0.07] px-4 py-[0.875rem]">
         <Avatar className="h-8 w-8 shrink-0">

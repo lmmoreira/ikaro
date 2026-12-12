@@ -1,4 +1,5 @@
 import type {
+  BillingTenantIdentity,
   BillingTenantCursor,
   BillingTenantInfo,
   IBillingPlatformPort,
@@ -9,6 +10,8 @@ export class InMemoryBillingPlatformPort implements IBillingPlatformPort {
   private readonly tenants = new Map<string, BillingTenantInfo>();
   private nextError: unknown = null;
   readonly lookups: string[] = [];
+  readonly identityReads: string[][] = [];
+  private readonly names = new Map<string, string>();
 
   seed(info: BillingTenantInfo): void {
     this.tenants.set(info.tenantId, info);
@@ -42,6 +45,28 @@ export class InMemoryBillingPlatformPort implements IBillingPlatformPort {
           (t.createdAt.getTime() === after.createdAt.getTime() && t.tenantId > after.id),
       )
       .slice(0, limit);
+  }
+
+  /** Seeded tenants only: an unseeded id is absent, as the real read answers. */
+  async getTenantIdentities(tenantIds: readonly string[]): Promise<BillingTenantIdentity[]> {
+    this.identityReads.push([...tenantIds]);
+    return tenantIds.flatMap((id) => {
+      const info = this.tenants.get(id);
+      return info ? [{ tenantId: id, name: this.names.get(id) ?? info.slug, slug: info.slug }] : [];
+    });
+  }
+
+  /** Slugs that count as the platform owner (default none: nobody is the owner). */
+  readonly ownerSlugs = new Set<string>();
+
+  async isPlatformOwner(tenantId: string): Promise<boolean> {
+    const info = this.tenants.get(tenantId);
+    return info !== undefined && this.ownerSlugs.has(info.slug);
+  }
+
+  /** The display name a seeded tenant answers with (defaults to its slug). */
+  setName(tenantId: string, name: string): void {
+    this.names.set(tenantId, name);
   }
 
   async getTenantInfo(tenantId: string): Promise<BillingTenantInfo> {

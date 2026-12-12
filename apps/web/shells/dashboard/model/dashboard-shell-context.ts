@@ -6,6 +6,7 @@ import {
   fetchLeadFormStatus,
   fetchTenantSettings,
 } from '@/features/platform/api/tenant-settings.server';
+import { fetchIsPlatformOwner } from '@/features/billing/api/operator.server';
 import { resolveTenantFormatting } from '@/features/platform/model/tenant-settings';
 import { getMessages, resolveSupportedLocale } from '@/shared/lib/i18n/get-messages';
 import { resolveDateFormat } from '@/shared/lib/formatting/locale-validators';
@@ -41,13 +42,22 @@ export interface DashboardShellContext {
   // loader only on the billing page, and the nav reads the flag to disable every other entry.
   // `true` when the access read failed: it fails open like everything else here.
   readonly operational: boolean;
+  // Whether the signed-in manager belongs to the platform owner (shows "Somente Ikaro"). The backend
+  // answers it; false for staff (never asked) and when the read failed (fails closed, M26-S42).
+  readonly isPlatformOwner: boolean;
 }
 
 export function buildDashboardShellContext(
   payload: ReturnType<typeof decodeJwtPayload>,
 ): Omit<
   DashboardShellContext,
-  'messages' | 'formatting' | 'leadFormEnabled' | 'lockedFeatures' | 'routeFeature' | 'operational'
+  | 'messages'
+  | 'formatting'
+  | 'leadFormEnabled'
+  | 'lockedFeatures'
+  | 'routeFeature'
+  | 'operational'
+  | 'isPlatformOwner'
 > {
   return {
     tenantName: payload.tenantName ?? '',
@@ -78,10 +88,12 @@ export async function loadDashboardShellContext(
   // The lead form status is read only for a tenant entitled to it: the backend refuses it
   // otherwise. The feature is the one the route registry gives the Leads page.
   const leadFormEntitled = !isRouteLocked('/dashboard/leads', lockedFeatures);
-  const [messages, tenantSettings, leadFormStatus] = await Promise.all([
+  const [messages, tenantSettings, leadFormStatus, isPlatformOwner] = await Promise.all([
     getMessages(base.locale),
     fetchTenantSettings(token),
     leadFormEntitled ? fetchLeadFormStatus(token) : Promise.resolve({ enabled: false }),
+    // Only a manager can be the owner's operator; staff never ask.
+    base.role === 'MANAGER' ? fetchIsPlatformOwner(token) : Promise.resolve(false),
   ]);
 
   return {
@@ -92,6 +104,7 @@ export async function loadDashboardShellContext(
     lockedFeatures,
     routeFeature: featureForPath(pathname),
     operational: access ? access.operational : true,
+    isPlatformOwner,
   };
 }
 

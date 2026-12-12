@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { BillingOwnerOperatorModule } from './billing-owner-operator.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FEATURE_PRICE_REPOSITORY } from './application/ports/feature-price-repository.port';
 import { BILLING_PROVISIONING_CONFIG_PROVIDER } from './infrastructure/config/billing-config.providers';
@@ -145,6 +146,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
 @Module({
   imports: [
     ApplicationConfigModule,
+    BillingOwnerOperatorModule,
     PlatformSettingsModule,
     BookingFeatureRemovalModule,
     // The exclusive side of B-U1, taken by the plan save when BOOKING leaves the plan (M26-S19b).
@@ -325,6 +327,10 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ProcessProviderWebhookUseCase,
     ProviderWebhookProcessor,
     // Consumed by `DevBillingModule`, which exists only outside production.
+    // The ports the owner's dashboard module (M26-S42) injects outside this one.
+    FEATURE_PRICE_REPOSITORY,
+    SUBSCRIPTION_REPOSITORY,
+    BILLING_PLATFORM_PORT,
     CHARGE_REPOSITORY,
     FakeBillingProvider,
   ],

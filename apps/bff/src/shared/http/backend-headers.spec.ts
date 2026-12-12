@@ -27,6 +27,18 @@ describe('buildBackendHeaders()', () => {
       );
       expect(headers['X-Tenant-ID']).toBe('tenant-xyz');
     });
+
+    // The owner's section trusts this header for "who is the platform owner" (M26-S42): a client that
+    // sends another tenant's id must not be able to choose it.
+    it('NEGATIVE: ignores a client-sent X-Tenant-ID and uses the session tenant', () => {
+      const headers = buildBackendHeaders(
+        makeRequest({
+          headers: { 'x-tenant-id': 'the-owner-tenant' },
+          user: { sub: 'u1', tenantId: 'tenant-xyz', role: 'MANAGER' },
+        }),
+      );
+      expect(headers['X-Tenant-ID']).toBe('tenant-xyz');
+    });
   });
 
   describe('actor headers — absent for unauthenticated requests', () => {

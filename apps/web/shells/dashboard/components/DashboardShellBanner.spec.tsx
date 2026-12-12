@@ -59,6 +59,7 @@ function shellContext(role: 'STAFF' | 'MANAGER' = 'MANAGER'): DashboardShellCont
     locale: 'pt-BR',
     messages,
     operational: true,
+    isPlatformOwner: false,
     formatting: {
       locale: 'pt-BR',
       currency: 'BRL',

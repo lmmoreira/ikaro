@@ -3,7 +3,7 @@
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`)
 **Goal:** See every list price with the next scheduled one, raise or lower prices (a percentage over a country, or one exact price on a date), add a price, and stop offering one, with the 40-day notice rule and the affected-tenant count shown before anything is applied.
 **UCs covered:** UC-112 (operator maintains the list prices)
-**Status:** Draft (no screen built; the three price routes and use cases are built, `M26-S38`; the owner-session routes, the guard and the screens are story `M26-S42`, discovery 2026-12-12)
+**Status:** Built in story `M26-S42` (the screens, the owner guard and the owner-session routes; the use cases are M25-S15b and M26-S38)
 
 > The rules (rounding, the 40-day notice, `previewHash`, `announced_at`, the per-tenant announcement email) are `docs/USE_CASES.md` UC-112 and `docs/API_CONTRACTS.md` § Billing — Provider Webhooks and Internal API; they are not restated here. Visibility rule: the same as `accounts.md` (owner's manager only, direct URL looks like a missing page).
 >
@@ -18,40 +18,40 @@ flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
 
     Nav(["Sidebar 'Somente Ikaro' → Preços (owner's manager only)"]) --> List
-    List["❓ GAP: /dashboard/platform/prices<br/>Preços — country tabs, current and next price per feature and plan (01), UC-112"]:::gap
-    List -->|"loading / fetch error"| ListStates["01b / 01c"]:::gap
+    List["/dashboard/platform/prices<br/>Preços — country tabs, current and next price per feature and plan (01), UC-112"]
+    List -->|"loading / fetch error"| ListStates["01b / 01c"]
     ListStates --> List
 
-    List -->|"Reajustar todos os preços"| Adjust["❓ GAP: Reajuste em % — country, percent, rounding, date, reason, exclusions (02)"]:::gap
-    Adjust -->|"missing field"| AdjustInvalid["02b"]:::gap
-    Adjust -->|"increase with < 40 days → 422"| AdjustNotice["02c"]:::gap
-    Adjust -->|"nothing would change → 422"| AdjustUnchanged["02d"]:::gap
-    Adjust -->|"Ver prévia (dryRun)"| Preview["❓ GAP: Prévia do reajuste — old → new, affected tenants, sample totals (03)"]:::gap
-    Preview -->|"prices moved since the preview → 409"| BatchChanged["03b"]:::gap
-    Preview -->|"Aplicar reajuste"| Applied["List + 'Reajuste agendado' (03d)"]:::gap
+    List -->|"Reajustar todos os preços"| Adjust["Reajuste em % — country, percent, rounding, date, reason, exclusions (02)"]
+    Adjust -->|"missing field"| AdjustInvalid["02b"]
+    Adjust -->|"increase with < 40 days → 422"| AdjustNotice["02c"]
+    Adjust -->|"nothing would change → 422"| AdjustUnchanged["02d"]
+    Adjust -->|"Ver prévia (dryRun)"| Preview["Prévia do reajuste — old → new, affected tenants, sample totals (03)"]
+    Preview -->|"prices moved since the preview → 409"| BatchChanged["03b"]
+    Preview -->|"Aplicar reajuste"| Applied["List + 'Reajuste agendado' (03d)"]
 
-    List -->|"Agendar preço (row)"| Schedule["❓ GAP: Agendar um preço exato — amount, date, reason (04)"]:::gap
-    Schedule -->|"Ver prévia (dryRun)"| SchedulePreview["04b"]:::gap
-    Schedule -->|"increase with < 40 days → 422"| ScheduleNotice["04c"]:::gap
-    SchedulePreview -->|"Agendar"| Scheduled["List + 'Preço agendado' (04d)"]:::gap
+    List -->|"Agendar preço (row)"| Schedule["Agendar um preço exato — amount, date, reason (04)"]
+    Schedule -->|"Ver prévia (dryRun)"| SchedulePreview["04b"]
+    Schedule -->|"increase with < 40 days → 422"| ScheduleNotice["04c"]
+    SchedulePreview -->|"Agendar"| Scheduled["List + 'Preço agendado' (04d)"]
 
-    List -->|"Novo preço"| Create["❓ GAP: Novo preço — feature, country, plan, amount (05)"]:::gap
-    Create -->|"currency does not match the country → 422"| CreateCurrency["05b"]:::gap
-    Create -->|"cycle other than monthly → 422"| CreateCycle["05c"]:::gap
-    Create -->|"Criar"| Created["List + 'Preço criado' (05d)"]:::gap
+    List -->|"Novo preço"| Create["Novo preço — feature, country, plan, amount (05)"]
+    Create -->|"currency does not match the country → 422"| CreateCurrency["05b"]
+    Create -->|"cycle other than monthly → 422"| CreateCycle["05c"]
+    Create -->|"Criar"| Created["List + 'Preço criado' (05d)"]
 
-    List -->|"Parar de oferecer (row)"| Unselect["❓ GAP: Parar de oferecer — selectable = false (06)"]:::gap
-    Unselect -->|"confirm"| Unselected["List + 'Preço desativado para novas contratações' (06b)"]:::gap
+    List -->|"Parar de oferecer (row)"| Unselect["Parar de oferecer — selectable = false (06)"]
+    Unselect -->|"confirm"| Unselected["List + 'Preço desativado para novas contratações' (06b)"]
 ```
 
 ## Pages referenced
 
 | Page / Route | Component | Story | Status |
 |---|---|---|---|
-| `/dashboard/platform/prices` | `PlatformPricesPage`, `PriceRow` | M26-S42 | ❓ GAP |
-| `/dashboard/platform/prices/adjust` (form, preview) | `PriceAdjustForm`, `PriceAdjustPreview` | M26-S42 | ❓ GAP |
-| `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule` | `PriceScheduleForm` | M26-S42 | ❓ GAP |
-| `/dashboard/platform/prices/new` | `PriceCreateForm` | M26-S42 | ❓ GAP |
+| `/dashboard/platform/prices` | `PlatformPricesPage`, `PriceRow` | M26-S42 | ✅ Done |
+| `/dashboard/platform/prices/adjust` (form, preview) | `PriceAdjustForm`, `PriceAdjustPreview` | M26-S42 | ✅ Done |
+| `/dashboard/platform/prices/[featureKey]/[countryCode]/[tier]/schedule` | `PriceScheduleForm` | M26-S42 | ✅ Done |
+| `/dashboard/platform/prices/new` | `PriceCreateForm` | M26-S42 | ✅ Done |
 | `PUT /internal/billing/feature-prices`, `POST …/adjust`, `POST …/{featureKey}/{countryCode}/{tier}/versions` | `internal-billing-prices-admin.controller.ts` | M26-S38 | ✅ Built (backend) |
 
 ## Decided at M26-S42 discovery (2026-12-12)

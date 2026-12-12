@@ -1,0 +1,128 @@
+# BFF — the platform owner's "Somente Ikaro" routes (M26-S42, UC-111 / UC-112 / UC-137)
+# /v1/billing/operator/*: MANAGER only (staff and customers get 403). The BFF only forwards: the
+# BACKEND decides who the platform owner is and answers 404 to the manager of any other tenant
+# (except GET context, which answers { "isPlatformOwner": false } with 200). The audit actor is the
+# signed-in staff id, never a body field: an `operator` in a body is dropped.
+#
+# Log in as the OWNER's manager: set @tenantSlug to the slug in PLATFORM_OWNER_TENANT_SLUG.
+#
+# Prerequisites:
+#   1. pnpm infra:up
+#   2. pnpm --filter @ikaro/backend run migration:run
+#   3. pnpm --filter @ikaro/backend run seed
+#   4. PLATFORM_OWNER_TENANT_SLUG set in apps/backend/.env to the tenant you log in to
+#   5. pnpm --filter @ikaro/backend run dev  (port 3001)
+#   6. pnpm --filter @ikaro/bff run dev      (port 3002)
+#   7. ENABLE_DEV_AUTH=true in apps/bff/.env.local
+#
+# REST Client environment: select "local" in VS Code status bar
+
+@webInternalKey = {{$dotenv WEB_INTERNAL_KEY}}
+@managerToken   = {{managerLogin.response.body.accessToken}}
+@accountId      = 00000000-0000-0000-0000-000000000000
+# The `previewHash` of the dry run below, pasted into the apply.
+@previewHash    = 0000000000000000000000000000000000000000000000000000000000000000
+
+###
+# @name managerLogin
+# @no-cookie-jar
+POST {{bffUrl}}/v1/auth/dev-login
+X-Web-Internal-Key: {{webInternalKey}}
+Content-Type: application/json
+
+{ "email": "admin@lavacar.com.br", "tenantSlug": "{{tenantSlug}}", "type": "staff" }
+
+### Is this manager the platform owner? (200 either way)
+GET {{bffUrl}}/v1/billing/operator/context
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
+### Accounts: newest first, 25 per page, optional status filter
+GET {{bffUrl}}/v1/billing/operator/accounts?status=ACTIVE&limit=25&offset=0
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
+### Suspend for abuse / takedown (reason required; 403 BILLING_EXEMPT_PROTECTED for an exempt account)
+POST {{bffUrl}}/v1/billing/operator/accounts/{{accountId}}/suspend
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "reason": "abuse report #42" }
+
+### Lift an operator suspension (409 for a payment-based one)
+POST {{bffUrl}}/v1/billing/operator/accounts/{{accountId}}/unsuspend
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "reason": "resolved with the customer" }
+
+### Extend the grace of a PAST_DUE account (an instant at least 14 days after it went past due)
+POST {{bffUrl}}/v1/billing/operator/accounts/{{accountId}}/grace
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "reason": "paying on Friday", "graceUntil": "2030-01-01T00:00:00Z" }
+
+### Set or clear free access
+PUT {{bffUrl}}/v1/billing/operator/accounts/{{accountId}}/exempt
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "reason": "partner account", "exempt": true }
+
+### Prices of a country, offered or not, with the next pending version
+GET {{bffUrl}}/v1/billing/operator/prices?countryCode=BR
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+
+### Percentage adjustment, DRY RUN: nothing is saved; the answer carries `previewHash`
+POST {{bffUrl}}/v1/billing/operator/prices/adjust?dryRun=true
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "countryCode": "BR", "percent": 10, "effectiveFrom": "2030-03-01", "reason": "annual adjustment" }
+
+### Percentage adjustment, APPLY: the same body plus the hash (409 if the prices moved since the dry run)
+POST {{bffUrl}}/v1/billing/operator/prices/adjust
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "countryCode": "BR", "percent": 10, "effectiveFrom": "2030-03-01", "reason": "annual adjustment", "expectedPreviewHash": "{{previewHash}}" }
+
+### One exact price, DRY RUN
+POST {{bffUrl}}/v1/billing/operator/prices/HOTSITE/BR/STANDARD/versions?dryRun=true
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "amountMinor": 12900, "effectiveFrom": "2030-03-01", "reason": "correction" }
+
+### One exact price, APPLY
+POST {{bffUrl}}/v1/billing/operator/prices/HOTSITE/BR/STANDARD/versions
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "amountMinor": 12900, "effectiveFrom": "2030-03-01", "reason": "correction" }
+
+### Create a price
+PUT {{bffUrl}}/v1/billing/operator/prices
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "featureKey": "HOTSITE", "tier": "STANDARD", "countryCode": "BR", "cycle": "MONTHLY", "amountMinor": 9900, "currency": "BRL", "reason": "new offer" }
+
+### Stop offering a price to new subscribers
+PUT {{bffUrl}}/v1/billing/operator/prices
+X-Web-Internal-Key: {{webInternalKey}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "featureKey": "HOTSITE", "tier": "STANDARD", "countryCode": "BR", "cycle": "MONTHLY", "selectable": false, "reason": "retired" }

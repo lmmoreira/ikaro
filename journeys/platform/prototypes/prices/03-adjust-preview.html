@@ -74,7 +74,7 @@
 
   <!--
     COMPONENT: PriceAdjustPreview
-    FILE:      apps/web/features/billing/components/operator/prices/PriceAdjustPreview.tsx  (GAP — M26-S42)
+    FILE:      apps/web/features/billing/components/operator/prices/PriceAdjustPreview.tsx  (EXISTS — M26-S42)
     BFF CALL:  POST /v1/billing/operator/prices/adjust  { …same body…, expectedPreviewHash }  →  201 { batchId, versions, affectedTenants, announced }  |  409 BILLING_PRICE_BATCH_CHANGED | refused when affectedTenants > PRICE_ANNOUNCE_MAX_TENANTS (5000)
     The preview is the dryRun answer; "Aplicar" re-sends the body with expectedPreviewHash. The affected-tenant names in the samples are enriched in the backend (same batched Platform read as the accounts list).
   -->

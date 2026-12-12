@@ -100,3 +100,27 @@ export const BillingIdentityUpdateSchema = z
   .default({});
 
 export type BillingIdentityUpdateDto = z.infer<typeof BillingIdentityUpdateSchema>;
+
+// The platform owner's account routes (M26-S42, UC-111 / UC-137): the request bodies and the list
+// query, shared by the BFF and the backend so the two cannot drift. No body carries `operator`: the
+// backend takes the audit actor from the signed-in session, and zod strips one a caller sends.
+export const OPERATOR_REASON_MAX_LENGTH = 500;
+const OperatorReasonSchema = z.string().trim().min(1).max(OPERATOR_REASON_MAX_LENGTH);
+
+export const OwnerOperatorActionSchema = z.object({ reason: OperatorReasonSchema });
+export const OwnerExtendGraceSchema = z.object({
+  reason: OperatorReasonSchema,
+  graceUntil: z.iso.datetime(),
+});
+export const OwnerSetExemptSchema = z.object({
+  reason: OperatorReasonSchema,
+  exempt: z.boolean(),
+});
+
+export const OPERATOR_ACCOUNT_STATUSES = ['TRIALING', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'] as const;
+// Pattern A offset pagination: limit 1-100 (default 25), offset >= 0 (default 0); `status` omitted = all.
+export const OperatorAccountsQuerySchema = z.object({
+  status: z.enum(OPERATOR_ACCOUNT_STATUSES).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).default(0),
+});
