@@ -380,7 +380,7 @@ Each entry below is its own heading, so an alert body links to the exact entry (
 
 #### Catalog
 
-*Symptom:* a price row is missing for an enabled country. *Check:* normally caught at **deploy time** by the startup / CI check, not at runtime. *Action:* add the price with `PUT /internal/billing/feature-prices` (planned, UC-112, M26-S38; not built yet) before enabling the country. This runbook has no alert policy: the case is prevented by the startup / CI check. *Who:* operator.
+*Symptom:* a price row is missing for an enabled country. *Check:* normally caught at **deploy time** by the startup / CI check, not at runtime. *Action:* add the price with `PUT /internal/billing/feature-prices` (UC-112, M26-S38) before enabling the country. This runbook has no alert policy: the case is prevented by the startup / CI check. *Who:* operator.
 
 ### Operator cases
 
