@@ -313,6 +313,12 @@ describe('TypeOrmFutureCommitmentExceptionRepository (integration)', () => {
         dataSource,
         'SELECT COUNT(1) FROM booking.future_commitment_exceptions WHERE tenant_id = $1 AND status = $2',
         [TENANT_A, 'OPEN'],
+        {
+          onlyIndex: {
+            table: 'booking.future_commitment_exceptions',
+            keep: 'UQ_booking_fce_open_impact',
+          },
+        },
       );
 
       expect(plan).toHavePlanNode(

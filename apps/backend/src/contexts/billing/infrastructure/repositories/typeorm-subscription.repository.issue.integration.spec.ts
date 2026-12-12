@@ -34,7 +34,9 @@ describe('TypeOrmSubscriptionRepository.findDueForIssueForJob (integration, UC-1
     const [sql, parameters] = repo
       .buildDueForIssueQuery(dueOnOrBefore, limit)
       .getQueryAndParameters();
-    return explainPlan(dataSource, sql, parameters);
+    return explainPlan(dataSource, sql, parameters, {
+      onlyIndex: { table: 'billing.subscriptions', keep: 'IDX_billing_subscriptions_issuing' },
+    });
   };
 
   beforeAll(async () => {

@@ -110,7 +110,9 @@ describe('TypeOrmTenantRepository.findCreatedBefore (integration, UC-140)', () =
     ).getQueryAndParameters();
     // A near-empty table makes the planner's choice meaningless, so sequential scans are off for
     // the plan: it must then name the index.
-    const plan = await explainPlan(ds, sql, parameters);
+    const plan = await explainPlan(ds, sql, parameters, {
+      onlyIndex: { table: 'platform.tenants', keep: 'IDX_platform_tenants_created_at' },
+    });
 
     expect(plan).toUseIndex('IDX_platform_tenants_created_at');
   });

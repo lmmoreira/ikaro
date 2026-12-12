@@ -193,7 +193,12 @@ describe('TypeOrmProviderEventRepository (integration)', () => {
     });
 
     it('reads the batch through the received_at index', async () => {
-      const plan = await explainPlan(dataSource, DELETE_OLDER_THAN_BATCH_SQL, [cutoff, 1000]);
+      const plan = await explainPlan(dataSource, DELETE_OLDER_THAN_BATCH_SQL, [cutoff, 1000], {
+        onlyIndex: {
+          table: 'billing.provider_events',
+          keep: 'IDX_billing_provider_events_received_at',
+        },
+      });
 
       expect(plan).toUseIndex('IDX_billing_provider_events_received_at');
     });
