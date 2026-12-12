@@ -51,7 +51,7 @@ POST /v1/billing/operator/prices/adjust?dryRun=true
 | Field | Rule | Error message |
 |---|---|---|
 | `percent` | required, number, negative = decrease | "Informe a porcentagem." |
-| `roundToMinor` | one of R$ 1,00 (default 100), R$ 0,10, R$ 0,01 | — |
+| `roundToMinor` | one of R$ 0,01 (default 1: the exact percentage to the cent), R$ 0,10, R$ 1,00 (100: whole reais). Decided at M26-S38 discovery, replacing the earlier whole-reais default; the prototype's copy and default selection are corrected in M26-S42's own prototype pass | — |
 | `effectiveFrom` | required; for an increase, at least 40 days from today (30 notice + 10 issue lead: `PRICE_CHANGE_MIN_NOTICE_DAYS`, which M26-S38 adds, and `CHARGE_ISSUE_LEAD_DAYS`, already in `billing-constants.ts`); a decrease needs only a future date | "Informe a data." / `02c` copy |
 | `reason` | required, 1–500 characters | "Informe o motivo." |
 | cycle | locked to Mensal (annual is refused until M30) | — |
@@ -66,7 +66,8 @@ POST /v1/billing/operator/prices/adjust
   Body: { …same…, expectedPreviewHash }
   201: { batchId, versions, affectedTenants, announced }
   409 BILLING_PRICE_BATCH_CHANGED        → 03b: prices moved since the preview; nothing applied; regenerate
-  refused when affectedTenants > 5000    → 03c: nothing applied (PRICE_ANNOUNCE_MAX_TENANTS, a code constant)
+  (no tenant ceiling: M26-S38 decided at discovery that the fan-out has none, so screen 03c, "too many tenants",
+   and PRICE_ANNOUNCE_MAX_TENANTS no longer exist; M26-S42 removes 03c from the prototype in its own pass)
 ```
 The preview states plainly that nothing was saved or sent. Sample tenant names are enriched by the BFF (the contract returns only `tenantId`).
 

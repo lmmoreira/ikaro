@@ -28,7 +28,7 @@ flowchart TD
     Adjust -->|"nothing would change → 422"| AdjustUnchanged["02d"]:::gap
     Adjust -->|"Ver prévia (dryRun)"| Preview["❓ GAP: Prévia do reajuste — old → new, affected tenants, sample totals (03)"]:::gap
     Preview -->|"prices moved since the preview → 409"| BatchChanged["03b"]:::gap
-    Preview -->|"more tenants than the cap → refused"| TooMany["03c"]:::gap
+    Preview -->|"more tenants than the cap → refused (dropped: M26-S38 has no ceiling; M26-S42 removes 03c)"| TooMany["03c"]:::gap
     Preview -->|"Aplicar reajuste"| Applied["List + 'Reajuste agendado' (03d)"]:::gap
 
     List -->|"Agendar preço (row)"| Schedule["❓ GAP: Agendar um preço exato — amount, date, reason (04)"]:::gap
