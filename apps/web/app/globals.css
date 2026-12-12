@@ -68,15 +68,15 @@
 }
 
 /* Tailwind v4 draws a bare `border`, `divide-y` or `border-b` in the element's text colour, so a list
-   that forgot `border-border` / `divide-border` showed black lines. Inside the dashboard content the
-   default border colour is the design token instead. Scoped to the dashboard on purpose: a tenant
+   that forgot `border-border` / `divide-border` showed black lines. Inside the dashboard shell (sidebar, top bar,
+   content, bottom nav) the default border colour is the design token instead. Scoped to the dashboard on purpose: a tenant
    hotsite also uses bare borders and its pixels must not move (see the note on the tokens above).
    In `@layer base` so every explicit border colour utility still wins. */
 @layer base {
-  [data-slot='dashboard-main'],
-  [data-slot='dashboard-main'] *,
-  [data-slot='dashboard-main'] ::after,
-  [data-slot='dashboard-main'] ::before {
+  [data-slot='dashboard-shell'],
+  [data-slot='dashboard-shell'] *,
+  [data-slot='dashboard-shell'] ::after,
+  [data-slot='dashboard-shell'] ::before {
     border-color: var(--border);
   }
 }

@@ -138,6 +138,25 @@ const SECONDARY_SURFACE_SELECTOR = {
   message:
     'A hand-written secondary-colour surface leaves its text on an inherited colour that can vanish on a branded tenant. Use BrandedPanel (a panel), brandedFieldStyle (an input) or brandedSurfaceStyle (shared/components/hotsite) so the text and accent take the derived --ba-secondary-text / --ba-secondary-accent (docs/ENGINEERING_RULES_FRONTEND.md § The `--ba-*` exception; TD51-S05).',
 };
+// Tailwind 4 paints a bare `divide-y`/`divide-x` in the text colour (black): the dashboard lists showed
+// black row lines because the divider named no colour. A divider that names its colour (`divide-border`,
+// `divide-gray-100`) is fine, and a dashboard list is written with `ListCardRows`
+// (shared/components/ui/list-card), which writes `divide-y divide-border` once. The value test is one
+// regex, a divider token with no `divide-<colour>` token in the same string, and covers the three
+// documented bypass classes (docs/ENGINEERING_RULES_SHARED.md § `no-restricted-syntax` selectors): a
+// Literal inside `cn(...)` or a conditional is a Literal node, a template literal is a TemplateElement.
+// Known limit, not silently ignored: a colour class held in a different string of the same element
+// (`cn('divide-y', tone)`) is flagged, and a bare `border` is not judged at all, because one string
+// cannot say whether a variant class elsewhere colours it. The dashboard's default border colour
+// (globals.css) and review cover the border.
+const DIVIDER_COLOUR =
+  'divide-(border|input|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black|transparent|current)';
+const BARE_DIVIDER_VALUE = `/^(?![\\s\\S]*(^|\\s)${DIVIDER_COLOUR})(?=[\\s\\S]*(^|\\s)divide-[xy](\\s|$))/`;
+const BARE_DIVIDER_SELECTOR = {
+  selector: `:matches(Literal[value=${BARE_DIVIDER_VALUE}], TemplateElement[value.cooked=${BARE_DIVIDER_VALUE}])`,
+  message:
+    "A divide-y/divide-x with no colour draws a black line (Tailwind 4). Name the colour (divide-border), or for a dashboard list put the rows in ListCardRows inside a ListCard (shared/components/ui/list-card; docs/ENGINEERING_RULES_FRONTEND.md § Reuse the repo's UI primitives).",
+};
 // A hand-drawn red field message is the role-less half of the same defect (TD57-S17): a `<p>` with
 // `text-red-*` that a manager reads as "this input is wrong" but that skips FieldFeedback (the id,
 // the shared look) and so tends to skip the `aria-describedby` link too. A red class alone is far
@@ -416,6 +435,7 @@ const NON_FETCH_SELECTORS = [
   ...RAW_FORM_CONTROL_SELECTORS,
   NUMBER_INPUT_SELECTOR,
   SECONDARY_SURFACE_SELECTOR,
+  BARE_DIVIDER_SELECTOR,
 ];
 
 // The reviewed exceptions, by list. Each lifts exactly the bans named here and nothing else.
