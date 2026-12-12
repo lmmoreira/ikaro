@@ -71,6 +71,27 @@ const subscriptionLikeTable =
 
 const WINDOW = ['2026-03-08T15:00:00Z', '2026-03-20T15:00:00Z'];
 
+// Two small temp tables for what a join needs from `onlyIndex`: a keep-list on one table, a spec per
+// table, and no nested loop that a constraint index on the inner side could serve.
+const pairTables = async (runner: QueryRunner): Promise<void> => {
+  await runner.query('CREATE TEMP TABLE plan_pair (id int PRIMARY KEY, a int, b int, c int)');
+  await runner.query('CREATE INDEX plan_pair_a ON plan_pair (a)');
+  await runner.query('CREATE INDEX plan_pair_b ON plan_pair (b)');
+  await runner.query('CREATE INDEX plan_pair_c ON plan_pair (c)');
+  await runner.query('CREATE TEMP TABLE plan_other (id int PRIMARY KEY, a int, k int, j int)');
+  await runner.query('CREATE INDEX plan_other_a ON plan_other (a)');
+  await runner.query('CREATE INDEX plan_other_k ON plan_other (k)');
+  await runner.query('CREATE INDEX plan_other_j ON plan_other (j)');
+  await runner.query(
+    `INSERT INTO plan_pair SELECT g, g, g % 50, g % 1000 FROM generate_series(1, 2000) g`,
+  );
+  await runner.query(
+    `INSERT INTO plan_other SELECT g, g, g % 40, g % 1000 FROM generate_series(1, 2000) g`,
+  );
+  await runner.query('ANALYZE plan_pair');
+  await runner.query('ANALYZE plan_other');
+};
+
 describe('explainPlan', () => {
   let dataSource: DataSource;
 
@@ -106,7 +127,7 @@ describe('explainPlan', () => {
   it('rolls back what prepare created and leaves no setting behind when EXPLAIN fails', async () => {
     await expect(
       explainPlan(dataSource, 'SELECT * FROM table_that_does_not_exist', [], {
-        planner: { sort: 'off', indexscan: 'off' },
+        planner: { sort: 'off', indexscan: 'off', nestloop: 'off' },
         prepare: async (runner) => {
           await runner.query('CREATE TABLE explain_plan_probe_leftover (id int)');
         },
@@ -119,9 +140,9 @@ describe('explainPlan', () => {
     expect(found).toBeNull();
     const settings = await dataSource.query<{ name: string; setting: string }[]>(
       `SELECT name, setting FROM pg_settings
-        WHERE name IN ('enable_seqscan', 'enable_sort', 'enable_indexscan')`,
+        WHERE name IN ('enable_seqscan', 'enable_sort', 'enable_indexscan', 'enable_nestloop')`,
     );
-    expect(settings.map((row) => row.setting)).toEqual(['on', 'on', 'on']);
+    expect(settings.map((row) => row.setting)).toEqual(['on', 'on', 'on', 'on']);
   });
 
   it.each([0, 1, 2, 5, 50, 500])(
@@ -144,6 +165,59 @@ describe('explainPlan', () => {
         prepare: subscriptionLikeTable(1),
       }),
     ).resolves.toBeDefined();
+  });
+
+  it('onlyIndex keeps every index of a keep-list and drops the rest of the table', async () => {
+    const plan = await explainPlan(
+      dataSource,
+      'SELECT id FROM plan_pair WHERE b = 3 AND c = 3',
+      [],
+      {
+        onlyIndex: { table: 'plan_pair', keep: ['plan_pair_a', 'plan_pair_b'] },
+        prepare: pairTables,
+      },
+    );
+
+    // `plan_pair_b` is the only one of the kept pair that can serve `b = 3`, and `plan_pair_c`,
+    // which the query also names and which is the more selective of the two, is gone
+    expect(plan).toUseIndex('plan_pair_b');
+    expect(indexNamesOf(plan)).not.toContain('plan_pair_c');
+  });
+
+  it('onlyIndex takes one spec per table, so a join has no competitor on either side', async () => {
+    const plan = await explainPlan(
+      dataSource,
+      `SELECT p.id FROM plan_pair p JOIN plan_other o ON o.a = p.a WHERE p.b = 3 AND o.k = 5 AND o.j = 2`,
+      [],
+      {
+        onlyIndex: [
+          { table: 'plan_pair', keep: 'plan_pair_b' },
+          { table: 'plan_other', keep: ['plan_other_k', 'plan_other_a'] },
+        ],
+        prepare: pairTables,
+      },
+    );
+
+    const used = new Set(indexNamesOf(plan));
+    for (const dropped of ['plan_pair_a', 'plan_pair_c', 'plan_other_j']) {
+      expect(used).not.toContain(dropped);
+    }
+    expect(plan).toUseIndex('plan_pair_b');
+  });
+
+  it('planner nestloop off leaves no nested loop where a hash join can do the work', async () => {
+    const join =
+      'SELECT p.id FROM plan_pair p JOIN plan_other o ON o.a = p.a WHERE p.id = 5 AND o.k = 5';
+    const withLoops = await explainPlan(dataSource, join, [], { prepare: pairTables });
+    const withoutLoops = await explainPlan(dataSource, join, [], {
+      planner: { nestloop: 'off' },
+      prepare: pairTables,
+    });
+
+    // the control: without the switch this join is a nested loop, so the assertion below is not
+    // true for want of a nested loop to remove
+    expect(withLoops.nodes.map((node) => node['Node Type'])).toContain('Nested Loop');
+    expect(withoutLoops.nodes.map((node) => node['Node Type'])).not.toContain('Nested Loop');
   });
 
   it('onlyIndex drops only inside the transaction', async () => {
