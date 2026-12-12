@@ -283,7 +283,10 @@ describe('TypeOrmLoyaltyEntryRepository (integration)', () => {
   // condition, and `expires_at` is the one index that has one.
   describe('IDX_loyalty_entries_expires_at', () => {
     const explain = (sql: string, params: unknown[]): Promise<ExplainedPlan> =>
-      explainPlan(dataSource, sql, params, { planner: { indexscan: 'off' } });
+      explainPlan(dataSource, sql, params, {
+        planner: { indexscan: 'off' },
+        onlyIndex: { table: 'loyalty.loyalty_entries', keep: 'IDX_loyalty_entries_expires_at' },
+      });
 
     it('serves the sweep read (expires_at <= :to with NOT EXISTS) without a sequential scan', async () => {
       const plan = await explain(

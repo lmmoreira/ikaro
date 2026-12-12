@@ -35,7 +35,9 @@ const round = (value: number): number => Math.round(value * 10_000) / 10_000;
  * (trailing 7 days, 30 for the operator interventions), never a daily snapshot the dashboard would
  * have to sum, and the dashboard shows the latest line. The KPIs that come from an event stream
  * (paid with no manual action, payment to reactivation time, reconcile corrections) are read from
- * their own log lines (`billing_charge_paid`, `billing_reconcile_run`), not from here.
+ * their own log lines, not from here: `billing_charge_paid` for the first two and the per-charge
+ * `billing_reconcile_drift` and `billing_reconcile_drift_unapplied` lines of the daily pass for the
+ * corrections (the run line's `drifted` is a per-run total over every scope).
  *
  * Involuntary churn is a documented approximation: the subscription status at the start of the window
  * is not stored, so the denominator is the subscriptions active now plus those suspended in the window.

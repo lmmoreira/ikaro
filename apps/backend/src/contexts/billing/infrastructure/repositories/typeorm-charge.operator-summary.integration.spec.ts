@@ -133,7 +133,9 @@ describe('TypeOrmChargeRepository.summarizeForOperator (integration)', () => {
   it('serves all three facts from IDX_billing_charges_history (EXPLAIN asserted)', async () => {
     const t = await newTenant();
     await seed(t, (b) => b);
-    const plan = await explainPlan(dataSource, OPERATOR_CHARGE_SUMMARY_SQL, [[t.tenantId]]);
+    const plan = await explainPlan(dataSource, OPERATOR_CHARGE_SUMMARY_SQL, [[t.tenantId]], {
+      onlyIndex: { table: 'billing.charges', keep: 'IDX_billing_charges_history' },
+    });
 
     expect(plan).toUseIndex('IDX_billing_charges_history');
   });

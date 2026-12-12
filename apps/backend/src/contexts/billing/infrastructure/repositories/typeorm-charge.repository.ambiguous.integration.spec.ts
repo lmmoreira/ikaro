@@ -153,8 +153,11 @@ describe('TypeOrmChargeRepository ambiguous creation (integration)', () => {
         { tenantId: t.tenantId, id: uuidv7(), lastAttemptAt: ago(300) },
       );
       const [sql, parameters] = query.getQueryAndParameters();
-      // A near-empty test table would let the planner pick a sequential scan whatever the index.
-      const plan = await explainPlan(dataSource, sql, parameters);
+      // A near-empty test table would let the planner pick a sequential scan whatever the index,
+      // and a competing partial index can tie: the named index is the only one the plan may use.
+      const plan = await explainPlan(dataSource, sql, parameters, {
+        onlyIndex: { table: 'billing.charges', keep: 'IDX_billing_charges_ambiguous_creation' },
+      });
 
       expect(plan).toUseIndex('IDX_billing_charges_ambiguous_creation');
     });

@@ -108,8 +108,14 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
       await seed(newTenant(), 'SUSPENDED');
 
       // The status index also serves `status = 'SUSPENDED'` but needs a sort; statistics gathered
-      // before the suspended row exists make the two tie (TD73), so the sort is taken off.
-      const plan = await explain(repo.buildSuspendedIdsQuery(), { planner: { sort: 'off' } });
+      // before the suspended row exists make the two tie (TD73), so the suspended-at index is the
+      // only one of the table the plan may use.
+      const plan = await explain(repo.buildSuspendedIdsQuery(), {
+        onlyIndex: {
+          table: 'billing.subscriptions',
+          keep: 'IDX_billing_subscriptions_suspended_at',
+        },
+      });
 
       expect(plan).toHavePlanNode(
         'a scan of subscriptions',
