@@ -663,3 +663,110 @@ run "no_billing_policy_uses_a_comparison_the_live_api_rejects" {
     error_message = "Every billing alert condition must use COMPARISON_GT or COMPARISON_LT: the live Cloud Monitoring API rejects the other operators at apply time."
   }
 }
+
+run "dashboard_incident_list_names_policies_in_the_short_form_the_api_takes" {
+  command = plan
+
+  # A policy's `name` is unknown at plan, so each resource gets the shape the real provider returns:
+  # `projects/{project}/alertPolicies/{id}`. A random mock string would hide the bug.
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_webhook_failure
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/1"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_reconcile_failing
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/2"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_reconcile_truncated
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/3"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_reconcile_drift_warning
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/4"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_reconcile_drift_critical
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/5"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_charge_creation_stuck
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/6"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_missing_subscription
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/7"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_suspension_freeze
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/8"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_template_missing
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/9"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_dispute_opened
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/10"
+    }
+  }
+
+  override_resource {
+    target          = google_monitoring_alert_policy.billing_job_did_not_run
+    override_during = plan
+    values = {
+      name = "projects/ikaro-test/alertPolicies/11"
+    }
+  }
+
+  assert {
+    # The first staging apply failed with `Field gridLayout.widget[6].incidentList.policyNames has an
+    # invalid value of "projects/ikaro-staging/alertPolicies/<id>": name must have the format
+    # alertPolicies/{id}` (M26-S36). Every one of the 14 policies is listed, none with its project.
+    condition = (
+      length([for w in local.billing_dashboard_widgets : w if can(w.incidentList)]) == 1 &&
+      length([for w in local.billing_dashboard_widgets : w.incidentList.policyNames if can(w.incidentList)][0]) == 14 &&
+      alltrue([for name in [for w in local.billing_dashboard_widgets : w.incidentList.policyNames if can(w.incidentList)][0] : startswith(name, "alertPolicies/")])
+    )
+    error_message = "The dashboard incident list must name all 14 billing alert policies as alertPolicies/{id}: the Cloud Monitoring dashboard API rejects the full projects/{project}/alertPolicies/{id} form."
+  }
+}

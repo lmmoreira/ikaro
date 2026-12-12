@@ -820,6 +820,24 @@ resource "google_logging_metric" "billing_reactivation_lag" {
 locals {
   billing_charge_paid_metric = "${local.billing_metric_type_prefix}/${google_logging_metric.billing_charge_paid.name}"
 
+  # Every billing alert policy the dashboard's incident list follows, as the resources name them
+  # (`projects/{project}/alertPolicies/{id}`); the widget trims the project prefix.
+  billing_policy_resource_names = concat(
+    [
+      google_monitoring_alert_policy.billing_webhook_failure.name,
+      google_monitoring_alert_policy.billing_reconcile_failing.name,
+      google_monitoring_alert_policy.billing_reconcile_truncated.name,
+      google_monitoring_alert_policy.billing_reconcile_drift_warning.name,
+      google_monitoring_alert_policy.billing_reconcile_drift_critical.name,
+      google_monitoring_alert_policy.billing_charge_creation_stuck.name,
+      google_monitoring_alert_policy.billing_missing_subscription.name,
+      google_monitoring_alert_policy.billing_suspension_freeze.name,
+      google_monitoring_alert_policy.billing_template_missing.name,
+      google_monitoring_alert_policy.billing_dispute_opened.name,
+    ],
+    [for policy in google_monitoring_alert_policy.billing_job_did_not_run : policy.name],
+  )
+
   billing_dashboard_widgets = [
     {
       # The KPI "paid with no manual action": a high value is drift (the webhook should have applied
@@ -966,21 +984,12 @@ locals {
     {
       title = "Billing alerts (open incidents)"
       incidentList = {
-        policyNames = concat(
-          [
-            google_monitoring_alert_policy.billing_webhook_failure.name,
-            google_monitoring_alert_policy.billing_reconcile_failing.name,
-            google_monitoring_alert_policy.billing_reconcile_truncated.name,
-            google_monitoring_alert_policy.billing_reconcile_drift_warning.name,
-            google_monitoring_alert_policy.billing_reconcile_drift_critical.name,
-            google_monitoring_alert_policy.billing_charge_creation_stuck.name,
-            google_monitoring_alert_policy.billing_missing_subscription.name,
-            google_monitoring_alert_policy.billing_suspension_freeze.name,
-            google_monitoring_alert_policy.billing_template_missing.name,
-            google_monitoring_alert_policy.billing_dispute_opened.name,
-          ],
-          [for policy in google_monitoring_alert_policy.billing_job_did_not_run : policy.name],
-        )
+        # The dashboard API takes `alertPolicies/{id}`; a policy's own `name` is the full
+        # `projects/{project}/alertPolicies/{id}`, which the first staging apply answered with a 400.
+        policyNames = [
+          for name in local.billing_policy_resource_names :
+          trimprefix(name, "projects/${var.project_id}/")
+        ]
       }
     },
   ]
