@@ -44,6 +44,8 @@ export default async function LoyaltyLayout({
               role={shell.role}
               leadFormEnabled={shell.leadFormEnabled}
               lockedFeatures={shell.lockedFeatures}
+              operational={shell.operational}
+              isPlatformOwner={shell.isPlatformOwner}
             >
               <FeatureGate
                 feature={shell.routeFeature}

@@ -67,6 +67,14 @@ test.describe('platform owner: "Somente Ikaro"', () => {
       await expect(page.getByTestId('accounts-list')).toBeVisible({ timeout: 30_000 });
     });
 
+    // Three section layouts build the shell themselves: the section must show on each of them too.
+    await test.step('the section is in the sidebar on every layout that builds its own shell', async () => {
+      for (const route of ['/dashboard/bookings', '/dashboard/loyalty', '/dashboard/schedule']) {
+        await page.goto(route);
+        await expect(page.getByTestId('sidebar-platform-label')).toBeVisible({ timeout: 30_000 });
+      }
+    });
+
     await test.step('suspend: reason required, then the list says so', async () => {
       await openAccountAction(page, tenant.tenantId, 'suspend');
       await expect(page.getByTestId('registered-as')).toBeVisible();

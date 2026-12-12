@@ -54,6 +54,8 @@ const DEFAULT_PROPS = {
   userName: 'Ana Pereira',
   leadFormEnabled: false,
   lockedFeatures: [],
+  operational: true,
+  isPlatformOwner: false,
 } as const;
 
 const STAFF = 'STAFF' as const;
