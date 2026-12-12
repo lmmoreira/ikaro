@@ -11,4 +11,9 @@ export const DOMAIN_EVENT_PUBLISHER = Symbol('IDomainEventPublisher');
 // the outbox insert throws OutboxPublishedOutsideTransactionError when no transaction is active.
 export interface IDomainEventPublisher {
   publishPending(aggregate: AggregateRoot): Promise<void>;
+
+  // The bulk face of the same path: the pending events of every aggregate go in with multi-row
+  // inserts and are not dispatched inline (`IOutboxPublisher.publishMany`). For a fan-out of one
+  // business action over many aggregates that changes none of them (UC-112's price announcement).
+  publishPendingMany(aggregates: readonly AggregateRoot[]): Promise<void>;
 }

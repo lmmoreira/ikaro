@@ -3,7 +3,10 @@ import { runWithEntityManager } from '../transaction-context';
 import { StubCommand, StubEvent } from '../../../test/infrastructure/stub-envelope-classes';
 import { OutboxEventEntity } from './outbox-event.entity';
 import { OutboxPublishedOutsideTransactionError } from './outbox-published-outside-transaction.error';
-import { TypeOrmOutboxRepository } from './typeorm-outbox.repository';
+import {
+  OUTBOX_INSERT_MANY_CHUNK_SIZE,
+  TypeOrmOutboxRepository,
+} from './typeorm-outbox.repository';
 
 describe('TypeOrmOutboxRepository', () => {
   let mockRepo: jest.Mocked<Repository<OutboxEventEntity>>;
@@ -227,6 +230,69 @@ describe('TypeOrmOutboxRepository', () => {
       mockRepo.query.mockResolvedValue([]);
 
       expect(await repo.countUnpublished()).toEqual({ count: 0, oldestAgeSeconds: null });
+    });
+  });
+
+  describe('insertMany()', () => {
+    const entriesOf = (count: number): { event: StubEvent; dedupKey: string }[] =>
+      Array.from({ length: count }, (_, index) => {
+        const event = new StubEvent(`tenant-${index}`, 'corr-1', { value: String(index) });
+        return { event, dedupKey: event.eventId };
+      });
+
+    it('throws OutboxPublishedOutsideTransactionError when no transaction is ambient', async () => {
+      await expect(repo.insertMany(entriesOf(2))).rejects.toThrow(
+        OutboxPublishedOutsideTransactionError,
+      );
+    });
+
+    it('does nothing for an empty list, even outside a transaction', async () => {
+      await expect(repo.insertMany([])).resolves.toBeUndefined();
+    });
+
+    it('writes one multi-row statement with five parameters per row and ON CONFLICT DO NOTHING', async () => {
+      const mockManager = {
+        query: jest.fn().mockResolvedValue(undefined),
+      } as unknown as jest.Mocked<EntityManager>;
+      const entries = entriesOf(2);
+
+      await runWithEntityManager(mockManager, () => repo.insertMany(entries));
+
+      expect(mockManager.query).toHaveBeenCalledTimes(1);
+      const [sql, params] = mockManager.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('INSERT INTO "shared"."outbox"');
+      expect(sql).toContain('($1,$2,$3,$4,$5,now()),($6,$7,$8,$9,$10,now())');
+      expect(sql).toContain('ON CONFLICT ("dedup_key") DO NOTHING');
+      const [first, second] = entries;
+      expect(params).toEqual([
+        first!.event.eventId,
+        first!.dedupKey,
+        'tenant-0',
+        'StubEvent',
+        JSON.stringify(first!.event),
+        second!.event.eventId,
+        second!.dedupKey,
+        'tenant-1',
+        'StubEvent',
+        JSON.stringify(second!.event),
+      ]);
+    });
+
+    it('splits a long list into statements of at most the chunk size', async () => {
+      const mockManager = {
+        query: jest.fn().mockResolvedValue(undefined),
+      } as unknown as jest.Mocked<EntityManager>;
+
+      await runWithEntityManager(mockManager, () =>
+        repo.insertMany(entriesOf(OUTBOX_INSERT_MANY_CHUNK_SIZE * 2 + 7)),
+      );
+
+      const paramCounts = mockManager.query.mock.calls.map((call) => (call[1] as unknown[]).length);
+      expect(paramCounts).toEqual([
+        OUTBOX_INSERT_MANY_CHUNK_SIZE * 5,
+        OUTBOX_INSERT_MANY_CHUNK_SIZE * 5,
+        7 * 5,
+      ]);
     });
   });
 });

@@ -1223,22 +1223,6 @@
     },
     {
       "rule": "error-mapper-coverage",
-      "class": "FeaturePriceInvariantError",
-      "path": "apps/backend/src/contexts/billing/domain/errors/billing-domain.error.ts",
-      "rationale": "Same as FeaturePriceNotFoundError above: no billing HTTP surface can throw it yet; the story that first gives it one maps it in billing-error.mapper.ts and removes this entry.",
-      "owner": "billing",
-      "reviewBy": "2026-12-31"
-    },
-    {
-      "rule": "error-mapper-coverage",
-      "class": "MinorAmountValidationError",
-      "path": "apps/backend/src/contexts/billing/domain/errors/billing-domain.error.ts",
-      "rationale": "Same as FeaturePriceNotFoundError above: no billing HTTP surface can throw it yet; the story that first gives it one maps it in billing-error.mapper.ts and removes this entry.",
-      "owner": "billing",
-      "reviewBy": "2026-12-31"
-    },
-    {
-      "rule": "error-mapper-coverage",
       "class": "OperatorAuditInvariantError",
       "path": "apps/backend/src/contexts/billing/domain/errors/billing-domain.error.ts",
       "rationale": "M25-S15a's OperatorAudit record throws it for an empty actor or reason or an oversize payload. It is defence in depth: M25-S15b's operator routes validate the reason at the request boundary, so no endpoint surfaces it. If S15b finds a path that does, it maps it in billing-error.mapper.ts and removes this entry.",

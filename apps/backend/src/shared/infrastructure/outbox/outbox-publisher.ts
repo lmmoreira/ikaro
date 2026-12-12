@@ -4,6 +4,7 @@ import { defaultTracingPort, ITracingPort } from '@ikaro/observability';
 import { Command } from '../../domain/command';
 import { Envelope } from '../../domain/envelope';
 import { AppLogger } from '../../observability/app-logger';
+import { IBulkOutboxPublisher } from '../../ports/bulk-outbox-publisher.port';
 import { IOutboxPublisher } from '../../ports/outbox-publisher.port';
 import { IOutboxRepository, OUTBOX_REPOSITORY } from '../../ports/outbox-repository.port';
 import { scheduleAfterCommit } from '../transaction-context';
@@ -16,7 +17,7 @@ import { OutboxRelayService } from './outbox-relay.service';
 // this class is built and unit/integration tested in isolation (TD24-S01 "ships dark"), never
 // resolved via Nest DI.
 @Injectable()
-export class OutboxPublisher implements IOutboxPublisher {
+export class OutboxPublisher implements IOutboxPublisher, IBulkOutboxPublisher {
   private readonly logger = new AppLogger(OutboxPublisher.name);
 
   constructor(
@@ -72,5 +73,18 @@ export class OutboxPublisher implements IOutboxPublisher {
         );
       }
     });
+  }
+
+  // The bulk path: same trace capture and dedup key as `publish`, multi-row inserts, and no
+  // after-commit relay, whatever `OUTBOX_INLINE_DISPATCH_ENABLED` says. The sweep delivers.
+  async publishMany(events: readonly Envelope[]): Promise<void> {
+    if (events.length === 0) return;
+    const carrier: Record<string, string> = {};
+    this.tracingPort.injectContext(carrier);
+    const entries = events.map((event) => {
+      event.traceContext = { ...carrier };
+      return { event, dedupKey: event instanceof Command ? event.dedupKey : event.eventId };
+    });
+    await this.outboxRepo.insertMany(entries);
   }
 }

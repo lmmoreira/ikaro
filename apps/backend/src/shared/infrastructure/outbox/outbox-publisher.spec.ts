@@ -140,4 +140,64 @@ describe('OutboxPublisher', () => {
       ]);
     });
   });
+
+  describe('publishMany()', () => {
+    it('inserts every envelope with its dedup key: eventId, or the Command dedupKey', async () => {
+      const publisher = new OutboxPublisher(outboxRepo, relay, makeConfigService());
+      const event = new StubEvent('tenant-1', 'corr-1', { value: 'x' });
+      const command = new StubCommand(
+        'tenant-2',
+        'corr-2',
+        { value: 'y' },
+        'Reminder:t2:2026-12-11',
+      );
+
+      await publisher.publishMany([event, command]);
+
+      expect(outboxRepo.inserted).toEqual([
+        { event, dedupKey: event.eventId },
+        { event: command, dedupKey: 'Reminder:t2:2026-12-11' },
+      ]);
+    });
+
+    it('captures the active trace context onto every event, each with its own copy', async () => {
+      const publisher = new OutboxPublisher(
+        outboxRepo,
+        relay,
+        makeConfigService(),
+        new FakeTracingPort(),
+      );
+      const first = new StubEvent('tenant-1', 'corr-1', { value: 'x' });
+      const second = new StubEvent('tenant-2', 'corr-2', { value: 'y' });
+
+      await publisher.publishMany([first, second]);
+
+      expect(first.traceContext).toEqual({ traceparent: '00-fake-trace-01' });
+      expect(second.traceContext).toEqual({ traceparent: '00-fake-trace-01' });
+      expect(first.traceContext).not.toBe(second.traceContext);
+    });
+
+    it.each([true, false])(
+      'never dispatches inline, with OUTBOX_INLINE_DISPATCH_ENABLED=%s: the sweep delivers',
+      async (inline) => {
+        const publisher = new OutboxPublisher(
+          outboxRepo,
+          relay,
+          makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: inline }),
+        );
+
+        await publisher.publishMany([new StubEvent('tenant-1', 'corr-1', { value: 'x' })]);
+
+        expect(relay.relay).not.toHaveBeenCalled();
+      },
+    );
+
+    it('writes nothing for an empty list', async () => {
+      const publisher = new OutboxPublisher(outboxRepo, relay, makeConfigService());
+
+      await publisher.publishMany([]);
+
+      expect(outboxRepo.inserted).toHaveLength(0);
+    });
+  });
 });

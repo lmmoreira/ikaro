@@ -284,5 +284,11 @@
   "BILLING_PROVISIONING": "Ainda estamos preparando sua conta. Tente novamente em instantes.",
   "BILLING_ALREADY_CANCELLING": "O cancelamento da assinatura já está agendado.",
   "BILLING_CANCEL_NOT_ALLOWED": "Não há assinatura ativa para cancelar.",
-  "BILLING_REACTIVATE_NOT_ALLOWED": "Não é possível reativar esta assinatura por aqui. Fale com a gente."
+  "BILLING_REACTIVATE_NOT_ALLOWED": "Não é possível reativar esta assinatura por aqui. Fale com a gente.",
+  "BILLING_PRICE_NOTICE_TOO_SHORT": "A data de vigência está muito próxima: uma alteração de preço exige mais antecedência.",
+  "BILLING_PRICE_UNCHANGED": "Esta alteração não mudaria nenhum preço.",
+  "BILLING_PRICE_CURRENCY_MISMATCH": "A moeda do preço não corresponde à moeda do país.",
+  "BILLING_CYCLE_NOT_AVAILABLE": "Este ciclo de cobrança ainda não está disponível.",
+  "BILLING_PRICE_BATCH_CHANGED": "Os preços mudaram desde a simulação. Simule novamente antes de aplicar.",
+  "BILLING_PRICE_ALREADY_EXISTS": "Já existe um preço para este recurso, país, plano e ciclo."
 }

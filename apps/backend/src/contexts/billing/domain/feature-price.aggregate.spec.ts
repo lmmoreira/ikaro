@@ -231,4 +231,128 @@ describe('FeaturePrice', () => {
       expect(price.announcedVersionsAfter(day('2026-06-01'))).toEqual([]);
     });
   });
+
+  describe('scheduleVersion and supersedePending (UC-112)', () => {
+    const TODAY = day('2026-12-11');
+    const AT = new Date('2026-12-11T15:00:00.000Z');
+
+    function priceWith(...versions: ReturnType<typeof newVersion>[]): FeaturePrice {
+      return new FeaturePriceBuilder().withVersions(versions as never).build();
+    }
+
+    it('replaces every pending version, whatever its date, and appends the new one', () => {
+      const price = priceWith(
+        newVersion('2026-01-01', 4900),
+        newVersion('2027-01-01', 5200),
+        newVersion('2027-03-01', 5600),
+      );
+
+      price.scheduleVersion(
+        { ...newVersion('2027-02-01', 5390), createdBy: 'ana', reason: 'annual' },
+        TODAY,
+        AT,
+      );
+
+      const live = price.versions.filter((v) => v.supersededAt === null);
+      expect(live.map((v) => [v.effectiveFrom.value, v.amount.amountMinor])).toEqual([
+        ['2026-01-01', 4900],
+        ['2027-02-01', 5390],
+      ]);
+      const replaced = price.versions.filter((v) => v.supersededAt !== null);
+      expect(replaced.map((v) => v.effectiveFrom.value)).toEqual(['2027-01-01', '2027-03-01']);
+      expect(replaced.every((v) => v.supersededAt?.getTime() === AT.getTime())).toBe(true);
+    });
+
+    it('keeps the version in force and never supersedes history', () => {
+      const price = priceWith(newVersion('2025-06-01', 4500), newVersion('2026-01-01', 4900));
+
+      const superseded = price.supersedePending(TODAY, AT);
+
+      expect(superseded).toEqual([]);
+      expect(price.versionInForceAt(TODAY)?.amount.amountMinor).toBe(4900);
+    });
+
+    it('treats a version starting today as in force, not pending', () => {
+      const price = priceWith(newVersion('2026-12-11', 5000));
+
+      expect(price.supersedePending(TODAY, AT)).toEqual([]);
+      expect(price.pendingVersionsAfter(TODAY)).toEqual([]);
+    });
+
+    it('refuses a version that does not start after the one in force', () => {
+      const price = priceWith(newVersion('2026-01-01', 4900));
+
+      expect(() => price.scheduleVersion(newVersion('2026-01-01', 5000), TODAY, AT)).toThrow(
+        FeaturePriceInvariantError,
+      );
+    });
+
+    it('lists the pending versions earliest first', () => {
+      const price = priceWith(
+        newVersion('2026-01-01'),
+        newVersion('2027-03-01'),
+        newVersion('2027-01-01'),
+      );
+
+      expect(price.pendingVersionsAfter(TODAY).map((v) => v.effectiveFrom.value)).toEqual([
+        '2027-01-01',
+        '2027-03-01',
+      ]);
+    });
+  });
+
+  describe('setSelectable', () => {
+    it('hides the price and keeps the version in force readable', () => {
+      const price = new FeaturePriceBuilder()
+        .withVersions([newVersion('2026-01-01', 4900)] as never)
+        .build();
+
+      price.setSelectable(false);
+
+      expect(price.selectable).toBe(false);
+      expect(price.versionInForceAt(day('2026-12-11'))?.amount.amountMinor).toBe(4900);
+    });
+
+    it('records no change when the value is the same', () => {
+      const price = new FeaturePriceBuilder().build();
+
+      price.setSelectable(true);
+
+      expect(price.takeChanges().selectableChanged).toBe(false);
+    });
+  });
+
+  describe('takeChanges', () => {
+    it('reports a new price with its added version, and then nothing', () => {
+      const price = FeaturePrice.create(createProps());
+      price.addVersion(newVersion('2026-12-11', 4900));
+
+      const first = price.takeChanges();
+      const second = price.takeChanges();
+
+      expect(first.isNew).toBe(true);
+      expect(first.addedVersions.map((v) => v.amount.amountMinor)).toEqual([4900]);
+      expect(second).toEqual({
+        isNew: false,
+        selectableChanged: false,
+        addedVersions: [],
+        supersededVersions: [],
+      });
+    });
+
+    it('reports a reloaded price as not new, with only what changed since', () => {
+      const price = new FeaturePriceBuilder()
+        .withVersions([newVersion('2026-01-01', 4900), newVersion('2027-01-01', 5200)] as never)
+        .build();
+
+      price.scheduleVersion(newVersion('2027-02-01', 5390), day('2026-12-11'), new Date());
+      price.setSelectable(false);
+      const changes = price.takeChanges();
+
+      expect(changes.isNew).toBe(false);
+      expect(changes.selectableChanged).toBe(true);
+      expect(changes.addedVersions.map((v) => v.effectiveFrom.value)).toEqual(['2027-02-01']);
+      expect(changes.supersededVersions.map((v) => v.effectiveFrom.value)).toEqual(['2027-01-01']);
+    });
+  });
 });

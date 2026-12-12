@@ -1,6 +1,11 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { throwProblemDetail } from '@ikaro/nestjs-http';
-import { BillingErrorCode, buildProblemDetail, type FeatureInUseProblemDetail } from '@ikaro/types';
+import {
+  BillingErrorCode,
+  buildProblemDetail,
+  type FeatureInUseProblemDetail,
+  GenericErrorCode,
+} from '@ikaro/types';
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
 import { ChargeConcurrentModificationError } from '../../domain/errors/charge-concurrent-modification.error';
 import { IllegalChargeTransitionError } from '../../domain/errors/illegal-charge-transition.error';
@@ -22,7 +27,9 @@ import {
   FeatureDependencyUnmetError,
   FeatureHasDependentsError,
   FeatureInUseError,
+  FeaturePriceInvariantError,
   GraceNotAllowedError,
+  MinorAmountValidationError,
   NoPriceForCountryError,
   PlanAlreadyConfirmedError,
   PlanChangeNotAllowedError,
@@ -33,6 +40,14 @@ import {
   SubscriptionConcurrentModificationError,
   UnsuspendNotAllowedError,
 } from '../../domain/errors/billing-domain.error';
+import {
+  PriceAlreadyExistsError,
+  PriceBatchChangedError,
+  PriceCurrencyMismatchError,
+  PriceCycleNotAvailableError,
+  PriceNoticeTooShortError,
+  PriceUnchangedError,
+} from '../../domain/errors/feature-price-change.errors';
 import {
   AlreadyCancellingError,
   CancelNotAllowedError,
@@ -118,6 +133,44 @@ function mapLifecycleRefusal(err: unknown): void {
   }
 }
 
+// The operator's price changes (M26-S38, UC-112): too little notice, a change that alters nothing, a
+// currency or cycle that is not offered (422 each), and a batch that moved or a price that already
+// exists (409 each). The notice error also tells the operator the minimum, in `params`. Returns when
+// `err` is none of these.
+function mapPriceChangeRefusal(err: unknown): void {
+  if (err instanceof PriceNoticeTooShortError) {
+    throw new HttpException(
+      {
+        ...buildProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, err.code, err.message),
+        params: { minNoticeDays: err.minNoticeDays },
+      },
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    );
+  }
+  if (
+    err instanceof PriceUnchangedError ||
+    err instanceof PriceCurrencyMismatchError ||
+    err instanceof PriceCycleNotAvailableError
+  ) {
+    throw throwProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, err.code, err.message);
+  }
+  if (err instanceof PriceBatchChangedError || err instanceof PriceAlreadyExistsError) {
+    throw throwProblemDetail(HttpStatus.CONFLICT, err.code, err.message);
+  }
+  // A price shape or amount the aggregate refuses (a tier the feature is not sold in, an amount
+  // that is not a positive integer of minor units): the request is wrong, never a server fault.
+  if (err instanceof FeaturePriceInvariantError) {
+    throw throwProblemDetail(HttpStatus.BAD_REQUEST, GenericErrorCode.VALUE_INVALID, err.message);
+  }
+  if (err instanceof MinorAmountValidationError) {
+    throw throwProblemDetail(
+      HttpStatus.BAD_REQUEST,
+      GenericErrorCode.VALUE_OUT_OF_RANGE,
+      err.message,
+    );
+  }
+}
+
 // The refusals of the manager's billing page: paying a charge, saving a plan, cancelling and reactivating.
 function mapManagerRefusal(err: unknown): void {
   mapPaymentRefusal(err);
@@ -134,6 +187,7 @@ export function mapBillingError(err: unknown): never {
   mapSharedAddressError(err);
   mapSharedVoError(err);
   mapIdentityRefusal(err);
+  mapPriceChangeRefusal(err);
   // SIGNUP_TERMS_NOT_ACCEPTED: a business refusal, 422 per docs/API_CONTRACTS.md (M25-S09).
   // SIGNUP_COUNTRY_NOT_SUPPORTED (M26-S24, UC-127 A7): the same kind of refusal, 422.
   if (err instanceof SignupTermsNotAcceptedError || err instanceof SignupCountryNotSupportedError) {

@@ -7,6 +7,7 @@ import {
 } from '@ikaro/types';
 import { CountryCodeValidationError } from '../../../../shared/value-objects/country-code.vo';
 import { TaxIdValidationError } from '../../../../shared/value-objects/tax-id.vo';
+import { GenericErrorCode } from '@ikaro/types/protocol/errors';
 import {
   BillingAddressRequiredError,
   BillingIdentityEmailInvalidError,
@@ -20,8 +21,10 @@ import {
   FeatureDependencyUnmetError,
   FeatureHasDependentsError,
   FeatureInUseError,
+  FeaturePriceInvariantError,
   FeaturePriceNotFoundError,
   GraceNotAllowedError,
+  MinorAmountValidationError,
   NoPriceForCountryError,
   PlanAlreadyConfirmedError,
   PlanChangeNotAllowedError,
@@ -30,6 +33,14 @@ import {
   SubscriptionConcurrentModificationError,
   UnsuspendNotAllowedError,
 } from '../../domain/errors/billing-domain.error';
+import {
+  PriceAlreadyExistsError,
+  PriceBatchChangedError,
+  PriceCurrencyMismatchError,
+  PriceCycleNotAvailableError,
+  PriceNoticeTooShortError,
+  PriceUnchangedError,
+} from '../../domain/errors/feature-price-change.errors';
 import {
   AlreadyCancellingError,
   CancelNotAllowedError,
@@ -249,6 +260,42 @@ describe('mapBillingError', () => {
       code: BillingErrorCode.FEATURE_IN_USE,
       params: { effectiveFrom: '2026-04-01', bookings: 3, recurringSchedules: 1 },
       blockers,
+    });
+  });
+
+  describe('operator price changes (UC-112)', () => {
+    it('maps PriceNoticeTooShortError to 422 with the minimum in params', () => {
+      const thrown = call(new PriceNoticeTooShortError(40)) as HttpException;
+
+      expect(thrown.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
+      expect(thrown.getResponse()).toMatchObject({
+        status: 422,
+        code: BillingErrorCode.PRICE_NOTICE_TOO_SHORT,
+        params: { minNoticeDays: 40 },
+      });
+    });
+
+    it.each([
+      [new PriceUnchangedError(), BillingErrorCode.PRICE_UNCHANGED, 422],
+      [new PriceCurrencyMismatchError('USD for BR'), BillingErrorCode.PRICE_CURRENCY_MISMATCH, 422],
+      [new PriceCycleNotAvailableError('ANNUAL'), BillingErrorCode.CYCLE_NOT_AVAILABLE, 422],
+      [new PriceBatchChangedError(), BillingErrorCode.PRICE_BATCH_CHANGED, 409],
+      [new PriceAlreadyExistsError(), BillingErrorCode.PRICE_ALREADY_EXISTS, 409],
+    ])('maps %p to its own code and status', (error, code, status) => {
+      const thrown = call(error) as HttpException;
+
+      expect(thrown.getStatus()).toBe(status);
+      expect(thrown.getResponse()).toMatchObject({ status, code });
+    });
+
+    it('maps the aggregate’s own refusals to 400, never a server fault', () => {
+      const invariant = call(new FeaturePriceInvariantError('tier not sold')) as HttpException;
+      const amount = call(new MinorAmountValidationError('negative')) as HttpException;
+
+      expect(invariant.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+      expect(invariant.getResponse()).toMatchObject({ code: GenericErrorCode.VALUE_INVALID });
+      expect(amount.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+      expect(amount.getResponse()).toMatchObject({ code: GenericErrorCode.VALUE_OUT_OF_RANGE });
     });
   });
 

@@ -73,7 +73,7 @@
 <body>
 
   <!--
-    COMPONENT: PlatformAccountsPage + AccountsStatusFilter + AccountRow
+    COMPONENT: PlatformAccountsPage + AccountRow
     FILE:      apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx  (GAP — M26-S42)
     BFF CALL:  GET /v1/billing/operator/accounts?status=&limit=25&offset=0  →  { items: [{ tenantId, name, slug, status, suspensionReason, exempt, trialEndsAt, graceUntil, pastDueSince, suspendedAt, hasEverPaid }], pagination }  (name and slug added by the BFF from Platform: GAP)
     Each row shows only the cases its state allows (UC-111, UC-137). No row action on Ikaro's own tenant. Row links are wired to the sample tenant of each flow.

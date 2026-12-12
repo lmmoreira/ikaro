@@ -9,8 +9,10 @@ import { Timezone } from '../../../../shared/value-objects/timezone.vo';
 import type {
   DueIssueRef,
   ISubscriptionRepository,
+  ListAffectedByPriceChangeQuery,
   ListOperatorSubscriptionsQuery,
   OperatorSubscriptionSummary,
+  PriceKey,
   SweepDueRef,
 } from '../../application/ports/subscription-repository.port';
 import type { FeatureTier } from '../../domain/feature-price.aggregate';
@@ -171,6 +173,15 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
 
   findTenantIdsNotEntitledTo(featureKey: FeatureKey, now: Date): Promise<string[]> {
     return this.repo.findTenantIdsNotEntitledTo(featureKey, now);
+  }
+
+  // Uncached operator reads: an apply must see the committed plans of every tenant.
+  listAffectedByPriceChange(query: ListAffectedByPriceChangeQuery): Promise<Subscription[]> {
+    return this.repo.listAffectedByPriceChange(query);
+  }
+
+  listUsedPriceKeys(countryCode: string): Promise<PriceKey[]> {
+    return this.repo.listUsedPriceKeys(countryCode);
   }
 
   private cacheKey(tenantId: string): string {
