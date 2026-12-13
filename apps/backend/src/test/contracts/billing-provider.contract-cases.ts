@@ -14,7 +14,7 @@ export interface ContractCapabilities {
 
 /**
  * Where a contract case can run (docs/TESTING_STRATEGY.md § Testing the billing provider):
- * - `SANDBOX_LIVE`: API calls and reads the Asaas sandbox can answer; runs on the fake and, nightly, on the sandbox.
+ * - `SANDBOX_LIVE`: API calls and reads the Asaas sandbox can answer; runs on the fake and, weekly, on the sandbox.
  * - `RECORDED_PAYLOAD`: goes through `parseWebhook` with a payload the provider produced; runs on both.
  * - `FAKE_ONLY`: a state or delivery the sandbox cannot produce (overdue, a chargeback, a boleto refund,
  *   a paused queue, a delayed card settlement, a Pix or card payment: the sandbox confirm call always
