@@ -36,6 +36,10 @@ describe('bare divider ban', () => {
         "export const A = ({ on }: { on: boolean }) => <div className={on ? 'divide-y' : ''} />;",
       ],
       ['a template literal', 'export const A = () => <div className={`divide-y`} />;'],
+      ['a variant-prefixed divider', 'export const A = () => <ul className="md:divide-y" />;'],
+      ['a stacked variant prefix', 'export const A = () => <ul className="hover:md:divide-x" />;'],
+      ['a width-qualified divider', 'export const A = () => <ul className="divide-y-2" />;'],
+      ['an arbitrary-width divider', 'export const A = () => <ul className="divide-x-[3px]" />;'],
       ['a class among others', 'export const A = () => <ul className="mt-2 divide-y text-sm" />;'],
     ])('%s', (_name, source) => {
       for (const path of [LIST_PATH, HOTSITE_PATH]) {
@@ -55,6 +59,42 @@ describe('bare divider ban', () => {
 
   describe('NEGATIVE: leaves everything else alone', () => {
     it.each([
+      [
+        'a divider that names its colour',
+        'export const A = () => <ul className="divide-y divide-border" />;',
+      ],
+      [
+        'a divider with a palette colour',
+        'export const A = () => <ul className="mt-2 divide-y divide-gray-100" />;',
+      ],
+      [
+        'a prefixed divider coloured by an unprefixed colour (it applies at every width)',
+        'export const A = () => <ul className="md:divide-y divide-border" />;',
+      ],
+      [
+        'a divider with the primary token',
+        'export const A = () => <ul className="divide-y divide-primary" />;',
+      ],
+      [
+        'a divider with the muted token',
+        'export const A = () => <ul className="divide-y divide-muted" />;',
+      ],
+      [
+        'a prefixed divider with a prefixed colour',
+        'export const A = () => <ul className="md:divide-y md:divide-border" />;',
+      ],
+      [
+        'a width-qualified divider with a colour',
+        'export const A = () => <ul className="divide-y-2 divide-gray-200" />;',
+      ],
+      [
+        'a colour on the next line of a template',
+        'export const A = () => <ul className={`divide-y\n divide-slate-200`} />;',
+      ],
+      [
+        'the reverse modifier alone is not a divider',
+        'export const A = () => <ul className="divide-y-reverse" />;',
+      ],
       ['a gap utility', 'export const A = () => <div className="flex gap-y-2 space-y-3" />;'],
       [
         'a border with a colour',

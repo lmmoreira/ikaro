@@ -149,9 +149,13 @@ const SECONDARY_SURFACE_SELECTOR = {
 // (`cn('divide-y', tone)`) is flagged, and a bare `border` is not judged at all, because one string
 // cannot say whether a variant class elsewhere colours it. The dashboard's default border colour
 // (globals.css) and review cover the border.
-const DIVIDER_COLOUR =
-  'divide-(border|input|gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black|transparent|current)';
-const BARE_DIVIDER_VALUE = `/^(?![\\s\\S]*(^|\\s)${DIVIDER_COLOUR})(?=[\\s\\S]*(^|\\s)divide-[xy](\\s|$))/`;
+// A divider utility (`divide-y`, `divide-x`, `divide-y-2`, `divide-x-[3px]`), with any variant prefix
+// (`md:`, `hover:md:`), and a colour utility: any `divide-<name>` that is not a width, a style or a
+// reverse modifier, so the theme tokens (`divide-border`, `divide-primary`, `divide-muted`) and the
+// palette (`divide-gray-100`) both count.
+const DIVIDER_UTILITY = String.raw`(^|[\s:])divide-[xy](-\d+|-\[[^\]\s]+\])?(?=\s|$)`;
+const DIVIDER_COLOUR = String.raw`(^|[\s:])divide-(?![xy](-|\s|$)|solid|dashed|dotted|double|none)\S`;
+const BARE_DIVIDER_VALUE = `/^(?![\\s\\S]*${DIVIDER_COLOUR})(?=[\\s\\S]*${DIVIDER_UTILITY})/`;
 const BARE_DIVIDER_SELECTOR = {
   selector: `:matches(Literal[value=${BARE_DIVIDER_VALUE}], TemplateElement[value.cooked=${BARE_DIVIDER_VALUE}])`,
   message:
