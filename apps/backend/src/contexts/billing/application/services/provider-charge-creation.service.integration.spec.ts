@@ -61,6 +61,66 @@ describe('ProviderChargeCreationService (integration): concurrent charges of one
     expect(statuses.map((status) => status.state)).toEqual(['PENDING', 'PENDING']);
   });
 
+  it('binds one customer when two first calls race: the loser creates no charge and reuses the stored id on its retry', async () => {
+    const first = await seedPending(0);
+    const second = await seedPending(31);
+    // A provider whose first-time `ensureCustomer` is not atomic: both calls reach it before either
+    // answers, and each creates its own customer. A call handed a stored id answers with that id.
+    const created: string[] = [];
+    const handedIds: (string | null)[] = [];
+    let arrivals = 0;
+    let release: () => void = () => undefined;
+    const bothArrived = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Each racer gets its own customer registered in the fake (a distinct memory key per racer), so the
+    // fake still accepts a charge against it.
+    const registerInFake = world.provider.ensureCustomer.bind(world.provider);
+    jest
+      .spyOn(world.provider, 'ensureCustomer')
+      .mockImplementation(async (tenantId, identity, knownProviderCustomerId) => {
+        handedIds.push(knownProviderCustomerId);
+        if (knownProviderCustomerId !== null)
+          return { providerCustomerId: knownProviderCustomerId };
+        arrivals += 1;
+        const racer = await registerInFake(`${tenantId}-racer-${arrivals}`, identity, null);
+        created.push(racer.providerCustomerId);
+        if (arrivals === 2) release();
+        await bothArrived;
+        return racer;
+      });
+    const createCharge = jest.spyOn(world.provider, 'createCharge');
+    const run = (chargeId: string) =>
+      world.creation.execute({ tenantId: tenant.tenantId, chargeId, correlationId: 'corr-race' });
+
+    const results = await Promise.all([run(first.id), run(second.id)]);
+
+    // One call won the binding and went on; the other found the account bound to another customer.
+    expect([...results].sort()).toEqual(['PROVIDER_FAILED', 'READY']);
+    const bound = (await world.accounts.findByTenantId(tenant.tenantId))?.providerCustomerId;
+    expect(created).toContain(bound);
+    expect(createCharge).toHaveBeenCalledTimes(1);
+    expect(createCharge.mock.calls[0][0].providerCustomerId).toBe(bound);
+
+    const loser = results[0] === 'READY' ? second : first;
+    // The loser's creation lease is over by the time the creation retry picks it up again.
+    await world.ds.query(
+      `UPDATE "billing"."charges" SET "provider_creation_last_attempt_at" = now() - interval '1 hour' WHERE "id" = $1`,
+      [loser.id],
+    );
+    await expect(run(loser.id)).resolves.toBe('READY');
+
+    // The retry was handed the stored id: no third customer, and both charges sit on the bound one.
+    expect(handedIds.at(-1)).toBe(bound);
+    expect(created).toHaveLength(2);
+    expect(createCharge).toHaveBeenCalledTimes(2);
+    expect(createCharge.mock.calls.map((call) => call[0].providerCustomerId)).toEqual([
+      bound,
+      bound,
+    ]);
+    expect((await world.accounts.findByTenantId(tenant.tenantId))?.providerCustomerId).toBe(bound);
+  });
+
   it('keeps the customer the account stores: a later charge reuses it instead of creating another', async () => {
     const first = await seedPending(0);
     await world.creation.execute({
