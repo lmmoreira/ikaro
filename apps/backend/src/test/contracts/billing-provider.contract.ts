@@ -195,10 +195,8 @@ function registerChargeCases(create: CreateHarness, add: AddCase): void {
     const created = await harness.provider.createCharge(chargeInput(harness, providerCustomerId));
 
     expect(created.paymentUrl).toMatch(/^https?:\/\//);
-    // A provider that documents no expiry answers `null`; one that does must answer a future instant.
-    if (created.expiresAt !== null) {
-      expect(created.expiresAt.getTime()).toBeGreaterThan(harness.now().getTime());
-    }
+    // Neither provider documents an expiry for the hosted link: both answer `null`, never an invented instant.
+    expect(created.expiresAt).toBeNull();
     expect(created.totalMinor).toBe(4900);
     expect(created.tax.totalTaxMinor).toBe(0);
     const status = await harness.provider.fetchChargeStatus(created.providerChargeId);
@@ -278,9 +276,7 @@ function registerChargeCases(create: CreateHarness, add: AddCase): void {
     const link = await harness.provider.regeneratePaymentLink(providerChargeId);
 
     expect(link.paymentUrl).toMatch(/^https?:\/\//);
-    if (link.expiresAt !== null) {
-      expect(link.expiresAt.getTime()).toBeGreaterThan(harness.now().getTime());
-    }
+    expect(link.expiresAt).toBeNull();
   });
 
   add('cancels a pending charge, and cancelling again does not fail', async () => {

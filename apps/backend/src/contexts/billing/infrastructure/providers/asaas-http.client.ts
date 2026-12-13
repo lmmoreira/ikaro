@@ -101,7 +101,13 @@ export class AsaasHttpClient {
 
   // An empty body is normal (a 409 answers with none), and a body that is not JSON is read as none.
   private async readBody(response: Awaited<ReturnType<typeof undiciFetch>>): Promise<unknown> {
-    const text = await response.text().catch(() => '');
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      // The cause is dropped on purpose, as in request(): it can carry the URL.
+      throw new ProviderRequestError('UNAVAILABLE');
+    }
     if (text === '') return null;
     try {
       return JSON.parse(text) as unknown;

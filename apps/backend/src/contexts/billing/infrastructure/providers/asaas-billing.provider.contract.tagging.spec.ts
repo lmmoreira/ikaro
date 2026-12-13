@@ -43,7 +43,11 @@ describe('the billing provider contract suite: every case is tagged', () => {
     const played = casesRunOn(ASAAS_SANDBOX_CONTRACT_CAPABILITIES, 'SANDBOX');
 
     expect(played.sort()).toEqual(
-      CONTRACT_CASES.filter((row) => row.tag !== 'FAKE_ONLY' && row.requires === undefined)
+      CONTRACT_CASES.filter(
+        (row) =>
+          row.tag !== 'FAKE_ONLY' &&
+          (row.requires === undefined || ASAAS_SANDBOX_CONTRACT_CAPABILITIES[row.requires]),
+      )
         .map((row) => row.title)
         .sort(),
     );

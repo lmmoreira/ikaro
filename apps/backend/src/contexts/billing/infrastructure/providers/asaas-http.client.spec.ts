@@ -1,3 +1,4 @@
+import { Response as UndiciResponse } from 'undici';
 import {
   GET_RESILIENT_DISPATCHER,
   POST_RESILIENT_DISPATCHER,
@@ -18,6 +19,23 @@ function clientOver(stub: AsaasStub): AsaasHttpClient {
 }
 
 describe('AsaasHttpClient', () => {
+  it('fails with UNAVAILABLE, naming nothing, when the response body cannot be read', async () => {
+    const brokenBody = new ReadableStream({
+      start: (controller) => controller.error(new Error(`reset while reading ${SECRET_PATH}`)),
+    });
+    const client = new AsaasHttpClient(
+      { apiKey: API_KEY, baseUrl: ASAAS_SANDBOX_BASE_URL },
+      async () => new UndiciResponse(brokenBody, { status: 200 }),
+    );
+
+    const failure = await client.request('GET', SECRET_PATH).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ProviderRequestError);
+    expect(failure).toMatchObject({ reason: 'UNAVAILABLE' });
+    expect(JSON.stringify(failure)).not.toContain('11222333000181');
+    expect(String((failure as Error).message)).not.toContain('11222333000181');
+  });
+
   it('bounds every call by an explicit timeout of 10 s or less', async () => {
     const timeout = jest.spyOn(AbortSignal, 'timeout');
     const stub = new AsaasStub().on('GET', '/payments/p1', { status: 200, body: {} });

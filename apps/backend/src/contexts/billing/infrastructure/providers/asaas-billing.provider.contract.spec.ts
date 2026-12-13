@@ -1,4 +1,8 @@
-import { runBillingProviderContract } from '../../../../test/contracts/billing-provider.contract';
+import {
+  casesRunOn,
+  runBillingProviderContract,
+} from '../../../../test/contracts/billing-provider.contract';
+import { CONTRACT_CASES } from '../../../../test/contracts/billing-provider.contract-cases';
 import {
   ASAAS_SANDBOX_CONTRACT_CAPABILITIES,
   asaasSandboxHarness,
@@ -17,4 +21,18 @@ describeWithKey('AsaasBillingProvider against the contract suite (sandbox)', () 
     ASAAS_SANDBOX_CONTRACT_CAPABILITIES,
     'SANDBOX',
   );
+});
+
+// Runs with or without the key: the sandbox leg itself is skipped where there is no key to play it.
+describe('the sandbox leg of the billing provider contract', () => {
+  it('plays no case that only the fake can produce, and every sandbox or recorded one', () => {
+    const played = casesRunOn(ASAAS_SANDBOX_CONTRACT_CAPABILITIES, 'SANDBOX');
+    const tagOf = (title: string) => CONTRACT_CASES.find((row) => row.title === title)?.tag;
+
+    expect(played.length).toBeGreaterThan(0);
+    expect(played.filter((title) => tagOf(title) === 'FAKE_ONLY')).toEqual([]);
+    expect(played).toEqual(
+      CONTRACT_CASES.filter((row) => row.tag !== 'FAKE_ONLY').map((row) => row.title),
+    );
+  });
 });

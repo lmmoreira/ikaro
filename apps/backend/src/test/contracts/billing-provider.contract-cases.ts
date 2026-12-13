@@ -26,7 +26,11 @@ export interface ContractCaseRow {
 }
 
 const live = (title: string): ContractCaseRow => ({ title, tag: 'SANDBOX_LIVE' });
-const recorded = (title: string): ContractCaseRow => ({ title, tag: 'RECORDED_PAYLOAD' });
+const recorded = (title: string, requires?: keyof ContractCapabilities): ContractCaseRow => ({
+  title,
+  tag: 'RECORDED_PAYLOAD',
+  ...(requires === undefined ? {} : { requires }),
+});
 const fakeOnly = (title: string, requires?: keyof ContractCapabilities): ContractCaseRow => ({
   title,
   tag: 'FAKE_ONLY',
@@ -61,12 +65,12 @@ export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   live('records a BOLETO payment as paid with its method and receipt'),
   fakeOnly('records a PIX payment as paid with its method and receipt'),
   fakeOnly('records a CARD payment as paid with its method and receipt'),
-  fakeOnly('emits only RECEIVED for a Pix payment', 'methodSequences'),
-  fakeOnly(
+  recorded('emits only RECEIVED for a Pix payment', 'methodSequences'),
+  recorded(
     'emits CONFIRMED then RECEIVED for a boleto, both normalised as the paid signal',
     'methodSequences',
   ),
-  fakeOnly('emits CONFIRMED for a card now and RECEIVED only when it settles', 'methodSequences'),
+  recorded('emits CONFIRMED for a card now and RECEIVED only when it settles', 'methodSequences'),
   fakeOnly('marks an unpaid charge overdue', 'overdue'),
   fakeOnly('refunds a paid charge (FULL)', 'refund'),
   fakeOnly('refunds a paid charge (PARTIAL)', 'refund'),
@@ -75,8 +79,8 @@ export const CONTRACT_CASES: readonly ContractCaseRow[] = [
     'reports a lost dispute as a chargeback (fake only until the Asaas event is verified)',
     'chargeback',
   ),
-  fakeOnly('delivers a duplicate with the same event id', 'deliveryControl'),
-  fakeOnly('delivers out of order and every webhook still reads', 'deliveryControl'),
+  recorded('delivers a duplicate with the same event id', 'deliveryControl'),
+  recorded('delivers out of order and every webhook still reads', 'deliveryControl'),
   fakeOnly('holds a delivery back by the requested delay', 'deliveryControl'),
   fakeOnly('fails the next call once with UNAVAILABLE', 'deliveryControl'),
   fakeOnly('fails the next call once with LINK_EXPIRED', 'deliveryControl'),

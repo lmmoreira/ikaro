@@ -90,12 +90,21 @@ export class AsaasBillingProvider implements BillingProviderPort {
   ): Promise<JsonRecord | null> {
     if (knownProviderCustomerId !== null) {
       const known = await this.http.request('GET', `/customers/${knownProviderCustomerId}`);
-      if (known.status === 200 && isRecord(known.body) && known.body['deleted'] !== true) {
-        return known.body;
+      if (known.status === 200 && isRecord(known.body)) {
+        // A customer deleted at Asaas is restored, never replaced: the account keeps its first customer for good.
+        return known.body['deleted'] === true
+          ? await this.restoreCustomer(knownProviderCustomerId)
+          : known.body;
       }
       if (known.status !== 200 && known.status !== 404) throw this.failureOf(known);
     }
     return (await this.customersByReference(tenantId))[0] ?? null;
+  }
+
+  private async restoreCustomer(providerCustomerId: string): Promise<JsonRecord> {
+    const restored = await this.http.request('POST', `/customers/${providerCustomerId}/restore`);
+    if (restored.status !== 200 || !isRecord(restored.body)) throw this.failureOf(restored);
+    return restored.body;
   }
 
   // The oldest customer of the reference, so two racing first calls settle on the same one.
@@ -255,12 +264,15 @@ export class AsaasBillingProvider implements BillingProviderPort {
   }
 
   async reenableWebhookQueue(_merchantProfileKey: string): Promise<void> {
-    for (const webhook of (await this.webhooks()).filter(isPausedWebhook)) {
-      const response = await this.http.request('PUT', `/webhooks/${idOf(webhook)}`, {
-        body: { enabled: true, interrupted: false },
-      });
-      if (response.status !== 200) throw this.failureOf(response);
-    }
+    const paused = (await this.webhooks()).filter(isPausedWebhook);
+    await Promise.all(
+      paused.map(async (webhook) => {
+        const response = await this.http.request('PUT', `/webhooks/${idOf(webhook)}`, {
+          body: { enabled: true, interrupted: false },
+        });
+        if (response.status !== 200) throw this.failureOf(response);
+      }),
+    );
   }
 
   private async webhooks(): Promise<JsonRecord[]> {

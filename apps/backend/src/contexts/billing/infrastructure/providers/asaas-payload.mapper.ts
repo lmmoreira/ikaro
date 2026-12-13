@@ -121,6 +121,9 @@ export function paymentStatusName(payment: unknown): string | null {
 
 const onlyDigits = (value: string): string => value.replaceAll(/\D/g, '');
 
+// A CNPJ may carry letters (the alphanumeric format, G17): only the punctuation goes, the letters stay.
+const taxIdOf = (value: string): string => value.replaceAll(/[^0-9A-Za-z]/g, '').toUpperCase();
+
 /**
  * The body of `POST` / `PUT /customers`. `notificationDisabled` keeps Asaas from mailing the payer
  * (Ikaro sends its own receipt); `externalReference` is our tenant id, the lookup key (not unique at
@@ -130,7 +133,7 @@ export function customerBodyOf(tenantId: string, identity: ProviderCustomerIdent
   const { address } = identity;
   return {
     name: identity.name,
-    ...(identity.taxId === null ? {} : { cpfCnpj: onlyDigits(identity.taxId) }),
+    ...(identity.taxId === null ? {} : { cpfCnpj: taxIdOf(identity.taxId) }),
     ...(identity.email === null ? {} : { email: identity.email }),
     ...(address === null
       ? {}
@@ -204,7 +207,9 @@ export function idOf(record: unknown): string {
 /** Oldest first, then by id: every caller that picks "the" customer of a reference picks the same one. */
 export function oldestFirst(records: readonly JsonRecord[]): JsonRecord[] {
   return [...records].sort((a, b) => {
-    const byDate = String(a['dateCreated'] ?? '').localeCompare(String(b['dateCreated'] ?? ''));
-    return byDate === 0 ? String(a['id'] ?? '').localeCompare(String(b['id'] ?? '')) : byDate;
+    const byDate = (stringOf(a['dateCreated']) ?? '').localeCompare(
+      stringOf(b['dateCreated']) ?? '',
+    );
+    return byDate === 0 ? (stringOf(a['id']) ?? '').localeCompare(stringOf(b['id']) ?? '') : byDate;
   });
 }

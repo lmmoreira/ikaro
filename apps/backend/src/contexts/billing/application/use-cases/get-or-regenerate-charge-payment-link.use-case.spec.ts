@@ -132,15 +132,15 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (UC-119)', () => {
       const answer = await link(charge);
 
       expect(regenerate).toHaveBeenCalledWith(charge.providerChargeId);
-      const expiresAt = new Date(h.clock.now().getTime() + LINK_TTL_MS);
+      // The fake, like Asaas, gives the regenerated link no expiry.
       expect(answer).toEqual({
         status: 'PENDING',
         paymentUrl: expect.any(String),
-        expiresAt: expiresAt.toISOString(),
+        expiresAt: null,
       });
       const after = await stored(charge);
       expect(after.paymentUrl).toBe(answer.paymentUrl);
-      expect(after.paymentUrlExpiresAt).toEqual(expiresAt);
+      expect(after.paymentUrlExpiresAt).toBeNull();
       expect(after.status).toBe('PENDING');
     });
 

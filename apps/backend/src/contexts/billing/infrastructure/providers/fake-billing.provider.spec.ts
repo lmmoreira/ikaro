@@ -249,13 +249,13 @@ describe('FakeBillingProvider', () => {
       });
     });
 
-    it('expires the link seven days after the clock', async () => {
+    it('gives the link no expiry, as Asaas documents none', async () => {
       const { fake } = setup();
       const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       const created = await fake.createCharge(input(providerCustomerId));
 
-      expect(created.expiresAt?.toISOString()).toBe('2026-11-18T12:00:00.000Z');
+      expect(created.expiresAt).toBeNull();
     });
   });
 

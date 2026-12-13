@@ -115,6 +115,43 @@ describe('AsaasBillingProvider.ensureCustomer', () => {
     expect(stub.calls.map((call) => call.method)).toEqual(['GET']);
   });
 
+  it('restores a stored customer that was deleted at the provider and keeps its id', async () => {
+    const stub = new AsaasStub()
+      .on('GET', '/customers/cus_stored', ok(customerPayload({ id: 'cus_stored', deleted: true })))
+      .on('POST', '/customers/cus_stored/restore', ok(customerPayload({ id: 'cus_stored' })))
+      .on('PUT', '/customers/cus_stored', ok(customerPayload({ id: 'cus_stored' })));
+
+    const result = await stub.provider().ensureCustomer(TENANT_ID, IDENTITY, 'cus_stored');
+
+    expect(result.providerCustomerId).toBe('cus_stored');
+    expect(stub.callsTo('POST', '/customers/cus_stored/restore')).toHaveLength(1);
+    expect(stub.callsTo('GET', '/customers')).toHaveLength(0);
+    expect(stub.callsTo('POST', '/customers')).toHaveLength(0);
+  });
+
+  it('fails retryably, creating nothing, when a deleted stored customer cannot be restored', async () => {
+    const stub = new AsaasStub()
+      .on('GET', '/customers/cus_stored', ok(customerPayload({ id: 'cus_stored', deleted: true })))
+      .on('POST', '/customers/cus_stored/restore', { status: 500 });
+
+    await expect(
+      stub.provider().ensureCustomer(TENANT_ID, IDENTITY, 'cus_stored'),
+    ).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
+    expect(stub.callsTo('POST', '/customers')).toHaveLength(0);
+  });
+
+  it('sends an alphanumeric CNPJ with its letters and without its punctuation (G17)', async () => {
+    const stub = new AsaasStub()
+      .on('GET', '/customers', list([]), list([customerPayload()]))
+      .on('POST', '/customers', ok(customerPayload()));
+
+    await stub
+      .provider()
+      .ensureCustomer(TENANT_ID, { ...IDENTITY, taxId: '12.abc.345/01de-35' }, null);
+
+    expect(stub.callsTo('POST', '/customers')[0].body).toMatchObject({ cpfCnpj: '12ABC34501DE35' });
+  });
+
   it('falls back to the lookup when the stored customer no longer exists at the provider', async () => {
     const stub = new AsaasStub()
       .on('GET', '/customers/cus_gone', { status: 404 })

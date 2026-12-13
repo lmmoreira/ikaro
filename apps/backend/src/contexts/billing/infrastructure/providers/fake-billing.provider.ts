@@ -34,7 +34,6 @@ import {
 } from './fake-billing.types';
 
 const FAKE_PAYMENT_URL_BASE = 'https://fake-billing.invalid/i';
-const LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** The fake's own name for a lost dispute: the Asaas event that finalises one is unobserved (G5). */
 export const FAKE_CHARGEBACK_LOST_EVENT = 'FAKE_PAYMENT_CHARGEBACK_LOST';
 const FAKE_ONLY_EVENT_TYPES = { [FAKE_CHARGEBACK_LOST_EVENT]: 'PaymentChargeback' } as const;
@@ -279,7 +278,8 @@ export class FakeBillingProvider implements BillingProviderPort {
   private linkOf(charge: FakeCharge): ProviderPaymentLink {
     return {
       paymentUrl: charge.paymentUrl,
-      expiresAt: new Date(this.clock.now().getTime() + LINK_TTL_MS),
+      // Asaas documents no expiry for its hosted invoice, so the fake has none either: the contract asserts both agree.
+      expiresAt: null,
     };
   }
 
