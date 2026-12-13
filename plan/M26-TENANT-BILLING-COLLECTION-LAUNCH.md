@@ -3250,7 +3250,8 @@ The KPIs and the alert states appear on a **new `google_monitoring_dashboard.bil
 
 ---
 
-### M26-S37 — Real `AsaasBillingProvider`, sandbox contract run and the weekly job **[GATE]**
+### M26-S37 — Real `AsaasBillingProvider`, sandbox contract run and the weekly job **[GATE]** ✅ Done
+  - ⚠️ Live checks 2 (sandbox charge paid via reconcile on a fresh `BRL_ASAAS_SANDBOX` staging tenant), 3 (`resolve()` of a live key on staging) and 4 (egress proof by a real charge) were not run on staging, and the webhook replay was already carried: all four are carried to M26-S39 — 2026-12-13
 
 **Agent:** `backend-ts + devops`
 **Complexity:** L
