@@ -67,10 +67,6 @@ type CaseBody = () => Promise<void>;
 /** How a registration function declares one case: by title, which must be a row of `CONTRACT_CASES`. */
 export type AddCase = (title: string, body: CaseBody) => void;
 
-const TENANT_ID = '10000000-0000-4000-8000-000000000001';
-const OTHER_TENANT_ID = '10000000-0000-4000-8000-000000000002';
-const NO_TAX_ID_TENANT_ID = '10000000-0000-4000-8000-000000000003';
-const RENAMED_TENANT_ID = '10000000-0000-4000-8000-000000000004';
 const IDENTITY = {
   name: 'Ikaro contract test',
   email: 'contato@example.com',
@@ -91,6 +87,16 @@ const BRAZIL_ZONE = 'America/Sao_Paulo';
 // One run's references never meet an earlier run's: the sandbox keeps every charge it was ever given,
 // and a nightly that reused `contract-charge-1` would be handed last night's (paid) charge back.
 const RUN_ID = Date.now().toString(36);
+// The sandbox is shared with staging, so a customer the contract creates is recognisable by its
+// `externalReference` prefix (a clean-up filter) and, like the charges, is new for every run.
+const customerReference = (name: string): string => `contract-customer-${RUN_ID}-${name}`;
+const TENANT_ID = customerReference('main');
+const OTHER_TENANT_ID = customerReference('other');
+const NO_TAX_ID_TENANT_ID = customerReference('no-tax-id');
+const RENAMED_TENANT_ID = customerReference('renamed');
+const ALPHANUMERIC_TENANT_ID = customerReference('alphanumeric');
+// The alphanumeric CNPJ Receita Federal issues from July 2026 (docs/ASAAS_PROVIDER.md G17).
+const ALPHANUMERIC_TAX_ID = '12ABC34501DE35';
 
 let referenceCounter = 0;
 
@@ -171,6 +177,23 @@ function registerCustomerCases(create: CreateHarness, add: AddCase): void {
 
     expect(again.providerCustomerId).toBe(first.providerCustomerId);
     expect(other.providerCustomerId).not.toBe(first.providerCustomerId);
+  });
+
+  add('creates a customer and a charge for an alphanumeric CNPJ', async () => {
+    const harness = await create();
+    const identity = { ...IDENTITY, taxId: ALPHANUMERIC_TAX_ID };
+
+    const { providerCustomerId } = await harness.provider.ensureCustomer(
+      ALPHANUMERIC_TENANT_ID,
+      identity,
+      null,
+    );
+    const created = await harness.provider.createCharge(chargeInput(harness, providerCustomerId));
+
+    expect(created.paymentUrl).toMatch(/^https?:\/\//);
+    expect((await harness.provider.fetchChargeStatus(created.providerChargeId)).state).toBe(
+      'PENDING',
+    );
   });
 
   add('updates the customer when the identity changes and finds it by the stored id', async () => {

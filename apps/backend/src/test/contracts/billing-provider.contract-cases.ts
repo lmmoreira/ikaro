@@ -46,6 +46,7 @@ const fakeOnly = (title: string, requires?: keyof ContractCapabilities): Contrac
  */
 export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   live('creates a customer once per tenant'),
+  live('creates a customer and a charge for an alphanumeric CNPJ'),
   live('updates the customer when the identity changes and finds it by the stored id'),
   live('creates a charge with a hosted payment link'),
   live('returns the same charge when created twice with one external reference'),

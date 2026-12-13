@@ -77,7 +77,8 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
   // to `REFUNDED`, which is what Asaas answers for a refunded payment (docs/ASAAS_PROVIDER.md § 2).
   const refundedPayments = new Map<string, unknown>();
   const sandboxFetch: typeof undiciFetch = (input, init) => {
-    const paymentId = /\/payments\/([^/?]+)$/.exec(String(input))?.[1];
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const paymentId = /\/payments\/([^/?]+)$/.exec(url)?.[1];
     const recorded = paymentId === undefined ? undefined : refundedPayments.get(paymentId);
     const isRead = (init?.method ?? 'GET') === 'GET';
     if (!isRead || recorded === undefined) return undiciFetch(input, init);
