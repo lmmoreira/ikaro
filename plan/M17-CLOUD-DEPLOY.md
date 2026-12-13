@@ -1563,6 +1563,8 @@ TD38 Story A (staging) is merged and verified live: BFF's ingress locked to inte
 
 ### M17-S37 — Production activation + first tenant
 
+**Note (2026-12-13):** production activation is deferred by the owner. **M26-S39** (Billing launch readiness, the production go/no-go) is blocked on this story and on M17-S36 until it lands; M26's staging-only live checks were split out into M26-S43 and do not wait for it.
+
 **Agent:** `devops` + `backend-ts`
 **Complexity:** L
 **Docs to load:** this file §1–§2, UC-024, S26, S27, S53
