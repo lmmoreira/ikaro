@@ -1,3 +1,4 @@
+import { fetch as undiciFetch, Response } from 'undici';
 import { MERCHANT_PROFILE_KEYS } from '../../contexts/billing/domain/merchant-profile-key';
 import { AsaasBillingProvider } from '../../contexts/billing/infrastructure/providers/asaas-billing.provider';
 import {
@@ -18,6 +19,8 @@ export const ASAAS_SANDBOX_CONTRACT_CAPABILITIES: ContractCapabilities = {
   methodSequences: true,
   overdue: false,
   refund: false,
+  // The refund is played from a recorded event and a recorded `REFUNDED` read-back (see `refund` below).
+  recordedRefund: true,
   chargeback: false,
   deliveryControl: true,
   queuePause: false,
@@ -69,7 +72,23 @@ const recordedWebhook = (
 
 /** Wires the real adapter, over the real sandbox, into the contract suite. The key is the caller's: never read here. */
 export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarness {
-  const http = new AsaasHttpClient({ apiKey, baseUrl: ASAAS_SANDBOX_BASE_URL });
+  // A refund cannot be driven in the sandbox (a boleto refund completes at the payer's bank), so the
+  // re-read of a refunded payment is the recorded one: the payment's own live payload, `status` set
+  // to `REFUNDED`, which is what Asaas answers for a refunded payment (docs/ASAAS_PROVIDER.md § 2).
+  const refundedPayments = new Map<string, unknown>();
+  const sandboxFetch: typeof undiciFetch = (input, init) => {
+    const paymentId = /\/payments\/([^/?]+)$/.exec(String(input))?.[1];
+    const recorded = paymentId === undefined ? undefined : refundedPayments.get(paymentId);
+    const isRead = (init?.method ?? 'GET') === 'GET';
+    if (!isRead || recorded === undefined) return undiciFetch(input, init);
+    return Promise.resolve(
+      new Response(JSON.stringify(recorded), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  };
+  const http = new AsaasHttpClient({ apiKey, baseUrl: ASAAS_SANDBOX_BASE_URL }, sandboxFetch);
   let lastPaymentId = 'pay_0000000000000000';
   let pending: ContractDelivery[] = [];
   const queue = (events: readonly string[], paymentId: string, method: PaymentMethod): void => {
@@ -102,9 +121,16 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
         return Promise.resolve();
       },
       // Recorded only: a boleto refund completes at the payer's bank, so no sandbox call is made.
-      refund: (providerChargeId) => {
-        queue(['PAYMENT_REFUNDED'], providerChargeId, 'BOLETO');
-        return Promise.resolve();
+      refund: async (providerChargeId, kind) => {
+        if (kind === 'FULL') {
+          const live = await http.request('GET', `/payments/${providerChargeId}`);
+          refundedPayments.set(providerChargeId, { ...(live.body as object), status: 'REFUNDED' });
+        }
+        queue(
+          [kind === 'FULL' ? 'PAYMENT_REFUNDED' : 'PAYMENT_PARTIALLY_REFUNDED'],
+          providerChargeId,
+          'BOLETO',
+        );
       },
       drain: ({ duplicate = false, reverse = false, delayMs = 0 } = {}): Promise<
         ContractDelivery[]

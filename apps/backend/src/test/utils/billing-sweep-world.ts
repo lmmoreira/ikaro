@@ -1,6 +1,8 @@
 import { DataSource } from 'typeorm';
 import { SweepSubscriptionStatusesJob } from '../../contexts/billing/application/jobs/sweep-subscription-statuses.job';
 import { ApplyChargeFactService } from '../../contexts/billing/application/services/apply-charge-fact.service';
+import type { AppEnv } from '../../shared/database/resolve-app-env';
+import type { BillingProviderPort } from '../../contexts/billing/application/ports/billing-provider.port';
 import { ProviderChargeCreationService } from '../../contexts/billing/application/services/provider-charge-creation.service';
 import { RecoveryChargePlanner } from '../../contexts/billing/application/services/recovery-charge-planner.service';
 import { SubscriptionSweepRules } from '../../contexts/billing/application/services/subscription-sweep-rules.service';
@@ -76,13 +78,19 @@ export interface SeedChargeOptions {
  * the real one, so every instant is relative to now; the fake provider sits behind the real
  * registry. The seeded BR price list prices HOTSITE STANDARD at R$ 49,00 from 2026-01-01.
  */
-export async function createSweepWorld() {
+export async function createSweepWorld(
+  options: { readonly appEnv?: AppEnv; readonly asaas?: BillingProviderPort } = {},
+) {
   const ds: DataSource = await createTestDataSource();
   const txManager = new TypeOrmTransactionManager(ds);
   const outbox = new InMemoryOutboxPublisher();
   const clock = new SystemClock();
   const provider = new FakeBillingProvider(clock);
-  const registry = new BillingProviderRegistry('local', provider);
+  const registry = new BillingProviderRegistry(
+    options.appEnv ?? 'local',
+    provider,
+    options.asaas ?? null,
+  );
   const subscriptions = new TypeOrmSubscriptionRepository(
     ds.getRepository(SubscriptionEntity),
     outbox,

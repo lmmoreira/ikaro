@@ -10,6 +10,7 @@ export const FAKE_CONTRACT_CAPABILITIES: ContractCapabilities = {
   methodSequences: true,
   overdue: true,
   refund: true,
+  recordedRefund: true,
   chargeback: true,
   deliveryControl: true,
   queuePause: true,

@@ -2,6 +2,8 @@ export interface ContractCapabilities {
   readonly methodSequences: boolean;
   readonly overdue: boolean;
   readonly refund: boolean;
+  /** A refund played from a recorded event and a recorded `REFUNDED` read-back, with no refund driven at the provider. */
+  readonly recordedRefund: boolean;
   readonly chargeback: boolean;
   readonly deliveryControl: boolean;
   readonly queuePause: boolean;
@@ -72,8 +74,9 @@ export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   ),
   recorded('emits CONFIRMED for a card now and RECEIVED only when it settles', 'methodSequences'),
   fakeOnly('marks an unpaid charge overdue', 'overdue'),
-  fakeOnly('refunds a paid charge (FULL)', 'refund'),
+  recorded('refunds a paid charge (FULL)', 'recordedRefund'),
   fakeOnly('refunds a paid charge (PARTIAL)', 'refund'),
+  recorded('delivers a partial refund as PaymentPartiallyRefunded', 'recordedRefund'),
   fakeOnly('reports an opened dispute as an observation, never a chargeback', 'chargeback'),
   fakeOnly(
     'reports a lost dispute as a chargeback (fake only until the Asaas event is verified)',

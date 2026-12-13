@@ -1,5 +1,12 @@
 import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import {
+  AsaasStub,
+  customerPayload,
+  list,
+  ok,
+  paymentPayload,
+} from '../../infrastructure/providers/asaas-recorded-fixtures';
+import {
   createSweepWorld,
   type SweepTenant,
   type SweepWorld,
@@ -143,5 +150,80 @@ describe('ProviderChargeCreationService (integration): concurrent charges of one
     // fake's per-tenant memory would hide a call that dropped it, an Asaas lookup race would not.
     expect(ensureCustomer).toHaveBeenCalledWith(tenant.tenantId, expect.anything(), stored);
     expect((await world.accounts.findByTenantId(tenant.tenantId))?.providerCustomerId).toBe(stored);
+  });
+});
+
+// The real adapter over a scripted Asaas, with the duplicates a lost race leaves behind: the oldest
+// customer of the reference is the one every racer must settle on, whichever order Asaas lists them.
+describe('ProviderChargeCreationService (integration): racers settle on the oldest Asaas customer', () => {
+  let world: SweepWorld;
+  let tenant: SweepTenant;
+  const stub = new AsaasStub();
+
+  beforeAll(async () => {
+    world = await createSweepWorld({ appEnv: 'staging', asaas: stub.provider() });
+  });
+
+  afterEach(async () => {
+    await world.cleanup();
+  });
+
+  afterAll(async () => {
+    await world.destroy();
+  });
+
+  it('binds the oldest customer for both charges and creates no other customer', async () => {
+    tenant = await world.seedSubscription({
+      configure: (b) => b.withTrialEndsAt(null).withMerchantProfileKey('BRL_ASAAS_SANDBOX'),
+    });
+    const reference = { externalReference: tenant.tenantId };
+    stub
+      .on(
+        'GET',
+        '/customers',
+        list([
+          customerPayload({ id: 'cus_newer', dateCreated: '2026-11-10', ...reference }),
+          customerPayload({ id: 'cus_oldest', dateCreated: '2026-11-09', ...reference }),
+        ]),
+      )
+      // A racer that loads the account after the other bound it takes the stored-id path: it reads
+      // that customer by id instead of listing.
+      .on('GET', '/customers/cus_oldest', ok(customerPayload({ id: 'cus_oldest', ...reference })))
+      .on('PUT', '/customers/cus_oldest', ok(customerPayload({ id: 'cus_oldest', ...reference })))
+      .on('PUT', '/customers/cus_newer', ok(customerPayload({ id: 'cus_newer', ...reference })))
+      .on(
+        'POST',
+        '/payments',
+        ok(paymentPayload({ id: 'pay_first' })),
+        ok(paymentPayload({ id: 'pay_second' })),
+      );
+    const charges = await Promise.all(
+      [0, 31].map((offset) =>
+        world.seedCharge(tenant, {
+          dueDate: addDaysUTC(todayUTC(), 7 + offset),
+          period: [addDaysUTC(todayUTC(), offset), addDaysUTC(todayUTC(), 30 + offset)],
+          ready: false,
+        }),
+      ),
+    );
+
+    const results = await Promise.all(
+      charges.map((charge) =>
+        world.creation.execute({
+          tenantId: tenant.tenantId,
+          chargeId: charge.id,
+          correlationId: 'corr-oldest',
+        }),
+      ),
+    );
+
+    expect(results).toEqual(['READY', 'READY']);
+    expect((await world.accounts.findByTenantId(tenant.tenantId))?.providerCustomerId).toBe(
+      'cus_oldest',
+    );
+    expect(stub.callsTo('POST', '/customers')).toHaveLength(0);
+    expect(
+      stub.callsTo('POST', '/payments').map((call) => (call.body as { customer: string }).customer),
+    ).toEqual(['cus_oldest', 'cus_oldest']);
   });
 });

@@ -419,6 +419,19 @@ function registerLifecycleCases(create: CreateHarness, add: AddCase): void {
     ['FULL', 'REFUNDED', 'PaymentRefunded'],
     ['PARTIAL', 'PARTIALLY_REFUNDED', 'PaymentPartiallyRefunded'],
   ] as const;
+  add('delivers a partial refund as PaymentPartiallyRefunded', async () => {
+    const harness = await create();
+    const { providerChargeId } = await newCharge(harness);
+    await scenario(harness, 'pay')(providerChargeId, 'CARD');
+    await drainEvents(harness);
+
+    await scenario(harness, 'refund')(providerChargeId, 'PARTIAL');
+
+    expect((await drainEvents(harness)).map((event) => event.type)).toEqual([
+      'PaymentPartiallyRefunded',
+    ]);
+  });
+
   for (const [kind, state, eventType] of refunds) {
     add(`refunds a paid charge (${kind})`, async () => {
       const harness = await create();
