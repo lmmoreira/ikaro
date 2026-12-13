@@ -64,7 +64,7 @@ jobs:
           pnpm --filter @ikaro/backend exec jest --selectProjects unit \
             --testPathPatterns 'asaas-billing\.provider\.contract\.spec' \
             --reporters=summary --json --outputFile="$RESULTS" || status=$?
-          node -e '
+          node - <<'NODE_SCRIPT'
             const fs = require("node:fs");
             const results = JSON.parse(fs.readFileSync(process.env.RESULTS, "utf8"));
             const cases = results.testResults.flatMap((suite) => suite.assertionResults);
@@ -75,7 +75,7 @@ jobs:
               console.log("No case ran: the sandbox key did not reach the suite.");
               process.exit(1);
             }
-          '
+          NODE_SCRIPT
           exit "$status"
 
   report-failure:
