@@ -52,7 +52,11 @@ export interface ContractScenarios {
   drain(misbehaviour?: DeliveryMisbehaviour): Promise<ContractDelivery[]>;
   /** A well-formed webhook of an event type the normaliser does not handle. */
   unknownEventBody(): string;
+  /** What became of the charge's return URL: the provider took it, refused it (the charge was then created without it), or it was never sent. */
+  returnUrlOutcome(): ReturnUrlOutcome;
 }
+
+export type ReturnUrlOutcome = 'ACCEPTED' | 'REFUSED' | 'NOT_SENT';
 
 export interface BillingProviderContractHarness {
   readonly provider: BillingProviderPort;
@@ -349,6 +353,12 @@ function registerChargeCases(create: CreateHarness, add: AddCase): void {
       expect((await harness.provider.fetchChargeStatus(created.providerChargeId)).state).toBe(
         'PENDING',
       );
+      // The outcome is recorded in the run log: Asaas refuses the callback until a site is registered
+      // on the account (A25) and takes it once one is. Either way the charge is created; a callback
+      // that was never sent is the regression.
+      const outcome = scenario(harness, 'returnUrlOutcome')();
+      process.stdout.write(`contract: return URL ${outcome}\n`);
+      expect(['ACCEPTED', 'REFUSED']).toContain(outcome);
     },
   );
 

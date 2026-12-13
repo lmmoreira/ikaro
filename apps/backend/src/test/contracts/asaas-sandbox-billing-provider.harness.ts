@@ -8,6 +8,7 @@ import {
 import type { PaymentMethod } from '../../contexts/billing/domain/provider-events';
 import type {
   BillingProviderContractHarness,
+  ReturnUrlOutcome,
   ContractCapabilities,
   ContractDelivery,
 } from './billing-provider.contract';
@@ -104,18 +105,28 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
   // re-read of a refunded payment is the recorded one: the payment's own live payload, `status` set
   // to `REFUNDED`, which is what Asaas answers for a refunded payment (docs/ASAAS_PROVIDER.md § 2).
   const refundedPayments = new Map<string, unknown>();
-  const sandboxFetch: typeof undiciFetch = (input, init) => {
+  // What happened to the charge's `callback` (the return URL): the adapter retries without it when
+  // Asaas refuses it, and hides that from its caller, so the harness watches the request path.
+  let returnUrlOutcome: ReturnUrlOutcome | null = null;
+  const watchCreate = (init: Parameters<typeof undiciFetch>[1], status: number): void => {
+    const sentCallback = typeof init?.body === 'string' && init.body.includes('"callback"');
+    if (sentCallback) returnUrlOutcome = status === 200 ? 'ACCEPTED' : 'REFUSED';
+    else returnUrlOutcome ??= 'NOT_SENT';
+  };
+  const sandboxFetch: typeof undiciFetch = async (input, init) => {
     const url = requestUrlOf(input);
+    const method = init?.method ?? 'GET';
     const paymentId = /\/payments\/([^/?]+)$/.exec(url)?.[1];
     const recorded = paymentId === undefined ? undefined : refundedPayments.get(paymentId);
-    const isRead = (init?.method ?? 'GET') === 'GET';
-    if (!isRead || recorded === undefined) return undiciFetch(input, init);
-    return Promise.resolve(
-      new Response(JSON.stringify(recorded), {
+    if (method === 'GET' && recorded !== undefined) {
+      return new Response(JSON.stringify(recorded), {
         status: 200,
         headers: { 'content-type': 'application/json' },
-      }),
-    );
+      });
+    }
+    const response = await undiciFetch(input, init);
+    if (method === 'POST' && url.endsWith('/payments')) watchCreate(init, response.status);
+    return response;
   };
   const http = new AsaasHttpClient({ apiKey, baseUrl: ASAAS_SANDBOX_BASE_URL }, sandboxFetch);
   let lastPaymentId = 'pay_0000000000000000';
@@ -187,6 +198,7 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
         return Promise.resolve(delivered);
       },
       unknownEventBody: () => recordedWebhook('PAYMENT_CHECKOUT_VIEWED', lastPaymentId),
+      returnUrlOutcome: () => returnUrlOutcome ?? 'NOT_SENT',
     },
   };
 }

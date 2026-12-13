@@ -46,6 +46,8 @@ export function fakeBillingHarness(
       pauseWebhookQueue: () => fake.pauseWebhookQueue(),
       drain: async (misbehaviour) => fake.drainDeliveries(misbehaviour),
       unknownEventBody: () => UNKNOWN_EVENT_BODY,
+      // The fake takes every return URL: it has no registered-site rule to refuse it by.
+      returnUrlOutcome: () => 'ACCEPTED',
     },
   };
 }
