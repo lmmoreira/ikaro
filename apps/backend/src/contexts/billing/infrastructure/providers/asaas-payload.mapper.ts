@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { ProviderCustomerIdentity } from '../../application/ports/billing-provider.port';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
 import type {
@@ -10,6 +12,14 @@ export type JsonRecord = Record<string, unknown>;
 
 export function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Asaas refuses an `Idempotency-Key` over 48 characters (400 `invalid_idempotency_key`) while a reference may run to 100: a longer one is hashed, so a retry still sends the same key. */
+const IDEMPOTENCY_KEY_MAX = 48;
+
+export function idempotencyKeyOf(reference: string): string {
+  if (reference.length <= IDEMPOTENCY_KEY_MAX) return reference;
+  return createHash('sha256').update(reference).digest('hex').slice(0, IDEMPOTENCY_KEY_MAX);
 }
 
 function stringOf(value: unknown): string | null {

@@ -26,6 +26,7 @@ import {
   customerIsCurrent,
   firstApiError,
   idOf,
+  idempotencyKeyOf,
   invoiceUrlOf,
   isDeleted,
   isRecord,
@@ -181,7 +182,7 @@ export class AsaasBillingProvider implements BillingProviderPort {
   private postPayment(input: CreateProviderChargeInput, body: JsonRecord): Promise<AsaasResponse> {
     return this.http.request('POST', '/payments', {
       body,
-      headers: { 'Idempotency-Key': input.externalReference },
+      headers: { 'Idempotency-Key': idempotencyKeyOf(input.externalReference) },
     });
   }
 

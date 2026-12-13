@@ -46,6 +46,19 @@ describe('AsaasBillingProvider.createCharge', () => {
     });
   });
 
+  it('sends a reference longer than 48 characters as a stable 48-character hashed idempotency key', async () => {
+    const stub = new AsaasStub().on('POST', '/payments', ok(paymentPayload()));
+    const longReference = 'r'.repeat(100);
+
+    await stub.provider().createCharge({ ...INPUT, externalReference: longReference });
+    await stub.provider().createCharge({ ...INPUT, externalReference: longReference });
+
+    const [first, second] = stub.callsTo('POST', '/payments');
+    expect(first.headers['Idempotency-Key']).toMatch(/^[0-9a-f]{48}$/);
+    expect(second.headers['Idempotency-Key']).toBe(first.headers['Idempotency-Key']);
+    expect(first.body).toMatchObject({ externalReference: longReference });
+  });
+
   it('creates the charge without the callback when Asaas refuses it for want of a registered site', async () => {
     const stub = new AsaasStub().on(
       'POST',
