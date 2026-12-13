@@ -100,6 +100,16 @@ describe('DashboardShell', () => {
     expect(screen.getByTestId('topbar')).toBeInTheDocument();
   });
 
+  it('marks the shell root so the border-colour default reaches the sidebar, content and bottom nav', () => {
+    const { container } = render(
+      <DashboardShell {...DEFAULT_PROPS} role={STAFF}>
+        children
+      </DashboardShell>,
+    );
+
+    expect(container.querySelector('[data-slot="dashboard-shell"]')).not.toBeNull();
+  });
+
   it('paints the page area with the app-surface token, not a hex', () => {
     render(
       <DashboardShell {...DEFAULT_PROPS} role={STAFF}>

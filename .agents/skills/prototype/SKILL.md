@@ -25,6 +25,7 @@ For every screen, fill this table and show it to the user before writing HTML:
 - **Screen type** is one of: list, form with an action pane, detail, confirmation, empty/loading/error variant, shell/nav.
 - **Real component:** `ls apps/web/shared/components/ui/` and grep `apps/web/features/**/components/**` for the nearest screen of that type (a list: `LeadFormSubmissionsList`; a filter row: `ui/filter-chip.tsx`; a form: `ui/action-pane.tsx`, `ui/form-action-pane.tsx`; an empty state: `ui/empty-state.tsx`). "None built yet" is a valid answer, never a guess.
 - **Sibling prototype:** open one prototype of the same type from another actor folder (`manager/prototypes/resources/01-resources-list.html`, `manager/prototypes/leads/01-submissions-list.html`, `staff/prototypes/servicos/03-service-edit.html`, `manager/prototypes/feedback-pane/*`). Copy its structure and class names.
+- **Read the built component's JSX, not only its name:** where the filters sit (inside or above the card), what the row is made of, which `ui/` components it composes, where the action pane and the topbar badge sit. Copy that, then the sibling prototype's classes. A screenshot of the running page beats a description from memory, but starting the dev server or the compose stack just to look needs the user's yes (CLAUDE.md §0, Local verification gate); local Playwright E2E in a story worktree is the one exception, and it asks first when a stack is already up. A `file://` prototype needs no ask.
 - No row may stay empty. If no sibling exists, say so and ask before inventing one.
 
 ## Step 2 — The code is the source of truth
@@ -43,8 +44,8 @@ For every screen, fill this table and show it to the user before writing HTML:
 ## Step 4 — Screen-pattern checklist (each line is a rule the product already follows)
 
 **Lists**
-- Status or category filter = rounded chips with the count in the label (`Todos (112)`), active one filled blue.
-- A row = initials avatar (`.list-avatar`, colours cycled by row index) + bold name + grey meta line, status badges on the right, actions as text links. Not a table with column headers.
+- Status or category filter = rounded chips with the count in the label (`Todos (112)`), active one filled blue, **drawn inside the list's own card as its header row** (a bottom border separates it from the rows), exactly as `ResourceListPage`, `ServiceListPage`, `TeamListPage` and `PlatformAccountsPage` render them through `ui/list-card`; never a loose row above the card.
+- A row = initials avatar (`.list-avatar`, colours cycled by row index, the built `ui/initials-avatar`) + bold name + grey meta line, status badges on the right, actions as text links. Not a table with column headers.
 - Pagination = the numbered bar `‹ 1 2 3 … N ›`, current page filled, previous disabled on page 1.
 - Create = a button in the topbar on desktop and the floating `+` on mobile.
 - Loading = skeleton rows in the same row shape. Empty = a centred card with a clear action. Error = a `FeedbackMessage` with a retry.
