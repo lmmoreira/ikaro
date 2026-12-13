@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   casesRunOn,
   registerContractCases,
@@ -7,6 +9,11 @@ import {
 import { CONTRACT_CASES } from '../../../../test/contracts/billing-provider.contract-cases';
 import { ASAAS_SANDBOX_CONTRACT_CAPABILITIES } from '../../../../test/contracts/asaas-sandbox-billing-provider.harness';
 import { FAKE_CONTRACT_CAPABILITIES } from '../../../../test/contracts/fake-billing-provider.harness';
+
+const TESTING_STRATEGY_DOC = join(__dirname, '../../../../../../../docs/TESTING_STRATEGY.md');
+// A row of the case table: `| title | `TAG` | `capability` |` (the capability cell may be empty).
+const DOCUMENTED_CASE =
+  /^\| (.+) \| `(SANDBOX_LIVE|RECORDED_PAYLOAD|FAKE_ONLY)` \| (?:`(\w+)`)? \|$/;
 
 // The audit of the contract suite: it enumerates what the suite registers without playing a case.
 function registeredTitles(): string[] {
@@ -71,5 +78,17 @@ describe('the billing provider contract suite: every case is tagged', () => {
     const withoutSequences = { ...ASAAS_SANDBOX_CONTRACT_CAPABILITIES, methodSequences: false };
 
     expect(silentlyDropped(withoutSequences)).toContain('emits only RECEIVED for a Pix payment');
+  });
+
+  it('is listed in docs/TESTING_STRATEGY.md with the same tag and capability, no more and no less', () => {
+    const documented = readFileSync(TESTING_STRATEGY_DOC, 'utf8')
+      .split('\n')
+      .map((line) => DOCUMENTED_CASE.exec(line))
+      .filter((match): match is RegExpExecArray => match !== null)
+      .map((match) => `${match[1]} | ${match[2]} | ${match[3] ?? ''}`);
+
+    expect(documented.sort()).toEqual(
+      CONTRACT_CASES.map((row) => `${row.title} | ${row.tag} | ${row.requires ?? ''}`).sort(),
+    );
   });
 });

@@ -77,16 +77,23 @@ describe('AsaasBillingProvider.createCharge', () => {
     expect(calls[1].headers['Idempotency-Key']).toBe(CHARGE_ID);
   });
 
-  it('rounds a total that is not a whole number of cents in binary (19.99) to the exact amount', async () => {
-    const stub = new AsaasStub().on('POST', '/payments', ok(paymentPayload({ value: 19.99 })));
+  it.each([
+    [1999, 19.99],
+    [4990, 49.9],
+    [100000, 1000],
+  ])(
+    'sends %i minor units as the decimal value %d, with no binary drift, and reads the same total back',
+    async (amountMinor, value) => {
+      const stub = new AsaasStub().on('POST', '/payments', ok(paymentPayload({ value })));
 
-    const created = await stub
-      .provider()
-      .createCharge({ ...INPUT, lines: [{ description: 'x', amountMinor: 1999 }] });
+      const created = await stub
+        .provider()
+        .createCharge({ ...INPUT, lines: [{ description: 'x', amountMinor }] });
 
-    expect(stub.callsTo('POST', '/payments')[0].body).toMatchObject({ value: 19.99 });
-    expect(created.totalMinor).toBe(1999);
-  });
+      expect(stub.callsTo('POST', '/payments')[0].body).toMatchObject({ value });
+      expect(created.totalMinor).toBe(amountMinor);
+    },
+  );
 
   it('answers with the charge already created when Asaas reports the key as seen (409, no body)', async () => {
     const stub = new AsaasStub()

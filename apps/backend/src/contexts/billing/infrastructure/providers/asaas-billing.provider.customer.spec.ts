@@ -222,4 +222,31 @@ describe('AsaasBillingProvider.ensureCustomer', () => {
       reason,
     });
   });
+
+  it('carries no name, tax id, email, key or provider text in the error of a refused customer', async () => {
+    const echoed = `${IDENTITY.name} ${IDENTITY.taxId} ${IDENTITY.email}`;
+    const stub = new AsaasStub()
+      .on('GET', '/customers', list([]))
+      .on('POST', '/customers', refused('invalid_cpfCnpj', echoed));
+
+    const failure = await stub
+      .provider()
+      .ensureCustomer(TENANT_ID, IDENTITY, null)
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+
+    expect(failure).toBeInstanceOf(Error);
+    const text = `${(failure as Error).message} ${JSON.stringify(failure)}`;
+    for (const secret of [
+      IDENTITY.name,
+      IDENTITY.taxId,
+      '11222333000181',
+      IDENTITY.email,
+      'test-api-key',
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+  });
 });

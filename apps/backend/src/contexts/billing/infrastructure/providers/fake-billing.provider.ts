@@ -79,6 +79,13 @@ export class FakeBillingProvider implements BillingProviderPort {
     return { providerCustomerId };
   }
 
+  /** What the fake holds as the customer's name: the read-back the contract suite compares an update with. */
+  customerNameOf(providerCustomerId: string): string {
+    const identity = this.identityByCustomer.get(providerCustomerId);
+    if (identity === undefined) throw new ProviderRequestError('NOT_FOUND');
+    return identity.name;
+  }
+
   async createCharge(input: CreateProviderChargeInput): Promise<CreatedProviderCharge> {
     this.consumeFailure();
     this.assertCustomer(input.providerCustomerId);

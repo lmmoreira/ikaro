@@ -48,6 +48,7 @@ export function fakeBillingHarness(
       unknownEventBody: () => UNKNOWN_EVENT_BODY,
       // The fake takes every return URL: it has no registered-site rule to refuse it by.
       returnUrlOutcome: () => 'ACCEPTED',
+      customerName: async (providerCustomerId) => fake.customerNameOf(providerCustomerId),
     },
   };
 }

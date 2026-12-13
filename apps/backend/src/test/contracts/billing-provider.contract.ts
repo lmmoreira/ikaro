@@ -54,6 +54,8 @@ export interface ContractScenarios {
   unknownEventBody(): string;
   /** What became of the charge's return URL: the provider took it, refused it (the charge was then created without it), or it was never sent. */
   returnUrlOutcome(): ReturnUrlOutcome;
+  /** The name the provider holds for a customer, read back from the provider itself (not from what the adapter returned). */
+  customerName(providerCustomerId: string): Promise<string>;
 }
 
 export type ReturnUrlOutcome = 'ACCEPTED' | 'REFUSED' | 'NOT_SENT';
@@ -203,16 +205,19 @@ function registerCustomerCases(create: CreateHarness, add: AddCase): void {
   });
 
   add('updates the customer when the identity changes and finds it by the stored id', async () => {
-    const { provider } = await create();
-    const first = await provider.ensureCustomer(RENAMED_TENANT_ID, IDENTITY, null);
+    const harness = await create();
+    const first = await harness.provider.ensureCustomer(RENAMED_TENANT_ID, IDENTITY, null);
+    const renamedTo = `${IDENTITY.name} renamed ${RUN_ID}`;
 
-    const renamed = await provider.ensureCustomer(
+    const renamed = await harness.provider.ensureCustomer(
       RENAMED_TENANT_ID,
-      { ...IDENTITY, name: `${IDENTITY.name} renamed ${RUN_ID}` },
+      { ...IDENTITY, name: renamedTo },
       first.providerCustomerId,
     );
 
     expect(renamed.providerCustomerId).toBe(first.providerCustomerId);
+    // Read back from the provider: the same id alone would also come back from an adapter that never updated.
+    expect(await scenario(harness, 'customerName')(first.providerCustomerId)).toBe(renamedTo);
   });
 }
 

@@ -199,6 +199,14 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
       },
       unknownEventBody: () => recordedWebhook('PAYMENT_CHECKOUT_VIEWED', lastPaymentId),
       returnUrlOutcome: () => returnUrlOutcome ?? 'NOT_SENT',
+      customerName: async (providerCustomerId) => {
+        const response = await http.request('GET', `/customers/${providerCustomerId}`);
+        const name = (response.body as { name?: unknown } | null)?.name;
+        if (response.status !== 200 || typeof name !== 'string') {
+          throw new Error(`Sandbox customer read answered ${response.status}`);
+        }
+        return name;
+      },
     },
   };
 }
