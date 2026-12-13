@@ -38,6 +38,8 @@ export interface DeliveryMisbehaviour {
 export interface ContractScenarios {
   pay(providerChargeId: string, method: PaymentMethod): Promise<void>;
   settleCard(providerChargeId: string): Promise<void>;
+  /** The payment is made but not yet cleared (a card `CONFIRMED`): the provider holds it and has not credited it. */
+  payInClearing(providerChargeId: string): Promise<void>;
   overdue(providerChargeId: string): Promise<void>;
   refund(providerChargeId: string, kind: 'FULL' | 'PARTIAL'): Promise<void>;
   /** A dispute is opened: the charge stays paid. */
@@ -328,6 +330,39 @@ function registerChargeCases(create: CreateHarness, add: AddCase): void {
       await expect(
         harness.provider.findChargeByReference(`contract-never-created-${RUN_ID}`),
       ).resolves.toEqual([]);
+    },
+  );
+
+  add(
+    'creates a charge with a return URL whether the provider accepts the callback or refuses it',
+    async () => {
+      const harness = await create();
+      const providerCustomerId = await customerOf(harness);
+      const returnUrl =
+        'https://app.example.com/dashboard/billing?payment=return&charge=return-url';
+
+      const created = await harness.provider.createCharge(
+        chargeInput(harness, providerCustomerId, { returnUrl }),
+      );
+
+      expect(created.paymentUrl).toMatch(/^https?:\/\//);
+      expect((await harness.provider.fetchChargeStatus(created.providerChargeId)).state).toBe(
+        'PENDING',
+      );
+    },
+  );
+
+  add(
+    'refuses to cancel a charge whose payment is still clearing with ChargeAlreadyPaidError',
+    async () => {
+      const harness = await create();
+      const { providerChargeId } = await newCharge(harness);
+      await scenario(harness, 'payInClearing')(providerChargeId);
+
+      await expect(harness.provider.cancelCharge(providerChargeId)).rejects.toBeInstanceOf(
+        ChargeAlreadyPaidError,
+      );
+      expect((await harness.provider.fetchChargeStatus(providerChargeId)).state).toBe('PAID');
     },
   );
 

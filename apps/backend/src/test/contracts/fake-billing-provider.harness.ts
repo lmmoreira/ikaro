@@ -10,6 +10,7 @@ export const FAKE_CONTRACT_CAPABILITIES: ContractCapabilities = {
   methodSequences: true,
   overdue: true,
   refund: true,
+  clearingPayment: true,
   recordedRefund: true,
   chargeback: true,
   deliveryControl: true,
@@ -36,6 +37,7 @@ export function fakeBillingHarness(
     scenarios: {
       pay: async (id, method) => fake.simulatePayment(id, method),
       settleCard: async (id) => fake.simulateCardSettlement(id),
+      payInClearing: async (id) => fake.simulatePayment(id, 'CARD'),
       overdue: async (id) => fake.simulateOverdue(id),
       refund: async (id, kind) => fake.simulateRefund(id, kind),
       openDispute: async (id) => fake.simulateDisputeOpened(id),

@@ -2,6 +2,8 @@ export interface ContractCapabilities {
   readonly methodSequences: boolean;
   readonly overdue: boolean;
   readonly refund: boolean;
+  /** A payment made but not yet cleared by the provider (a card `CONFIRMED`) can be produced on demand. */
+  readonly clearingPayment: boolean;
   /** A refund played from a recorded event and a recorded `REFUNDED` read-back, with no refund driven at the provider. */
   readonly recordedRefund: boolean;
   readonly chargeback: boolean;
@@ -27,7 +29,11 @@ export interface ContractCaseRow {
   readonly requires?: keyof ContractCapabilities;
 }
 
-const live = (title: string): ContractCaseRow => ({ title, tag: 'SANDBOX_LIVE' });
+const live = (title: string, requires?: keyof ContractCapabilities): ContractCaseRow => ({
+  title,
+  tag: 'SANDBOX_LIVE',
+  ...(requires === undefined ? {} : { requires }),
+});
 const recorded = (title: string, requires?: keyof ContractCapabilities): ContractCaseRow => ({
   title,
   tag: 'RECORDED_PAYLOAD',
@@ -58,6 +64,13 @@ export const CONTRACT_CASES: readonly ContractCaseRow[] = [
   live('cancels a pending charge, and cancelling again does not fail'),
   live(
     'finds a charge by its external reference, with its status, and finds none for an unknown one',
+  ),
+  live(
+    'creates a charge with a return URL whether the provider accepts the callback or refuses it',
+  ),
+  live(
+    'refuses to cancel a charge whose payment is still clearing with ChargeAlreadyPaidError',
+    'clearingPayment',
   ),
   live('refuses to cancel a paid charge with ChargeAlreadyPaidError'),
   live('reads the webhook queue health and leaves a healthy queue alone'),

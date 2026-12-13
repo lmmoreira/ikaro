@@ -21,6 +21,8 @@ export const ASAAS_SANDBOX_CONTRACT_CAPABILITIES: ContractCapabilities = {
   refund: false,
   // The refund is played from a recorded event and a recorded `REFUNDED` read-back (see `refund` below).
   recordedRefund: true,
+  // A card payment through the sandbox test card is `CONFIRMED` (paid, credited 32 days later).
+  clearingPayment: true,
   chargeback: false,
   deliveryControl: true,
   queuePause: false,
@@ -69,6 +71,25 @@ const recordedWebhook = (
       transactionReceiptUrl: 'https://sandbox.asaas.com/comprovantes/0',
     },
   });
+
+// Asaas's documented sandbox test card and a throwaway holder: it only works against the sandbox.
+const SANDBOX_TEST_CARD_PAYMENT = {
+  creditCard: {
+    holderName: 'Contract Test',
+    number: '5162306219378829',
+    expiryMonth: '12',
+    expiryYear: '2030',
+    ccv: '318',
+  },
+  creditCardHolderInfo: {
+    name: 'Contract Test',
+    email: 'contato@example.com',
+    cpfCnpj: '24971563792',
+    postalCode: '01310100',
+    addressNumber: '100',
+    phone: '11999999999',
+  },
+} as const;
 
 /** The URL of a fetch input in whichever of its three forms it arrives. */
 function requestUrlOf(input: Parameters<typeof undiciFetch>[0]): string {
@@ -123,6 +144,21 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
         }
         lastPaymentId = providerChargeId;
         queue(SEQUENCE_BY_METHOD[method], providerChargeId, method);
+      },
+      // The sandbox's published test card (never a real one): the payment is `CONFIRMED`, paid but not
+      // yet credited, the one clearing state the sandbox can produce (docs/ASAAS_PROVIDER.md G18).
+      payInClearing: async (providerChargeId) => {
+        const response = await http.request(
+          'POST',
+          `/payments/${providerChargeId}/payWithCreditCard`,
+          {
+            body: SANDBOX_TEST_CARD_PAYMENT,
+          },
+        );
+        if (response.status !== 200) {
+          throw new Error(`Sandbox card payment refused with ${response.status}`);
+        }
+        lastPaymentId = providerChargeId;
       },
       settleCard: (providerChargeId) => {
         queue(['PAYMENT_RECEIVED'], providerChargeId, 'CARD');
