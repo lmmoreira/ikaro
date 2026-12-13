@@ -1,4 +1,4 @@
-import type { fetch as undiciFetch } from 'undici';
+import { Response as UndiciResponse, type fetch as undiciFetch } from 'undici';
 import { AsaasBillingProvider } from './asaas-billing.provider';
 import { AsaasHttpClient, ASAAS_SANDBOX_BASE_URL } from './asaas-http.client';
 
@@ -24,6 +24,12 @@ export interface RecordedCall {
 
 type FetchFn = typeof undiciFetch;
 
+// The adapter always passes a plain record, and a spec reads the keys exactly as it wrote them.
+function headerRecord(headers: unknown): Record<string, string> {
+  if (typeof headers !== 'object' || headers === null || Array.isArray(headers)) return {};
+  return Object.fromEntries(Object.entries(headers).map(([key, value]) => [key, String(value)]));
+}
+
 /** Answers calls in the order they were scripted per `METHOD /path`; an unscripted call fails the spec. */
 export class AsaasStub {
   readonly calls: RecordedCall[] = [];
@@ -39,18 +45,15 @@ export class AsaasStub {
     return this.calls.filter((call) => call.method === method && call.path === path);
   }
 
-  readonly fetch: FetchFn = (async (
-    input: unknown,
-    init?: RequestInit & { dispatcher?: unknown },
-  ) => {
-    const url = new URL(String(input));
+  readonly fetch: FetchFn = async (input, init) => {
+    const url = new URL(typeof input === 'object' && 'url' in input ? input.url : String(input));
     const method = init?.method ?? 'GET';
     const path = url.pathname.replace(/^\/v3/, '');
     this.calls.push({
       method,
       path,
       query: Object.fromEntries(url.searchParams.entries()),
-      headers: { ...(init?.headers as Record<string, string>) },
+      headers: headerRecord(init?.headers),
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       dispatcher: init?.dispatcher,
       signal: init?.signal,
@@ -59,10 +62,10 @@ export class AsaasStub {
     if (!script) throw new Error(`Unscripted Asaas call: ${method} ${path}`);
     const index = Math.min(this.callsTo(method, path).length - 1, script.length - 1);
     const answer = script[index];
-    return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
+    return new UndiciResponse(answer.body === undefined ? null : JSON.stringify(answer.body), {
       status: answer.status,
     });
-  }) as unknown as FetchFn;
+  };
 
   provider(): AsaasBillingProvider {
     return new AsaasBillingProvider(
