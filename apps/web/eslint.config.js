@@ -152,14 +152,17 @@ const SECONDARY_SURFACE_SELECTOR = {
 // A divider utility (`divide-y`, `divide-x`, `divide-y-2`, `divide-x-[3px]`), with any variant prefix
 // (`md:`, `hover:md:`), and a colour utility: any `divide-<name>` that is not a width, a style or a
 // reverse modifier, so the theme tokens (`divide-border`, `divide-primary`, `divide-muted`) and the
-// palette (`divide-gray-100`) both count.
+// palette (`divide-gray-100`) both count. The colour must be UNPREFIXED: an unprefixed colour applies
+// whenever the divider does, while `divide-y md:divide-border` or `hover:divide-border` leaves the line
+// in the text colour below `md` or before the hover, and tracking each variant in a regex is machinery
+// this rule does not need (`md:divide-y md:divide-border` is flagged: write `md:divide-y divide-border`).
 const DIVIDER_UTILITY = String.raw`(^|[\s:])divide-[xy](-\d+|-\[[^\]\s]+\])?(?=\s|$)`;
-const DIVIDER_COLOUR = String.raw`(^|[\s:])divide-(?![xy](-|\s|$)|solid|dashed|dotted|double|none)\S`;
+const DIVIDER_COLOUR = String.raw`(^|\s)divide-(?![xy](-|\s|$)|solid|dashed|dotted|double|none)\S`;
 const BARE_DIVIDER_VALUE = `/^(?![\\s\\S]*${DIVIDER_COLOUR})(?=[\\s\\S]*${DIVIDER_UTILITY})/`;
 const BARE_DIVIDER_SELECTOR = {
   selector: `:matches(Literal[value=${BARE_DIVIDER_VALUE}], TemplateElement[value.cooked=${BARE_DIVIDER_VALUE}])`,
   message:
-    "A divide-y/divide-x with no colour draws a black line (Tailwind 4). Name the colour (divide-border), or for a dashboard list put the rows in ListCardRows inside a ListCard (shared/components/ui/list-card; docs/ENGINEERING_RULES_FRONTEND.md § Reuse the repo's UI primitives).",
+    "A divide-y/divide-x with no colour draws a black line (Tailwind 4). Name an unprefixed colour (divide-border), or for a dashboard list put the rows in ListCardRows inside a ListCard (shared/components/ui/list-card; docs/ENGINEERING_RULES_FRONTEND.md § Reuse the repo's UI primitives).",
 };
 // A hand-drawn red field message is the role-less half of the same defect (TD57-S17): a `<p>` with
 // `text-red-*` that a manager reads as "this input is wrong" but that skips FieldFeedback (the id,

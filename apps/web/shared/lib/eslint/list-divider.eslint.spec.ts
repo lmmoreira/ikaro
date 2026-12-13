@@ -40,6 +40,18 @@ describe('bare divider ban', () => {
       ['a stacked variant prefix', 'export const A = () => <ul className="hover:md:divide-x" />;'],
       ['a width-qualified divider', 'export const A = () => <ul className="divide-y-2" />;'],
       ['an arbitrary-width divider', 'export const A = () => <ul className="divide-x-[3px]" />;'],
+      [
+        'a colour that only applies from a breakpoint',
+        'export const A = () => <ul className="divide-y md:divide-border" />;',
+      ],
+      [
+        'a colour that only applies on hover',
+        'export const A = () => <ul className="divide-y hover:divide-border" />;',
+      ],
+      [
+        'a prefixed divider with a prefixed colour (write the colour unprefixed)',
+        'export const A = () => <ul className="md:divide-y md:divide-border" />;',
+      ],
       ['a class among others', 'export const A = () => <ul className="mt-2 divide-y text-sm" />;'],
     ])('%s', (_name, source) => {
       for (const path of [LIST_PATH, HOTSITE_PATH]) {
@@ -78,10 +90,6 @@ describe('bare divider ban', () => {
       [
         'a divider with the muted token',
         'export const A = () => <ul className="divide-y divide-muted" />;',
-      ],
-      [
-        'a prefixed divider with a prefixed colour',
-        'export const A = () => <ul className="md:divide-y md:divide-border" />;',
       ],
       [
         'a width-qualified divider with a colour',
