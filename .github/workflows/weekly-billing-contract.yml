@@ -1,0 +1,115 @@
+name: Weekly — Billing Provider Contract (Asaas sandbox)
+
+# Plays the shared billing-provider contract suite against the Asaas sandbox, so a change of the
+# Asaas contract (a field, a limit, a refusal rule) shows up here and not as a failed real charge.
+# Not a required check on `main`: a failure opens (or comments on) one issue and blocks nothing.
+# This repository and its logs are public: the log carries case names and counts only, the failure
+# issue carries failing case names and a run link only (docs/GITHUB_WORKFLOWS_GUIDELINES.md § 7).
+# Needs one repository secret, `ASAAS_API_KEY_SANDBOX` (the sandbox key of the Secret Manager entry
+# `asaas-api-key` in staging); the job never receives a webhook, so it holds no webhook token.
+
+on:
+  schedule:
+    - cron: '0 9 * * 1' # Every Monday at 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-billing-contract
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    name: Asaas sandbox contract suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      failed: ${{ steps.suite.outputs.failed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      # Without the key the sandbox spec skips every case and Jest still exits 0: a green run that
+      # proved nothing. The key must be there, and at least one case must have run.
+      - name: Play the sandbox contract suite
+        id: suite
+        env:
+          ASAAS_API_KEY_SANDBOX: ${{ secrets.ASAAS_API_KEY_SANDBOX }}
+          NODE_OPTIONS: --max-old-space-size=4096
+          RESULTS: ${{ runner.temp }}/contract-results.json
+        run: |
+          if [ -z "$ASAAS_API_KEY_SANDBOX" ]; then
+            echo "::error::The repository secret ASAAS_API_KEY_SANDBOX is not set."
+            exit 1
+          fi
+          status=0
+          # `summary` prints counts only: a failed case's received values (a hosted link, a name)
+          # never reach the public log; the case names are printed below.
+          pnpm --filter @ikaro/backend exec jest --selectProjects unit \
+            --testPathPatterns 'asaas-billing\.provider\.contract\.spec' \
+            --reporters=summary --json --outputFile="$RESULTS" || status=$?
+          node -e '
+            const fs = require("node:fs");
+            const results = JSON.parse(fs.readFileSync(process.env.RESULTS, "utf8"));
+            const cases = results.testResults.flatMap((suite) => suite.assertionResults);
+            for (const c of cases) console.log(`${c.status.toUpperCase().padEnd(8)}${c.fullName}`);
+            const failed = cases.filter((c) => c.status === "failed").map((c) => c.fullName);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `failed<<END_OF_CASES\n${failed.join("\n")}\nEND_OF_CASES\n`);
+            if (results.numPassedTests === 0) {
+              console.log("No case ran: the sandbox key did not reach the suite.");
+              process.exit(1);
+            }
+          '
+          exit "$status"
+
+  report-failure:
+    name: Report the failure
+    needs: contract
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # One open issue at a time: a later failure comments on it instead of opening another.
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_CASES: ${{ needs.contract.outputs.failed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: Weekly billing contract failing
+        run: |
+          {
+            echo "The weekly Asaas sandbox contract run failed: $RUN_URL"
+            echo
+            if [ -n "$FAILED_CASES" ]; then
+              echo "Failing cases:"
+              echo
+              printf '%s\n' "$FAILED_CASES" | sed 's/^/- /'
+            else
+              echo "No case was reported: the run failed before or around the suite, see the link."
+            fi
+          } > "$RUNNER_TEMP/body.md"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" \
+            --json number,title --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")"
+          if [ -z "$number" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+          fi

@@ -93,7 +93,7 @@ const IDENTITY = {
 const METHODS: readonly PaymentMethod[] = ['PIX', 'BOLETO', 'CARD'];
 const BRAZIL_ZONE = 'America/Sao_Paulo';
 // One run's references never meet an earlier run's: the sandbox keeps every charge it was ever given,
-// and a nightly that reused `contract-charge-1` would be handed last night's (paid) charge back.
+// and a weekly run that reused `contract-charge-1` would be handed the previous run's (paid) charge back.
 const RUN_ID = Date.now().toString(36);
 // The sandbox is shared with staging, so a customer the contract creates is recognisable by its
 // `externalReference` prefix (a clean-up filter) and, like the charges, is new for every run.
@@ -680,7 +680,7 @@ export function casesRunOn(capabilities: ContractCapabilities, mode: ContractMod
 
 /**
  * The provider-agnostic behaviour of `BillingProviderPort`. It runs against the fake on every PR
- * and against the Asaas sandbox nightly; a case only the fake can produce is a `FAKE_ONLY` row, and a
+ * and against the Asaas sandbox weekly; a case only the fake can produce is a `FAKE_ONLY` row, and a
  * case needing a capability the runner leaves off is skipped by its row, never by a code branch. A
  * change to the port changes this suite first.
  */
