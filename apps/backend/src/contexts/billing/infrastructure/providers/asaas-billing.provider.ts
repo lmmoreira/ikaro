@@ -82,8 +82,8 @@ export class AsaasBillingProvider implements BillingProviderPort {
     return { providerCustomerId: await this.createCustomer(tenantId, body) };
   }
 
-  // The stored id first (an update by id never looks one up, so two charges of one tenant cannot each
-  // create a customer), then the lookup by our tenant id.
+  // The stored id when there is one (an update by id never looks one up, so two charges of one tenant
+  // cannot each create a customer); the lookup by our tenant id only when none is stored.
   private async findCustomer(
     tenantId: string,
     knownProviderCustomerId: string | null,
@@ -96,7 +96,10 @@ export class AsaasBillingProvider implements BillingProviderPort {
           ? await this.restoreCustomer(knownProviderCustomerId)
           : known.body;
       }
-      if (known.status !== 200 && known.status !== 404) throw this.failureOf(known);
+      // The account is bound to this customer for good: a customer Asaas does not know (404) is
+      // never replaced by another one found or created here, because the caller would refuse it and
+      // the charge could never be created. It fails closed (NOT_FOUND) for an operator to look at.
+      throw this.failureOf(known);
     }
     return (await this.customersByReference(tenantId))[0] ?? null;
   }

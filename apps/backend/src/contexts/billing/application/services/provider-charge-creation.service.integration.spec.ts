@@ -226,4 +226,31 @@ describe('ProviderChargeCreationService (integration): racers settle on the olde
       stub.callsTo('POST', '/payments').map((call) => (call.body as { customer: string }).customer),
     ).toEqual(['cus_oldest', 'cus_oldest']);
   });
+
+  it('creates no charge and no customer when the stored customer is unknown to Asaas', async () => {
+    tenant = await world.seedSubscription({
+      configure: (b) => b.withTrialEndsAt(null).withMerchantProfileKey('BRL_ASAAS_SANDBOX'),
+    });
+    await world.accounts.assignProviderCustomer(tenant.tenantId, 'ASAAS', 'cus_gone');
+    const callsBefore = stub.callsTo('POST', '/customers').length;
+    stub.on('GET', '/customers/cus_gone', { status: 404 });
+    const charge = await world.seedCharge(tenant, {
+      dueDate: addDaysUTC(todayUTC(), 7),
+      period: [todayUTC(), addDaysUTC(todayUTC(), 30)],
+      ready: false,
+    });
+
+    const result = await world.creation.execute({
+      tenantId: tenant.tenantId,
+      chargeId: charge.id,
+      correlationId: 'corr-gone',
+    });
+
+    expect(result).toBe('PROVIDER_FAILED');
+    expect((await world.accounts.findByTenantId(tenant.tenantId))?.providerCustomerId).toBe(
+      'cus_gone',
+    );
+    expect(stub.callsTo('POST', '/customers')).toHaveLength(callsBefore);
+    expect((await world.chargeRows(tenant.tenantId))[0].providerCreationStatus).toBe('PENDING');
+  });
 });

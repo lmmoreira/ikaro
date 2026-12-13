@@ -152,14 +152,16 @@ describe('AsaasBillingProvider.ensureCustomer', () => {
     expect(stub.callsTo('POST', '/customers')[0].body).toMatchObject({ cpfCnpj: '12ABC34501DE35' });
   });
 
-  it('falls back to the lookup when the stored customer no longer exists at the provider', async () => {
-    const stub = new AsaasStub()
-      .on('GET', '/customers/cus_gone', { status: 404 })
-      .on('GET', '/customers', list([customerPayload({ id: 'cus_other' })]));
+  it('fails closed when the stored customer is unknown to Asaas: no lookup, no new customer', async () => {
+    const stub = new AsaasStub().on('GET', '/customers/cus_gone', { status: 404 });
 
-    const result = await stub.provider().ensureCustomer(TENANT_ID, IDENTITY, 'cus_gone');
-
-    expect(result.providerCustomerId).toBe('cus_other');
+    await expect(
+      stub.provider().ensureCustomer(TENANT_ID, IDENTITY, 'cus_gone'),
+    ).rejects.toMatchObject({
+      reason: 'NOT_FOUND',
+    });
+    expect(stub.callsTo('GET', '/customers')).toHaveLength(0);
+    expect(stub.callsTo('POST', '/customers')).toHaveLength(0);
   });
 
   it('picks the oldest customer of the reference, then the lowest id, and skips a deleted one', async () => {
