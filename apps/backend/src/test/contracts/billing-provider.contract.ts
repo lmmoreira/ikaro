@@ -13,6 +13,14 @@ import type {
   NormalizedProviderEvent,
   PaymentMethod,
 } from '../../contexts/billing/domain/provider-events';
+import {
+  CONTRACT_CASES,
+  contractCaseRow,
+  type ContractCapabilities,
+  type ContractCaseRow,
+} from './billing-provider.contract-cases';
+
+export type { ContractCapabilities };
 
 export interface ContractDelivery {
   readonly body: string;
@@ -34,7 +42,7 @@ export interface ContractScenarios {
   refund(providerChargeId: string, kind: 'FULL' | 'PARTIAL'): Promise<void>;
   /** A dispute is opened: the charge stays paid. */
   openDispute(providerChargeId: string): Promise<void>;
-  /** A dispute is lost. The Asaas event that finalises one is unobserved (G5), so this is fake-only until M26-S37. */
+  /** A dispute is lost. The Asaas event that finalises one is unobserved (G5), so this is fake-only until it is verified. */
   chargeback(providerChargeId: string): Promise<void>;
   failNextCall(reason: ProviderRequestFailure): void;
   pauseWebhookQueue(): void;
@@ -51,25 +59,38 @@ export interface BillingProviderContractHarness {
   now(): Date;
 }
 
-export interface ContractCapabilities {
-  readonly methodSequences: boolean;
-  readonly overdue: boolean;
-  readonly refund: boolean;
-  readonly chargeback: boolean;
-  readonly deliveryControl: boolean;
-  readonly queuePause: boolean;
-  readonly autoBilling: boolean;
-}
+/** Which implementation a run is for: the fake plays every case its capabilities allow, the sandbox only those a sandbox can produce. */
+export type ContractMode = 'FAKE' | 'SANDBOX';
+
+type CreateHarness = () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>;
+type CaseBody = () => Promise<void>;
+/** How a registration function declares one case: by title, which must be a row of `CONTRACT_CASES`. */
+export type AddCase = (title: string, body: CaseBody) => void;
 
 const TENANT_ID = '10000000-0000-4000-8000-000000000001';
+const OTHER_TENANT_ID = '10000000-0000-4000-8000-000000000002';
+const NO_TAX_ID_TENANT_ID = '10000000-0000-4000-8000-000000000003';
+const RENAMED_TENANT_ID = '10000000-0000-4000-8000-000000000004';
 const IDENTITY = {
-  name: 'Lava Rápido Ltda',
+  name: 'Ikaro contract test',
   email: 'contato@example.com',
   taxId: '11222333000181',
   countryCode: 'BR',
+  address: {
+    street: 'Rua Teste',
+    number: '100',
+    complement: 'Sala 1',
+    neighborhood: 'Centro',
+    city: 'São Paulo',
+    state: 'SP',
+    postalCode: '01310100',
+  },
 };
 const METHODS: readonly PaymentMethod[] = ['PIX', 'BOLETO', 'CARD'];
 const BRAZIL_ZONE = 'America/Sao_Paulo';
+// One run's references never meet an earlier run's: the sandbox keeps every charge it was ever given,
+// and a nightly that reused `contract-charge-1` would be handed last night's (paid) charge back.
+const RUN_ID = Date.now().toString(36);
 
 let referenceCounter = 0;
 
@@ -93,16 +114,23 @@ function chargeInput(
     taxBehavior: 'INCLUSIVE',
     customerLocation: { countryCode: 'BR' },
     description: 'Assinatura Ikaro',
-    externalReference: `contract-charge-${referenceCounter}`,
-    returnUrl: 'https://app.example.com/dashboard/billing',
+    externalReference: `contract-charge-${RUN_ID}-${referenceCounter}`,
+    // A real hosted-page return: Asaas refuses it until a site is registered on the account (A25), and
+    // the adapter must create the charge anyway.
+    returnUrl: 'https://app.example.com/dashboard/billing?payment=return&charge=contract',
     ...overrides,
   };
+}
+
+async function customerOf(harness: BillingProviderContractHarness): Promise<string> {
+  const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY, null);
+  return providerCustomerId;
 }
 
 async function newCharge(
   harness: BillingProviderContractHarness,
 ): Promise<{ providerChargeId: string; providerCustomerId: string }> {
-  const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
+  const providerCustomerId = await customerOf(harness);
   const created = await harness.provider.createCharge(chargeInput(harness, providerCustomerId));
   return { providerChargeId: created.providerChargeId, providerCustomerId };
 }
@@ -133,28 +161,44 @@ async function drainEvents(
   return parse(harness, deliveries).filter((event) => event.type !== 'Ignored');
 }
 
-function registerCoreCases(
-  create: () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>,
-): void {
-  it('creates a customer once per tenant', async () => {
+function registerCustomerCases(create: CreateHarness, add: AddCase): void {
+  add('creates a customer once per tenant', async () => {
     const { provider } = await create();
 
-    const first = await provider.ensureCustomer(TENANT_ID, IDENTITY);
-    const again = await provider.ensureCustomer(TENANT_ID, IDENTITY);
-    const other = await provider.ensureCustomer('10000000-0000-4000-8000-000000000002', IDENTITY);
+    const first = await provider.ensureCustomer(TENANT_ID, IDENTITY, null);
+    const again = await provider.ensureCustomer(TENANT_ID, IDENTITY, null);
+    const other = await provider.ensureCustomer(OTHER_TENANT_ID, IDENTITY, null);
 
     expect(again.providerCustomerId).toBe(first.providerCustomerId);
     expect(other.providerCustomerId).not.toBe(first.providerCustomerId);
   });
 
-  it('creates a charge with a hosted payment link', async () => {
+  add('updates the customer when the identity changes and finds it by the stored id', async () => {
+    const { provider } = await create();
+    const first = await provider.ensureCustomer(RENAMED_TENANT_ID, IDENTITY, null);
+
+    const renamed = await provider.ensureCustomer(
+      RENAMED_TENANT_ID,
+      { ...IDENTITY, name: `${IDENTITY.name} renamed ${RUN_ID}` },
+      first.providerCustomerId,
+    );
+
+    expect(renamed.providerCustomerId).toBe(first.providerCustomerId);
+  });
+}
+
+function registerChargeCases(create: CreateHarness, add: AddCase): void {
+  add('creates a charge with a hosted payment link', async () => {
     const harness = await create();
-    const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
+    const providerCustomerId = await customerOf(harness);
 
     const created = await harness.provider.createCharge(chargeInput(harness, providerCustomerId));
 
     expect(created.paymentUrl).toMatch(/^https?:\/\//);
-    expect(created.expiresAt.getTime()).toBeGreaterThan(harness.now().getTime());
+    // A provider that documents no expiry answers `null`; one that does must answer a future instant.
+    if (created.expiresAt !== null) {
+      expect(created.expiresAt.getTime()).toBeGreaterThan(harness.now().getTime());
+    }
     expect(created.totalMinor).toBe(4900);
     expect(created.tax.totalTaxMinor).toBe(0);
     const status = await harness.provider.fetchChargeStatus(created.providerChargeId);
@@ -169,10 +213,9 @@ function registerCoreCases(
     });
   });
 
-  it('returns the same charge when created twice with one external reference', async () => {
+  add('returns the same charge when created twice with one external reference', async () => {
     const harness = await create();
-    const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
-    const input = chargeInput(harness, providerCustomerId);
+    const input = chargeInput(harness, await customerOf(harness));
 
     const first = await harness.provider.createCharge(input);
     const again = await harness.provider.createCharge(input);
@@ -180,20 +223,19 @@ function registerCoreCases(
     expect(again.providerChargeId).toBe(first.providerChargeId);
   });
 
-  it('rejects a charge for a customer location that is not valid', async () => {
+  add('rejects a charge for a customer location that is not valid', async () => {
     const harness = await create();
-    const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
 
     const attempt = harness.provider.createCharge(
-      chargeInput(harness, providerCustomerId, { customerLocation: { countryCode: '' } }),
+      chargeInput(harness, await customerOf(harness), { customerLocation: { countryCode: '' } }),
     );
 
     await expect(attempt).rejects.toMatchObject({ reason: 'INVALID_LOCATION' });
   });
 
-  it('rejects a new charge due before today and accepts one due today', async () => {
+  add('rejects a new charge due before today and accepts one due today', async () => {
     const harness = await create();
-    const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
+    const providerCustomerId = await customerOf(harness);
 
     const yesterday = harness.provider.createCharge(
       chargeInput(harness, providerCustomerId, { dueDate: dueDateIn(harness, -1) }),
@@ -206,22 +248,22 @@ function registerCoreCases(
     await expect(today).resolves.toBeDefined();
   });
 
-  it('rejects an external reference longer than 100 characters', async () => {
+  add('rejects an external reference longer than 100 characters', async () => {
     const harness = await create();
-    const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
 
     const attempt = harness.provider.createCharge(
-      chargeInput(harness, providerCustomerId, { externalReference: 'r'.repeat(101) }),
+      chargeInput(harness, await customerOf(harness), { externalReference: 'r'.repeat(101) }),
     );
 
     await expect(attempt).rejects.toMatchObject({ reason: 'INVALID_REFERENCE' });
   });
 
-  it('rejects a charge for a customer that has no tax id', async () => {
+  add('rejects a charge for a customer that has no tax id', async () => {
     const harness = await create();
     const { providerCustomerId } = await harness.provider.ensureCustomer(
-      '10000000-0000-4000-8000-000000000003',
+      NO_TAX_ID_TENANT_ID,
       { ...IDENTITY, taxId: null },
+      null,
     );
 
     const attempt = harness.provider.createCharge(chargeInput(harness, providerCustomerId));
@@ -229,17 +271,19 @@ function registerCoreCases(
     await expect(attempt).rejects.toMatchObject({ reason: 'TAX_ID_REQUIRED' });
   });
 
-  it('regenerates the payment link', async () => {
+  add('regenerates the payment link', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
 
     const link = await harness.provider.regeneratePaymentLink(providerChargeId);
 
     expect(link.paymentUrl).toMatch(/^https?:\/\//);
-    expect(link.expiresAt.getTime()).toBeGreaterThan(harness.now().getTime());
+    if (link.expiresAt !== null) {
+      expect(link.expiresAt.getTime()).toBeGreaterThan(harness.now().getTime());
+    }
   });
 
-  it('cancels a pending charge, and cancelling again does not fail', async () => {
+  add('cancels a pending charge, and cancelling again does not fail', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
 
@@ -249,24 +293,26 @@ function registerCoreCases(
     expect((await harness.provider.fetchChargeStatus(providerChargeId)).state).toBe('CANCELED');
   });
 
-  // Sandbox-live from M26-S37 (TD64): finding the invoice of a charge whose creation answer was lost.
-  it('finds a charge by its external reference, with its status, and finds none for an unknown one', async () => {
-    const harness = await create();
-    const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
-    const input = chargeInput(harness, providerCustomerId);
-    const created = await harness.provider.createCharge(input);
+  // TD64: finding the invoice of a charge whose creation answer was lost.
+  add(
+    'finds a charge by its external reference, with its status, and finds none for an unknown one',
+    async () => {
+      const harness = await create();
+      const input = chargeInput(harness, await customerOf(harness));
+      const created = await harness.provider.createCharge(input);
 
-    const found = await harness.provider.findChargeByReference(input.externalReference);
+      const found = await harness.provider.findChargeByReference(input.externalReference);
 
-    expect(found.map((charge) => charge.providerChargeId)).toEqual([created.providerChargeId]);
-    expect(found[0].state).toBe('PENDING');
-    expect(found[0].externalReference).toBe(input.externalReference);
-    await expect(harness.provider.findChargeByReference('contract-never-created')).resolves.toEqual(
-      [],
-    );
-  });
+      expect(found.map((charge) => charge.providerChargeId)).toEqual([created.providerChargeId]);
+      expect(found[0].state).toBe('PENDING');
+      expect(found[0].externalReference).toBe(input.externalReference);
+      await expect(
+        harness.provider.findChargeByReference(`contract-never-created-${RUN_ID}`),
+      ).resolves.toEqual([]);
+    },
+  );
 
-  it('refuses to cancel a paid charge with ChargeAlreadyPaidError', async () => {
+  add('refuses to cancel a paid charge with ChargeAlreadyPaidError', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
     await scenario(harness, 'pay')(providerChargeId, 'PIX');
@@ -275,14 +321,16 @@ function registerCoreCases(
       ChargeAlreadyPaidError,
     );
   });
+}
 
-  it('reads an unknown body as an invalid webhook', async () => {
+function registerWebhookCases(create: CreateHarness, add: AddCase): void {
+  add('reads an unknown body as an invalid webhook', async () => {
     const { provider } = await create();
 
     expect(() => provider.parseWebhook('not json', {})).toThrow(InvalidProviderWebhookError);
   });
 
-  it('normalises an event type it does not handle to Ignored', async () => {
+  add('normalises an event type it does not handle to Ignored', async () => {
     const harness = await create();
 
     const event = harness.provider.parseWebhook(scenario(harness, 'unknownEventBody')(), {});
@@ -290,7 +338,7 @@ function registerCoreCases(
     expect(event.type).toBe('Ignored');
   });
 
-  it('normalises the same webhook body to the same event every time', async () => {
+  add('normalises the same webhook body to the same event every time', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
     await scenario(harness, 'pay')(providerChargeId, 'PIX');
@@ -304,29 +352,25 @@ function registerCoreCases(
   });
 }
 
-function registerPaymentCases(
-  create: () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>,
-): void {
-  it.each(METHODS)('records a %s payment as paid with its method and receipt', async (method) => {
-    const harness = await create();
-    const { providerChargeId } = await newCharge(harness);
+function registerPaymentCases(create: CreateHarness, add: AddCase): void {
+  for (const method of METHODS) {
+    add(`records a ${method} payment as paid with its method and receipt`, async () => {
+      const harness = await create();
+      const { providerChargeId } = await newCharge(harness);
 
-    await scenario(harness, 'pay')(providerChargeId, method);
+      await scenario(harness, 'pay')(providerChargeId, method);
 
-    expect(await harness.provider.fetchChargeStatus(providerChargeId)).toMatchObject({
-      state: 'PAID',
-      paymentMethod: method,
+      const status = await harness.provider.fetchChargeStatus(providerChargeId);
+      expect(status).toMatchObject({ state: 'PAID', paymentMethod: method });
+      // Asaas reports a payment date, not an instant: `paidAt` is an instant or `null`, never a wrong one.
+      expect(status.paidAt === null || status.paidAt instanceof Date).toBe(true);
+      expect(status.receiptUrl).toMatch(/^https?:\/\//);
     });
-    const status = await harness.provider.fetchChargeStatus(providerChargeId);
-    expect(status.paidAt).toBeInstanceOf(Date);
-    expect(status.receiptUrl).toMatch(/^https?:\/\//);
-  });
+  }
 }
 
-function registerSequenceCases(
-  create: () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>,
-): void {
-  it('emits only RECEIVED for a Pix payment', async () => {
+function registerSequenceCases(create: CreateHarness, add: AddCase): void {
+  add('emits only RECEIVED for a Pix payment', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
     await scenario(harness, 'pay')(providerChargeId, 'PIX');
@@ -336,18 +380,21 @@ function registerSequenceCases(
     expect(events.map((event) => event.type)).toEqual(['PaymentConfirmed']);
   });
 
-  it('emits CONFIRMED then RECEIVED for a boleto, both normalised as the paid signal', async () => {
-    const harness = await create();
-    const { providerChargeId } = await newCharge(harness);
-    await scenario(harness, 'pay')(providerChargeId, 'BOLETO');
+  add(
+    'emits CONFIRMED then RECEIVED for a boleto, both normalised as the paid signal',
+    async () => {
+      const harness = await create();
+      const { providerChargeId } = await newCharge(harness);
+      await scenario(harness, 'pay')(providerChargeId, 'BOLETO');
 
-    const events = await drainEvents(harness);
+      const events = await drainEvents(harness);
 
-    expect(events.map((event) => event.type)).toEqual(['PaymentConfirmed', 'PaymentConfirmed']);
-    expect(new Set(events.map((event) => event.providerEventId)).size).toBe(2);
-  });
+      expect(events.map((event) => event.type)).toEqual(['PaymentConfirmed', 'PaymentConfirmed']);
+      expect(new Set(events.map((event) => event.providerEventId)).size).toBe(2);
+    },
+  );
 
-  it('emits CONFIRMED for a card now and RECEIVED only when it settles', async () => {
+  add('emits CONFIRMED for a card now and RECEIVED only when it settles', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
     await scenario(harness, 'pay')(providerChargeId, 'CARD');
@@ -361,26 +408,23 @@ function registerSequenceCases(
   });
 }
 
-function registerLifecycleCases(
-  create: () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>,
-  capabilities: ContractCapabilities,
-): void {
-  if (capabilities.overdue) {
-    it('marks an unpaid charge overdue', async () => {
-      const harness = await create();
-      const { providerChargeId } = await newCharge(harness);
+function registerLifecycleCases(create: CreateHarness, add: AddCase): void {
+  add('marks an unpaid charge overdue', async () => {
+    const harness = await create();
+    const { providerChargeId } = await newCharge(harness);
 
-      await scenario(harness, 'overdue')(providerChargeId);
+    await scenario(harness, 'overdue')(providerChargeId);
 
-      expect((await harness.provider.fetchChargeStatus(providerChargeId)).state).toBe('OVERDUE');
-      expect((await drainEvents(harness)).map((event) => event.type)).toEqual(['PaymentOverdue']);
-    });
-  }
-  if (capabilities.refund) {
-    it.each([
-      ['FULL', 'REFUNDED', 'PaymentRefunded'],
-      ['PARTIAL', 'PARTIALLY_REFUNDED', 'PaymentPartiallyRefunded'],
-    ] as const)('refunds a paid charge (%s)', async (kind, state, eventType) => {
+    expect((await harness.provider.fetchChargeStatus(providerChargeId)).state).toBe('OVERDUE');
+    expect((await drainEvents(harness)).map((event) => event.type)).toEqual(['PaymentOverdue']);
+  });
+
+  const refunds = [
+    ['FULL', 'REFUNDED', 'PaymentRefunded'],
+    ['PARTIAL', 'PARTIALLY_REFUNDED', 'PaymentPartiallyRefunded'],
+  ] as const;
+  for (const [kind, state, eventType] of refunds) {
+    add(`refunds a paid charge (${kind})`, async () => {
       const harness = await create();
       const { providerChargeId } = await newCharge(harness);
       await scenario(harness, 'pay')(providerChargeId, 'CARD');
@@ -392,25 +436,27 @@ function registerLifecycleCases(
       expect((await drainEvents(harness)).map((event) => event.type)).toEqual([eventType]);
     });
   }
-  if (capabilities.chargeback) {
-    it('reports an opened dispute as an observation, never a chargeback', async () => {
-      const harness = await create();
-      const { providerChargeId } = await newCharge(harness);
-      await scenario(harness, 'pay')(providerChargeId, 'CARD');
-      await drainEvents(harness);
 
-      await scenario(harness, 'openDispute')(providerChargeId);
+  add('reports an opened dispute as an observation, never a chargeback', async () => {
+    const harness = await create();
+    const { providerChargeId } = await newCharge(harness);
+    await scenario(harness, 'pay')(providerChargeId, 'CARD');
+    await drainEvents(harness);
 
-      expect(await harness.provider.fetchChargeStatus(providerChargeId)).toMatchObject({
-        state: 'PAID',
-        disputeOpen: true,
-      });
-      expect((await drainEvents(harness)).map((event) => event.type)).toEqual([
-        'PaymentDisputeOpened',
-      ]);
+    await scenario(harness, 'openDispute')(providerChargeId);
+
+    expect(await harness.provider.fetchChargeStatus(providerChargeId)).toMatchObject({
+      state: 'PAID',
+      disputeOpen: true,
     });
+    expect((await drainEvents(harness)).map((event) => event.type)).toEqual([
+      'PaymentDisputeOpened',
+    ]);
+  });
 
-    it('reports a lost dispute as a chargeback (fake only until the Asaas event is verified)', async () => {
+  add(
+    'reports a lost dispute as a chargeback (fake only until the Asaas event is verified)',
+    async () => {
       const harness = await create();
       const { providerChargeId } = await newCharge(harness);
       await scenario(harness, 'pay')(providerChargeId, 'CARD');
@@ -422,18 +468,15 @@ function registerLifecycleCases(
         state: 'CHARGEBACK',
         disputeOpen: false,
       });
-
       expect((await drainEvents(harness)).map((event) => event.type)).toEqual([
         'PaymentChargeback',
       ]);
-    });
-  }
+    },
+  );
 }
 
-function registerDeliveryCases(
-  create: () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>,
-): void {
-  it('delivers a duplicate with the same event id', async () => {
+function registerDeliveryCases(create: CreateHarness, add: AddCase): void {
+  add('delivers a duplicate with the same event id', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
     await scenario(harness, 'pay')(providerChargeId, 'PIX');
@@ -444,7 +487,7 @@ function registerDeliveryCases(
     expect(events[1]).toEqual(events[0]);
   });
 
-  it('delivers out of order and every webhook still reads', async () => {
+  add('delivers out of order and every webhook still reads', async () => {
     const harness = await create();
     const { providerChargeId } = await newCharge(harness);
     await scenario(harness, 'pay')(providerChargeId, 'BOLETO');
@@ -459,7 +502,7 @@ function registerDeliveryCases(
     ]);
   });
 
-  it('holds a delivery back by the requested delay', async () => {
+  add('holds a delivery back by the requested delay', async () => {
     const harness = await create();
     await newCharge(harness);
 
@@ -469,9 +512,8 @@ function registerDeliveryCases(
     expect(deliveries.every((delivery) => delivery.delayMs === 5000)).toBe(true);
   });
 
-  it.each(['UNAVAILABLE', 'LINK_EXPIRED'] as const)(
-    'fails the next call once with %s',
-    async (reason) => {
+  for (const reason of ['UNAVAILABLE', 'LINK_EXPIRED'] as const) {
+    add(`fails the next call once with ${reason}`, async () => {
       const harness = await create();
       const { providerChargeId } = await newCharge(harness);
       scenario(harness, 'failNextCall')(reason);
@@ -480,63 +522,95 @@ function registerDeliveryCases(
         ProviderRequestError,
       );
       await expect(harness.provider.regeneratePaymentLink(providerChargeId)).resolves.toBeDefined();
-    },
-  );
+    });
+  }
 }
 
-function registerHealthAndAutoBillingCases(
-  create: () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>,
+function registerHealthAndAutoBillingCases(create: CreateHarness, add: AddCase): void {
+  add('reads the webhook queue health and leaves a healthy queue alone', async () => {
+    const { provider, merchantProfileKey } = await create();
+
+    expect((await provider.readAccountHealth(merchantProfileKey)).queuePaused).toBe(false);
+    await provider.reenableWebhookQueue(merchantProfileKey);
+
+    expect((await provider.readAccountHealth(merchantProfileKey)).queuePaused).toBe(false);
+  });
+
+  add('reports a paused webhook queue and recovers it', async () => {
+    const harness = await create();
+    expect(await harness.provider.readAccountHealth(harness.merchantProfileKey)).toEqual({
+      webhookStatus: 'OK',
+      queuePaused: false,
+    });
+
+    scenario(harness, 'pauseWebhookQueue')();
+    expect(await harness.provider.readAccountHealth(harness.merchantProfileKey)).toEqual({
+      webhookStatus: 'PAUSED',
+      queuePaused: true,
+    });
+
+    await harness.provider.reenableWebhookQueue(harness.merchantProfileKey);
+    expect(
+      (await harness.provider.readAccountHealth(harness.merchantProfileKey)).webhookStatus,
+    ).toBe('OK');
+  });
+
+  add('starts and revokes automatic billing', async () => {
+    const harness = await create();
+    const providerCustomerId = await customerOf(harness);
+
+    const started = await harness.provider.startAutoBilling(providerCustomerId, 'PIX_AUTOMATICO');
+
+    expect(started.authorizationUrl).toMatch(/^https?:\/\//);
+    await expect(harness.provider.revokeAutoBilling(providerCustomerId)).resolves.toBeUndefined();
+  });
+}
+
+/**
+ * Declares every case of the suite, by title, through `add`. It carries no capability or mode
+ * switch: which cases a run plays is `casesRunOn`'s decision, made from the rows of `CONTRACT_CASES`,
+ * so the audit can enumerate the whole suite without playing any of it.
+ */
+export function registerContractCases(create: CreateHarness, add: AddCase): void {
+  registerCustomerCases(create, add);
+  registerChargeCases(create, add);
+  registerWebhookCases(create, add);
+  registerPaymentCases(create, add);
+  registerSequenceCases(create, add);
+  registerLifecycleCases(create, add);
+  registerDeliveryCases(create, add);
+  registerHealthAndAutoBillingCases(create, add);
+}
+
+function runsOn(
+  row: ContractCaseRow,
   capabilities: ContractCapabilities,
-): void {
-  if (capabilities.queuePause) {
-    it('reports a paused webhook queue and recovers it', async () => {
-      const harness = await create();
-      expect(await harness.provider.readAccountHealth(harness.merchantProfileKey)).toEqual({
-        webhookStatus: 'OK',
-        queuePaused: false,
-      });
+  mode: ContractMode,
+): boolean {
+  const capable = row.requires === undefined || capabilities[row.requires];
+  return capable && (mode === 'FAKE' || row.tag !== 'FAKE_ONLY');
+}
 
-      scenario(harness, 'pauseWebhookQueue')();
-      expect(await harness.provider.readAccountHealth(harness.merchantProfileKey)).toEqual({
-        webhookStatus: 'PAUSED',
-        queuePaused: true,
-      });
-
-      await harness.provider.reenableWebhookQueue(harness.merchantProfileKey);
-      expect(
-        (await harness.provider.readAccountHealth(harness.merchantProfileKey)).webhookStatus,
-      ).toBe('OK');
-    });
-  }
-  if (capabilities.autoBilling) {
-    it('starts and revokes automatic billing', async () => {
-      const harness = await create();
-      const { providerCustomerId } = await harness.provider.ensureCustomer(TENANT_ID, IDENTITY);
-
-      const started = await harness.provider.startAutoBilling(providerCustomerId, 'PIX_AUTOMATICO');
-
-      expect(started.authorizationUrl).toMatch(/^https?:\/\//);
-      await expect(harness.provider.revokeAutoBilling(providerCustomerId)).resolves.toBeUndefined();
-    });
-  }
+/** The titles a run plays: what the sandbox runner and the audit both ask. */
+export function casesRunOn(capabilities: ContractCapabilities, mode: ContractMode): string[] {
+  return CONTRACT_CASES.filter((row) => runsOn(row, capabilities, mode)).map((row) => row.title);
 }
 
 /**
  * The provider-agnostic behaviour of `BillingProviderPort`. It runs against the fake on every PR
- * and, from M26-S37, against the Asaas sandbox nightly; a case only the fake can produce is gated
- * by a capability the sandbox runner leaves off. A change to the port changes this suite first.
+ * and against the Asaas sandbox nightly; a case only the fake can produce is a `FAKE_ONLY` row, and a
+ * case needing a capability the runner leaves off is skipped by its row, never by a code branch. A
+ * change to the port changes this suite first.
  */
 export function runBillingProviderContract(
   name: string,
-  create: () => BillingProviderContractHarness | Promise<BillingProviderContractHarness>,
+  create: CreateHarness,
   capabilities: ContractCapabilities,
+  mode: ContractMode = 'FAKE',
 ): void {
   describe(`BillingProviderPort contract: ${name}`, () => {
-    registerCoreCases(create);
-    registerPaymentCases(create);
-    if (capabilities.methodSequences) registerSequenceCases(create);
-    registerLifecycleCases(create, capabilities);
-    if (capabilities.deliveryControl) registerDeliveryCases(create);
-    registerHealthAndAutoBillingCases(create, capabilities);
+    registerContractCases(create, (title, body) => {
+      if (runsOn(contractCaseRow(title), capabilities, mode)) it(title, body);
+    });
   });
 }

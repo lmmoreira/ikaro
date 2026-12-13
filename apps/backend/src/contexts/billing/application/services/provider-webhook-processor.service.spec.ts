@@ -41,7 +41,13 @@ import {
 const NOW = new Date('2026-03-10T15:00:00Z');
 const ZONE = 'America/Sao_Paulo';
 const EMAIL = 'billing@example.test';
-const IDENTITY = { name: 'Lava Rápido', email: EMAIL, taxId: '11222333000181', countryCode: 'BR' };
+const IDENTITY = {
+  name: 'Lava Rápido',
+  email: EMAIL,
+  taxId: '11222333000181',
+  countryCode: 'BR',
+  address: null,
+};
 const startOfLocalDay = (day: string): Date => new Date(`${day}T03:00:00Z`);
 const endOfLocalDay = (day: string): Date => {
   const next = new Date(`${day}T03:00:00Z`);
@@ -153,7 +159,7 @@ describe('ProviderWebhookProcessor', () => {
     }
     const subscription = subscriptionBuilder.build();
     await subscriptions.save(subscription);
-    const { providerCustomerId } = await fake.ensureCustomer(subscription.tenantId, IDENTITY);
+    const { providerCustomerId } = await fake.ensureCustomer(subscription.tenantId, IDENTITY, null);
     await accounts.save(
       new BillingAccountBuilder()
         .withTenantId(subscription.tenantId)

@@ -159,12 +159,17 @@ export function createSweepHarness() {
   // charge, which keeps its own (past) due date, is bound to it: the state the sweep finds in real
   // life, a charge created while it was still due.
   async function createAtProvider(subscription: Subscription, local: Charge): Promise<string> {
-    const { providerCustomerId } = await provider.ensureCustomer(subscription.tenantId, {
-      name: 'Lava Rápido',
-      email: 'billing@example.test',
-      taxId: '11144477735',
-      countryCode: 'BR',
-    });
+    const { providerCustomerId } = await provider.ensureCustomer(
+      subscription.tenantId,
+      {
+        name: 'Lava Rápido',
+        email: 'billing@example.test',
+        taxId: '11144477735',
+        countryCode: 'BR',
+        address: null,
+      },
+      null,
+    );
     const created = await provider.createCharge({
       merchantProfileKey: subscription.merchantProfileKey,
       providerCustomerId,

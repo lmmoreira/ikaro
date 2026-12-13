@@ -26,7 +26,13 @@ const KEYS = { 'X-Internal-Key': INTERNAL_KEY, 'X-Platform-Admin-Key': PLATFORM_
 const URL = '/internal/dev/billing/provider/simulate';
 const ZONE = 'America/Sao_Paulo';
 const EMAIL = 'billing@example.test';
-const IDENTITY = { name: 'Lava Rápido', email: EMAIL, taxId: '11222333000181', countryCode: 'BR' };
+const IDENTITY = {
+  name: 'Lava Rápido',
+  email: EMAIL,
+  taxId: '11222333000181',
+  countryCode: 'BR',
+  address: null,
+};
 
 describe('InternalDevBillingController (integration)', () => {
   describe('local', () => {
@@ -92,7 +98,7 @@ describe('InternalDevBillingController (integration)', () => {
             .withSubscriptionId(subscriptionEntity.id)
             .build(),
         );
-      const { providerCustomerId } = await fake.ensureCustomer(tenantId, IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer(tenantId, IDENTITY, null);
       await ds
         .getRepository(BillingAccountEntity)
         .insert(

@@ -65,9 +65,16 @@ export class FakeBillingProvider implements BillingProviderPort {
   async ensureCustomer(
     tenantId: string,
     identity: ProviderCustomerIdentity,
+    knownProviderCustomerId: string | null,
   ): Promise<{ providerCustomerId: string }> {
     this.consumeFailure();
-    const providerCustomerId = this.customerByTenant.get(tenantId) ?? this.newId('cus');
+    // A customer the account already stores is updated by id, as the Asaas adapter does; an id this
+    // process never issued (a restart) falls back to the tenant's own customer.
+    const known =
+      knownProviderCustomerId !== null && this.identityByCustomer.has(knownProviderCustomerId)
+        ? knownProviderCustomerId
+        : null;
+    const providerCustomerId = known ?? this.customerByTenant.get(tenantId) ?? this.newId('cus');
     this.customerByTenant.set(tenantId, providerCustomerId);
     this.identityByCustomer.set(providerCustomerId, identity);
     return { providerCustomerId };
@@ -229,7 +236,7 @@ export class FakeBillingProvider implements BillingProviderPort {
     this.enqueue('PAYMENT_CHARGEBACK_REQUESTED', charge, 'CHARGEBACK_REQUESTED');
   }
 
-  /** A dispute is *lost* by the merchant (fake only until M26-S37 observes Asaas's own event). */
+  /** A dispute is *lost* by the merchant (fake only until Asaas's own event is observed, G5). */
   simulateChargeback(providerChargeId: string): void {
     const charge = this.chargeOrThrow(providerChargeId);
     assertChargeState(charge, ['PAID'], 'charge back');

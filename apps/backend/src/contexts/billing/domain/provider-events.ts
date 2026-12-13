@@ -37,7 +37,7 @@ export type NormalizedProviderEvent =
   // A dispute the provider has only *opened*: access never changes, it is logged (UC-114 A5).
   | (ProviderChargeEventBase & { readonly type: 'PaymentDisputeOpened' })
   // A dispute the provider *decided against* the merchant. No Asaas event is verified for it yet
-  // (docs/ASAAS_PROVIDER.md A11 / G5), so only the fake produces it until M26-S37.
+  // (docs/ASAAS_PROVIDER.md A11 / G5), so only the fake produces it until the real event is observed.
   | (ProviderChargeEventBase & { readonly type: 'PaymentChargeback' })
   | (ProviderEventBase & {
       readonly type: 'AutoBillingAuthorized' | 'AutoBillingRevoked';

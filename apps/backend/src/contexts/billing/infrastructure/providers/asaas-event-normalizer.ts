@@ -36,6 +36,10 @@ const CHARGE_EVENT_TYPES: Readonly<Record<string, ChargeEventType>> = {
   PAYMENT_REFUNDED: 'PaymentRefunded',
   PAYMENT_PARTIALLY_REFUNDED: 'PaymentPartiallyRefunded',
   PAYMENT_CHARGEBACK_REQUESTED: 'PaymentDisputeOpened',
+  // Documented, not observed in the sandbox (G5, G16): both belong to a dispute still being fought, so
+  // neither is a reversal and neither changes access.
+  PAYMENT_CHARGEBACK_DISPUTE: 'PaymentDisputeOpened',
+  PAYMENT_AWAITING_CHARGEBACK_REVERSAL: 'PaymentDisputeOpened',
 };
 
 type JsonRecord = Record<string, unknown>;

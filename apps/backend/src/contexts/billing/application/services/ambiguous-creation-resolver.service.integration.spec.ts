@@ -51,12 +51,17 @@ describe('AmbiguousCreationResolverService (integration)', () => {
   };
 
   const createOrphanAtProvider = async (charge: Charge): Promise<string> => {
-    const { providerCustomerId } = await world.provider.ensureCustomer(tenant.tenantId, {
-      name: 'Lava Rápido',
-      email: 'billing@example.test',
-      taxId: '11144477735',
-      countryCode: 'BR',
-    });
+    const { providerCustomerId } = await world.provider.ensureCustomer(
+      tenant.tenantId,
+      {
+        name: 'Lava Rápido',
+        email: 'billing@example.test',
+        taxId: '11144477735',
+        countryCode: 'BR',
+        address: null,
+      },
+      null,
+    );
     const created = await world.provider.createCharge({
       merchantProfileKey: 'BRL_FAKE',
       providerCustomerId,

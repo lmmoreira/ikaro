@@ -4,6 +4,8 @@ import {
   ProviderNotSupportedError,
 } from '../../domain/errors/billing-provider.errors';
 import { MERCHANT_PROFILE_KEYS } from '../../domain/merchant-profile-key';
+import { AsaasBillingProvider } from './asaas-billing.provider';
+import { ASAAS_SANDBOX_BASE_URL, AsaasHttpClient } from './asaas-http.client';
 import { BillingProviderRegistry } from './billing-provider.registry';
 import { FakeBillingProvider } from './fake-billing.provider';
 
@@ -123,5 +125,56 @@ describe('BillingProviderRegistry', () => {
         expect(() => registry.tryResolve(key)).toThrow(MerchantProfileKeyNotAllowedError);
       },
     );
+  });
+});
+
+describe('BillingProviderRegistry with the Asaas adapter (ASAAS_API_KEY is set)', () => {
+  function registryWithAsaas(appEnv: 'local' | 'staging' | 'production'): {
+    registry: BillingProviderRegistry;
+    asaas: AsaasBillingProvider;
+  } {
+    const asaas = new AsaasBillingProvider(
+      new AsaasHttpClient({ apiKey: 'test-key', baseUrl: ASAAS_SANDBOX_BASE_URL }),
+    );
+    const registry = new BillingProviderRegistry(
+      appEnv,
+      new FakeBillingProvider(new FixedClock()),
+      asaas,
+    );
+    return { registry, asaas };
+  }
+
+  it.each(['local', 'staging'] as const)(
+    'resolves BRL_ASAAS_SANDBOX to the Asaas adapter in %s',
+    (appEnv) => {
+      const { registry, asaas } = registryWithAsaas(appEnv);
+
+      expect(registry.resolve(MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX)).toBe(asaas);
+      expect(registry.tryResolve(MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX)).toBe(asaas);
+    },
+  );
+
+  it('resolves BRL_ASAAS_LIVE to the Asaas adapter in production, and the sandbox key is refused there', () => {
+    const { registry, asaas } = registryWithAsaas('production');
+
+    expect(registry.resolve(MERCHANT_PROFILE_KEYS.BRL_ASAAS_LIVE)).toBe(asaas);
+    expect(() => registry.resolve(MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX)).toThrow(
+      MerchantProfileKeyNotAllowedError,
+    );
+  });
+
+  it('keeps the live key out of staging even though an adapter exists', () => {
+    const { registry } = registryWithAsaas('staging');
+
+    expect(() => registry.resolve(MERCHANT_PROFILE_KEYS.BRL_ASAAS_LIVE)).toThrow(
+      MerchantProfileKeyNotAllowedError,
+    );
+  });
+
+  it('still serves the fake and has no adapter for the Stripe keys', () => {
+    const { registry } = registryWithAsaas('local');
+
+    expect(registry.tryResolve(MERCHANT_PROFILE_KEYS.BRL_FAKE)).not.toBeNull();
+    expect(registry.tryResolve(MERCHANT_PROFILE_KEYS.USD_STRIPE_TEST)).toBeNull();
   });
 });

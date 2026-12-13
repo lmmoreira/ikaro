@@ -15,8 +15,8 @@ import {
  * use, minus the ones no adapter serves yet. Reconcile and self-heal both read it, so the filter
  * and its log line exist once.
  *
- * A key with no adapter (a staging sandbox key before M26-S37, a US key before M28, a live key
- * whose secret is unset) is dropped and logged at `warn`, once per call: a job that threw on it
+ * A key with no adapter (a US key before M28, an Asaas key whose secret is
+ * unset) is dropped and logged at `warn`, once per call: a job that threw on it
  * would nack, retry and dead-letter a message no retry can fix. A dropped key gets no health row
  * and no freeze evaluation, because there is no provider to be unhealthy.
  *

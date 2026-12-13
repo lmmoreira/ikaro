@@ -14,6 +14,23 @@ export interface ProviderCustomerIdentity {
   /** Asaas enforces the CPF/CNPJ when a charge is created, so it is sent at customer creation. */
   readonly taxId: string | null;
   readonly countryCode: string;
+  /**
+   * The payer's full address: the provider's automatic NFS-e needs it (docs/ASAAS_PROVIDER.md
+   * A15). `null` until the billing identity is complete; a charge is never created before that.
+   */
+  readonly address: ProviderCustomerAddress | null;
+}
+
+/** The billing identity's address in the port's own terms: no provider type and no shared VO crosses the seam. */
+export interface ProviderCustomerAddress {
+  readonly street: string;
+  readonly number: string;
+  readonly complement?: string;
+  readonly neighborhood?: string;
+  readonly city: string;
+  readonly state: string;
+  /** The postal code (CEP in Brazil), as stored. */
+  readonly postalCode: string;
 }
 
 export interface ProviderChargeLine {
@@ -50,7 +67,12 @@ export interface CreateProviderChargeInput {
 
 export interface ProviderPaymentLink {
   readonly paymentUrl: string;
-  readonly expiresAt: Date;
+  /**
+   * `null` when the provider documents no expiry for the link (Asaas does not: its `invoiceUrl`
+   * keeps loading after the charge is paid or cancelled, docs/ASAAS_PROVIDER.md § 2.2), so
+   * the caller keeps the link and re-fetches it on demand instead of inventing an expiry.
+   */
+  readonly expiresAt: Date | null;
 }
 
 export interface ProviderTaxBreakdown {
@@ -74,9 +96,17 @@ export type WebhookHeaders = Readonly<Record<string, string | undefined>>;
  * called inside `txManager.run()`. `parseWebhook` is local and is not registered.
  */
 export interface BillingProviderPort {
+  /**
+   * Creates the provider customer, or updates the one this tenant already has. `knownProviderCustomerId`
+   * is the id the billing account already stores (`null` for the first call): with it the adapter
+   * updates that customer by id and never looks one up, so two charges of one tenant issued at the
+   * same moment cannot each create a customer (the provider enforces no unique reference). Without
+   * it the adapter looks the customer up by `tenantId` first and creates only when none exists.
+   */
   ensureCustomer(
     tenantId: string,
     identity: ProviderCustomerIdentity,
+    knownProviderCustomerId: string | null,
   ): Promise<{ providerCustomerId: string }>;
   createCharge(input: CreateProviderChargeInput): Promise<CreatedProviderCharge>;
   regeneratePaymentLink(providerChargeId: string): Promise<ProviderPaymentLink>;
@@ -119,7 +149,7 @@ export interface BillingProviderRegistryPort {
 
   /**
    * For a background caller (a cron job, an event handler, a service a job calls): a key with no
-   * adapter yet (a sandbox key before M26-S37, a US key before M28, a live key whose secret is
+   * adapter yet (a US key before M28, an Asaas key whose secret is
    * unset) answers `null`, and the caller logs `billing_provider_not_supported: skipped` at `warn`
    * and moves on, so the message is acked and never retried. A key not allowed in this
    * environment still throws `MerchantProfileKeyNotAllowedError`: that is misconfiguration.

@@ -1,6 +1,6 @@
 // The way back from the provider's hosted payment page (UC-119). The provider may send the manager
-// back to `/dashboard/billing?payment=return&charge={id}`; whether it honours that return URL is only
-// known once the real provider runs (M26-S37), so "Pagar agora" also leaves a marker in
+// back to `/dashboard/billing?payment=return&charge={id}`; whether it honours that return URL is not
+// guaranteed (Asaas refuses a return URL until a site is registered on the account), so "Pagar agora" also leaves a marker in
 // `sessionStorage` and either one means "the manager came back from paying charge X".
 //
 // The marker is scoped by tenant like the chatbot's storage: one browser tab can switch tenants, and a

@@ -159,8 +159,8 @@ describe('CreateTrialSubscriptionUseCase', () => {
 
       await useCase.execute(input());
 
-      // Staging resolves the fake for BR until M26-S37 registers the Asaas sandbox adapter.
-      expect(subscriptions.saved[0].merchantProfileKey).toBe('BRL_FAKE');
+      // Staging resolves the Asaas sandbox for BR (M26-S37 registered the adapter).
+      expect(subscriptions.saved[0].merchantProfileKey).toBe('BRL_ASAAS_SANDBOX');
     });
   });
 

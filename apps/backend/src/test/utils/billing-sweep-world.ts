@@ -186,12 +186,17 @@ export async function createSweepWorld() {
   // date a week ahead and the local charge, which keeps its own, is bound to it: a charge created
   // while it was still due, found overdue later.
   async function createAtProvider(tenant: SweepTenant, local: ReturnType<ChargeBuilder['build']>) {
-    const { providerCustomerId } = await provider.ensureCustomer(tenant.tenantId, {
-      name: 'Lava Rápido',
-      email: 'billing@example.test',
-      taxId: '11144477735',
-      countryCode: 'BR',
-    });
+    const { providerCustomerId } = await provider.ensureCustomer(
+      tenant.tenantId,
+      {
+        name: 'Lava Rápido',
+        email: 'billing@example.test',
+        taxId: '11144477735',
+        countryCode: 'BR',
+        address: null,
+      },
+      null,
+    );
     const created = await provider.createCharge({
       merchantProfileKey: 'BRL_FAKE',
       providerCustomerId,

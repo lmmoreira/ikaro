@@ -34,12 +34,11 @@ const KEY_BY_ENV_AND_COUNTRY: Readonly<
   Record<MerchantProfileAppEnv, Readonly<Record<SupportedCountry, MerchantProfileKey>>>
 > = {
   local: { BR: MERCHANT_PROFILE_KEYS.BRL_FAKE, US: MERCHANT_PROFILE_KEYS.USD_FAKE },
-  // Staging resolves the fake for BR until the Asaas sandbox adapter exists, then reverts to
-  // BRL_ASAAS_SANDBOX. A key is immutable on a subscription, and until the sandbox adapter is
-  // registered a sandbox-keyed subscription can do nothing, so the dev `simulate` route needs a
-  // staging subscription that already carries a `*_FAKE` key.
+  // Staging resolves the Asaas sandbox for BR (M26-S37 registered the adapter; the rule had been
+  // `BRL_FAKE` while the registry served only the fake). A key is immutable on a subscription, so
+  // subscriptions created in the meantime keep `BRL_FAKE`, which the dev `simulate` route still serves.
   staging: {
-    BR: MERCHANT_PROFILE_KEYS.BRL_FAKE,
+    BR: MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX,
     US: MERCHANT_PROFILE_KEYS.USD_STRIPE_TEST,
   },
   production: {
