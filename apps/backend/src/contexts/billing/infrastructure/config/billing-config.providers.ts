@@ -5,7 +5,14 @@ import {
   BILLING_PROVISIONING_CONFIG,
   type BillingProvisioningConfig,
 } from '../../application/ports/billing-provisioning-config.port';
-import { BILLING_APP_ENV } from '../providers/billing-provider.registry';
+import type { BillingProviderPort } from '../../application/ports/billing-provider.port';
+import { AsaasBillingProvider } from '../providers/asaas-billing.provider';
+import {
+  ASAAS_LIVE_BASE_URL,
+  ASAAS_SANDBOX_BASE_URL,
+  AsaasHttpClient,
+} from '../providers/asaas-http.client';
+import { ASAAS_BILLING_PROVIDER, BILLING_APP_ENV } from '../providers/billing-provider.registry';
 
 // A deployment fact that is fixed for the life of the process: one plain value, read once (no port,
 // no adapter), listed here to keep `billing.module.ts` under its line cap.
@@ -22,3 +29,26 @@ export const BILLING_PROVISIONING_CONFIG_PROVIDER: Provider = {
     platformOwnerSlug: config.get<string>('PLATFORM_OWNER_TENANT_SLUG') ?? null,
   }),
 };
+
+/**
+ * The Asaas adapter, built only when `ASAAS_API_KEY` is set: before launch an unset key is the state
+ * that keeps the live adapter off (the live key then has no adapter and the jobs skip it), and no boot
+ * ever requires the secret. The key holds the sandbox value in staging and the live one in production,
+ * so the base URL follows the environment, the same rule the registry's guard enforces on a lookup.
+ */
+export const ASAAS_BILLING_PROVIDER_PROVIDER: Provider = {
+  provide: ASAAS_BILLING_PROVIDER,
+  inject: [ConfigService, BILLING_APP_ENV],
+  useFactory: (config: ConfigService, appEnv: AppEnv): BillingProviderPort | null => {
+    const apiKey = config.get<string>('ASAAS_API_KEY');
+    if (!apiKey) return null;
+    const baseUrl = appEnv === 'production' ? ASAAS_LIVE_BASE_URL : ASAAS_SANDBOX_BASE_URL;
+    return new AsaasBillingProvider(new AsaasHttpClient({ apiKey, baseUrl }));
+  },
+};
+
+/** Every provider this file defines: the module registers them as one group. */
+export const BILLING_CONFIG_PROVIDERS: Provider[] = [
+  BILLING_PROVISIONING_CONFIG_PROVIDER,
+  ASAAS_BILLING_PROVIDER_PROVIDER,
+];

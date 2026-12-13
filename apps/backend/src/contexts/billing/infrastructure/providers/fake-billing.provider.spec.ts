@@ -16,6 +16,7 @@ const IDENTITY = {
   email: 'a@example.com',
   taxId: '11222333000181',
   countryCode: 'BR',
+  address: null,
 };
 
 function setup(): { fake: FakeBillingProvider; clock: FixedClock } {
@@ -43,14 +44,14 @@ function input(
 }
 
 async function charge(fake: FakeBillingProvider): Promise<string> {
-  const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+  const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
   return (await fake.createCharge(input(providerCustomerId))).providerChargeId;
 }
 
 async function ids(
   fake: FakeBillingProvider,
 ): Promise<{ customerId: string; chargeId: string; eventId: string }> {
-  const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+  const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
   const created = await fake.createCharge(input(providerCustomerId));
   const [delivery] = fake.drainDeliveries();
   return {
@@ -64,30 +65,38 @@ describe('FakeBillingProvider', () => {
   describe('charge creation rules', () => {
     it('refuses a charge for a customer with no tax id, until the identity is updated', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', {
-        ...IDENTITY,
-        taxId: null,
-      });
+      const { providerCustomerId } = await fake.ensureCustomer(
+        'tenant-1',
+        {
+          ...IDENTITY,
+          taxId: null,
+        },
+        null,
+      );
 
       await expect(fake.createCharge(input(providerCustomerId))).rejects.toMatchObject({
         reason: 'TAX_ID_REQUIRED',
       });
-      await fake.ensureCustomer('tenant-1', IDENTITY);
+      await fake.ensureCustomer('tenant-1', IDENTITY, null);
       await expect(fake.createCharge(input(providerCustomerId))).resolves.toBeDefined();
     });
 
     it('keeps one provider customer per tenant when the identity is updated', async () => {
       const { fake } = setup();
 
-      const first = await fake.ensureCustomer('tenant-1', IDENTITY);
-      const updated = await fake.ensureCustomer('tenant-1', { ...IDENTITY, name: 'Novo Nome' });
+      const first = await fake.ensureCustomer('tenant-1', IDENTITY, null);
+      const updated = await fake.ensureCustomer(
+        'tenant-1',
+        { ...IDENTITY, name: 'Novo Nome' },
+        null,
+      );
 
       expect(updated.providerCustomerId).toBe(first.providerCustomerId);
     });
 
     it('refuses a new charge due before today in São Paulo, and accepts one due today', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       const yesterday = fake.createCharge(input(providerCustomerId, { dueDate: '2026-11-10' }));
       const today = fake.createCharge(
@@ -101,7 +110,7 @@ describe('FakeBillingProvider', () => {
     it('reads "today" in São Paulo, not in UTC', async () => {
       const clock = new FixedClock(new Date('2026-11-12T01:30:00.000Z'));
       const fake = new FakeBillingProvider(clock);
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       const due = fake.createCharge(input(providerCustomerId, { dueDate: '2026-11-11' }));
 
@@ -111,7 +120,7 @@ describe('FakeBillingProvider', () => {
     it('returns an existing charge on a retry after its due date has passed', async () => {
       const clock = new AdvanceableClock();
       const fake = new FakeBillingProvider(clock);
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
       const dueDate = addDaysUTC(todayInTimezone('America/Sao_Paulo', clock.now()), 1);
       const created = await fake.createCharge(input(providerCustomerId, { dueDate }));
 
@@ -136,7 +145,7 @@ describe('FakeBillingProvider', () => {
       'enforces the R$ 5,00 minimum (%i minor units accepted: %s)',
       async (amountMinor, accepted) => {
         const { fake } = setup();
-        const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+        const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
         const attempt = fake.createCharge(
           input(providerCustomerId, { lines: [{ description: 'x', amountMinor }] }),
@@ -149,7 +158,7 @@ describe('FakeBillingProvider', () => {
 
     it('sums several lines into the total', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       const created = await fake.createCharge(
         input(providerCustomerId, {
@@ -165,7 +174,7 @@ describe('FakeBillingProvider', () => {
 
     it('rejects a fractional amount', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       await expect(
         fake.createCharge(
@@ -176,7 +185,7 @@ describe('FakeBillingProvider', () => {
 
     it('rejects a line that is zero, negative or fractional even when the total looks valid', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       const negativeLine = fake.createCharge(
         input(providerCustomerId, {
@@ -192,7 +201,7 @@ describe('FakeBillingProvider', () => {
 
     it.each(['USD', 'EUR', 'brl'])('accepts only BRL: refuses %s', async (currency) => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       await expect(
         fake.createCharge(input(providerCustomerId, { currency })),
@@ -206,7 +215,7 @@ describe('FakeBillingProvider', () => {
       'refuses an external reference that is %s, and accepts 100 characters',
       async (_label, externalReference) => {
         const { fake } = setup();
-        const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+        const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
         await expect(
           fake.createCharge(input(providerCustomerId, { externalReference })),
@@ -221,7 +230,7 @@ describe('FakeBillingProvider', () => {
       'refuses a due date that is not a calendar day: "%s"',
       async (dueDate) => {
         const { fake } = setup();
-        const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+        const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
         await expect(
           fake.createCharge(input(providerCustomerId, { dueDate })),
@@ -240,13 +249,13 @@ describe('FakeBillingProvider', () => {
       });
     });
 
-    it('expires the link seven days after the clock', async () => {
+    it('gives the link no expiry, as Asaas documents none', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       const created = await fake.createCharge(input(providerCustomerId));
 
-      expect(created.expiresAt.toISOString()).toBe('2026-11-18T12:00:00.000Z');
+      expect(created.expiresAt).toBeNull();
     });
   });
 
@@ -283,7 +292,7 @@ describe('FakeBillingProvider', () => {
 
     it('numbers event ids upward, and repeats the hex part for events of one type', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
       await fake.createCharge(input(providerCustomerId, { externalReference: 'ref-a' }));
       const second = await fake.createCharge(
         input(providerCustomerId, { externalReference: 'ref-b' }),
@@ -476,10 +485,10 @@ describe('FakeBillingProvider', () => {
       const { fake } = setup();
       fake.failNextCall('UNAVAILABLE');
 
-      await expect(fake.ensureCustomer('tenant-1', IDENTITY)).rejects.toBeInstanceOf(
+      await expect(fake.ensureCustomer('tenant-1', IDENTITY, null)).rejects.toBeInstanceOf(
         ProviderRequestError,
       );
-      await expect(fake.ensureCustomer('tenant-1', IDENTITY)).resolves.toBeDefined();
+      await expect(fake.ensureCustomer('tenant-1', IDENTITY, null)).resolves.toBeDefined();
     });
 
     it('lets a paid Pix charge be paid after it went overdue', async () => {
@@ -494,7 +503,7 @@ describe('FakeBillingProvider', () => {
 
     it('tracks automatic billing per customer', async () => {
       const { fake } = setup();
-      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY);
+      const { providerCustomerId } = await fake.ensureCustomer('tenant-1', IDENTITY, null);
 
       await fake.startAutoBilling(providerCustomerId, 'CARD_RECURRING');
       expect(fake.hasAutoBilling(providerCustomerId)).toBe(true);

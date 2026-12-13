@@ -230,7 +230,7 @@ export class ProviderChargeCreationService {
     return this.resolveAdapter(merchantProfileKey, tenantId) !== null;
   }
 
-  // A key with no adapter yet (a US subscription before M28, a sandbox key before M26-S37) is a
+  // A key with no adapter yet (a US subscription before M28, an Asaas key whose secret is unset) is a
   // skip, never a crash: the charge stays as it is and the job moves on.
   private resolveAdapter(merchantProfileKey: string, tenantId: string): BillingProviderPort | null {
     const adapter = this.registry.tryResolve(merchantProfileKey);
@@ -247,12 +247,30 @@ export class ProviderChargeCreationService {
     exempt: boolean,
   ): Promise<string> {
     const name = account.legalName ?? (await this.platform.getTenantInfo(account.tenantId)).slug;
-    const { providerCustomerId } = await adapter.ensureCustomer(account.tenantId, {
-      name,
-      email: resolveBillingRecipientEmail(exempt, account),
-      taxId: account.taxId?.value ?? null,
-      countryCode: account.countryCode.value,
-    });
+    const address = account.address;
+    const { providerCustomerId } = await adapter.ensureCustomer(
+      account.tenantId,
+      {
+        name,
+        email: resolveBillingRecipientEmail(exempt, account),
+        taxId: account.taxId?.value ?? null,
+        countryCode: account.countryCode.value,
+        address:
+          address === null
+            ? null
+            : {
+                street: address.street,
+                number: address.number,
+                complement: address.complement,
+                neighborhood: address.neighborhood,
+                city: address.city,
+                state: address.state,
+                postalCode: address.zipCode,
+              },
+      },
+      // The id the account already stores: the adapter updates that customer and never looks one up.
+      account.providerCustomerId,
+    );
     // Committed before `createCharge`, so a fast webhook can resolve the tenant from the customer.
     // Its own statement: it must not overwrite an identity the manager saves meanwhile (S16).
     const stored = await this.accounts.assignProviderCustomer(
@@ -301,7 +319,7 @@ export class ProviderChargeCreationService {
     account: BillingAccount,
     exempt: boolean,
     provider: BillingProvider,
-    created: { providerChargeId: string; paymentUrl: string; expiresAt: Date },
+    created: { providerChargeId: string; paymentUrl: string; expiresAt: Date | null },
   ): Promise<string | null> {
     const recipientEmail = resolveBillingRecipientEmail(exempt, account);
     return this.txManager.run(async () => {

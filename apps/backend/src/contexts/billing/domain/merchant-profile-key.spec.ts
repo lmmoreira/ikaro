@@ -8,7 +8,7 @@ describe('resolveMerchantProfileKey', () => {
   it.each([
     ['local', 'BR', 'BRL_FAKE'],
     ['local', 'US', 'USD_FAKE'],
-    ['staging', 'BR', 'BRL_FAKE'], // until M26-S37 registers the Asaas sandbox adapter
+    ['staging', 'BR', 'BRL_ASAAS_SANDBOX'], // M26-S37: the sandbox adapter is registered
     ['staging', 'US', 'USD_STRIPE_TEST'],
     ['production', 'BR', 'BRL_ASAAS_LIVE'],
     ['production', 'US', 'USD_STRIPE_LIVE'],

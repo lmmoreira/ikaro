@@ -67,9 +67,9 @@ They do not exchange Terraform outputs automatically. Apply ordering and manuall
 
 `.github/workflows/infra-deploy.yml` also has a weekly cron (Monday 09:30 UTC) that runs Terraform drift detection (`drift-staging`, `drift-prod`); the response to a failure is `docs/RUNBOOKS.md` § A Terraform drift check failed.
 
-### Nightly billing provider contract job *(planned, Billing milestone)*
+### Nightly billing provider contract job
 
-A scheduled job (planned in `.github/workflows/`, not yet built) runs the shared billing-provider contract suite against the Asaas sandbox (Stripe test mode joins with slice E, M28), so drift between `FakeBillingProvider` and the real APIs is caught the day it appears; the same suite runs against the fake on every PR. It needs the sandbox keys as repository secrets, is not a required check on `main`, and a failure opens an issue rather than blocking merges — `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
+A scheduled job (`.github/workflows/nightly-billing-contract.yml`, M26-S37) runs the shared billing-provider contract suite against the Asaas sandbox with `asaas-billing.provider.contract.spec.ts` (Stripe test mode joins with slice E, M28), so drift between `FakeBillingProvider` and the real APIs is caught the day it appears; the same suite runs against the fake on every PR. It needs one repository secret, `ASAAS_API_KEY_SANDBOX` (the sandbox account staging also uses; the job never receives a webhook, so it holds no webhook token), is not a required check on `main`, and a failure opens one de-duplicated issue rather than blocking merges — `docs/TESTING_STRATEGY.md` § Testing the billing provider — fake, sandbox, contract suite and clock.
 
 ---
 

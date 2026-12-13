@@ -33,7 +33,13 @@ import type { RoutingInMemoryEventBus } from '../../../../test/infrastructure/ro
 const INTERNAL_KEY = 'integ-webhook-key-integ-webhook-x'; // ≥32 chars
 const ZONE = 'America/Sao_Paulo';
 const EMAIL = 'billing@example.test';
-const IDENTITY = { name: 'Lava Rápido', email: EMAIL, taxId: '11222333000181', countryCode: 'BR' };
+const IDENTITY = {
+  name: 'Lava Rápido',
+  email: EMAIL,
+  taxId: '11222333000181',
+  countryCode: 'BR',
+  address: null,
+};
 const URL = '/internal/billing/webhooks/asaas';
 
 describe('InternalBillingWebhookController (integration)', () => {
@@ -98,7 +104,7 @@ describe('InternalBillingWebhookController (integration)', () => {
           .withSubscriptionId(subscriptionEntity.id)
           .build(),
       );
-    const { providerCustomerId } = await fake.ensureCustomer(tenantId, IDENTITY);
+    const { providerCustomerId } = await fake.ensureCustomer(tenantId, IDENTITY, null);
     await ds.getRepository(BillingAccountEntity).insert(
       new BillingAccountEntityBuilder()
         .withTenantId(tenantId)

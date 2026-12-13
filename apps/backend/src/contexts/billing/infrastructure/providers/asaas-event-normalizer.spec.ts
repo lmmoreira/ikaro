@@ -29,6 +29,8 @@ describe('normalizeAsaasWebhook', () => {
     ['PAYMENT_REFUNDED', 'PaymentRefunded'],
     ['PAYMENT_PARTIALLY_REFUNDED', 'PaymentPartiallyRefunded'],
     ['PAYMENT_CHARGEBACK_REQUESTED', 'PaymentDisputeOpened'],
+    ['PAYMENT_CHARGEBACK_DISPUTE', 'PaymentDisputeOpened'],
+    ['PAYMENT_AWAITING_CHARGEBACK_REVERSAL', 'PaymentDisputeOpened'],
   ])('maps %s to %s', (event, expectedType) => {
     const result = normalizeAsaasWebhook(body(event));
 
@@ -51,14 +53,19 @@ describe('normalizeAsaasWebhook', () => {
     ).toBe('PaymentChargeback');
   });
 
-  it.each(['PAYMENT_CREATED', 'PAYMENT_CHECKOUT_VIEWED', 'PAYMENT_UPDATED', 'SOMETHING_NEW'])(
-    'normalises %s to Ignored',
-    (event) => {
-      const result = normalizeAsaasWebhook(body(event));
+  it.each([
+    'PAYMENT_CREATED',
+    'PAYMENT_CHECKOUT_VIEWED',
+    'PAYMENT_UPDATED',
+    'PAYMENT_RESTORED',
+    'PAYMENT_REFUND_IN_PROGRESS',
+    'PAYMENT_REFUND_DENIED',
+    'SOMETHING_NEW',
+  ])('normalises %s to Ignored', (event) => {
+    const result = normalizeAsaasWebhook(body(event));
 
-      expect(result).toMatchObject({ type: 'Ignored', providerEventName: event });
-    },
-  );
+    expect(result).toMatchObject({ type: 'Ignored', providerEventName: event });
+  });
 
   it('ignores an unmapped event even when it carries no payment', () => {
     const raw = JSON.stringify({

@@ -34,7 +34,6 @@ import {
 } from './fake-billing.types';
 
 const FAKE_PAYMENT_URL_BASE = 'https://fake-billing.invalid/i';
-const LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** The fake's own name for a lost dispute: the Asaas event that finalises one is unobserved (G5). */
 export const FAKE_CHARGEBACK_LOST_EVENT = 'FAKE_PAYMENT_CHARGEBACK_LOST';
 const FAKE_ONLY_EVENT_TYPES = { [FAKE_CHARGEBACK_LOST_EVENT]: 'PaymentChargeback' } as const;
@@ -65,12 +64,26 @@ export class FakeBillingProvider implements BillingProviderPort {
   async ensureCustomer(
     tenantId: string,
     identity: ProviderCustomerIdentity,
+    knownProviderCustomerId: string | null,
   ): Promise<{ providerCustomerId: string }> {
     this.consumeFailure();
-    const providerCustomerId = this.customerByTenant.get(tenantId) ?? this.newId('cus');
+    // A customer the account already stores is updated by id, as the Asaas adapter does; an id this
+    // process never issued (a restart) falls back to the tenant's own customer.
+    const known =
+      knownProviderCustomerId !== null && this.identityByCustomer.has(knownProviderCustomerId)
+        ? knownProviderCustomerId
+        : null;
+    const providerCustomerId = known ?? this.customerByTenant.get(tenantId) ?? this.newId('cus');
     this.customerByTenant.set(tenantId, providerCustomerId);
     this.identityByCustomer.set(providerCustomerId, identity);
     return { providerCustomerId };
+  }
+
+  /** What the fake holds as the customer's name: the read-back the contract suite compares an update with. */
+  customerNameOf(providerCustomerId: string): string {
+    const identity = this.identityByCustomer.get(providerCustomerId);
+    if (identity === undefined) throw new ProviderRequestError('NOT_FOUND');
+    return identity.name;
   }
 
   async createCharge(input: CreateProviderChargeInput): Promise<CreatedProviderCharge> {
@@ -229,7 +242,7 @@ export class FakeBillingProvider implements BillingProviderPort {
     this.enqueue('PAYMENT_CHARGEBACK_REQUESTED', charge, 'CHARGEBACK_REQUESTED');
   }
 
-  /** A dispute is *lost* by the merchant (fake only until M26-S37 observes Asaas's own event). */
+  /** A dispute is *lost* by the merchant (fake only until Asaas's own event is observed, G5). */
   simulateChargeback(providerChargeId: string): void {
     const charge = this.chargeOrThrow(providerChargeId);
     assertChargeState(charge, ['PAID'], 'charge back');
@@ -272,7 +285,8 @@ export class FakeBillingProvider implements BillingProviderPort {
   private linkOf(charge: FakeCharge): ProviderPaymentLink {
     return {
       paymentUrl: charge.paymentUrl,
-      expiresAt: new Date(this.clock.now().getTime() + LINK_TTL_MS),
+      // Asaas documents no expiry for its hosted invoice, so the fake has none either: the contract asserts both agree.
+      expiresAt: null,
     };
   }
 

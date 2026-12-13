@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AppEnv } from '../../../../shared/database/resolve-app-env';
 import type {
   BillingProviderPort,
@@ -10,11 +10,14 @@ import { FakeBillingProvider } from './fake-billing.provider';
 import { assertMerchantProfileKeyAllowed } from './provider-config.guard';
 
 export const BILLING_APP_ENV = Symbol('BillingAppEnv');
+/** The Asaas adapter for this environment's profile, or `null` while `ASAAS_API_KEY` is unset (the secret is the switch before launch). */
+export const ASAAS_BILLING_PROVIDER = Symbol('AsaasBillingProvider');
 
 /**
- * Resolves the adapter of a subscription's `merchantProfileKey`. Today only the fake serves
- * `BRL_FAKE`; the Asaas keys arrive with M26 and the Stripe keys, `USD_FAKE` included, with M28.
- * Every other key has no adapter and is refused, never silently served by the fake.
+ * Resolves the adapter of a subscription's `merchantProfileKey`. The fake serves `BRL_FAKE`; Asaas
+ * serves `BRL_ASAAS_SANDBOX` outside production and `BRL_ASAAS_LIVE` in it, once `ASAAS_API_KEY` is
+ * set; the Stripe keys, `USD_FAKE` included, arrive with M28. Every other key has no adapter and is
+ * refused, never silently served by the fake.
  *
  * Every adapter is registered in every environment, so the app always boots. The environment rule
  * is enforced when a key is looked up, never when the registry is built.
@@ -26,8 +29,17 @@ export class BillingProviderRegistry implements BillingProviderRegistryPort {
   constructor(
     @Inject(BILLING_APP_ENV) private readonly appEnv: AppEnv,
     fake: FakeBillingProvider,
+    @Optional() @Inject(ASAAS_BILLING_PROVIDER) asaas: BillingProviderPort | null = null,
   ) {
-    this.adapters = new Map<string, BillingProviderPort>([[MERCHANT_PROFILE_KEYS.BRL_FAKE, fake]]);
+    const adapters = new Map<string, BillingProviderPort>([[MERCHANT_PROFILE_KEYS.BRL_FAKE, fake]]);
+    // The environment picks the profile (the guard keeps the other one unreachable anyway), and the
+    // adapter's own base URL and key match it.
+    const asaasKey =
+      appEnv === 'production'
+        ? MERCHANT_PROFILE_KEYS.BRL_ASAAS_LIVE
+        : MERCHANT_PROFILE_KEYS.BRL_ASAAS_SANDBOX;
+    if (asaas !== null) adapters.set(asaasKey, asaas);
+    this.adapters = adapters;
   }
 
   resolve(merchantProfileKey: string): BillingProviderPort {

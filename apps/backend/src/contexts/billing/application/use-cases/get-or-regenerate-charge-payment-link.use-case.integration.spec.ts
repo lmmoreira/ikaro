@@ -48,7 +48,8 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (integration, UC-119)', () => 
     const row = await chargeRow(tenant.tenantId);
     expect(answer).toMatchObject({ status: 'PENDING', paymentUrl: expect.any(String) });
     expect(row.paymentUrl).toBe(answer.paymentUrl);
-    expect(row.paymentUrlExpiresAt!.getTime()).toBeGreaterThan(Date.now());
+    // The provider documents no expiry for the regenerated link: the stored one is cleared, not invented.
+    expect(row.paymentUrlExpiresAt).toBeNull();
     expect(row.status).toBe('PENDING');
   });
 
@@ -135,6 +136,6 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (integration, UC-119)', () => 
     await expect(answering).resolves.toEqual({ status: 'PAID', paymentUrl: null, expiresAt: null });
     const row = await chargeRow(tenant.tenantId);
     expect(row.status).toBe('PAID');
-    expect(row.paymentUrlExpiresAt!.getTime()).toBeGreaterThan(Date.now());
+    expect(row.paymentUrlExpiresAt).toBeNull();
   });
 });

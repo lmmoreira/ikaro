@@ -35,6 +35,7 @@ const IDENTITY = {
   email: 'billing@example.test',
   taxId: '11222333000181',
   countryCode: 'BR',
+  address: null,
 };
 
 interface Seeded {
@@ -108,7 +109,7 @@ describe('SimulateProviderEventUseCase', () => {
       ])
       .build();
     await subscriptions.save(subscription);
-    const { providerCustomerId } = await fake.ensureCustomer(subscription.tenantId, IDENTITY);
+    const { providerCustomerId } = await fake.ensureCustomer(subscription.tenantId, IDENTITY, null);
     await accounts.save(
       new BillingAccountBuilder()
         .withTenantId(subscription.tenantId)
@@ -277,10 +278,11 @@ describe('SimulateProviderEventUseCase', () => {
 
     it('delivers a webhook already queued first and unmodified, so the options touch only this event', async () => {
       const { tenantId } = await seed();
-      await fake.ensureCustomer(tenantId, IDENTITY);
+      await fake.ensureCustomer(tenantId, IDENTITY, null);
       await fake.createCharge({
         merchantProfileKey: 'BRL_FAKE',
-        providerCustomerId: (await fake.ensureCustomer(tenantId, IDENTITY)).providerCustomerId,
+        providerCustomerId: (await fake.ensureCustomer(tenantId, IDENTITY, null))
+          .providerCustomerId,
         dueDate: addDaysUTC(todayInTimezone(ZONE, NOW), 9),
         lines: [{ description: 'Other', amountMinor: 4900 }],
         currency: 'BRL',

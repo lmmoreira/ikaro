@@ -33,12 +33,18 @@ const FRONTEND_URL = 'https://app.ikaro.test';
 // between the provider call and the READY write.
 class RecordingProvider extends FakeBillingProvider {
   readonly customers: ProviderCustomerIdentity[] = [];
+  readonly knownCustomerIds: (string | null)[] = [];
   readonly inputs: CreateProviderChargeInput[] = [];
   beforeCreate: (() => Promise<void>) | null = null;
 
-  override async ensureCustomer(tenantId: string, identity: ProviderCustomerIdentity) {
+  override async ensureCustomer(
+    tenantId: string,
+    identity: ProviderCustomerIdentity,
+    knownProviderCustomerId: string | null,
+  ) {
     this.customers.push(identity);
-    return super.ensureCustomer(tenantId, identity);
+    this.knownCustomerIds.push(knownProviderCustomerId);
+    return super.ensureCustomer(tenantId, identity, knownProviderCustomerId);
   }
 
   override async createCharge(input: CreateProviderChargeInput): Promise<CreatedProviderCharge> {
@@ -148,8 +154,18 @@ describe('ProviderChargeCreationService', () => {
         email: 'billing@lavacar.test',
         taxId: '11144477735',
         countryCode: 'BR',
+        address: {
+          street: 'Rua das Flores',
+          number: '100',
+          neighborhood: 'Centro',
+          city: 'Belo Horizonte',
+          state: 'MG',
+          postalCode: '30130-110',
+        },
       },
     ]);
+    // The first call has no customer yet: the adapter looks the tenant up, then creates.
+    expect(provider.knownCustomerIds).toEqual([null]);
     expect(account.providerCustomerId).not.toBeNull();
     expect(account.provider).toBe('ASAAS');
     expect(provider.inputs).toHaveLength(1);

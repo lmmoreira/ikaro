@@ -50,12 +50,17 @@ describe('AmbiguousCreationResolverService', () => {
 
   // What the provider holds after the call that never answered: a payable charge for our id.
   const createAtProvider = async (charge: Charge): Promise<string> => {
-    const { providerCustomerId } = await h.provider.ensureCustomer(tenantId, {
-      name: 'Lava Rápido',
-      email: 'billing@example.test',
-      taxId: '11144477735',
-      countryCode: 'BR',
-    });
+    const { providerCustomerId } = await h.provider.ensureCustomer(
+      tenantId,
+      {
+        name: 'Lava Rápido',
+        email: 'billing@example.test',
+        taxId: '11144477735',
+        countryCode: 'BR',
+        address: null,
+      },
+      null,
+    );
     const created = await h.provider.createCharge({
       merchantProfileKey: 'BRL_FAKE',
       providerCustomerId,

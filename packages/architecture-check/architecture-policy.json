@@ -712,7 +712,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "ensureCustomer",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -720,7 +721,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "createCharge",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -728,7 +730,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "regeneratePaymentLink",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -736,7 +739,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "cancelCharge",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -744,7 +748,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "startAutoBilling",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -752,7 +757,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "revokeAutoBilling",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -760,7 +766,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "fetchChargeStatus",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -768,7 +775,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "findChargeByReference",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -776,7 +784,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "readAccountHealth",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     },
     {
@@ -784,7 +793,8 @@
       "interfaceName": "BillingProviderPort",
       "methodName": "reenableWebhookQueue",
       "adapterPaths": [
-        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts"
+        "apps/backend/src/contexts/billing/infrastructure/providers/fake-billing.provider.ts",
+        "apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.ts"
       ]
     }
   ],
