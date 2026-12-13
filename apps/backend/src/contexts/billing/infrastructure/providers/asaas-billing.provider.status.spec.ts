@@ -196,6 +196,27 @@ describe('AsaasBillingProvider.cancelCharge', () => {
     await expect(stub.provider().cancelCharge('p1')).rejects.toBeInstanceOf(ChargeAlreadyPaidError);
   });
 
+  // Recorded from the sandbox (a test card payment: status CONFIRMED, credit date 32 days out): the
+  // delete is refused with the message below and the payment is untouched.
+  it('refuses a card payment that is paid but still clearing (CONFIRMED) as already paid', async () => {
+    const stub = new AsaasStub()
+      .on(
+        'DELETE',
+        '/payments/p1',
+        refused(
+          'invalid_action',
+          'A cobrança [25268473] não pode ser removida: Só é possível remover cobranças pendentes ou vencidas.',
+        ),
+      )
+      .on(
+        'GET',
+        '/payments/p1',
+        ok(paymentPayload({ id: 'p1', status: 'CONFIRMED', billingType: 'CREDIT_CARD' })),
+      );
+
+    await expect(stub.provider().cancelCharge('p1')).rejects.toBeInstanceOf(ChargeAlreadyPaidError);
+  });
+
   it('reports a charge that is neither deleted nor paid as not cancellable', async () => {
     const stub = new AsaasStub()
       .on('DELETE', '/payments/p1', refused('invalid_action'))
