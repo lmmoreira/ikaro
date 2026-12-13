@@ -70,6 +70,13 @@ const recordedWebhook = (
     },
   });
 
+/** The URL of a fetch input in whichever of its three forms it arrives. */
+function requestUrlOf(input: Parameters<typeof undiciFetch>[0]): string {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+}
+
 /** Wires the real adapter, over the real sandbox, into the contract suite. The key is the caller's: never read here. */
 export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarness {
   // A refund cannot be driven in the sandbox (a boleto refund completes at the payer's bank), so the
@@ -77,7 +84,7 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
   // to `REFUNDED`, which is what Asaas answers for a refunded payment (docs/ASAAS_PROVIDER.md § 2).
   const refundedPayments = new Map<string, unknown>();
   const sandboxFetch: typeof undiciFetch = (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = requestUrlOf(input);
     const paymentId = /\/payments\/([^/?]+)$/.exec(url)?.[1];
     const recorded = paymentId === undefined ? undefined : refundedPayments.get(paymentId);
     const isRead = (init?.method ?? 'GET') === 'GET';
