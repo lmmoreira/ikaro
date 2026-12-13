@@ -32,12 +32,29 @@ const SEQUENCE_BY_METHOD: Readonly<Record<PaymentMethod, readonly string[]>> = {
   CARD: ['PAYMENT_CONFIRMED'],
 };
 
-// A webhook body as the sandbox delivers one (recorded): the contract's webhook cases read it through
-// `parseWebhook`, the sandbox having no way to deliver one to a test on demand. Each body gets its own id.
-let recordedSequence = 0;
-const recordedWebhook = (event: string, paymentId: string): string =>
+const BILLING_TYPE_BY_METHOD: Readonly<Record<PaymentMethod, string>> = {
+  PIX: 'PIX',
+  BOLETO: 'BOLETO',
+  CARD: 'CREDIT_CARD',
+};
+
+// A webhook body shaped as the sandbox delivers one: the fields and the São Paulo local `dateCreated` are
+// the ones M25-S01 captured (docs/ASAAS_PROVIDER.md § 2, items 9 and 11). The sandbox cannot deliver a
+// webhook to a test on demand (no public URL), so the body is built here with the method's own
+// `billingType`; the staging replay (M26-S39) sends a real captured one. Each body gets its own id.
+let recordedCount = 0;
+function nextEventId(): string {
+  recordedCount += 1;
+  return `evt_${recordedCount.toString(16).padStart(32, '0')}`;
+}
+
+const recordedWebhook = (
+  event: string,
+  paymentId: string,
+  billingType: string = BILLING_TYPE_BY_METHOD.BOLETO,
+): string =>
   JSON.stringify({
-    id: `evt_${(recordedSequence += 1).toString(16).padStart(32, '0')}`,
+    id: nextEventId(),
     event,
     dateCreated: '2026-11-09 09:26:37',
     account: { id: 'acc', ownerId: 'own' },
@@ -45,7 +62,7 @@ const recordedWebhook = (event: string, paymentId: string): string =>
       id: paymentId,
       customer: 'cus_000007',
       value: 49,
-      billingType: 'BOLETO',
+      billingType,
       transactionReceiptUrl: 'https://sandbox.asaas.com/comprovantes/0',
     },
   });
@@ -55,10 +72,11 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
   const http = new AsaasHttpClient({ apiKey, baseUrl: ASAAS_SANDBOX_BASE_URL });
   let lastPaymentId = 'pay_0000000000000000';
   let pending: ContractDelivery[] = [];
-  const queue = (events: readonly string[], paymentId: string): void => {
+  const queue = (events: readonly string[], paymentId: string, method: PaymentMethod): void => {
+    const billingType = BILLING_TYPE_BY_METHOD[method];
     pending.push(
       ...events.map((event) => ({
-        body: recordedWebhook(event, paymentId),
+        body: recordedWebhook(event, paymentId, billingType),
         headers: {},
         delayMs: 0,
       })),
@@ -77,15 +95,15 @@ export function asaasSandboxHarness(apiKey: string): BillingProviderContractHarn
           throw new Error(`Sandbox confirm refused with ${response.status}`);
         }
         lastPaymentId = providerChargeId;
-        queue(SEQUENCE_BY_METHOD[method], providerChargeId);
+        queue(SEQUENCE_BY_METHOD[method], providerChargeId, method);
       },
       settleCard: (providerChargeId) => {
-        queue(['PAYMENT_RECEIVED'], providerChargeId);
+        queue(['PAYMENT_RECEIVED'], providerChargeId, 'CARD');
         return Promise.resolve();
       },
       // Recorded only: a boleto refund completes at the payer's bank, so no sandbox call is made.
       refund: (providerChargeId) => {
-        queue(['PAYMENT_REFUNDED'], providerChargeId);
+        queue(['PAYMENT_REFUNDED'], providerChargeId, 'BOLETO');
         return Promise.resolve();
       },
       drain: ({ duplicate = false, reverse = false, delayMs = 0 } = {}): Promise<

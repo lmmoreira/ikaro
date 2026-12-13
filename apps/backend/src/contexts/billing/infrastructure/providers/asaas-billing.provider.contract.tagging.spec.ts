@@ -2,6 +2,7 @@ import {
   casesRunOn,
   registerContractCases,
   type BillingProviderContractHarness,
+  type ContractCapabilities,
 } from '../../../../test/contracts/billing-provider.contract';
 import { CONTRACT_CASES } from '../../../../test/contracts/billing-provider.contract-cases';
 import { ASAAS_SANDBOX_CONTRACT_CAPABILITIES } from '../../../../test/contracts/asaas-sandbox-billing-provider.harness';
@@ -54,12 +55,21 @@ describe('the billing provider contract suite: every case is tagged', () => {
     expect(played.length).toBeGreaterThan(0);
   });
 
-  it('names a fake-only reason for every case the sandbox skips (no case is dropped silently)', () => {
-    const played = new Set(casesRunOn(ASAAS_SANDBOX_CONTRACT_CAPABILITIES, 'SANDBOX'));
-    const skipped = CONTRACT_CASES.filter((row) => !played.has(row.title));
-
-    expect(skipped.every((row) => row.tag === 'FAKE_ONLY' || row.requires !== undefined)).toBe(
-      true,
+  // A case the sandbox leg skips without being tagged `FAKE_ONLY` has been dropped silently.
+  const silentlyDropped = (capabilities: ContractCapabilities): string[] => {
+    const played = new Set(casesRunOn(capabilities, 'SANDBOX'));
+    return CONTRACT_CASES.filter((row) => !played.has(row.title) && row.tag !== 'FAKE_ONLY').map(
+      (row) => row.title,
     );
+  };
+
+  it('names a fake-only reason for every case the sandbox skips (no case is dropped silently)', () => {
+    expect(silentlyDropped(ASAAS_SANDBOX_CONTRACT_CAPABILITIES)).toEqual([]);
+  });
+
+  it('flags a recorded case that goes missing when a capability is switched off', () => {
+    const withoutSequences = { ...ASAAS_SANDBOX_CONTRACT_CAPABILITIES, methodSequences: false };
+
+    expect(silentlyDropped(withoutSequences)).toContain('emits only RECEIVED for a Pix payment');
   });
 });

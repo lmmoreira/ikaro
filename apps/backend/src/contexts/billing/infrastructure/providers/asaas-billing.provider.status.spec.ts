@@ -131,6 +131,15 @@ describe('AsaasBillingProvider.findChargeByReference', () => {
     expect(found.map((charge) => charge.providerChargeId)).toEqual(['p1']);
   });
 
+  it('fails retryably instead of returning a partial list when Asaas never stops paging', async () => {
+    const stub = new AsaasStub().on('GET', '/payments', list([paymentPayload({ id: 'p1' })], true));
+
+    await expect(stub.provider().findChargeByReference(CHARGE_ID)).rejects.toMatchObject({
+      reason: 'UNAVAILABLE',
+    });
+    expect(stub.callsTo('GET', '/payments').length).toBeGreaterThan(1);
+  });
+
   it('follows the pages until Asaas reports no more', async () => {
     const stub = new AsaasStub().on(
       'GET',

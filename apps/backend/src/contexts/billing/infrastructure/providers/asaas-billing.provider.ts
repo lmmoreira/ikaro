@@ -251,7 +251,9 @@ export class AsaasBillingProvider implements BillingProviderPort {
       found.push(...items.filter((payment) => payment['externalReference'] === externalReference));
       if (!hasMore) return found;
     }
-    return found;
+    // A reference matches a handful of payments at most: more pages than the cap is a runaway answer,
+    // and a partial list must never be returned as if it were every match.
+    throw new ProviderRequestError('UNAVAILABLE');
   }
 
   // ---- account health ----
