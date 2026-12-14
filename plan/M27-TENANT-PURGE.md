@@ -199,10 +199,10 @@ graph TD
 - `apps/backend/src/contexts/billing/infrastructure/repositories/caching-subscription.repository.ts` (`SubscriptionCacheRecord`, `toCacheRecord`, `toDomain`)
 - `apps/backend/src/contexts/billing/domain/operator-audit.ts` (`OPERATOR_AUDIT_ACTIONS`)
 - `apps/backend/src/contexts/billing/domain/errors/purge.errors.ts` (create: `PurgeInProgressError`, `PurgeNotAllowedError`, `PurgeProtectedError`)
-- `apps/backend/src/contexts/billing/infrastructure/http/billing-error.mapper.ts` (a `mapPurgeRefusal` helper called from `mapBillingError`)
+- `apps/backend/src/contexts/billing/infrastructure/http/billing-error.mapper.ts` (a `mapPurgeRefusal` helper; `mapBillingError` reached 41 lines against the 40-line cap, so the `ExemptProtectedError` 403 branch moved into a `mapOperatorRefusal` helper that also calls `mapPurgeRefusal`)
 - `packages/types/src/error-codes.ts`, `packages/i18n/locales/{en,pt-BR}/errors.json`
 - `apps/backend/src/test/builders/billing/subscription.builder.ts`, `subscription-entity.builder.ts` (default `null` + `withPurgeRequestedAt()`)
-- Specs: `subscription.aggregate.spec.ts`, `operator-audit.spec.ts`, `typeorm-operator-audit.repository.spec.ts`, `billing-error.mapper.spec.ts`, `typeorm-subscription.mapper.spec.ts`, `caching-subscription.repository.spec.ts`, `typeorm-subscription.repository.integration.spec.ts`, `typeorm-operator-audit.repository.integration.spec.ts`
+- Specs: `purge.errors.spec.ts` (new, added at `/pre-pr`: pins each error's wire code and name), `subscription.aggregate.spec.ts`, `operator-audit.spec.ts`, `typeorm-operator-audit.repository.spec.ts`, `billing-error.mapper.spec.ts`, `typeorm-subscription.mapper.spec.ts`, `caching-subscription.repository.spec.ts`, `typeorm-subscription.repository.integration.spec.ts`, `typeorm-operator-audit.repository.integration.spec.ts`
 - Docs: `docs/DATABASE_SCHEMA.md` (migration entry `3h`, the `operator_audit.action` lines: `RETRY_PURGE` arrives with S15, drop the "planned" wording on the column), `docs/DOMAIN_MODEL.md` (`requestPurge(now)` in the Subscription method list), `docs/ERROR_CATALOG.md` (the trio from "planned" to "shipped", lines 112 and 116)
 - Verify-only: `apps/web/shared/lib/i18n/error-codes-exhaustiveness.spec.ts` (runs unchanged), `docs/API_CONTRACTS.md` (no route returns the codes yet), `packages/architecture-check/architecture-policy.json` (no `error-mapper-coverage` exception needed)
 
