@@ -73,6 +73,7 @@ describe('CachingSubscriptionRepository', () => {
         .withGraceUntil(new Date('2026-11-20T03:00:00.000Z'))
         .withHasEverPaid(true)
         .withExempt(false)
+        .withPurgeRequestedAt(new Date('2026-12-14T10:00:00.000Z'))
         .withItems([
           new SubscriptionItemBuilder().withFeatureKey('HOTSITE').build(),
           new SubscriptionItemBuilder()
@@ -93,6 +94,7 @@ describe('CachingSubscriptionRepository', () => {
       expect(fromCache?.nextDueDate?.value).toBe('2026-12-15');
       expect(fromCache?.timezone.value).toBe('America/Sao_Paulo');
       expect(fromCache?.version).toBe(3);
+      expect(fromCache?.purgeRequestedAt).toEqual(new Date('2026-12-14T10:00:00.000Z'));
       expect(fromCache?.entitledAt(NOW)).toEqual(subscription.entitledAt(NOW));
     });
 

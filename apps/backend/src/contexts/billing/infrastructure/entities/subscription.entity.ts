@@ -69,6 +69,9 @@ export class SubscriptionEntity {
   @Column({ name: 'purge_warning_7_sent_at', type: 'timestamptz', nullable: true })
   purgeWarning7SentAt!: Date | null;
 
+  @Column({ name: 'purge_requested_at', type: 'timestamptz', nullable: true })
+  purgeRequestedAt!: Date | null;
+
   @Column({ name: 'has_ever_paid', type: 'boolean', default: false })
   hasEverPaid!: boolean;
 

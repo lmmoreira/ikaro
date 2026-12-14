@@ -290,5 +290,8 @@
   "BILLING_PRICE_CURRENCY_MISMATCH": "A moeda do preço não corresponde à moeda do país.",
   "BILLING_CYCLE_NOT_AVAILABLE": "Este ciclo de cobrança ainda não está disponível.",
   "BILLING_PRICE_BATCH_CHANGED": "Os preços mudaram desde a simulação. Simule novamente antes de aplicar.",
-  "BILLING_PRICE_ALREADY_EXISTS": "Já existe um preço para este recurso, país, plano e ciclo."
+  "BILLING_PRICE_ALREADY_EXISTS": "Já existe um preço para este recurso, país, plano e ciclo.",
+  "BILLING_PURGE_IN_PROGRESS": "Esta conta está em processo de exclusão e não pode ser alterada.",
+  "BILLING_PURGE_NOT_ALLOWED": "Esta ação não é permitida para esta conta no estado atual.",
+  "BILLING_PURGE_PROTECTED": "Esta conta é protegida e não pode ser excluída nem desativada."
 }

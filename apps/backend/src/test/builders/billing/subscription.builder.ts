@@ -82,6 +82,7 @@ export class SubscriptionBuilder {
   private suspendedAt: Date | null = null;
   private purgeWarning30SentAt: Date | null = null;
   private purgeWarning7SentAt: Date | null = null;
+  private purgeRequestedAt: Date | null = null;
   private hasEverPaid = false;
   private exempt = false;
   private items: SubscriptionItem[] = [];
@@ -176,6 +177,11 @@ export class SubscriptionBuilder {
     return this;
   }
 
+  withPurgeRequestedAt(purgeRequestedAt: Date | null): this {
+    this.purgeRequestedAt = purgeRequestedAt;
+    return this;
+  }
+
   withHasEverPaid(hasEverPaid: boolean): this {
     this.hasEverPaid = hasEverPaid;
     return this;
@@ -220,6 +226,7 @@ export class SubscriptionBuilder {
       suspendedAt: this.suspendedAt,
       purgeWarning30SentAt: this.purgeWarning30SentAt,
       purgeWarning7SentAt: this.purgeWarning7SentAt,
+      purgeRequestedAt: this.purgeRequestedAt,
       hasEverPaid: this.hasEverPaid,
       exempt: this.exempt,
       items: this.items,

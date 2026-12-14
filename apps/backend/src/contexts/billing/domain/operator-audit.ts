@@ -7,7 +7,15 @@ import { OperatorAuditInvariantError } from './errors/billing-domain.error';
  * `closedEnumRegistry` entry). Price-list changes have no tenant and are audited on
  * `feature_price_versions`, never here.
  */
-export const OPERATOR_AUDIT_ACTIONS = ['GRACE', 'SUSPEND', 'UNSUSPEND', 'SET_EXEMPT'] as const;
+// M27 adds DELETE_TENANT and DEACTIVATE_TENANT; RETRY_PURGE follows with M27-S15's own migration.
+export const OPERATOR_AUDIT_ACTIONS = [
+  'GRACE',
+  'SUSPEND',
+  'UNSUSPEND',
+  'SET_EXEMPT',
+  'DELETE_TENANT',
+  'DEACTIVATE_TENANT',
+] as const;
 export type OperatorAuditAction = (typeof OPERATOR_AUDIT_ACTIONS)[number];
 
 /** `actor` is `VARCHAR(100)`. */

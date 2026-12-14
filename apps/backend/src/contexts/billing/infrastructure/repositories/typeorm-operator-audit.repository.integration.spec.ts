@@ -96,6 +96,32 @@ describe('TypeOrmOperatorAuditRepository (integration)', () => {
     expect(rows[0].indexdef).toContain('(occurred_at)');
   });
 
+  it.each(['GRACE', 'SUSPEND', 'UNSUSPEND', 'SET_EXEMPT', 'DELETE_TENANT', 'DEACTIVATE_TENANT'])(
+    'the action CHECK admits %s (the old four stay valid, M27-S01 adds the tenant purge pair)',
+    async (action) => {
+      const entity = new OperatorAuditEntityBuilder()
+        .withTenantId(newTenant())
+        .withAction(action)
+        .build();
+
+      await expect(
+        dataSource.getRepository(OperatorAuditEntity).insert(entity),
+      ).resolves.toBeDefined();
+    },
+  );
+
+  it('the action CHECK is validated, so the NOT VALID + VALIDATE pair completed (M27-S01)', async () => {
+    const rows: { convalidated: boolean }[] = await dataSource.query(
+      `SELECT c.convalidated FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE n.nspname = 'billing' AND t.relname = 'operator_audit'
+          AND c.conname = 'CHK_billing_operator_audit_action'`,
+    );
+
+    expect(rows).toEqual([{ convalidated: true }]);
+  });
+
   it('the action CHECK rejects a value outside the closed set', async () => {
     const entity = new OperatorAuditEntityBuilder()
       .withTenantId(newTenant())
