@@ -875,7 +875,7 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 
 #### **TenantPurgeContextCompleted** *(M27 — not implemented; no event class exists yet)*
 - **Trigger:** a participant verified its final postconditions and persisted the result together with the completion outbox intent, or replays that result during recovery.
-- **Data:** `purgeJobId`, `participant` (`BOOKING` | `CUSTOMER` | `STAFF` | `LOYALTY` | `NOTIFICATION` | `PLATFORM` | `BILLING` | `STORAGE` | `PROVIDER`), `completedAt`, `counts` (per-table deleted rows, no personal data; stored in `tenant_purge_steps.metadata` and summed into diagnostics), optional validated `metadata` (PROVIDER warning and unresolved charge IDs)
+- **Data:** `purgeJobId`, `participant` (`BOOKING` | `CUSTOMER` | `STAFF` | `LOYALTY` | `NOTIFICATION` | `PLATFORM` | `BILLING` | `STORAGE` | `PROVIDER`), `completedAt`, `counts` (per-table deleted rows, no personal data; stored under the `counts` key of `tenant_purge_steps.metadata` and summed into diagnostics), optional free-form plain-object `metadata` the participant defines (PROVIDER warning and unresolved charge IDs; stored under the `metadata` key)
 - **Consumers:** Billing's purge coordinator, which records the completion under the job row lock; the transaction that records the eighth completion (every participant except PLATFORM) publishes `TenantPurgeRootRequested`, and PLATFORM's completion completes the job; `audit-log` (`BillingAuditLogHandler` records purge request/completion events as the purge coordinator, so a participant context needs no audit line of its own for it)
 
 #### **TenantPurgeRootRequested** *(M27 — new, not implemented)*
