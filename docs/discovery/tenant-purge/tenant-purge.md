@@ -58,7 +58,7 @@ Why it matters (PM lens): LGPD erasure duty for a Brazilian SaaS holding custome
 | `TenantPurgeRequested` | documented, no class | `purgeJobId`, `reason`; published after the durable job row and the lockout (decision 10) exist |
 | `TenantPurgeContextCompleted` | documented, no class | `purgeJobId`, `participant`, `completedAt`, `metadata?` (validated provider warning and IDs), `counts` (per-table deleted rows, no PII; stored in the existing `tenant_purge_steps.metadata` and summed into the ledger line); idempotent by `(job, participant)` (PK) |
 | `TenantPurgeRootRequested` | **new** | `purgeJobId` (`tenantId` is the envelope field); Billing → Platform when the other eight steps are recorded (decision 12) |
-| `TenantDeactivated` | documented, **no class, no emitter** | created and emitted by the operator action (CAND-02); data `deactivationId`, `reason` (`tenantId` is the envelope field) |
+| `TenantDeactivated` | documented, **no class, no emitter** | created and emitted by the operator action (CAND-02); data `deactivationId` only (`tenantId` is the envelope field) |
 
 Each new `DomainEvent` needs its line in its context's `<Context>AuditLogHandler` (CI-enforced `domain-event-audit-coverage`; the purge request and completion events are already described as recorded by `BillingAuditLogHandler`), a Pub/Sub topic through the catalog, the regenerated `pubsub-catalog.json` (the PR needs `infra-app-mix-ok`), and the post-merge Foundation apply step (CLAUDE.md §7). Every purge `subscribe()` declares a **literal `{ skipWhenSuspended: false }`** (the tenant is denied while a job runs, so the gate would otherwise skip every participant); each handler class name is unique across the codebase, calls exactly one use case and passes `event.correlationId`.
 

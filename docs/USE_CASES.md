@@ -3478,11 +3478,11 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ### **UC-148: Operator Deactivates a Tenant** — *slice G (M27, planned)*
 
 - **Actor:** Platform operator (the signed-in manager of Ikaro's own tenant)
-- **Preconditions:** Only the operator can initiate deactivation. The target is operational, non-exempt, has no purge and is not Ikaro's own. Repeating an accepted deactivation is idempotent.
+- **Preconditions:** Only the operator can initiate deactivation. New deactivation requires a healthy recovery schedule. The target is operational, non-exempt, has no purge and is not Ikaro's own. Repeating an accepted deactivation is idempotent.
 - **Trigger:** "Desativar" in the accounts grid row opens a page with a reason.
 - **Main Flow:**
    1. The operator enters a reason (1–500 characters). The page says that the tenant stops being billed, that the 90/180-day clean-up clock of UC-132 starts and that reactivating (UC-134) brings it back.
-   2. `POST /v1/billing/operator/accounts/{tenantId}/deactivate { reason }` calls `Tenant.deactivate()` with a fresh durable `deactivationId` per cycle (`is_active = false`), writes the `operator_audit` row (`DEACTIVATE_TENANT`, actor = the signed-in manager's staff UUID) and emits `TenantDeactivated` (data `reason`). The route is a Billing route (the operator surface is Billing's, `docs/API_CONTRACTS.md` § Billing — Owner Operator API); it reaches Platform's `Tenant` aggregate through a Billing-to-Platform port (`docs/ENGINEERING_RULES_BACKEND.md` § Layering inside `application/`), whose exact shape story discovery confirms.
+   2. `POST /v1/billing/operator/accounts/{tenantId}/deactivate { reason }` calls `Tenant.deactivate()` with a fresh durable `deactivationId` per cycle (`is_active = false`), writes the `operator_audit` row (`DEACTIVATE_TENANT`, actor = the signed-in manager's staff UUID) and emits `TenantDeactivated` (only `deactivationId` in data). The operational reason stays in restricted Billing audit until scrubbed by BILLING. Never copy it into the event or logs. The route is a Billing route (the operator surface is Billing's, `docs/API_CONTRACTS.md` § Billing — Owner Operator API); it reaches Platform's `Tenant` aggregate through a Billing-to-Platform port (`docs/ENGINEERING_RULES_BACKEND.md` § Layering inside `application/`), whose exact shape story discovery confirms.
    3. The answer is `202` with a pending state: the suspension happens asynchronously in the UC-142 consumer (`SUSPENDED`, reason `CANCELED`; the row then shows the new status).
 - **Alternative Flows:**
    - **A1: Already deactivated** → idempotent no-op (`202`, no new event, no audit row).
@@ -3520,7 +3520,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Trigger:** Reconcile external authorizations and completions against the snapshot, including work in progress at restore time.
 - **Main Flow:**
    1. `POST /internal/tenants/{tenantId}/billing/repurge { operator, reason, sourceJobId }` requires `PlatformAdminGuard`. Verify evidence outside the transaction, reject absence or mismatch with `409 BILLING_PURGE_NOT_ALLOWED` and stop on unavailable evidence.
-   2. Under P-W1 and B-R1 recheck owner protection and source replay. If absent locally create an audited OPERATOR_REQUEST with denial and outbox atomically, bypassing age and suspension. Resume matching partial work, including FAILED via the locked retry path. A completed job with verified empty targets requires no further action. If data has returned, create one corrective job per source. Repeated calls return the mapped result.
+   2. Under P-W1 and B-R1 recheck owner protection and source replay. If absent locally create an audited OPERATOR_REQUEST with denial and outbox atomically, bypassing age and suspension. On new corrective admission write `DELETE_TENANT` with fixed audit reason `RESTORE` (UC-147 uses `OPERATOR_REQUEST`). Resume matching partial work, including FAILED via the locked retry path. A completed job with verified empty targets requires no further action. If data has returned, create one corrective job per source. Repeated calls return the mapped result.
    3. Return `202 { purgeJobId }`. Verify all nine postconditions and external completion before reopening traffic.
 - **Alternative Flows:**
    - **A1: Ikaro's own tenant** → `403 BILLING_PURGE_PROTECTED`.

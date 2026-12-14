@@ -31,7 +31,7 @@
 
 ## Build order
 
-The table, diagram and story dependencies use the original IDs. Build in wave order. Within each wave, follow the explicit dependencies and avoid parallel changes to shared files. S03c coordinates writers, S13b protects recovery evidence and S25b separates scheduled activation from the manual drill. S21 moves forward so the coordinator can rely on the write protection. Until S25, keep both admission flags off and both schedulers paused.
+The table, diagram and story dependencies use the original IDs. Build in wave order. Within each wave, follow the explicit dependencies and avoid parallel changes to shared files. S03c coordinates writers, S13b protects recovery evidence and S25b separates scheduled activation from the manual drill. S21 moves forward so the coordinator can rely on the write protection. Until S25, keep all admission flags off and both schedulers paused.
 
 **Common delivery rule.** For each story adding a subscription, regenerate the catalog in the same change, review the mixed application/infra plan, verify the deployed push subscription and its native inspection DLQ, and verify catalog-derived IAM after the Foundation apply. Check live state after merge wherever provisioning depends on main. No manual Terraform apply. Every new migration uses the next available timestamp and updates integration setup and the schema inventory.
 
@@ -56,14 +56,14 @@ The table, diagram and story dependencies use the original IDs. Build in wave or
 | M27-S11 | PROVIDER participant: cancel open charges at the payment provider, keep the provider customer (UC-132) | S02, S03, S03b, S04, S15 |
 | M27-S12 | BILLING participant: anonymise the billing account and erase the registration, keep the fiscal rows (UC-132) | S01, S02, S04, S15 |
 | M27-S14 | PLATFORM root step: data, tenant root and slug, last (UC-132, CAND-04) | S04, S13, S15 |
-| M27-S16 | Operator deactivates a tenant (UC-148, UC-142 emitter) and reactivation re-activates it | S01, S02, S03c |
+| M27-S16 | Operator deactivates a tenant (UC-148, UC-142 emitter) and reactivation re-activates it | S01, S02, S03c, S15 |
 | M27-S16b | Manager discards a never-paid tenant (UC-141) and the rollout flag | S01, S13, S14, S15 |
 | M27-S17 | Operator deletes a tenant (UC-147) and re-purges after a restore (UC-150) | S01, S13, S16b, S13b |
 | M27-S18 | BFF operator routes, the `purgeJob` list field, internal routes and CLI parity (UC-147, 148, 149, 150) | S15, S16, S17 |
 | M27-S19 | Operator screens: row actions, deactivate, delete, purge progress and retry | S18 |
 | M27-S20 | Manager discard page: "Descartar este teste" replaces the interim message (UC-141, UC-127 A3) | S16b |
 | M27-S22 | Daily eligibility sweep and guaranteed final notice | S13, S16b, S03, S15, S16 |
-| M27-S23 | `cron-billing-tenant-purge`: trigger, scheduler (paused), alerts, runbooks (infra) | S15, S22, S13b |
+| M27-S23 | Daily selection and recovery triggers, paused schedulers, alerts and runbooks (infra) | S15, S22, S13b |
 | M27-S24 | Spanning golden path: operator delete to erased tenant (UC-147, UC-132) | S05, S06, S07, S08, S09, S10, S11, S12, S13, S14, S15, S19, S20, S21, S22, S23 |
 | M27-S25 | Staging manual activation and recovery drill (infra) | S23, S24 |
 | M27-S25b | Enable automatic selection in staging after evidence review | S25 |
@@ -122,6 +122,7 @@ graph TD
   S01 --> S16
   S02 --> S16
   S03c --> S16
+  S15 --> S16
   S01 --> S16b
   S13 --> S16b
   S14 --> S16b
@@ -221,7 +222,7 @@ graph TD
 **Steps:**
 1. **First, verify the shared event home.** The `domain-event-audit-coverage` detector scans only `contexts/*/domain/events/*.event.ts` (`packages/architecture-check/src/detectors/domain-event-audit-coverage.ts`), so it never inspects `src/shared/purge/events/` and cannot reject or approve it. The real checks are: (a) `pnpm --filter @ikaro/infra-scripts run pubsub-catalog` produces a topic for each shared event from the `subscribe(<Event>.name, …, LogDomainEventUseCase.CONSUMER_NAME)` call site in `BillingAuditLogHandler`; (b) the `permittedEdges` rule (`packages/architecture-check/architecture-policy.json`) and the dependency-cruiser run accept a participant context importing from `src/shared/purge/events/`; (c) `docs/REPOSITORY_STRUCTURE.md` § Shared folder (`apps/backend/src/shared/`): add a third named carve-out for the purge participant kit (events, handler base, publisher, eraser under `shared/purge/`) in the same change. If (a) or (b) fails, fall back to Billing-owned classes plus one `permittedEdges` entry per participant handler (precedent: `TenantProvisioned`) and record the change in this story and in S04/S05–S12 before continuing.
 2. Aggregate and step; repository port `ITenantPurgeJobRepository` (`findLatestByTenant`, `findByIdForUpdate` = B-J1, `save`) with a TypeORM adapter and an `InMemory` twin; entities registered; `docs/LOCK_CATALOG.md` B-J1 entry (needed by `lock-catalog-coverage`).
-3. Events: `TenantPurgeRequested { purgeJobId, reason }`, `TenantPurgeContextCompleted { purgeJobId, participant, completedAt, counts, metadata? }` (`metadata` is a validated optional, participant-specific object: S11 sets `{ warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds }`; S13 stores `{ counts, ...metadata }` in `tenant_purge_steps.metadata`), `TenantPurgeRootRequested { purgeJobId }` (shared home); `TenantPurgeWarning { noticeId, subscriptionId, suspendedAt, daysBefore, purgeAt, suspensionReason, recipientEmail? }` (Billing); `TenantDeactivated { deactivationId, reason }` (Platform). One `subscribe(<Event>.name, …, LogDomainEventUseCase.CONSUMER_NAME, { skipWhenSuspended: false })` per event in `BillingAuditLogHandler` / `PlatformAuditLogHandler`.
+3. Events: `TenantPurgeRequested { purgeJobId, reason }`, `TenantPurgeContextCompleted { purgeJobId, participant, completedAt, counts, metadata? }` (`metadata` is a validated optional, participant-specific object: S11 sets `{ warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds }`; S13 stores `{ counts, ...metadata }` in `tenant_purge_steps.metadata`), `TenantPurgeRootRequested { purgeJobId }` (shared home); `TenantPurgeWarning { noticeId, subscriptionId, suspendedAt, daysBefore, purgeAt, suspensionReason, recipientEmail? }` (Billing); `TenantDeactivated { deactivationId }` (Platform). One `subscribe(<Event>.name, …, LogDomainEventUseCase.CONSUMER_NAME, { skipWhenSuspended: false })` per event in `BillingAuditLogHandler` / `PlatformAuditLogHandler`.
 4. Regenerate `infra/terraform/pubsub-catalog.json` (five new topics).
 
 **Backend HTTP surface:** none.
@@ -1091,20 +1092,20 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 **Agent:** backend-ts
 **Complexity:** M
 **Docs to load:** `docs/USE_CASES.md` UC-148, UC-142, UC-134; `docs/API_CONTRACTS.md` § Billing — Owner Operator API (`deactivate`) and § Billing — Provider Webhooks and Internal API (`/internal/tenants/{id}/billing/deactivate`); `docs/DOMAIN_EVENTS.md` `TenantDeactivated`; `docs/BOUNDED_CONTEXTS.md` § Communication Patterns; `docs/ENGINEERING_RULES_BACKEND.md` § Event Handlers, § Layering inside `application/`; `docs/discovery/tenant-purge/tenant-purge.md` CAND-02, decisions 3 and 21
-**Dependencies:** M27-S01 (audit actions), M27-S02 (event class and audit line for `TenantDeactivated`), M27-S03c
+**Dependencies:** M27-S01 (audit actions), M27-S02 (event class and audit line for `TenantDeactivated`), M27-S03c, M27-S15
 **Pattern:** Port + adapter (Billing → Platform deactivation through a port in `infrastructure/cross-context/`, extending the existing `billing-platform.adapter.ts`); event-driven consumer (UC-142) owned by Billing.
 
 **Description:**
 `Tenant.deactivate()` has no caller today. Inactive tenants are skipped by tenant crons and ordinary charge creation and cannot edit settings or name. Keep these effects. Only allow a new deactivation of an operational non-exempt subscription without a purge. Preserve an existing suspension reason and clock by refusing that transition. The event consumer must still handle races because `suspendCanceled()` returns false for every existing suspension. Keep exemption changes and deactivation mutually consistent under B-R1, including while deactivation is pending.
-**Transition identity.** Under B-R1 generate one `deactivationId` UUID per accepted cycle. Persist it on Platform and the Billing subscription with phase PENDING, SUSPENDED or ACTIVATING. Carry it in `TenantDeactivated` and on the matching `SubscriptionReactivated` only. Recheck generation, phase and current eligibility under lock on both consumers before changing state. Ignore missing, stale, duplicate or unrelated events. Advance phase atomically with state and outbox. Clear the matching generation only after Platform activation. S15 recovery scans overdue pending transitions even without a purge job and redispatches the same generation, with a bounded retry and operator alert. S16 extends the S15 monitor. Keep deactivation unavailable until that monitor is live. Test two cycles with reordered events, unsuspension, exemption and exhausted delivery.
+**Transition identity.** Under B-R1 generate one `deactivationId` UUID per accepted cycle. Persist it on Platform and the Billing subscription with phase PENDING, SUSPENDED or ACTIVATING. Carry it in `TenantDeactivated` and on the matching `SubscriptionReactivated` only. Recheck generation, phase and current eligibility under lock on both consumers before changing state. Ignore missing, stale, duplicate or unrelated events. Advance phase atomically with state and outbox. Clear the matching generation only after Platform activation. S15 recovery scans overdue pending transitions even without a purge job and redispatches the same generation, with a bounded retry and operator alert. S16 extends the S15 monitor. S16 tests invoke the monitor directly. In deployed environments keep new deactivation disabled until S23 provisions recovery and S25 verifies it. Gate `canDeactivate` and both commands with `FEATURE_FLAG_TENANT_DEACTIVATION` (default false, off → `409 BILLING_PURGE_NOT_ALLOWED`). Only enable at S25b after S25 verifies recovery. Continue repairing existing transitions even when disabled. Test two cycles with reordered events, unsuspension, exemption and exhausted delivery.
 
 **Backend use case steps:**
-**UC-148 — deactivate:** under B-R1 refuse owner (403), purging, exempt and already suspended (409 `BILLING_PURGE_NOT_ALLOWED` for ineligible state). Repeating an accepted inactive transition returns 202 without a second audit/event. Persist Platform deactivation through the existing port with an outbox event and the operator audit atomically. Both entry points require a reason, 1–500 characters.
+**UC-148 — deactivate:** under B-R1 refuse owner (403), purging, exempt and already suspended (409 `BILLING_PURGE_NOT_ALLOWED` for ineligible state). Repeating an accepted inactive transition returns 202 without a second audit/event. Persist Platform deactivation through the existing port with an outbox event and the operator audit atomically. Both entry points validate a reason of 1–500 characters. Restrict this operational text to the Billing audit payload, scrub it in S12 and exclude it from events, logs and Platform audit. Test with email-like input.
 **UC-142 — consumer:** re-read current inactive state and subscription under lock. Ignore obsolete, exempt or purging transitions. For a new suspension clear `cancel_at`, call `suspendCanceled`, cancel open charges locally and retry provider cancellations after commit via the existing reconciliation path. Preserve a concurrently established suspension and its clock. Distinguish transition pending from outstanding provider cancellations.
 **UC-134 — recovery:** trace `ReactivateSubscriptionUseCase` → `ProviderChargeReissueService` → `ProviderChargeCreationService`. Permit the inactive exception only for a manager-requested, eligible RECOVERY charge and retries of that same persisted request. Enforce it in claim, retry and creation paths, including fresh checks for purge, exemption and OPERATOR suspension. On `SubscriptionReactivated` verify the current subscription is operational, the transition is current and the tenant is inactive before activating. Never trust delivery order or assume the event proves payment. Test delayed deactivation, exemption changes and duplicate reactivation.
 **Backend HTTP surface:** extends `billing-owner-operator.controller.ts` — `POST /billing/operator/accounts/:tenantId/deactivate { reason }` → `202` (`PlatformOwnerGuard`); extends `internal-billing-operator.controller.ts` — `POST /internal/tenants/:tenantId/billing/deactivate` (key-guarded, `PlatformAdminGuard`, same use case).
 **BFF endpoint spec:** the BFF route is S18's.
-**New migration / i18n keys / env vars / feature flags:** expand-only transition fields on both aggregates and indexed recovery deadline. Register migrations, mappers, builders and integration setup. Gate availability on verified recovery readiness independently of automatic selection.
+**New migration / i18n keys / env vars / feature flags:** expand-only transition fields on both aggregates and indexed recovery deadline. Register migrations, mappers, builders and integration setup. Add the separate deactivation flag to validated config and both Terraform roots, initially false. Verify both plans and deployed values.
 
 **Files to create/modify:**
 - `apps/backend/src/contexts/platform/domain/tenant.aggregate.ts` (+ spec) (modify — `activate()`)
@@ -1201,11 +1202,11 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 **Pattern:** Thin command use cases over the coordinator's `RequestTenantPurgeUseCase` (S13): each adds only its own precondition policy and the audit row; no second mechanism.
 
 **Description:**
-**Delete (UC-147).** Server-check slug through the Platform adapter, require a trimmed reason of 1–500 characters and warn against personal data. Recheck SUSPENDED or exempt, owner protection, flag, no existing job and slug under the S13 request lock. Write `DELETE_TENANT` with the authenticated staff UUID or typed CLI operator and the S12 allowlisted reason code in that transaction. Return `202 { purgeJobId, status: 'REQUESTED' }`. Use UC-147 refusals. **Restore (UC-150).** Require S13b evidence, scoped to the restored environment, immutable tenant ID and source job ID. An earlier local COMPLETED row is neither sufficient nor necessary. An active restored subscription with verified evidence is eligible even before the original suspension. Never authorize by slug or caller-supplied proof alone.
+**Delete (UC-147).** Server-check slug through the Platform adapter, require a trimmed reason of 1–500 characters and warn against personal data. Recheck SUSPENDED or exempt, owner protection, flag, no existing job and slug under the S13 request lock. Write `DELETE_TENANT` with the authenticated staff UUID or typed CLI operator and the fixed audit reason code `OPERATOR_REQUEST` in that transaction. Return `202 { purgeJobId, status: 'REQUESTED' }`. Use UC-147 refusals. **Restore (UC-150).** Require S13b evidence, scoped to the restored environment, immutable tenant ID and source job ID. An earlier local COMPLETED row is neither sufficient nor necessary. An active restored subscription with verified evidence is eligible even before the original suspension. Never authorize by slug or caller-supplied proof alone.
 
 **Backend use case steps:**
 **UC-147 — operator delete:** 1. Flag check. 2. Load the account state (suspended / exempt / own tenant / job). 3. Server-side slug and reason validation. 4. `RequestTenantPurgeUseCase` (`OPERATOR_REQUEST`) with the audit row in the same transaction. 5. Return `202`.
-**UC-150 — repurge:** require internal operator, reason and `sourceJobId`, verify external evidence before taking locks. Refuse owner and invalid proof. Under B-R1 resume matching unfinished work via S15, reject unrelated live work, or enqueue a fresh OPERATOR_REQUEST when the earlier job is absent. Deduplicate by source evidence. Verify completed state against the restored data and reconcile gaps per UC-150. Audit every accepted recovery.
+**UC-150 — repurge:** require internal operator, reason and `sourceJobId`, verify external evidence before taking locks. Refuse owner and invalid proof. Under B-R1 resume matching unfinished work via S15, reject unrelated live work, or enqueue a fresh OPERATOR_REQUEST when the earlier job is absent. Deduplicate by source evidence. Verify completed state against the restored data and reconcile gaps per UC-150. New UC-150 corrective jobs atomically write `DELETE_TENANT` with `payload.reason = RESTORE` while the job reason stays `OPERATOR_REQUEST`. Resuming partial work records `RETRY_PURGE` with empty payload. A replay writes no second audit row.
 **Backend HTTP surface:** extends `billing-owner-operator.controller.ts` — `POST /billing/operator/accounts/:tenantId/delete { reason, confirmSlug }` → `202` (`ManagerRoleGuard`, `PlatformOwnerGuard`, `@SuspensionAccess('ANY_AUTHENTICATED')`); extends `internal-billing-operator.controller.ts` — `POST /internal/tenants/:tenantId/billing/delete` and `POST /internal/tenants/:tenantId/billing/repurge` (key-guarded `PlatformAdminGuard`).
 **BFF endpoint spec:** the BFF route is S18's.
 **New migration / i18n keys / env vars / feature flags:** none (codes S01; flag S16b).
@@ -1408,7 +1409,7 @@ Replace the interim "contact Ikaro" line (`discardInterim` in `BillingSummaryNot
 
 **IAM / permissions:** receipt topic and subscription follow the catalog.
 **PR sequence:** review the mixed application and catalog change per the Terraform playbook, then run the catalog-derived Foundation apply after merge.
-**Live-verification check:** verify receipt delivery, topic permissions and both admission flags off before S25.
+**Live-verification check:** verify receipt delivery, topic permissions and all admission flags off before S25.
 
 **Acceptance criteria — product:**
 - [ ] Age alone never suffices. At the 90/180-day boundary enforce the seven-day minimum since final notice, including an overdue first deployment.
@@ -1437,7 +1438,7 @@ Replace the interim "contact Ikaro" line (`discardInterim` in `BillingSummaryNot
 
 ## Wave 6 — Operations and spanning verification
 
-### M27-S23 — `cron-billing-tenant-purge`: trigger, scheduler (paused), alerts, runbooks (infra)
+### M27-S23 — Daily selection and recovery triggers, paused schedulers, alerts and runbooks (infra)
 
 **Agent:** `devops + backend-ts`
 **Complexity:** L
@@ -1577,13 +1578,13 @@ Staging only. Split the rollout into S25 and S25b. Enable `FEATURE_FLAG_TENANT_P
 **Dependencies:** M27-S25
 **Pattern:** environment-only rollout after observed manual recovery.
 
-**Description:** Require the S25 post-merge evidence, healthy monitor and a read-only eligibility inventory. Check permanent demo exemptions, existing deadlines and every overdue tenant's notice status. Set `FEATURE_FLAG_AUTOMATIC_TENANT_PURGE=true` in staging only. Unpause only the staging daily scheduler and enable its missed-run alert. Keep production deferred to M26-S39.
+**Description:** Require the S25 post-merge evidence, healthy monitor and a read-only eligibility inventory. Check permanent demo exemptions, existing deadlines and every overdue tenant's notice status. Set `FEATURE_FLAG_AUTOMATIC_TENANT_PURGE=true` and `FEATURE_FLAG_TENANT_DEACTIVATION=true` in staging only. Unpause only the staging daily scheduler and enable its missed-run alert. Keep production deferred to M26-S39.
 **Backend HTTP surface:** none.
 **BFF endpoint spec:** none.
-**New migration / i18n keys / env vars / feature flags:** S22 automatic-selection flag value only.
+**New migration / i18n keys / env vars / feature flags:** S22 automatic-selection and S16 deactivation flag values only.
 **Files to create/modify:** `infra/terraform/envs/staging/main.tf`, `docs/RUNBOOKS.md` and this plan for evidence.
 **IAM / permissions:** no new grants.
 **PR sequence:** separate staging PR after S25. Review plans pre-merge. Apply via main only.
-**Live-verification check:** after apply observe an actual run, reason-specific warning and overdue first-run hold. Verify production unchanged. If unsafe pause selection through the deployment pipeline and keep recovery running.
+**Live-verification check:** after apply verify a full deactivation and reactivation cycle on a disposable tenant, then observe an actual run, reason-specific warning and overdue first-run hold. Verify production unchanged. If unsafe pause selection through the deployment pipeline and keep recovery running.
 **Acceptance criteria — product:** automatic deletion requires the final grace period and excludes protected tenants.
 **Acceptance criteria — technical:** Terraform tests, Checkov, Tfsec and staging-only plan. Record scheduler state, alert status and run evidence before marking done.
