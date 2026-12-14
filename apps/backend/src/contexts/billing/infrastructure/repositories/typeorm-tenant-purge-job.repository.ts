@@ -1,0 +1,117 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { runInNewTransaction } from '../../../../shared/infrastructure/run-in-new-transaction';
+import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
+import { ITenantPurgeJobRepository } from '../../application/ports/tenant-purge-job-repository.port';
+import { PurgeInProgressError } from '../../domain/errors/purge.errors';
+import type { TenantPurgeJob } from '../../domain/tenant-purge-job.aggregate';
+import { TenantPurgeJobEntity } from '../entities/tenant-purge-job.entity';
+import { TenantPurgeStepEntity } from '../entities/tenant-purge-step.entity';
+import {
+  tenantPurgeJobToDomain,
+  tenantPurgeJobToEntity,
+  tenantPurgeJobUpdateSet,
+  tenantPurgeStepToEntity,
+} from './typeorm-tenant-purge-job.mapper';
+
+const IN_FLIGHT_UNIQUE_INDEX = 'UQ_billing_tenant_purge_jobs_in_flight';
+
+@Injectable()
+export class TypeOrmTenantPurgeJobRepository implements ITenantPurgeJobRepository {
+  constructor(
+    @InjectRepository(TenantPurgeJobEntity)
+    private readonly repo: Repository<TenantPurgeJobEntity>,
+  ) {}
+
+  async findLatestByTenant(tenantId: string): Promise<TenantPurgeJob | null> {
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    const entity = await manager.findOne(TenantPurgeJobEntity, {
+      where: { tenantId },
+      order: { requestedAt: 'DESC', id: 'DESC' },
+    });
+    return entity ? this.hydrate(manager, entity) : null;
+  }
+
+  // B-J1: the job row is locked first, then its steps are read in the same transaction (safe,
+  // every writer takes the row lock before it touches a step).
+  async findByIdForUpdate(tenantId: string, id: string): Promise<TenantPurgeJob | null> {
+    const manager = getActiveEntityManager();
+    if (!manager) {
+      throw new Error('findByIdForUpdate must be called inside an active transaction');
+    }
+    const entity = await manager.findOne(TenantPurgeJobEntity, {
+      where: { tenantId, id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    return entity ? this.hydrate(manager, entity) : null;
+  }
+
+  async save(job: TenantPurgeJob): Promise<void> {
+    const manager = getActiveEntityManager();
+    if (manager) {
+      await this.persist(manager, job);
+    } else {
+      await runInNewTransaction(this.repo.manager, (tx) => this.persist(tx, job));
+    }
+    job.markPersisted();
+  }
+
+  private async persist(manager: EntityManager, job: TenantPurgeJob): Promise<void> {
+    const entity = tenantPurgeJobToEntity(job, new Date());
+    if (job.isNew) {
+      await this.insertJob(manager, entity);
+    } else {
+      await manager
+        .createQueryBuilder()
+        .update(TenantPurgeJobEntity)
+        .set(tenantPurgeJobUpdateSet(entity))
+        .where('id = :id', { id: job.id })
+        .andWhere('tenant_id = :tenantId', { tenantId: job.tenantId })
+        .execute();
+    }
+    await this.insertSteps(manager, job);
+  }
+
+  private async insertJob(manager: EntityManager, entity: TenantPurgeJobEntity): Promise<void> {
+    try {
+      await manager.insert(TenantPurgeJobEntity, entity);
+    } catch (err) {
+      const driverError = err instanceof QueryFailedError ? err.driverError : undefined;
+      if (driverError?.code === '23505' && driverError.constraint === IN_FLIGHT_UNIQUE_INDEX) {
+        throw new PurgeInProgressError();
+      }
+      throw err;
+    }
+  }
+
+  // Append-only: a step is written once and never changed, so a step that already exists (a
+  // replay) is ignored and the first result wins.
+  private async insertSteps(manager: EntityManager, job: TenantPurgeJob): Promise<void> {
+    if (job.pendingSteps.length === 0) return;
+    // TypeORM's deep-partial insert type cannot express the free-form JSONB `metadata`; the cast
+    // is to its own type, as in `typeorm-booking-bulk-insert.helpers.ts`.
+    const rows = job.pendingSteps.map((step) =>
+      tenantPurgeStepToEntity(job.tenantId, job.id, step),
+    ) as QueryDeepPartialEntity<TenantPurgeStepEntity>[];
+    await manager
+      .createQueryBuilder()
+      .insert()
+      .into(TenantPurgeStepEntity)
+      .values(rows)
+      .orIgnore()
+      .execute();
+  }
+
+  private async hydrate(
+    manager: EntityManager,
+    entity: TenantPurgeJobEntity,
+  ): Promise<TenantPurgeJob> {
+    const steps = await manager.find(TenantPurgeStepEntity, {
+      where: { tenantId: entity.tenantId, jobId: entity.id },
+      order: { completedAt: 'ASC', participant: 'ASC' },
+    });
+    return tenantPurgeJobToDomain(entity, steps);
+  }
+}

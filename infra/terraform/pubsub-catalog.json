@@ -286,6 +286,12 @@
     ]
   },
   {
+    "event": "TenantDeactivated",
+    "consumers": [
+      "audit-log"
+    ]
+  },
+  {
     "event": "TenantProvisioned",
     "consumers": [
       "audit-log",
@@ -293,6 +299,30 @@
       "create-trial-subscription",
       "notification-template-seed",
       "staff"
+    ]
+  },
+  {
+    "event": "TenantPurgeContextCompleted",
+    "consumers": [
+      "audit-log"
+    ]
+  },
+  {
+    "event": "TenantPurgeRequested",
+    "consumers": [
+      "audit-log"
+    ]
+  },
+  {
+    "event": "TenantPurgeRootRequested",
+    "consumers": [
+      "audit-log"
+    ]
+  },
+  {
+    "event": "TenantPurgeWarning",
+    "consumers": [
+      "audit-log"
     ]
   },
   {

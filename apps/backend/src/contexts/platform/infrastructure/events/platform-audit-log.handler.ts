@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { LogDomainEventUseCase } from '../../../../shared/application/use-cases/log-domain-event.use-case';
 import { AuditLogHandlerBase } from '../../../../shared/infrastructure/audit-log/audit-log-handler.base';
 import { LeadFormSubmissionReceived } from '../../domain/events/lead-form-submission-received.event';
+import { TenantDeactivated } from '../../domain/events/tenant-deactivated.event';
 import { TenantProvisioned } from '../../domain/events/tenant-provisioned.event';
 
 // The platform context's `audit-log` consumer (M23-S36): subscribes to every domain event this
@@ -18,6 +19,12 @@ export class PlatformAuditLogHandler extends AuditLogHandlerBase {
     );
     this.eventBus.subscribe(
       TenantProvisioned.name,
+      (event) => this.handle(event),
+      LogDomainEventUseCase.CONSUMER_NAME,
+      { skipWhenSuspended: false },
+    );
+    this.eventBus.subscribe(
+      TenantDeactivated.name,
       (event) => this.handle(event),
       LogDomainEventUseCase.CONSUMER_NAME,
       { skipWhenSuspended: false },

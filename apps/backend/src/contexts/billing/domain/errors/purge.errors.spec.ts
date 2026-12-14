@@ -1,6 +1,12 @@
 import { BillingErrorCode } from '@ikaro/types/protocol/errors';
 import { BillingDomainError } from './billing-domain.error';
-import { PurgeInProgressError, PurgeNotAllowedError, PurgeProtectedError } from './purge.errors';
+import {
+  IllegalPurgeJobTransitionError,
+  PurgeInProgressError,
+  PurgeJobInvariantError,
+  PurgeNotAllowedError,
+  PurgeProtectedError,
+} from './purge.errors';
 
 describe('purge errors (M27-S01)', () => {
   it.each([
@@ -19,5 +25,24 @@ describe('purge errors (M27-S01)', () => {
     expect(new PurgeInProgressError('job 7 is in flight').message).toBe('job 7 is in flight');
     expect(new PurgeNotAllowedError('suspend it first').message).toBe('suspend it first');
     expect(new PurgeProtectedError('owner tenant').message).toBe('owner tenant');
+  });
+
+  it('IllegalPurgeJobTransitionError answers the concurrent-modification code and names the state', () => {
+    const err = new IllegalPurgeJobTransitionError('COMPLETED', 'retry');
+
+    expect(err).toBeInstanceOf(BillingDomainError);
+    expect(err.code).toBe(BillingErrorCode.CONCURRENT_MODIFICATION);
+    expect(err.name).toBe('IllegalPurgeJobTransitionError');
+    expect(err.message).toBe('A COMPLETED purge job cannot retry');
+    expect([err.from, err.action]).toEqual(['COMPLETED', 'retry']);
+  });
+
+  it('PurgeJobInvariantError is a domain-only guard with no wire code', () => {
+    const err = new PurgeJobInvariantError('unknown purge participant "X"');
+
+    expect(err).toBeInstanceOf(BillingDomainError);
+    expect(err.name).toBe('PurgeJobInvariantError');
+    expect(err.message).toBe('unknown purge participant "X"');
+    expect('code' in err).toBe(false);
   });
 });

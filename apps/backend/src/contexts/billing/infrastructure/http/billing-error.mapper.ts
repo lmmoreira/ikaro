@@ -9,6 +9,7 @@ import {
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
 import { ChargeConcurrentModificationError } from '../../domain/errors/charge-concurrent-modification.error';
 import { IllegalChargeTransitionError } from '../../domain/errors/illegal-charge-transition.error';
+import { IllegalPurgeJobTransitionError } from '../../domain/errors/purge.errors';
 import {
   FakeScenarioNotApplicableError,
   ProviderNotSupportedError,
@@ -246,6 +247,7 @@ export function mapBillingError(err: unknown): never {
     // The Charge errors (M26-S02) are internal: the two "already" ones are consumed by the use
     // cases, and none has a client code of its own, so they answer the same generic conflict.
     err instanceof IllegalChargeTransitionError ||
+    err instanceof IllegalPurgeJobTransitionError ||
     err instanceof ChargeConcurrentModificationError ||
     err instanceof ChargeAlreadyExistsError ||
     err instanceof RecoveryChargeAlreadyOpenError ||

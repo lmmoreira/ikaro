@@ -18,9 +18,10 @@ import { BILLING_ACCOUNT_REPOSITORY } from './application/ports/billing-account-
 import { BILLING_KPI_REPOSITORY } from './application/ports/billing-kpi-repository.port';
 import { EmitBillingKpisUseCase } from './application/use-cases/emit-billing-kpis.use-case';
 import { TypeOrmBillingKpiRepository } from './infrastructure/repositories/typeorm-billing-kpi.repository';
-import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-repository.port';
-import { OperatorAuditEntity } from './infrastructure/entities/operator-audit.entity';
-import { TypeOrmOperatorAuditRepository } from './infrastructure/repositories/typeorm-operator-audit.repository';
+import {
+  billingOperatorEntities,
+  billingOperatorProviders,
+} from './billing-operator-persistence.module-providers';
 import { CHARGE_REPOSITORY } from './application/ports/charge-repository.port';
 import { PROVIDER_EVENT_REPOSITORY } from './application/ports/provider-event-repository.port';
 import { SUBSCRIPTION_REPOSITORY } from './application/ports/subscription-repository.port';
@@ -162,7 +163,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
       SubscriptionItemEntity,
       BillingAccountEntity,
       SignupRegistrationEntity,
-      OperatorAuditEntity,
+      ...billingOperatorEntities,
       ChargeEntity,
       ChargeLineEntity,
       ProviderEventEntity,
@@ -198,8 +199,8 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     // Platform-wide, one row per merchant profile key: read by the status sweep's freeze lookup,
     // written by reconcile and self-heal (M26-S07, S08).
     { provide: PROVIDER_HEALTH_REPOSITORY, useClass: TypeOrmProviderHealthRepository },
-    // Written by the operator use cases (M25-S15b), in the same transaction as the change they audit.
-    { provide: OPERATOR_AUDIT_REPOSITORY, useClass: TypeOrmOperatorAuditRepository },
+    // The operator audit trail (M25-S15b) and the tenant purge job (M27-S02).
+    ...billingOperatorProviders,
     // Platform-wide read-only counts for the daily `billing_kpi_daily` line (M26-S36).
     { provide: BILLING_KPI_REPOSITORY, useClass: TypeOrmBillingKpiRepository },
     { provide: BILLING_APP_ENV, useFactory: () => resolveAppEnv(process.env) },

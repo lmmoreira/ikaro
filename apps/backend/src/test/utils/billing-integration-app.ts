@@ -12,6 +12,8 @@ import { ChargeLineEntity } from '../../contexts/billing/infrastructure/entities
 import { ChargeEntity } from '../../contexts/billing/infrastructure/entities/charge.entity';
 import { ProviderEventEntity } from '../../contexts/billing/infrastructure/entities/provider-event.entity';
 import { ProviderHealthEntity } from '../../contexts/billing/infrastructure/entities/provider-health.entity';
+import { TenantPurgeJobEntity } from '../../contexts/billing/infrastructure/entities/tenant-purge-job.entity';
+import { TenantPurgeStepEntity } from '../../contexts/billing/infrastructure/entities/tenant-purge-step.entity';
 import { SubscriptionItemEntity } from '../../contexts/billing/infrastructure/entities/subscription-item.entity';
 import { SubscriptionEntity } from '../../contexts/billing/infrastructure/entities/subscription.entity';
 import { BillingModule } from '../../contexts/billing/billing.module';
@@ -72,6 +74,8 @@ export async function createBillingIntegrationApp(
           ChargeLineEntity,
           ProviderEventEntity,
           ProviderHealthEntity,
+          TenantPurgeJobEntity,
+          TenantPurgeStepEntity,
           InboxRecordEntity,
           // BillingModule imports PlatformSettingsModule (the access resolver's tenant-info read).
           TenantEntity,

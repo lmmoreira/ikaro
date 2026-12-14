@@ -1,0 +1,30 @@
+import type { TenantPurgeJob } from '../../domain/tenant-purge-job.aggregate';
+
+export const TENANT_PURGE_JOB_REPOSITORY = Symbol('ITenantPurgeJobRepository');
+
+/**
+ * The durable record of a tenant erasure. Every read filters `tenant_id`. A tenant can have
+ * several jobs over time (a re-purge after a restore adds one once the earlier one is
+ * `COMPLETED`); at most one is in flight (B-Q1). The rows are kept after `COMPLETED`: the
+ * retention period of the erasure evidence is not decided (S13 carries the open item).
+ */
+export interface ITenantPurgeJobRepository {
+  /** The tenant's newest job by `(requested_at, id)`, with its steps, or `null` when it never had one. */
+  findLatestByTenant(tenantId: string): Promise<TenantPurgeJob | null>;
+
+  /**
+   * Lock B-J1 (docs/LOCK_CATALOG.md): `FOR UPDATE` on the job row, then its steps. Two participants
+   * completing at the same moment serialize here, so only one sees "eight recorded". Must run
+   * inside an active `ITransactionManager.run()`; throws outside one. `null` when the tenant has no
+   * such job (another tenant's id answers `null`).
+   */
+  findByIdForUpdate(tenantId: string, id: string): Promise<TenantPurgeJob | null>;
+
+  /**
+   * Inserts a new job with its steps, or updates a loaded one's status, `completed_at` and
+   * `last_error` and inserts the steps recorded since it was loaded (never rewriting a step: the
+   * first result wins). No optimistic version: B-J1 is the concurrency primitive. A second in-flight
+   * job for a tenant is `PurgeInProgressError` (B-Q1).
+   */
+  save(job: TenantPurgeJob): Promise<void>;
+}

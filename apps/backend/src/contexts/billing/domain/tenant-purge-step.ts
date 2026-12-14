@@ -1,0 +1,65 @@
+import { isPurgeParticipant } from '../../../shared/purge/purge-participants';
+import { PurgeJobInvariantError } from './errors/purge.errors';
+import type { TenantPurgeStepProps } from './tenant-purge-job.types';
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function assertCounts(counts: unknown): asserts counts is Record<string, number> {
+  if (!isPlainObject(counts)) throw new PurgeJobInvariantError('counts must be a plain object');
+  for (const [table, count] of Object.entries(counts)) {
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new PurgeJobInvariantError(`count for "${table}" must be a non-negative integer`);
+    }
+  }
+}
+
+/**
+ * One participant's completion: written once per `(job, participant)` and never changed. `counts`
+ * and `metadata` stay separate here; the mapper stores them under their own keys of the one JSONB
+ * column.
+ */
+export class TenantPurgeStep {
+  readonly participant: TenantPurgeStepProps['participant'];
+  readonly completedAt: Date;
+  readonly counts: TenantPurgeStepProps['counts'];
+  readonly metadata: TenantPurgeStepProps['metadata'];
+
+  private constructor(props: TenantPurgeStepProps) {
+    this.participant = props.participant;
+    // Own the values: a caller that keeps its input cannot change what is persisted afterwards.
+    this.completedAt = new Date(props.completedAt);
+    this.counts = Object.freeze({ ...props.counts });
+    this.metadata = props.metadata ? Object.freeze({ ...props.metadata }) : null;
+  }
+
+  /** Builds a step from a participant's result; throws `PurgeJobInvariantError` for a value no participant may send. */
+  static record(input: {
+    participant: unknown;
+    completedAt: Date;
+    counts: unknown;
+    metadata?: unknown;
+  }): TenantPurgeStep {
+    if (!isPurgeParticipant(input.participant)) {
+      throw new PurgeJobInvariantError(`unknown purge participant "${String(input.participant)}"`);
+    }
+    assertCounts(input.counts);
+    if (input.metadata != null && !isPlainObject(input.metadata)) {
+      throw new PurgeJobInvariantError('metadata must be a plain object');
+    }
+    return new TenantPurgeStep({
+      participant: input.participant,
+      completedAt: input.completedAt,
+      counts: input.counts,
+      metadata: input.metadata ?? null,
+    });
+  }
+
+  /** Rebuilds a persisted step; the values were validated when it was recorded. */
+  static reconstitute(props: TenantPurgeStepProps): TenantPurgeStep {
+    return new TenantPurgeStep(props);
+  }
+}

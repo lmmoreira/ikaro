@@ -85,6 +85,8 @@ import { ProviderEventEntity } from '../contexts/billing/infrastructure/entities
 import { ProviderHealthEntity } from '../contexts/billing/infrastructure/entities/provider-health.entity';
 import { SubscriptionItemEntity } from '../contexts/billing/infrastructure/entities/subscription-item.entity';
 import { SubscriptionEntity } from '../contexts/billing/infrastructure/entities/subscription.entity';
+import { TenantPurgeJobEntity } from '../contexts/billing/infrastructure/entities/tenant-purge-job.entity';
+import { TenantPurgeStepEntity } from '../contexts/billing/infrastructure/entities/tenant-purge-step.entity';
 import { CustomerEntity } from '../contexts/customer/infrastructure/entities/customer.entity';
 import { CreateCustomerCustomers1716600000001 } from '../contexts/customer/infrastructure/migrations/1716600000001-CreateCustomerCustomers';
 import { AddCustomerTenantOAuthUniqueConstraint1748000000002 } from '../contexts/customer/infrastructure/migrations/1748000000002-AddCustomerTenantOAuthUniqueConstraint';
@@ -199,6 +201,8 @@ export default async function globalSetup(): Promise<void> {
       BillingAccountEntity,
       SignupRegistrationEntity,
       OperatorAuditEntity,
+      TenantPurgeJobEntity,
+      TenantPurgeStepEntity,
       ChargeEntity,
       ChargeLineEntity,
       ProviderEventEntity,
