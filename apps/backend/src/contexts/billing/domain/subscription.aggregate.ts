@@ -122,6 +122,7 @@ export class Subscription extends AggregateRoot {
   private _suspendedAt: Date | null;
   private _purgeWarning30SentAt: Date | null;
   private _purgeWarning7SentAt: Date | null;
+  private _purgeRequestedAt: Date | null;
   private _hasEverPaid: boolean;
   private _exempt: boolean;
   private _items: SubscriptionItem[];
@@ -153,6 +154,7 @@ export class Subscription extends AggregateRoot {
     this._suspendedAt = props.suspendedAt;
     this._purgeWarning30SentAt = props.purgeWarning30SentAt;
     this._purgeWarning7SentAt = props.purgeWarning7SentAt;
+    this._purgeRequestedAt = props.purgeRequestedAt;
     this._hasEverPaid = props.hasEverPaid;
     this._exempt = props.exempt;
     this._items = [...props.items];
@@ -236,6 +238,7 @@ export class Subscription extends AggregateRoot {
       suspendedAt: null,
       purgeWarning30SentAt: null,
       purgeWarning7SentAt: null,
+      purgeRequestedAt: null,
       hasEverPaid: false,
       exempt: false,
     };
@@ -298,6 +301,9 @@ export class Subscription extends AggregateRoot {
   }
   get purgeWarning7SentAt(): Date | null {
     return this._purgeWarning7SentAt;
+  }
+  get purgeRequestedAt(): Date | null {
+    return this._purgeRequestedAt;
   }
   get hasEverPaid(): boolean {
     return this._hasEverPaid;
@@ -609,6 +615,16 @@ export class Subscription extends AggregateRoot {
       }),
     );
     return true;
+  }
+
+  /**
+   * Marks the subscription as the subject of a purge (M27). State only: it checks no status and
+   * raises no event, because the eligibility rules and the job insert belong to the coordinator
+   * that calls it under B-R1. Set once and never cleared; a second call keeps the first instant.
+   */
+  requestPurge(now: Date): void {
+    if (this._purgeRequestedAt !== null) return;
+    this._purgeRequestedAt = now;
   }
 
   /** The manager confirms the trial's first paid selection unchanged (UC-136 A13). */

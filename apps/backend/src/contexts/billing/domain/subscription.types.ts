@@ -44,6 +44,8 @@ export interface SubscriptionProps {
   suspendedAt: Date | null;
   purgeWarning30SentAt: Date | null;
   purgeWarning7SentAt: Date | null;
+  // Set once, when a purge of the tenant is requested; never cleared (docs/DOMAIN_MODEL.md).
+  purgeRequestedAt: Date | null;
   hasEverPaid: boolean;
   exempt: boolean;
   items: SubscriptionItem[];

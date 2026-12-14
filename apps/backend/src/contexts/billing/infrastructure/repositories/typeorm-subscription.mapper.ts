@@ -52,6 +52,7 @@ export function subscriptionToDomain(
     suspendedAt: entity.suspendedAt,
     purgeWarning30SentAt: entity.purgeWarning30SentAt,
     purgeWarning7SentAt: entity.purgeWarning7SentAt,
+    purgeRequestedAt: entity.purgeRequestedAt,
     hasEverPaid: entity.hasEverPaid,
     exempt: entity.exempt,
     items: items.map(itemToDomain),
@@ -86,6 +87,7 @@ export function subscriptionToEntity(
   entity.suspendedAt = subscription.suspendedAt;
   entity.purgeWarning30SentAt = subscription.purgeWarning30SentAt;
   entity.purgeWarning7SentAt = subscription.purgeWarning7SentAt;
+  entity.purgeRequestedAt = subscription.purgeRequestedAt;
   entity.hasEverPaid = subscription.hasEverPaid;
   entity.exempt = subscription.exempt;
   entity.version = version;
@@ -113,6 +115,7 @@ export function subscriptionUpdateSet(entity: SubscriptionEntity): Partial<Subsc
     suspendedAt: entity.suspendedAt,
     purgeWarning30SentAt: entity.purgeWarning30SentAt,
     purgeWarning7SentAt: entity.purgeWarning7SentAt,
+    purgeRequestedAt: entity.purgeRequestedAt,
     hasEverPaid: entity.hasEverPaid,
     exempt: entity.exempt,
     version: entity.version,

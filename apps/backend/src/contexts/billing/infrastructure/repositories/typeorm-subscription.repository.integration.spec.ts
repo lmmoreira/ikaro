@@ -2,7 +2,10 @@ import { DataSource, QueryFailedError } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
-import { SubscriptionItemEntityBuilder } from '../../../../test/builders/billing';
+import {
+  SubscriptionBuilder,
+  SubscriptionItemEntityBuilder,
+} from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { waitForBlockedRowLock } from '../../../../test/utils/wait-for-blocked-row-lock';
 import {
@@ -114,6 +117,38 @@ describe('TypeOrmSubscriptionRepository (integration)', () => {
     expect(found.suspendedAt?.toISOString()).toBe('2026-02-01T12:00:00.000Z');
     expect(found.version).toBe(1);
     expect(found.items.map((item) => item.id).sort()).toEqual(itemIdsBefore);
+  });
+
+  it('persists the purge mark through save(), and a later unrelated save does not clear it (M27-S01)', async () => {
+    const tenantId = newTenant();
+    await save(new SubscriptionBuilder().withTenantId(tenantId).withVersion(undefined).build());
+    const marked = await reload(tenantId);
+    expect(marked.purgeRequestedAt).toBeNull();
+
+    marked.requestPurge(new Date('2026-12-14T10:00:00Z'));
+    await save(marked);
+
+    const found = await reload(tenantId);
+    expect(found.purgeRequestedAt?.toISOString()).toBe('2026-12-14T10:00:00.000Z');
+
+    // `subscriptionUpdateSet` is an allowlist: a save that does not touch the mark must leave it.
+    found.suspendByOperator(new Date('2026-12-15T12:00:00Z'), 'corr-1', null);
+    await save(found);
+
+    expect((await reload(tenantId)).purgeRequestedAt?.toISOString()).toBe(
+      '2026-12-14T10:00:00.000Z',
+    );
+  });
+
+  it('has the standalone partial index the cross-tenant marked-tenant reads need (M27-S01)', async () => {
+    const rows: { indexdef: string }[] = await dataSource.query(
+      `SELECT indexdef FROM pg_indexes
+        WHERE schemaname = 'billing' AND indexname = 'IDX_billing_subscriptions_purge_requested_at'`,
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].indexdef).toContain('(purge_requested_at)');
+    expect(rows[0].indexdef).toContain('WHERE (purge_requested_at IS NOT NULL)');
   });
 
   it('returns the typed error when the version moved since the aggregate was read', async () => {
@@ -275,6 +310,19 @@ describe('TypeOrmSubscriptionRepository (integration)', () => {
 
       expect(await repo.findByTenantId(tenantB)).toBeNull();
       expect(await txManager.run(() => repo.findByTenantIdForUpdate(tenantB))).toBeNull();
+    });
+
+    it("keeps one tenant's purge mark off another tenant's subscription (M27-S01)", async () => {
+      const tenantA = newTenant();
+      const tenantB = newTenant();
+      await save(new SubscriptionBuilder().withTenantId(tenantA).withVersion(undefined).build());
+      await save(new SubscriptionBuilder().withTenantId(tenantB).withVersion(undefined).build());
+      const a = await reload(tenantA);
+      a.requestPurge(new Date('2026-12-14T10:00:00Z'));
+      await save(a);
+
+      expect((await reload(tenantA)).purgeRequestedAt).not.toBeNull();
+      expect((await reload(tenantB)).purgeRequestedAt).toBeNull();
     });
 
     it("keeps each tenant's items to its own subscription", async () => {

@@ -753,6 +753,80 @@ describe('Subscription', () => {
     });
   });
 
+  describe('requestPurge (M27-S01)', () => {
+    const REQUESTED_AT = at('2026-12-14T10:00:00Z');
+
+    it('starts unmarked and records the instant it is called with', () => {
+      const subscription = Subscription.startTrial(startInput());
+      expect(subscription.purgeRequestedAt).toBeNull();
+
+      subscription.requestPurge(REQUESTED_AT);
+
+      expect(subscription.purgeRequestedAt).toEqual(REQUESTED_AT);
+    });
+
+    it('is set once: a second call with a later instant keeps the first and raises no event', () => {
+      const subscription = Subscription.startTrial(startInput());
+      subscription.requestPurge(REQUESTED_AT);
+
+      subscription.requestPurge(at('2026-12-15T10:00:00Z'));
+
+      expect(subscription.purgeRequestedAt).toEqual(REQUESTED_AT);
+      expect(subscription.domainEvents).toEqual([]);
+    });
+
+    it.each([
+      ['an exempt', new SubscriptionBuilder().withStatus('ACTIVE').withExempt(true)],
+      ['a TRIALING', new SubscriptionBuilder().withStatus('TRIALING')],
+      [
+        'a SUSPENDED',
+        new SubscriptionBuilder()
+          .withStatus('SUSPENDED')
+          .withSuspension('NON_PAYMENT', at('2026-09-01T03:00:00Z')),
+      ],
+    ])(
+      'marks %s subscription and throws nothing: eligibility is the coordinator’s',
+      (_, builder) => {
+        const subscription = builder.build();
+
+        expect(() => subscription.requestPurge(REQUESTED_AT)).not.toThrow();
+        expect(subscription.purgeRequestedAt).toEqual(REQUESTED_AT);
+      },
+    );
+
+    it('changes no other field: it only marks', () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('SUSPENDED')
+        .withSuspension('NON_PAYMENT', at('2026-09-01T03:00:00Z'))
+        .withHasEverPaid(true)
+        .withVersion(4)
+        .build();
+      const before = {
+        status: subscription.status,
+        suspensionReason: subscription.suspensionReason,
+        suspendedAt: subscription.suspendedAt,
+        exempt: subscription.exempt,
+        hasEverPaid: subscription.hasEverPaid,
+        items: subscription.items,
+        itemsDirty: subscription.itemsDirty,
+        version: subscription.version,
+      };
+
+      subscription.requestPurge(REQUESTED_AT);
+
+      expect({
+        status: subscription.status,
+        suspensionReason: subscription.suspensionReason,
+        suspendedAt: subscription.suspendedAt,
+        exempt: subscription.exempt,
+        hasEverPaid: subscription.hasEverPaid,
+        items: subscription.items,
+        itemsDirty: subscription.itemsDirty,
+        version: subscription.version,
+      }).toEqual(before);
+    });
+  });
+
   describe('persistence bookkeeping', () => {
     it('reconstitute leaves itemsDirty false, so a status-only save writes no item row', () => {
       const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();

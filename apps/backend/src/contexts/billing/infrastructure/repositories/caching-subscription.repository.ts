@@ -58,6 +58,7 @@ interface SubscriptionCacheRecord {
   suspendedAt: string | null;
   purgeWarning30SentAt: string | null;
   purgeWarning7SentAt: string | null;
+  purgeRequestedAt: string | null;
   hasEverPaid: boolean;
   exempt: boolean;
   items: ItemCacheRecord[];
@@ -243,6 +244,7 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
       suspendedAt: toIso(subscription.suspendedAt),
       purgeWarning30SentAt: toIso(subscription.purgeWarning30SentAt),
       purgeWarning7SentAt: toIso(subscription.purgeWarning7SentAt),
+      purgeRequestedAt: toIso(subscription.purgeRequestedAt),
       hasEverPaid: subscription.hasEverPaid,
       exempt: subscription.exempt,
       items: subscription.items.map((item) => ({
@@ -281,6 +283,7 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
       suspendedAt: fromIso(record.suspendedAt),
       purgeWarning30SentAt: fromIso(record.purgeWarning30SentAt),
       purgeWarning7SentAt: fromIso(record.purgeWarning7SentAt),
+      purgeRequestedAt: fromIso(record.purgeRequestedAt),
       hasEverPaid: record.hasEverPaid,
       exempt: record.exempt,
       items: record.items.map((item) =>

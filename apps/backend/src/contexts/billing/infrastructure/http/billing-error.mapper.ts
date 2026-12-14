@@ -49,6 +49,11 @@ import {
   PriceUnchangedError,
 } from '../../domain/errors/feature-price-change.errors';
 import {
+  PurgeInProgressError,
+  PurgeNotAllowedError,
+  PurgeProtectedError,
+} from '../../domain/errors/purge.errors';
+import {
   AlreadyCancellingError,
   CancelNotAllowedError,
   ReactivateNotAllowedError,
@@ -171,6 +176,27 @@ function mapPriceChangeRefusal(err: unknown): void {
   }
 }
 
+// The refusals of the tenant purge (M27, UC-147 / UC-148): a purge already requested and a state
+// that does not allow it are 409; Ikaro's own tenant is protected, 403. Returns when `err` is none of these.
+function mapPurgeRefusal(err: unknown): void {
+  if (err instanceof PurgeProtectedError) {
+    throw throwProblemDetail(HttpStatus.FORBIDDEN, err.code, err.message);
+  }
+  if (err instanceof PurgeInProgressError || err instanceof PurgeNotAllowedError) {
+    throw throwProblemDetail(HttpStatus.CONFLICT, err.code, err.message);
+  }
+}
+
+// The operator-side refusals (M25-S15b, UC-111 / UC-137, and the tenant purge, M27): the exempt
+// protection is a 403, so are the purge refusals' protected tenant; the state conflicts are 409s
+// (mapped below and in `mapPurgeRefusal`). Returns when `err` is none of these.
+function mapOperatorRefusal(err: unknown): void {
+  if (err instanceof ExemptProtectedError) {
+    throw throwProblemDetail(HttpStatus.FORBIDDEN, err.code, err.message);
+  }
+  mapPurgeRefusal(err);
+}
+
 // The refusals of the manager's billing page: paying a charge, saving a plan, cancelling and reactivating.
 function mapManagerRefusal(err: unknown): void {
   mapPaymentRefusal(err);
@@ -208,11 +234,7 @@ export function mapBillingError(err: unknown): never {
     throw throwProblemDetail(HttpStatus.NOT_FOUND, err.code, err.message);
   }
   mapManagerRefusal(err);
-  // Operator refusals (M25-S15b, UC-111 / UC-137): the exempt protection is a 403, the two state
-  // conflicts are 409s.
-  if (err instanceof ExemptProtectedError) {
-    throw throwProblemDetail(HttpStatus.FORBIDDEN, err.code, err.message);
-  }
+  mapOperatorRefusal(err);
   // The optimistic version check lost a race behind B-R1 (or a writer that skipped it): the client
   // reloads and retries, like the other contexts' CONCURRENT_MODIFICATION codes.
   if (

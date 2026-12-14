@@ -34,6 +34,16 @@ describe('OperatorAudit', () => {
       expect(OperatorAudit.record(input()).id).not.toBe(audit.id);
     });
 
+    it.each(['DELETE_TENANT', 'DEACTIVATE_TENANT'] as const)(
+      'records the %s action the tenant purge audits (M27-S01)',
+      (action) => {
+        const audit = OperatorAudit.record(input({ action }));
+
+        expect(audit.action).toBe(action);
+        expect(audit.payload()).toEqual({ reason: 'abuse report' });
+      },
+    );
+
     it('owns its details and timestamp: changing the caller inputs afterwards changes nothing', () => {
       const details: Record<string, string> = { graceUntil: '2026-12-01T00:00:00.000Z' };
       const now = new Date('2026-11-12T10:00:00.000Z');

@@ -34,6 +34,11 @@ import {
   UnsuspendNotAllowedError,
 } from '../../domain/errors/billing-domain.error';
 import {
+  PurgeInProgressError,
+  PurgeNotAllowedError,
+  PurgeProtectedError,
+} from '../../domain/errors/purge.errors';
+import {
   PriceAlreadyExistsError,
   PriceBatchChangedError,
   PriceCurrencyMismatchError,
@@ -194,6 +199,17 @@ describe('mapBillingError', () => {
   ])('maps %s to a 409 with its own code (UC-133, UC-134)', (err, code) => {
     const thrown = call(err) as HttpException;
     expect(thrown.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(thrown.getResponse()).toMatchObject({ code });
+  });
+
+  it.each([
+    [new PurgeInProgressError(), HttpStatus.CONFLICT, BillingErrorCode.PURGE_IN_PROGRESS],
+    [new PurgeNotAllowedError(), HttpStatus.CONFLICT, BillingErrorCode.PURGE_NOT_ALLOWED],
+    // Ikaro's own tenant is protected, not in conflict: 403, never the 409 of the other two.
+    [new PurgeProtectedError(), HttpStatus.FORBIDDEN, BillingErrorCode.PURGE_PROTECTED],
+  ])('maps %s to its status and code (UC-147, UC-148, M27-S01)', (err, status, code) => {
+    const thrown = call(err) as HttpException;
+    expect(thrown.getStatus()).toBe(status);
     expect(thrown.getResponse()).toMatchObject({ code });
   });
 

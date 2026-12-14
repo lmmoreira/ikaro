@@ -103,6 +103,7 @@ import { AddWebhookReenabledAtToProviderHealth1748500000049 } from '../contexts/
 import { SeedBillingTemplates1748500000050 } from '../contexts/notification/infrastructure/migrations/1748500000050-SeedBillingTemplates';
 import { AddAmbiguousCreationIndex1748500000051 } from '../contexts/billing/infrastructure/migrations/1748500000051-AddAmbiguousCreationIndex';
 import { AddOperatorAuditOccurredAtIndex1748500000052 } from '../contexts/billing/infrastructure/migrations/1748500000052-AddOperatorAuditOccurredAtIndex';
+import { AddPurgeRequestedAtToSubscriptions1748500000053 } from '../contexts/billing/infrastructure/migrations/1748500000053-AddPurgeRequestedAtToSubscriptions';
 import { AddChargeVersion1748500000046 } from '../contexts/billing/infrastructure/migrations/1748500000046-AddChargeVersion';
 import { NotificationLogEntity } from '../contexts/notification/infrastructure/entities/notification-log.entity';
 import { NotificationTemplateEntity } from '../contexts/notification/infrastructure/entities/notification-template.entity';
@@ -307,6 +308,7 @@ export default async function globalSetup(): Promise<void> {
       SeedBillingTemplates1748500000050,
       AddAmbiguousCreationIndex1748500000051,
       AddOperatorAuditOccurredAtIndex1748500000052,
+      AddPurgeRequestedAtToSubscriptions1748500000053,
     ],
     synchronize: false,
     migrationsRun: false,
