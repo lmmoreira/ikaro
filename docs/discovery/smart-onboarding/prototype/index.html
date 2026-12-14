@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Configuração guiada · Ikaro</title>
+    <link rel="stylesheet" href="setup.css" />
+  </head>
+  <body>
+    <header class="dashboard-topbar">
+      <span class="logo"><i></i>Ikaro</span><span class="tag">Descoberta · Protótipo</span>
+    </header>
+    <main class="wrap">
+      <section class="section-card">
+        <div class="kicker">01 / Experimente como gerente</div>
+        <h1>Do primeiro acesso ao primeiro teste</h1>
+        <p>
+          Escolha um negócio fictício. Ajuste as respostas e veja o resultado como cliente. Nada
+          será publicado ou enviado. Use somente dados de exemplo.
+        </p>
+        <div class="grid">
+          <a class="card" href="manager-01-setup.html?case=wash"
+            ><span class="kicker">Lava-rápido</span>
+            <h2>BeloAuto →</h2>
+            <small>Uma pessoa e dois boxes</small></a
+          ><a class="card" href="manager-01-setup.html?case=salon"
+            ><span class="kicker">Barbearia</span>
+            <h2>Studio Lima →</h2>
+            <small>Especialidades da equipe</small></a
+          ><a class="card" href="manager-01-setup.html?case=pet"
+            ><span class="kicker">Pet shop</span>
+            <h2>Pata Leve →</h2>
+            <small>Equipamento compartilhado</small></a
+          ><a class="card" href="manager-01-setup.html?case=clinic"
+            ><span class="kicker">Odontologia</span>
+            <h2>Clínica Horizonte →</h2>
+            <small>Profissional e sala</small></a
+          ><a class="card" href="manager-01-setup.html?case=spa"
+            ><span class="kicker">Spa</span>
+            <h2>Casa Íris →</h2>
+            <small>Equipe, salas e três etapas</small></a
+          ><a class="card" href="manager-01-setup.html?case=law"
+            ><span class="kicker">Advocacia</span>
+            <h2>Costa Advocacia →</h2>
+            <small>Atendimento individual</small></a
+          ><a class="card" href="manager-01-setup.html?case=other"
+            ><span class="kicker">Outro</span>
+            <h2>Meu negócio →</h2>
+            <small>Sem modelo definido</small></a
+          >
+        </div>
+        <div class="flow">
+          <a class="btn-primary" href="manager-01-setup.html?page=catalog">Gerenciar modelos</a
+          ><a class="btn-secondary" href="manager-01-setup.html?page=settings"
+            >Reconfigurar negócio</a
+          ><a href="manager-01-setup.html?resume=yes">Retomar neste navegador →</a>
+        </div>
+      </section>
+      <section class="section-card">
+        <div class="kicker">02 / Revisão</div>
+        <h2>O que este protótipo valida?</h2>
+        <label
+          ><input type="checkbox" />O negócio individual consegue pular equipe e
+          equipamentos?</label
+        ><label
+          ><input type="checkbox" />A gerente do spa consegue explicar quem atende em cada
+          etapa?</label
+        ><label><input type="checkbox" />É possível sair e voltar sem perder o trabalho?</label
+        ><label><input type="checkbox" />Fica claro que o agendamento é uma simulação?</label
+        ><label
+          ><input type="checkbox" />É possível alterar o modelo sem afetar negócios
+          existentes?</label
+        >
+      </section>
+      <section class="section-card">
+        <div class="kicker">03 / Mapa de telas e estados</div>
+        <p>
+          As telas são propostas. Cada link abre uma situação independente. Use o seletor no rodapé
+          para mudar o estado.
+        </p>
+        <h2>Seu negócio</h2>
+        <details class="card">
+          <summary>Boas-vindas <span class="tag tag-red">GAP · welcome</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=welcome&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=welcome&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Seu segmento <span class="tag tag-red">GAP · category</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=category&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=category&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Como você atende? <span class="tag tag-red">GAP · model</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=model&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=model&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <h2>Serviços</h2>
+        <details class="card">
+          <summary>Seus serviços <span class="tag tag-red">GAP · services</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=services&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=services&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Quem atende? <span class="tag tag-red">GAP · team</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=team&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=team&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Espaços e equipamentos <span class="tag tag-red">GAP · rooms</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=rooms&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=rooms&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Quem pode fazer o quê? <span class="tag tag-red">GAP · match</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=match&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=match&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Etapas do serviço <span class="tag tag-red">GAP · stages</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=stages&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=stages&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <h2>Agenda</h2>
+        <details class="card">
+          <summary>Sua semana <span class="tag tag-red">GAP · hours</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=hours&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=hours&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Regras da agenda <span class="tag tag-red">GAP · policy</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=policy&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=policy&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Confira antes de aplicar <span class="tag tag-red">GAP · review</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=review&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=review&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Agenda preparada <span class="tag tag-red">GAP · ready</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=ready&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=ready&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <h2>Seu site</h2>
+        <details class="card">
+          <summary>Escolha um estilo <span class="tag tag-red">GAP · style</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=style&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=style&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Sua identidade <span class="tag tag-red">GAP · brand</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=brand&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=brand&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Confira seu site <span class="tag tag-red">GAP · site</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=site&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=site&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <h2>Experimente</h2>
+        <details class="card">
+          <summary>
+            Agora é sua vez de ser cliente <span class="tag tag-red">GAP · try</span>
+          </summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=try&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=try&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Escolha um serviço <span class="tag tag-red">GAP · shop</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=shop&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=shop&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Escolha um horário <span class="tag tag-red">GAP · slot</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=slot&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=slot&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Revisar pedido <span class="tag tag-red">GAP · confirm</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=confirm&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=confirm&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Visão do cliente <span class="tag tag-red">GAP · receipt</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=receipt&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=receipt&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Visão do gerente <span class="tag tag-red">GAP · inbox</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=inbox&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=inbox&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Tudo pronto para começar <span class="tag tag-red">GAP · finish</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=finish&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=finish&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Compartilhe seu site <span class="tag tag-red">GAP · share</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=share&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=share&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <h2>Configurações</h2>
+        <details class="card">
+          <summary>
+            Configuração do negócio <span class="tag tag-red">GAP · dashboard</span>
+          </summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=dashboard&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=dashboard&state=partial"
+              >Etapa pendente</a
+            >
+          </div>
+        </details>
+        <details class="card">
+          <summary>Configuração guiada <span class="tag tag-red">GAP · settings</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=settings&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=settings&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Impacto das alterações <span class="tag tag-red">GAP · impact</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=impact&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=impact&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Configuração atualizada <span class="tag tag-red">GAP · changed</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=changed&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=changed&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <h2>Somente Ikaro</h2>
+        <details class="card">
+          <summary>Segmentos de negócio <span class="tag tag-red">GAP · catalog</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=catalog&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=catalog&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Editar segmento <span class="tag tag-red">GAP · edit</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=edit&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=edit&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Sugestões de serviços <span class="tag tag-red">GAP · suggest</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=suggest&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=suggest&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Montar jornada <span class="tag tag-red">GAP · blocks</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=blocks&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=blocks&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Testar modelo <span class="tag tag-red">GAP · preview</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=preview&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=preview&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Publicar versão <span class="tag tag-red">GAP · publish</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=publish&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=publish&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <details class="card">
+          <summary>Histórico de versões <span class="tag tag-red">GAP · history</span></summary>
+          <div class="flow">
+            <a href="manager-01-setup.html?case=spa&page=history&state=normal">Normal</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=loading">Carregando</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=fetch">Erro de leitura</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=empty">Sem dados</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=invalid">Validação</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=saving">Salvando</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=failure">Erro ao salvar</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=success">Sucesso</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=conflict">Conflito</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=denied">Sem acesso</a
+            ><a href="manager-01-setup.html?case=spa&page=history&state=partial">Etapa pendente</a>
+          </div>
+        </details>
+        <h2>⚠ Casos para investigar</h2>
+        <div class="flow">
+          <a href="manager-01-setup.html?page=slot&state=empty">Agenda cheia</a
+          ><a href="manager-01-setup.html?page=site&state=partial">Site pendente</a
+          ><a href="manager-01-setup.html?page=impact&state=conflict">Edição concorrente</a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

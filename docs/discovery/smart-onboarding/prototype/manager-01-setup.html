@@ -1,0 +1,1151 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Configuração guiada · Ikaro</title>
+    <link rel="stylesheet" href="setup.css" />
+  </head>
+  <body>
+    <!-- All simulated roles share the same in-memory draft. See dev-notes.md for the screen contracts. -->
+    <div id="root"></div>
+    <script>
+      const screens = [
+        ['welcome', 'Boas-vindas', 0],
+        ['category', 'Seu segmento', 0],
+        ['model', 'Como você atende?', 0],
+        ['services', 'Seus serviços', 1],
+        ['team', 'Quem atende?', 1],
+        ['rooms', 'Espaços e equipamentos', 1],
+        ['match', 'Quem pode fazer o quê?', 1],
+        ['stages', 'Etapas do serviço', 1],
+        ['hours', 'Sua semana', 2],
+        ['policy', 'Regras da agenda', 2],
+        ['review', 'Confira antes de aplicar', 2],
+        ['ready', 'Agenda preparada', 2],
+        ['style', 'Escolha um estilo', 3],
+        ['brand', 'Sua identidade', 3],
+        ['site', 'Confira seu site', 3],
+        ['try', 'Agora é sua vez de ser cliente', 4],
+        ['shop', 'Escolha um serviço', 4],
+        ['slot', 'Escolha um horário', 4],
+        ['confirm', 'Revisar pedido', 4],
+        ['receipt', 'Visão do cliente', 4],
+        ['inbox', 'Visão do gerente', 4],
+        ['finish', 'Tudo pronto para começar', 4],
+        ['share', 'Compartilhe seu site', 4],
+        ['dashboard', 'Configuração do negócio', 5],
+        ['settings', 'Configuração guiada', 5],
+        ['impact', 'Impacto das alterações', 5],
+        ['changed', 'Configuração atualizada', 5],
+        ['catalog', 'Segmentos de negócio', 6],
+        ['edit', 'Editar segmento', 6],
+        ['suggest', 'Sugestões de serviços', 6],
+        ['blocks', 'Montar jornada', 6],
+        ['preview', 'Testar modelo', 6],
+        ['publish', 'Publicar versão', 6],
+        ['history', 'Histórico de versões', 6],
+      ];
+      const cases = {
+        wash: ['Lava-rápido', 'BeloAuto', 'Lavagem simples', 'Lavagem completa', 30, 60],
+        salon: ['Barbearia', 'Studio Lima', 'Corte', 'Barba', 45, 30],
+        pet: ['Pet shop', 'Pata Leve', 'Banho', 'Tosa', 45, 50],
+        clinic: ['Odontologia', 'Clínica Horizonte', 'Consulta', 'Limpeza', 30, 60],
+        spa: ['Spa', 'Casa Íris', 'Ritual completo', 'Massagem', 165, 60],
+        law: ['Advocacia', 'Costa Advocacia', 'Consulta inicial', 'Revisão de contrato', 60, 90],
+        other: ['Outro', 'Meu negócio', 'Atendimento', 'Retorno', 60, 30],
+      };
+      const chap = [
+        'Seu negócio',
+        'Serviços',
+        'Agenda',
+        'Seu site',
+        'Experimente',
+        'Configurações',
+        'Somente Ikaro',
+      ];
+      const states = {
+        normal: 'Normal',
+        loading: 'Carregando',
+        fetch: 'Erro de leitura',
+        empty: 'Sem dados',
+        invalid: 'Validação',
+        saving: 'Salvando',
+        failure: 'Erro ao salvar',
+        success: 'Sucesso',
+        conflict: 'Conflito',
+        denied: 'Sem acesso',
+        partial: 'Etapa pendente',
+      };
+      const el = (id) => document.getElementById(id),
+        q = new URLSearchParams(location.search),
+        get = (key, def) => (Object.hasOwn(cases, key) ? key : def);
+      const escape = (value) =>
+        String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;');
+      const colors = {
+        modern: ['Moderno', '#2455b4'],
+        natural: ['Natural', '#106858'],
+        elegant: ['Elegante', '#59396f'],
+      };
+      const initial = (k) => {
+        const [category, name, a, b, m, n] = cases[k];
+        return {
+          k,
+          category,
+          name,
+          team: ['salon', 'clinic', 'spa'].includes(k),
+          rooms: ['pet', 'clinic', 'spa'].includes(k),
+          multi: k === 'spa',
+          people: 'Ana, Bia',
+          spaces: k === 'spa' ? 'Sauna, Sala 1, Sala 2, Aparelho' : 'Sala 1',
+          limit: ['spa', 'salon'].includes(k) ? 2 : 1,
+          services: [
+            { label: a, min: m, price: '', on: true },
+            { label: b, min: n, price: '', on: k !== 'other' },
+          ],
+          stages: [
+            ['Sauna', 30, 5, 'Sauna'],
+            ['Massagem', 60, 10, 'Ana + Sala 1'],
+            ['Facial', 60, 0, 'Bia + Sala 2 + Aparelho'],
+          ],
+          days: [true, true, true, true, true, false, false],
+          start: '08:00',
+          end: '18:00',
+          buffer: 0,
+          auto: false,
+          style: k === 'spa' ? 'natural' : 'modern',
+          headline: 'Reserve seu horário',
+          website: true,
+          slot: '',
+          day: '',
+          selected: 0,
+          opName: 'Advocacia',
+          opEnglish: 'Legal services',
+          terms: 'Advogado, escritório',
+          suggestion: 'Consulta inicial',
+          minutes: 60,
+          opTeam: true,
+          opRoom: false,
+          opStyle: 'elegant',
+          version: 1,
+          change: 'hours',
+          newEnd: '17:00',
+          newTitle: 'Agende sua visita',
+          published: false,
+          advanced: false,
+        };
+      };
+      let d = initial(get(q.get('case'), 'wash')),
+        p = screens.some((x) => x[0] === q.get('page')) ? q.get('page') : 'welcome',
+        state = q.get('state') || 'normal',
+        stack = [],
+        resume = 'welcome',
+        logo = '',
+        feedback = '';
+      let revision = 0;
+      const key = 'ikaro-discovery-smart-v1';
+      if (q.has('resume')) {
+        try {
+          const draft = JSON.parse(localStorage.getItem(key));
+          if (draft) {
+            revision = draft.revision || 0;
+            d = draft.d;
+            p = draft.p;
+            stack = draft.stack;
+            resume = draft.resume;
+          } else feedback = 'Nenhum rascunho salvo neste navegador.';
+        } catch {
+          feedback = 'Não foi possível abrir o rascunho.';
+        }
+      }
+      if (
+        q.has('page') &&
+        !q.has('resume') &&
+        !['welcome', 'category', 'model', 'services'].includes(p)
+      ) {
+        d.services.forEach((s, i) => (s.price = 50 + i * 30));
+        d.day = 'Seg';
+        d.slot = '08:00';
+      }
+      const chapter = () => screens.find((x) => x[0] === p)[2];
+      const group = () => (chapter() === 6 ? 'operator' : chapter() === 5 ? 'return' : 'setup');
+      const active = () => d.services.filter((s) => s.on),
+        people = () =>
+          d.people
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean);
+      const total = () =>
+        d.stages.reduce(
+          (s, a, i) => s + Number(a[1]) + (i < d.stages.length - 1 ? Number(a[2]) : 0),
+          0,
+        );
+      const duration = (s) => (d.multi && s === active()[0] ? total() : Number(s.min));
+      const format = (s) =>
+        s.price === ''
+          ? 'Preço a definir'
+          : Number(s.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      const summary = (s, c = '') => `<div class="summary ${c}">${s}</div>`;
+      const button = (label, act, cls = 'btn-secondary') =>
+        `<button type="button" class="${cls}" data-act="${act}">${label}</button>`;
+      const choice = (label, act, on, sub = '') =>
+        button(
+          `<b>${escape(label)}</b>${sub ? `<br><small>${escape(sub)}</small>` : ''}`,
+          act,
+          'card' + (on ? ' active' : ''),
+        );
+      const field = (name, label, v, type = 'text', attr = '') =>
+        `<label>${label}<input class="form-input" data-key="${name}" type="${type}" value="${escape(v)}" ${attr}></label>`;
+      const check = (name, label, v) =>
+        `<label><input type="checkbox" data-key="${name}" ${v ? 'checked' : ''}>${escape(label)}</label>`;
+      const textfield = (name, label) => field(name, label, d[name]);
+      const pair = (...s) => `<div class="flow">${s.join('')}</div>`;
+      const section = (s) => `<div class="card">${s}</div>`;
+      const grid = (s) => `<div class="grid">${s}</div>`;
+      const name = () => escape(d.name);
+      const serviceRows = () =>
+        active()
+          .map(
+            (s) =>
+              `<div class="row"><div><b>${escape(s.label)}</b><br><small>${duration(s)} min</small></div>${format(s)}</div>`,
+          )
+          .join('');
+      const week = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+      const working = () => week.filter((_, i) => d.days[i]).join(' · ');
+      const current = () => active()[d.selected] || active()[0];
+      const preview = () =>
+        `<div class="frame" style="--tint:${colors[d.style][1]}"><header>${name()}</header><div class="hero">${logo ? `<img src="${logo}" alt="Marca">` : ''}<small>${escape(d.category)}</small><h2>${escape(d.headline)}</h2></div><div class="inside"><h3>Serviços</h3>${serviceRows() || 'Selecione um serviço'}<p>${working()}<br>${escape(d.start)} – ${escape(d.end)}</p><strong style="color:var(--tint)">Agendar agora →</strong></div></div>`;
+      const flow = () =>
+        [
+          'welcome',
+          'category',
+          'model',
+          'services',
+          d.team && 'team',
+          d.rooms && 'rooms',
+          (d.rooms || d.team) && 'match',
+          d.multi && 'stages',
+          'hours',
+          !d.quick && 'policy',
+          'review',
+          'ready',
+          d.website && 'style',
+          d.website && !d.quick && 'brand',
+          d.website && !d.quick && 'site',
+          'try',
+          'shop',
+          'slot',
+          'confirm',
+          'receipt',
+          'inbox',
+          'finish',
+          d.website && 'share',
+        ].filter(Boolean);
+      const blocked = () => state === 'saving' || state === 'loading';
+      const status = () =>
+        ({
+          loading: 'Carregando informações…',
+          fetch: 'Não foi possível carregar esta etapa.',
+          empty:
+            p === 'slot'
+              ? 'Sem horários neste dia. Tente outra data.'
+              : p === 'catalog'
+                ? 'Nenhum segmento publicado.'
+                : 'Nenhuma opção disponível. Revise as respostas anteriores.',
+          invalid: errors[p] || 'Revise as informações antes de continuar.',
+          saving: 'Salvando alterações…',
+          failure: 'Não foi possível salvar. Suas edições continuam aqui.',
+          success: 'Etapa concluída neste exemplo.',
+          conflict: 'Outro gerente alterou estes dados. Compare antes de continuar.',
+          denied: 'Seu perfil não tem acesso a esta etapa.',
+          partial: 'Uma parte foi salva. Revise a etapa pendente antes de continuar.',
+        })[state] || feedback;
+      const errors = {
+        category: 'Informe seu segmento.',
+        model: 'Informe pelo menos um atendimento.',
+        services: 'Selecione um serviço com nome, duração e preço válidos.',
+        team: 'Informe pelo menos um profissional.',
+        rooms: 'Informe um espaço ou equipamento.',
+        match: 'Escolha pelo menos um profissional por serviço.',
+        stages: 'Confirme nomes, tempos e recursos de cada etapa.',
+        hours: 'Escolha dias e um horário final posterior ao início.',
+        policy: 'O intervalo não pode ser negativo.',
+        brand: 'Informe um título para o site.',
+        slot: 'Selecione dia e horário disponíveis.',
+        edit: 'Preencha os nomes nos dois idiomas.',
+        suggest: 'Informe o serviço e a duração.',
+        settings: 'Revise o novo valor.',
+        blocks: 'Selecione um estilo válido.',
+      };
+      const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+      const slots = () => {
+        let res = [];
+        if (!current()) return res;
+        for (
+          let m = toMinutes(d.start);
+          m + duration(current()) + Number(d.buffer) <= toMinutes(d.end) && res.length < 6;
+          m += 30
+        )
+          res.push(
+            String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'),
+          );
+        return res;
+      };
+      const recap = () =>
+        summary(
+          `${name()} · ${escape(current()?.label)}<br>${escape(d.day)} ${escape(d.slot)} · ${current() ? duration(current()) : 0} min ${d.person ? ' · ' + escape(d.person) : ''}`,
+        );
+      const styles = (key) =>
+        grid(
+          Object.entries(colors)
+            .map(([k, [title, c]]) =>
+              button(
+                `<div class="swatch" style="background:${c}"></div>${title}`,
+                `pick:${key}:${k}`,
+                'card' + (k === d[key] ? ' active' : ''),
+              ),
+            )
+            .join(''),
+        );
+      const opSteps = ['catalog', 'edit', 'suggest', 'blocks', 'preview', 'publish', 'history'];
+
+      const bodies = () => {
+        switch (p) {
+          case 'welcome':
+            return (
+              `<p>Olá, Marina. Vamos preparar <b>${name()}</b> para receber clientes? Você pode sair e voltar quando quiser.</p>` +
+              section(
+                '<b>1 · Conte como você trabalha</b><p>Escolha os serviços e quem atende.</p><b>2 · Abra a agenda</b><p>Confira horários e regras de confirmação.</p><b>3 · Veja como ficou</b><p>Experimente o site e faça uma reserva de teste.</p>',
+              ) +
+              button('Explorar o painel agora', 'pause', 'text')
+            );
+          case 'category':
+            return (
+              '<p>Escolha um ponto de partida. Você poderá ajustar tudo.</p>' +
+              grid(
+                Object.entries(cases)
+                  .map(([k, c]) => choice(c[0], 'category:' + k, d.k === k, c[2]))
+                  .join(''),
+              ) +
+              (d.k === 'other' ? textfield('category', 'Como você chama seu segmento?') : '')
+            );
+          case 'model':
+            return (
+              (!d.team && !d.rooms && !d.multi && +d.limit === 1 && !d.restarting
+                ? section(
+                    '<h3>Um cliente por vez?</h3><p>Se você trabalha sozinho, sem espaços ou equipamentos especiais, pode preparar sua agenda em uma só tela.</p>' +
+                      button('Usar caminho individual', 'solo', 'btn-primary'),
+                  )
+                : '') +
+              `<p>O que limita quantos clientes você consegue atender de uma vez?</p>` +
+              field('limit', 'Atendimentos simultâneos', d.limit, 'number', 'min=1 step=1') +
+              section(
+                check('team', 'Tenho uma equipe', d.team) +
+                  check('rooms', 'Preciso de espaços ou equipamentos específicos', d.rooms) +
+                  check('multi', 'Ofereço um serviço em etapas', d.multi),
+              ) +
+              summary(
+                'Vamos perguntar só sobre o que você marcou. O limite será conferido com os recursos na revisão.',
+              )
+            );
+          case 'services':
+            return (
+              (d.solo
+                ? '<h2>Atendimento individual</h2><p>Uma pessoa por vez · Sem equipe ou recursos especiais.</p>'
+                : '') +
+              '<p>Preencha o preço de cada serviço e confira a duração. Use dados fictícios para este teste.</p>' +
+              d.services
+                .map((s, i) =>
+                  section(
+                    check(`services.${i}.on`, s.label || 'Novo serviço', s.on) +
+                      (s.on
+                        ? field(`services.${i}.label`, 'Serviço', s.label) +
+                          pair(
+                            d.multi && s === active()[0]
+                              ? `<b>${total()} min · definido nas etapas</b>`
+                              : field(`services.${i}.min`, 'Minutos', s.min, 'number', 'min=1'),
+                            field(
+                              `services.${i}.price`,
+                              'Preço (R$)',
+                              s.price,
+                              'number',
+                              'min=0.01 step=0.01',
+                            ),
+                          )
+                        : ''),
+                  ),
+                )
+                .join('') +
+              button('+ Adicionar serviço', 'add') +
+              (d.solo
+                ? '<h2>Expediente</h2>' +
+                  pair(...week.map((day, i) => check('days.' + i, day, d.days[i]))) +
+                  pair(
+                    field('start', 'Abre às', d.start, 'time'),
+                    field('end', 'Fecha às', d.end, 'time'),
+                  ) +
+                  check('auto', 'Confirmar automaticamente', d.auto) +
+                  field('buffer', 'Preparação após o serviço (min)', d.buffer, 'number', 'min=0') +
+                  check('website', 'Preparar meu site', d.website) +
+                  (d.website ? styles('style') : '') +
+                  button('Prefiro configurar em detalhes', 'details', 'text')
+                : '')
+            );
+          case 'team':
+            return (
+              textfield('people', 'Profissionais de exemplo, separados por vírgula') +
+              summary(
+                'Nomes são rascunhos. Antes de ativar, vincule cada pessoa a um cadastro da equipe. Cadastros ativos podem ser usados antes do primeiro login. Nenhum convite será enviado aqui.',
+              ) +
+              check('choose', 'O cliente pode escolher quem atende', d.choose)
+            );
+          case 'rooms':
+            return (
+              textfield('spaces', 'Nomes separados por vírgula') +
+              `<p>Inclua uma entrada por unidade. Ex.: Sala 1, Sala 2, Laser.</p>` +
+              d.spaces
+                .split(',')
+                .map((v, i) =>
+                  check(`equipment${i}`, `${v.trim()} é equipamento`, d['equipment' + i]),
+                )
+                .join('')
+            );
+          case 'match':
+            return (
+              '<p>Marque as pessoas elegíveis e os recursos necessários. Use as etapas para detalhar o primeiro serviço composto.</p>' +
+              active()
+                .map((s, i) =>
+                  section(
+                    `<b>${escape(s.label)}</b>` +
+                      (d.team
+                        ? '<h3>Profissionais elegíveis</h3>' +
+                          people()
+                            .map((v, j) =>
+                              check(`eligible${i}_${j}`, v, d[`eligible${i}_${j}`] ?? true),
+                            )
+                            .join('')
+                        : '') +
+                      (d.rooms
+                        ? '<h3>Precisa de</h3>' +
+                          d.spaces
+                            .split(',')
+                            .map((v, j) => check(`need${i}_${j}`, v, d[`need${i}_${j}`] ?? false))
+                            .join('')
+                        : '') +
+                      (!i ? button('Copiar para os demais', 'copy', 'text') : ''),
+                  ),
+                )
+                .join('')
+            );
+          case 'stages':
+            return (
+              `<p>${escape(active()[0]?.label)} · As pausas entre etapas entram na duração total.</p>` +
+              d.stages
+                .map(([title, min, gap, needs], i) =>
+                  section(
+                    `<div class="row"><b>Etapa ${i + 1}</b>${d.stages.length > 2 ? button('Remover', 'remove:' + i, 'text') : ''}</div>` +
+                      field(`stages.${i}.0`, 'Nome', title) +
+                      pair(
+                        field(`stages.${i}.1`, 'Duração (min)', min, 'number', 'min=1'),
+                        i < d.stages.length - 1
+                          ? field(`stages.${i}.2`, 'Pausa após (min)', gap, 'number', 'min=0')
+                          : '',
+                      ) +
+                      field(`stages.${i}.3`, 'Quem e o que será usado?', needs),
+                  ),
+                )
+                .join('') +
+              button('+ Etapa', 'stage') +
+              `<div class="summary" id="span">Total · ${total()} min</div>`
+            );
+          case 'hours':
+            return (
+              '<p>Escolha os dias com o mesmo expediente.</p>' +
+              pair(...week.map((day, i) => check('days.' + i, day, d.days[i]))) +
+              pair(
+                field('start', 'Abre às', d.start, 'time'),
+                field('end', 'Fecha às', d.end, 'time'),
+              ) +
+              section(
+                check('quick', 'Usar configuração rápida', d.quick) +
+                  (d.quick
+                    ? 'Vamos manter as regras abaixo e usar o estilo escolhido sem etapas extras.' +
+                      summary(
+                        (d.auto ? 'Confirmação automática' : 'Aprovação manual') +
+                          ' · ' +
+                          escape(d.buffer) +
+                          ' min de intervalo ' +
+                          button('Ajustar', 'custom', 'text'),
+                      )
+                    : ''),
+              ) +
+              check('advanced', 'Algum dia ou profissional tem horário diferente', d.advanced) +
+              (d.advanced
+                ? summary(
+                    'Revise os horários individuais no editor de recursos antes de ativar. ' +
+                      button('Ver exemplo de editor', 'editor', 'text'),
+                  )
+                : '')
+            );
+          case 'policy':
+            return (
+              choice(
+                'Quero aprovar os pedidos',
+                'manual',
+                !d.auto,
+                'Você revisa antes de confirmar.',
+              ) +
+              choice(
+                'Confirmar automaticamente',
+                'auto',
+                d.auto,
+                'Quando houver disponibilidade.',
+              ) +
+              field(
+                'buffer',
+                'Tempo de preparação após cada serviço (min)',
+                d.buffer,
+                'number',
+                'min=0',
+              ) +
+              `<p>Com 30 minutos de serviço e mais 15 de preparação, o próximo horário começa 45 minutos depois.</p>`
+            );
+          case 'review':
+            return (
+              section(
+                `<b>${name()}</b><p>${escape(d.category)} · ${escape(d.limit)} por vez</p>${button('Revisar operação', 'go:model', 'text')}`,
+              ) +
+              section(serviceRows() + button('Editar serviços', 'go:services', 'text')) +
+              section(
+                `${working()} · ${escape(d.start)} – ${escape(d.end)}<br>${d.auto ? 'Confirmação automática' : 'Aprovação manual'} · ${escape(d.buffer)} min de intervalo<br>` +
+                  button('Editar horários', 'go:hours', 'text'),
+              ) +
+              summary(
+                'Demonstração com vínculos fictícios. A aplicação real depende de validação de capacidade, equipe e disponibilidade.',
+              )
+            );
+          case 'ready':
+            return (
+              summary('Agenda de exemplo preparada. Nenhuma alteração real foi feita.', 'good') +
+              check('website', 'Quero personalizar meu site agora', d.website) +
+              `<p>Você pode testar o atendimento mesmo sem publicar o site.</p>`
+            );
+          case 'style':
+            return (
+              styles('style') +
+              (d.quick ? button('Personalizar em detalhes', 'custom', 'text') : '') +
+              button('Experimentar outro estilo', 'cycle') +
+              button('Deixar o site para depois', 'skipSite', 'text')
+            );
+          case 'brand':
+            return (
+              textfield('headline', 'Título de destaque') +
+              '<label>Logotipo de exemplo (opcional)<input id="image" type="file" class="form-input" accept="image/png,image/jpeg"></label><p>A imagem fica apenas nesta prévia e não será salva.</p>' +
+              button('Voltar ao título sugerido', 'resetTitle', 'text')
+            );
+          case 'site':
+            return (
+              '<p>Veja como os serviços aparecem para seus clientes. Seu site continua em rascunho até você decidir publicar.</p>' +
+              button('Trocar estilo', 'go:style') +
+              button('Editar identidade', 'go:brand', 'text')
+            );
+          case 'try':
+            return (
+              (d.solo ? summary('Agenda de exemplo preparada.', 'good') : '') +
+              '<p>Escolha um serviço, faça uma reserva fictícia e veja o pedido no painel. Você não vai ocupar horários, enviar mensagens ou gerar pontos.</p>' +
+              button('Fazer depois', 'go:finish', 'text')
+            );
+          case 'shop':
+            return (
+              active()
+                .map((s, i) =>
+                  choice(
+                    s.label,
+                    'service:' + i,
+                    d.selected === i,
+                    `${duration(s)} min · ${format(s)}`,
+                  ),
+                )
+                .join('') +
+              (d.choose && d.team
+                ? '<h2>Profissional</h2>' +
+                  people()
+                    .map((v, j) =>
+                      d[`eligible${d.selected}_${j}`] === false
+                        ? ''
+                        : choice(v, 'person:' + j, d.person === v),
+                    )
+                    .join('')
+                : '')
+            );
+          case 'slot':
+            return (
+              '<p>Dias e horários ilustrativos. Nenhuma vaga será reservada.</p>' +
+              pair(
+                ...week.map((v, i) =>
+                  d.days[i]
+                    ? button(v, 'day:' + i, 'slot-btn' + (d.day === v ? ' selected' : ''))
+                    : '',
+                ),
+              ).replaceAll('undefined', '') +
+              '<h2>Horários</h2>' +
+              (slots().length
+                ? pair(
+                    ...slots().map((v) =>
+                      button(
+                        v,
+                        'time:' + v.replace(':', ''),
+                        'slot-btn' + (d.slot === v ? ' selected' : ''),
+                      ),
+                    ),
+                  )
+                : summary(
+                    'Nenhum horário cabe no expediente. ' +
+                      button('Ajustar expediente', 'go:hours', 'text'),
+                    'issue',
+                  ))
+            );
+          case 'confirm':
+            return (
+              recap() +
+              section(
+                '<b>Cliente de teste</b><p>Dados fictícios preenchidos. Nenhum dado pessoal será enviado.</p>',
+              ) +
+              `<p>${d.auto ? 'A reserva seria confirmada automaticamente.' : 'O pedido aguardaria aprovação.'}</p>`
+            );
+          case 'receipt':
+            return (
+              summary(
+                d.auto
+                  ? 'Agendamento confirmado na simulação.'
+                  : 'Pedido enviado para análise na simulação.',
+                'good',
+              ) + recap()
+            );
+          case 'inbox':
+            return section(
+              `<span class="tag">${d.auto || d.approved ? 'Confirmado' : 'Pendente'}</span><h2>Cliente de teste</h2>` +
+                recap() +
+                (!d.auto && !d.approved
+                  ? button('Simular aprovação', 'approve')
+                  : '<p>Nenhum cliente recebeu uma mensagem.</p>'),
+            );
+          case 'finish':
+            return (
+              summary('Configuração de exemplo concluída.', 'good') +
+              (d.website
+                ? '<p>Publicar é uma decisão separada. Neste protótipo você verá apenas o resultado.</p>'
+                : '<p>O site ficou para depois. Retome em Configurações.</p>') +
+              button('Ir para o painel', 'go:dashboard', 'text')
+            );
+          case 'share':
+            return (
+              summary('Publicação simulada. Nenhum endereço real foi criado.', 'good') +
+              section(
+                '<b>exemplo.invalid/agenda</b><p>Prévia da mensagem de compartilhamento</p>' +
+                  `Conheça ${name()} e escolha seu horário.`,
+              ) +
+              button('Ver mensagem', 'message')
+            );
+          case 'dashboard':
+            return (
+              `<p>${name()} · Painel do gerente</p>` +
+              section(
+                (resume === 'settings'
+                  ? '<b>Configuração concluída</b><p>'
+                  : '<b>Continue de onde parou</b><p>') +
+                  escape(screens.find((x) => x[0] === resume)?.[1]) +
+                  '</p>' +
+                  button(
+                    resume === 'settings' ? 'Revisar configuração' : 'Retomar configuração',
+                    'resume',
+                    'btn-primary',
+                  ),
+              ) +
+              button('Configurações → Configuração guiada', 'go:settings') +
+              `<h2>Agendamentos</h2><p>Nenhuma reserva real neste exemplo.</p>`
+            );
+          case 'settings':
+            return (
+              '<p>Escolha uma mudança para revisar. Os dados atuais continuam valendo.</p>' +
+              choice('Alterar expediente', 'pick:change:hours', d.change === 'hours') +
+              choice('Editar meu site', 'pick:change:site', d.change === 'site') +
+              (d.change === 'hours'
+                ? field('newEnd', 'Novo fechamento', d.newEnd, 'time')
+                : textfield('newTitle', 'Novo título')) +
+              button('Revisar todas as respostas', 'restart', 'text')
+            );
+          case 'impact':
+            return d.restarting
+              ? summary(
+                  'Revise as mudanças do negócio antes de salvar. A versão real deverá comparar cada campo e vínculo.',
+                ) +
+                  section(
+                    serviceRows() + working() + ' · ' + escape(d.start) + ' – ' + escape(d.end),
+                  )
+              : d.change === 'site'
+                ? summary(escape(d.headline) + ' → ' + escape(d.newTitle))
+                : summary(`${escape(d.end)} → ${escape(d.newEnd)}`) +
+                  (d.newEnd < '18:00'
+                    ? summary(
+                        'Exemplo: existe uma reserva até 18:00. Resolva o conflito ou mantenha o fechamento às 18:00. ' +
+                          button('Manter 18:00', 'keep', 'text'),
+                        'issue',
+                      )
+                    : '<p>Sem conflitos neste exemplo.</p>');
+          case 'changed':
+            return summary('Revisão simulada. Reservas existentes preservadas.', 'good');
+          case 'catalog':
+            return (
+              '<p>Somente Ikaro · Selecione um segmento ou crie uma cópia.</p>' +
+              button('+ Novo segmento', 'new', 'btn-primary') +
+              Object.entries(cases)
+                .map(([k, c]) => choice(c[0], 'edit:' + k, false, 'Editar modelo →'))
+                .join('')
+            );
+          case 'edit':
+            return (
+              textfield('opName', 'Nome (pt-BR)') +
+              textfield('opEnglish', 'Nome (en)') +
+              textfield('terms', 'Termos de busca') +
+              summary('A edição cria um rascunho. Clientes existentes mantêm a configuração.')
+            );
+          case 'suggest':
+            return (
+              textfield('suggestion', 'Serviço sugerido') +
+              field('minutes', 'Duração sugerida (min)', d.minutes, 'number', 'min=1') +
+              `<p>O gerente confirma o preço.</p>`
+            );
+          case 'blocks':
+            return (
+              section(
+                '<b>1 · Negócio e serviços</b>' +
+                  check('opTeam', 'Equipe quando houver mais profissionais', d.opTeam) +
+                  check('opRoom', 'Espaços quando houver salas específicas', d.opRoom) +
+                  check('opStages', 'Etapas quando o serviço for composto', d.opStages) +
+                  '<b>2 · Agenda e revisão</b>',
+              ) +
+              '<h2>3 · Estilo sugerido</h2>' +
+              styles('opStyle')
+            );
+          case 'preview':
+            return (
+              check('opComplex', 'Testar operação com equipe, salas e etapas', d.opComplex) +
+              section(
+                `<h2>${escape(d.opName)}</h2>${escape(d.suggestion)} · ${escape(d.minutes)} min<p>Serviços → ${
+                  d.opComplex
+                    ? [
+                        d.opTeam ? 'Equipe' : '',
+                        d.opRoom ? 'Espaços' : '',
+                        d.opStages ? 'Etapas' : '',
+                      ]
+                        .filter(Boolean)
+                        .map((x) => x + ' → ')
+                        .join('')
+                    : ''
+                }Agenda → Site (${colors[d.opStyle][0]}) → Teste</p>`,
+              ) +
+              button('Revisar blocos', 'go:blocks', 'text')
+            );
+          case 'publish':
+            return (
+              summary(`${escape(d.opName)} · v${d.version + 1}`) +
+              '<p>A nova versão aparecerá para novas configurações. Rascunhos em andamento e negócios ativos serão preservados.</p>'
+            );
+          case 'history':
+            return (
+              section(
+                `<b>v${d.version} · ${escape(d.opName)}</b><p>${d.archived ? 'Retirada para novos clientes' : 'Publicada no exemplo'}</p>` +
+                  button(
+                    d.archived ? 'Reativar no exemplo' : 'Retirar para novos clientes',
+                    'archive',
+                  ),
+              ) +
+              (d.version > 1 ? section('v1 · Histórico preservado') : '') +
+              button('Criar versão', 'go:edit', 'text')
+            );
+        }
+      };
+
+      const next = () =>
+        d.solo && p === 'services'
+          ? 'review'
+          : d.solo && p === 'review'
+            ? 'try'
+            : {
+                share: 'dashboard',
+                dashboard: 'settings',
+                settings: 'impact',
+                impact: 'changed',
+                changed: 'dashboard',
+                finish: d.website ? 'share' : 'dashboard',
+                review: d.restarting ? 'impact' : 'ready',
+                history: 'catalog',
+              }[p] ||
+              (group() === 'operator'
+                ? opSteps[opSteps.indexOf(p) + 1]
+                : flow()[flow().indexOf(p) + 1]) ||
+              'dashboard';
+      const label = () =>
+        ({
+          welcome: 'Vamos começar',
+          review: d.restarting ? 'Comparar' : 'Simular aplicação',
+          ready: d.website ? 'Preparar site' : 'Experimentar',
+          try: 'Experimentar agora',
+          confirm: 'Simular pedido',
+          receipt: 'Ver como gerente',
+          inbox: 'Finalizar teste',
+          finish: d.website ? 'Simular publicação' : 'Abrir painel',
+          share: 'Abrir painel',
+          settings: 'Ver impacto',
+          impact: 'Simular alteração',
+          changed: 'Ir ao painel',
+          publish: 'Simular publicação',
+          history: 'Voltar aos modelos',
+        })[p] || 'Continuar';
+      const invalid = () =>
+        ({
+          category: !d.category.trim(),
+          model: !Number.isInteger(+d.limit) || d.limit < 1,
+          services:
+            !active().length ||
+            active().some(
+              (s) =>
+                !s.label.trim() ||
+                s.label.trim().length > 100 ||
+                !Number.isInteger(duration(s)) ||
+                duration(s) <= 0 ||
+                s.price === '' ||
+                Number(s.price) <= 0,
+            ),
+          team: !people().length,
+          rooms: !d.spaces.trim(),
+          match:
+            d.team &&
+            active().some((_, i) => people().every((_, j) => d[`eligible${i}_${j}`] === false)),
+          stages: d.stages.some(([a, b, c, t]) => !a.trim() || b <= 0 || c < 0 || !t.trim()),
+          hours: !working() || !d.start || !d.end || d.start >= d.end,
+          policy: d.buffer === '' || d.buffer < 0,
+          slot: !d.day || !slots().includes(d.slot),
+          brand: !d.headline.trim(),
+          settings: d.change === 'hours' ? d.newEnd <= d.start : !d.newTitle.trim(),
+          edit: !d.opName.trim() || !d.opEnglish.trim(),
+          suggest: !d.suggestion.trim() || d.minutes <= 0,
+          impact: !d.restarting && d.change === 'hours' && d.newEnd < '18:00',
+        })[p];
+      function side() {
+        if (group() === 'operator')
+          return section(
+            `<span class="kicker">Modelo · rascunho</span><h2>${escape(d.opName)}</h2><p>${escape(d.suggestion)} · ${escape(d.minutes)} min</p>Estilo ${colors[d.opStyle][0]}<div class="swatch" style="background:${colors[d.opStyle][1]}"></div><small>Dados de demonstração. Sem publicação real.</small>`,
+          );
+        if (p === 'hours' || p === 'policy' || p === 'stages')
+          return section(
+            '<span class="kicker">Prévia ilustrativa</span><h2>' +
+              escape(current()?.label) +
+              '</h2>' +
+              (d.multi
+                ? d.stages
+                    .map(
+                      ([t, m, g], i) =>
+                        `<p>${escape(t)} · ${escape(m)} min${i < d.stages.length - 1 ? ` + ${escape(g)} min de pausa` : ''}</p>`,
+                    )
+                    .join('')
+                : '') +
+              working() +
+              summary(slots().join(' · ') || 'Sem horários') +
+              '<small>Exemplo sem ocupações anteriores.</small>',
+          );
+        return `<span class="kicker">Prévia · exemplo</span>${preview()}`;
+      }
+      function render() {
+        const [id, title, ch] = screens.find((x) => x[0] === p),
+          pub = ['shop', 'slot', 'confirm', 'receipt'].includes(p),
+          sim = pub || p === 'inbox';
+        const denied = state === 'denied',
+          hide = denied || ['empty', 'loading', 'fetch'].includes(state);
+        const progress =
+          ch < 5
+            ? `<div class="stepper">${chap
+                .slice(0, 5)
+                .map(
+                  (t, i) =>
+                    `<div data-num="${i + 1}" class="${i === ch ? 'current' : i < ch ? 'done' : ''}">${t}</div>`,
+                )
+                .join('')}</div>`
+            : '';
+        const message = status();
+        const conflict =
+          state === 'conflict'
+            ? section(
+                '<b>Comparar versões</b><p>Seu rascunho · ' +
+                  escape(d.end) +
+                  '<br>Outra edição de exemplo · 17:30</p><a href="?resume=yes">Reabrir última versão salva neste navegador</a>',
+              )
+            : '';
+        document.title = title + ' · Ikaro';
+        el('root').innerHTML =
+          `<header class="dashboard-topbar"><a class="logo" href="index.html"><i></i>${pub ? name() : 'Ikaro'}</a>${sim ? '<span class="tag">Simulação</span>' : ''}${pub ? button('Cliente de teste', 'identity', 'text') : ch < 5 ? button('Salvar e sair', 'pause', 'text') : '<a href="index.html">Ver jornadas</a>'}</header><main class="wrap">${progress}<div class="main"><div class="section-card"><a class="mobile-preview" href="#side">Ver prévia ↓</a><span class="kicker">${sim ? 'Reserva de teste' : ch < 5 ? 'Etapa ' + (ch + 1) + ' de 5' : chap[ch]}</span><h1 tabindex="-1">${title}</h1><div id="result" aria-live="polite">${message ? summary(escape(message) + (state !== 'normal' && !denied ? '<br>' + button(blocked() ? 'Voltar ao exemplo' : 'Rever etapa', 'clear', 'text') : ''), state === 'success' ? 'good' : state === 'normal' || blocked() ? '' : 'issue') : ''}</div>${conflict}${hide ? (denied ? '<a href="index.html">Voltar ao índice</a>' : '') : `<fieldset style="border:0;min-width:0" ${blocked() ? 'disabled' : ''}>${bodies()}<div class="actions">${stack.length ? button('Voltar', 'back') : '<a href="index.html">Jornadas</a>'}${['dashboard', 'catalog'].includes(p) ? '' : button(label(), 'next', 'btn-primary')}</div></fieldset>`}</div><aside class="side" id="side">${hide ? '' : side()}</aside></div><footer class="row"><a href="index.html">← Índice do protótipo</a><label>Simular estado<select id="state">${Object.entries(
+            states,
+          )
+            .map(([v, t]) => `<option value="${v}" ${state === v ? 'selected' : ''}>${t}</option>`)
+            .join('')}</select></label><small>Dados fictícios · sem envio</small></footer></main>`;
+      }
+      function save() {
+        if (group() === 'operator' || state !== 'normal') return;
+        try {
+          const prior = JSON.parse(localStorage.getItem(key));
+          if (prior && revision && prior.revision !== revision) {
+            state = 'conflict';
+            feedback = 'Alterações não salvas.';
+            return false;
+          }
+          revision = (prior?.revision || 0) + 1;
+          localStorage.setItem(key, JSON.stringify({ p, d, stack, resume, revision }));
+          return true;
+        } catch {
+          feedback = 'Não foi possível salvar neste navegador.';
+          return false;
+        }
+      }
+      function go(target) {
+        if (target === 'model' || target === 'hours') d.solo = false;
+        if (target !== p) stack.push(p);
+        p = target;
+        state = 'normal';
+        feedback = '';
+        if (chapter() < 5) resume = p;
+        if (p === 'dashboard' && ['share', 'finish', 'changed'].includes(stack.at(-1)))
+          resume = 'settings';
+        save();
+        render();
+        document.querySelector('h1').focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      function update(e) {
+        const path = e.target.dataset.key.split('.'),
+          last = path.pop(),
+          obj = path.reduce((v, k) => v[k], d);
+        obj[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+        if (['hours', 'policy', 'services', 'stages'].includes(p)) {
+          d.slot = '';
+          d.selected = 0;
+        }
+        if (['team', 'rooms', 'services'].includes(p)) {
+          for (const k of Object.keys(d)) if (/^(eligible|need)\d/.test(k)) delete d[k];
+        }
+        if (p === 'team' || p === 'match') d.person = '';
+        if (state === 'invalid') {
+          state = 'normal';
+          el('result').innerHTML = '';
+        }
+        if (save() === false) {
+          render();
+          return;
+        }
+        if (e.target.type === 'checkbox') render();
+        else {
+          el('side').innerHTML = side();
+          if (el('span')) el('span').textContent = 'Total · ' + total() + ' min';
+        }
+      }
+      document.oninput = (e) => {
+        if (e.target.dataset.key) update(e);
+      };
+      document.onchange = (e) => {
+        if (e.target.id === 'state') {
+          state = e.target.value;
+          feedback = '';
+          render();
+        }
+        if (e.target.id === 'image') {
+          let file = e.target.files[0];
+          if (file && ['image/png', 'image/jpeg'].includes(file.type)) {
+            logo = URL.createObjectURL(file);
+            el('side').innerHTML = side();
+          }
+        }
+      };
+      document.onclick = (e) => {
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        const [action, x, y] = b.dataset.act.split(':');
+        if (action === 'clear') {
+          state = 'normal';
+          feedback = '';
+          return render();
+        }
+        if (state !== 'normal' && !['invalid', 'success'].includes(state)) {
+          el('result').scrollIntoView();
+          return;
+        }
+        state = 'normal';
+        feedback = '';
+        switch (action) {
+          case 'next':
+            if (p === 'shop') d.approved = false;
+            if (p === 'slot' && (!d.day || !slots().includes(d.slot))) d.approved = false;
+            if (
+              d.solo &&
+              p === 'services' &&
+              (!working() ||
+                !d.start ||
+                !d.end ||
+                d.start >= d.end ||
+                d.buffer === '' ||
+                d.buffer < 0)
+            ) {
+              feedback = errors.hours + ' ' + errors.policy;
+              render();
+              el('result').scrollIntoView({ block: 'center' });
+              return;
+            }
+            if (invalid()) {
+              state = 'invalid';
+              render();
+              el('result').scrollIntoView({ block: 'center' });
+              return;
+            }
+            if (p === 'impact') {
+              if (!d.restarting) {
+                if (d.change === 'hours') d.end = d.newEnd;
+                else d.headline = d.newTitle;
+              }
+              d.restarting = false;
+            }
+            if (p === 'publish') {
+              d.version++;
+              d.archived = false;
+            }
+            return go(next());
+          case 'go':
+            return go(x);
+          case 'back':
+            p = stack.pop() || 'welcome';
+            return go(p);
+          case 'resume':
+            return go(resume);
+          case 'pause':
+            resume = p;
+            if (save() === false) return render();
+            return go('dashboard');
+          case 'restart':
+            d.solo = false;
+            d.restarting = true;
+            return go('category');
+          case 'category':
+            if (d.k !== x) {
+              if (!confirm('Trocar as sugestões e reiniciar as respostas deste exemplo?')) return;
+              d = { ...initial(x), name: d.name, restarting: d.restarting };
+            }
+            break;
+          case 'examples':
+            active().forEach((s, i) => {
+              if (s.price === '') s.price = 50 + 30 * i;
+            });
+            break;
+          case 'add':
+            d.services.push({ label: '', min: 30, price: '', on: true });
+            break;
+          case 'copy':
+            for (const k of Object.keys(d))
+              if (/^(eligible|need)/.test(k) && !k.includes('0_')) delete d[k];
+            for (const k of Object.keys(d))
+              if (k.includes('0_'))
+                active().forEach((s, i) => (d[k.replace('0_', i + '_')] = d[k]));
+            feedback = 'Seleção copiada.';
+            break;
+          case 'remove':
+            d.stages.splice(+x, 1);
+            break;
+          case 'stage':
+            d.stages.push(['', 30, 0, '']);
+            break;
+          case 'editor':
+            feedback =
+              'No produto, abra Recursos → Horários e volte a esta etapa. O editor não está conectado.';
+            break;
+          case 'auto':
+          case 'manual':
+            d.auto = action === 'auto';
+            break;
+          case 'solo':
+            d.solo = true;
+            return go('services');
+          case 'details':
+            d.solo = false;
+            return go('model');
+          case 'custom':
+            d.quick = false;
+            break;
+          case 'cycle':
+            d.style = { modern: 'natural', natural: 'elegant', elegant: 'modern' }[d.style];
+            break;
+          case 'pick':
+            d[x] = y;
+            break;
+          case 'skipSite':
+            d.website = false;
+            return go('try');
+          case 'resetTitle':
+            d.headline = 'Reserve seu horário';
+            break;
+          case 'service':
+            d.selected = +x;
+            d.person = '';
+            d.slot = '';
+            break;
+          case 'person':
+            d.person = people()[+x];
+            break;
+          case 'day':
+            d.day = week[+x];
+            d.slot = '';
+            break;
+          case 'time':
+            d.slot = x.slice(0, 2) + ':' + x.slice(2);
+            break;
+          case 'identity':
+            feedback = 'Perfil fictício. Não é necessário entrar.';
+            break;
+          case 'approve':
+            d.approved = true;
+            break;
+          case 'message':
+            feedback = 'Conheça ' + d.name + ' e escolha seu horário em exemplo.invalid/agenda';
+            break;
+          case 'keep':
+            d.newEnd = '18:00';
+            break;
+          case 'edit':
+            d.opName = cases[x][0];
+            d.opEnglish = {
+              wash: 'Car wash',
+              salon: 'Barber',
+              clinic: 'Dentistry',
+              spa: 'Spa',
+              law: 'Legal services',
+              pet: 'Pet care',
+              other: 'Other',
+            }[x];
+            d.suggestion = cases[x][2];
+            d.minutes = cases[x][4];
+            d.terms = '';
+            return go('edit');
+          case 'new':
+            d.opName = d.opEnglish = d.terms = d.suggestion = '';
+            return go('edit');
+          case 'archive':
+            d.archived = !d.archived;
+            break;
+        }
+        save();
+        render();
+      };
+      render();
+    </script>
+  </body>
+</html>
