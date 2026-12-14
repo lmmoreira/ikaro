@@ -240,6 +240,8 @@ describe('TenantPurgeJob', () => {
       },
     );
 
+    // `recordStep` is typed for a plain object; the cast feeds the runtime guard the values a typed
+    // caller cannot produce (an array, a string, a number), and no typed path reaches that branch.
     it.each([[[1]], ['text'], [7]])(
       'rejects metadata %j that is not a plain object',
       (metadata) => {

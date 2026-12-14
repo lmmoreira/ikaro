@@ -17,6 +17,14 @@ function assertCounts(counts: unknown): asserts counts is Record<string, number>
   }
 }
 
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+}
+
 /**
  * One participant's completion: written once per `(job, participant)` and never changed. `counts`
  * and `metadata` stay separate here; the mapper stores them under their own keys of the one JSONB
@@ -24,16 +32,22 @@ function assertCounts(counts: unknown): asserts counts is Record<string, number>
  */
 export class TenantPurgeStep {
   readonly participant: TenantPurgeStepProps['participant'];
-  readonly completedAt: Date;
+  private readonly recordedAt: Date;
   readonly counts: TenantPurgeStepProps['counts'];
   readonly metadata: TenantPurgeStepProps['metadata'];
 
   private constructor(props: TenantPurgeStepProps) {
     this.participant = props.participant;
-    // Own the values: a caller that keeps its input cannot change what is persisted afterwards.
-    this.completedAt = new Date(props.completedAt);
-    this.counts = Object.freeze({ ...props.counts });
-    this.metadata = props.metadata ? Object.freeze({ ...props.metadata }) : null;
+    // Own the values, nested ones included: a caller that keeps its input (a `chargeIds` array)
+    // cannot change what is persisted afterwards, and a reader of the step cannot either.
+    this.recordedAt = new Date(props.completedAt);
+    this.counts = deepFreeze(structuredClone(props.counts));
+    this.metadata = props.metadata ? deepFreeze(structuredClone(props.metadata)) : null;
+  }
+
+  /** A copy: the stored instant cannot be changed through the returned `Date`. */
+  get completedAt(): Date {
+    return new Date(this.recordedAt);
   }
 
   /** Builds a step from a participant's result; throws `PurgeJobInvariantError` for a value no participant may send. */

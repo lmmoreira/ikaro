@@ -9,7 +9,6 @@ import {
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
 import { ChargeConcurrentModificationError } from '../../domain/errors/charge-concurrent-modification.error';
 import { IllegalChargeTransitionError } from '../../domain/errors/illegal-charge-transition.error';
-import { IllegalPurgeJobTransitionError } from '../../domain/errors/purge.errors';
 import {
   FakeScenarioNotApplicableError,
   ProviderNotSupportedError,
@@ -50,6 +49,7 @@ import {
   PriceUnchangedError,
 } from '../../domain/errors/feature-price-change.errors';
 import {
+  IllegalPurgeJobTransitionError,
   PurgeInProgressError,
   PurgeNotAllowedError,
   PurgeProtectedError,
