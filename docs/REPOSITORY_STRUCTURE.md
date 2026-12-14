@@ -80,7 +80,7 @@ apps/backend/src/
 
 ### Shared folder (`apps/backend/src/shared/`)
 
-Cross-cutting concerns ONLY. Domain objects and repositories are NEVER here, and neither are use cases — with three carve-outs: `purge/` (M27, the tenant-purge participant kit: the `TenantPurgeRequested`, `TenantPurgeContextCompleted` and `TenantPurgeRootRequested` event classes, `BatchEraser`, `TenantPurgeParticipantHandler` and `TenantPurgeCompletionPublisher`, shared because nine contexts publish or consume them and no one context owns them), `application/use-cases/log-domain-event.use-case.ts`, the cross-cutting `audit-log` consumer every context's `<Context>AuditLogHandler` calls (M23-S36), and `application/jobs/`, the tenant-looping cron runner every context's jobs call (`TenantJobRunner`, M25-S22; it sits in `application/` because a job may never import `shared/infrastructure/`).
+Cross-cutting concerns ONLY. Domain objects and repositories are NEVER here, and neither are use cases — with three carve-outs: `purge/` (M27, the tenant-purge participant kit: the `TenantPurgeRequested`, `TenantPurgeContextCompleted` and `TenantPurgeRootRequested` event classes, `BatchEraser`, `TenantPurgeParticipantHandler` and `TenantPurgeCompletionPublisher`, technical work checkpoints and evidence ports, shared because nine participants across seven contexts publish or consume them and no one context owns them), `application/use-cases/log-domain-event.use-case.ts`, the cross-cutting `audit-log` consumer every context's `<Context>AuditLogHandler` calls (M23-S36), and `application/jobs/`, the tenant-looping cron runner every context's jobs call (`TenantJobRunner`, M25-S22; it sits in `application/` because a job may never import `shared/infrastructure/`).
 
 ```text
 apps/backend/src/shared/

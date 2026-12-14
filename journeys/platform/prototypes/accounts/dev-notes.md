@@ -103,10 +103,10 @@ Screens `01e`, `08`–`10` (and variants) were drawn in `docs/discovery/tenant-p
 POST /v1/billing/operator/accounts/:tenantId/deactivate   (backend: billing/operator/accounts, ManagerRoleGuard + PlatformOwnerGuard)
   Body: { reason: string }                // the operator is the signed-in manager (staff UUID from RequestContext), never a field
   Response 202 (pending)                  // the suspension happens asynchronously in the UC-142 consumer, so no resulting status is returned
-                                          // an already-deactivated tenant also answers 202 (idempotent no-op, UC-148 A4)
-  400 empty/long reason | 403 BILLING_PURGE_PROTECTED (Ikaro's own tenant) | 409 BILLING_CONCURRENT_MODIFICATION
+                                          // an already-deactivated tenant also answers 202 (idempotent no-op, UC-148 A1)
+  400 empty/long reason | 403 BILLING_PURGE_PROTECTED (Ikaro's own tenant) | 409 BILLING_PURGE_NOT_ALLOWED (exempt or suspended) | 409 BILLING_PURGE_IN_PROGRESS | 409 BILLING_CONCURRENT_MODIFICATION
 ```
-Validation: `reason` required, ≤ 500 characters ("Informe o motivo."). States: idle → submitting ("Desativando…", button disabled) → `202` (list with the row badge "Desativando…", then `Suspensa` after a refresh) / error (`FeedbackMessage` in the action pane, form stays filled; `08d` draws a generic request failure, 500 or network, because the provider cancellation runs after the `202` in the UC-142 consumer, which retries it: the row keeps the pending state and shows disabled actions, `08e`). Reactivating a deactivated tenant (UC-134) also re-activates it in Platform (`Tenant.activate()` on `SubscriptionReactivated`, UC-142 A2); the page says so in one line.
+Validation: `reason` required, ≤ 500 characters ("Informe o motivo."). States: idle → submitting ("Desativando…", button disabled) → `202` (list with the row badge "Desativando…", then `Suspensa` after a refresh) / error (`FeedbackMessage` in the action pane, form stays filled; `08d` draws a generic request failure, 500 or network, because the provider cancellation runs after the `202` in the UC-142 consumer, with separate `providerCancellationPending` and `deactivationPending` flags, `08e`). Reactivating a deactivated tenant (UC-134) also re-activates it in Platform (`Tenant.activate()` on `SubscriptionReactivated`, UC-142 A2); the page says so in one line.
 
 **Delete (`09`, `09b`–`09i`).**
 ```
@@ -122,7 +122,7 @@ POST /v1/billing/operator/accounts/:tenantId/delete
 
 The primary button stays disabled until both are valid (`09b`). An **exempt** tenant (`09e`) is offered the action directly (the access decision denies it from the request, no fake suspension). The blocked variants (`09f` own tenant, `09g` active, `09h` in progress) are reached by a row that cannot normally offer the action but can race (a stale list): the page loads the account and renders the refusal instead of the form. Success returns to the list (`01e`) with the row "Excluindo… n/9".
 
-**Purge progress (`10`, `10b`–`10e`, `PurgeJobDetailPage`).** Read from the accounts list row: `purgeJob { id, status, reason, requestedAt, completedParticipants, totalParticipants, failedParticipant?, lastError?, providerIncomplete }`. Nine steps: the eight participants first (Reservas, Clientes, Equipe, Fidelidade, Notificações, Cobrança, Arquivos, Provedor de pagamento), then **Plataforma, the final root step** (it starts only when the other eight are recorded, deletes the site and the tenant root and frees the slug; UC-132, decision 12). A step flagged `providerIncomplete` shows the warning badge. "Tentar novamente": `POST …/purge/retry` → `202` (`10c`); `409 BILLING_CONCURRENT_MODIFICATION` when the job is not `FAILED` or another operator restarted it (`10d`). `lastError` never contains personal data (the participant and a short reason). A completed job leaves the grid row (`10e`; the audit row and the ledger line remain).
+**Purge progress (`10`, `10b`–`10e`, `PurgeJobDetailPage`).** Use exact tenant lookup, including after deletion. A missing row never means success. Read: `purgeJob { id, status, reason, requestedAt, completedParticipants, totalParticipants, steps: { participant, completedAt }[], failedParticipant?, lastError?, providerIncomplete }`. Nine steps: the eight participants first (Reservas, Clientes, Equipe, Fidelidade, Notificações, Cobrança, Arquivos, Provedor de pagamento), then **Plataforma, the final root step** (it starts only when the other eight are recorded, deletes the site and the tenant root and frees the slug; UC-132, decision 12). A step flagged `providerIncomplete` shows the warning badge. "Tentar novamente": `POST …/purge/retry` → `202` (`10c`); `409 BILLING_CONCURRENT_MODIFICATION` when the job is not `FAILED` or another operator restarted it (`10d`). `lastError` never contains personal data (the participant and a short reason). A completed job leaves the grid row (`10e`; the audit row and the ledger line remain).
 
 **Props (`AccountActionPage`, new actions).** `action: 'deactivate' | 'delete'`, `tenantId: string`, loaded account `{ slug, name, status, exempt, hasEverPaid, purgeJob? }`; local state `reason`, `confirmSlug` (delete only), `phase`. `PurgeJobDetailPage` props: `tenantId: string`; it reads the `purgeJob` of the list row (no second endpoint) and exposes `onRetry()`.
 
@@ -137,7 +137,7 @@ The primary button stays disabled until both are valid (`09b`). An **exempt** te
 | `submitting` | `5xx` / network | `idle` + pane error, form stays filled | `09d` |
 | job `FAILED` | "Tentar novamente" → `202` | `IN_PROGRESS` | `10c` |
 | job not `FAILED` or restarted by another operator | "Tentar novamente" → `409 BILLING_CONCURRENT_MODIFICATION` | unchanged + pane error | `10d` |
-| job `COMPLETED` | list refresh | row gone | `10e` |
+| job `COMPLETED` | exact lookup | explicit terminal result with provider warning if applicable | `10e` |
 
 **Not a screen: `repurge`.** UC-150 is CLI only (`scripts/billing-operator.sh repurge`, internal key-guarded route); no page is drawn.
 
