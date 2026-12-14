@@ -64,3 +64,9 @@ Observe a solo owner and a spa manager independently on both device sizes. Measu
 For a one-person business with no special equipment or multi-stage work, offer a combined service, hours, policy and optional style card. No prices are prefilled. A manager can expand into the detailed path without clearing entered values. Review and confirm before applying. Offer rehearsal and publishing independently. Compare time, edits and understanding with the standard sequence. Fewer screens alone do not prove lower effort.
 
 When a manager returns from another device, show the last acknowledged section and who updated it. Another authorized manager can continue. On conflict show the newer version alongside the unsaved section, permit deliberate reconciliation and revalidate dependencies. The prototype demonstrates the interruption only.
+
+## Ask about work in everyday language
+
+Ask “Quem atende os clientes?” and offer “Só eu” or “Uma equipe”. Ask for actual simultaneous appointments in familiar units, such as cars. Then test whether something needs reserving. For a salon, ask “Mesmo com alguém livre para atender, pode faltar uma cadeira ou um lavatório?” For a practice, ask whether an appointment requires reserving a consultation room. Give an example and let the manager correct the suggestion.
+
+Move the timing decision to individual service cards. “Quero marcar o tempo de cada parte deste serviço” opens a guided sequence with “O que acontece primeiro?”, “Quanto tempo leva?” and “E depois?”. A pet shop can divide one service into bathing and grooming while a separate checkup keeps a single duration. Keep each service's timing independent when it is reordered or disabled. Never copy the spa's stage names to another category.

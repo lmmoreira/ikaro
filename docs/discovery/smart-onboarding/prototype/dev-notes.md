@@ -35,7 +35,7 @@ The guided content adds an optional preview below desktop controls or below the 
 
 The global state selector can demonstrate loading, read failure, empty, invalid, submitting, submission failure, success, conflict, denied and partial outcomes. Index links select the variant without duplicating HTML. Read failure uses “Não foi possível carregar esta etapa.” Save failure uses “Não foi possível salvar. Suas edições continuam aqui.” Access denial uses “Seu perfil não tem acesso a esta etapa.” The selector is for review only. Production should expose only applicable states.
 
-For initial solo setup choose BeloAuto, continue through category, select “Usar caminho individual” and enter prices. For a deeper exercise choose Casa Íris, keep team, spaces and stages, then inspect the timeline. In a second tab use the resume link and edit the same sample. The browser cache is a convenience for this prototype, never the production source of truth.
+For initial solo setup choose BeloAuto, continue through category, select “Configurar em uma tela” and enter prices. For a deeper exercise choose Casa Íris, keep team, spaces and stages, then inspect the timeline. In a second tab use the resume link and edit the same sample. The browser cache is a convenience for this prototype, never the production source of truth.
 
 ## Screen 1 — Boas-vindas (`welcome`)
 
@@ -163,7 +163,7 @@ For initial solo setup choose BeloAuto, continue through category, select “Usa
 
 **Mobile notes:** Use stacked cards with visible labels and individually reachable controls. Preserve selection when moving between groups.
 
-## Screen 8 — Etapas do serviço (`stages`)
+## Screen 8 — Como acontece o atendimento? (`stages`)
 
 [Open screen](manager-01-setup.html?case=spa&page=stages) · [Failure example](manager-01-setup.html?case=spa&page=stages&state=failure)
 
@@ -173,9 +173,9 @@ For initial solo setup choose BeloAuto, continue through category, select “Usa
 
 **BFF call:** A05/A06
 
-| Field or transition | Rule                                                                                           | Error message                                    |
-| ------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| stages              | Two or more ordered legs, positive lengths, nonnegative transition gaps, resolved requirements | Confirme nomes, tempos e recursos de cada etapa. |
+| Field or transition | Rule                                                                                           | Error message                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| stages              | Two or more ordered legs, positive lengths, nonnegative transition gaps, resolved requirements | Confira o que será feito, onde e por quanto tempo. |
 
 **States:** load → ready / empty / denied / retry → validate → submitting → acknowledged / failed / stale → reconcile or resume.
 

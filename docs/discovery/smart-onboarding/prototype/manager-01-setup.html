@@ -1010,7 +1010,7 @@
         ['team', 'Quem atende?', 1],
         ['rooms', 'Espaços e equipamentos', 1],
         ['match', 'Quem pode fazer o quê?', 1],
-        ['stages', 'Etapas do serviço', 1],
+        ['stages', 'Como acontece o atendimento?', 1],
         ['hours', 'Sua semana', 2],
         ['policy', 'Regras da agenda', 2],
         ['review', 'Confira antes de aplicar', 2],
@@ -1091,18 +1091,27 @@
           name,
           team: ['salon', 'clinic', 'spa'].includes(k),
           rooms: ['pet', 'clinic', 'spa'].includes(k),
-          multi: k === 'spa',
+
           people: 'Ana, Bia',
           spaces: k === 'spa' ? 'Sauna, Sala 1, Sala 2, Aparelho' : 'Sala 1',
           limit: ['spa', 'salon'].includes(k) ? 2 : 1,
           services: [
-            { label: a, min: m, price: '', on: true },
+            {
+              label: a,
+              min: m,
+              price: '',
+              on: true,
+              split: k === 'spa',
+              parts:
+                k === 'spa'
+                  ? [
+                      ['Sauna', 30, 5, 'Sauna'],
+                      ['Massagem', 60, 10, 'Ana + Sala 1'],
+                      ['Facial', 60, 0, 'Bia + Sala 2 + Aparelho'],
+                    ]
+                  : [],
+            },
             { label: b, min: n, price: '', on: k !== 'other' },
-          ],
-          stages: [
-            ['Sauna', 30, 5, 'Sauna'],
-            ['Massagem', 60, 10, 'Ana + Sala 1'],
-            ['Facial', 60, 0, 'Bia + Sala 2 + Aparelho'],
           ],
           days: [true, true, true, true, true, false, false],
           start: '08:00',
@@ -1139,7 +1148,7 @@
         logo = '',
         feedback = '';
       let revision = 0;
-      const key = 'ikaro-discovery-smart-v1';
+      const key = 'ikaro-discovery-smart-v2';
       if (q.has('resume')) {
         try {
           const draft = JSON.parse(localStorage.getItem(key));
@@ -1171,12 +1180,25 @@
             .split(',')
             .map((x) => x.trim())
             .filter(Boolean);
-      const total = () =>
-        d.stages.reduce(
-          (s, a, i) => s + Number(a[1]) + (i < d.stages.length - 1 ? Number(a[2]) : 0),
-          0,
-        );
-      const duration = (s) => (d.multi && s === active()[0] ? total() : Number(s.min));
+      const staged = () => active().filter((s) => s.split);
+      const duration = (s) =>
+        s.split
+          ? s.parts.reduce(
+              (sum, part, index) =>
+                sum + Number(part[1]) + (index < s.parts.length - 1 ? Number(part[2]) : 0),
+              0,
+            )
+          : Number(s.min);
+      const timingExample = () =>
+        ({
+          spa: 'Por exemplo, 30 minutos de sauna, depois uma hora de massagem.',
+          wash: 'Por exemplo, o carro fica 30 minutos no box e depois vai para o polimento.',
+          salon: 'Por exemplo, uma pessoa lava o cabelo e outra faz o corte.',
+          pet: 'Por exemplo, primeiro o banho e depois a tosa, com pessoas diferentes.',
+          law: 'Por exemplo, uma triagem com a equipe antes da conversa com o advogado.',
+          clinic: 'Por exemplo, primeiro o raio X e depois a consulta em outra sala.',
+          other: 'Por exemplo, uma pessoa recebe o cliente e outra termina o atendimento.',
+        })[d.k];
       const format = (s) =>
         s.price === ''
           ? 'Preço a definir'
@@ -1220,7 +1242,7 @@
           d.team && 'team',
           d.rooms && 'rooms',
           (d.rooms || d.team) && 'match',
-          d.multi && 'stages',
+          staged().length > 0 && 'stages',
           'hours',
           !d.quick && 'policy',
           'review',
@@ -1263,7 +1285,7 @@
         team: 'Informe pelo menos um profissional.',
         rooms: 'Informe um espaço ou equipamento.',
         match: 'Escolha pelo menos um profissional por serviço.',
-        stages: 'Confirme nomes, tempos e recursos de cada etapa.',
+        stages: 'Confira o que será feito, onde e por quanto tempo.',
         hours: 'Escolha dias e um horário final posterior ao início.',
         policy: 'O intervalo não pode ser negativo.',
         brand: 'Informe um título para o site.',
@@ -1325,31 +1347,78 @@
               ) +
               (d.k === 'other' ? textfield('category', 'Como você chama seu segmento?') : '')
             );
-          case 'model':
+          case 'model': {
+            const car = d.k === 'wash';
+            const [question, example] = {
+              wash: [
+                'Você precisa de um box livre para aceitar outro carro?',
+                'Por exemplo, se os dois boxes estiverem ocupados, a próxima lavagem precisa esperar.',
+              ],
+              salon: [
+                'Mesmo com alguém livre para atender, pode faltar uma cadeira ou um lavatório?',
+                'Se a equipe divide um único lavatório, o Ikaro pode conferir se ele está livre.',
+              ],
+              spa: [
+                'Você precisa conferir se uma sala ou um aparelho está livre?',
+                'Por exemplo, duas pessoas podem fazer massagens, mas só há uma sala disponível.',
+              ],
+              pet: [
+                'Você precisa conferir se a banheira ou a mesa de tosa está livre?',
+                'Se dois pets usam a mesma banheira, o segundo precisa esperar.',
+              ],
+              law: [
+                'Você precisa reservar uma sala para alguma consulta?',
+                'Consultas por vídeo podem continuar mesmo com a sala ocupada.',
+              ],
+              clinic: [
+                'Você precisa conferir se há um consultório ou aparelho livre?',
+                'Um dentista pode estar livre enquanto a cadeira está em uso.',
+              ],
+              other: [
+                'Além de quem atende, você precisa reservar algum espaço ou equipamento?',
+                'Pense em algo que dois clientes não podem usar ao mesmo tempo.',
+              ],
+            }[d.k];
             return (
-              (!d.team && !d.rooms && !d.multi && +d.limit === 1 && !d.restarting
-                ? section(
-                    '<h3>Um cliente por vez?</h3><p>Se você trabalha sozinho, sem espaços ou equipamentos especiais, pode preparar sua agenda em uma só tela.</p>' +
-                      button('Usar caminho individual', 'solo', 'btn-primary'),
-                  )
-                : '') +
-              `<p>O que limita quantos clientes você consegue atender de uma vez?</p>` +
-              field('limit', 'Atendimentos simultâneos', d.limit, 'number', 'min=1 step=1') +
-              section(
-                check('team', 'Tenho uma equipe', d.team) +
-                  check('rooms', 'Preciso de espaços ou equipamentos específicos', d.rooms) +
-                  check('multi', 'Ofereço um serviço em etapas', d.multi),
+              '<h3>Quem atende os clientes?</h3>' +
+              grid(
+                choice('Só eu', 'pickBool:team:no', !d.team) +
+                  choice('Uma equipe', 'pickBool:team:yes', d.team),
               ) +
-              summary(
-                'Vamos perguntar só sobre o que você marcou. O limite será conferido com os recursos na revisão.',
-              )
+              field(
+                'limit',
+                car
+                  ? 'Quantos carros vocês conseguem lavar ao mesmo tempo?'
+                  : 'Quantos clientes podem ser atendidos ao mesmo tempo?',
+                d.limit,
+                'number',
+                'min=1 step=1',
+              ) +
+              '<h3>' +
+              question +
+              '</h3><p>' +
+              example +
+              '</p>' +
+              grid(
+                choice('Sim, preciso conferir', 'pickBool:rooms:yes', d.rooms) +
+                  choice('Não preciso', 'pickBool:rooms:no', !d.rooms),
+              ) +
+              (!d.team && !d.rooms && +d.limit === 1 && !d.restarting
+                ? section(
+                    '<b>Um cliente por vez</b><p>Você pode configurar os serviços e os horários na mesma tela.</p>' +
+                      button('Configurar em uma tela', 'solo', 'btn-primary'),
+                  )
+                : '')
             );
+          }
           case 'services':
             return (
               (d.solo
                 ? '<h2>Atendimento individual</h2><p>Uma pessoa por vez · Sem equipe ou recursos especiais.</p>'
                 : '') +
-              '<p>Preencha o preço de cada serviço e confira a duração. Use dados fictícios para este teste.</p>' +
+              '<p>Quanto tempo dura cada serviço? Se a pessoa muda de sala ou de profissional, você pode dividir o tempo. ' +
+              timingExample() +
+              '</p>' +
               d.services
                 .map((s, i) =>
                   section(
@@ -1357,8 +1426,8 @@
                       (s.on
                         ? field(`services.${i}.label`, 'Serviço', s.label) +
                           pair(
-                            d.multi && s === active()[0]
-                              ? `<b>${total()} min · definido nas etapas</b>`
+                            s.split
+                              ? `<b>${duration(s)} min no total</b>`
                               : field(`services.${i}.min`, 'Minutos', s.min, 'number', 'min=1'),
                             field(
                               `services.${i}.price`,
@@ -1367,7 +1436,15 @@
                               'number',
                               'min=0.01 step=0.01',
                             ),
-                          )
+                          ) +
+                          check(
+                            `services.${i}.split`,
+                            'Quero marcar o tempo de cada parte deste serviço',
+                            s.split,
+                          ) +
+                          (s.split
+                            ? '<p>Vamos ver o que acontece primeiro, quanto tempo leva e quem atende em cada parte.</p>'
+                            : '')
                         : ''),
                   ),
                 )
@@ -1408,13 +1485,13 @@
             );
           case 'match':
             return (
-              '<p>Marque as pessoas elegíveis e os recursos necessários. Use as etapas para detalhar o primeiro serviço composto.</p>' +
+              '<p>Escolha quem pode atender e o que precisa estar livre para cada serviço.</p>' +
               active()
                 .map((s, i) =>
                   section(
                     `<b>${escape(s.label)}</b>` +
                       (d.team
-                        ? '<h3>Profissionais elegíveis</h3>' +
+                        ? '<h3>Quem pode atender?</h3>' +
                           people()
                             .map((v, j) =>
                               check(`eligible${i}_${j}`, v, d[`eligible${i}_${j}`] ?? true),
@@ -1422,7 +1499,7 @@
                             .join('')
                         : '') +
                       (d.rooms
-                        ? '<h3>Precisa de</h3>' +
+                        ? '<h3>O que precisa estar livre?</h3>' +
                           d.spaces
                             .split(',')
                             .map((v, j) => check(`need${i}_${j}`, v, d[`need${i}_${j}`] ?? false))
@@ -1435,24 +1512,47 @@
             );
           case 'stages':
             return (
-              `<p>${escape(active()[0]?.label)} · As pausas entre etapas entram na duração total.</p>` +
-              d.stages
-                .map(([title, min, gap, needs], i) =>
-                  section(
-                    `<div class="row"><b>Etapa ${i + 1}</b>${d.stages.length > 2 ? button('Remover', 'remove:' + i, 'text') : ''}</div>` +
-                      field(`stages.${i}.0`, 'Nome', title) +
-                      pair(
-                        field(`stages.${i}.1`, 'Duração (min)', min, 'number', 'min=1'),
-                        i < d.stages.length - 1
-                          ? field(`stages.${i}.2`, 'Pausa após (min)', gap, 'number', 'min=0')
-                          : '',
-                      ) +
-                      field(`stages.${i}.3`, 'Quem e o que será usado?', needs),
-                  ),
-                )
-                .join('') +
-              button('+ Etapa', 'stage') +
-              `<div class="summary" id="span">Total · ${total()} min</div>`
+              staged()
+                .map((s) => {
+                  const index = d.services.indexOf(s);
+                  return (
+                    '<h3>' +
+                    escape(s.label) +
+                    '</h3><p>Conte como o atendimento acontece, do início ao fim. Inclua o tempo de espera entre uma parte e outra.</p>' +
+                    s.parts
+                      .map(([title, min, gap, needs], i) =>
+                        section(
+                          `<div class="row"><b>${i === 0 ? 'O que acontece primeiro?' : 'E depois?'}</b>${s.parts.length > 2 ? button('Remover', 'remove:' + index + ':' + i, 'text') : ''}</div>` +
+                            field(`services.${index}.parts.${i}.0`, 'O que será feito?', title) +
+                            pair(
+                              field(
+                                `services.${index}.parts.${i}.1`,
+                                'Quanto tempo leva? (min)',
+                                min,
+                                'number',
+                                'min=1',
+                              ),
+                              i < s.parts.length - 1
+                                ? field(
+                                    `services.${index}.parts.${i}.2`,
+                                    'Espera até a próxima parte (min)',
+                                    gap,
+                                    'number',
+                                    'min=0',
+                                  )
+                                : '',
+                            ) +
+                            field(`services.${index}.parts.${i}.3`, 'Quem atende e onde?', needs),
+                        ),
+                      )
+                      .join('') +
+                    button('+ Adicionar outra parte', 'stage:' + index) +
+                    `<div class="summary" id="span-${index}">Total · ${duration(s)} min</div>`
+                  );
+                })
+                .join('') ||
+              '<p>Escolha um serviço para dividir o tempo.</p>' +
+                button('Ver serviços', 'go:services')
             );
           case 'hours':
             return (
@@ -1788,7 +1888,7 @@
       };
 
       const next = () =>
-        d.solo && p === 'services'
+        d.solo && !staged().length && p === 'services'
           ? 'review'
           : d.solo && p === 'review'
             ? 'try'
@@ -1843,7 +1943,17 @@
           match:
             d.team &&
             active().some((_, i) => people().every((_, j) => d[`eligible${i}_${j}`] === false)),
-          stages: d.stages.some(([a, b, c, t]) => !a.trim() || b <= 0 || c < 0 || !t.trim()),
+          stages: staged().some((s) =>
+            s.parts.some(
+              ([a, b, c, t]) =>
+                !a.trim() ||
+                !Number.isInteger(+b) ||
+                b <= 0 ||
+                !Number.isInteger(+c) ||
+                c < 0 ||
+                !t.trim(),
+            ),
+          ),
           hours: !working() || !d.start || !d.end || d.start >= d.end,
           policy: d.buffer === '' || d.buffer < 0,
           slot: !d.day || !slots().includes(d.slot),
@@ -1863,11 +1973,11 @@
             '<span class="kicker">Prévia ilustrativa</span><h2>' +
               escape(current()?.label) +
               '</h2>' +
-              (d.multi
-                ? d.stages
-                    .map(
+              (current()?.split
+                ? current()
+                    .parts.map(
                       ([t, m, g], i) =>
-                        `<p>${escape(t)} · ${escape(m)} min${i < d.stages.length - 1 ? ` + ${escape(g)} min de pausa` : ''}</p>`,
+                        `<p>${escape(t)} · ${escape(m)} min${i < current().parts.length - 1 ? ` + ${escape(g)} min de pausa` : ''}</p>`,
                     )
                     .join('')
                 : '') +
@@ -2025,6 +2135,16 @@
           last = path.pop(),
           obj = path.reduce((v, k) => v[k], d);
         obj[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+        if (last === 'split' && obj.split) {
+          d.solo = false;
+          if (!obj.parts?.length) {
+            const n = Math.max(2, Number(obj.min) || 30);
+            obj.parts = [
+              ['', Math.floor(n / 2), 0, ''],
+              ['', Math.ceil(n / 2), 0, ''],
+            ];
+          }
+        }
         if (['hours', 'policy', 'services', 'stages'].includes(p)) {
           d.slot = '';
           d.selected = 0;
@@ -2044,7 +2164,10 @@
         if (e.target.type === 'checkbox') render();
         else {
           if (el('side')) el('side').innerHTML = side();
-          if (el('span')) el('span').textContent = 'Total · ' + total() + ' min';
+          staged().forEach((s) => {
+            const span = el('span-' + d.services.indexOf(s));
+            if (span) span.textContent = 'Total · ' + duration(s) + ' min';
+          });
         }
       }
       document.oninput = (e) => {
@@ -2145,11 +2268,6 @@
               d = { ...initial(x), name: d.name, restarting: d.restarting };
             }
             break;
-          case 'examples':
-            active().forEach((s, i) => {
-              if (s.price === '') s.price = 50 + 30 * i;
-            });
-            break;
           case 'add':
             d.services.push({ label: '', min: 30, price: '', on: true });
             break;
@@ -2162,10 +2280,10 @@
             feedback = 'Seleção copiada.';
             break;
           case 'remove':
-            d.stages.splice(+x, 1);
+            d.services[+x].parts.splice(+y, 1);
             break;
           case 'stage':
-            d.stages.push(['', 30, 0, '']);
+            d.services[+x].parts.push(['', 30, 0, '']);
             break;
           case 'editor':
             feedback =
@@ -2186,6 +2304,9 @@
             break;
           case 'cycle':
             d.style = { modern: 'natural', natural: 'elegant', elegant: 'modern' }[d.style];
+            break;
+          case 'pickBool':
+            d[x] = y === 'yes';
             break;
           case 'pick':
             d[x] = y;
