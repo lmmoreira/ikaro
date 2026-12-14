@@ -179,7 +179,7 @@ graph TD
 
 **Steps:**
 1. Migration `1748500000053-AddPurgeRequestedAtToSubscriptions`: `ALTER TABLE billing.subscriptions ADD COLUMN purge_requested_at timestamptz NULL`; partial standalone index `IDX_billing_subscriptions_purge_requested_at ON (purge_requested_at) WHERE purge_requested_at IS NOT NULL` (cross-tenant cron/batch reads have no `tenant_id`).
-2. Same migration: replace `CHK_billing_operator_audit_action` with `DELETE_TENANT`, `DEACTIVATE_TENANT` added, as `DROP` + `ADD … NOT VALID` + separate `VALIDATE CONSTRAINT` (pattern of `1748500000042`). Expand only.
+2. Same migration: replace `CHK_billing_operator_audit_action` with `DELETE_TENANT`, `DEACTIVATE_TENANT` added, as `DROP` + `ADD … NOT VALID` + separate `VALIDATE CONSTRAINT` (pattern of `1748500000042`). Expand only. `down()` (decided at discovery): `DELETE FROM billing.operator_audit WHERE action IN ('DELETE_TENANT','DEACTIVATE_TENANT')`, then restore the four-action CHECK (`DROP` + `ADD … NOT VALID` + `VALIDATE`), then drop the index and the column. It destroys those audit rows on rollback, which the user accepted; the migration comment says so and does not claim low-lock behaviour (`migrationsTransactionMode "all"` holds the lock to commit; the table is tiny).
 3. `OPERATOR_AUDIT_ACTIONS` gains the two values; `operatorAuditToDomain` already tolerates a payload with no extra keys — add the `{}` payload test.
 4. `Subscription` aggregate: `purgeRequestedAt` prop/getter, `requestPurge(now)` (idempotent no-op when already set; throws nothing). Mapper, entity, `SubscriptionCacheRecord`, builders.
 5. Error codes `BILLING_PURGE_IN_PROGRESS`, `BILLING_PURGE_NOT_ALLOWED` (409) and `BILLING_PURGE_PROTECTED` (403) in `@ikaro/types` `BillingErrorCode`, both `errors.json` files, typed domain errors, mapper branches (the two 409 codes map to 409, `BILLING_PURGE_PROTECTED` to 403). `docs/ERROR_CATALOG.md` § Code Origins: move the three codes from "planned" to "shipped".
@@ -188,24 +188,43 @@ graph TD
 **BFF endpoint spec:** none.
 **New migration:** `1748500000053`. **i18n keys:** the three codes in `errors.json` (both locales). **Env vars / flags:** none.
 
-**Files to create/modify:**
-- `apps/backend/src/contexts/billing/infrastructure/migrations/1748500000053-AddPurgeRequestedAtToSubscriptions.ts` (new)
+**Files to create/modify (locked at discovery, 2026-12-14):**
+- `apps/backend/src/contexts/billing/infrastructure/migrations/1748500000053-AddPurgeRequestedAtToSubscriptions.ts` (create)
+- `apps/backend/src/test/integration-global-setup.ts` (import + migrations array entry after `…052`)
+- `apps/backend/eslint.config.js` (`PERSISTENCE_BYPASS_IGNORES` entry after `…052`; `docs/DEFINITION_OF_DONE.md`, the new-migration checklist item)
+- `apps/backend/src/contexts/billing/domain/subscription.types.ts` (`purgeRequestedAt: Date | null` in `SubscriptionProps`)
+- `apps/backend/src/contexts/billing/domain/subscription.aggregate.ts` (field, constructor line, `baseProps` null, getter, `requestPurge(now)`)
 - `apps/backend/src/contexts/billing/infrastructure/entities/subscription.entity.ts`
-- `apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-subscription.mapper.ts`
-- `apps/backend/src/contexts/billing/infrastructure/repositories/caching-subscription.repository.ts` (cache record)
-- `apps/backend/src/contexts/billing/domain/subscription.aggregate.ts`, `domain/operator-audit.ts`
-- `apps/backend/src/contexts/billing/domain/errors/` (new `purge.errors.ts`), `infrastructure/http/billing-error.mapper.ts`
+- `apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-subscription.mapper.ts` (`subscriptionToDomain`, `subscriptionToEntity` **and `subscriptionUpdateSet`**: an omitted column is never persisted)
+- `apps/backend/src/contexts/billing/infrastructure/repositories/caching-subscription.repository.ts` (`SubscriptionCacheRecord`, `toCacheRecord`, `toDomain`)
+- `apps/backend/src/contexts/billing/domain/operator-audit.ts` (`OPERATOR_AUDIT_ACTIONS`)
+- `apps/backend/src/contexts/billing/domain/errors/purge.errors.ts` (create: `PurgeInProgressError`, `PurgeNotAllowedError`, `PurgeProtectedError`)
+- `apps/backend/src/contexts/billing/infrastructure/http/billing-error.mapper.ts` (a `mapPurgeRefusal` helper called from `mapBillingError`)
 - `packages/types/src/error-codes.ts`, `packages/i18n/locales/{en,pt-BR}/errors.json`
-- `apps/backend/src/test/integration-global-setup.ts`, `test/builders/billing/subscription*.builder.ts`, `docs/DATABASE_SCHEMA.md`, `docs/ERROR_CATALOG.md`
-- `apps/web/shared/lib/i18n/error-codes-exhaustiveness.spec.ts` (runs unchanged; it fails if a locale entry is missing)
+- `apps/backend/src/test/builders/billing/subscription.builder.ts`, `subscription-entity.builder.ts` (default `null` + `withPurgeRequestedAt()`)
+- Specs: `subscription.aggregate.spec.ts`, `operator-audit.spec.ts`, `typeorm-operator-audit.repository.spec.ts`, `billing-error.mapper.spec.ts`, `typeorm-subscription.mapper.spec.ts`, `caching-subscription.repository.spec.ts`, `typeorm-subscription.repository.integration.spec.ts`, `typeorm-operator-audit.repository.integration.spec.ts`
+- Docs: `docs/DATABASE_SCHEMA.md` (migration entry `3h`, the `operator_audit.action` lines: `RETRY_PURGE` arrives with S15, drop the "planned" wording on the column), `docs/DOMAIN_MODEL.md` (`requestPurge(now)` in the Subscription method list), `docs/ERROR_CATALOG.md` (the trio from "planned" to "shipped", lines 112 and 116)
+- Verify-only: `apps/web/shared/lib/i18n/error-codes-exhaustiveness.spec.ts` (runs unchanged), `docs/API_CONTRACTS.md` (no route returns the codes yet), `packages/architecture-check/architecture-policy.json` (no `error-mapper-coverage` exception needed)
 
 **Acceptance criteria — product:** none user-visible; the column and codes exist and nothing changes for any tenant.
 **Acceptance criteria — technical:**
-- Unit: `requestPurge` sets once and is idempotent; operator-audit accepts both new actions; `{}` payload reconstitutes; `BILLING_PURGE_IN_PROGRESS` and `BILLING_PURGE_NOT_ALLOWED` map to 409 and `BILLING_PURGE_PROTECTED` to 403, each with its code. `Subscription.requestPurge()` lives here only: S13 consumes it and does not re-test set-once.
-- Integration: migration applies on a populated table; both audit actions insert; the old four still insert; the `NOT VALID`/`VALIDATE` pair leaves the constraint validated.
-- Tenant isolation: column round-trips per tenant (no cross-tenant read).
-- Exhaustiveness: `apps/web` error-code exhaustiveness spec green.
-- Coverage ≥ 80% on changed code; `tsc --noEmit` clean.
+- Unit (`subscription.aggregate.spec.ts`): `requestPurge(now)` sets `purgeRequestedAt`; a second call with a later `now` keeps the first timestamp and raises no event; it sets and throws nothing on an exempt, a TRIALING and a SUSPENDED subscription; it changes no other field (status, `suspendedAt`, `exempt`, items). `Subscription.requestPurge()` lives here only: S13 consumes it and does not re-test set-once.
+- Unit (`operator-audit.spec.ts`): `OperatorAudit.record` accepts `DELETE_TENANT` and `DEACTIVATE_TENANT`. Unit (`typeorm-operator-audit.repository.spec.ts`): a `{}` payload reconstitutes with `reason: ''` and `details: {}`.
+- Unit (`billing-error.mapper.spec.ts`): `PurgeInProgressError` → 409 `BILLING_PURGE_IN_PROGRESS`; `PurgeNotAllowedError` → 409 `BILLING_PURGE_NOT_ALLOWED`; `PurgeProtectedError` → 403 `BILLING_PURGE_PROTECTED` (not 409).
+- Unit (`typeorm-subscription.mapper.spec.ts`, `caching-subscription.repository.spec.ts` case "reproduces the aggregate exactly through the cache record"): a set and a null `purgeRequestedAt` round-trip through the entity mapper and the cache record.
+- Integration (`typeorm-subscription.repository.integration.spec.ts`): `save()` after `requestPurge` writes `purge_requested_at`, a re-read returns it, and a later unrelated `save()` does not clear it (pins `subscriptionUpdateSet`); `IDX_billing_subscriptions_purge_requested_at` exists as a partial index on `(purge_requested_at) WHERE purge_requested_at IS NOT NULL`.
+- Integration (`typeorm-operator-audit.repository.integration.spec.ts`): `DELETE_TENANT` and `DEACTIVATE_TENANT` insert; the old four still insert; an unknown value is still rejected by `CHK_billing_operator_audit_action`; `pg_constraint.convalidated` is true for it. This replaces "migration applies on a populated table" (decided at discovery: no committed migration spec, `docs/ENGINEERING_RULES_TESTING.md` § Migration specs; the CI migration run over the built schema is the check).
+- Tenant isolation (same integration spec, beside "never returns another tenant's subscription"): tenant A marked, tenant B's subscription reads `purgeRequestedAt = null`, and reading A's tenant id with B's returns nothing.
+- Exhaustiveness: `apps/web` error-code exhaustiveness spec green (both locales carry the three codes).
+- Coverage ≥ 80% on changed code; `tsc --noEmit` clean; `pnpm architecture-check` green (builder defaults, error-mapper coverage).
+
+**Resolved during story-discovery (2026-12-14):**
+- **Pattern:** none beyond plain composition: one aggregate method (copy of `confirmPlan(now)`, minus the throw), the existing column set of `purgeWarning30SentAt`, and the Billing mapper's per-group helper pattern (`mapPurgeRefusal`). Force: one more nullable fact on an aggregate that already carries three; no new abstraction.
+- **Decisions:** 1. Error copy → neutral sentences (decided by: user). pt-BR / en: `BILLING_PURGE_IN_PROGRESS` "Esta conta está em processo de exclusão e não pode ser alterada." / "This account is being deleted and cannot be changed."; `BILLING_PURGE_NOT_ALLOWED` "Esta ação não é permitida para esta conta no estado atual." / "This action is not allowed for this account in its current state."; `BILLING_PURGE_PROTECTED` "Esta conta é protegida e não pode ser excluída nem desativada." / "This account is protected and cannot be deleted or deactivated." Page-specific hints belong to the S19/S20 screens. 2. `down()` deletes the two new action rows, then narrows the CHECK (decided by: user, against the author's recommendation of a refusing guard; it destroys audit rows on rollback, accepted). 3. Upgrade proof → schema assertions on the built schema only, relying on the CI migration run; no real-environment populated-table check (decided by: user). 4. `RETRY_PURGE` is not added here: S15 adds it in its own migration (evidence: this file, S15 "New migration" line; `docs/DATABASE_SCHEMA.md` is corrected to say so). 5. Reviewer's CHECK-lock concern (under `migrationsTransactionMode "all"` the lock is held to commit): rejected with evidence: `docs/ANTI_PATTERNS.md` prescribes the same-file `NOT VALID` + `VALIDATE` split, `1748500000009`'s comment keeps the policy, `…042` is the precedent, the table is tiny; the migration comment makes no low-lock claim. 6. No cache-record defensive default: the cache is the in-process store (`app.module.ts:48`), so a deploy leaves no old record (evidence: author).
+- **Design review:** `Subscription.requestPurge(now)`: state-only method persisted by the normal `save()` (rejected: a repository-level `UPDATE`, which would put a business fact in an adapter); no new port, existing `ISubscriptionRepository` chain carries the column; likely next changes: S03 reads it (no change here), a future "restore clears the mark" is one aggregate method plus one mapper line (not planned: DOMAIN_MODEL says never cleared). Errors in a new `purge.errors.ts` because `billing-domain.error.ts` is at its file budget. Not a hot path.
+- **Out of scope / Non-goals:** nothing reads the column (S03); no `RETRY_PURGE` (S15); no route, event, handler, UI, flag or Terraform; no cache-record versioning; no committed migration spec.
+- **Independent review:** Codex via `/external-review`, 2 rounds, final VERDICT `CHANGES_REQUESTED` (critical 0, important 1: carry the user's answers into the contract, which this block does; minor 1: add `typeorm-operator-audit.repository.spec.ts`, accepted). Round 1 `BLOCKED_NEEDS_DECISION`: three Important findings, two settled by the user's answers, one rejected with evidence (decision 5).
+- **Not verified:** whether CI fails after the `max-lines-aggregate` exception's `reviewBy` (2026-12-31) for `subscription.aggregate.ts`; the exact line count of `mapBillingError` against the 40-line function cap (the helper is planned regardless); the upgrade of an already populated `billing.operator_audit` and the execution of `down()` are not exercised by any test (user decision 3).
 
 ---
 
