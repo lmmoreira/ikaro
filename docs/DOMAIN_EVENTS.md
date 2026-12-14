@@ -782,14 +782,15 @@ Customer clicks "Cancel"
 
 ---
 
-#### **TenantDeactivated** *(slice G — not implemented; today `Tenant.deactivate()` has no production caller)*
-- **Trigger:** a tenant is deactivated; the emitter (for example an operator action in the offboarding flow, `plan/M17-CLOUD-DEPLOY.md` M17-S51) is decided at story discovery (UC-142)
+#### **TenantDeactivated** *(M27 — not implemented; today `Tenant.deactivate()` has no production caller and no event class exists)*
+- **Trigger:** the platform operator deactivates a tenant from the accounts page (UC-148, `POST /v1/billing/operator/accounts/:tenantId/deactivate`, which calls Platform's `Tenant.deactivate()` and writes the `DEACTIVATE_TENANT` audit row); it is the only emitter, and Ikaro's own tenant is refused (UC-142)
 - **State change:** `platform.tenants.is_active = false`
 - **Data:**
   ```json
   { "reason": "string" }
   ```
-- **Consumers:** Billing (`cancel-subscription-on-tenant-deactivation`) → cancels any open charge locally and at the provider, clears `cancelAt`, suspends the subscription as `CANCELED` and starts the clean-up clock — it emits **both** `SubscriptionCancelled` and `SubscriptionSuspended` (reason `CANCELED`), because hotsite revalidation hangs on `SubscriptionSuspended` (the access cache is invalidated by the use case itself); an `exempt` tenant is unchanged; `audit-log` (`PlatformAuditLogHandler`)
+  (`tenantId` is the envelope's own field.)
+- **Consumers:** Billing (`cancel-subscription-on-tenant-deactivation`) → cancels any open charge locally and at the provider, clears `cancelAt`, suspends the subscription as `CANCELED` and starts the clean-up clock — it raises only `SubscriptionSuspended` (reason `CANCELED`; `Subscription.suspendCanceled` raises no `SubscriptionCancelled`), on which hotsite revalidation hangs (the access cache is invalidated best-effort by the saving use case, not by a consumer); an `exempt` tenant is unchanged; `audit-log` (`PlatformAuditLogHandler`)
 
 ---
 
@@ -822,7 +823,7 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 #### **SubscriptionReactivated**
 - **Trigger:** a recovery charge was paid, an `exempt` flag was set on a suspended tenant, or an `OPERATOR` suspension was lifted (`unsuspend`). *Built in M25-S15b for the operator paths (`unsuspend` and setting `exempt` on a suspended tenant); its consumers so far are `audit-log` (`BillingAuditLogHandler`) and, since M25-S25, Platform's hotsite revalidation (`revalidate-hotsite-on-reactivation`), and, since M26-S12, Notification's `send-subscription-reactivated-notification` (see Consumers).*
 - **Data:** `subscriptionId`, `reactivatedAt`, `suspendedAt` (the start of the suspension being closed; lets a consumer pair the reactivation with its suspension without reading Billing); `recipientEmail?` (added in M26-S03); `exempt` (boolean, added in M26-S03: `true` only when the reactivation is the operator making the tenant exempt, UC-137 A3)
-- **Consumers:** Notification (consumer `send-subscription-reactivated-notification`, built in M26-S12; skips the email and writes no log row when `exempt` is `true`: an exempt tenant is never emailed about billing, and a `null` `recipientEmail` alone means "no billing email set", which falls back to the managers); hotsite revalidation (Platform, consumer `revalidate-hotsite-on-reactivation`, built in M25-S25, same use case and rules); `audit-log` (the access cache is invalidated by the state-changing use case, not by a consumer)
+- **Consumers:** Platform (consumer `activate-tenant-on-reactivation`, planned in M27: calls `Tenant.activate()` only for a tenant the operator deactivated, never for a plain suspend/unsuspend); Notification (consumer `send-subscription-reactivated-notification`, built in M26-S12; skips the email and writes no log row when `exempt` is `true`: an exempt tenant is never emailed about billing, and a `null` `recipientEmail` alone means "no billing email set", which falls back to the managers); hotsite revalidation (Platform, consumer `revalidate-hotsite-on-reactivation`, built in M25-S25, same use case and rules); `audit-log` (the access cache is invalidated by the state-changing use case, not by a consumer)
 
 #### **SubscriptionCancelled**
 - **Raised by (built, M26-S20):** `Subscription.scheduleCancel` (`immediate: false`, `cancelAt` = the end of the last paid period) and `Subscription.cancelNow` (`immediate: true`, `cancelAt` = now, together with `SubscriptionSuspended` reason `CANCELED`), inside `CancelSubscriptionUseCase`'s transaction. Undoing a scheduled cancel (reactivate) raises no event.
@@ -857,20 +858,26 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 - **Data:** `changes[]` (`featureKey`, `tier`, `cycle`, `oldAmountMinor`, `newAmountMinor`) limited to the features this tenant actually has, `currency`, `effectiveFrom`, `firstAffectedDueDate`, `newMonthlyTotalMinor` (or the annual total), `batchId?`, `recipientEmail?`
 - **Consumers:** Notification (to the billing email, else the managers; consumer `send-price-change-announced-notification`); `audit-log`
 
-#### **TenantPurgeWarning** *(slice G — not implemented; no event class exists yet)*
-- **Trigger:** the purge job at 30 and 7 days before the clean-up deadline (UC-132, slice G); deduped by `purge_warning_30_sent_at` / `purge_warning_7_sent_at`, cleared on reactivation
-- **Data:** `subscriptionId`, `daysBefore` (30 or 7), `purgeAt`, `recipientEmail?`
-- **Consumers:** Notification (to the manager; the Billing handler declares `skipWhenSuspended: false`, so it runs while the tenant is suspended); `audit-log`
+#### **TenantPurgeWarning** *(M27 — not implemented; no event class exists yet; the notification template key, its mapping and both locale entries already exist from M26-S11)*
+- **Trigger:** the purge job at 30 and 7 days before the clean-up deadline (UC-132, M27); deduped by `purge_warning_30_sent_at` / `purge_warning_7_sent_at`, cleared on reactivation
+- **Data:** `subscriptionId`, `daysBefore` (30 or 7), `purgeAt` (the template variable is `purgeDate`), `recipientEmail?`; the warning states the date and that paying reactivates, with no export mention
+- **Consumers:** Notification (to the billing email, else the managers; the Billing handler, built in M27, declares `skipWhenSuspended: false`, so it runs while the tenant is suspended); `audit-log`
 
-#### **TenantPurgeRequested** *(slice G — not implemented; no event class exists yet)*
-- **Trigger:** the clean-up deadline (`SUSPENSION_AGE`), the self-service discard of a never-paid tenant (`SELF_SERVICE_DISCARD`, UC-141) or an operator request (`OPERATOR_REQUEST`); creates a durable `TenantPurgeJob` first (slice G)
+#### **TenantPurgeRequested** *(M27 — not implemented; no event class exists yet)*
+- **Trigger:** the clean-up deadline (`SUSPENSION_AGE`), the self-service discard of a never-paid tenant (`SELF_SERVICE_DISCARD`, UC-141), an operator delete (`OPERATOR_REQUEST`, UC-147) or an operator retry of a job with fewer than eight steps recorded (UC-149); published after the durable `TenantPurgeJob` and `subscriptions.purge_requested_at` are committed (one transaction, B-R1)
 - **Data:** `purgeJobId`, `reason` (`tenantId` is the envelope's own field; participants echo `purgeJobId` in `TenantPurgeContextCompleted`)
-- **Consumers:** every bounded context as a purge participant (each deletes its own data idempotently), storage cleanup, provider cancellation; `audit-log` (`BillingAuditLogHandler` records purge request/completion events as the purge coordinator)
+- **Consumers:** Booking, Customer, Staff, Loyalty, Notification and Billing as purge participants (each erases or anonymises its own data idempotently in bounded batches and publishes `TenantPurgeContextCompleted`), the STORAGE and PROVIDER participants (the context that owns each handler is open item 10 of `docs/discovery/tenant-purge/tenant-purge.md` §8, decided at story discovery); Platform does **not** act on this event (its step runs on `TenantPurgeRootRequested`); every handler declares a literal `{ skipWhenSuspended: false }` (the tenant is denied while the job runs); `audit-log` (`BillingAuditLogHandler` records purge request/completion events as the purge coordinator)
 
-#### **TenantPurgeContextCompleted** *(slice G — not implemented; no event class exists yet)*
+#### **TenantPurgeContextCompleted** *(M27 — not implemented; no event class exists yet)*
 - **Trigger:** a participant committed its local deletion (published after commit)
-- **Data:** `purgeJobId`, `participant` (`BOOKING` | `CUSTOMER` | `STAFF` | `LOYALTY` | `NOTIFICATION` | `PLATFORM` | `BILLING` | `STORAGE` | `PROVIDER`), `completedAt`
-- **Consumers:** Billing's purge coordinator, which records the completion; Platform deletes the tenant root only after every required step is recorded; `audit-log` (`BillingAuditLogHandler` records purge request/completion events as the purge coordinator, so a participant context needs no audit line of its own for it)
+- **Data:** `purgeJobId`, `participant` (`BOOKING` | `CUSTOMER` | `STAFF` | `LOYALTY` | `NOTIFICATION` | `PLATFORM` | `BILLING` | `STORAGE` | `PROVIDER`), `completedAt`, `counts` (per-table deleted rows, no personal data; stored in `tenant_purge_steps.metadata` and summed into the ledger line)
+- **Consumers:** Billing's purge coordinator, which records the completion under the job row lock; the transaction that records the eighth completion (every participant except PLATFORM) publishes `TenantPurgeRootRequested`, and PLATFORM's completion completes the job; `audit-log` (`BillingAuditLogHandler` records purge request/completion events as the purge coordinator, so a participant context needs no audit line of its own for it)
+
+#### **TenantPurgeRootRequested** *(M27 — new, not implemented)*
+- **Trigger:** Billing recorded the eighth `TenantPurgeContextCompleted` (every participant except PLATFORM), or an operator retried a job with eight steps recorded (UC-149); published once per job phase
+- **Data:** `purgeJobId`
+- **Consumers:** Platform (its own data, then the `tenants` row and the slug last, then it publishes its ninth `TenantPurgeContextCompleted`; the handler declares `{ skipWhenSuspended: false }`); `audit-log` (`BillingAuditLogHandler`)
+- **Failure:** a dead-lettered `TenantPurgeRequested` or `TenantPurgeRootRequested` sets the job `FAILED` through Billing's dead-letter consumer (it filters on the envelope's `eventName`).
 
 > **`BillingReminderDue` and the command precedent:** the booking reminders (`BookingReminderDue` …) are `domain/commands/` classes, not events. `BillingReminderDue` follows the same cron-published-trigger shape; it is declared as a `domain/commands/` class (published through the outbox with a business `dedup_key`), not a domain event; its name, payload and Notification consumer are fixed here.
 

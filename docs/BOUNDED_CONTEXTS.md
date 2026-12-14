@@ -125,14 +125,14 @@ Notification Context subscribes:
 │  │  Aggregates: Subscription (+ items), BillingAccount, Charge        │ │
 │  │             (+ lines), FeaturePrice (+ versions, platform-wide)    │ │
 │  │  Published: ChargeIssued, ChargePaid, Subscription*, PlanChanged,  │ │
-│  │             BillingReminderDue, TenantPurge* (unbuilt, slice G)    │ │
+│  │             BillingReminderDue, TenantPurge* (unbuilt, M27)        │ │
 │  │  Consumes:  TenantProvisioned (Platform), TenantPurgeContext-      │ │
 │  │             Completed; implements the shared TenantAccessPort      │ │
 │  └───────────────────────────────────────────────────────────────────┘ │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Edges the diagram does not draw (verified against the subscribers):** Staff consumes `TenantProvisioned` (creates the first MANAGER); Platform consumes `SubscriptionSuspended` / `SubscriptionReactivated` / `PlanChanged` from Billing (hotsite revalidation only); Notification consumes the Billing events (billing emails). `TenantPurgeRequested` / `TenantPurgeContextCompleted` and the other slice G events (`TenantPurge*`, `TenantDeactivated`) are not built: no event class exists yet, so the purge arrows in this document describe the planned design.
+**Edges the diagram does not draw (verified against the subscribers):** Staff consumes `TenantProvisioned` (creates the first MANAGER); Platform consumes `SubscriptionSuspended` / `SubscriptionReactivated` / `PlanChanged` from Billing (hotsite revalidation only); Notification consumes the Billing events (billing emails). `TenantPurgeRequested` / `TenantPurgeContextCompleted` and the other M27 events (`TenantPurgeRootRequested`, `TenantPurgeWarning`, `TenantDeactivated`) are not built: no event class exists yet, so the purge arrows in this document describe the planned design (M27).
 
 **Not pictured — `shared.outbox`/`shared.inbox` are transport infrastructure, not a context (TD24):** the diagram above shows the 7 bounded contexts (Billing, § 7, is the 7th); the transactional outbox (publish-side durability) and shared inbox (consume-side idempotency) that carry every event between them are deliberately absent from it — they're the same category as Pub/Sub itself, a cross-cutting mechanism every context's events flow through, not a further business capability with its own aggregates. See `docs/ARCHITECTURE.md` §Communication Patterns and `docs/DOMAIN_EVENTS.md`.
 
@@ -197,7 +197,7 @@ Notification Context subscribes:
 > **Loyalty subscribes to `BookingCompleted` and, from M24 Cluster 4, `ClassSessionBookingCompleted`.** It does not consume any other Booking event.
 
 **Consumed Events:**
-- `TenantPurgeRequested` *(slice G, deferred; UC-132, UC-141)* → this context is a purge participant: it deletes its own tenant data idempotently and then publishes `TenantPurgeContextCompleted` (see Communication Patterns § 1)
+- `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
 - `StaffDeactivated` (Staff Context) → UC-048, cascades to the wrapping `STAFF`-type `Resource` (M21 Cluster 1)
 - `TenantProvisioned` (Platform Context) → creates the tenant's `LOCATION` resource (`create-tenant-location-resource`)
 - `SubscriptionSuspended` (Billing Context) → `fan-out-tenant-unavailable-notice` (M25-S28) raises one `TenantUnavailableNoticeDue` command per logged-in customer with an upcoming approved booking, for the reasons `OPERATOR` / `NON_PAYMENT` / `PAYMENT_REVERSED` only; the subscription declares `skipWhenSuspended: false`
@@ -252,7 +252,7 @@ Notification Context subscribes:
 - `PointsExpiringSoon` (a Command published through the outbox, not a `DomainEvent`) → consumed by Notification. Forward-looking weekly warning.
 
 **Consumed Events:**
-- `TenantPurgeRequested` *(slice G, deferred; UC-132, UC-141)* → this context is a purge participant: it deletes its own tenant data idempotently and then publishes `TenantPurgeContextCompleted` (see Communication Patterns § 1)
+- `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
 - `BookingCompleted` (from Booking) — **the only Booking event Loyalty subscribes to** (today, its only event). For each line in `data.lines[]`, insert one `LoyaltyEntry` when `customerId != null`.
 
 **Tech Stack:**
@@ -324,7 +324,7 @@ TENANT B (completely separate):
 - None currently — audit/retry state is tracked on the `NotificationLog` entity itself, not via published domain events. (`EmailSent`/`EmailFailed` event classes do not exist in code.)
 
 **Consumed Events** (the authoritative list is `infra/terraform/pubsub-catalog.json`; each is a named consumer, not a catch-all):
-- `TenantPurgeRequested` *(slice G, deferred; UC-132, UC-141)* → this context is a purge participant: it deletes its own tenant data idempotently and then publishes `TenantPurgeContextCompleted` (see Communication Patterns § 1)
+- `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
 - Booking: `BookingRequested`, `BookingApproved`, `BookingRejected`, `BookingInfoRequested`, `BookingInfoSubmitted`, `BookingCancelled`, `BookingRescheduled`, `BookingNoShow`, `RecurringBookingScheduleCreated`/`ApprovalRequested`/`Rejected`/`Ended`, `AvailabilityAlertMatched`, and the reminder/daily-schedule commands. **Not** `BookingCompleted`.
 - Loyalty: `ServicePointsEarned`, `PointsExpiringSoon`.
 - Booking (resource impact, M23-S23): `ResourceDeactivationImpactRaised`, `BookingResourceReassigned`.
@@ -414,7 +414,7 @@ Billing events (classes built in M26-S03; the publishers and the nine Notificati
 - None (purely supporting)
 
 **Consumed Events:**
-- `TenantPurgeRequested` *(slice G, deferred; UC-132, UC-141)* → this context is a purge participant: it deletes its own tenant data idempotently and then publishes `TenantPurgeContextCompleted` (see Communication Patterns § 1)
+- `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
 - None directly, but referenced by Booking events (tenant-scoped)
 
 **Dependencies:**
@@ -482,7 +482,7 @@ Same Person, Multiple Tenants:
 > `StaffDeactivated` is consumed by **Booking Context** (UC-048, added M21 Cluster 1) to cascade-deactivate a `STAFF`-type `Resource` — Staff Context itself remains unaware of this; it just publishes the event.
 
 **Consumed Events:**
-- `TenantPurgeRequested` *(slice G, deferred; UC-132, UC-141)* → this context is a purge participant: it deletes its own tenant data idempotently and then publishes `TenantPurgeContextCompleted` (see Communication Patterns § 1)
+- `TenantPurgeRequested` *(M27; UC-132, UC-141, UC-147)* → this context is a purge participant: it erases its own tenant data per `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` in bounded batches and then publishes `TenantPurgeContextCompleted` (handler declares a literal `{ skipWhenSuspended: false }`; see Communication Patterns § 1)
 - `TenantProvisioned` (Platform Context) → creates the tenant's first MANAGER `Staff` row and publishes `StaffInvited` (M04-S06)
 
 **Dependencies:**
@@ -529,7 +529,7 @@ Notification Context subscribes, composes email, sends
 - Scalability (can add new subscribers without changing Booking)
 - Testability (can mock events)
 
-**Tenant purge (slice G, deferred):** every bounded context is a `TenantPurgeRequested` consumer and a `TenantPurgeContextCompleted` publisher: each deletes its own tenant data idempotently and reports completion, Billing's coordinator records each step, and Platform deletes the tenant root last (`docs/DOMAIN_EVENTS.md` § Billing Context Events, UC-132). Each context's *Consumed Events* list carries a cross-reference line.
+**Tenant purge (M27, planned):** every bounded context except Platform is a `TenantPurgeRequested` consumer and a `TenantPurgeContextCompleted` publisher: each erases its own tenant data idempotently and reports completion, and Billing's coordinator records each step under the job row lock. When the eighth step is recorded (the STORAGE and PROVIDER participants are owned by the context chosen at story discovery, open item 10 of `docs/discovery/tenant-purge/tenant-purge.md` §8) Billing publishes `TenantPurgeRootRequested`; Platform's own step (its data, then the tenant root and the slug last) runs on it and its completion completes the job (`docs/DOMAIN_EVENTS.md` § Billing Context Events, UC-132). The tenant is denied from the moment the job is created (`subscriptions.purge_requested_at`). Each context's *Consumed Events* list carries a cross-reference line.
 
 **MVP Approach:**
 - GCP Pub/Sub Emulator (Docker) locally; GCP Pub/Sub (managed) in production
@@ -827,12 +827,12 @@ For MVP: All deployed as single service, but code organized as separate modules 
 
 **Published Events:**
 - `TenantProvisioned` → consumed by **Staff** (first MANAGER), **Booking** (the tenant's location resource), **Notification** (default-template seed) and **Billing** (the trial `Subscription` and `BillingAccount`, read from the billing registration named by the event's `registrationId`), plus the shared `audit-log` consumer
-- `TenantDeactivated` *(slice G; emitter decided at story discovery, UC-142, sequenced with M17-S51)* → consumed by **Billing** (cancels the subscription and stops charging, UC-142) and `audit-log`
+- `TenantDeactivated` *(M27; emitted by the operator's "Desativar" action, UC-148; it is the only emitter)* → consumed by **Billing** (suspends the subscription `CANCELED` and stops charging, UC-142) and `audit-log`; a paid `SubscriptionReactivated` brings the tenant back through `Tenant.activate()` (UC-142 A2)
 - `LeadFormSubmissionReceived` → consumed by `audit-log` (a placeholder logging consumer, M20-S16); a real notification/webhook consumer to the manager is still an explicitly deferred fast-follow
 
 > Staff invite/deactivate (UC-025/UC-028) and their `StaffInvited`/`StaffDeactivated` events are owned by the **Staff Context** (§5), not Platform — Platform only hosts the tenant/hotsite/chatbot/lead-form aggregates listed above.
 
-**Consumed Events:** `TenantPurgeRequested` *(slice G; UC-132, UC-141)* as one purge participant (deletes the tenant's Platform data and, last, the tenant root once Billing has recorded every other completion); `SubscriptionSuspended` / `SubscriptionReactivated` (from Billing; built in M25-S25) → hotsite revalidation only (consumers `revalidate-hotsite-on-suspension` / `revalidate-hotsite-on-reactivation`; Platform's data is untouched); `PlanChanged` (from Billing; built in M26-S19b) → the same revalidation on every plan save, with no feature filter (consumer `revalidate-hotsite-on-plan-change`, `skipWhenSuspended: false`), because a saved BOOKING cap changes the booking window the manifest carries; otherwise none — Platform is the source for its own data. The chatbot flow reads live services/prices from Booking context via BFF orchestration (`BackendHttpService.getForPublic('/services', tenantId)`), not an event or an in-process port — see `docs/USE_CASES.md` UC-033.
+**Consumed Events:** `TenantPurgeRootRequested` *(M27; UC-132, UC-141, UC-147)*: Platform's own purge step, run once Billing has recorded the other eight completions (the tenant's chatbot, lead-form and hotsite data, then the tenant root and the slug last; Platform does not act on `TenantPurgeRequested`); `SubscriptionReactivated` also calls `Tenant.activate()` for a tenant the operator deactivated (UC-142 A2); `SubscriptionSuspended` / `SubscriptionReactivated` (from Billing; built in M25-S25) → hotsite revalidation only (consumers `revalidate-hotsite-on-suspension` / `revalidate-hotsite-on-reactivation`; Platform's data is untouched); `PlanChanged` (from Billing; built in M26-S19b) → the same revalidation on every plan save, with no feature filter (consumer `revalidate-hotsite-on-plan-change`, `skipWhenSuspended: false`), because a saved BOOKING cap changes the booking window the manifest carries; otherwise none — Platform is the source for its own data. The chatbot flow reads live services/prices from Booking context via BFF orchestration (`BackendHttpService.getForPublic('/services', tenantId)`), not an event or an in-process port — see `docs/USE_CASES.md` UC-033.
 
 **Dependencies:**
 - **Output:** All other contexts read `tenant_id` and `tenants.settings` from here through their cross-context adapters, which call Platform's exported `GetTenantByIdUseCase` (e.g. `loyalty-platform.adapter.ts`) — never Platform's repository or tables directly. The Loyalty adapter fails closed: a failed tenant read, including a missing tenant, propagates to its caller (the handler nacks, the warning job isolates the tenant) and is never replaced by default settings
@@ -869,9 +869,9 @@ For MVP: All deployed as single service, but code organized as separate modules 
 
 **Database:** schema `billing` (`docs/DATABASE_SCHEMA.md` § Schema: billing).
 
-**Published Events:** `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionSuspended`, `SubscriptionReactivated`, `SubscriptionCancelled`, `PlanChanged`, `BillingReminderDue`, `SubscriptionPriceChangeAnnounced`, `TenantPurgeWarning`, `TenantPurgeRequested` *(these two are slice G — not implemented, no event class exists yet)* — consumed by **Notification** (billing emails), hotsite revalidation (suspend/reactivate) and every context as a purge participant, plus the shared `audit-log` consumer (`BillingAuditLogHandler`).
+**Published Events:** `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionSuspended`, `SubscriptionReactivated`, `SubscriptionCancelled`, `PlanChanged`, `BillingReminderDue`, `SubscriptionPriceChangeAnnounced`, `TenantPurgeWarning`, `TenantPurgeRequested`, `TenantPurgeRootRequested` *(these three are planned for M27 — no event class exists yet; the nine purge participants publish `TenantPurgeContextCompleted`, which Billing consumes together with the dead-letter envelopes of the two request events)* — consumed by **Notification** (billing emails), hotsite revalidation (suspend/reactivate) and every context as a purge participant, plus the shared `audit-log` consumer (`BillingAuditLogHandler`).
 
-**Consumed Events:** `TenantProvisioned` (Platform), `TenantPurgeContextCompleted` (every participant; UC-132, UC-141), `TenantDeactivated` (Platform, slice G; UC-142).
+**Consumed Events:** `TenantProvisioned` (Platform), `TenantPurgeContextCompleted` (every participant; UC-132, UC-141, UC-147), `TenantDeactivated` (Platform, M27; UC-142), plus the dead-letter envelopes of `TenantPurgeRequested` and `TenantPurgeRootRequested` (its DLQ consumer sets the job `FAILED`).
 
 **Dependencies (the reviewed exceptions):**
 - **Input:** callers across the system read access through the shared `TenantAccessPort` (§ Communication Patterns 4) — never Billing's repositories.

@@ -4,7 +4,7 @@
 
 ## Overview
 
-52 screens: `03`, `03b` and `10` plus 49 of the manager billing page (one "Assinatura" page with five tabs — Resumo, Plano, Cobranças, Dados de cobrança, Cobrança automática (shown as "Em breve") — one primary action per tab, like the service editor; cancel is a separate confirmation page), the two dashboard banners and the annual-billing screens (slice H).
+57 screens: `03`, `03b`, `10` and its discard variants `10b`–`10f` plus 49 of the manager billing page (one "Assinatura" page with five tabs — Resumo, Plano, Cobranças, Dados de cobrança, Cobrança automática (shown as "Em breve") — one primary action per tab, like the service editor; cancel is a separate confirmation page), the two dashboard banners and the annual-billing screens (slice H).
 
 **Tab slugs.** The prototypes' own tab ids (`resumo`, `plano`, `cobrancas`, `dados`, `automatica`, in the HTML and its scripts) are not the app's. The real `?tab=` values are `summary`, `plan`, `charges`, `details` and `automatic` (`features/billing/model/billing-tabs.ts`; test ids `billing-tab-<slug>`).
 
@@ -203,7 +203,7 @@ Operator-only price changes are dated and announced (`tenant-billing_API.md` "Pe
 - **Annual toggle** (Mensal | Anual): **not drawn on any Plano screen** (`08`–`09`) since 2026-12-04. M26 is monthly only (`cycle` is always `MONTHLY`), so the Plano tab has no cycle control; slice H (M30) adds it back from the design recorded in Addendum 5 below. The annual screens `11`, `12`, `13` and `01q` stay as the deferred design.
 - **Sidebar "active" item on state screens:** on the suspended and other state files the active "Assinatura" entry links to `01-billing-active.html` (the ACTIVE reference screen). Decision: left as is, because it is a prototype shortcut; the real nav links to `/dashboard/billing`, whatever the state.
 - **Disabled destructive/primary actions** in the prototype are `<a aria-disabled="true">`. The real component uses `<button disabled>` (or a real disabled state) plus a live-region message that says why it is unavailable.
-- **Layout classes are duplicated inline** in the `<style>` block of each of the 52 screen files. Recommendation: extract a shared stylesheet for the billing prototype (not done now, to keep the files stable).
+- **Layout classes are duplicated inline** in the `<style>` block of each of the 57 screen files. Recommendation: extract a shared stylesheet for the billing prototype (not done now, to keep the files stable).
 - **Dashboard shell language:** all prototype shells are pt-BR, also for the US tenant. Whether the shell follows the tenant or user locale is a product decision still open; see `guest/prototypes/ikaro-trial/dev-notes.md`.
 
 ---
@@ -294,7 +294,7 @@ Decisions applied to the HTML screens. Where a screen and the docs one level up 
 - **Five features only** (HOTSITE, BOOKING, LOYALTY, CHATBOT, LEAD_FORM). BR R$ 49 / 109 / 29 / 39 (Basic) / 79 (Plus) / 19, default total R$ 245; US US$ 68.60 / 152.60 / 40.60 / 54.60 (110.60 Plus) / 26.60, default total US$ 343.00. `/ikaro-trial` says "Todos os 5 recursos".
 - **Trial billing flow.** 14-day trial; the first invoice is issued **only after the manager confirms the first paid plan** on the Plano tab ("Confirmar plano"). If it is not confirmed 3 days before the trial end, the system issues it anyway with the default (all features) and emails clearly. Reminders about confirming the plan: 10, 7 and 4 days before the trial end. The invoice is due at the trial end. After the trial end the system waits 24 hours before suspending, or up to 3 business days when the manager already returned from the payment page and the payment is pending (boleto). Screens: `01b` (not confirmed, 9 days), `09` (not confirmed, 8 days, on the Plano tab), `04` (banner CTA "Confirmar plano"), `08b` (Plano tab with primary "Confirmar plano"), `01h` (invoice exists, 4 days left; note that it was issued after confirmation or automatically with the default plan).
 - **New suspended and payment states.** `01m` SUSPENDED / PAYMENT_REVERSED (explains the reversal, recovery charge with "Pagar agora", earliest clean-up date 180 days after suspension because the tenant paid before); `01n` SUSPENDED / OPERATOR (reason-neutral "Conta suspensa pela Ikaro", no charge, no pay button, only "Falar com a gente"); `01o` payment-page return with a failure ("Não conseguimos confirmar o pagamento", open charge kept, "Tentar pagar novamente"). **M26-S28 note:** `01o` is NOT a distinct state in the product. After the polling window (every 5 s for about a minute) with no confirmation, the page shows the calm "ainda processando" message, "Tentar pagar novamente" and a manual refresh; the "Não conseguimos confirmar" wording of the prototype is not a separate error screen.
-- **Discard a never-paid tenant** (`10-discard-trial-confirm.html`, UC-141, slice G, deferred): `TRIALING`, or `SUSPENDED`/`NON_PAYMENT` that never paid. The confirmation page lists what is erased, states it is immediate and irreversible, requires typing the slug, and says the name and the trial become available again (`POST /v1/billing/discard { confirmSlug }`, `docs/API_CONTRACTS.md` § Billing — Manager API). Entry points: the red "Descartar este teste" link on `01b`, `01h`, `08b`, `09` and `01d`, and the signup card of `guest/prototypes/ikaro-trial/03c` ("Descartar o teste não pago e começar de novo").
+- **Discard a never-paid tenant** (`10-discard-trial-confirm.html`, UC-141, slice G, deferred): `TRIALING`, or `SUSPENDED` (`NON_PAYMENT` or `CANCELED`) that never paid. The confirmation page lists what is erased and what stays (the payment provider's customer record, kept for tax law, and the audit entry), states it is irreversible and runs in steps over a few minutes (backups and storage trash can keep copies up to 7 days), requires typing the slug, and says the name and the trial become available again (`POST /v1/billing/discard { confirmSlug }`, `docs/API_CONTRACTS.md` § Billing — Manager API). Entry points: the red "Descartar este teste" link on `01b`, `01h`, `08b`, `09` and `01d`, and the signup card of `guest/prototypes/ikaro-trial/03c` ("Descartar o teste não pago e começar de novo").
 - **Auto-billing is "Em breve".** Tab label chip, muted Resumo row and a muted panel without buttons on every state; `07*` are labelled "prévia – ainda não disponível" and stay as the future design.
 - **Neutral refund wording.** Refunds and disputes are handled in the payment provider console by the operator only as exceptions; copy says "pelo provedor de pagamento" / "by the payment provider".
 - **`06b`** draws "180 dias" only because its tenant is a paid one (ACTIVE with a scheduled cancel); no cancel page (`06`, `06b`, `06d`, `06e`, `06f`) picks a number, they all use the generic "pelo menos 90 dias (180 se já houve pagamento)" (decision R6, M26-S31) because a cancel page has no `purgeAt`. The suspended pages (`01d`, `01e`, `01m`, `01q`) take the number from `summary.hasEverPaid`.
@@ -385,3 +385,47 @@ Mobile: single column, card stacks icon above text.
 - **Cancel outcome** (scheduled or immediate) is decided by the backend: an active tenant whose paid period has already ended is cancelled at once. Read the answer, not the status read before the click.
 - **No data source yet** (drawn as the target design): US tax lines (`taxLines: never[]`), the annual cycle (`cycle: 'MONTHLY'`), automatic billing (`autoBilling` is the fixed object `{ mode: 'NONE', status: 'INACTIVE', label: null }`), discard (`canDiscard` is `false`); only the fake provider is wired, so US payment answers `503`.
 - **Error codes with no screen yet:** `BILLING_PLAN_CHANGE_NOT_ALLOWED`, `BILLING_CONCURRENT_MODIFICATION` (retryable) and `BILLING_NO_PRICE_FOR_COUNTRY` (no web-specific handling). `BILLING_CHARGE_NOT_FOUND` maps to the `NOT_FOUND` pay outcome (`billing-pay-outcome.ts`); the `provisioning: true` answers of the summary, plan and identity reads are all built (S27, S29, S30: "Estamos preparando sua conta").
+
+## Discard states (M27, UC-141, drawn 2026-12-14; ❌ GAP until built)
+
+| File | State | Notes |
+|---|---|---|
+| `10-discard-trial-confirm.html` | Confirm | Button released only when the typed text equals the slug. No confirmation e-mail is sent (the NOTIFICATION step erases the send log); the on-screen state is the confirmation |
+| `10b-discard-submitting.html` | Submitting | Button "Descartando…" disabled, field read-only, "Voltar" disabled |
+| `10c-discard-slug-mismatch.html` | Slug mismatch | Field message; the button stays blocked on the client. The server re-checks and answers `400` (same status as the operator delete) |
+| `10d-discard-not-allowed.html` | Refused | `409 BILLING_DISCARD_NOT_ALLOWED` (a charge was ever paid, the subscription is exempt or operator-suspended, or the flag is off): the form is replaced by the refusal and "Cancelar assinatura" |
+| `10e-discard-error.html` | Error | Pane message, the form stays filled, nothing was erased; a `409 BILLING_PURGE_IN_PROGRESS` (the operator deleted the tenant a moment earlier) uses the same pane with its own copy |
+| `10f-discarding.html` | "Descartando…" | Client state right after `202 { purgeJobId }`. The tenant is denied from that commit, so the next request already shows the unavailable page: this screen is not a polled status page |
+
+**File map (discard, M27).**
+
+| File | Status | Action |
+|---|---|---|
+| `apps/web/features/billing/components/DiscardTrialPage.tsx` (name is a proposal, sibling of `CancelSubscriptionPage.tsx`; locked at story discovery) | ❌ Gap | Create — the confirmation page of `10`–`10f` (Tailwind + shadcn, no `--ba-*`) |
+| `apps/web/features/billing/components/BillingSummaryNotices.tsx` | ✅ EXISTS | Replace the interim "contact Ikaro" line (`discardInterim`, line 254) with the "Descartar este teste" button, shown only when `canDiscard` is `true` |
+| `apps/web/app/dashboard/billing/discard/page.tsx` (thin, sibling of `app/dashboard/billing/cancel/page.tsx`) | ❌ Gap | Create — route of the page |
+| `apps/web/features/billing/api/billing.ts` | ✅ EXISTS | Add the `discardTrial` call over `bffClient` |
+| `packages/types/src/billing.dto.ts`, `apps/bff/src/features/billing/billing.schemas.ts` | ✅ EXISTS | `canDiscard` goes from the literal `false` to `boolean` (flag `FEATURE_FLAG_TENANT_PURGE`) |
+| `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | New keys in both locales, English key names |
+
+**Props and local state (`DiscardTrialPage`).** Props: `tenantSlug: string`, `tenantName: string`, `onCancel(): void`. Local state: `typedSlug: string`, `phase: 'idle' | 'submitting' | 'discarding' | 'refused' | 'error'`, `fieldError?: string`. The slug and name come from `useTenant()`, never from the URL.
+
+**Validation.**
+
+| Field | Rule | Error message |
+|---|---|---|
+| `confirmSlug` | exactly the tenant's slug (the server re-checks and answers `400` on a mismatch) | "O texto não confere com o endereço da conta." |
+
+**State machine.**
+
+| From | Event | To | Screen |
+|---|---|---|---|
+| `idle` | typed text ≠ slug | `idle` (button blocked) | `10`, `10c` |
+| `idle` | typed text = slug, click | `submitting` | `10b` |
+| `submitting` | `202 { purgeJobId }` | `discarding` (the next request already finds the tenant denied) | `10f` |
+| `submitting` | `400` | `idle` + field message | `10c` |
+| `submitting` | `409 BILLING_DISCARD_NOT_ALLOWED` | `refused` (form replaced, "Cancelar assinatura" offered) | `10d` |
+| `submitting` | `409 BILLING_PURGE_IN_PROGRESS` / network / `5xx` | `error` (pane message, form stays filled) | `10e` |
+
+
+`POST /v1/billing/discard { confirmSlug }` → `202 { purgeJobId }`; the route keeps the `MANAGER_BILLING` suspension policy so it stays reachable while suspended; `canDiscard` (summary) is `true` only while `FEATURE_FLAG_TENANT_PURGE` is on. Rules: `docs/USE_CASES.md` UC-141 and `docs/API_CONTRACTS.md` § Billing — Manager API.

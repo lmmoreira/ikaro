@@ -122,8 +122,8 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-141 (Manager Discards a Never-Paid Tenant). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     COMPONENT: DiscardTrialConfirm (GAP) — página de confirmação SEPARADA (como servicos/03b-deactivate-confirm.html); alcançada pelo botão vermelho de contorno "Descartar este teste" da ação lateral da página Assinatura; "Voltar" retorna a 01b-billing-trial.html — padrão detail-layout de confirmação
-    BFF CALL:  POST /v1/billing/discard { confirmSlug } (TRIALING or SUSPENDED/NON_PAYMENT never paid only; erases the tenant, frees slug and trial eligibility)
-    Irreversível e imediato; o gerente digita o slug para confirmar. Não se aplica a quem já pagou.
+    BFF CALL:  POST /v1/billing/discard { confirmSlug } -> 202 { purgeJobId } (TRIALING or SUSPENDED/NON_PAYMENT or CANCELED never paid only; starts the purge, frees slug and trial eligibility when it completes) | 400 slug mismatch | 409 BILLING_DISCARD_NOT_ALLOWED | 409 BILLING_PURGE_IN_PROGRESS
+    Irreversível; assíncrono (202): o gerente digita o slug para confirmar e o apagamento corre em etapas. Não se aplica a quem já pagou. Estados: 10 (confirmar), 10b (enviando), 10c (slug não confere), 10d (recusa 409 BILLING_DISCARD_NOT_ALLOWED), 10e (erro), 10f (Descartando…).
   -->
 
   <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
@@ -164,18 +164,22 @@
 <section class="section-card"><p class="section-card-title">O que será apagado</p>
  <ul class="plain"><li>O negócio <strong>Lavacar BeloAuto</strong> (<strong>ikaro.app/lavacar-beloauto</strong>) e o hotsite.</li>
  <li>Serviços, horários, equipe, clientes, agendamentos e pontos de fidelidade cadastrados neste teste.</li>
- <li>Configurações, imagens enviadas e dados de cobrança.</li></ul>
- <p style="font-size:0.9375rem;line-height:1.55;margin:.75rem 0 0;color:var(--ba-text);">A exclusão é <strong>imediata e irreversível</strong>: não há prazo de retenção nem como recuperar. Nada foi cobrado, então não há valor a reembolsar.</p></section>
+ <li>Configurações, imagens enviadas e os dados de cobrança guardados na Ikaro.</li></ul>
+ <p style="font-size:0.9375rem;line-height:1.55;margin:.75rem 0 0;color:var(--ba-text);">A exclusão é <strong>irreversível</strong> e acontece em etapas, em poucos minutos. Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias antes de sumir de vez. Nada foi cobrado, então não há valor a reembolsar.</p></section>
+<section class="section-card"><p class="section-card-title">O que fica</p>
+ <ul class="plain"><li>O cadastro no provedor de pagamento, que processa os dados de cobrança e o guarda por obrigação fiscal.</li>
+ <li>O registro desta exclusão na auditoria da Ikaro.</li></ul></section>
 <section class="section-card" style="background:#f8fafc;"><p class="section-card-title">E depois?</p>
  <ul class="plain"><li>O endereço <strong>lavacar-beloauto</strong> volta a ficar disponível para um novo cadastro.</li>
- <li>Sua conta Google volta a poder iniciar um <strong>novo teste de 14 dias</strong>.</li></ul></section>
+ <li>Sua conta Google volta a poder iniciar um <strong>novo teste de 14 dias</strong>.</li>
+ <li>Você verá a confirmação nesta tela. Não enviamos e-mail: os registros de envio também são apagados.</li></ul></section>
 <section class="section-card"><p class="section-card-title">Confirme digitando o endereço</p>
  <label class="form-label" for="slug-confirm">Digite <strong>lavacar-beloauto</strong> para confirmar</label>
  <input class="form-input" id="slug-confirm" type="text" autocomplete="off" placeholder="lavacar-beloauto" oninput="var ok=this.value.trim()==='lavacar-beloauto';['d1','d2'].forEach(function(i){var e=document.getElementById(i);e.setAttribute('aria-disabled',ok?'false':'true');e.style.opacity=ok?'':'.45';e.style.pointerEvents=ok?'':'none';});">
  <p class="muted" style="margin-top:.375rem;">O botão é liberado quando o endereço digitado é igual ao do negócio.</p></section>
-<div class="form-actions"><a href="01b-billing-trial.html" class="btn-secondary">Voltar</a><a id="d1" aria-disabled="true" href="../../../guest/prototypes/ikaro-trial/02-ikaro-trial-details-br.html" class="btn-danger" style="text-decoration:none;text-align:center;opacity:.45;pointer-events:none;">Descartar definitivamente</a></div>
+<div class="form-actions"><a href="01b-billing-trial.html" class="btn-secondary">Voltar</a><a id="d1" aria-disabled="true" href="10b-discard-submitting.html" class="btn-danger" style="text-decoration:none;text-align:center;opacity:.45;pointer-events:none;">Descartar definitivamente</a></div>
 </div><aside class="detail-aside" aria-label="Ações"><div class="card" style="padding:1.25rem;">
- <a id="d2" aria-disabled="true" href="../../../guest/prototypes/ikaro-trial/02-ikaro-trial-details-br.html" class="btn-danger" style="display:block;text-align:center;text-decoration:none;padding:.75rem;margin-bottom:.625rem;opacity:.45;pointer-events:none;">Descartar definitivamente</a>
+ <a id="d2" aria-disabled="true" href="10b-discard-submitting.html" class="btn-danger" style="display:block;text-align:center;text-decoration:none;padding:.75rem;margin-bottom:.625rem;opacity:.45;pointer-events:none;">Descartar definitivamente</a>
  <a href="01b-billing-trial.html" class="btn-secondary" style="display:block;text-align:center;text-decoration:none;padding:.75rem;">Voltar</a>
  <p class="muted" style="margin-top:1rem;">Prefere manter o negócio e só parar de usar? Use <a href="06d-cancel-immediate.html" style="color:#2563eb;">Cancelar assinatura</a>.</p>
 </div></aside></div>

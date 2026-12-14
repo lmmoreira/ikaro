@@ -51,7 +51,8 @@ flowchart TD
     Scheduled -->|"Reativar assinatura (UC-134), only before the cancel date (after it the undo is refused with 409 until the status sweep suspends the account, then the recovery charge applies, UC-134 A7)"| Billing
     Suspended -->|"Reativar assinatura: recovery charge (UC-134)"| Hosted
 
-    Billing -->|"Descartar este teste (never paid, UC-141, deferred)"| Discard["Deferred: discard confirmation — type the slug (10)"]:::deferred
+    Billing -->|"Descartar este teste (never paid, UC-141, deferred)"| Discard["Deferred: discard confirmation — type the slug (10; 10b submitting, 10c mismatch, 10d refused, 10e error)"]:::deferred
+    Discard -->|"202"| Discarding["Deferred: Descartando… (10f)"]:::deferred
     Discard -->|"confirm"| Erased(("Tenant erased, slug and trial freed"))
 
     Billing -.->|"deferred slices"| Deferred["Deferred: Cobrança automática — Pix Automático / card (UC-135, UC-143; 07*) · Ciclo anual e add-on (UC-144, UC-145; 01q, 11, 12, 13)"]:::deferred
@@ -89,7 +90,7 @@ Full shapes: `docs/API_CONTRACTS.md` § Billing — Manager API (BFF, role MANAG
 
 ## Prototype
 
-Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-billing/prototype/manager-*.html` (the `manager-` prefix was dropped; letter variants are unchanged). There is no `01p` file: the letter was never used, and there is no `05`: it was the hotsite CTA panel, now `manager/prototypes/hotsite/01g`/`01h`. 52 screens:
+Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-billing/prototype/manager-*.html` (the `manager-` prefix was dropped; letter variants are unchanged). There is no `01p` file: the letter was never used, and there is no `05`: it was the hotsite CTA panel, now `manager/prototypes/hotsite/01g`/`01h`. 57 screens:
 
 | Files | Screens | UC | Status |
 |---|---|---|---|
@@ -101,7 +102,7 @@ Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-
 | `06`, `06b`–`06f` | Cancel: confirm, scheduled, error, immediate (trial with nothing paid, `06d`), trial with the first invoice paid, immediate (past due, `06f`) | UC-133 | ✅ Built (M26-S31) |
 | `07`, `07b`–`07d` | Cobrança automática (preview only, "prévia – ainda não disponível"): activate, active, pending, error | UC-135 | ❓ Deferred |
 | `08`, `08b`–`08i`, `09` | Plano: edit with preview, trial review, dependency error, saved, editable suspended plan before paying (08e, UC-136 A14) and read-only (past due, operator suspension), scheduled changes, save error, BOOKING in use, trial "Confirme seu plano" | UC-136, UC-130 | ✅ Done (M26-S30) |
-| `10` | Discard a never-paid tenant: what is erased, irreversible, type the slug to confirm | UC-141 | ❓ Deferred (slice G) |
+| `10`, `10b`–`10f` | Discard a never-paid tenant: what is erased and kept, irreversible and asynchronous, type the slug to confirm (`10`); submitting (`10b`); slug mismatch, 400 (`10c`); refused, `409 BILLING_DISCARD_NOT_ALLOWED` (`10d`); error, nothing erased (`10e`); "Descartando…" after the `202` (`10f`) | UC-141 | ❓ Deferred (slice G, M27); states drawn 2026-12-14 |
 | `11`, `12`, `13`, `01q` | Annual subscription (slice H): summary, mid-year add-on, cancel, suspended recovery | UC-144, UC-145, UC-133, UC-134 | ❓ Deferred |
 
 No screen of the Billing promotion stays in `docs/discovery/tenant-billing/prototype/` (which now holds only an index and the discovery dev-notes). The hotsite trial CTA panel is in `manager/prototypes/hotsite/01g`/`01h`, the public signup screens are in `guest/prototypes/ikaro-trial/`, and flows that cross over are linked by relative path.
@@ -115,7 +116,7 @@ No screen of the Billing promotion stays in `docs/discovery/tenant-billing/proto
 - [x] Each M26 story (S27-S32 manager, S33/S34 guest and hotsite CTA) went through `/story-discovery` and shipped.
 - [x] `dev-notes.md` was moved as-is from the discovery; the `journeys/README.md` template's **File map** table is now added (apps/web path / status / action, from `plan/M25` and `plan/M26`) and kept in step with the built code. Props, BFF call, validation table and states exist per screen.
 - [x] `SubscriptionBanner` mounts once in `shells/dashboard/components/DashboardShell.tsx`, the one component every section layout renders (decided, M26-S32).
-- [ ] Not drawn, specified in the dev-notes ("Specified but not drawn"): US banner and Plano warning when the billing address is missing, US Plano preview total with tax label, a revoked Pix Automático authorization, the annual Plano / Cobranças / past-due states, receipts ("Recibo" link), and the billing emails (templates, not screens). Also not drawn: per-tab loading and fetch-error states for Cobranças, Dados and Plano (only the page-level `01f`/`01g` exist); `409 BILLING_PLAN_ALREADY_CONFIRMED` on "Confirmar plano"; payment-link failure on "Pagar agora" (`BILLING_CHARGE_NOT_PAYABLE`, `BILLING_PROVIDER_UNAVAILABLE`: both are mapped to a pay outcome in `billing-pay-outcome.ts`, only the screen is not drawn); and the interim "contact Ikaro" message for discarding a never-paid trial before M27 ships (`canDiscard` false).
+- [ ] Not drawn, specified in the dev-notes ("Specified but not drawn"): US banner and Plano warning when the billing address is missing, US Plano preview total with tax label, a revoked Pix Automático authorization, the annual Plano / Cobranças / past-due states, receipts ("Recibo" link), and the billing emails (templates, not screens). Also not drawn: per-tab loading and fetch-error states for Cobranças, Dados and Plano (only the page-level `01f`/`01g` exist); `409 BILLING_PLAN_ALREADY_CONFIRMED` on "Confirmar plano"; payment-link failure on "Pagar agora" (`BILLING_CHARGE_NOT_PAYABLE`, `BILLING_PROVIDER_UNAVAILABLE`: both are mapped to a pay outcome in `billing-pay-outcome.ts`, only the screen is not drawn); and the interim "contact Ikaro" message for discarding a never-paid trial before M27 ships (`canDiscard` false; the flag `FEATURE_FLAG_TENANT_PURGE` gates the button).
 - [x] Plan-change HTTP statuses are decided and shipped (`packages/types/src/error-codes.ts`): `422` for `BILLING_FEATURE_DEPENDENCY_UNMET`, `BILLING_FEATURE_HAS_DEPENDENTS`, `BILLING_PLAN_EMPTY` and `BILLING_NO_PRICE_FOR_COUNTRY`; `409` for `BILLING_FEATURE_IN_USE`, `BILLING_PLAN_CHANGE_NOT_ALLOWED` and `BILLING_PLAN_ALREADY_CONFIRMED`.
 - [ ] Removing `BOOKING` must also count M24 class-session bookings, enrolments and waitlists in the in-use guard once M24 ships (UC-136 A11).
 - [ ] The M24 routes must declare their entitlement and suspension metadata (`@RequiresFeature` / `@SuspensionAccess`) once enforcement is on.
