@@ -129,7 +129,7 @@ See `tenant-purge_DATA_MAP.md` for the per-context deletion map. Billing-owned c
 
 ## 8. Open items (named owner)
 
-1. **Fiscal retention years** for `charges` / `charge_lines` / `charge_tax_lines` and the NFS-e references — the accountant (same input as M26-S39 item 2). Until known, those rows are kept indefinitely.
+1. **Fiscal retention years** for `charges` / `charge_lines` / `charge_tax_lines` (M28) and the NFS-e references — the accountant (same input as M26-S39 item 2). Until known, those rows are kept indefinitely.
 2. **Tables created outside a `CREATE TABLE` migration statement** were not inventoried (the map derives from migrations); verify with a schema dump at story discovery.
 3. **Late-event recreation test** — every consumer writing tenant data needs a "tenant exists" guard or the purge can be undone by an in-flight event; story discovery decides guard vs. a `tenants.status = PURGING` marker.
 4. **Batch size and per-participant timeout** — tune at implementation with the largest staging tenant; keep each transaction under the 2 s lock-wait limit.
