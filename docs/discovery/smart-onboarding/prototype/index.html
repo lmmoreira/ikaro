@@ -4,47 +4,44 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Configuração guiada · Ikaro</title>
-    <link rel="stylesheet" href="setup.css" />
+    <link rel="stylesheet" href="index.css" />
   </head>
   <body>
-    <header class="dashboard-topbar">
-      <span class="logo"><i></i>Ikaro</span><span class="tag">Descoberta · Protótipo</span>
-    </header>
     <main class="wrap">
-      <section class="section-card">
-        <div class="kicker">01 / Experimente como gerente</div>
+      <section class="section">
+        <div class="section-title">01 / Experimente como gerente</div>
         <h1>Do primeiro acesso ao primeiro teste</h1>
         <p>
           Escolha um negócio fictício. Ajuste as respostas e veja o resultado como cliente. Nada
           será publicado ou enviado. Use somente dados de exemplo.
         </p>
-        <div class="grid">
-          <a class="card" href="manager-01-setup.html?case=wash"
-            ><span class="kicker">Lava-rápido</span>
+        <div class="screen-list">
+          <a class="screen-link" href="manager-01-setup.html?case=wash"
+            ><span class="section-title">Lava-rápido</span>
             <h2>BeloAuto →</h2>
             <small>Uma pessoa e dois boxes</small></a
-          ><a class="card" href="manager-01-setup.html?case=salon"
-            ><span class="kicker">Barbearia</span>
+          ><a class="screen-link" href="manager-01-setup.html?case=salon"
+            ><span class="section-title">Barbearia</span>
             <h2>Studio Lima →</h2>
             <small>Especialidades da equipe</small></a
-          ><a class="card" href="manager-01-setup.html?case=pet"
-            ><span class="kicker">Pet shop</span>
+          ><a class="screen-link" href="manager-01-setup.html?case=pet"
+            ><span class="section-title">Pet shop</span>
             <h2>Pata Leve →</h2>
             <small>Equipamento compartilhado</small></a
-          ><a class="card" href="manager-01-setup.html?case=clinic"
-            ><span class="kicker">Odontologia</span>
+          ><a class="screen-link" href="manager-01-setup.html?case=clinic"
+            ><span class="section-title">Odontologia</span>
             <h2>Clínica Horizonte →</h2>
             <small>Profissional e sala</small></a
-          ><a class="card" href="manager-01-setup.html?case=spa"
-            ><span class="kicker">Spa</span>
+          ><a class="screen-link" href="manager-01-setup.html?case=spa"
+            ><span class="section-title">Spa</span>
             <h2>Casa Íris →</h2>
             <small>Equipe, salas e três etapas</small></a
-          ><a class="card" href="manager-01-setup.html?case=law"
-            ><span class="kicker">Advocacia</span>
+          ><a class="screen-link" href="manager-01-setup.html?case=law"
+            ><span class="section-title">Advocacia</span>
             <h2>Costa Advocacia →</h2>
             <small>Atendimento individual</small></a
-          ><a class="card" href="manager-01-setup.html?case=other"
-            ><span class="kicker">Outro</span>
+          ><a class="screen-link" href="manager-01-setup.html?case=other"
+            ><span class="section-title">Outro</span>
             <h2>Meu negócio →</h2>
             <small>Sem modelo definido</small></a
           >
@@ -56,8 +53,8 @@
           ><a href="manager-01-setup.html?resume=yes">Retomar neste navegador →</a>
         </div>
       </section>
-      <section class="section-card">
-        <div class="kicker">02 / Revisão</div>
+      <section class="section">
+        <div class="section-title">02 / Revisão</div>
         <h2>O que este protótipo valida?</h2>
         <label
           ><input type="checkbox" />O negócio individual consegue pular equipe e
@@ -72,15 +69,15 @@
           existentes?</label
         >
       </section>
-      <section class="section-card">
-        <div class="kicker">03 / Mapa de telas e estados</div>
+      <section class="section">
+        <div class="section-title">03 / Mapa de telas e estados</div>
         <p>
           As telas são propostas. Cada link abre uma situação independente. Use o seletor no rodapé
           para mudar o estado.
         </p>
         <h2>Seu negócio</h2>
         <details class="card">
-          <summary>Boas-vindas <span class="tag tag-red">GAP · welcome</span></summary>
+          <summary>Boas-vindas <span class="gap-tag">GAP · welcome</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=welcome&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=welcome&state=loading">Carregando</a
@@ -96,7 +93,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Seu segmento <span class="tag tag-red">GAP · category</span></summary>
+          <summary>Seu segmento <span class="gap-tag">GAP · category</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=category&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=category&state=loading">Carregando</a
@@ -112,7 +109,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Como você atende? <span class="tag tag-red">GAP · model</span></summary>
+          <summary>Como você atende? <span class="gap-tag">GAP · model</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=model&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=model&state=loading">Carregando</a
@@ -129,7 +126,7 @@
         </details>
         <h2>Serviços</h2>
         <details class="card">
-          <summary>Seus serviços <span class="tag tag-red">GAP · services</span></summary>
+          <summary>Seus serviços <span class="gap-tag">GAP · services</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=services&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=services&state=loading">Carregando</a
@@ -145,7 +142,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Quem atende? <span class="tag tag-red">GAP · team</span></summary>
+          <summary>Quem atende? <span class="gap-tag">GAP · team</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=team&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=team&state=loading">Carregando</a
@@ -161,7 +158,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Espaços e equipamentos <span class="tag tag-red">GAP · rooms</span></summary>
+          <summary>Espaços e equipamentos <span class="gap-tag">GAP · rooms</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=rooms&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=rooms&state=loading">Carregando</a
@@ -177,7 +174,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Quem pode fazer o quê? <span class="tag tag-red">GAP · match</span></summary>
+          <summary>Quem pode fazer o quê? <span class="gap-tag">GAP · match</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=match&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=match&state=loading">Carregando</a
@@ -193,7 +190,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Etapas do serviço <span class="tag tag-red">GAP · stages</span></summary>
+          <summary>Etapas do serviço <span class="gap-tag">GAP · stages</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=stages&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=stages&state=loading">Carregando</a
@@ -210,7 +207,7 @@
         </details>
         <h2>Agenda</h2>
         <details class="card">
-          <summary>Sua semana <span class="tag tag-red">GAP · hours</span></summary>
+          <summary>Sua semana <span class="gap-tag">GAP · hours</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=hours&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=hours&state=loading">Carregando</a
@@ -226,7 +223,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Regras da agenda <span class="tag tag-red">GAP · policy</span></summary>
+          <summary>Regras da agenda <span class="gap-tag">GAP · policy</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=policy&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=policy&state=loading">Carregando</a
@@ -242,7 +239,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Confira antes de aplicar <span class="tag tag-red">GAP · review</span></summary>
+          <summary>Confira antes de aplicar <span class="gap-tag">GAP · review</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=review&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=review&state=loading">Carregando</a
@@ -258,7 +255,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Agenda preparada <span class="tag tag-red">GAP · ready</span></summary>
+          <summary>Agenda preparada <span class="gap-tag">GAP · ready</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=ready&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=ready&state=loading">Carregando</a
@@ -275,7 +272,7 @@
         </details>
         <h2>Seu site</h2>
         <details class="card">
-          <summary>Escolha um estilo <span class="tag tag-red">GAP · style</span></summary>
+          <summary>Escolha um estilo <span class="gap-tag">GAP · style</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=style&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=style&state=loading">Carregando</a
@@ -291,7 +288,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Sua identidade <span class="tag tag-red">GAP · brand</span></summary>
+          <summary>Sua identidade <span class="gap-tag">GAP · brand</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=brand&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=brand&state=loading">Carregando</a
@@ -307,7 +304,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Confira seu site <span class="tag tag-red">GAP · site</span></summary>
+          <summary>Confira seu site <span class="gap-tag">GAP · site</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=site&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=site&state=loading">Carregando</a
@@ -324,9 +321,7 @@
         </details>
         <h2>Experimente</h2>
         <details class="card">
-          <summary>
-            Agora é sua vez de ser cliente <span class="tag tag-red">GAP · try</span>
-          </summary>
+          <summary>Agora é sua vez de ser cliente <span class="gap-tag">GAP · try</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=try&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=try&state=loading">Carregando</a
@@ -342,7 +337,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Escolha um serviço <span class="tag tag-red">GAP · shop</span></summary>
+          <summary>Escolha um serviço <span class="gap-tag">GAP · shop</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=shop&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=shop&state=loading">Carregando</a
@@ -358,7 +353,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Escolha um horário <span class="tag tag-red">GAP · slot</span></summary>
+          <summary>Escolha um horário <span class="gap-tag">GAP · slot</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=slot&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=slot&state=loading">Carregando</a
@@ -374,7 +369,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Revisar pedido <span class="tag tag-red">GAP · confirm</span></summary>
+          <summary>Revisar pedido <span class="gap-tag">GAP · confirm</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=confirm&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=confirm&state=loading">Carregando</a
@@ -390,7 +385,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Visão do cliente <span class="tag tag-red">GAP · receipt</span></summary>
+          <summary>Visão do cliente <span class="gap-tag">GAP · receipt</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=receipt&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=receipt&state=loading">Carregando</a
@@ -406,7 +401,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Visão do gerente <span class="tag tag-red">GAP · inbox</span></summary>
+          <summary>Visão do gerente <span class="gap-tag">GAP · inbox</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=inbox&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=inbox&state=loading">Carregando</a
@@ -422,7 +417,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Tudo pronto para começar <span class="tag tag-red">GAP · finish</span></summary>
+          <summary>Tudo pronto para começar <span class="gap-tag">GAP · finish</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=finish&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=finish&state=loading">Carregando</a
@@ -438,7 +433,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Compartilhe seu site <span class="tag tag-red">GAP · share</span></summary>
+          <summary>Compartilhe seu site <span class="gap-tag">GAP · share</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=share&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=share&state=loading">Carregando</a
@@ -455,9 +450,7 @@
         </details>
         <h2>Configurações</h2>
         <details class="card">
-          <summary>
-            Configuração do negócio <span class="tag tag-red">GAP · dashboard</span>
-          </summary>
+          <summary>Configuração do negócio <span class="gap-tag">GAP · dashboard</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=dashboard&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=dashboard&state=loading">Carregando</a
@@ -475,7 +468,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Configuração guiada <span class="tag tag-red">GAP · settings</span></summary>
+          <summary>Configuração guiada <span class="gap-tag">GAP · settings</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=settings&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=settings&state=loading">Carregando</a
@@ -491,7 +484,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Impacto das alterações <span class="tag tag-red">GAP · impact</span></summary>
+          <summary>Impacto das alterações <span class="gap-tag">GAP · impact</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=impact&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=impact&state=loading">Carregando</a
@@ -507,7 +500,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Configuração atualizada <span class="tag tag-red">GAP · changed</span></summary>
+          <summary>Configuração atualizada <span class="gap-tag">GAP · changed</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=changed&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=changed&state=loading">Carregando</a
@@ -524,7 +517,7 @@
         </details>
         <h2>Somente Ikaro</h2>
         <details class="card">
-          <summary>Segmentos de negócio <span class="tag tag-red">GAP · catalog</span></summary>
+          <summary>Segmentos de negócio <span class="gap-tag">GAP · catalog</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=catalog&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=catalog&state=loading">Carregando</a
@@ -540,7 +533,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Editar segmento <span class="tag tag-red">GAP · edit</span></summary>
+          <summary>Editar segmento <span class="gap-tag">GAP · edit</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=edit&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=edit&state=loading">Carregando</a
@@ -556,7 +549,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Sugestões de serviços <span class="tag tag-red">GAP · suggest</span></summary>
+          <summary>Sugestões de serviços <span class="gap-tag">GAP · suggest</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=suggest&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=suggest&state=loading">Carregando</a
@@ -572,7 +565,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Montar jornada <span class="tag tag-red">GAP · blocks</span></summary>
+          <summary>Montar jornada <span class="gap-tag">GAP · blocks</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=blocks&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=blocks&state=loading">Carregando</a
@@ -588,7 +581,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Testar modelo <span class="tag tag-red">GAP · preview</span></summary>
+          <summary>Testar modelo <span class="gap-tag">GAP · preview</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=preview&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=preview&state=loading">Carregando</a
@@ -604,7 +597,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Publicar versão <span class="tag tag-red">GAP · publish</span></summary>
+          <summary>Publicar versão <span class="gap-tag">GAP · publish</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=publish&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=publish&state=loading">Carregando</a
@@ -620,7 +613,7 @@
           </div>
         </details>
         <details class="card">
-          <summary>Histórico de versões <span class="tag tag-red">GAP · history</span></summary>
+          <summary>Histórico de versões <span class="gap-tag">GAP · history</span></summary>
           <div class="flow">
             <a href="manager-01-setup.html?case=spa&page=history&state=normal">Normal</a
             ><a href="manager-01-setup.html?case=spa&page=history&state=loading">Carregando</a
@@ -642,6 +635,10 @@
           ><a href="manager-01-setup.html?page=impact&state=conflict">Edição concorrente</a>
         </div>
       </section>
+      <p class="subtitle">
+        Arquivos de revisão · <a href="dev-notes.md">Notas técnicas</a> ·
+        <a href="index.css">Estilos do índice</a> · <a href="setup.css">Estilos da jornada</a>
+      </p>
     </main>
   </body>
 </html>

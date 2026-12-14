@@ -16,6 +16,19 @@ Open [index.html](index.html) from this checkout. Each example uses one local HT
 | apps/web/features/booking/components/dashboard/onboarding/ | GAP       | Scheduling questions and review controls                                                                                   |
 | apps/web/features/platform/components/onboarding/          | GAP       | Proposed cross-screen composition, appearance and operator controls. Validate slice boundaries at promotion                |
 
+## Screen patterns and deliberate differences
+
+The navigation hub uses index.css and the [settings hub](../../../../journeys/manager/prototypes/configuracoes/index.html) layout. The hub is a reviewer tool. It has no application route.
+
+| Context                                               | Approved reference                                                                              | Reused behavior                                                                                                                                                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Manager questions, review, return and simulated inbox | [Settings](../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html)         | Cloned topbar, sidebar, tenant identity, bottom navigation and Mais sheet. Configuration entry stays under Settings.                                                                    |
+| Manager and operator forms                            | [Action pane](../../../../journeys/manager/prototypes/feedback-pane/01-servico-politicas.html)  | Shared feedback-pane.css, aligned sticky desktop controls and feedback below actions. Fixed mobile bar above navigation with feedback first.                                            |
+| Operator                                              | [Prices](../../../../journeys/platform/prototypes/prices/01-prices-list.html)                   | Owner shell and Somente Ikaro navigation. Segment list has in-card chips, initials, badges, text actions, pagination, topbar create and mobile plus.                                    |
+| Rehearsal                                             | [Guest booking](../../../../journeys/guest/prototypes/book-a-service/01-service-selection.html) | Brand and identity bar, step container, service selection and price summary. A single radio choice narrows the rehearsal to one service. The test identity stays inside the simulation. |
+
+The guided content adds an optional preview below desktop controls or below the form on mobile. The footer state selector and return-to-index links are reviewer tools only. Copied shell links open the existing journey examples and do not switch real sessions.
+
 ## Shared behavior
 
 [API table](../smart-onboarding_API.md) defines each BFF reference, including H01 (existing template/read/save) and H02 (publication). Props and messages below are proposed contracts. Existing files are pattern references. Every guided screen is a gap even where a reusable component exists.

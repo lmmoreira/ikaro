@@ -8,6 +8,998 @@
   </head>
   <body>
     <!-- All simulated roles share the same in-memory draft. See dev-notes.md for the screen contracts. -->
+    <template id="manager-shell"
+      ><div class="dashboard-topbar">
+        <div class="topbar-brand">
+          <div class="topbar-logo-mark">B</div>
+          <span class="topbar-tenant-name">BeloAuto Demo</span>
+        </div>
+        <h1 class="topbar-page-title">Configuração guiada</h1>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 0.75rem">
+          <a href="../../../../journeys/shared/staff-login.html" class="topbar-avatar" title="Sair"
+            >AP</a
+          >
+          <span class="topbar-date">Hoje, 14 de dezembro de 2026</span>
+        </div>
+      </div>
+
+      <div class="dashboard-layout">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <div class="sidebar-logo">B</div>
+            <div>
+              <p class="sidebar-tenant-name">BeloAuto Demo</p>
+              <p class="sidebar-tenant-slug">@beloauto</p>
+            </div>
+          </div>
+          <nav class="sidebar-nav" style="margin-top: 0.5rem">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" /></svg
+              >Agenda</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" /></svg
+              >Horários</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                /></svg
+              >Serviços</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+                /></svg
+              >Fidelidade</a
+            >
+          </nav>
+          <p class="sidebar-section-label">Somente Gerente</p>
+          <nav class="sidebar-nav">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+            >
+              <svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+              Recursos
+            </a>
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+              >Equipe</a
+            >
+            <a
+              class="sidebar-nav-item active"
+              href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                /></svg
+              >Configurações</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path
+                  d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+                /></svg
+              >Hotsite</a
+            >
+          </nav>
+          <div class="sidebar-footer">
+            <div
+              class="list-avatar"
+              style="flex-shrink: 0; width: 2rem; height: 2rem; font-size: 0.8125rem"
+            >
+              AP
+            </div>
+            <div style="min-width: 0">
+              <p class="sidebar-user-name">Ana Pereira</p>
+              <span class="role-badge role-badge-manager">Gerente</span>
+            </div>
+            <a
+              class="sidebar-logout"
+              href="../../../../journeys/shared/staff-login.html"
+              title="Sair"
+              ><svg
+                width="16"
+                height="16"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" /></svg
+            ></a>
+          </div>
+        </aside>
+
+        <main class="main-content"><div class="dashboard-body"></div></main>
+      </div>
+      <nav class="bottom-nav">
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" /></svg
+          >Agenda</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" /></svg
+          >Horários</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+            /></svg
+          >Serviços</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polygon
+              points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+            /></svg
+          >Fidelidade</a
+        >
+        <button class="bottom-nav-item active" onclick="openSheet()">
+          <svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="1" />
+            <circle cx="19" cy="12" r="1" />
+            <circle cx="5" cy="12" r="1" /></svg
+          >Mais
+        </button>
+      </nav>
+
+      <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet()"></div>
+      <div class="bottom-sheet" id="manager-sheet">
+        <div class="bottom-sheet-handle"></div>
+        <p class="bottom-sheet-label">Somente Gerente</p>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+        >
+          <svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="14" y="14" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+          </svg>
+          Recursos
+        </a>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+          >Equipe</a
+        >
+        <a
+          class="bottom-sheet-item active"
+          href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            /></svg
+          >Configurações</a
+        >
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <path
+              d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+            /></svg
+          >Hotsite</a
+        >
+        <div
+          style="
+            padding: 0.75rem 1.25rem;
+            border-top: 1px solid var(--ba-secondary);
+            margin-top: 0.25rem;
+          "
+        >
+          <a
+            href="../../../../journeys/shared/staff-login.html"
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.875rem;
+              color: #dc2626;
+              font-size: 0.9375rem;
+              font-weight: 500;
+              text-decoration: none;
+            "
+            ><svg
+              width="20"
+              height="20"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" /></svg
+            >Sair</a
+          >
+        </div>
+      </div> </template
+    ><template id="operator-shell"
+      ><div class="dashboard-topbar">
+        <div class="topbar-brand">
+          <div class="topbar-logo-mark">I</div>
+          <span class="topbar-tenant-name">Ikaro</span>
+        </div>
+        <h1 class="topbar-page-title">Configuração guiada</h1>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 0.75rem">
+          <a href="../../../../journeys/shared/staff-login.html" class="topbar-avatar" title="Sair"
+            >MC</a
+          >
+          <span class="topbar-date">Hoje, 14 de dezembro de 2026</span>
+        </div>
+      </div>
+
+      <div class="dashboard-layout">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <div class="sidebar-logo">I</div>
+            <div>
+              <p class="sidebar-tenant-name">Ikaro</p>
+              <p class="sidebar-tenant-slug">@ikaro</p>
+            </div>
+          </div>
+          <nav class="sidebar-nav" style="margin-top: 0.5rem">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" /></svg
+              >Agenda</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" /></svg
+              >Horários</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                /></svg
+              >Serviços</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+                /></svg
+              >Fidelidade</a
+            >
+          </nav>
+          <p class="sidebar-section-label">Somente Gerente</p>
+          <nav class="sidebar-nav">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/billing/01-billing-active.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="1" y="4" width="22" height="16" rx="2" />
+                <line x1="1" y1="10" x2="23" y2="10" /></svg
+              >Assinatura</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+                />
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                <line x1="12" y1="22.08" x2="12" y2="12" /></svg
+              >Recursos</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+              >Equipe</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                /></svg
+              >Configurações</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path
+                  d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+                /></svg
+              >Hotsite</a
+            >
+          </nav>
+          <p class="sidebar-section-label">Somente Ikaro</p>
+          <nav class="sidebar-nav">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/platform/prototypes/accounts/01-accounts-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+              >Contas</a
+            ><a
+              class="sidebar-nav-item"
+              href="../../../../journeys/platform/prototypes/prices/01-prices-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+                />
+                <line x1="7" y1="7" x2="7.01" y2="7" /></svg
+              >Preços</a
+            ><a class="sidebar-nav-item active" href="manager-01-setup.html?page=catalog"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+                />
+                <line x1="7" y1="7" x2="7.01" y2="7" /></svg
+              >Segmentos</a
+            >
+          </nav>
+          <div class="sidebar-footer">
+            <div
+              class="list-avatar"
+              style="flex-shrink: 0; width: 2rem; height: 2rem; font-size: 0.8125rem"
+            >
+              MC
+            </div>
+            <div style="min-width: 0">
+              <p class="sidebar-user-name">Marina Costa</p>
+              <span class="role-badge role-badge-manager">Gerente</span>
+            </div>
+            <a
+              class="sidebar-logout"
+              href="../../../../journeys/shared/staff-login.html"
+              title="Sair"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" /></svg
+            ></a>
+          </div>
+        </aside>
+
+        <main class="main-content"><div class="dashboard-body"></div></main>
+      </div>
+      <nav class="bottom-nav">
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" /></svg
+          >Agenda</a
+        ><a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" /></svg
+          >Horários</a
+        ><a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+            /></svg
+          >Serviços</a
+        ><a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polygon
+              points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+            /></svg
+          >Fidelidade</a
+        >
+        <button class="bottom-nav-item active" onclick="openSheet()">
+          <svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="1" />
+            <circle cx="19" cy="12" r="1" />
+            <circle cx="5" cy="12" r="1" /></svg
+          >Mais
+        </button>
+      </nav>
+
+      <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet()"></div>
+      <div class="bottom-sheet" id="manager-sheet">
+        <div class="bottom-sheet-handle"></div>
+        <p class="bottom-sheet-label">Somente Gerente</p>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/billing/01-billing-active.html"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="1" y="4" width="22" height="16" rx="2" />
+            <line x1="1" y1="10" x2="23" y2="10" /></svg
+          >Assinatura</a
+        ><a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+            />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" /></svg
+          >Recursos</a
+        ><a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+          >Equipe</a
+        ><a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            /></svg
+          >Configurações</a
+        ><a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <path
+              d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+            /></svg
+          >Hotsite</a
+        >
+
+        <p class="bottom-sheet-label">Somente Ikaro</p>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/platform/prototypes/accounts/01-accounts-list.html"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+          >Contas</a
+        ><a
+          class="bottom-sheet-item"
+          href="../../../../journeys/platform/prototypes/prices/01-prices-list.html"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+            />
+            <line x1="7" y1="7" x2="7.01" y2="7" /></svg
+          >Preços</a
+        ><a class="bottom-sheet-item active" href="manager-01-setup.html?page=catalog"
+          ><svg
+            class=""
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+            />
+            <line x1="7" y1="7" x2="7.01" y2="7" /></svg
+          >Segmentos</a
+        >
+        <div
+          style="
+            padding: 0.75rem 1.25rem;
+            border-top: 1px solid var(--ba-secondary);
+            margin-top: 0.25rem;
+          "
+        >
+          <a
+            href="../../../../journeys/shared/staff-login.html"
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.875rem;
+              color: #dc2626;
+              font-size: 0.9375rem;
+              font-weight: 500;
+              text-decoration: none;
+            "
+            ><svg
+              class=""
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              width="20"
+              height="20"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" /></svg
+            >Sair</a
+          >
+        </div>
+      </div> </template
+    ><template id="public-shell"
+      ><!-- BRAND + AUTH BAR -->
+      <div
+        style="
+          background: white;
+          border-bottom: 1px solid var(--ba-secondary);
+          padding: 0.625rem 1.5rem;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        "
+      >
+        <div style="display: flex; align-items: center; gap: 0.625rem">
+          <div
+            style="
+              width: 1.875rem;
+              height: 1.875rem;
+              border-radius: 0.375rem;
+              background: var(--ba-primary);
+              color: white;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-weight: 700;
+              font-size: 0.8125rem;
+            "
+          >
+            B
+          </div>
+          <span style="font-weight: 700; font-size: 0.9375rem; color: var(--ba-text)"
+            >BeloAuto Demo</span
+          >
+        </div>
+        <a
+          href="manager-01-setup.html?page=shop"
+          data-act="identity"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--ba-primary);
+            text-decoration: none;
+          "
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+          </svg>
+          Cliente de teste
+        </a>
+      </div>
+    </template>
     <div id="root"></div>
     <script>
       const screens = [
@@ -196,10 +1188,10 @@
         button(
           `<b>${escape(label)}</b>${sub ? `<br><small>${escape(sub)}</small>` : ''}`,
           act,
-          'card' + (on ? ' active' : ''),
+          'card' + (on ? ' selected' : ''),
         );
       const field = (name, label, v, type = 'text', attr = '') =>
-        `<label>${label}<input class="form-input" data-key="${name}" type="${type}" value="${escape(v)}" ${attr}></label>`;
+        `<label class="f-group"><span class="f-label">${label}</span><input class="form-input f-input" data-key="${name}" type="${type}" value="${escape(v)}" ${attr}></label>`;
       const check = (name, label, v) =>
         `<label><input type="checkbox" data-key="${name}" ${v ? 'checked' : ''}>${escape(label)}</label>`;
       const textfield = (name, label) => field(name, label, d[name]);
@@ -317,7 +1309,7 @@
         switch (p) {
           case 'welcome':
             return (
-              `<p>Olá, Marina. Vamos preparar <b>${name()}</b> para receber clientes? Você pode sair e voltar quando quiser.</p>` +
+              `<p>Olá, Ana. Vamos preparar <b>${name()}</b> para receber clientes? Você pode sair e voltar quando quiser.</p>` +
               section(
                 '<b>1 · Conte como você trabalha</b><p>Escolha os serviços e quem atende.</p><b>2 · Abra a agenda</b><p>Confira horários e regras de confirmação.</p><b>3 · Veja como ficou</b><p>Experimente o site e faça uma reserva de teste.</p>',
               ) +
@@ -562,15 +1554,14 @@
           case 'shop':
             return (
               active()
-                .map((s, i) =>
-                  choice(
-                    s.label,
-                    'service:' + i,
-                    d.selected === i,
-                    `${duration(s)} min · ${format(s)}`,
-                  ),
+                .map(
+                  (s, i) =>
+                    `<label class="card ${d.selected === i ? 'selected' : ''}" style="display:flex;align-items:center;gap:.75rem;cursor:pointer"><input type="radio" name="service" data-act="service:${i}" ${d.selected === i ? 'checked' : ''}><div style="flex:1;font-weight:600">${escape(s.label)}</div><div style="text-align:right;font-size:.875rem"><p style="font-weight:600;color:var(--ba-primary)">${format(s)}</p><p style="opacity:.75">${duration(s)} min</p></div></label>`,
                 )
                 .join('') +
+              (current()
+                ? `<strong>1 serviço — ${format(current())} — ${duration(current())} min</strong>`
+                : '') +
               (d.choose && d.team
                 ? '<h2>Profissional</h2>' +
                   people()
@@ -699,14 +1690,39 @@
                     : '<p>Sem conflitos neste exemplo.</p>');
           case 'changed':
             return summary('Revisão simulada. Reservas existentes preservadas.', 'good');
-          case 'catalog':
-            return (
-              '<p>Somente Ikaro · Selecione um segmento ou crie uma cópia.</p>' +
-              button('+ Novo segmento', 'new', 'btn-primary') +
-              Object.entries(cases)
-                .map(([k, c]) => choice(c[0], 'edit:' + k, false, 'Editar modelo →'))
-                .join('')
+          case 'catalog': {
+            const all = Object.entries(cases);
+            const filtered = all.filter(
+              ([k]) =>
+                !d.filter || d.filter === 'all' || (d.filter === 'published') === (k !== 'other'),
             );
+            const pageNum = d.catalogPage || 1;
+            return (
+              `<div class="filter-tabs">${[
+                ['all', 'Todos (7)'],
+                ['published', 'Publicados (6)'],
+                ['draft', 'Rascunhos (1)'],
+              ]
+                .map(([k, v]) =>
+                  button(
+                    v,
+                    'filter:' + k,
+                    'filter-tab' + ((d.filter || 'all') === k ? ' active' : ''),
+                  ),
+                )
+                .join('')}</div>` +
+              filtered
+                .slice((pageNum - 1) * 5, pageNum * 5)
+                .map(
+                  ([k, c], i) =>
+                    `<div class="member-row"><div class="list-avatar ${i ? 'list-avatar-' + (i + 1) : ''}">${c[0][0]}</div><div class="member-info"><p class="member-name">${escape(c[0])}</p><p class="member-meta">${escape(c[2])} · ${c[4]} min</p></div><span class="${k === 'other' ? 'badge-trial' : 'badge-active'}">${k === 'other' ? 'Rascunho' : 'Publicado'}</span><div class="member-actions">${button('Editar', 'edit:' + k, 'row-action')}</div></div>`,
+                )
+                .join('') +
+              (filtered.length > 5
+                ? `<div class="pagination"><button class="page-btn" data-act="list:1" ${pageNum === 1 ? 'disabled' : ''}>‹</button>${[1, 2].map((i) => button(i, 'list:' + i, 'page-btn' + (pageNum === i ? ' active' : ''))).join('')}<button class="page-btn" data-act="list:2" ${pageNum === 2 ? 'disabled' : ''}>›</button></div>`
+                : '')
+            );
+          }
           case 'edit':
             return (
               textfield('opName', 'Nome (pt-BR)') +
@@ -867,16 +1883,6 @@
           sim = pub || p === 'inbox';
         const denied = state === 'denied',
           hide = denied || ['empty', 'loading', 'fetch'].includes(state);
-        const progress =
-          ch < 5
-            ? `<div class="stepper">${chap
-                .slice(0, 5)
-                .map(
-                  (t, i) =>
-                    `<div data-num="${i + 1}" class="${i === ch ? 'current' : i < ch ? 'done' : ''}">${t}</div>`,
-                )
-                .join('')}</div>`
-            : '';
         const message = status();
         const conflict =
           state === 'conflict'
@@ -887,13 +1893,102 @@
               )
             : '';
         document.title = title + ' · Ikaro';
-        el('root').innerHTML =
-          `<header class="dashboard-topbar"><a class="logo" href="index.html"><i></i>${pub ? name() : 'Ikaro'}</a>${sim ? '<span class="tag">Simulação</span>' : ''}${pub ? button('Cliente de teste', 'identity', 'text') : ch < 5 ? button('Salvar e sair', 'pause', 'text') : '<a href="index.html">Ver jornadas</a>'}</header><main class="wrap">${progress}<div class="main"><div class="section-card"><a class="mobile-preview" href="#side">Ver prévia ↓</a><span class="kicker">${sim ? 'Reserva de teste' : ch < 5 ? 'Etapa ' + (ch + 1) + ' de 5' : chap[ch]}</span><h1 tabindex="-1">${title}</h1><div id="result" aria-live="polite">${message ? summary(escape(message) + (state !== 'normal' && !denied ? '<br>' + button(blocked() ? 'Voltar ao exemplo' : 'Rever etapa', 'clear', 'text') : ''), state === 'success' ? 'good' : state === 'normal' || blocked() ? '' : 'issue') : ''}</div>${conflict}${hide ? (denied ? '<a href="index.html">Voltar ao índice</a>' : '') : `<fieldset style="border:0;min-width:0" ${blocked() ? 'disabled' : ''}>${bodies()}<div class="actions">${stack.length ? button('Voltar', 'back') : '<a href="index.html">Jornadas</a>'}${['dashboard', 'catalog'].includes(p) ? '' : button(label(), 'next', 'btn-primary')}</div></fieldset>`}</div><aside class="side" id="side">${hide ? '' : side()}</aside></div><footer class="row"><a href="index.html">← Índice do protótipo</a><label>Simular estado<select id="state">${Object.entries(
-            states,
-          )
-            .map(([v, t]) => `<option value="${v}" ${state === v ? 'selected' : ''}>${t}</option>`)
-            .join('')}</select></label><small>Dados fictícios · sem envio</small></footer></main>`;
+
+        const isCatalog = p === 'catalog',
+          operator = ch === 6;
+        const shell = el((pub ? 'public' : operator ? 'operator' : 'manager') + '-shell');
+        const root = el('root');
+        root.replaceChildren(shell.content.cloneNode(true));
+        document.body.classList.toggle('branded-fields', pub);
+        const navTitle = operator
+          ? 'Segmentos de negócio'
+          : p === 'dashboard'
+            ? 'Configuração do negócio'
+            : 'Configuração guiada';
+        const foot = `<footer class="row"><a href="index.html">Índice do protótipo</a><label>Simular estado<select id="state">${Object.entries(
+          states,
+        )
+          .map(([v, t]) => `<option value="${v}" ${state === v ? 'selected' : ''}>${t}</option>`)
+          .join('')}</select></label><small>Dados fictícios · sem envio</small></footer>`;
+        const visibleBody = hide ? '' : bodies();
+        const back = stack.length
+          ? button('Voltar', 'back')
+          : '<a href="index.html" class="btn-secondary">Voltar ao índice</a>';
+        const primary = button(label(), 'next', 'btn-primary');
+        const actions = hide || p === 'dashboard' || isCatalog ? '' : primary + back;
+        const controls = `<div class="fb-buttons">${actions}</div>`;
+        const response = message
+          ? `<div class="${pub ? 'fb-ba' : 'fb'} ${pub ? 'fb-ba-' : 'fb-'}${state === 'success' || state === 'normal' ? 'success' : 'error'}"><span>${escape(message)}</span>${state !== 'normal' && !denied ? button(blocked() ? 'Voltar ao exemplo' : 'Rever etapa', 'clear', 'fb-retry') : ''}</div>`
+          : '';
+        const result = `<div id="result" aria-live="polite">${response}</div>`;
+        const content = `${conflict}${denied ? '<a href="index.html">Voltar ao índice</a>' : ''}<fieldset ${blocked() ? 'disabled' : ''}>${visibleBody}</fieldset>`;
+        if (pub) {
+          root.querySelector('span').textContent = d.name;
+          root.firstElementChild.firstElementChild.firstElementChild.textContent = d.name[0];
+          root.insertAdjacentHTML(
+            'beforeend',
+            `<main class="step-container"><p class="step-indicator">Simulação · Passo ${['shop', 'slot', 'confirm', 'receipt'].indexOf(p) + 1} de 4</p><h2 class="guided-title" tabindex="-1">${title}</h2>${content}${result}<div class="nav-buttons">${hide ? '' : back + primary}</div>${foot}</main>`,
+          );
+          return;
+        }
+        const bar = root.querySelector('.dashboard-topbar');
+        bar.querySelector('h1').textContent = navTitle;
+        if (!operator) {
+          for (const item of root.querySelectorAll('.sidebar-tenant-name,.topbar-tenant-name'))
+            item.textContent = d.name;
+          for (const item of root.querySelectorAll('.sidebar-logo,.topbar-logo-mark'))
+            item.textContent = d.name[0];
+          root.querySelector('.sidebar-tenant-slug').textContent =
+            '@' + d.name.toLowerCase().replaceAll(' ', '-');
+        }
+        if (isCatalog && !hide) {
+          bar
+            .querySelector('.topbar-avatar')
+            .insertAdjacentHTML(
+              'beforebegin',
+              button('+ Novo segmento', 'new', 'btn-primary topbar-create-btn'),
+            );
+          root.insertAdjacentHTML('beforeend', button('+', 'new', 'fab'));
+          root.querySelector('.fab').title = 'Novo segmento';
+        }
+        if (operator && !isCatalog && p !== 'history')
+          bar
+            .querySelector('.topbar-date')
+            .insertAdjacentHTML('beforebegin', '<span class="badge-trial">Rascunho</span>');
+        const cardTitle = `<h2 class="section-card-title guided-title" tabindex="-1">${title}</h2>`;
+        const intro = `${cardTitle}${ch < 5 ? `<div class="row"><p class="section-card-sub">${sim ? 'Simulação de reserva' : `Etapa ${ch + 1} de 5 · ${chap[ch]}`}</p>${hide ? '' : button('Salvar e sair', 'pause', 'text')}</div>` : ''}`;
+        const main = root.querySelector('.dashboard-body');
+        if (hide || isCatalog || p === 'dashboard') {
+          main.innerHTML = `<section class="section-card">${intro}${content}${result}</section>${foot}`;
+          return;
+        }
+        const previewBlock = `<div id="side">${side()}</div>`;
+        main.innerHTML = `<div class="fb-layout"><div class="questions"><section class="section-card">${intro}${content}</section><div id="small-preview"></div>${foot}</div><aside class="fb-pane" aria-label="Ações"><div class="card" id="desktop-controls"></div><div id="desktop-result"></div><div id="full-preview"></div></aside></div>`;
+        root.insertAdjacentHTML(
+          'beforeend',
+          '<div class="fb-mobile-bar"><div id="mobile-result"></div><div id="mobile-controls"></div></div>',
+        );
+        const mobile = matchMedia('(max-width:1023px)').matches;
+        el(mobile ? 'mobile-result' : 'desktop-result').innerHTML = result;
+        el(mobile ? 'mobile-controls' : 'desktop-controls').innerHTML = controls;
+        el(mobile ? 'small-preview' : 'full-preview').innerHTML = previewBlock;
+        if (mobile)
+          el('mobile-controls')
+            .querySelector('.fb-buttons')
+            .prepend(el('mobile-controls').querySelector('.btn-secondary'));
       }
+      function openSheet() {
+        el('manager-sheet').classList.add('open');
+        el('sheet-backdrop').classList.add('open');
+      }
+      function closeSheet() {
+        el('manager-sheet')?.classList.remove('open');
+        el('sheet-backdrop')?.classList.remove('open');
+      }
+      matchMedia('(max-width:1023px)').addEventListener('change', render);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeSheet();
+      });
       function save() {
         if (group() === 'operator' || state !== 'normal') return;
         try {
@@ -922,7 +2017,7 @@
           resume = 'settings';
         save();
         render();
-        document.querySelector('h1').focus({ preventScroll: true });
+        document.querySelector('.guided-title').focus({ preventScroll: true });
         window.scrollTo(0, 0);
       }
       function update(e) {
@@ -948,7 +2043,7 @@
         }
         if (e.target.type === 'checkbox') render();
         else {
-          el('side').innerHTML = side();
+          if (el('side')) el('side').innerHTML = side();
           if (el('span')) el('span').textContent = 'Total · ' + total() + ' min';
         }
       }
@@ -965,13 +2060,14 @@
           let file = e.target.files[0];
           if (file && ['image/png', 'image/jpeg'].includes(file.type)) {
             logo = URL.createObjectURL(file);
-            el('side').innerHTML = side();
+            if (el('side')) el('side').innerHTML = side();
           }
         }
       };
       document.onclick = (e) => {
         const b = e.target.closest('[data-act]');
         if (!b) return;
+        if (b.tagName === 'A') e.preventDefault();
         const [action, x, y] = b.dataset.act.split(':');
         if (action === 'clear') {
           state = 'normal';
@@ -985,6 +2081,13 @@
         state = 'normal';
         feedback = '';
         switch (action) {
+          case 'filter':
+            d.filter = x;
+            d.catalogPage = 1;
+            break;
+          case 'list':
+            d.catalogPage = Number(x);
+            break;
           case 'next':
             if (p === 'shop') d.approved = false;
             if (p === 'slot' && (!d.day || !slots().includes(d.slot))) d.approved = false;
@@ -1000,13 +2103,13 @@
             ) {
               feedback = errors.hours + ' ' + errors.policy;
               render();
-              el('result').scrollIntoView({ block: 'center' });
+              el('result').scrollIntoView({ block: 'nearest' });
               return;
             }
             if (invalid()) {
               state = 'invalid';
               render();
-              el('result').scrollIntoView({ block: 'center' });
+              el('result').scrollIntoView({ block: 'nearest' });
               return;
             }
             if (p === 'impact') {
