@@ -167,7 +167,7 @@ graph TD
 
 ## Wave 0 — Foundations
 
-### M27-S01 — `purge_requested_at` column, audit actions and purge error codes
+### M27-S01 — `purge_requested_at` column, audit actions and purge error codes ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
