@@ -21,7 +21,7 @@ export async function assertNotPurging(
   subscription: Subscription | null,
   jobs: ITenantPurgeJobRepository,
 ): Promise<void> {
-  if (subscription === null || subscription.purgeRequestedAt === null) return;
+  if (!subscription?.purgeRequestedAt) return;
   const job = await jobs.findLatestByTenant(subscription.tenantId);
   if (job?.status === 'COMPLETED') throw new ReactivateNotAllowedError('PURGED');
   throw new PurgeInProgressError();

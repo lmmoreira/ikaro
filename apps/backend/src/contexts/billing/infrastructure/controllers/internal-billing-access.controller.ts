@@ -19,7 +19,8 @@ export class InternalBillingAccessController {
   // The full backend answer (reason and internal markers included): role reduction is the BFF's job.
   // The gate's own lookup. The BFF reads it with no `X-Tenant-ID` (the tenant is the path), because a
   // tenant with a purge requested is denied under every policy: a header would have the guard refuse
-  // the very read that says so, and the BFF guard would then fail open. No feature owns it, and it
+  // the very read that says so, and the caller would get that 403 instead of the denied access body
+  // (`recoverAccessLookup` rethrows a 4xx). No feature owns it, and it
   // stays reachable while suspended.
   @Get('tenants/:tenantId/access')
   @NoFeatureGate()

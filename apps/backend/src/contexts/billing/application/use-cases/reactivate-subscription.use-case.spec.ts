@@ -541,7 +541,7 @@ describe('ReactivateSubscriptionUseCase (UC-134)', () => {
       );
       const spy = jest.spyOn(h.purgeJobs, 'findLatestByTenant');
 
-      await reactivate(subscription).catch(() => undefined);
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(BillingAddressRequiredError);
 
       expect(spy).not.toHaveBeenCalled();
     });
