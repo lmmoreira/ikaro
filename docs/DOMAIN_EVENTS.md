@@ -782,7 +782,7 @@ Customer clicks "Cancel"
 
 ---
 
-#### **TenantDeactivated** *(M27 — not implemented; today `Tenant.deactivate()` has no production caller and no event class exists)*
+#### **TenantDeactivated** *(M27 — class built M27-S02 (`contexts/platform/domain/events/tenant-deactivated.event.ts`, audit-log line in `PlatformAuditLogHandler`); the emitter is M27-S16, and today `Tenant.deactivate()` has no production caller)*
 - **Trigger:** the platform operator deactivates a tenant from the accounts page (UC-148, `POST /v1/billing/operator/accounts/:tenantId/deactivate`, which calls Platform's `Tenant.deactivate()` and writes the `DEACTIVATE_TENANT` audit row); it is the only emitter, and Ikaro's own, exempt, suspended and purging tenants are refused (UC-142)
 - **State change:** `platform.tenants.is_active = false`
 - **Data:**
@@ -858,7 +858,7 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 - **Data:** `changes[]` (`featureKey`, `tier`, `cycle`, `oldAmountMinor`, `newAmountMinor`) limited to the features this tenant actually has, `currency`, `effectiveFrom`, `firstAffectedDueDate`, `newMonthlyTotalMinor` (or the annual total), `batchId?`, `recipientEmail?`
 - **Consumers:** Notification (to the billing email, else the managers; consumer `send-price-change-announced-notification`); `audit-log`
 
-#### **TenantPurgeWarning** *(M27 — not implemented; no event class exists yet; the notification template key, its mapping and both locale entries already exist from M26-S11)*
+#### **TenantPurgeWarning** *(M27 — class built M27-S02 (`contexts/billing/domain/events/tenant-purge-warning.event.ts`, audit-log line in `BillingAuditLogHandler`); the emitter is the daily sweep (M27-S22); the notification template key, its mapping and both locale entries already exist from M26-S11)*
 - **Trigger:** the purge job at 30 and 7 days before the clean-up deadline (UC-132, M27); deduped by `purge_warning_30_sent_at` / `purge_warning_7_sent_at`, cleared on reactivation
 - **Data:** `noticeId` (unique per deadline revision and threshold), `subscriptionId`, `suspendedAt` (episode), `suspensionReason`, `daysBefore` (30 or 7), `purgeAt`, `recipientEmail?`. Show `purgeDate` with support guidance for OPERATOR and payment guidance only for eligible recovery.
 - **Consumers:** Notification (`skipWhenSuspended: false`, billing email else managers) and audit-log. Verify the episode and fence before sending. Persist a durable receipt of confirmed send for Billing (UC-132).
@@ -868,17 +868,17 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 - **Data:** `noticeId`, `subscriptionId`, `suspendedAt`, `daysBefore`, `purgeAt`, `sentAt`.
 - **Consumers:** Billing (`skipWhenSuspended: false`) verifies tenant, current notice ID, episode, deadline and threshold under B-R1. Ignore duplicate, stale and already purging episodes. Notification registers the audit subscription.
 
-#### **TenantPurgeRequested** *(M27 — not implemented; no event class exists yet)*
+#### **TenantPurgeRequested** *(M27 — class built M27-S02 (`src/shared/purge/events/`, audit-log line in `BillingAuditLogHandler`); the emitter is M27-S13)*
 - **Trigger:** admission for `SUSPENSION_AGE`, `SELF_SERVICE_DISCARD` or `OPERATOR_REQUEST` (including UC-150), or a retry/repair before eight steps. Enqueue atomically with the admission or recovery decision. The transport dispatches after commit.
 - **Data:** `purgeJobId`, `reason` (`tenantId` is the envelope's own field; participants echo `purgeJobId` in `TenantPurgeContextCompleted`)
 - **Consumers:** BOOKING, CUSTOMER, STAFF, LOYALTY, NOTIFICATION, BILLING, STORAGE (Platform) and PROVIDER (Billing). Each uses `skipWhenSuspended: false` and durable work keyed by tenant, job and participant. Platform root waits for the second phase. Billing owns the audit subscription.
 
-#### **TenantPurgeContextCompleted** *(M27 — not implemented; no event class exists yet)*
+#### **TenantPurgeContextCompleted** *(M27 — class built M27-S02 (`src/shared/purge/events/`, audit-log line in `BillingAuditLogHandler`); the emitters are each participant's story)*
 - **Trigger:** a participant verified its final postconditions and persisted the result together with the completion outbox intent, or replays that result during recovery.
 - **Data:** `purgeJobId`, `participant` (`BOOKING` | `CUSTOMER` | `STAFF` | `LOYALTY` | `NOTIFICATION` | `PLATFORM` | `BILLING` | `STORAGE` | `PROVIDER`), `completedAt`, `counts` (per-table deleted rows, no personal data; stored under the `counts` key of `tenant_purge_steps.metadata` and summed into diagnostics), optional free-form plain-object `metadata` the participant defines (PROVIDER warning and unresolved charge IDs; stored under the `metadata` key)
 - **Consumers:** Billing's purge coordinator, which records the completion under the job row lock; the transaction that records the eighth completion (every participant except PLATFORM) publishes `TenantPurgeRootRequested`, and PLATFORM's completion completes the job; `audit-log` (`BillingAuditLogHandler` records purge request/completion events as the purge coordinator, so a participant context needs no audit line of its own for it)
 
-#### **TenantPurgeRootRequested** *(M27 — new, not implemented)*
+#### **TenantPurgeRootRequested** *(M27 — class built M27-S02 (`src/shared/purge/events/`, audit-log line in `BillingAuditLogHandler`); the emitter is M27-S13)*
 - **Trigger:** Billing recorded the eighth `TenantPurgeContextCompleted` (every participant except PLATFORM), or an operator retried a job with eight steps recorded (UC-149); published once per job phase
 - **Data:** `purgeJobId`
 - **Consumers:** Platform (its own data, then the `tenants` row and the slug last, then it publishes its ninth `TenantPurgeContextCompleted`; the handler declares `{ skipWhenSuspended: false }`); `audit-log` (`BillingAuditLogHandler`)

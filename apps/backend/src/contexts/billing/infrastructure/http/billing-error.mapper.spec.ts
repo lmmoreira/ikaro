@@ -58,6 +58,7 @@ import {
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
 import { ChargeConcurrentModificationError } from '../../domain/errors/charge-concurrent-modification.error';
 import { IllegalChargeTransitionError } from '../../domain/errors/illegal-charge-transition.error';
+import { IllegalPurgeJobTransitionError } from '../../domain/errors/purge.errors';
 import { RecoveryChargeAlreadyOpenError } from '../../domain/errors/recovery-charge-already-open.error';
 import { mapBillingError } from './billing-error.mapper';
 
@@ -221,6 +222,7 @@ describe('mapBillingError', () => {
 
   it.each([
     ['IllegalChargeTransitionError', new IllegalChargeTransitionError('PAID', 'be cancelled')],
+    ['IllegalPurgeJobTransitionError', new IllegalPurgeJobTransitionError('COMPLETED', 'retry')],
     ['ChargeConcurrentModificationError', new ChargeConcurrentModificationError()],
     ['ChargeAlreadyExistsError', new ChargeAlreadyExistsError()],
     ['RecoveryChargeAlreadyOpenError', new RecoveryChargeAlreadyOpenError()],

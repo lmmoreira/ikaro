@@ -1,0 +1,79 @@
+import { TenantPurgeJob } from '../../../contexts/billing/domain/tenant-purge-job.aggregate';
+import type {
+  PurgeJobStatus,
+  TenantPurgeStepProps,
+} from '../../../contexts/billing/domain/tenant-purge-job.types';
+import { uuidv7 } from '../../../shared/domain/uuid-v7';
+import type { PurgeParticipant } from '../../../shared/purge/purge-participants';
+import type { PurgeReason } from '../../../shared/purge/purge-reason';
+
+/** A persisted-looking job (`reconstitute`): `REQUESTED`, requested a minute ago, no steps. */
+export class TenantPurgeJobBuilder {
+  private id = uuidv7();
+  private tenantId = uuidv7();
+  private reason: PurgeReason = 'OPERATOR_REQUEST';
+  private status: PurgeJobStatus = 'REQUESTED';
+  private requestedAt = new Date(Date.now() - 60_000);
+  private completedAt: Date | null = null;
+  private lastError: string | null = null;
+  private steps: TenantPurgeStepProps[] = [];
+
+  withId(id: string): this {
+    this.id = id;
+    return this;
+  }
+
+  withTenantId(tenantId: string): this {
+    this.tenantId = tenantId;
+    return this;
+  }
+
+  withReason(reason: PurgeReason): this {
+    this.reason = reason;
+    return this;
+  }
+
+  withStatus(status: PurgeJobStatus): this {
+    this.status = status;
+    return this;
+  }
+
+  withRequestedAt(requestedAt: Date): this {
+    this.requestedAt = requestedAt;
+    return this;
+  }
+
+  withCompletedAt(completedAt: Date | null): this {
+    this.completedAt = completedAt;
+    return this;
+  }
+
+  withLastError(lastError: string | null): this {
+    this.lastError = lastError;
+    return this;
+  }
+
+  /** One recorded step per participant, each with an empty tally and no metadata. */
+  withSteps(participants: readonly PurgeParticipant[]): this {
+    this.steps = participants.map((participant) => ({
+      participant,
+      completedAt: new Date(Date.now() - 30_000),
+      counts: {},
+      metadata: null,
+    }));
+    return this;
+  }
+
+  build(): TenantPurgeJob {
+    return TenantPurgeJob.reconstitute({
+      id: this.id,
+      tenantId: this.tenantId,
+      reason: this.reason,
+      status: this.status,
+      requestedAt: this.requestedAt,
+      completedAt: this.completedAt,
+      lastError: this.lastError,
+      steps: this.steps,
+    });
+  }
+}

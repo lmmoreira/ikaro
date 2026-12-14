@@ -195,6 +195,7 @@ const PERSISTENCE_BYPASS_IGNORES = [
   'src/contexts/billing/infrastructure/repositories/typeorm-billing-account.repository.ts',
   'src/contexts/billing/infrastructure/repositories/typeorm-signup-registration.repository.ts',
   'src/contexts/billing/infrastructure/repositories/typeorm-operator-audit.repository.ts',
+  'src/contexts/billing/infrastructure/repositories/typeorm-tenant-purge-job.repository.ts',
   'src/contexts/billing/infrastructure/repositories/typeorm-billing-kpi.repository.ts',
   'src/contexts/billing/infrastructure/repositories/typeorm-charge.repository.ts',
   'src/contexts/billing/infrastructure/repositories/typeorm-provider-event.repository.ts',

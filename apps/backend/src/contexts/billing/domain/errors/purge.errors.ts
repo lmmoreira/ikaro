@@ -35,3 +35,34 @@ export class PurgeProtectedError extends BillingDomainError implements DomainErr
     this.name = 'PurgeProtectedError';
   }
 }
+
+/**
+ * A `TenantPurgeJob` method was called from a status the transition table does not allow it from
+ * (docs/DOMAIN_MODEL.md § TenantPurgeJob). Internal: it never reaches a client as a code of its
+ * own, the Billing mapper answers `409` with the existing concurrent-modification code (a retry of
+ * a job that is not `FAILED` is that conflict: M27-S15).
+ */
+export class IllegalPurgeJobTransitionError extends BillingDomainError implements DomainErrorShape {
+  readonly code = BillingErrorCode.CONCURRENT_MODIFICATION;
+
+  constructor(
+    readonly from: string,
+    readonly action: string,
+  ) {
+    super(`A ${from} purge job cannot ${action}`);
+    this.name = 'IllegalPurgeJobTransitionError';
+  }
+}
+
+/**
+ * A purge step was built from a value no participant may send (an unknown participant, a count
+ * that is not a non-negative integer, a `metadata` that is not a plain object). A
+ * programming-contract guard like `ChargeInvariantError`: the only caller is the coordinator, fed
+ * by the events our own participants publish, so no endpoint input reaches it.
+ */
+export class PurgeJobInvariantError extends BillingDomainError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PurgeJobInvariantError';
+  }
+}

@@ -9,6 +9,10 @@ import { PlanChanged } from '../../domain/events/plan-changed.event';
 import { SubscriptionPriceChangeAnnounced } from '../../domain/events/subscription-price-change-announced.event';
 import { SubscriptionReactivated } from '../../domain/events/subscription-reactivated.event';
 import { SubscriptionSuspended } from '../../domain/events/subscription-suspended.event';
+import { TenantPurgeWarning } from '../../domain/events/tenant-purge-warning.event';
+import { TenantPurgeContextCompleted } from '../../../../shared/purge/events/tenant-purge-context-completed.event';
+import { TenantPurgeRequested } from '../../../../shared/purge/events/tenant-purge-requested.event';
+import { TenantPurgeRootRequested } from '../../../../shared/purge/events/tenant-purge-root-requested.event';
 
 // The billing context's `audit-log` consumer (M25-S15b): subscribes to every domain event this
 // context owns and hands each one to the shared LogDomainEventUseCase. A new billing event must be
@@ -19,6 +23,7 @@ export class BillingAuditLogHandler extends AuditLogHandlerBase {
   onModuleInit(): void {
     this.subscribeSubscriptionEvents();
     this.subscribeChargeEvents();
+    this.subscribePurgeEvents();
   }
 
   private subscribeSubscriptionEvents(): void {
@@ -69,6 +74,36 @@ export class BillingAuditLogHandler extends AuditLogHandlerBase {
     );
     this.eventBus.subscribe(
       ChargePaid.name,
+      (event) => this.handle(event),
+      LogDomainEventUseCase.CONSUMER_NAME,
+      { skipWhenSuspended: false },
+    );
+  }
+
+  // The purge coordinator's events: the three shared ones (`src/shared/purge/events/`, which the
+  // domain-event-audit-coverage detector does not scan) and Billing's own warning. Billing owns
+  // their audit subscription (docs/DOMAIN_EVENTS.md § TenantPurgeContextCompleted).
+  private subscribePurgeEvents(): void {
+    this.eventBus.subscribe(
+      TenantPurgeRequested.name,
+      (event) => this.handle(event),
+      LogDomainEventUseCase.CONSUMER_NAME,
+      { skipWhenSuspended: false },
+    );
+    this.eventBus.subscribe(
+      TenantPurgeContextCompleted.name,
+      (event) => this.handle(event),
+      LogDomainEventUseCase.CONSUMER_NAME,
+      { skipWhenSuspended: false },
+    );
+    this.eventBus.subscribe(
+      TenantPurgeRootRequested.name,
+      (event) => this.handle(event),
+      LogDomainEventUseCase.CONSUMER_NAME,
+      { skipWhenSuspended: false },
+    );
+    this.eventBus.subscribe(
+      TenantPurgeWarning.name,
       (event) => this.handle(event),
       LogDomainEventUseCase.CONSUMER_NAME,
       { skipWhenSuspended: false },

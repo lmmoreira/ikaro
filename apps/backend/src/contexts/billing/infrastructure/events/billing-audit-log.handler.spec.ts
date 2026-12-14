@@ -10,7 +10,13 @@ import {
   SubscriptionPriceChangeAnnouncedEventBuilder,
   SubscriptionReactivatedEventBuilder,
   SubscriptionSuspendedEventBuilder,
+  TenantPurgeWarningEventBuilder,
 } from '../../../../test/builders/billing';
+import {
+  TenantPurgeContextCompletedEventBuilder,
+  TenantPurgeRequestedEventBuilder,
+  TenantPurgeRootRequestedEventBuilder,
+} from '../../../../test/builders/shared';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { BillingAuditLogHandler } from './billing-audit-log.handler';
 
@@ -32,6 +38,15 @@ const EVENT_BUILDERS: Record<string, () => Envelope> = {
   PlanChanged: () => new PlanChangedEventBuilder().withTenantId(TENANT_ID).build(),
   SubscriptionPriceChangeAnnounced: () =>
     new SubscriptionPriceChangeAnnouncedEventBuilder().withTenantId(TENANT_ID).build(),
+  // The purge coordinator's events: the three shared ones are not scanned by the
+  // domain-event-audit-coverage detector, so this map is their pin.
+  TenantPurgeRequested: () =>
+    new TenantPurgeRequestedEventBuilder().withTenantId(TENANT_ID).build(),
+  TenantPurgeContextCompleted: () =>
+    new TenantPurgeContextCompletedEventBuilder().withTenantId(TENANT_ID).build(),
+  TenantPurgeRootRequested: () =>
+    new TenantPurgeRootRequestedEventBuilder().withTenantId(TENANT_ID).build(),
+  TenantPurgeWarning: () => new TenantPurgeWarningEventBuilder().withTenantId(TENANT_ID).build(),
 };
 const EVENT_NAMES = Object.keys(EVENT_BUILDERS);
 
@@ -48,13 +63,26 @@ describe('BillingAuditLogHandler', () => {
     handler = new BillingAuditLogHandler(useCase as unknown as LogDomainEventUseCase, eventBus);
   });
 
-  it('subscribes to exactly the 8 billing domain events, all with the audit-log consumer name', () => {
+  it('subscribes to exactly the 12 billing domain events (8 + the 4 purge events), all with the audit-log consumer name', () => {
     handler.onModuleInit();
 
     expect(eventBus.subscriptions.map((s) => s.eventName).sort()).toEqual([...EVENT_NAMES].sort());
     expect(new Set(eventBus.subscriptions.map((s) => s.consumerName))).toEqual(
       new Set([LogDomainEventUseCase.CONSUMER_NAME]),
     );
+  });
+
+  it('subscribes every purge event with the literal skipWhenSuspended: false (a purging tenant is denied)', () => {
+    handler.onModuleInit();
+
+    const purge = eventBus.subscriptions.filter((s) => s.eventName.startsWith('TenantPurge'));
+    expect(purge.map((s) => s.eventName).sort()).toEqual([
+      'TenantPurgeContextCompleted',
+      'TenantPurgeRequested',
+      'TenantPurgeRootRequested',
+      'TenantPurgeWarning',
+    ]);
+    expect(purge.every((s) => s.options?.skipWhenSuspended === false)).toBe(true);
   });
 
   it.each(EVENT_NAMES)(

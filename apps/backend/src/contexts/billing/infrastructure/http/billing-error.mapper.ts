@@ -49,6 +49,7 @@ import {
   PriceUnchangedError,
 } from '../../domain/errors/feature-price-change.errors';
 import {
+  IllegalPurgeJobTransitionError,
   PurgeInProgressError,
   PurgeNotAllowedError,
   PurgeProtectedError,
@@ -246,6 +247,7 @@ export function mapBillingError(err: unknown): never {
     // The Charge errors (M26-S02) are internal: the two "already" ones are consumed by the use
     // cases, and none has a client code of its own, so they answer the same generic conflict.
     err instanceof IllegalChargeTransitionError ||
+    err instanceof IllegalPurgeJobTransitionError ||
     err instanceof ChargeConcurrentModificationError ||
     err instanceof ChargeAlreadyExistsError ||
     err instanceof RecoveryChargeAlreadyOpenError ||
