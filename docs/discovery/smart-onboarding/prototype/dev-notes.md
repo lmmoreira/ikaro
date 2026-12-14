@@ -119,13 +119,52 @@ For initial solo setup choose BeloAuto, continue through category, select “Con
 
 **BFF call:** A04/A05
 
-| Field or transition | Rule                                                                     | Error message                       |
-| ------------------- | ------------------------------------------------------------------------ | ----------------------------------- |
-| team                | Existing active staff for application. Unlinked names can only be drafts | Informe pelo menos um profissional. |
+| Field or transition | Rule                                                                     | Error message                         |
+| ------------------- | ------------------------------------------------------------------------ | ------------------------------------- |
+| team                | Existing active staff for application. Unlinked names can only be drafts | Selecione pelo menos um profissional. |
 
 **States:** load → ready / empty / denied / retry → validate → submitting → acknowledged / failed / stale → reconcile or resume.
 
 **Mobile notes:** Use stacked cards with visible labels and individually reachable controls. Preserve selection when moving between groups.
+
+## Screen 5a — Selecionar da equipe (`members`)
+
+[Open picker](manager-01-setup.html?case=salon&page=members) · [Approved list](../../../../journeys/manager/prototypes/equipe/01-team-list.html)
+
+**File:** GAP for onboarding selection. EXISTS [MemberRow](../../../../apps/web/features/staff/components/team/MemberRow.tsx) and [ResourceIdentityFields](../../../../apps/web/features/booking/components/dashboard/resources/ResourceIdentityFields.tsx). Keep the status labels and role text. Replace team-management actions with selection inside the picker.
+
+**Props:** `members: StaffListItem[], selectedStaffIds: string[], linkedResources: ResourceReference[]`.
+
+**BFF call:** GET /staff with pagination, existing resource options and A05. Use active tenant staff even if first login is pending. Resolve already-wrapped members to their existing resource. Never create another wrapper or change login access when toggling a scheduling selection.
+
+| Field            | Rule                                                     | Error message                         |
+| ---------------- | -------------------------------------------------------- | ------------------------------------- |
+| selectedStaffIds | At least one current active member. Revalidate on apply. | Selecione pelo menos um profissional. |
+
+**States:** load → filtered list / empty / retry → select → use selection or cancel. Cancel restores the previous selection. Removing a selection does not deactivate the person.
+
+**Mobile notes:** Wrap status chips and actions below identity. Keep filters within the list card and actions above the manager navigation.
+
+## Screen 5b — Convidar membro (`invite`)
+
+[Open invite](manager-01-setup.html?case=salon&page=invite) · [Approved form](../../../../journeys/manager/prototypes/equipe/02-invite-form.html) · [Error reference](../../../../journeys/manager/prototypes/equipe/02b-invite-error.html)
+
+**File:** GAP for returning to setup. EXISTS [InviteForm](../../../../apps/web/features/staff/components/team/InviteForm.tsx), [RoleSelectorField](../../../../apps/web/features/staff/components/team/RoleSelectorField.tsx) and [validation](../../../../apps/web/features/staff/invite-form.ts). Reuse the same labels, default Equipe, and explicit role choice. In production the ordinary team form redirects to the team page. The proposed onboarding host returns to the draft instead.
+
+**Props:** `draftId: string, returnStep: 'team', revision: number`. The example stores fictional identities in the current browser only.
+
+**BFF call:** POST /staff/invite on explicit submit only. Send firstName, lastName, email, role. On success, link the returned staffId via A05 once. Never resend on autosave or on returning from Settings.
+
+| Field            | Rule                                                                   | Error message                                            |
+| ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
+| firstName        | Nonempty after trimming                                                | Informe o nome.                                          |
+| lastName         | Nonempty after trimming                                                | Informe o sobrenome.                                     |
+| email            | Valid email, check existing membership before inviting                 | E-mail inválido.                                         |
+| Existing address | Offer the team picker instead of automatically reissuing an invitation | Este e-mail já está na equipe. Use Selecionar da equipe. |
+
+**States:** initial → edit → explicit submit → validation / retry / pending member selected. On ambiguous delivery read the roster before retrying. A stale draft after a successful invite requires reconciliation, never a second invite. Leaving the onboarding draft cannot recall an invitation.
+
+**Mobile notes:** First and last name stack below the small-screen breakpoint, role options stack, and Cancelar / Enviar convite remain in the action bar. The prototype uses a native confirmation for unsaved edits. Production reuses the existing unsaved-changes dialog.
 
 ## Screen 6 — Espaços e equipamentos (`rooms`)
 

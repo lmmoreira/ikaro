@@ -67,6 +67,12 @@ When a manager returns from another device, show the last acknowledged section a
 
 ## Ask about work in everyday language
 
-Ask “Quem atende os clientes?” and offer “Só eu” or “Uma equipe”. Ask for actual simultaneous appointments in familiar units, such as cars. Then test whether something needs reserving. For a salon, ask “Mesmo com alguém livre para atender, pode faltar uma cadeira ou um lavatório?” For a practice, ask whether an appointment requires reserving a consultation room. Give an example and let the manager correct the suggestion.
+Ask “Quem atende os clientes?” and offer “Só eu” or “Uma equipe”. Ask for actual simultaneous appointments in familiar units, such as cars. Then test whether something needs reserving. For a salon, ask “Para marcar um horário, o Ikaro também precisa verificar se há um lavatório livre?” For a practice, ask whether an appointment requires reserving a consultation room. Give an example and let the manager correct the suggestion.
 
 Move the timing decision to individual service cards. “Quero marcar o tempo de cada parte deste serviço” opens a guided sequence with “O que acontece primeiro?”, “Quanto tempo leva?” and “E depois?”. A pet shop can divide one service into bathing and grooming while a separate checkup keeps a single duration. Keep each service's timing independent when it is reordered or disabled. Never copy the spa's stage names to another category.
+
+## Who checks availability and who receives access?
+
+Make the subject explicit. “Sim, verificar o lavatório” tells Ikaro to check availability. “Não, basta o profissional estar livre” means the person's calendar is sufficient. Tailor the object to the business. Never imply a manual check by the manager.
+
+On “Quem atende?”, let the manager pick a registered person, including themselves, or open the existing invitation pattern. Invite only on an explicit “Enviar convite”. The manager can continue assigning the pending member without waiting for sign-in. Show “Convite pendente” separately from scheduling eligibility. Removing somebody from setup does not remove dashboard access. The prototype uses fictional member records and never contacts an email provider.

@@ -1008,6 +1008,8 @@
         ['model', 'Como você atende?', 0],
         ['services', 'Seus serviços', 1],
         ['team', 'Quem atende?', 1],
+        ['members', 'Selecionar da equipe', 1],
+        ['invite', 'Convidar membro', 1],
         ['rooms', 'Espaços e equipamentos', 1],
         ['match', 'Quem pode fazer o quê?', 1],
         ['stages', 'Como acontece o atendimento?', 1],
@@ -1092,8 +1094,46 @@
           team: ['salon', 'clinic', 'spa'].includes(k),
           rooms: ['pet', 'clinic', 'spa'].includes(k),
 
-          people: 'Ana, Bia',
-          spaces: k === 'spa' ? 'Sauna, Sala 1, Sala 2, Aparelho' : 'Sala 1',
+          roster: [
+            {
+              id: 'owner',
+              name: 'Ana Pereira',
+              email: 'ana@example.com',
+              role: 'Gerente',
+              selected: true,
+            },
+            {
+              id: 'bia',
+              name: 'Bia Lima',
+              email: 'bia@example.com',
+              role: 'Equipe',
+              selected: true,
+            },
+            {
+              id: 'jo',
+              name: 'Joana Santos',
+              email: 'joana@example.com',
+              role: 'Equipe',
+              pending: true,
+              selected: false,
+            },
+            {
+              id: 'rui',
+              name: 'Rui Silva',
+              email: 'rui@example.com',
+              role: 'Equipe',
+              inactive: true,
+              selected: false,
+            },
+          ],
+          spaces:
+            {
+              wash: 'Box 1, Box 2',
+              salon: 'Lavatório',
+              spa: 'Sauna, Sala 1, Sala 2, Aparelho',
+              pet: 'Banheira, Mesa de tosa',
+              clinic: 'Consultório 1',
+            }[k] || 'Sala 1',
           limit: ['spa', 'salon'].includes(k) ? 2 : 1,
           services: [
             {
@@ -1148,7 +1188,7 @@
         logo = '',
         feedback = '';
       let revision = 0;
-      const key = 'ikaro-discovery-smart-v2';
+      const key = 'ikaro-discovery-smart-v3';
       if (q.has('resume')) {
         try {
           const draft = JSON.parse(localStorage.getItem(key));
@@ -1172,14 +1212,33 @@
         d.day = 'Seg';
         d.slot = '08:00';
       }
+      if (['invite', 'members', 'team'].includes(p)) d.team = true;
+
       const chapter = () => screens.find((x) => x[0] === p)[2];
       const group = () => (chapter() === 6 ? 'operator' : chapter() === 5 ? 'return' : 'setup');
       const active = () => d.services.filter((s) => s.on),
-        people = () =>
-          d.people
-            .split(',')
-            .map((x) => x.trim())
-            .filter(Boolean);
+        roster = () => d.roster.filter((m) => m.selected && !m.inactive),
+        people = () => roster().map((m) => m.name);
+      let invite = { firstName: '', lastName: '', email: '', role: 'Equipe' },
+        inviteErrors = {},
+        memberFilter = 'all';
+      const memberRow = (m, i, pick = false) =>
+        `<div class="member-row staff-row"><div class="list-avatar list-avatar-${(i % 5) + 1}">${escape(
+          m.name
+            .split(' ')
+            .map((w) => w[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase(),
+        )}</div><div class="member-info"><div class="member-name">${escape(m.name)}${m.id === 'owner' ? ' (você)' : ''}</div><div class="member-meta">${escape(m.email)}</div></div><div class="member-right"><span class="role-badge ${m.role === 'Gerente' ? 'role-badge-manager' : 'role-badge-staff'}">${escape(m.role)}</span><span class="${m.inactive ? 'badge-exempt' : m.pending ? 'badge-late' : 'badge-active'}">${m.inactive ? 'Inativo' : m.pending ? 'Convite pendente' : 'Ativo'}</span></div>${pick && !m.inactive ? button(m.selected ? 'Remover' : 'Selecionar', 'toggleMember:' + m.id, 'row-action') : ''}</div>`;
+      const inviteField = (id, label, placeholder, type = 'text') =>
+        `<div class="form-group"><label class="form-label" for="invite-${id}">${label} *</label><input id="invite-${id}" type="${type}" class="form-input ${inviteErrors[id] ? 'fb-field-invalid' : ''}" data-invite="${id}" value="${escape(invite[id])}" autocomplete="off" placeholder="${placeholder}" aria-invalid="${!!inviteErrors[id]}" aria-describedby="error-${id}"><div id="error-${id}" class="fb-field-msg">${escape(inviteErrors[id])}</div></div>`;
+      const inviteRole = (role, desc) =>
+        button(
+          `<div class="role-option-title">${role}</div><div class="role-option-desc">${desc}</div>`,
+          'role:' + role,
+          'role-option' + (role === invite.role ? ' selected' : ''),
+        );
       const staged = () => active().filter((s) => s.split);
       const duration = (s) =>
         s.split
@@ -1282,7 +1341,9 @@
         category: 'Informe seu segmento.',
         model: 'Informe pelo menos um atendimento.',
         services: 'Selecione um serviço com nome, duração e preço válidos.',
-        team: 'Informe pelo menos um profissional.',
+        team: 'Selecione pelo menos um profissional.',
+        members: 'Selecione pelo menos um profissional.',
+        invite: 'Revise os dados do convite.',
         rooms: 'Informe um espaço ou equipamento.',
         match: 'Escolha pelo menos um profissional por serviço.',
         stages: 'Confira o que será feito, onde e por quanto tempo.',
@@ -1349,36 +1410,45 @@
             );
           case 'model': {
             const car = d.k === 'wash';
-            const [question, example] = {
+            const [unit, short, example] = {
               wash: [
-                'Você precisa de um box livre para aceitar outro carro?',
-                'Por exemplo, se os dois boxes estiverem ocupados, a próxima lavagem precisa esperar.',
+                'um box livre',
+                'os boxes',
+                'Se todos os boxes estiverem ocupados, a próxima lavagem precisa esperar.',
               ],
               salon: [
-                'Mesmo com alguém livre para atender, pode faltar uma cadeira ou um lavatório?',
-                'Se a equipe divide um único lavatório, o Ikaro pode conferir se ele está livre.',
+                'um lavatório livre',
+                'o lavatório',
+                'Se duas pessoas dividem o mesmo lavatório, só uma pode usá-lo por vez.',
               ],
               spa: [
-                'Você precisa conferir se uma sala ou um aparelho está livre?',
-                'Por exemplo, duas pessoas podem fazer massagens, mas só há uma sala disponível.',
+                'uma sala ou um aparelho livre',
+                'as salas e os aparelhos',
+                'Dois profissionais podem estar livres, mas só há uma sala de massagem.',
               ],
               pet: [
-                'Você precisa conferir se a banheira ou a mesa de tosa está livre?',
-                'Se dois pets usam a mesma banheira, o segundo precisa esperar.',
+                'uma banheira ou mesa de tosa livre',
+                'a banheira e a mesa de tosa',
+                'Dois pets podem precisar da mesma banheira no mesmo horário.',
               ],
               law: [
-                'Você precisa reservar uma sala para alguma consulta?',
-                'Consultas por vídeo podem continuar mesmo com a sala ocupada.',
+                'uma sala livre',
+                'as salas',
+                'Uma consulta presencial pode precisar de uma sala. Uma chamada de vídeo pode acontecer sem ela.',
               ],
               clinic: [
-                'Você precisa conferir se há um consultório ou aparelho livre?',
+                'um consultório ou aparelho livre',
+                'os consultórios e aparelhos',
                 'Um dentista pode estar livre enquanto a cadeira está em uso.',
               ],
               other: [
-                'Além de quem atende, você precisa reservar algum espaço ou equipamento?',
+                'um espaço ou equipamento livre',
+                'a disponibilidade',
                 'Pense em algo que dois clientes não podem usar ao mesmo tempo.',
               ],
             }[d.k];
+            const question =
+              'Para marcar um horário, o Ikaro também precisa verificar se há ' + unit + '?';
             return (
               '<h3>Quem atende os clientes?</h3>' +
               grid(
@@ -1388,7 +1458,9 @@
               field(
                 'limit',
                 car
-                  ? 'Quantos carros vocês conseguem lavar ao mesmo tempo?'
+                  ? d.team
+                    ? 'Quantos carros vocês conseguem lavar ao mesmo tempo?'
+                    : 'Quantos carros você consegue lavar ao mesmo tempo?'
                   : 'Quantos clientes podem ser atendidos ao mesmo tempo?',
                 d.limit,
                 'number',
@@ -1400,8 +1472,12 @@
               example +
               '</p>' +
               grid(
-                choice('Sim, preciso conferir', 'pickBool:rooms:yes', d.rooms) +
-                  choice('Não preciso', 'pickBool:rooms:no', !d.rooms),
+                choice('Sim, verificar ' + short, 'pickBool:rooms:yes', d.rooms) +
+                  choice(
+                    d.team ? 'Não, basta o profissional estar livre' : 'Não, basta eu estar livre',
+                    'pickBool:rooms:no',
+                    !d.rooms,
+                  ),
               ) +
               (!d.team && !d.rooms && +d.limit === 1 && !d.restarting
                 ? section(
@@ -1466,11 +1542,56 @@
             );
           case 'team':
             return (
-              textfield('people', 'Profissionais de exemplo, separados por vírgula') +
-              summary(
-                'Nomes são rascunhos. Antes de ativar, vincule cada pessoa a um cadastro da equipe. Cadastros ativos podem ser usados antes do primeiro login. Nenhum convite será enviado aqui.',
+              '<p>Escolha quem vai receber agendamentos. Você pode incluir quem ainda não fez o primeiro acesso.</p>' +
+              pair(
+                button('Selecionar da equipe', 'go:members'),
+                button('Convidar profissional', 'go:invite'),
               ) +
+              (roster().length
+                ? '<div>' +
+                  roster()
+                    .map((m, i) => memberRow(m, i))
+                    .join('') +
+                  '</div>'
+                : '<p>Nenhum profissional selecionado.</p>') +
               check('choose', 'O cliente pode escolher quem atende', d.choose)
+            );
+          case 'members': {
+            const filters = {
+              all: ['Todos', () => true],
+              active: ['Ativos', (m) => !m.pending && !m.inactive],
+              pending: ['Convites pendentes', (m) => m.pending],
+              inactive: ['Inativos', (m) => m.inactive],
+            };
+            const entries = d.roster.filter(filters[memberFilter][1]);
+            return (
+              '<p>Selecionar alguém aqui não envia outro convite. Remover da seleção mantém o cadastro na equipe.</p><div><div class="filter-tabs">' +
+              Object.entries(filters)
+                .map(([key, [label, fn]]) =>
+                  button(
+                    label + ' (' + d.roster.filter(fn).length + ')',
+                    'memberFilter:' + key,
+                    'filter-tab' + (key === memberFilter ? ' active' : ''),
+                  ),
+                )
+                .join('') +
+              '</div>' +
+              (entries.map((m, i) => memberRow(m, i, true)).join('') ||
+                '<p>Nenhum membro encontrado.</p>') +
+              '</div>'
+            );
+          }
+          case 'invite':
+            return (
+              '<p>Simulação · Use dados fictícios. Nenhum e-mail será enviado.</p><div class="form-row">' +
+              inviteField('firstName', 'Nome', 'Maria') +
+              inviteField('lastName', 'Sobrenome', 'Oliveira') +
+              '</div><div>' +
+              inviteField('email', 'E-mail', 'maria@example.com', 'email') +
+              '<p class="form-hint">O convite é enviado para este e-mail e expira em 7 dias. A pessoa precisa entrar com uma conta Google que use o mesmo endereço.</p></div><fieldset><legend class="form-label">Função *</legend><div class="role-options">' +
+              inviteRole('Equipe', 'Gerencia agenda, horários e serviços') +
+              inviteRole('Gerente', 'Tudo da Equipe + configurações, hotsite e time') +
+              '</div></fieldset>'
             );
           case 'rooms':
             return (
@@ -1494,7 +1615,11 @@
                         ? '<h3>Quem pode atender?</h3>' +
                           people()
                             .map((v, j) =>
-                              check(`eligible${i}_${j}`, v, d[`eligible${i}_${j}`] ?? true),
+                              check(
+                                `eligible${i}_${roster()[j].id}`,
+                                v,
+                                d[`eligible${i}_${roster()[j].id}`] ?? true,
+                              ),
                             )
                             .join('')
                         : '') +
@@ -1666,7 +1791,7 @@
                 ? '<h2>Profissional</h2>' +
                   people()
                     .map((v, j) =>
-                      d[`eligible${d.selected}_${j}`] === false
+                      d[`eligible${d.selected}_${roster()[j].id}`] === false
                         ? ''
                         : choice(v, 'person:' + j, d.person === v),
                     )
@@ -1909,6 +2034,8 @@
       const label = () =>
         ({
           welcome: 'Vamos começar',
+          members: 'Usar seleção',
+          invite: 'Enviar convite',
           review: d.restarting ? 'Comparar' : 'Simular aplicação',
           ready: d.website ? 'Preparar site' : 'Experimentar',
           try: 'Experimentar agora',
@@ -1939,10 +2066,13 @@
                 Number(s.price) <= 0,
             ),
           team: !people().length,
+          members: !people().length,
           rooms: !d.spaces.trim(),
           match:
             d.team &&
-            active().some((_, i) => people().every((_, j) => d[`eligible${i}_${j}`] === false)),
+            active().some((_, i) =>
+              people().every((_, j) => d[`eligible${i}_${roster()[j].id}`] === false),
+            ),
           stages: staged().some((s) =>
             s.parts.some(
               ([a, b, c, t]) =>
@@ -1964,6 +2094,7 @@
           impact: !d.restarting && d.change === 'hours' && d.newEnd < '18:00',
         })[p];
       function side() {
+        if (p === 'invite' || p === 'members') return '';
         if (group() === 'operator')
           return section(
             `<span class="kicker">Modelo · rascunho</span><h2>${escape(d.opName)}</h2><p>${escape(d.suggestion)} · ${escape(d.minutes)} min</p>Estilo ${colors[d.opStyle][0]}<div class="swatch" style="background:${colors[d.opStyle][1]}"></div><small>Dados de demonstração. Sem publicação real.</small>`,
@@ -2020,10 +2151,18 @@
         )
           .map(([v, t]) => `<option value="${v}" ${state === v ? 'selected' : ''}>${t}</option>`)
           .join('')}</select></label><small>Dados fictícios · sem envio</small></footer>`;
+        if (p === 'invite' && state === 'invalid' && !Object.keys(inviteErrors).length)
+          inviteErrors = {
+            firstName: 'Informe o nome.',
+            lastName: 'Informe o sobrenome.',
+            email: 'E-mail inválido.',
+          };
         const visibleBody = hide ? '' : bodies();
-        const back = stack.length
-          ? button('Voltar', 'back')
-          : '<a href="index.html" class="btn-secondary">Voltar ao índice</a>';
+        const back = ['members', 'invite'].includes(p)
+          ? button('Cancelar', 'cancelTeam')
+          : stack.length
+            ? button('Voltar', 'back')
+            : '<a href="index.html" class="btn-secondary">Voltar ao índice</a>';
         const primary = button(label(), 'next', 'btn-primary');
         const actions = hide || p === 'dashboard' || isCatalog ? '' : primary + back;
         const controls = `<div class="fb-buttons">${actions}</div>`;
@@ -2042,7 +2181,28 @@
           return;
         }
         const bar = root.querySelector('.dashboard-topbar');
-        bar.querySelector('h1').textContent = navTitle;
+        bar.querySelector('h1').textContent = ['invite', 'members'].includes(p) ? title : navTitle;
+        if (['invite', 'members'].includes(p)) {
+          bar.querySelector('.topbar-brand').outerHTML =
+            `<a href="manager-01-setup.html?case=salon&page=team" data-act="cancelTeam" style="display:flex;align-items:center;gap:0.375rem;color:var(--ba-text);text-decoration:none;font-size:0.9375rem;font-weight:500;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      <span style="font-weight:600;font-size:0.9375rem;color:var(--ba-text);">Equipe</span>
+    </a>
+    `;
+          for (const link of root.querySelectorAll('.sidebar-nav-item,.bottom-sheet-item'))
+            link.classList.toggle('active', link.href.includes('/equipe/'));
+        }
+        if (p === 'invite')
+          bar
+            .querySelector('.topbar-date')
+            .insertAdjacentHTML(
+              'beforebegin',
+              '<span class="role-badge ' +
+                (invite.role === 'Gerente' ? 'role-badge-manager' : 'role-badge-staff') +
+                '">' +
+                invite.role +
+                '</span>',
+            );
         if (!operator) {
           for (const item of root.querySelectorAll('.sidebar-tenant-name,.topbar-tenant-name'))
             item.textContent = d.name;
@@ -2066,7 +2226,7 @@
             .querySelector('.topbar-date')
             .insertAdjacentHTML('beforebegin', '<span class="badge-trial">Rascunho</span>');
         const cardTitle = `<h2 class="section-card-title guided-title" tabindex="-1">${title}</h2>`;
-        const intro = `${cardTitle}${ch < 5 ? `<div class="row"><p class="section-card-sub">${sim ? 'Simulação de reserva' : `Etapa ${ch + 1} de 5 · ${chap[ch]}`}</p>${hide ? '' : button('Salvar e sair', 'pause', 'text')}</div>` : ''}`;
+        const intro = `${cardTitle}${ch < 5 ? `<div class="row"><p class="section-card-sub">${sim ? 'Simulação de reserva' : `Etapa ${ch + 1} de 5 · ${chap[ch]}`}</p>${hide || ['members', 'invite'].includes(p) ? '' : button('Salvar e sair', 'pause', 'text')}</div>` : ''}`;
         const main = root.querySelector('.dashboard-body');
         if (hide || isCatalog || p === 'dashboard') {
           main.innerHTML = `<section class="section-card">${intro}${content}${result}</section>${foot}`;
@@ -2100,7 +2260,8 @@
         if (e.key === 'Escape') closeSheet();
       });
       function save() {
-        if (group() === 'operator' || state !== 'normal') return;
+        if (group() === 'operator' || state !== 'normal' || p === 'members' || p === 'invite')
+          return;
         try {
           const prior = JSON.parse(localStorage.getItem(key));
           if (prior && revision && prior.revision !== revision) {
@@ -2116,7 +2277,17 @@
           return false;
         }
       }
+      let previousSelection = d.roster.map((m) => m.selected);
       function go(target) {
+        if (target === 'members' && p !== 'members') {
+          previousSelection = d.roster.map((m) => m.selected);
+          memberFilter = 'all';
+        }
+        if (target === 'invite' && p !== 'invite') {
+          invite = { firstName: '', lastName: '', email: '', role: 'Equipe' };
+          inviteErrors = {};
+        }
+
         if (target === 'model' || target === 'hours') d.solo = false;
         if (target !== p) stack.push(p);
         p = target;
@@ -2149,7 +2320,7 @@
           d.slot = '';
           d.selected = 0;
         }
-        if (['team', 'rooms', 'services'].includes(p)) {
+        if (['rooms', 'services'].includes(p)) {
           for (const k of Object.keys(d)) if (/^(eligible|need)\d/.test(k)) delete d[k];
         }
         if (p === 'team' || p === 'match') d.person = '';
@@ -2171,6 +2342,19 @@
         }
       }
       document.oninput = (e) => {
+        if (e.target.dataset.invite) {
+          const k = e.target.dataset.invite;
+          invite[k] = e.target.value;
+          delete inviteErrors[k];
+          el('error-' + k).textContent = '';
+          e.target.classList.remove('fb-field-invalid');
+          e.target.setAttribute('aria-invalid', 'false');
+          if (state === 'invalid') {
+            state = 'normal';
+            el('result').innerHTML = '';
+          }
+          return;
+        }
         if (e.target.dataset.key) update(e);
       };
       document.onchange = (e) => {
@@ -2193,6 +2377,7 @@
         if (b.tagName === 'A') e.preventDefault();
         const [action, x, y] = b.dataset.act.split(':');
         if (action === 'clear') {
+          inviteErrors = {};
           state = 'normal';
           feedback = '';
           return render();
@@ -2211,7 +2396,78 @@
           case 'list':
             d.catalogPage = Number(x);
             break;
+          case 'role':
+            invite.role = x;
+            break;
+          case 'memberFilter':
+            memberFilter = x;
+            break;
+          case 'toggleMember': {
+            const m = d.roster.find((m) => m.id === x);
+            if (m && !m.inactive) m.selected = !m.selected;
+            break;
+          }
+          case 'cancelTeam':
+            if (p === 'members') d.roster.forEach((m, i) => (m.selected = !!previousSelection[i]));
+            if (
+              p === 'invite' &&
+              (invite.firstName || invite.lastName || invite.email) &&
+              !confirm(
+                'Você tem um convite não enviado. Se sair agora, os dados preenchidos serão perdidos.',
+              )
+            )
+              return;
+            p = 'team';
+            if (stack.at(-1) === 'team') stack.pop();
+            return go('team');
           case 'next':
+            if (p === 'invite' || p === 'members') {
+              if (p === 'members' && !roster().length) {
+                state = 'invalid';
+                return render();
+              }
+              if (p === 'invite') {
+                const email = invite.email.trim().toLowerCase();
+                inviteErrors = {};
+                if (!invite.firstName.trim()) inviteErrors.firstName = 'Informe o nome.';
+                if (!invite.lastName.trim()) inviteErrors.lastName = 'Informe o sobrenome.';
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+                  inviteErrors.email = 'E-mail inválido.';
+                const existing = d.roster.find((m) => m.email === email);
+                if (existing)
+                  inviteErrors.email = existing.inactive
+                    ? 'Cadastro inativo. Revise em Equipe.'
+                    : 'Este e-mail já está na equipe. Use Selecionar da equipe.';
+                if (Object.keys(inviteErrors).length) {
+                  state = 'invalid';
+                  render();
+                  document.querySelector('.fb-field-invalid')?.focus();
+                  return;
+                }
+                d.roster.push({
+                  id: 'staff' + d.roster.length,
+                  name: invite.firstName.trim() + ' ' + invite.lastName.trim(),
+                  email,
+                  role: invite.role,
+                  selected: true,
+                  pending: true,
+                });
+              }
+              const invited = p === 'invite';
+              d.person = '';
+              if (stack.at(-1) === 'team') stack.pop();
+              p = 'team';
+              go('team');
+              if (state === 'normal') {
+                feedback = invited
+                  ? 'Convite simulado para ' +
+                    d.roster.at(-1).email +
+                    '. Você já pode escolher os serviços dessa pessoa.'
+                  : 'Equipe selecionada.';
+                render();
+              }
+              return;
+            }
             if (p === 'shop') d.approved = false;
             if (p === 'slot' && (!d.day || !slots().includes(d.slot))) d.approved = false;
             if (

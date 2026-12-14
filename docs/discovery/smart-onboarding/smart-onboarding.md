@@ -24,6 +24,8 @@ A manager can turn the way they describe their business into a working appointme
 - 2026-12-14 — Can a professional be scheduled without an invitation? Prefer separation where supported. Existing active records including managers may be scheduled before first sign-in. A new appointment-only identity without an invitation requires a separate domain decision.
 - 2026-12-14 — How do we teach booking? Offer a customer rehearsal followed by a simulated manager view. Keep real bookings, messages and occupancy untouched.
 
+- 2026-12-14 — Where do people enter the flow? At “Quem atende?”, select existing members or explicitly invite a new member. The invite is a real access decision in the product and simulated only in discovery. Allow assigning services while first login is pending.
+
 ## Working documents
 
 | Question                                                | Discovery                                                  |

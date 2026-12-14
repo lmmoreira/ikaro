@@ -80,11 +80,11 @@
   2. Reuse existing wrappers or link eligible staff and define rooms and devices.
   3. Review shared hours and exceptions.
 - **Alternative Flows:**
-  - **A1:** No active match keeps the draft incomplete. Invitation is a separate explicit Staff action. Concurrent deactivation or duplicate wrapping forces a refresh.
+  - **A1:** No active match keeps the draft incomplete. Offer existing member selection or an explicit Staff invitation. A new invitation returns an active staff ID immediately. Select it and return to service assignments with login pending. A failed draft link must not resend the invitation. Concurrent deactivation or duplicate wrapping forces a refresh.
   - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
 - **Postconditions:** Each applied staff reference resolves once. No invitation is sent by editing a name.
-- **Events Triggered:** None.
+- **Events Triggered:** StaffInvited only through the existing explicit invitation command. Selection alone emits none.
 - **Contract reference:** A04/A05
 
 ### **CAND-06: Configure compatibility and stages**

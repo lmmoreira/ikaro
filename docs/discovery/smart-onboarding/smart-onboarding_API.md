@@ -100,3 +100,9 @@ All non-success responses use RFC 9457 per [API standards](../../API_CONTRACTS.m
 | 503 transient lock or service failure                         | Show retry. After ambiguous write outcomes reconcile request ID before repeating.                     |
 
 Contract tests cover two simultaneous managers, stale browser tabs, revoked access, wrong tenant references, archived definitions, repeated submits, disconnect after commit, and absence of write calls in rehearsal.
+
+## Staff invitation handoff for CAND-05
+
+The existing [StaffController](../../../apps/bff/src/features/staff/staff.controller.ts) exposes manager-only GET /staff and POST /staff/invite. The latter returns 201 with staffId, email, role and isActive. A null Google ID produces PENDING in the [list mapper](../../../apps/bff/src/features/staff/staff.mapper.ts). Booking checks isActive independently. Use the returned ID to select the person and then resolve or create the Booking resource through the reviewed scheduling plan.
+
+Important distinction for retries. [InviteStaffUseCase](../../../apps/backend/src/contexts/staff/application/use-cases/invite-staff.use-case.ts) rejects a linked address but can re-invite an unlinked one, updating role and name. A list precheck alone cannot prevent a race. Before promotion decide how to protect create-only intent under concurrent invitations. Require an explicit resend operation for pending members. Never replay a possibly successful invite as a side effect of saving the shared draft.
