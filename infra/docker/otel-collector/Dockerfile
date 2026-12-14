@@ -6,7 +6,7 @@
 # Originally pinned 2026-08-04 to 0.157.0 (M17-S34). Current digest is
 # otel/opentelemetry-collector-contrib:0.161.0 (confirmed 2026-09-22 via the
 # image's org.opencontainers.image.version label).
-FROM otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+FROM otel/opentelemetry-collector-contrib@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
 
 # Explicit non-root USER (Snyk IaC hardening). The base image already runs as
 # 10001:10001 by default (confirmed empirically via `docker inspect` on this
