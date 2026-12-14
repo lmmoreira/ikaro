@@ -787,10 +787,10 @@ Customer clicks "Cancel"
 - **State change:** `platform.tenants.is_active = false`
 - **Data:**
   ```json
-  { "reason": "string" }
+  { "deactivationId": "uuid-v7", "reason": "string" }
   ```
   (`tenantId` is the envelope's own field.)
-- **Consumers:** Billing (`cancel-subscription-on-tenant-deactivation`) → cancels any open charge locally and at the provider, clears `cancelAt`, suspends the subscription as `CANCELED` and starts the clean-up clock — it raises only `SubscriptionSuspended` (reason `CANCELED`; `Subscription.suspendCanceled` raises no `SubscriptionCancelled`), on which hotsite revalidation hangs (the access cache is invalidated best-effort by the saving use case, not by a consumer); ignore stale events after reactivation, preserve concurrent suspensions and skip exempt or purging tenants; `audit-log` (`PlatformAuditLogHandler`)
+- **Consumers:** Billing (`cancel-subscription-on-tenant-deactivation`) → cancels any open charge locally and at the provider, clears `cancelAt`, suspends the subscription as `CANCELED` and starts the clean-up clock — it raises only `SubscriptionSuspended` (reason `CANCELED`; `Subscription.suspendCanceled` raises no `SubscriptionCancelled`), on which hotsite revalidation hangs (the access cache is invalidated best-effort by the saving use case, not by a consumer); verify the persisted generation under lock, ignore stale events after reactivation, preserve concurrent suspensions and skip exempt or purging tenants; `audit-log` (`PlatformAuditLogHandler`)
 
 ---
 
@@ -822,8 +822,8 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 
 #### **SubscriptionReactivated**
 - **Trigger:** a recovery charge was paid, an `exempt` flag was set on a suspended tenant, or an `OPERATOR` suspension was lifted (`unsuspend`). *Built in M25-S15b for the operator paths (`unsuspend` and setting `exempt` on a suspended tenant); its consumers so far are `audit-log` (`BillingAuditLogHandler`) and, since M25-S25, Platform's hotsite revalidation (`revalidate-hotsite-on-reactivation`), and, since M26-S12, Notification's `send-subscription-reactivated-notification` (see Consumers).*
-- **Data:** `subscriptionId`, `reactivatedAt`, `suspendedAt` (the start of the suspension being closed; lets a consumer pair the reactivation with its suspension without reading Billing); `recipientEmail?` (added in M26-S03); `exempt` (boolean, added in M26-S03: `true` only when the reactivation is the operator making the tenant exempt, UC-137 A3)
-- **Consumers:** Platform (consumer `activate-tenant-on-reactivation`, planned in M27: calls `Tenant.activate()` after verifying the transition is current and the inactive tenant is operational in Billing with no purge, never for a plain suspend/unsuspend); Notification (consumer `send-subscription-reactivated-notification`, built in M26-S12; skips the email and writes no log row when `exempt` is `true`: an exempt tenant is never emailed about billing, and a `null` `recipientEmail` alone means "no billing email set", which falls back to the managers); hotsite revalidation (Platform, consumer `revalidate-hotsite-on-reactivation`, built in M25-S25, same use case and rules); `audit-log` (the access cache is invalidated by the state-changing use case, not by a consumer)
+- **Data:** `subscriptionId`, `deactivationId?` (M27, only when closing the corresponding operator deactivation), `reactivatedAt`, `suspendedAt` (the start of the suspension being closed; lets a consumer pair the reactivation with its suspension without reading Billing); `recipientEmail?` (added in M26-S03); `exempt` (boolean, added in M26-S03: `true` only when the reactivation is the operator making the tenant exempt, UC-137 A3)
+- **Consumers:** Platform (consumer `activate-tenant-on-reactivation`, planned in M27: calls `Tenant.activate()` only on matching generation after verifying the transition is current and the inactive tenant is operational in Billing with no purge, never for a plain suspend/unsuspend); Notification (consumer `send-subscription-reactivated-notification`, built in M26-S12; skips the email and writes no log row when `exempt` is `true`: an exempt tenant is never emailed about billing, and a `null` `recipientEmail` alone means "no billing email set", which falls back to the managers); hotsite revalidation (Platform, consumer `revalidate-hotsite-on-reactivation`, built in M25-S25, same use case and rules); `audit-log` (the access cache is invalidated by the state-changing use case, not by a consumer)
 
 #### **SubscriptionCancelled**
 - **Raised by (built, M26-S20):** `Subscription.scheduleCancel` (`immediate: false`, `cancelAt` = the end of the last paid period) and `Subscription.cancelNow` (`immediate: true`, `cancelAt` = now, together with `SubscriptionSuspended` reason `CANCELED`), inside `CancelSubscriptionUseCase`'s transaction. Undoing a scheduled cancel (reactivate) raises no event.
@@ -860,13 +860,13 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 
 #### **TenantPurgeWarning** *(M27 — not implemented; no event class exists yet; the notification template key, its mapping and both locale entries already exist from M26-S11)*
 - **Trigger:** the purge job at 30 and 7 days before the clean-up deadline (UC-132, M27); deduped by `purge_warning_30_sent_at` / `purge_warning_7_sent_at`, cleared on reactivation
-- **Data:** `subscriptionId`, `suspendedAt` (episode), `suspensionReason`, `daysBefore` (30 or 7), `purgeAt`, `recipientEmail?`. Show `purgeDate` with support guidance for OPERATOR and payment guidance only for eligible recovery.
+- **Data:** `noticeId` (unique per deadline revision and threshold), `subscriptionId`, `suspendedAt` (episode), `suspensionReason`, `daysBefore` (30 or 7), `purgeAt`, `recipientEmail?`. Show `purgeDate` with support guidance for OPERATOR and payment guidance only for eligible recovery.
 - **Consumers:** Notification (`skipWhenSuspended: false`, billing email else managers) and audit-log. Verify the episode and fence before sending. Persist a durable receipt of confirmed send for Billing (UC-132).
 
 #### **TenantPurgeWarningSent** *(M27-S22, planned)*
-- **Trigger:** Notification confirms a warning send and commits its receipt to the outbox. Use a stable episode/threshold deduplication key. No address in the receipt.
-- **Data:** `subscriptionId`, `suspendedAt`, `daysBefore`, `purgeAt`, `sentAt`.
-- **Consumers:** Billing (`skipWhenSuspended: false`) verifies tenant, episode, deadline and threshold under B-R1. Ignore duplicate, stale and already purging episodes. Notification registers the audit subscription.
+- **Trigger:** Notification confirms a warning send and commits its receipt to the outbox. Use a stable episode/threshold/deadline revision deduplication key. No address in the receipt.
+- **Data:** `noticeId`, `subscriptionId`, `suspendedAt`, `daysBefore`, `purgeAt`, `sentAt`.
+- **Consumers:** Billing (`skipWhenSuspended: false`) verifies tenant, current notice ID, episode, deadline and threshold under B-R1. Ignore duplicate, stale and already purging episodes. Notification registers the audit subscription.
 
 #### **TenantPurgeRequested** *(M27 — not implemented; no event class exists yet)*
 - **Trigger:** admission for `SUSPENSION_AGE`, `SELF_SERVICE_DISCARD` or `OPERATOR_REQUEST` (including UC-150), or a retry/repair before eight steps. Enqueue atomically with the admission or recovery decision. The transport dispatches after commit.
