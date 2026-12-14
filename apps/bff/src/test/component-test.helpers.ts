@@ -64,6 +64,7 @@ export async function createTestApp(options: { realBackendHttp?: boolean } = {})
     patch: jest.fn(),
     put: jest.fn(),
     delete: jest.fn(),
+    getWithoutTenant: jest.fn(),
     getForPublic: jest.fn(),
     postForPublic: jest.fn(),
     postWithoutTenant: jest.fn(),

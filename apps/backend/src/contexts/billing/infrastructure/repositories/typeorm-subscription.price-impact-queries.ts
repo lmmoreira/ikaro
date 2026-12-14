@@ -54,6 +54,7 @@ export async function listSubscriptionsAffectedByPriceChange(
     .where('s.countryCode = :country', { country: query.countryCode })
     .andWhere('s.status IN (:...statuses)', { statuses: AFFECTED_STATUSES })
     .andWhere('NOT s.exempt')
+    .andWhere('s.purgeRequestedAt IS NULL')
     .andWhere(`EXISTS (${probe.sql})`)
     .setParameters(probe.params);
   if (query.afterTenantId) builder.andWhere('s.tenantId > :after', { after: query.afterTenantId });
@@ -92,6 +93,7 @@ export async function listUsedPriceKeys(
     .distinct(true)
     .where('s.countryCode = :country', { country: countryCode })
     .andWhere('NOT s.exempt')
+    .andWhere('s.purgeRequestedAt IS NULL')
     .andWhere('i.endsAt IS NULL')
     .orderBy('i.featureKey', 'ASC')
     .addOrderBy('i.tier', 'ASC')

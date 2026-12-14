@@ -100,4 +100,42 @@ describe('evaluateTenantAccess', () => {
       'TENANT_SUSPENDED',
     );
   });
+  describe('a tenant with a purge requested (M27)', () => {
+    const PURGING: TenantAccessView = { operational: false, features: [], purging: true };
+    const ROLES = ['MANAGER', 'STAFF', 'CUSTOMER', undefined] as const;
+
+    it.each(SUSPENSION_ACCESS_POLICIES)(
+      'purging_denied_under_every_policy: %s refuses every role, the unauthenticated included',
+      (policy) => {
+        for (const role of ROLES) {
+          expect(evaluateTenantAccess(PURGING, { policy }, role)).toBe('TENANT_SUSPENDED');
+        }
+      },
+    );
+
+    it('purging_denied_under_manager_billing: the manager of a purging tenant is refused', () => {
+      expect(evaluateTenantAccess(PURGING, { policy: 'MANAGER_BILLING' }, 'MANAGER')).toBe(
+        'TENANT_SUSPENDED',
+      );
+    });
+
+    it('is denied even when the answer still says operational (a defensive pairing)', () => {
+      const odd: TenantAccessView = { operational: true, features: [], purging: true };
+      expect(evaluateTenantAccess(odd, { noFeatureGate: true }, 'MANAGER')).toBe(
+        'TENANT_SUSPENDED',
+      );
+    });
+
+    it('purging false or absent changes nothing', () => {
+      const plain: TenantAccessView = { operational: false, features: [] };
+      expect(evaluateTenantAccess(plain, { policy: 'MANAGER_BILLING' }, 'MANAGER')).toBe('ALLOW');
+      expect(
+        evaluateTenantAccess(
+          { ...plain, purging: false },
+          { policy: 'MANAGER_BILLING' },
+          'MANAGER',
+        ),
+      ).toBe('ALLOW');
+    });
+  });
 });

@@ -8,6 +8,7 @@ import {
   BILLING_ACCOUNT_REPOSITORY,
   IBillingAccountRepository,
 } from '../ports/billing-account-repository.port';
+import { assertNotPurging } from '../helpers/purge-refusal.helper';
 import { resolveBillingRecipientEmail } from '../helpers/billing-recipient-email.helper';
 import { OperatorAudit } from '../../domain/operator-audit';
 import {
@@ -18,6 +19,10 @@ import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
 } from '../ports/subscription-repository.port';
+import {
+  ITenantPurgeJobRepository,
+  TENANT_PURGE_JOB_REPOSITORY,
+} from '../ports/tenant-purge-job-repository.port';
 import {
   loadSubscriptionForUpdate,
   type OperatorBillingStateResult,
@@ -36,8 +41,9 @@ export type UnsuspendTenantUseCaseResult = OperatorBillingStateResult;
 
 /**
  * UC-111: lifts an `OPERATOR` suspension, and only that one (`409 BILLING_UNSUSPEND_NOT_ALLOWED`
- * for a payment-based suspension). Raises `SubscriptionReactivated`. A tenant that is not suspended
- * is already in the requested state: a no-op, with no audit row and no event.
+ * for a payment-based suspension), and `409` too for a tenant with a purge requested (UC-134 A1:
+ * `BILLING_PURGE_IN_PROGRESS`, or `BILLING_REACTIVATE_NOT_ALLOWED` once purged). Raises `SubscriptionReactivated`. A tenant that is not
+ * suspended is already in the requested state: a no-op, with no audit row and no event.
  */
 @Injectable()
 export class UnsuspendTenantUseCase {
@@ -47,6 +53,7 @@ export class UnsuspendTenantUseCase {
     @Inject(OPERATOR_AUDIT_REPOSITORY) private readonly audits: IOperatorAuditRepository,
     @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
     @Inject(CLOCK) private readonly clock: IClock,
+    @Inject(TENANT_PURGE_JOB_REPOSITORY) private readonly purgeJobs: ITenantPurgeJobRepository,
   ) {}
 
   async execute(input: UnsuspendTenantUseCaseInput): Promise<UnsuspendTenantUseCaseResult> {
@@ -55,6 +62,7 @@ export class UnsuspendTenantUseCase {
     const account = await this.accounts.findByTenantId(input.tenantId);
     return this.txManager.run(async () => {
       const subscription = await loadSubscriptionForUpdate(this.subscriptions, input.tenantId);
+      await assertNotPurging(subscription, this.purgeJobs);
       const now = this.clock.now();
       const recipientEmail = resolveBillingRecipientEmail(subscription.exempt, account);
       if (subscription.unsuspendOperator(now, input.correlationId, recipientEmail)) {

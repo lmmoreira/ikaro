@@ -25,7 +25,16 @@ import {
   type BillingProviderRegistryPort,
   type ProviderPaymentLink,
 } from '../ports/billing-provider.port';
+import { assertNotPurging } from '../helpers/purge-refusal.helper';
 import { CHARGE_REPOSITORY, IChargeRepository } from '../ports/charge-repository.port';
+import {
+  ISubscriptionRepository,
+  SUBSCRIPTION_REPOSITORY,
+} from '../ports/subscription-repository.port';
+import {
+  ITenantPurgeJobRepository,
+  TENANT_PURGE_JOB_REPOSITORY,
+} from '../ports/tenant-purge-job-repository.port';
 
 export interface GetOrRegenerateChargePaymentLinkUseCaseInput {
   tenantId: string;
@@ -58,6 +67,8 @@ function toResponse(
  * incomplete billing identity (the held recovery charge) is `BillingAddressRequiredError`, anything
  * else `BillingProviderUnavailableError`, and neither makes a provider call.
  *
+ * A tenant with a purge requested is refused first (`assertNotPurging`, M27-S03).
+ *
  * M26-D3: the provider is called with no transaction and no lock held. The write that follows is one
  * short transaction under the charge row lock (B-C1, no B-R1: it changes charge columns and reads
  * nothing from the subscription) on a fresh read, because a webhook can have settled the charge in
@@ -74,11 +85,20 @@ export class GetOrRegenerateChargePaymentLinkUseCase {
     @Inject(BILLING_PROVIDER_REGISTRY) private readonly registry: BillingProviderRegistryPort,
     @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
     @Inject(CLOCK) private readonly clock: IClock,
+    @Inject(SUBSCRIPTION_REPOSITORY) private readonly subscriptions: ISubscriptionRepository,
+    @Inject(TENANT_PURGE_JOB_REPOSITORY) private readonly purgeJobs: ITenantPurgeJobRepository,
   ) {}
 
   async execute(
     input: GetOrRegenerateChargePaymentLinkUseCaseInput,
   ): Promise<GetOrRegenerateChargePaymentLinkUseCaseResult> {
+    // UC-134 A1: a tenant with a purge requested is refused before any charge is read, so no early
+    // return below (paid, usable link) can hand it a link. The fresh read bypasses the access cache.
+    // This pre-call refusal does not fence a provider call already in flight (`store()`: M27-S03b).
+    await assertNotPurging(
+      await this.subscriptions.findFreshByTenantId(input.tenantId),
+      this.purgeJobs,
+    );
     const charge = await this.charges.findById(input.tenantId, input.chargeId);
     if (charge === null) throw new ChargeNotFoundError(input.chargeId);
     this.assertPayable(charge);

@@ -6,6 +6,7 @@ export type MockBackendHttpService = {
   patch: jest.Mock;
   put: jest.Mock;
   delete: jest.Mock;
+  getWithoutTenant: jest.Mock;
   getForPublic: jest.Mock;
   postForPublic: jest.Mock;
   postWithoutTenant: jest.Mock;
@@ -21,6 +22,7 @@ export function makeBackendHttp(
     delete: jest.fn(),
     patch: jest.fn(),
     put: jest.fn(),
+    getWithoutTenant: jest.fn(),
     getForPublic: jest.fn(),
     postForPublic: jest.fn(),
     postWithoutTenant: jest.fn(),

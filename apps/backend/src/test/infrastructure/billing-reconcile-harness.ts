@@ -1,3 +1,4 @@
+import { InMemoryTenantPurgeJobRepository } from '../repositories/billing/in-memory-tenant-purge-job.repository';
 import { ReconcileChargesJob } from '../../contexts/billing/application/jobs/reconcile-charges.job';
 import { ChargeProviderSyncService } from '../../contexts/billing/application/services/charge-provider-sync.service';
 import { ProviderAccountsService } from '../../contexts/billing/application/services/provider-accounts.service';
@@ -42,12 +43,15 @@ export function createReconcileHarness() {
     base.txManager,
     base.clock,
   );
+  const purgeJobs = new InMemoryTenantPurgeJobRepository();
   const paymentLink = new GetOrRegenerateChargePaymentLinkUseCase(
     base.charges,
     base.accounts,
     registry,
     base.txManager,
     base.clock,
+    base.subscriptions,
+    purgeJobs,
   );
   const providerAccounts = new ProviderAccountsService(base.subscriptions, registry);
   const kpiRepository = new InMemoryBillingKpiRepository();
@@ -74,6 +78,7 @@ export function createReconcileHarness() {
     recordPass,
     recordReturn,
     paymentLink,
+    purgeJobs,
     reconcile,
   };
 }

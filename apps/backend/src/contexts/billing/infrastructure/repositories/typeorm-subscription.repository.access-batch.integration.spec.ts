@@ -33,8 +33,11 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
     tenantId: string,
     status: string,
     featureKeys: string[] = ['HOTSITE'],
+    options: { purgeRequested?: boolean; exempt?: boolean } = {},
   ): Promise<void> => {
     const subscription = new SubscriptionEntityBuilder().withTenantId(tenantId);
+    if (options.purgeRequested) subscription.withPurgeRequestedAt(new Date(NOW.getTime() - 1000));
+    if (options.exempt) subscription.withExempt(true);
     if (status === 'SUSPENDED') {
       subscription.withSuspension('NON_PAYMENT', new Date(NOW.getTime() - 1000));
     } else {
@@ -104,16 +107,56 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
       expect(ids).not.toContain(trialing);
     });
 
-    it('is served by the partial index on suspended_at, not a sequential scan', async () => {
-      await seed(newTenant(), 'SUSPENDED');
+    it('includes a purge-requested tenant whatever its status, an exempt one too, and no unmarked one', async () => {
+      const marked = {
+        active: newTenant(),
+        exempt: newTenant(),
+        trialing: newTenant(),
+        pastDue: newTenant(),
+        suspended: newTenant(),
+      };
+      const unmarked = newTenant();
+      await seed(marked.active, 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.exempt, 'ACTIVE', ['HOTSITE'], { purgeRequested: true, exempt: true });
+      await seed(marked.trialing, 'TRIALING', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.pastDue, 'PAST_DUE', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.suspended, 'SUSPENDED', ['HOTSITE'], { purgeRequested: true });
+      await seed(unmarked, 'ACTIVE');
 
-      // The status index also serves `status = 'SUSPENDED'` but needs a sort; statistics gathered
-      // before the suspended row exists make the two tie (TD73), so the suspended-at index is the
-      // only one of the table the plan may use.
+      const ids = await repo.listSuspendedTenantIds();
+
+      expect(ids).toEqual(expect.arrayContaining(Object.values(marked)));
+      expect(ids).not.toContain(unmarked);
+      // One id per tenant: a suspended AND marked tenant is not listed twice.
+      expect(ids.filter((id) => id === marked.suspended)).toHaveLength(1);
+    });
+
+    it("leaves tenant B out when only tenant A's purge was requested (tenant isolation)", async () => {
+      const purged = newTenant();
+      const other = newTenant();
+      await seed(purged, 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
+      await seed(other, 'ACTIVE');
+
+      const ids = await repo.listSuspendedTenantIds();
+
+      expect(ids).toContain(purged);
+      expect(ids).not.toContain(other);
+    });
+
+    it('reads no sequential scan: both partial indexes (suspended_at, purge_requested_at) serve it', async () => {
+      await seed(newTenant(), 'SUSPENDED');
+      await seed(newTenant(), 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
+
+      // The two partial indexes are the only ones of the table the plan may use (TD73: statistics
+      // gathered before the rows exist make competing indexes tie). The real plan is recorded in the
+      // PR description; the contract is "no sequential scan, each predicate served by its own partial index".
       const plan = await explain(repo.buildSuspendedIdsQuery(), {
         onlyIndex: {
           table: 'billing.subscriptions',
-          keep: 'IDX_billing_subscriptions_suspended_at',
+          keep: [
+            'IDX_billing_subscriptions_suspended_at',
+            'IDX_billing_subscriptions_purge_requested_at',
+          ],
         },
       });
 
@@ -122,6 +165,9 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
         (n) => n['Relation Name'] === 'subscriptions',
       );
       expect(plan).toUseIndex('IDX_billing_subscriptions_suspended_at', {
+        relation: 'subscriptions',
+      });
+      expect(plan).toUseIndex('IDX_billing_subscriptions_purge_requested_at', {
         relation: 'subscriptions',
       });
       expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
@@ -171,6 +217,40 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
       expect(ids).toContain(ended);
     });
 
+    it('includes a purge-requested tenant whatever its status or entitlement, an exempt and a trial one too', async () => {
+      const marked = {
+        entitledActive: newTenant(),
+        exempt: newTenant(),
+        trialing: newTenant(),
+        suspended: newTenant(),
+      };
+      const unmarkedEntitled = newTenant();
+      await seed(marked.entitledActive, 'ACTIVE', ['HOTSITE', 'LEAD_FORM'], {
+        purgeRequested: true,
+      });
+      await seed(marked.exempt, 'ACTIVE', ['HOTSITE', 'LEAD_FORM'], {
+        purgeRequested: true,
+        exempt: true,
+      });
+      await seed(marked.trialing, 'TRIALING', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.suspended, 'SUSPENDED', ['HOTSITE'], { purgeRequested: true });
+      await seed(unmarkedEntitled, 'ACTIVE', ['HOTSITE', 'LEAD_FORM']);
+
+      const ids = await repo.findTenantIdsNotEntitledTo('LEAD_FORM', NOW);
+
+      expect(ids).toEqual(expect.arrayContaining(Object.values(marked)));
+      expect(ids).not.toContain(unmarkedEntitled);
+    });
+
+    it('does not let the purge OR escape the operational conjunction (an unmarked suspended tenant stays out)', async () => {
+      const suspended = newTenant();
+      await seed(suspended, 'SUSPENDED', ['HOTSITE']);
+
+      const ids = await repo.findTenantIdsNotEntitledTo('LEAD_FORM', NOW);
+
+      expect(ids).not.toContain(suspended);
+    });
+
     it('returns ids only: asking about one feature never exposes another tenant’s features', async () => {
       await seed(newTenant(), 'ACTIVE', ['HOTSITE', 'BOOKING']);
 
@@ -188,6 +268,29 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
         'a scan of subscription_items',
         (n) => n['Relation Name'] === 'subscription_items',
       );
+      expect(plan).toHaveNoSeqScan({ relation: 'subscription_items' });
+    });
+
+    it('serves the purge branch with its partial index and still probes the items index (plan recorded)', async () => {
+      await seed(newTenant(), 'ACTIVE', ['HOTSITE']);
+      await seed(newTenant(), 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
+
+      const plan = await explain(repo.buildNotEntitledQuery('LEAD_FORM', NOW), {
+        onlyIndex: [
+          {
+            table: 'billing.subscriptions',
+            keep: [
+              'IDX_billing_subscriptions_status_past_due_since',
+              'IDX_billing_subscriptions_purge_requested_at',
+            ],
+          },
+        ],
+      });
+
+      expect(plan).toUseIndex('IDX_billing_subscriptions_purge_requested_at', {
+        relation: 'subscriptions',
+      });
+      expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
       expect(plan).toHaveNoSeqScan({ relation: 'subscription_items' });
     });
   });
