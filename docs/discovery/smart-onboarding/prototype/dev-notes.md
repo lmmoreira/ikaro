@@ -99,6 +99,8 @@ For initial solo setup choose BeloAuto, continue through category, select “Con
 
 **Props:** `items: DraftService[], currency: string`
 
+“Dividir o atendimento em partes” suggests two editable durations that sum to the original. Show the live sum including waits alongside one price for the entire service. “Usar duração única” carries the sum back. Reopening restores the parts if the duration still matches. Screen 8 collects assignments only.
+
 **BFF call:** A05
 
 | Field or transition | Rule                                                                                                                                    | Error message                                           |
@@ -202,7 +204,7 @@ For initial solo setup choose BeloAuto, continue through category, select “Con
 
 **Mobile notes:** Use stacked cards with visible labels and individually reachable controls. Preserve selection when moving between groups.
 
-## Screen 8 — Como acontece o atendimento? (`stages`)
+## Screen 8 — Quem atende em cada parte? (`stages`)
 
 [Open screen](manager-01-setup.html?case=spa&page=stages) · [Failure example](manager-01-setup.html?case=spa&page=stages&state=failure)
 
@@ -212,9 +214,9 @@ For initial solo setup choose BeloAuto, continue through category, select “Con
 
 **BFF call:** A05/A06
 
-| Field or transition | Rule                                                                                           | Error message                                      |
-| ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| stages              | Two or more ordered legs, positive lengths, nonnegative transition gaps, resolved requirements | Confira o que será feito, onde e por quanto tempo. |
+| Field or transition | Rule                                                                                           | Error message                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| stages              | Two or more ordered legs, positive lengths, nonnegative transition gaps, resolved requirements | Indique quem atende ou o que é necessário em cada parte. |
 
 **States:** load → ready / empty / denied / retry → validate → submitting → acknowledged / failed / stale → reconcile or resume.
 

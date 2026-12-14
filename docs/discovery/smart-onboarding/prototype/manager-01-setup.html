@@ -1012,7 +1012,7 @@
         ['invite', 'Convidar membro', 1],
         ['rooms', 'Espaços e equipamentos', 1],
         ['match', 'Quem pode fazer o quê?', 1],
-        ['stages', 'Como acontece o atendimento?', 1],
+        ['stages', 'Quem atende em cada parte?', 1],
         ['hours', 'Sua semana', 2],
         ['policy', 'Regras da agenda', 2],
         ['review', 'Confira antes de aplicar', 2],
@@ -1248,11 +1248,60 @@
               0,
             )
           : Number(s.min);
+      const invalidTiming = (s) =>
+        s.parts.some(
+          ([name, min, gap]) =>
+            !name.trim() ||
+            !Number.isInteger(+min) ||
+            +min < 1 ||
+            !Number.isInteger(+gap) ||
+            +gap < 0,
+        );
+      const calculation = (s) =>
+        s.parts
+          .flatMap(([name, min, gap], i) => [
+            (+min || 0) + ' min de ' + (name.trim() || 'parte ' + (i + 1)),
+            ...(i < s.parts.length - 1 && +gap > 0 ? [gap + ' min de espera'] : []),
+          ])
+          .join(' + ') +
+        ' = ' +
+        duration(s) +
+        ' min';
+      const editParts = (s, index) =>
+        '<p>Ajuste os tempos abaixo. O preço vale para o serviço completo.</p>' +
+        s.parts
+          .map(([title, min, gap], i) =>
+            section(
+              `<div class="row"><b>${i === 0 ? 'O que acontece primeiro?' : 'E depois?'}</b>${s.parts.length > 2 ? button('Remover', 'remove:' + index + ':' + i, 'text') : ''}</div>` +
+                field(`services.${index}.parts.${i}.0`, 'O que será feito?', title) +
+                pair(
+                  field(
+                    `services.${index}.parts.${i}.1`,
+                    'Quanto tempo leva? (min)',
+                    min,
+                    'number',
+                    'min=1',
+                  ),
+                  i < s.parts.length - 1
+                    ? field(
+                        `services.${index}.parts.${i}.2`,
+                        'Espera até a próxima parte (min)',
+                        gap,
+                        'number',
+                        'min=0',
+                      )
+                    : '',
+                ),
+            ),
+          )
+          .join('') +
+        button('+ Adicionar outra parte', 'stage:' + index) +
+        button('Usar duração única', 'single:' + index, 'text');
       const timingExample = () =>
         ({
           spa: 'Por exemplo, 30 minutos de sauna, depois uma hora de massagem.',
           wash: 'Por exemplo, o carro fica 30 minutos no box e depois vai para o polimento.',
-          salon: 'Por exemplo, uma pessoa lava o cabelo e outra faz o corte.',
+          salon: 'Por exemplo, 15 min de lavagem e 45 min de corte.',
           pet: 'Por exemplo, primeiro o banho e depois a tosa, com pessoas diferentes.',
           law: 'Por exemplo, uma triagem com a equipe antes da conversa com o advogado.',
           clinic: 'Por exemplo, primeiro o raio X e depois a consulta em outra sala.',
@@ -1340,13 +1389,15 @@
       const errors = {
         category: 'Informe seu segmento.',
         model: 'Informe pelo menos um atendimento.',
-        services: 'Selecione um serviço com nome, duração e preço válidos.',
+        services: staged().some(invalidTiming)
+          ? 'Dê um nome a cada parte e confira os minutos e as esperas.'
+          : 'Selecione um serviço com nome, duração e preço válidos.',
         team: 'Selecione pelo menos um profissional.',
         members: 'Selecione pelo menos um profissional.',
         invite: 'Revise os dados do convite.',
         rooms: 'Informe um espaço ou equipamento.',
         match: 'Escolha pelo menos um profissional por serviço.',
-        stages: 'Confira o que será feito, onde e por quanto tempo.',
+        stages: 'Indique quem atende ou o que é necessário em cada parte.',
         hours: 'Escolha dias e um horário final posterior ao início.',
         policy: 'O intervalo não pode ser negativo.',
         brand: 'Informe um título para o site.',
@@ -1503,24 +1554,25 @@
                         ? field(`services.${i}.label`, 'Serviço', s.label) +
                           pair(
                             s.split
-                              ? `<b>${duration(s)} min no total</b>`
-                              : field(`services.${i}.min`, 'Minutos', s.min, 'number', 'min=1'),
+                              ? `<div><b>Quanto tempo dura o serviço?</b><div id="span-${i}" aria-live="polite">${escape(calculation(s))}</div></div>`
+                              : field(
+                                  `services.${i}.min`,
+                                  'Quanto tempo dura o serviço? (min)',
+                                  s.min,
+                                  'number',
+                                  'min=1',
+                                ),
                             field(
                               `services.${i}.price`,
-                              'Preço (R$)',
+                              'Preço do serviço completo (R$)',
                               s.price,
                               'number',
                               'min=0.01 step=0.01',
                             ),
                           ) +
-                          check(
-                            `services.${i}.split`,
-                            'Quero marcar o tempo de cada parte deste serviço',
-                            s.split,
-                          ) +
                           (s.split
-                            ? '<p>Vamos ver o que acontece primeiro, quanto tempo leva e quem atende em cada parte.</p>'
-                            : '')
+                            ? editParts(s, i)
+                            : button('Dividir o atendimento em partes', 'split:' + i, 'text'))
                         : ''),
                   ),
                 )
@@ -1643,35 +1695,16 @@
                   return (
                     '<h3>' +
                     escape(s.label) +
-                    '</h3><p>Conte como o atendimento acontece, do início ao fim. Inclua o tempo de espera entre uma parte e outra.</p>' +
+                    '</h3><p>Indique o profissional, o espaço ou o equipamento necessário para cada parte.</p>' +
                     s.parts
-                      .map(([title, min, gap, needs], i) =>
-                        section(
-                          `<div class="row"><b>${i === 0 ? 'O que acontece primeiro?' : 'E depois?'}</b>${s.parts.length > 2 ? button('Remover', 'remove:' + index + ':' + i, 'text') : ''}</div>` +
-                            field(`services.${index}.parts.${i}.0`, 'O que será feito?', title) +
-                            pair(
-                              field(
-                                `services.${index}.parts.${i}.1`,
-                                'Quanto tempo leva? (min)',
-                                min,
-                                'number',
-                                'min=1',
-                              ),
-                              i < s.parts.length - 1
-                                ? field(
-                                    `services.${index}.parts.${i}.2`,
-                                    'Espera até a próxima parte (min)',
-                                    gap,
-                                    'number',
-                                    'min=0',
-                                  )
-                                : '',
-                            ) +
-                            field(`services.${index}.parts.${i}.3`, 'Quem atende e onde?', needs),
+                      .map(([title, min, , needs], i) =>
+                        field(
+                          `services.${index}.parts.${i}.3`,
+                          i + 1 + '. ' + title + ' (' + min + ' min) — Quem atende e onde?',
+                          needs,
                         ),
                       )
                       .join('') +
-                    button('+ Adicionar outra parte', 'stage:' + index) +
                     `<div class="summary" id="span-${index}">Total · ${duration(s)} min</div>`
                   );
                 })
@@ -2062,6 +2095,7 @@
                 s.label.trim().length > 100 ||
                 !Number.isInteger(duration(s)) ||
                 duration(s) <= 0 ||
+                (s.split && invalidTiming(s)) ||
                 s.price === '' ||
                 Number(s.price) <= 0,
             ),
@@ -2073,17 +2107,7 @@
             active().some((_, i) =>
               people().every((_, j) => d[`eligible${i}_${roster()[j].id}`] === false),
             ),
-          stages: staged().some((s) =>
-            s.parts.some(
-              ([a, b, c, t]) =>
-                !a.trim() ||
-                !Number.isInteger(+b) ||
-                b <= 0 ||
-                !Number.isInteger(+c) ||
-                c < 0 ||
-                !t.trim(),
-            ),
-          ),
+          stages: staged().some((s) => invalidTiming(s) || s.parts.some((part) => !part[3].trim())),
           hours: !working() || !d.start || !d.end || d.start >= d.end,
           policy: d.buffer === '' || d.buffer < 0,
           slot: !d.day || !slots().includes(d.slot),
@@ -2306,16 +2330,6 @@
           last = path.pop(),
           obj = path.reduce((v, k) => v[k], d);
         obj[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-        if (last === 'split' && obj.split) {
-          d.solo = false;
-          if (!obj.parts?.length) {
-            const n = Math.max(2, Number(obj.min) || 30);
-            obj.parts = [
-              ['', Math.floor(n / 2), 0, ''],
-              ['', Math.ceil(n / 2), 0, ''],
-            ];
-          }
-        }
         if (['hours', 'policy', 'services', 'stages'].includes(p)) {
           d.slot = '';
           d.selected = 0;
@@ -2337,7 +2351,9 @@
           if (el('side')) el('side').innerHTML = side();
           staged().forEach((s) => {
             const span = el('span-' + d.services.indexOf(s));
-            if (span) span.textContent = 'Total · ' + duration(s) + ' min';
+            if (span)
+              span.textContent =
+                p === 'services' ? calculation(s) : 'Total · ' + duration(s) + ' min';
           });
         }
       }
@@ -2535,6 +2551,31 @@
                 active().forEach((s, i) => (d[k.replace('0_', i + '_')] = d[k]));
             feedback = 'Seleção copiada.';
             break;
+          case 'single':
+          case 'split': {
+            const service = d.services[+x];
+            if (action === 'single') {
+              service.min = duration(service);
+              service.split = false;
+            } else {
+              const n = Number(service.min);
+              if (!Number.isInteger(n) || n < 2) {
+                feedback = 'Informe pelo menos 2 minutos para dividir o atendimento.';
+                break;
+              }
+              d.solo = false;
+              service.split = true;
+              if (!service.parts?.length || duration(service) !== n) {
+                service.parts = [
+                  ['', Math.floor(n / 2), 0, ''],
+                  ['', Math.ceil(n / 2), 0, ''],
+                ];
+              }
+            }
+            d.slot = '';
+            d.selected = 0;
+            break;
+          }
           case 'remove':
             d.services[+x].parts.splice(+y, 1);
             break;

@@ -69,7 +69,7 @@ When a manager returns from another device, show the last acknowledged section a
 
 Ask “Quem atende os clientes?” and offer “Só eu” or “Uma equipe”. Ask for actual simultaneous appointments in familiar units, such as cars. Then test whether something needs reserving. For a salon, ask “Para marcar um horário, o Ikaro também precisa verificar se há um lavatório livre?” For a practice, ask whether an appointment requires reserving a consultation room. Give an example and let the manager correct the suggestion.
 
-Move the timing decision to individual service cards. “Quero marcar o tempo de cada parte deste serviço” opens a guided sequence with “O que acontece primeiro?”, “Quanto tempo leva?” and “E depois?”. A pet shop can divide one service into bathing and grooming while a separate checkup keeps a single duration. Keep each service's timing independent when it is reordered or disabled. Never copy the spa's stage names to another category.
+Move the timing decision to individual service cards. “Dividir o atendimento em partes” opens an inline editor with “O que acontece primeiro?”, “Quanto tempo leva?” and “E depois?”. A pet shop can divide one service into bathing and grooming while a separate checkup keeps a single duration. Keep each service's timing independent when it is reordered or disabled. Never copy the spa's stage names to another category.
 
 ## Who checks availability and who receives access?
 
