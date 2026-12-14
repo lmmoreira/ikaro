@@ -98,6 +98,17 @@ describe('CachingSubscriptionRepository', () => {
       expect(fromCache?.entitledAt(NOW)).toEqual(subscription.entitledAt(NOW));
     });
 
+    it('keeps an unmarked purge state null through the cache record', async () => {
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await inner.save(subscription);
+      await repo.findByTenantId(subscription.tenantId);
+
+      const fromCache = await repo.findByTenantId(subscription.tenantId);
+
+      expect(fromCache).not.toBe(subscription);
+      expect(fromCache?.purgeRequestedAt).toBeNull();
+    });
+
     it('falls through to the repository when the cache read fails', async () => {
       const warn = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
       const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();

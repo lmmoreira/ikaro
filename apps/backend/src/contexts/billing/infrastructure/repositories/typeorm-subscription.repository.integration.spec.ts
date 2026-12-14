@@ -2,7 +2,10 @@ import { DataSource, QueryFailedError } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
-import { SubscriptionItemEntityBuilder } from '../../../../test/builders/billing';
+import {
+  SubscriptionBuilder,
+  SubscriptionItemEntityBuilder,
+} from '../../../../test/builders/billing';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { waitForBlockedRowLock } from '../../../../test/utils/wait-for-blocked-row-lock';
 import {
@@ -118,7 +121,7 @@ describe('TypeOrmSubscriptionRepository (integration)', () => {
 
   it('persists the purge mark through save(), and a later unrelated save does not clear it (M27-S01)', async () => {
     const tenantId = newTenant();
-    await save(trialFor(tenantId));
+    await save(new SubscriptionBuilder().withTenantId(tenantId).withVersion(undefined).build());
     const marked = await reload(tenantId);
     expect(marked.purgeRequestedAt).toBeNull();
 
@@ -312,8 +315,8 @@ describe('TypeOrmSubscriptionRepository (integration)', () => {
     it("keeps one tenant's purge mark off another tenant's subscription (M27-S01)", async () => {
       const tenantA = newTenant();
       const tenantB = newTenant();
-      await save(trialFor(tenantA));
-      await save(trialFor(tenantB));
+      await save(new SubscriptionBuilder().withTenantId(tenantA).withVersion(undefined).build());
+      await save(new SubscriptionBuilder().withTenantId(tenantB).withVersion(undefined).build());
       const a = await reload(tenantA);
       a.requestPurge(new Date('2026-12-14T10:00:00Z'));
       await save(a);
