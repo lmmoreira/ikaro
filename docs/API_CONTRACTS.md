@@ -397,9 +397,14 @@ Generates a GCS signed **upload** URL for hotsite images (logo, hero/CTA backgro
   {
     "signedUrl": "http://localhost:4443/ikaro-local/tmp/.../logo.png?X-Goog-Signature=...",
     "filePath":  "tmp/<tenantId>/<purpose>/<uuid>/logo.png",
-    "expiresAt": "2026-05-12T00:08:44Z"
+    "expiresAt": "2026-05-12T00:08:44Z",
+    "requiredHeaders": {
+      "Content-Type": "image/png",
+      "x-goog-if-generation-match": "1765800000000000"
+    }
   }
   ```
+  `requiredHeaders` are signed into the URL: the client sends **exactly these** on the `PUT` (the web's `uploadFileToSignedUrl` spreads them). `x-goog-if-generation-match` binds the upload to the placeholder object the backend created for this path, so the purge's storage deletion makes the URL unusable (M27-S03c). A tenant being purged gets `403 BILLING_TENANT_SUSPENDED`; a failed purge lookup is a retryable `503`.
 
 **Storage path rule:** `tmp/<tenantId>/<purpose>/<uuid>/<fileName>` — staged in the **private** media bucket. Not public, not permanent, not yet referenced by anything durable.
 
@@ -675,13 +680,18 @@ Single endpoint covering four authentication scenarios — all four now upload t
   {
     "signedUrl": "http://localhost:4443/ikaro-local/tmp/.../car-front.jpg?X-Goog-Signature=...",
     "filePath":  "tmp/<tenantId>/<uuid>/car-front.jpg",
-    "expiresAt": "2026-05-12T00:08:44Z"
+    "expiresAt": "2026-05-12T00:08:44Z",
+    "requiredHeaders": {
+      "Content-Type": "image/jpeg",
+      "x-goog-if-generation-match": "1765800000000000"
+    }
   }
   ```
+  `requiredHeaders` are signed into the URL; the client sends exactly these on the `PUT` (see the hotsite upload above for the reservation, the placeholder and the purge refusal).
 
 **Storage path rule:** `tmp/<tenantId>/<uuid>/<fileName>` — staged in the **private** media bucket, unconditionally, for every scenario. `filePath` is what the backend stores and returns until the surrounding record is actually persisted.
 
-**M27 planned upload change (also applies to hotsite image uploads).** Return `requiredHeaders` containing `x-goog-if-generation-match` as the exact nonzero placeholder generation string. Both signers bind it and browsers must include it. Reject placeholder promotion. Deploy readers and CORS first. Prove racing uploads cannot recreate an erased object before enabling purge.
+**Upload reservation (M27-S03c, both signed-write endpoints).** Issuing the URL reserves the path under the tenant write fence (`shared.tenant_storage_operations`), creates an empty placeholder object, and binds the signed `PUT` to the placeholder's nonzero generation (`x-goog-if-generation-match`, never `0`). Promotion rejects the placeholder (size 0) and copies only the generation it validated, so a replaced or erased upload is never promoted. Rollout order: the bucket CORS lists the header and the web sends `requiredHeaders` first; the purge is enabled after.
 
 `filePath` is a **staging** path, not the final one. The backend promotes it to `tenants/<tenantId>/bookings/<bookingId>/<fileName>` — still in the same **private** bucket — the moment the surrounding booking record is actually saved: booking creation (UC-001/UC-002, `bookingId` generated up front for exactly this reason), submitting requested info (UC-005b, guest or customer), or completing a booking (UC-009). Booking photos are genuinely private — only the customer and the tenant's staff should ever see a customer's car — so the bucket stays private throughout, and **fresh read-signed URLs are generated at display time; `signedUrl` is never stored.** (This is the opposite of how hotsite images work post-TD22 — see "Hotsite Image Upload" above. Hotsite images are public marketing assets with no privacy requirement, so promotion moves them into a separate public bucket with permanent addresses instead. Don't generalize this section's pattern to hotsite media.) Anything left in `tmp/` — abandoned, or superseded before the surrounding record is saved — ages out via a GCS lifecycle rule (`M17-S14`, `plan/M17-CLOUD-DEPLOY.md`); unlike hotsite, there's no delete-previous-on-replace here, since booking photo arrays are append-only in every current use case.
 

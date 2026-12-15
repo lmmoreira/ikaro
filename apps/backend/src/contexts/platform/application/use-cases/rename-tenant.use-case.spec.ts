@@ -1,6 +1,7 @@
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantRepository } from '../../../../test/repositories/platform/in-memory-tenant.repository';
 import { TenantBuilder } from '../../../../test/builders/platform/index';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
 import {
   TenantInactiveError,
   TenantNotFoundError,
@@ -9,11 +10,13 @@ import { RenameTenantUseCase } from './rename-tenant.use-case';
 
 describe('RenameTenantUseCase', () => {
   let tenantRepo: InMemoryTenantRepository;
+  let admitted: InMemoryTenantAdmittedTransaction;
   let useCase: RenameTenantUseCase;
 
   beforeEach(() => {
     tenantRepo = new InMemoryTenantRepository();
-    useCase = new RenameTenantUseCase(tenantRepo, new InMemoryTransactionManager());
+    admitted = new InMemoryTenantAdmittedTransaction();
+    useCase = new RenameTenantUseCase(tenantRepo, admitted);
   });
 
   it('throws TenantNotFoundError when the tenant does not exist', async () => {
@@ -31,6 +34,19 @@ describe('RenameTenantUseCase', () => {
     expect(result.name).toBe('Novo Nome Lavacar');
     const saved = await tenantRepo.findById(tenant.id);
     expect(saved!.name).toBe('Novo Nome Lavacar');
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    const tenant = new TenantBuilder().build();
+    await tenantRepo.save(tenant);
+    const save = jest.spyOn(tenantRepo, 'save');
+    admitted.access.seedPurging(tenant.id);
+
+    await expect(useCase.execute({ tenantId: tenant.id, name: 'Novo Nome' })).rejects.toThrow(
+      TenantPurgingError,
+    );
+
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('tenant isolation — renaming tenant A does not affect tenant B', async () => {

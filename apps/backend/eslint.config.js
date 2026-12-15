@@ -246,6 +246,8 @@ const PERSISTENCE_BYPASS_IGNORES = [
   'src/shared/infrastructure/typeorm-transaction-manager.ts',
   'src/shared/infrastructure/database/cloud-sql-connector.adapter.ts',
   'src/shared/infrastructure/inbox/typeorm-inbox.repository.ts',
+  'src/shared/infrastructure/storage-operations/typeorm-tenant-storage-operation.repository.ts',
+  'src/shared/infrastructure/migrations/1748500000054-CreateSharedTenantStorageOperations.ts',
   'src/shared/infrastructure/migrations/1748400000005-AddSharedSchema.ts',
   'src/shared/infrastructure/migrations/1748400000006-CreateSharedOutbox.ts',
   'src/shared/infrastructure/migrations/1748400000007-CreateSharedInbox.ts',

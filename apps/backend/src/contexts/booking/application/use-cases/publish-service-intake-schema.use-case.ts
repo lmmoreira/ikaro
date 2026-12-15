@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingServiceBookingConfigModelMismatchError,
   ServiceNotFoundError,
@@ -55,7 +55,7 @@ export class PublishServiceIntakeSchemaUseCase {
     @Inject(SERVICE_INTAKE_SCHEMA_REPOSITORY)
     private readonly intakeSchemaRepo: IServiceIntakeSchemaRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -63,7 +63,7 @@ export class PublishServiceIntakeSchemaUseCase {
   ): Promise<PublishServiceIntakeSchemaUseCaseResult> {
     const { id, tenantId } = input;
 
-    const schema = await this.txManager.run(async () => {
+    const schema = await this.tx.run(input.tenantId, async () => {
       // findByIdForUpdate — same row lock as the sibling config-write use cases; also serializes
       // two concurrent publishes for this service against each other (see
       // typeorm-service-intake-schema.repository.ts's publish() comment).

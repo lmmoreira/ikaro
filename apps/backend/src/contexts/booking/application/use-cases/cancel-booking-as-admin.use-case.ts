@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { BookingNotFoundError } from '../../domain/errors/booking-domain.error';
 import { IBookingRepository, BOOKING_REPOSITORY } from '../ports/booking-repository.port';
 import {
@@ -39,7 +39,7 @@ export class CancelBookingAsAdminUseCase {
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
     @Inject(RESOURCE_OCCUPANCY_REPOSITORY)
     private readonly occupancyRepo: IResourceOccupancyRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
@@ -64,7 +64,7 @@ export class CancelBookingAsAdminUseCase {
 
     booking.cancel({ type: input.actorRole, id: staffId }, correlationId, input.reason);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await saveTerminalBookingsInTransaction(this.closingDeps, {
         tenantId,
         bookings: [booking],

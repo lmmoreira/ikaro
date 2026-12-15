@@ -1,10 +1,12 @@
 import { CustomerBuilder } from '../../../../test/builders/customer';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryCustomerRepository } from '../../../../test/repositories/customer/in-memory-customer.repository';
 import { FindOrCreateCustomerUseCase } from './find-or-create-customer.use-case';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 describe('FindOrCreateCustomerUseCase', () => {
   let repo: InMemoryCustomerRepository;
+  let tx: InMemoryTenantAdmittedTransaction;
   let useCase: FindOrCreateCustomerUseCase;
 
   const dto = {
@@ -16,7 +18,16 @@ describe('FindOrCreateCustomerUseCase', () => {
 
   beforeEach(() => {
     repo = new InMemoryCustomerRepository();
-    useCase = new FindOrCreateCustomerUseCase(repo, new InMemoryTransactionManager());
+    tx = new InMemoryTenantAdmittedTransaction();
+    useCase = new FindOrCreateCustomerUseCase(repo, tx);
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    tx.access.seedPurging(dto.tenantId);
+
+    await expect(useCase.execute(dto)).rejects.toThrow(TenantPurgingError);
+
+    expect(await repo.findByTenantAndOAuthId(dto.tenantId, dto.googleOAuthId)).toBeNull();
   });
 
   it('creates a new customer when none exists for the tenant + oauth id', async () => {

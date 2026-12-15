@@ -6,6 +6,7 @@ import {
   type BookableUntilLockPort,
 } from '../../../../shared/ports/bookable-until-lock.port';
 import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';
+import { TENANT_ADMITTED_TRANSACTION } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
 import { localDateStartUTC, utcDateToLocalDate } from '../../../../shared/utils/calendar-date';
 import { BookingBuilder, BookingLineBuilder } from '../../../../test/builders/booking/index';
@@ -77,7 +78,7 @@ describe('the bookable-until lock (integration)', () => {
       .build();
     return persistRequestedBooking(
       {
-        txManager: env.txManager,
+        tx: app.get(TENANT_ADMITTED_TRANSACTION),
         slotConflictService: app.get(BookingSlotConflictService),
         bookingRepo: app.get(BOOKING_REPOSITORY),
         photoExistenceService: app.get(PhotoExistenceService),

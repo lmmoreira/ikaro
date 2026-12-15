@@ -2,13 +2,13 @@ import { HttpException, HttpStatus, RequestMethod } from '@nestjs/common';
 import { StaffBuilder } from '../../../../test/builders/staff';
 import { InMemoryDomainEventPublisher } from '../../../../test/infrastructure/in-memory-domain-event-publisher';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import { LinkGoogleAccountUseCase } from '../../application/use-cases/link-google-account.use-case';
 import { GetStaffByEmailUseCase } from '../../application/use-cases/get-staff-by-email.use-case';
 import { GetStaffByOAuthIdUseCase } from '../../application/use-cases/get-staff-by-oauth-id.use-case';
 import { ResendFirstManagerInvitationUseCase } from '../../application/use-cases/resend-first-manager-invitation.use-case';
 import { InternalStaffController } from './internal-staff.controller';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 describe('InternalStaffController', () => {
   let repo: InMemoryStaffRepository;
@@ -19,10 +19,10 @@ describe('InternalStaffController', () => {
     controller = new InternalStaffController(
       new GetStaffByOAuthIdUseCase(repo),
       new GetStaffByEmailUseCase(repo),
-      new LinkGoogleAccountUseCase(repo, new InMemoryTransactionManager()),
+      new LinkGoogleAccountUseCase(repo, new InMemoryTenantAdmittedTransaction()),
       new ResendFirstManagerInvitationUseCase(
         repo,
-        new InMemoryTransactionManager(),
+        new InMemoryTenantAdmittedTransaction(),
         new InMemoryDomainEventPublisher(new InMemoryEventBus()),
       ),
     );

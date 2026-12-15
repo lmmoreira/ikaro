@@ -4,7 +4,7 @@ import { InMemoryScheduleClosureRepository } from '../../../../test/repositories
 import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
 import { InMemoryFutureCommitmentExceptionRepository } from '../../../../test/repositories/booking/in-memory-future-commitment-exception.repository';
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { createAutoBookingResourceFixtures } from '../../../../test/repositories/booking/auto-degenerate-fixtures';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
@@ -73,7 +73,7 @@ describe('BookingCompletionController', () => {
         new CancelBookingAsCustomerUseCase(
           bookingRepo,
           occupancyRepo,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           new InMemoryTenantLock(),
           fixtures.serviceRepo,
@@ -81,7 +81,7 @@ describe('BookingCompletionController', () => {
         new CancelBookingAsAdminUseCase(
           bookingRepo,
           occupancyRepo,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           new InMemoryTenantLock(),
         ),
@@ -96,7 +96,7 @@ describe('BookingCompletionController', () => {
           new AvailabilityService(),
           new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
           new BookingQuoteService(),
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           createTestBookableUntilGuard().guard,
         ),
@@ -111,17 +111,17 @@ describe('BookingCompletionController', () => {
           new AvailabilityService(),
           new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
           new BookingQuoteService(),
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           createTestBookableUntilGuard().guard,
         ),
         new CompleteBookingUseCase(
           bookingRepo,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new PhotoExistenceService(storageService),
         ),
-        new MarkBookingNoShowUseCase(bookingRepo, new InMemoryTransactionManager()),
-        new CorrectBookingNoShowUseCase(bookingRepo, new InMemoryTransactionManager()),
+        new MarkBookingNoShowUseCase(bookingRepo, new InMemoryTenantAdmittedTransaction()),
+        new CorrectBookingNoShowUseCase(bookingRepo, new InMemoryTenantAdmittedTransaction()),
       );
 
     controller = buildController(staffCtx);

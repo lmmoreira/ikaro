@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApplicationConfigModule } from '../../shared/infrastructure/application-config.module';
 import { StorageModule } from '../../shared/infrastructure/storage.module';
+import { TenantUploadModule } from '../../shared/infrastructure/tenant-upload.module';
 import { RequestModule } from '../../shared/request/request.module';
 import { SharedCacheModule } from '../../shared/infrastructure/cache/shared-cache.module';
 import { TENANT_DIRECTORY_PORT } from '../../shared/ports/tenant-directory.port';
@@ -138,6 +139,7 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
     PlatformSettingsModule,
     RequestModule,
     StorageModule,
+    TenantUploadModule,
     SharedCacheModule,
   ],
   controllers: [

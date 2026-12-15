@@ -54,6 +54,11 @@ run "cors_configured_per_bucket" {
   }
 
   assert {
+    condition     = contains(tolist(google_storage_bucket.uploads.cors)[0].response_header, "x-goog-if-generation-match")
+    error_message = "Uploads bucket CORS must allow x-goog-if-generation-match: the generation-bound signed PUT (M27-S03c) sends it and a browser preflight fails without it."
+  }
+
+  assert {
     condition     = tolist(google_storage_bucket.public.cors)[0].origin == tolist(["*"])
     error_message = "Public bucket CORS origin must be * — hotsite images are public by definition."
   }

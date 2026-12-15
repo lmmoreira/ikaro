@@ -9,6 +9,7 @@ import { RepairMissingSubscriptionsStep } from '../../contexts/billing/applicati
 import { BillingProviderRegistry } from '../../contexts/billing/infrastructure/providers/billing-provider.registry';
 import { InMemorySignupRegistrationRepository } from '../repositories/billing/in-memory-signup-registration.repository';
 import { InMemoryInboxRepository } from './in-memory-inbox.repository';
+import { InMemoryTenantAdmittedTransaction } from './in-memory-tenant-admitted-transaction';
 import { createSweepHarness } from './billing-sweep-harness';
 
 export { SWEEP_NOW } from './billing-sweep-harness';
@@ -30,7 +31,7 @@ export function createSelfHealHarness() {
     registrations,
     base.prices,
     inbox,
-    base.txManager,
+    new InMemoryTenantAdmittedTransaction(base.txManager),
     provisioning,
   );
   const repair = new RepairMissingSubscriptionsStep(

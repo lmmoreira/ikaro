@@ -7,6 +7,8 @@ import { ChatbotSessionBuilder, TenantBuilder } from '../../../../test/builders/
 import { todayInSaoPaulo } from '../../../../test/utils/chatbot-test-helpers';
 import { RequestContext } from '../../../../shared/request/request-context';
 import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
+import { TENANT_ADMITTED_TRANSACTION } from '../../../../shared/ports/tenant-admitted-transaction.port';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { ChatbotConfigResolver } from '../../application/services/chatbot-config-resolver.service';
@@ -46,6 +48,7 @@ describe('TenantSettingsController', () => {
         { provide: CHATBOT_SESSION_REPOSITORY, useValue: sessionRepo },
         { provide: RequestContext, useValue: tenantContext },
         { provide: TRANSACTION_MANAGER, useValue: new InMemoryTransactionManager() },
+        { provide: TENANT_ADMITTED_TRANSACTION, useValue: new InMemoryTenantAdmittedTransaction() },
       ],
     }).compile();
 

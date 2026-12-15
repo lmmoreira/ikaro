@@ -3,9 +3,9 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import { Booking, BookingStatus } from '../../domain/booking.aggregate';
 import { BookingConcurrentModificationError } from '../../domain/errors/booking-domain.error';
@@ -45,7 +45,7 @@ export class ExpireBookingHoldsJob {
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async run(now: Date = new Date()): Promise<ExpireBookingHoldsJobResult> {
@@ -82,7 +82,7 @@ export class ExpireBookingHoldsJob {
   // A loser is a skip, which is the outcome the job wanted anyway; any other failure is retried.
   private async expireOne(tenantId: string, bookingId: string, now: Date): Promise<boolean> {
     try {
-      return await this.txManager.run(async () => {
+      return await this.tx.run(tenantId, async () => {
         const booking = await this.bookingRepo.findById(bookingId, tenantId);
         if (!booking || !(await this.isStillExpired(booking, now))) return false;
         const correlationId = uuidv7();

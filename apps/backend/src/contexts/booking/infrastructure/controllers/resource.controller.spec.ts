@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingStaffPort } from '../../../../test/infrastructure/in-memory-booking-staff.port';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
@@ -37,7 +37,7 @@ describe('ResourceController', () => {
       .withActorId(MANAGER_ID)
       .withCorrelationId('corr-reactivate')
       .build();
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     const tenantLock = new InMemoryTenantLock();
     const staffWrapValidation = new StaffWrapValidationService(staffPort, repo);
     controller = new ResourceController(

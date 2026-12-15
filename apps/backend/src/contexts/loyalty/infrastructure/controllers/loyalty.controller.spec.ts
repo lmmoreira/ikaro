@@ -20,6 +20,7 @@ import { GetLoyaltyEntriesUseCase } from '../../application/use-cases/get-loyalt
 import { GetLoyaltyRedemptionsUseCase } from '../../application/use-cases/get-loyalty-redemptions/get-loyalty-redemptions.use-case';
 import { RedeemPointsUseCase } from '../../application/use-cases/redeem-points/redeem-points.use-case';
 import { LoyaltyController } from './loyalty.controller';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = '10000000-0000-7000-8000-000000000001';
 const CUSTOMER_ID = 'aaaaaaaa-0000-7000-8000-000000000001';
@@ -59,7 +60,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -108,7 +113,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
 
@@ -193,7 +202,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -269,7 +282,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -319,7 +336,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -367,7 +388,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -424,7 +449,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
 
@@ -459,7 +488,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -533,7 +566,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -577,7 +614,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });
@@ -620,7 +661,11 @@ describe('LoyaltyController', () => {
         new GetOwnLoyaltyBalancesUseCase(balanceRepo, loyaltyCustomer),
         new GetLoyaltyEntriesUseCase(entryRepo, serviceCatalog),
         new GetLoyaltyRedemptionsUseCase(redemptionRepo, serviceCatalog),
-        new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager),
+        new RedeemPointsUseCase(
+          balanceRepo,
+          redemptionRepo,
+          new InMemoryTenantAdmittedTransaction(txManager),
+        ),
         ctx,
       );
     });

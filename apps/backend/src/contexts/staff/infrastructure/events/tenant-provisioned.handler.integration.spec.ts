@@ -11,6 +11,7 @@ import { OutboxModule } from '../../../../shared/infrastructure/outbox/outbox.mo
 import { EVENT_BUS, EVENT_BUS_TRANSPORT } from '../../../../shared/ports/event-bus.port';
 import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import { STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
+import { TenantAdmissionModule } from '../../../../shared/infrastructure/tenant-admission.module';
 import { TransactionManagerModule } from '../../../../shared/infrastructure/transaction-manager.module';
 import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
@@ -49,6 +50,7 @@ describe('Story: POST /internal/tenants → event bus → staff MANAGER created 
         OutboxModule,
         InboxModule,
         TransactionManagerModule,
+        TenantAdmissionModule,
         PlatformModule,
         StaffModule,
       ],

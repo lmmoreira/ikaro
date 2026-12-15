@@ -6,9 +6,9 @@ import {
 } from '../../../../shared/value-objects/address';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
 import {
-  TRANSACTION_MANAGER,
-  ITransactionManager,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   CustomerAddressValidationError,
   CustomerNotFoundError,
@@ -34,7 +34,7 @@ export type UpdateCustomerProfileUseCaseResult = {
 export class UpdateCustomerProfileUseCase {
   constructor(
     @Inject(CUSTOMER_REPOSITORY) private readonly customerRepo: ICustomerRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -67,7 +67,7 @@ export class UpdateCustomerProfileUseCase {
 
     customer.updateProfile(name, phone, defaultAddress);
 
-    await this.txManager.run(() => this.customerRepo.save(customer));
+    await this.tx.run(dto.tenantId, () => this.customerRepo.save(customer));
 
     return {
       customerId: customer.id,

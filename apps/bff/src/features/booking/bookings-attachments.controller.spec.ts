@@ -23,6 +23,7 @@ describe('BookingsAttachmentsController', () => {
       signedUrl: 'http://localhost:4443/bucket/path?X-Goog-Signature=abc',
       filePath: `tenants/${TENANT_ID}/uploads/uuid/car.jpg`,
       expiresAt: '2026-06-15T10:15:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     };
 
     it('rejects an empty guestToken at the request-validation boundary', () => {

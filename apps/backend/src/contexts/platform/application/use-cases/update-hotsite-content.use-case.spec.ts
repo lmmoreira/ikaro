@@ -1,4 +1,4 @@
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
 import { HotsiteConfigBuilder, TenantBuilder } from '../../../../test/builders/platform';
 import { makeLeadFormQuestions } from '../../../../test/builders/platform/lead-form-config.builder';
@@ -45,7 +45,7 @@ describe('UpdateHotsiteContentUseCase', () => {
       repo,
       leadFormConfigRepo,
       tenantRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       imagePathsService,
       new HotsiteImagePromotionService(
         storageService,

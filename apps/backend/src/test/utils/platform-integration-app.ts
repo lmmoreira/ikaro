@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 import { EventBusModule } from '../../shared/infrastructure/event-bus/event-bus.module';
 import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
+import { TenantStorageOperationEntity } from '../../shared/infrastructure/storage-operations/tenant-storage-operation.entity';
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { TenantAdmissionModule } from '../../shared/infrastructure/tenant-admission.module';
@@ -70,6 +71,7 @@ export async function createPlatformIntegrationApp(
           LeadFormSubmissionEntity,
           LeadFormAnswerEntity,
           InboxRecordEntity,
+          TenantStorageOperationEntity,
           ChatbotSessionEntity,
           ChatbotMessageEntity,
           ChatbotProviderBalanceEntity,

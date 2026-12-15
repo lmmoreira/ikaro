@@ -6,6 +6,7 @@ import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-
 import { StaffInvited } from '../../domain/events/staff-invited.event';
 import { EmailValidationError } from '../../../../shared/value-objects/email.vo';
 import { ResendFirstManagerInvitationUseCase } from './resend-first-manager-invitation.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -38,7 +39,11 @@ describe('ResendFirstManagerInvitationUseCase', () => {
     repo = new InMemoryStaffRepository(eventBus);
     txManager = new InMemoryTransactionManager();
     eventPublisher = new InMemoryDomainEventPublisher(eventBus);
-    useCase = new ResendFirstManagerInvitationUseCase(repo, txManager, eventPublisher);
+    useCase = new ResendFirstManagerInvitationUseCase(
+      repo,
+      new InMemoryTenantAdmittedTransaction(txManager),
+      eventPublisher,
+    );
   });
 
   it('re-raises StaffInvited for a pending first manager and keeps name and role untouched', async () => {

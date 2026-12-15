@@ -5,7 +5,6 @@ import { InMemoryInboxRepository } from '../../../../../test/infrastructure/in-m
 import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastructure/in-memory-notification-platform.port';
 import { InMemoryNotificationStaffPort } from '../../../../../test/infrastructure/in-memory-notification-staff.port';
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
-import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
 import { JsonLocalizationAdapter } from '../../../infrastructure/adapters/json-localization.adapter';
 import { NotificationTemplate } from '../../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
@@ -13,6 +12,7 @@ import {
   SendResourceDeactivationImpactNotificationUseCase,
   SendResourceDeactivationImpactNotificationUseCaseInput,
 } from './send-resource-deactivation-impact-notification.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
 const OTHER_TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000000002';
@@ -76,7 +76,7 @@ describe('SendResourceDeactivationImpactNotificationUseCase', () => {
       dispatcher,
       staffPort,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       new JsonLocalizationAdapter(),
       config,

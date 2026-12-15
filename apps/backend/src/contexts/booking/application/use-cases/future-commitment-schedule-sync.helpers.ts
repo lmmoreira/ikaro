@@ -1,6 +1,6 @@
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import { AppLogger } from '../../../../shared/observability/app-logger';
-import { ITransactionManager } from '../../../../shared/ports/transaction-manager.port';
+import { ITenantAdmittedTransaction } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { IBookingRepository } from '../ports/booking-repository.port';
 import { IRecurringBookingScheduleRepository } from '../ports/recurring-booking-schedule-repository.port';
 import { IResourceOccupancyRepository } from '../ports/resource-occupancy-repository.port';
@@ -13,7 +13,7 @@ export interface ReassignedOccurrence {
 }
 
 export interface ScheduleSyncDeps {
-  txManager: ITransactionManager;
+  tx: ITenantAdmittedTransaction;
   scheduleRepo: IRecurringBookingScheduleRepository;
   bookingRepo: IBookingRepository;
   occupancyRepo: IResourceOccupancyRepository;
@@ -61,7 +61,7 @@ async function syncOne(
   fromResourceId: string,
   toResourceId: string,
 ): Promise<void> {
-  await deps.txManager.run(async () => {
+  await deps.tx.run(tenantId, async () => {
     const schedule = await deps.scheduleRepo.findById(recurringScheduleId, tenantId);
     if (schedule?.status !== 'ACTIVE' || schedule.assignmentPolicy !== 'FIXED_ASSIGNMENT') return;
 

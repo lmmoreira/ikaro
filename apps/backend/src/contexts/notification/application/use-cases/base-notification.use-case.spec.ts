@@ -1,7 +1,6 @@
 import { InMemoryNotificationDispatcher } from '../../../../test/infrastructure/in-memory-notification-dispatcher';
 import { InMemoryNotificationLogRepository } from '../../../../test/repositories/notification/in-memory-notification-log.repository';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryLocalizationPort } from '../../../../test/infrastructure/in-memory-localization.port';
 import { NotificationTemplate } from '../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../domain/notification-template-key.enum';
@@ -11,6 +10,8 @@ import { NotificationLog } from '../../domain/notification-log.aggregate';
 import { NotificationTemplateBuilder } from '../../../../test/builders/notification/notification-template.builder';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { BaseNotificationUseCase } from './base-notification.use-case';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 class TestNotificationUseCase extends BaseNotificationUseCase {
   localize(
@@ -28,6 +29,18 @@ class TestNotificationUseCase extends BaseNotificationUseCase {
     variables: Record<string, string>,
   ): Promise<boolean> {
     return this.dispatchTemplates(templates, dto, to, variables);
+  }
+
+  recordFailure(tenantId: string): Promise<void> {
+    return this.saveFailedLog(
+      tenantId,
+      '00000000-0000-4000-8000-0000000000f1',
+      'booking-approved-customer',
+      'EMAIL',
+      'customer@test.com',
+      'smtp timeout',
+      'corr-failure',
+    );
   }
 
   dispatchMany(
@@ -91,7 +104,7 @@ describe('BaseNotificationUseCase.localizeTemplates', () => {
       new InMemoryNotificationLogRepository(),
       new InMemoryInboxRepository(),
       new InMemoryNotificationDispatcher(),
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     localizationPort = new InMemoryLocalizationPort();
   });
@@ -143,6 +156,22 @@ describe('BaseNotificationUseCase.dispatchTemplates (single recipient)', () => {
     correlationId: 'corr-dispatch-single',
   };
 
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    const tx = new InMemoryTenantAdmittedTransaction();
+    tx.access.seedPurging(dto.tenantId);
+    const logRepo = new InMemoryNotificationLogRepository();
+    const useCase = new TestNotificationUseCase(
+      logRepo,
+      new InMemoryInboxRepository(),
+      new InMemoryNotificationDispatcher(),
+      tx,
+    );
+
+    await expect(useCase.recordFailure(dto.tenantId)).rejects.toThrow(TenantPurgingError);
+
+    expect(logRepo.all).toHaveLength(0);
+  });
+
   it('dispatches, logs, and marks the claim on success', async () => {
     const dispatcher = new InMemoryNotificationDispatcher();
     const inboxRepo = new InMemoryInboxRepository();
@@ -151,7 +180,7 @@ describe('BaseNotificationUseCase.dispatchTemplates (single recipient)', () => {
       logRepo,
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_APPROVED_CUSTOMER);
 
@@ -176,7 +205,7 @@ describe('BaseNotificationUseCase.dispatchTemplates (single recipient)', () => {
       new InMemoryNotificationLogRepository(),
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_APPROVED_CUSTOMER);
 
@@ -196,7 +225,7 @@ describe('BaseNotificationUseCase.dispatchTemplates (single recipient)', () => {
       new InMemoryNotificationLogRepository(),
       new InMemoryInboxRepository(),
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_APPROVED_CUSTOMER);
     const warnSpy = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
@@ -220,7 +249,7 @@ describe('BaseNotificationUseCase.dispatchTemplates (single recipient)', () => {
       new InMemoryNotificationLogRepository(),
       new InMemoryInboxRepository(),
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_APPROVED_CUSTOMER);
     const warnSpy = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();
@@ -243,7 +272,7 @@ describe('BaseNotificationUseCase.dispatchTemplates (single recipient)', () => {
       logRepo,
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_APPROVED_CUSTOMER);
 
@@ -274,7 +303,7 @@ describe('BaseNotificationUseCase.dispatchTemplatesToMany (multi-recipient)', ()
       new InMemoryNotificationLogRepository(),
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_REQUESTED_ADMIN);
 
@@ -296,7 +325,7 @@ describe('BaseNotificationUseCase.dispatchTemplatesToMany (multi-recipient)', ()
       new InMemoryNotificationLogRepository(),
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_REQUESTED_ADMIN);
 
@@ -323,7 +352,7 @@ describe('BaseNotificationUseCase.dispatchTemplatesToMany (multi-recipient)', ()
       new InMemoryNotificationLogRepository(),
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_REQUESTED_ADMIN);
 
@@ -339,7 +368,7 @@ describe('BaseNotificationUseCase.dispatchTemplatesToMany (multi-recipient)', ()
       new InMemoryNotificationLogRepository(),
       inboxRepo,
       failingDispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_REQUESTED_ADMIN);
 
@@ -356,7 +385,7 @@ describe('BaseNotificationUseCase.dispatchTemplatesToMany (multi-recipient)', ()
       new InMemoryNotificationLogRepository(),
       inboxRepo,
       retryDispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
 
     const sent = await retryUseCase.dispatchMany([template], dto, emails, { name: 'Ana' });
@@ -373,7 +402,7 @@ describe('BaseNotificationUseCase.dispatchTemplatesToMany (multi-recipient)', ()
       logRepo,
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const template = buildTemplate(NotificationTemplateKey.BOOKING_REQUESTED_ADMIN);
 

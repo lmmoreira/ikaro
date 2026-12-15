@@ -3,7 +3,7 @@ import { ServiceBuilder } from '../../../../test/builders/booking/index';
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
 import { ServiceImagePromotionService } from '../../application/services/service-image-promotion.service';
 import { UpdateServicePublicPageUseCase } from '../../application/use-cases/update-service-public-page.use-case';
@@ -24,7 +24,7 @@ describe('ServicePublicPageController (TD56-S03, UC-013 A5)', () => {
       new UpdateServicePublicPageUseCase(
         repo,
         new InMemoryBookingPlatformPort(),
-        new InMemoryTransactionManager(),
+        new InMemoryTenantAdmittedTransaction(),
         new ServiceImagePromotionService(new InMemoryStorageService()),
         new InMemoryStorageService(),
       ),

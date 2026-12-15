@@ -1,4 +1,4 @@
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
@@ -28,7 +28,7 @@ describe('CascadeStaffDeactivationUseCase', () => {
     useCase = new CascadeStaffDeactivationUseCase(
       repo,
       inboxRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       tenantLock,
       world.raise,
     );

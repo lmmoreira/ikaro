@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { Address } from '../../../../shared/value-objects/address';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Booking } from '../../domain/booking.aggregate';
 import { RequestBookingInput } from '../../domain/booking.types';
 import { IBookingRepository, BOOKING_REPOSITORY } from '../ports/booking-repository.port';
@@ -89,7 +89,7 @@ export class RequestAuthenticatedBookingUseCase {
     private readonly quoteService: BookingQuoteService,
     private readonly intakeValidationService: BookingIntakeValidationService,
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly bookableUntilGuard: BookableUntilGuard,
   ) {}
 
@@ -144,7 +144,7 @@ export class RequestAuthenticatedBookingUseCase {
     const { booking, scheduledAt, operations, serviceMap, autoConfirm } = prepared;
     const candidatesByLine = await persistRequestedBooking(
       {
-        txManager: this.txManager,
+        tx: this.tx,
         slotConflictService: this.slotConflictService,
         bookingRepo: this.bookingRepo,
         photoExistenceService: this.photoExistenceService,

@@ -1600,6 +1600,21 @@ All Billing tables are new, and M25 changes no existing table's constraints, so 
 
 Transport infrastructure for the transactional outbox/inbox pattern (TD24) — not a bounded context, and deliberately not tenant-scoped in its primary key (see `docs/TENANT_ISOLATION_STRATEGY.md` for the documented exemption rationale).
 
+### `shared.tenant_storage_operations`
+
+Upload reservations under the tenant write fence (M27-S03c, migration `1748500000054`): a path is reserved, an empty placeholder object is created in storage, and the placeholder's generation is recorded here before the signed `PUT` bound to it is issued. Rows live as long as the signed URL: the tenant's next reservation deletes its expired rows, and the purge's storage step reads `countOutstanding`.
+
+| Column | Type | Constraints |
+|--------|------|-------------|
+| tenant_id | UUID | NOT NULL, part of the PK |
+| id | UUID | NOT NULL, part of the PK |
+| storage_path | TEXT | NOT NULL, `UNIQUE(tenant_id, storage_path)` |
+| bucket | VARCHAR(10) | NOT NULL, `CHECK IN ('private','public')` |
+| status | VARCHAR(10) | NOT NULL, `CHECK IN ('RESERVED','READY')` |
+| generation | TEXT | NULL exactly while `RESERVED` (`CHECK`) |
+| expires_at | TIMESTAMPTZ | NOT NULL; `INDEX (tenant_id, expires_at)` |
+| created_at | TIMESTAMPTZ | NOT NULL, default `now()` |
+
 ### `shared.outbox`
 
 Durable staging table for every domain event/command published by an aggregate-driven write, guaranteeing at-least-once delivery to Pub/Sub even across a crash between commit and publish (TD24-S01/S02).

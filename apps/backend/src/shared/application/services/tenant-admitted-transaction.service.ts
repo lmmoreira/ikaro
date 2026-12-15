@@ -9,7 +9,10 @@ import {
   TENANT_WRITE_LOCK_PORT,
   type TenantWriteLockPort,
 } from '../../ports/tenant-write-lock.port';
-import { TRANSACTION_MANAGER, type ITransactionManager } from '../../ports/transaction-manager.port';
+import {
+  TRANSACTION_MANAGER,
+  type ITransactionManager,
+} from '../../ports/transaction-manager.port';
 
 /**
  * The one place a tenant data writer takes P-W1 (docs/LOCK_CATALOG.md, M27-S03c). The lock is the

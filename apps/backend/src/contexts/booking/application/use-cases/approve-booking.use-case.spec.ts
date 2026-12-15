@@ -14,7 +14,7 @@ import { InMemoryResourceOccupancyRepository } from '../../../../test/repositori
 import { createAutoBookingResourceFixtures } from '../../../../test/repositories/booking/auto-degenerate-fixtures';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
 import {
@@ -92,7 +92,7 @@ describe('ApproveBookingUseCase', () => {
         openingRepo,
         new AvailabilityService(),
         new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-        new InMemoryTransactionManager(),
+        new InMemoryTenantAdmittedTransaction(),
         exceptionRepo,
         guardParts.guard,
       );

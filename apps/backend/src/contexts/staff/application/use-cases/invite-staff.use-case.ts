@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Email } from '../../../../shared/value-objects/email.vo';
 import { normalizeText } from '../../../../shared/utils/text-normalization';
 import { StaffAlreadyExistsError } from '../../domain/errors/staff-domain.error';
@@ -30,7 +30,7 @@ export interface InviteStaffUseCaseResult {
 export class InviteStaffUseCase {
   constructor(
     @Inject(STAFF_REPOSITORY) private readonly staffRepo: IStaffRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(dto: InviteStaffUseCaseInput): Promise<InviteStaffUseCaseResult> {
@@ -48,7 +48,7 @@ export class InviteStaffUseCase {
       existing ?? Staff.invite(tenantId, normalizedEmail, role, name, invitedBy, correlationId);
     if (existing) staff.reinvite(role, name, invitedBy, correlationId);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.staffRepo.save(staff);
     });
 

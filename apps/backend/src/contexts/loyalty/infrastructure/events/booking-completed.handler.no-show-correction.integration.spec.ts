@@ -18,6 +18,8 @@ import { TypeOrmLoyaltyEntryRepository } from '../repositories/typeorm-loyalty-e
 import { TypeOrmLoyaltyRedemptionRepository } from '../repositories/typeorm-loyalty-redemption.repository';
 import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
 import { BookingCompletedHandler } from './booking-completed.handler';
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
 
 // UC-074 A3 — a manager's correction of a no-show completes the booking and publishes
 // BookingCompleted; the existing Loyalty consumer must award the service points exactly once, at
@@ -43,7 +45,11 @@ describe('BookingCompletedHandler — no-show correction (integration, M23-S09)'
       new TypeOrmInboxRepository(ds.getRepository(InboxRecordEntity)),
       new InMemoryLoyaltyPlatformPort().withPointsPerCurrencyUnit(10),
       loyaltyOutbox,
-      new TypeOrmTransactionManager(ds),
+      new TenantAdmittedTransaction(
+        new TypeOrmTransactionManager(ds),
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       new InMemoryTenantAccessPort(),
     );
     handler = new BookingCompletedHandler(useCase, eventBus);

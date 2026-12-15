@@ -57,6 +57,7 @@ describe('PhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
@@ -90,6 +91,7 @@ describe('PhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.webp',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/webp' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -120,6 +122,7 @@ describe('PhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
@@ -144,6 +147,7 @@ describe('PhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 500 }));
 
@@ -164,6 +168,7 @@ describe('PhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
 
     renderWithIntl(<PhotoUpload slug="lavacar-beloauto" value={[]} onChange={vi.fn()} />);
@@ -199,6 +204,7 @@ describe('PhotoUpload', () => {
         signedUrl: 'https://storage.example.com/upload?sig=abc',
         filePath: 'tmp/photo.jpg',
         expiresAt: '2026-06-15T12:00:00.000Z',
+        requiredHeaders: { 'Content-Type': 'image/jpeg' },
       });
       fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
       const onChange = vi.fn();

@@ -5,6 +5,7 @@ import { RequestModule } from '../../shared/request/request.module';
 import { BookableUntilLockModule } from '../../shared/infrastructure/bookable-until-lock.module';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { StorageModule } from '../../shared/infrastructure/storage.module';
+import { TenantUploadModule } from '../../shared/infrastructure/tenant-upload.module';
 import { CustomerModule } from '../customer/customer.module';
 import { PlatformSettingsModule } from '../platform/platform-settings.module';
 import { StaffModule } from '../staff/staff.module';
@@ -92,6 +93,7 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
     TransactionManagerModule,
     BookableUntilLockModule,
     StorageModule,
+    TenantUploadModule,
     CustomerModule,
     PlatformSettingsModule,
     StaffModule,

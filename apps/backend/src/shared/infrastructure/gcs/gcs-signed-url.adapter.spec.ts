@@ -229,6 +229,7 @@ describe('GcsSignedUrlAdapter', () => {
         'PUT',
         expect.any(Date),
         'image/jpeg',
+        undefined,
       );
       expect(mockCloudRunGetSignedUrl).toHaveBeenNthCalledWith(
         2,
@@ -237,8 +238,82 @@ describe('GcsSignedUrlAdapter', () => {
         'GET',
         expect.any(Date),
         undefined,
+        undefined,
       );
       expect(mockGetSignedUrl).not.toHaveBeenCalled();
+    });
+
+    it('signs the generation precondition into the PUT and returns it as a required header', async () => {
+      process.env['K_SERVICE'] = 'ikaro-backend';
+      mockCloudRunGetSignedUrl.mockResolvedValue('https://storage.googleapis.com/signed');
+      const service = makeService({ GCS_BUCKET_NAME: 'ikaro-uploads-staging' });
+
+      const result = await service.generateWriteSignedUrl(
+        'path/file.jpg',
+        'image/jpeg',
+        'private',
+        {
+          ifGenerationMatch: '1700000000',
+        },
+      );
+
+      expect(mockCloudRunGetSignedUrl).toHaveBeenCalledWith(
+        'ikaro-uploads-staging',
+        'path/file.jpg',
+        'PUT',
+        expect.any(Date),
+        'image/jpeg',
+        { 'x-goog-if-generation-match': '1700000000' },
+      );
+      expect(result.requiredHeaders).toEqual({
+        'Content-Type': 'image/jpeg',
+        'x-goog-if-generation-match': '1700000000',
+      });
+    });
+
+    it('signs the precondition on the local path too, and omits it when none is asked for', async () => {
+      const service = makeService({});
+
+      const bound = await service.generateWriteSignedUrl('p.jpg', 'image/jpeg', 'private', {
+        ifGenerationMatch: '7',
+      });
+      expect(mockGetSignedUrl).toHaveBeenLastCalledWith(
+        expect.objectContaining({ extensionHeaders: { 'x-goog-if-generation-match': '7' } }),
+      );
+      expect(bound.requiredHeaders['x-goog-if-generation-match']).toBe('7');
+
+      const plain = await service.generateWriteSignedUrl('p.jpg', 'image/jpeg');
+      expect(plain.requiredHeaders).toEqual({ 'Content-Type': 'image/jpeg' });
+    });
+  });
+
+  describe('createPlaceholder() and getObjectState()', () => {
+    it('creates an empty object only if absent and returns its generation', async () => {
+      const mockSave = jest.fn().mockResolvedValue(undefined);
+      const mockGetMetadata = jest.fn().mockResolvedValue([{ generation: 1700000001, size: '0' }]);
+      mockFile.mockReturnValue({ save: mockSave, getMetadata: mockGetMetadata });
+      const service = makeService({});
+
+      await expect(service.createPlaceholder('tmp/t/u/a.jpg')).resolves.toEqual({
+        generation: '1700000001',
+      });
+      expect(mockSave).toHaveBeenCalledWith('', {
+        resumable: false,
+        preconditionOpts: { ifGenerationMatch: 0 },
+      });
+    });
+
+    it('reports the current generation and size, or null when the object is gone', async () => {
+      const mockGetMetadata = jest.fn().mockResolvedValue([{ generation: 42, size: '1024' }]);
+      mockFile.mockReturnValue({ exists: mockFileExists, getMetadata: mockGetMetadata });
+      const service = makeService({});
+
+      await expect(service.getObjectState('tmp/t/u/a.jpg')).resolves.toEqual({
+        generation: '42',
+        size: 1024,
+      });
+      mockFileExists.mockResolvedValue([false]);
+      await expect(service.getObjectState('tmp/t/u/a.jpg')).resolves.toBeNull();
     });
   });
 
@@ -288,6 +363,16 @@ describe('GcsSignedUrlAdapter', () => {
       expect(mockBucket).toHaveBeenNthCalledWith(2, 'ikaro-local');
       expect(mockFile).toHaveBeenNthCalledWith(2, 'tenants/t1/bookings/b1/car.jpg');
       expect(mockCopy).toHaveBeenCalled();
+    });
+
+    it('pins the source generation so a deleted or replaced object fails the copy', async () => {
+      const service = makeService({});
+      await service.copy('tmp/t1/uuid/car.jpg', 'tenants/t1/bookings/b1/car.jpg', 'private', {
+        sourceGeneration: '1700000000',
+      });
+      expect(mockFile).toHaveBeenNthCalledWith(1, 'tmp/t1/uuid/car.jpg', {
+        generation: 1700000000,
+      });
     });
 
     it('always reads the source from the private bucket, even when destination is public', async () => {

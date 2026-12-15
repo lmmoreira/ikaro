@@ -4,9 +4,9 @@ import { AppLogger } from '../../../../shared/observability/app-logger';
 import { Address } from '../../../../shared/value-objects/address';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Booking } from '../../domain/booking.aggregate';
 import { Service } from '../../domain/service.aggregate';
 import { AvailabilityService } from '../../domain/services/availability.service';
@@ -103,7 +103,7 @@ export class CreateBookingByStaffUseCase {
     private readonly quoteService: BookingQuoteService,
     private readonly intakeValidationService: BookingIntakeValidationService,
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly bookableUntilGuard: BookableUntilGuard,
   ) {}
 
@@ -154,7 +154,7 @@ export class CreateBookingByStaffUseCase {
   ): ReturnType<typeof persistRequestedBooking> {
     return persistRequestedBooking(
       {
-        txManager: this.txManager,
+        tx: this.tx,
         slotConflictService: this.slotConflictService,
         bookingRepo: this.bookingRepo,
         photoExistenceService: this.photoExistenceService,

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   ALERT_ACTIVE_CAP_PER_CUSTOMER,
   AvailabilityAlert,
@@ -59,7 +59,7 @@ export class CreateAvailabilityAlertUseCase {
     @Inject(AVAILABILITY_ALERT_REPOSITORY)
     private readonly alertRepo: IAvailabilityAlertRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly quoteService: BookingQuoteService,
     private readonly resultAssembler: AvailabilityAlertResultAssembler,
     private readonly bookableUntilGuard: BookableUntilGuard,
@@ -73,7 +73,7 @@ export class CreateAvailabilityAlertUseCase {
     // count-then-insert against a concurrent create by the same customer (no row exists yet, so
     // an advisory lock is the right primitive); the service row lock means an eligibility change
     // either commits first and is seen here, or waits for this transaction.
-    const alert = await this.txManager.run(async () => {
+    const alert = await this.tx.run(input.tenantId, async () => {
       // First lock of the transaction (docs/LOCK_CATALOG.md B-U1, L-1), before the customer key.
       const bookableUntil = await this.bookableUntilGuard.acquire(input.tenantId);
       await this.tenantLock.lockCustomerAlerts(input.tenantId, input.customerId);

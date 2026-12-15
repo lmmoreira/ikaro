@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingForbiddenError,
   BookingNotFoundError,
@@ -96,7 +96,7 @@ export class RescheduleBookingAsCustomerUseCase {
     private readonly availabilityService: AvailabilityService,
     private readonly slotConflictService: BookingSlotConflictService,
     private readonly quoteService: BookingQuoteService,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     private readonly bookableUntilGuard: BookableUntilGuard,
@@ -141,7 +141,7 @@ export class RescheduleBookingAsCustomerUseCase {
     };
   }
 
-  // save() stays textually inline in the txManager.run() callback below — architecture-check's
+  // save() stays textually inline in the tx.run() callback below — architecture-check's
   // transactional-save detector does AST-nesting analysis, not call-graph analysis, so a save()
   // moved into a separately-named private method (even one only ever called from inside this
   // callback) is flagged as if it ran outside the transaction (docs/ENGINEERING_RULES_BACKEND.md
@@ -157,7 +157,7 @@ export class RescheduleBookingAsCustomerUseCase {
     const previousTotalPrice = booking.totalPrice;
     let quoteRevision: QuoteRevisionResult | undefined;
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       // First lock of the transaction (docs/LOCK_CATALOG.md B-U1, L-1), before the resource locks.
       const bookableUntil = await this.bookableUntilGuard.acquire(input.tenantId);
       const { candidatesByLine, openExceptions } = await this.resolveAndLockExceptions(

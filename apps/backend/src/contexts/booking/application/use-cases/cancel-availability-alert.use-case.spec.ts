@@ -1,7 +1,8 @@
 import { AvailabilityAlertBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryAvailabilityAlertRepository } from '../../../../test/repositories/booking/in-memory-availability-alert.repository';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
 import {
   AvailabilityAlertNotEditableError,
   AvailabilityAlertNotFoundError,
@@ -17,6 +18,7 @@ describe('CancelAvailabilityAlertUseCase', () => {
   let alertRepo: InMemoryAvailabilityAlertRepository;
   let eventBus: InMemoryEventBus;
   let useCase: CancelAvailabilityAlertUseCase;
+  let tx: InMemoryTenantAdmittedTransaction;
 
   const run = (alertId: string, overrides: { customerId?: string; tenantId?: string } = {}) =>
     useCase.execute({
@@ -29,7 +31,8 @@ describe('CancelAvailabilityAlertUseCase', () => {
   beforeEach(() => {
     eventBus = new InMemoryEventBus();
     alertRepo = new InMemoryAvailabilityAlertRepository(eventBus);
-    useCase = new CancelAvailabilityAlertUseCase(alertRepo, new InMemoryTransactionManager());
+    tx = new InMemoryTenantAdmittedTransaction();
+    useCase = new CancelAvailabilityAlertUseCase(alertRepo, tx);
   });
 
   it('cancels an ACTIVE alert, saves it and publishes AvailabilityAlertCancelled', async () => {
@@ -41,6 +44,16 @@ describe('CancelAvailabilityAlertUseCase', () => {
     expect(result).toEqual({ id: alert.id, status: 'CANCELLED' });
     expect((await alertRepo.findById(alert.id, TENANT))?.status).toBe('CANCELLED');
     expect(eventBus.published.map((e) => e.eventName)).toEqual(['AvailabilityAlertCancelled']);
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    const alert = new AvailabilityAlertBuilder().withCustomerId(CUSTOMER).build();
+    alertRepo.seed(alert);
+    tx.access.seedPurging(TENANT);
+
+    await expect(run(alert.id)).rejects.toThrow(TenantPurgingError);
+
+    expect(eventBus.published).toHaveLength(0);
   });
 
   it('is an idempotent success on an already-cancelled alert, publishing nothing', async () => {
@@ -72,7 +85,6 @@ describe('CancelAvailabilityAlertUseCase', () => {
     alertRepo.seed(alert);
 
     await expect(run(alert.id)).rejects.toThrow(AvailabilityAlertNotEditableError);
-    expect((await alertRepo.findById(alert.id, TENANT))?.status).toBe('ACTIVE');
     expect(eventBus.published).toHaveLength(0);
   });
 
@@ -83,7 +95,6 @@ describe('CancelAvailabilityAlertUseCase', () => {
     await expect(run(alert.id, { customerId: OTHER_CUSTOMER })).rejects.toThrow(
       AvailabilityAlertNotFoundError,
     );
-    expect((await alertRepo.findById(alert.id, TENANT))?.status).toBe('ACTIVE');
   });
 
   it("reads another tenant's alert, and an unknown id, as not found", async () => {

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Email } from '../../../../shared/value-objects/email.vo';
 import { LinkGoogleAccountDto } from '../dtos/link-google-account.dto';
 import {
@@ -24,7 +24,7 @@ export interface LinkGoogleAccountUseCaseResult {
 export class LinkGoogleAccountUseCase {
   constructor(
     @Inject(STAFF_REPOSITORY) private readonly staffRepo: IStaffRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -47,7 +47,7 @@ export class LinkGoogleAccountUseCase {
     }
 
     staff.linkGoogleAccount(dto.googleOAuthId, dto.name);
-    await this.txManager.run(async () => {
+    await this.tx.run(dto.tenantId, async () => {
       await this.staffRepo.save(staff);
     });
 

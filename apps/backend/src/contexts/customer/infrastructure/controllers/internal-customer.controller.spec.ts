@@ -1,10 +1,10 @@
 import { CustomerBuilder } from '../../../../test/builders/customer';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryCustomerRepository } from '../../../../test/repositories/customer/in-memory-customer.repository';
 import { FindOrCreateCustomerDto } from '../../application/dtos/find-or-create-customer.dto';
 import { FindOrCreateCustomerUseCase } from '../../application/use-cases/find-or-create-customer.use-case';
 import { GetCustomerTenantsUseCase } from '../../application/use-cases/get-customer-tenants.use-case';
 import { InternalCustomerController } from './internal-customer.controller';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 describe('InternalCustomerController', () => {
   let repo: InMemoryCustomerRepository;
@@ -14,7 +14,7 @@ describe('InternalCustomerController', () => {
     repo = new InMemoryCustomerRepository();
     controller = new InternalCustomerController(
       new GetCustomerTenantsUseCase(repo),
-      new FindOrCreateCustomerUseCase(repo, new InMemoryTransactionManager()),
+      new FindOrCreateCustomerUseCase(repo, new InMemoryTenantAdmittedTransaction()),
     );
   });
 

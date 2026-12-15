@@ -1,5 +1,5 @@
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
 import { ServiceBuilder } from '../../../../test/builders/booking/index';
 import {
@@ -22,7 +22,7 @@ describe('UpdateServiceBookingPolicyUseCase', () => {
     useCase = new UpdateServiceBookingPolicyUseCase(
       serviceRepo,
       bookingPlatform,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
   });
 

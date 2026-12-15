@@ -4,7 +4,7 @@ import { InMemoryResourceOccupancyRepository } from '../../../../test/repositori
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
@@ -66,7 +66,7 @@ describe('persistRequestedBooking', () => {
   let resourceRepo: InMemoryResourceRepository;
   let occupancyRepo: InMemoryResourceOccupancyRepository;
   let bookingRepo: InMemoryBookingRepository;
-  let txManager: InMemoryTransactionManager;
+  let tx: InMemoryTenantAdmittedTransaction;
   let slotConflictService: BookingSlotConflictService;
   let photoExistenceService: PhotoExistenceService;
   let closureRepo: InMemoryScheduleClosureRepository;
@@ -78,7 +78,7 @@ describe('persistRequestedBooking', () => {
     resourceRepo = new InMemoryResourceRepository();
     occupancyRepo = new InMemoryResourceOccupancyRepository();
     bookingRepo = new InMemoryBookingRepository(new InMemoryEventBus());
-    txManager = new InMemoryTransactionManager();
+    tx = new InMemoryTenantAdmittedTransaction();
     closureRepo = new InMemoryScheduleClosureRepository();
     openingRepo = new InMemoryScheduleOpeningRepository();
     slotConflictService = new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock());
@@ -100,7 +100,7 @@ describe('persistRequestedBooking', () => {
   ) =>
     persistRequestedBooking(
       {
-        txManager,
+        tx,
         slotConflictService,
         bookingRepo,
         photoExistenceService,

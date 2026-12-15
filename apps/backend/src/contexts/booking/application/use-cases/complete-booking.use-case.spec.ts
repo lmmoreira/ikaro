@@ -1,5 +1,5 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
@@ -69,7 +69,7 @@ describe('CompleteBookingUseCase', () => {
     storageService = new InMemoryStorageService();
     useCase = new CompleteBookingUseCase(
       bookingRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       new PhotoExistenceService(storageService),
     );
   });

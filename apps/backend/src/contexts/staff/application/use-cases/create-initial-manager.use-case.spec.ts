@@ -1,11 +1,11 @@
 import { SYSTEM_ACTOR_ID } from '../../../../shared/domain/system-actor';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import { StaffBuilder } from '../../../../test/builders/staff';
 import { StaffInvited } from '../../domain/events/staff-invited.event';
 import { CreateInitialManagerUseCase } from './create-initial-manager.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
 const ADMIN_EMAIL = 'admin@lavacar.com.br';
@@ -29,7 +29,11 @@ describe('CreateInitialManagerUseCase', () => {
     eventBus = new InMemoryEventBus();
     repo = new InMemoryStaffRepository(eventBus);
     inboxRepo = new InMemoryInboxRepository();
-    useCase = new CreateInitialManagerUseCase(repo, inboxRepo, new InMemoryTransactionManager());
+    useCase = new CreateInitialManagerUseCase(
+      repo,
+      inboxRepo,
+      new InMemoryTenantAdmittedTransaction(),
+    );
   });
 
   it('creates active MANAGER staff and publishes StaffInvited', async () => {

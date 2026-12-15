@@ -5,11 +5,11 @@ import { InMemoryInboxRepository } from '../../../../../test/infrastructure/in-m
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastructure/in-memory-notification-platform.port';
 import { JsonLocalizationAdapter } from '../../../infrastructure/adapters/json-localization.adapter';
-import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
 import { SendPointsExpiringSoonNotificationDtoBuilder } from '../../../../../test/builders/notification/index';
 import { NotificationTemplate } from '../../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import { SendPointsExpiringSoonNotificationUseCase } from './send-points-expiring-soon-notification.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000001603';
 const CUSTOMER_ID = 'cccccccc-0000-4000-8000-000000001603';
@@ -69,7 +69,7 @@ describe('SendPointsExpiringSoonNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       customerPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       tenantPort,
       new JsonLocalizationAdapter(),

@@ -6,8 +6,8 @@ import {
 } from '../../domain/errors/customer-domain.error';
 import { CustomerBuilder } from '../../../../test/builders/customer/customer.builder';
 import { InMemoryCustomerRepository } from '../../../../test/repositories/customer/in-memory-customer.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { UpdateCustomerProfileUseCase } from './update-customer-profile.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const validAddress = {
   street: 'Rua das Flores',
@@ -35,7 +35,7 @@ describe('UpdateCustomerProfileUseCase', () => {
       .build();
     await repo.save(customer);
     customerId = customer.id;
-    useCase = new UpdateCustomerProfileUseCase(repo, new InMemoryTransactionManager());
+    useCase = new UpdateCustomerProfileUseCase(repo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('updates name when provided', async () => {

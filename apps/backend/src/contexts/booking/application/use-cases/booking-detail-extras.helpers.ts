@@ -1,4 +1,4 @@
-import { ITransactionManager } from '../../../../shared/ports/transaction-manager.port';
+import { ITenantAdmittedTransaction } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Booking, BookingStatus } from '../../domain/booking.aggregate';
 import { ServiceBookingIntakeSchema } from '../../domain/service-booking-intake-schema';
 import { IBookingRepository } from '../ports/booking-repository.port';
@@ -79,7 +79,7 @@ export interface BookingDetailExtrasDeps {
   occupancyRepo: IResourceOccupancyRepository;
   intakeSchemaRepo: IServiceIntakeSchemaRepository;
   staffPort: IBookingStaffPort;
-  txManager: ITransactionManager;
+  tx: ITenantAdmittedTransaction;
 }
 
 export interface BookingDetailExtrasOptions {
@@ -167,7 +167,7 @@ async function loadResources(deps: BookingDetailExtrasDeps, booking: Booking) {
     deps.serviceRepo.findByIds(serviceIds, booking.tenantId),
     hasLegs && !releasable
       ? // The occupancy repository only works inside a transaction, reads included.
-        deps.txManager.run(() =>
+        deps.tx.run(booking.tenantId, () =>
           deps.occupancyRepo.findOccupancyByBookingLines(
             booking.tenantId,
             booking.lines.map((line) => line.lineId),

@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   ResourceNotFoundError,
   ResourceStaffNotFoundError,
@@ -34,7 +34,7 @@ export class ReactivateResourceUseCase {
   constructor(
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
     @Inject(BOOKING_STAFF_PORT) private readonly staffPort: IBookingStaffPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
@@ -65,7 +65,7 @@ export class ReactivateResourceUseCase {
     // the worklist entries closed below each record their own FutureCommitmentExceptionDismissed.
     resource.reactivate();
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       // Serializes against CascadeStaffDeactivationUseCase's own lockTenantStaff acquisition for
       // the same (tenantId, refId): whichever side wins the lock fully determines what the other
       // sees once it proceeds (M21-S06).

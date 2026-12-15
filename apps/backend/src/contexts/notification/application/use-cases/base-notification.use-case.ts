@@ -1,6 +1,6 @@
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { IInboxRepository } from '../../../../shared/ports/inbox.port';
-import { ITransactionManager } from '../../../../shared/ports/transaction-manager.port';
+import { ITenantAdmittedTransaction } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { redactEmailForLogging } from '../../../../shared/utils/redact-email-for-logging';
 import { NotificationLog } from '../../domain/notification-log.aggregate';
 import { NotificationTemplate } from '../../domain/notification-template.aggregate';
@@ -22,7 +22,7 @@ export abstract class BaseNotificationUseCase {
     protected readonly logRepo: INotificationLogRepository,
     protected readonly inboxRepo: IInboxRepository,
     protected readonly dispatcher: INotificationDispatcher,
-    protected readonly txManager: ITransactionManager,
+    protected readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   private get dispatchDeps(): DispatchAttemptDeps {
@@ -49,7 +49,7 @@ export abstract class BaseNotificationUseCase {
       recipientEmail,
     });
     log.markSent();
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.logRepo.save(log);
       // consumerName is the caller's exact tryClaim key (recipient-scoped for
       // dispatchTemplatesToMany) — redundant with tryClaim (the row already exists), kept as an
@@ -77,7 +77,7 @@ export abstract class BaseNotificationUseCase {
       recipientEmail,
     });
     log.markFailed(errorMessage);
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.logRepo.save(log);
     });
     this.logger.warn('Notification failed', {

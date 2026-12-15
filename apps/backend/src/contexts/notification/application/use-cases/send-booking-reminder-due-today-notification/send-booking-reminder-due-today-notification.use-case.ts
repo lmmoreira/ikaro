@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   INotificationDispatcher,
   NOTIFICATION_DISPATCHER,
@@ -38,10 +38,10 @@ export class SendBookingReminderDueTodayNotificationUseCase extends BaseBookingR
     @Inject(INBOX_REPOSITORY) inboxRepo: IInboxRepository,
     @Inject(NOTIFICATION_DISPATCHER) dispatcher: INotificationDispatcher,
     @Inject(NOTIFICATION_PLATFORM_PORT) tenantPort: INotificationPlatformPort,
-    @Inject(TRANSACTION_MANAGER) txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) tx: ITenantAdmittedTransaction,
     @Inject(NOTIFICATION_TEMPLATE_REPOSITORY) templateRepo: INotificationTemplateRepository,
     @Inject(LOCALIZATION_PORT) localizationPort: ILocalizationPort,
   ) {
-    super(logRepo, inboxRepo, dispatcher, tenantPort, txManager, templateRepo, localizationPort);
+    super(logRepo, inboxRepo, dispatcher, tenantPort, tx, templateRepo, localizationPort);
   }
 }

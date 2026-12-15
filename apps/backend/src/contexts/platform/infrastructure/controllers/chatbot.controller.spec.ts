@@ -6,7 +6,7 @@ import {
   TenantSettingsPropsBuilder,
 } from '../../../../test/builders/platform';
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import {
   InMemoryChatbotMessageRepository,
   InMemoryChatbotProviderBalanceRepository,
@@ -59,7 +59,7 @@ describe('ChatbotController', () => {
       messageRepo,
       balanceRepo,
       registry,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       config,
       resolveChatbotConfig,
     );
@@ -92,7 +92,7 @@ describe('ChatbotController', () => {
       messageRepo,
       balanceRepo,
       registry,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       config,
       resolveChatbotConfig,
     );

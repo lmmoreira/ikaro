@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   DOMAIN_EVENT_PUBLISHER,
   IDomainEventPublisher,
@@ -38,7 +38,7 @@ export interface ResendFirstManagerInvitationUseCaseResult {
 export class ResendFirstManagerInvitationUseCase {
   constructor(
     @Inject(STAFF_REPOSITORY) private readonly staffRepo: IStaffRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(DOMAIN_EVENT_PUBLISHER) private readonly eventPublisher: IDomainEventPublisher,
   ) {}
 
@@ -48,7 +48,7 @@ export class ResendFirstManagerInvitationUseCase {
     const { tenantId, correlationId } = input;
     const email = Email.create(input.email).address;
 
-    return this.txManager.run(async () => {
+    return this.tx.run(tenantId, async () => {
       const staff = await this.staffRepo.findByTenantAndEmail(tenantId, email);
       // Nothing but a pending first manager is a "first manager": a row that is not a MANAGER or
       // is deactivated is treated as absent, so the page keeps waiting and nothing is mailed.

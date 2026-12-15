@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingNotFoundError,
   BookingForbiddenError,
@@ -47,7 +47,7 @@ export class CancelBookingAsCustomerUseCase {
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
     @Inject(RESOURCE_OCCUPANCY_REPOSITORY)
     private readonly occupancyRepo: IResourceOccupancyRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
@@ -89,7 +89,7 @@ export class CancelBookingAsCustomerUseCase {
 
     booking.cancel({ type: 'CUSTOMER', id: customerId }, correlationId);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await saveTerminalBookingsInTransaction(this.closingDeps, {
         tenantId,
         bookings: [booking],

@@ -4,7 +4,7 @@ import { AvailabilityAlertBuilder, ServiceBuilder } from '../../../../test/build
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryAvailabilityAlertRepository } from '../../../../test/repositories/booking/in-memory-availability-alert.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
@@ -43,7 +43,7 @@ describe('AvailabilityAlertController', () => {
   let ineligibleServiceId: string;
 
   const buildController = (actorId: string): AvailabilityAlertController => {
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     const resourceRepo = new InMemoryResourceRepository();
     const assembler = new AvailabilityAlertResultAssembler(serviceRepo, resourceRepo, alertRepo);
     const ctx = new RequestContextBuilder()

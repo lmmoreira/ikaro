@@ -3,7 +3,6 @@ import { InMemoryNotificationLogRepository } from '../../../../../test/repositor
 import { InMemoryInboxRepository } from '../../../../../test/infrastructure/in-memory-inbox.repository';
 import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastructure/in-memory-notification-platform.port';
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
-import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
 import { JsonLocalizationAdapter } from '../../../infrastructure/adapters/json-localization.adapter';
 import { NotificationTemplate } from '../../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
@@ -11,6 +10,7 @@ import {
   SendBookingNoShowNotificationUseCase,
   SendBookingNoShowNotificationUseCaseInput,
 } from './send-booking-no-show-notification.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
 const OTHER_TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000000002';
@@ -83,7 +83,7 @@ describe('SendBookingNoShowNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       new JsonLocalizationAdapter(),
     );
@@ -126,7 +126,7 @@ describe('SendBookingNoShowNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       new JsonLocalizationAdapter(),
     );
@@ -214,7 +214,7 @@ describe('SendBookingNoShowNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       new JsonLocalizationAdapter(),
     );
@@ -234,7 +234,7 @@ describe('SendBookingNoShowNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       new JsonLocalizationAdapter(),
     );

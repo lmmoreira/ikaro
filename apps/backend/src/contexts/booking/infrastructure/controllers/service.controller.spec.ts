@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
 import { InMemoryServiceIntakeSchemaRepository } from '../../../../test/repositories/booking/in-memory-service-intake-schema.repository';
@@ -58,7 +58,7 @@ describe('ServiceController', () => {
       .withActorType('STAFF')
       .withActorRole('MANAGER')
       .build();
-    const txManager = new InMemoryTransactionManager();
+    const txManager = new InMemoryTenantAdmittedTransaction();
     const bookingPlatform = new InMemoryBookingPlatformPort();
     const storage = new InMemoryStorageService();
     controller = new ServiceController(

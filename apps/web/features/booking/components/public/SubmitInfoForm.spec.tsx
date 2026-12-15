@@ -313,6 +313,7 @@ describe('SubmitInfoForm', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: `tenants/tenant-1/bookings/${BOOKING_ID}/photo.jpg`,
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')

@@ -1,5 +1,5 @@
 import { InMemoryBookingStaffPort } from '../../../../test/infrastructure/in-memory-booking-staff.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { BookingBuilder, BookingLineBuilder } from '../../../../test/builders/booking/index';
 import { ServiceBuilder } from '../../../../test/builders/booking/service.builder';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
@@ -163,7 +163,7 @@ describe('loadBookingDetailExtras', () => {
       occupancyRepo,
       intakeSchemaRepo: new InMemoryServiceIntakeSchemaRepository(),
       staffPort,
-      txManager: new InMemoryTransactionManager(),
+      tx: new InMemoryTenantAdmittedTransaction(),
     };
   });
 

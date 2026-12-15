@@ -17,7 +17,7 @@ import { InMemoryBillingAccountRepository } from '../../../../test/repositories/
 import type { InMemoryChargeRepository } from '../../../../test/repositories/billing/in-memory-charge.repository';
 import { InMemoryFeaturePriceRepository } from '../../../../test/repositories/billing/in-memory-feature-price.repository';
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { GetBillingIdentityUseCase } from '../../application/use-cases/get-billing-identity.use-case';
 import { GetBillingSummaryUseCase } from '../../application/use-cases/get-billing-summary.use-case';
 import { GetPlanCatalogUseCase } from '../../application/use-cases/get-plan-catalog.use-case';
@@ -66,7 +66,7 @@ describe('BillingController', () => {
       pay.paymentLink,
       pay.recordReturn,
       new GetBillingIdentityUseCase(accounts),
-      new UpdateBillingIdentityUseCase(accounts, new InMemoryTransactionManager()),
+      new UpdateBillingIdentityUseCase(accounts, new InMemoryTenantAdmittedTransaction()),
       context,
     );
   });

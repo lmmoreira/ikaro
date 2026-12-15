@@ -1,11 +1,18 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Storage } from '@google-cloud/storage';
-import { IStorageService, GenerateSignedUrlResult } from '../../ports/storage.service.port';
+import {
+  GenerateSignedUrlResult,
+  GenerateWriteSignedUrlResult,
+  IStorageService,
+  StoredObjectState,
+  WriteSignedUrlOptions,
+} from '../../ports/storage.service.port';
 import { CloudRunGcsV4Signer } from './cloud-run-gcs-v4-signer';
 import { CloudRunGcsAuthClient } from './cloud-run-gcs-auth-client';
 
 const SIGNED_URL_TTL_MS = 15 * 60 * 1000;
+const GENERATION_MATCH_HEADER = 'x-goog-if-generation-match';
 
 @Injectable()
 export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootstrap {
@@ -67,8 +74,49 @@ export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootst
     storagePath: string,
     contentType: string,
     bucket: 'private' | 'public' = 'private',
-  ): Promise<GenerateSignedUrlResult> {
-    return this.signUrl(storagePath, bucket, { version: 'v4', action: 'write', contentType });
+    options: WriteSignedUrlOptions = {},
+  ): Promise<GenerateWriteSignedUrlResult> {
+    const requiredHeaders: Record<string, string> = { 'Content-Type': contentType };
+    if (options.ifGenerationMatch !== undefined) {
+      requiredHeaders[GENERATION_MATCH_HEADER] = options.ifGenerationMatch;
+    }
+    const signed = await this.signUrl(storagePath, bucket, {
+      version: 'v4',
+      action: 'write',
+      contentType,
+      extensionHeaders:
+        options.ifGenerationMatch !== undefined
+          ? { [GENERATION_MATCH_HEADER]: options.ifGenerationMatch }
+          : undefined,
+    });
+    return { ...signed, requiredHeaders };
+  }
+
+  async createPlaceholder(
+    storagePath: string,
+    bucket: 'private' | 'public' = 'private',
+  ): Promise<{ generation: string }> {
+    const file = this.storage.bucket(this.bucketNameOf(bucket)).file(storagePath);
+    // ifGenerationMatch 0 = create only if absent: a second reservation of the same path fails
+    // instead of resetting the generation a first signed URL is bound to.
+    await file.save('', { resumable: false, preconditionOpts: { ifGenerationMatch: 0 } });
+    const [metadata] = await file.getMetadata();
+    return { generation: String(metadata.generation) };
+  }
+
+  async getObjectState(
+    storagePath: string,
+    bucket: 'private' | 'public' = 'private',
+  ): Promise<StoredObjectState | null> {
+    const file = this.storage.bucket(this.bucketNameOf(bucket)).file(storagePath);
+    const [exists] = await file.exists();
+    if (!exists) return null;
+    const [metadata] = await file.getMetadata();
+    return { generation: String(metadata.generation), size: Number(metadata.size ?? 0) };
+  }
+
+  private bucketNameOf(bucket: 'private' | 'public'): string {
+    return bucket === 'public' ? this.publicBucketName : this.bucketName;
   }
 
   async generateReadSignedUrl(
@@ -81,7 +129,12 @@ export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootst
   private async signUrl(
     storagePath: string,
     bucket: 'private' | 'public',
-    config: { version: 'v4'; action: 'read' | 'write'; contentType?: string },
+    config: {
+      version: 'v4';
+      action: 'read' | 'write';
+      contentType?: string;
+      extensionHeaders?: Record<string, string>;
+    },
   ): Promise<GenerateSignedUrlResult> {
     const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_MS);
     const bucketName = bucket === 'public' ? this.publicBucketName : this.bucketName;
@@ -94,6 +147,7 @@ export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootst
         method,
         expiresAt,
         config.contentType,
+        config.extensionHeaders,
       );
       return { signedUrl, expiresAt };
     }
@@ -119,9 +173,16 @@ export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootst
     sourcePath: string,
     destinationPath: string,
     destinationBucket: 'private' | 'public' = 'public',
+    options: { sourceGeneration?: string } = {},
   ): Promise<void> {
     const destBucketName = destinationBucket === 'public' ? this.publicBucketName : this.bucketName;
-    const source = this.storage.bucket(this.bucketName).file(sourcePath);
+    // A pinned source generation makes the copy fail when the object was deleted or replaced since
+    // the caller looked at it (a purge that erased it, a second upload over it).
+    const sourceBucket = this.storage.bucket(this.bucketName);
+    const source =
+      options.sourceGeneration === undefined
+        ? sourceBucket.file(sourcePath)
+        : sourceBucket.file(sourcePath, { generation: Number(options.sourceGeneration) });
     const destination = this.storage.bucket(destBucketName).file(destinationPath);
     await source.copy(destination);
   }

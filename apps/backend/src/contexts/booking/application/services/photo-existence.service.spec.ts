@@ -22,8 +22,8 @@ describe('PhotoExistenceService', () => {
     });
 
     it('computes the permanent path and a pending operation for each existing tmp path, without mutating storage', async () => {
-      storageService.markAsUploaded('tmp/tenant-a/u1/photo1.jpg');
-      storageService.markAsUploaded('tmp/tenant-a/u2/photo2.jpg');
+      const generation1 = storageService.markAsUploaded('tmp/tenant-a/u1/photo1.jpg');
+      const generation2 = storageService.markAsUploaded('tmp/tenant-a/u2/photo2.jpg');
 
       const result = await service.preparePhotoPromotion(
         ['tmp/tenant-a/u1/photo1.jpg', 'tmp/tenant-a/u2/photo2.jpg'],
@@ -39,10 +39,12 @@ describe('PhotoExistenceService', () => {
         {
           from: 'tmp/tenant-a/u1/photo1.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/u1/photo1.jpg`,
+          sourceGeneration: generation1,
         },
         {
           from: 'tmp/tenant-a/u2/photo2.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/u2/photo2.jpg`,
+          sourceGeneration: generation2,
         },
       ]);
       expect(storageService.copiedPaths).toEqual([]);
@@ -100,13 +102,24 @@ describe('PhotoExistenceService', () => {
     });
   });
 
+  describe('preparePhotoPromotion() placeholder', () => {
+    it('promotion_rejects_placeholder: the empty object a reservation created is not an upload', async () => {
+      storageService.simulateClientUpload('tmp/tenant-a/u1/photo1.jpg', 0);
+
+      await expect(
+        service.preparePhotoPromotion(['tmp/tenant-a/u1/photo1.jpg'], TENANT_A, BOOKING_ID),
+      ).rejects.toBeInstanceOf(BookingPhotoNotUploadedError);
+    });
+  });
+
   describe('executePhotoPromotion()', () => {
     it('copies each operation from its tmp path to its permanent path and deletes the tmp source', async () => {
-      storageService.markAsUploaded('tmp/tenant-a/u1/photo1.jpg');
+      const sourceGeneration = storageService.markAsUploaded('tmp/tenant-a/u1/photo1.jpg');
       const operations = [
         {
           from: 'tmp/tenant-a/u1/photo1.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/photo1.jpg`,
+          sourceGeneration,
         },
       ];
 
@@ -122,6 +135,23 @@ describe('PhotoExistenceService', () => {
       expect(storageService.deletedPaths).toEqual([operations[0].from]);
     });
 
+    it('promotion_rejects_stale_version: an upload replaced or erased since validation is not copied', async () => {
+      const sourceGeneration = storageService.markAsUploaded('tmp/tenant-a/u1/photo1.jpg');
+      storageService.simulateObjectDeleted('tmp/tenant-a/u1/photo1.jpg');
+      storageService.markAsUploaded('tmp/tenant-a/u1/photo1.jpg');
+
+      await service.executePhotoPromotion([
+        {
+          from: 'tmp/tenant-a/u1/photo1.jpg',
+          to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/photo1.jpg`,
+          sourceGeneration,
+        },
+      ]);
+
+      expect(storageService.copiedPaths).toEqual([]);
+      expect(storageService.deletedPaths).toEqual([]);
+    });
+
     it('resolves without doing anything for an empty operations list', async () => {
       await expect(service.executePhotoPromotion([])).resolves.toBeUndefined();
     });
@@ -132,8 +162,16 @@ describe('PhotoExistenceService', () => {
         .mockRejectedValueOnce(new Error('boom'))
         .mockResolvedValueOnce(undefined);
       const operations = [
-        { from: 'tmp/tenant-a/u1/a.jpg', to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/a.jpg` },
-        { from: 'tmp/tenant-a/u2/b.jpg', to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/b.jpg` },
+        {
+          from: 'tmp/tenant-a/u1/a.jpg',
+          to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/a.jpg`,
+          sourceGeneration: '1',
+        },
+        {
+          from: 'tmp/tenant-a/u2/b.jpg',
+          to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/b.jpg`,
+          sourceGeneration: '1',
+        },
       ];
 
       await expect(service.executePhotoPromotion(operations)).resolves.toBeUndefined();

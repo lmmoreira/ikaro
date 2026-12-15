@@ -6,7 +6,7 @@ import {
   ServiceBuilder,
 } from '../../../../test/builders/booking/index';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryAvailabilityAlertRepository } from '../../../../test/repositories/booking/in-memory-availability-alert.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
@@ -95,7 +95,7 @@ describe('UpdateAvailabilityAlertUseCase', () => {
       alertRepo,
       serviceRepo,
       resourceRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       new BookingQuoteService(),
       new AvailabilityAlertResultAssembler(serviceRepo, resourceRepo, alertRepo),
       guardParts.guard,

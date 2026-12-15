@@ -1,5 +1,5 @@
 import { futureDate } from '../../../../test/utils/date-helpers';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryScheduleClosureRepository } from '../../../../test/repositories/booking/in-memory-schedule-closure.repository';
 import { ScheduleClosureBuilder } from '../../../../test/builders/booking/index';
 import {
@@ -18,7 +18,7 @@ describe('RemoveClosureUseCase', () => {
 
   beforeEach(() => {
     repo = new InMemoryScheduleClosureRepository();
-    useCase = new RemoveClosureUseCase(repo, new InMemoryTransactionManager());
+    useCase = new RemoveClosureUseCase(repo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('deletes an existing closure', async () => {

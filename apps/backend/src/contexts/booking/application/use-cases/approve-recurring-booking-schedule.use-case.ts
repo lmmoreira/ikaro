@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingScheduledInPastError,
   BookingServiceNotInTenantError,
@@ -88,7 +88,7 @@ export class ApproveRecurringBookingScheduleUseCase {
     @Inject(SCHEDULE_OPENING_REPOSITORY) private readonly openingRepo: IScheduleOpeningRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly availabilityService: AvailabilityService,
   ) {}
 
@@ -100,7 +100,7 @@ export class ApproveRecurringBookingScheduleUseCase {
       input.tenantId,
     );
 
-    return this.txManager.run(async () => {
+    return this.tx.run(input.tenantId, async () => {
       await this.lockForApproval(initial);
       // Re-read under the lock: the decision is made on what is committed now, and the schedule's
       // version check makes the loser of an approve/reject/expire race fail instead of overwrite.

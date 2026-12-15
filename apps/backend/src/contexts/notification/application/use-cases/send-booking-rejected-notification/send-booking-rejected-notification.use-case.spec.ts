@@ -4,11 +4,11 @@ import { InMemoryInboxRepository } from '../../../../../test/infrastructure/in-m
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastructure/in-memory-notification-platform.port';
 import { InMemoryLocalizationPort } from '../../../../../test/infrastructure/in-memory-localization.port';
-import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
 import { SendBookingRejectedNotificationDtoBuilder } from '../../../../../test/builders/notification/index';
 import { NotificationTemplate } from '../../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import { SendBookingRejectedNotificationUseCase } from './send-booking-rejected-notification.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0002-4000-8000-000000000001';
 const EVENT_ID = 'cccccccc-0002-4000-8000-000000000001';
@@ -49,7 +49,7 @@ describe('SendBookingRejectedNotificationUseCase', () => {
       logRepo,
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       new InMemoryNotificationPlatformPort(),
       localizationPort,
@@ -79,7 +79,7 @@ describe('SendBookingRejectedNotificationUseCase', () => {
       logRepo,
       inboxRepo,
       dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       new InMemoryNotificationTemplateRepository(),
       new InMemoryNotificationPlatformPort(),
       new InMemoryLocalizationPort(),

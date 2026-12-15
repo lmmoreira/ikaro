@@ -1,5 +1,5 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryRecurringBookingScheduleRepository } from '../../../../test/repositories/booking/in-memory-recurring-booking-schedule.repository';
 import {
   RecurringBookingScheduleNotFoundError,
@@ -56,7 +56,7 @@ describe('RejectRecurringBookingScheduleUseCase', () => {
     scheduleRepo = new InMemoryRecurringBookingScheduleRepository(eventBus);
     useCase = new RejectRecurringBookingScheduleUseCase(
       scheduleRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
   });
 

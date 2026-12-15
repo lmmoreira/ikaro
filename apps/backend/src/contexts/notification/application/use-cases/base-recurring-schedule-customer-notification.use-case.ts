@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { NotificationTemplateKey } from '../../domain/notification-template-key.enum';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
 import {
   INotificationBookingPort,
@@ -57,12 +57,12 @@ export abstract class BaseRecurringScheduleCustomerNotificationUseCase<
     @Inject(NOTIFICATION_CUSTOMER_PORT) private readonly customerPort: INotificationCustomerPort,
     @Inject(NOTIFICATION_BOOKING_PORT) private readonly servicePort: INotificationBookingPort,
     @Inject(NOTIFICATION_PLATFORM_PORT) private readonly tenantPort: INotificationPlatformPort,
-    @Inject(TRANSACTION_MANAGER) txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) tx: ITenantAdmittedTransaction,
     @Inject(NOTIFICATION_TEMPLATE_REPOSITORY)
     private readonly templateRepo: INotificationTemplateRepository,
     @Inject(LOCALIZATION_PORT) private readonly localizationPort: ILocalizationPort,
   ) {
-    super(logRepo, inboxRepo, dispatcher, txManager);
+    super(logRepo, inboxRepo, dispatcher, tx);
   }
 
   protected abstract templateKeyFor(input: TInput): NotificationTemplateKey;

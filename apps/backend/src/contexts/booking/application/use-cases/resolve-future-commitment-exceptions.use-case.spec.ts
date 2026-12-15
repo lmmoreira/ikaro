@@ -4,7 +4,7 @@ import { InMemoryScheduleClosureRepository } from '../../../../test/repositories
 import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
 import { ScheduleClosureBuilder } from '../../../../test/builders/booking/schedule-closure.builder';
 import { DEFAULT_TEST_BUSINESS_HOURS } from '../../../../test/utils/business-hours-fixtures';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingQuoteRevisionRepository } from '../../../../test/repositories/booking/in-memory-booking-quote-revision.repository';
 import { InMemoryRecurringBookingScheduleRepository } from '../../../../test/repositories/booking/in-memory-recurring-booking-schedule.repository';
 import {
@@ -73,7 +73,7 @@ describe('ResolveFutureCommitmentExceptionsUseCase', () => {
       new InMemoryBookingQuoteRevisionRepository(),
       new InMemoryRecurringBookingScheduleRepository(),
       world.tenantLock,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       new AvailabilityService(),
       new BookingSlotConflictService(world.occupancyRepo, world.tenantLock),
       closureRepo,

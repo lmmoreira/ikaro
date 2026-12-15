@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { mapSequentiallyIsolated } from '../../../../shared/utils/sequential-isolated';
 import { LoyaltyEntry } from '../../domain/loyalty-entry.aggregate';
 import {
@@ -49,7 +49,7 @@ export class ExpirePointsJob {
     private readonly expiryLogRepo: IBalanceExpiryLogRepository,
     @Inject(EXPIRY_SWEEP_STATE_REPOSITORY)
     private readonly sweepState: IExpirySweepStateRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   // Invariant: after a run that did not throw, every entry due up to `now` is in the expiry log.
@@ -100,7 +100,7 @@ export class ExpirePointsJob {
   private async processGroup(entries: LoyaltyEntry[]): Promise<GroupOutcome> {
     const { tenantId, customerId } = entries[0];
 
-    return this.txManager.run(async () => {
+    return this.tx.run(tenantId, async () => {
       // The balance row is locked first (docs/LOCK_CATALOG.md H7). What was decided before the
       // lock (which entries are due and unprocessed) is re-checked after it: an overlapping run
       // may have expired the same entries while this one waited, and the marks never conflict.

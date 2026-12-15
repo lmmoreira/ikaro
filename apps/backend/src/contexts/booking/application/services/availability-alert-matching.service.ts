@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import { AvailabilityAlert } from '../../domain/availability-alert.aggregate';
 import { findFirstMatchingSlot } from '../../domain/availability-alert-matching.helpers';
@@ -93,7 +93,7 @@ export class AvailabilityAlertMatchingService {
     @Inject(AVAILABILITY_ALERT_REPOSITORY)
     private readonly alertRepo: IAvailabilityAlertRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly platformPort: IBookingPlatformPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     private readonly availabilityQuery: AvailabilityQueryService,
   ) {}
@@ -280,7 +280,7 @@ export class AvailabilityAlertMatchingService {
     now: Date,
   ): Promise<boolean> {
     try {
-      return await this.txManager.run(async () => {
+      return await this.tx.run(alert.tenantId, async () => {
         if (!alert.recordNotificationAttempt(slot, 'EMAIL', correlationId, now)) return false;
         await this.alertRepo.save(alert);
         return true;

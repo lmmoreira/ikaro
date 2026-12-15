@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { BookingNotFoundError } from '../../domain/errors/booking-domain.error';
 import { IBookingRepository, BOOKING_REPOSITORY } from '../ports/booking-repository.port';
 import { RequestMoreInfoDto } from '../dtos/request-more-info.dto';
@@ -24,7 +24,7 @@ export interface RequestMoreInfoUseCaseResult {
 export class RequestMoreInfoUseCase {
   constructor(
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: RequestMoreInfoUseCaseInput): Promise<RequestMoreInfoUseCaseResult> {
@@ -35,7 +35,7 @@ export class RequestMoreInfoUseCase {
 
     booking.requestMoreInfo({ type: input.actorRole, id: staffId }, input.message, correlationId);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       await this.bookingRepo.save(booking);
     });
 

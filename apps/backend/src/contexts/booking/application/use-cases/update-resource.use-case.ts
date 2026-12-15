@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import type { BusinessHours } from '../../../../shared/value-objects/business-hours.vo';
 import { Resource } from '../../domain/resource.aggregate';
 import { ResourceType, ResourceWorkingHours } from '../../domain/resource.types';
@@ -44,7 +44,7 @@ export class UpdateResourceUseCase {
   constructor(
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
     private readonly staffWrapValidation: StaffWrapValidationService,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
   ) {}
 
@@ -90,7 +90,7 @@ export class UpdateResourceUseCase {
       );
     }
 
-    return this.txManager.run(async () => {
+    return this.tx.run(input.tenantId, async () => {
       const resource = await this.resolveUnderLock(
         input,
         preCheck,

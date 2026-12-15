@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { CountryCode } from '../../../../shared/value-objects/country-code.vo';
 import { BillingAccount } from '../../domain/billing-account.aggregate';
 import {
@@ -76,7 +76,7 @@ export class CreateTrialSubscriptionUseCase {
     private readonly registrations: ISignupRegistrationRepository,
     @Inject(FEATURE_PRICE_REPOSITORY) private readonly prices: IFeaturePriceRepository,
     @Inject(INBOX_REPOSITORY) private readonly inbox: IInboxRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(BILLING_PROVISIONING_CONFIG) private readonly config: BillingProvisioningConfig,
   ) {}
 
@@ -111,7 +111,7 @@ export class CreateTrialSubscriptionUseCase {
       : Subscription.startTrial(startInput);
     const account = this.buildAccount(input, countryCode, registration);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.subscriptions.save(subscription);
       await this.accounts.save(account);
       if (registration) {

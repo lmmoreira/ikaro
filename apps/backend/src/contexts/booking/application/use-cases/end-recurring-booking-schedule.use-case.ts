@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ActorRole } from '@ikaro/types/protocol/actor';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { RecurringBookingScheduleNotFoundError } from '../../domain/errors/recurring-booking-schedule.error';
 import { RecurringBookingScheduleActorType } from '../../domain/recurring-booking-schedule.aggregate';
 import { BOOKING_REPOSITORY, IBookingRepository } from '../ports/booking-repository.port';
@@ -52,7 +52,7 @@ export class EndRecurringBookingScheduleUseCase {
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
     @Inject(RESOURCE_OCCUPANCY_REPOSITORY)
     private readonly occupancyRepo: IResourceOccupancyRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
@@ -76,7 +76,7 @@ export class EndRecurringBookingScheduleUseCase {
       input.actorRole === 'CUSTOMER' ? 'CUSTOMER' : 'STAFF';
     assertScheduleOwnership(schedule, ownerType, input.actorId);
 
-    const cancelledBookingIds = await this.txManager.run(async () => {
+    const cancelledBookingIds = await this.tx.run(input.tenantId, async () => {
       const found = await this.bookingRepo.findFutureActiveByRecurringSchedule(
         input.tenantId,
         schedule.id,

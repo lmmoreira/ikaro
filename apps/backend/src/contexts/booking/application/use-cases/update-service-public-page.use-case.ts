@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { ImagePromotionOperation } from '../../../../shared/utils/tenant-image-promotion';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { Service } from '../../domain/service.aggregate';
@@ -42,7 +42,7 @@ export class UpdateServicePublicPageUseCase {
   constructor(
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly imagePromotion: ServiceImagePromotionService,
     @Inject(STORAGE_SERVICE) private readonly storageService: IStorageService,
   ) {}
@@ -53,10 +53,10 @@ export class UpdateServicePublicPageUseCase {
     const { id, tenantId, published } = input;
 
     // Validation and the storage existence checks come first: they are network I/O, so they stay
-    // out of the transaction (txManager.run()), and they depend only on the request.
+    // out of the transaction (tx.run()), and they depend only on the request.
     const prepared = await this.prepareProfile(input);
 
-    const service = await this.txManager.run(async () => {
+    const service = await this.tx.run(input.tenantId, async () => {
       const current = await this.serviceRepo.findByIdForUpdate(id, tenantId);
       if (!current) throw new ServiceNotFoundError(id);
 
@@ -119,8 +119,6 @@ export class UpdateServicePublicPageUseCase {
     deletions: string[],
   ): Promise<void> {
     if (promotions.length === 0 && deletions.length === 0) return;
-    await this.txManager.scheduleAfterCommit(() =>
-      this.imagePromotion.execute(promotions, deletions),
-    );
+    await this.tx.scheduleAfterCommit(() => this.imagePromotion.execute(promotions, deletions));
   }
 }

@@ -6,6 +6,8 @@ import { EventBusModule } from '../../../../shared/infrastructure/event-bus/even
 import { InboxModule } from '../../../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
 import { OutboxModule } from '../../../../shared/infrastructure/outbox/outbox.module';
+import { TenantAdmissionModule } from '../../../../shared/infrastructure/tenant-admission.module';
+import { testTenantAccessModule } from '../../../../test/utils/test-tenant-access-module';
 import { TransactionManagerModule } from '../../../../shared/infrastructure/transaction-manager.module';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { EVENT_BUS, EVENT_BUS_TRANSPORT } from '../../../../shared/ports/event-bus.port';
@@ -47,6 +49,8 @@ describe('StaffAuditLogHandler (integration)', () => {
         OutboxModule,
         InboxModule,
         TransactionManagerModule,
+        TenantAdmissionModule,
+        testTenantAccessModule(),
         StaffModule,
       ],
     })

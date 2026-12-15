@@ -3,8 +3,9 @@ import { BillingErrorCode } from '@ikaro/types/protocol/errors';
 import { BILLING_TAX_ID_TYPES } from '@ikaro/validation';
 import { BillingAccountBuilder } from '../../../../test/builders/billing';
 import { AddressBuilder } from '../../../../test/builders/shared';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBillingAccountRepository } from '../../../../test/repositories/billing/in-memory-billing-account.repository';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
 import { AddressValidationError } from '../../../../shared/value-objects/address';
 import {
   BillingIdentityEmailInvalidError,
@@ -18,12 +19,12 @@ const CPF = '52998224725';
 
 describe('UpdateBillingIdentityUseCase (UC-118)', () => {
   let accounts: InMemoryBillingAccountRepository;
-  let txManager: InMemoryTransactionManager;
+  let txManager: InMemoryTenantAdmittedTransaction;
   let useCase: UpdateBillingIdentityUseCase;
 
   beforeEach(() => {
     accounts = new InMemoryBillingAccountRepository();
-    txManager = new InMemoryTransactionManager();
+    txManager = new InMemoryTenantAdmittedTransaction();
     useCase = new UpdateBillingIdentityUseCase(accounts, txManager);
   });
 
@@ -70,6 +71,18 @@ describe('UpdateBillingIdentityUseCase (UC-118)', () => {
     });
     const stored = await accounts.findByTenantId(TENANT_ID);
     expect(stored?.hasBillableIdentity()).toBe(true);
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    await seed();
+    txManager.access.seedPurging(TENANT_ID);
+
+    await expect(useCase.execute({ tenantId: TENANT_ID, legalName: 'Acme Ltda' })).rejects.toThrow(
+      TenantPurgingError,
+    );
+
+    const stored = await accounts.findByTenantId(TENANT_ID);
+    expect(stored?.legalName).not.toBe('Acme Ltda');
   });
 
   it('leaves the fields it is not sent as they are', async () => {

@@ -1,4 +1,4 @@
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryAvailabilityAlertRepository } from '../../../../test/repositories/booking/in-memory-availability-alert.repository';
 import { AvailabilityAlertBuilder } from '../../../../test/builders/booking/availability-alert.builder';
 import { RecordAvailabilityAlertOutcomeUseCase } from './record-availability-alert-outcome.use-case';
@@ -41,7 +41,7 @@ describe('RecordAvailabilityAlertOutcomeUseCase', () => {
     alertRepo = new InMemoryAvailabilityAlertRepository();
     useCase = new RecordAvailabilityAlertOutcomeUseCase(
       alertRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     await seedMatchedAlert(alertRepo);
   });

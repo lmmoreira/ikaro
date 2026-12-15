@@ -4,7 +4,7 @@ import {
   FCE_TENANT_ID as TENANT_ID,
   FutureCommitmentFixture,
 } from '../../../../test/utils/future-commitment-fixture';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { Money } from '../../../../shared/value-objects/money';
 import { BookingStatus } from '../../domain/booking.aggregate';
 import { ListFutureCommitmentExceptionsUseCase } from './list-future-commitment-exceptions.use-case';
@@ -23,7 +23,7 @@ describe('ListFutureCommitmentExceptionsUseCase', () => {
       world.resourceRepo,
       world.serviceRepo,
       world.occupancyRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
   });
 

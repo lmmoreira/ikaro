@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DEFAULT_RECURRING_HORIZON_DAYS } from '@ikaro/types';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { BookingServiceNotInTenantError } from '../../domain/errors/booking-domain.error';
 import { RecurringBookingSchedule } from '../../domain/recurring-booking-schedule.aggregate';
 import { assertValidTerm } from '../../domain/recurrence-rule.helpers';
@@ -100,7 +100,7 @@ export class RequestRecurringBookingScheduleUseCase {
     @Inject(BOOKING_STAFF_PORT) private readonly staffPort: IBookingStaffPort,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly availabilityService: AvailabilityService,
     private readonly bookableUntilGuard: BookableUntilGuard,
   ) {}
@@ -122,7 +122,7 @@ export class RequestRecurringBookingScheduleUseCase {
     // UpdateServiceBookingPolicyUseCase/UpdateServiceResourceRequirementsUseCase write acquires
     // the same row lock, so this request either waits and sees the committed update or the other
     // write waits for this transaction, never a stale eligibility/policy read.
-    const schedule = await this.txManager.run(async () => {
+    const schedule = await this.tx.run(input.tenantId, async () => {
       // Lock order: the service, then every considered resource in one call, then the cap check —
       // the resource lock is what makes the per-resource cap count safe against a concurrent
       // request for another service that picks the same resource.

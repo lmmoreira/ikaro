@@ -1,4 +1,6 @@
 import { DataSource } from 'typeorm';
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
@@ -63,7 +65,11 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
     job = new ExpireAvailabilityAlertsJob(
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
       alertRepo,
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
     );
   });
 

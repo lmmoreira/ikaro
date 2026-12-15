@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
 import { TENANT_ACCESS_PORT, TenantAccessPort } from '../../../../shared/ports/tenant-access.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Booking, BookingStatus } from '../../domain/booking.aggregate';
 import { BookingNotFoundError } from '../../domain/errors/booking-domain.error';
 import { BOOKING_REPOSITORY, IBookingRepository } from '../ports/booking-repository.port';
@@ -133,7 +133,7 @@ export class GetBookingByIdUseCase {
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(RESOURCE_OCCUPANCY_REPOSITORY)
     private readonly occupancyRepo: IResourceOccupancyRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(BOOKING_STATUS_TRANSITION_REPOSITORY)
     private readonly transitionRepo: IBookingStatusTransitionRepository,
     @Inject(BOOKING_STAFF_PORT) private readonly staffPort: IBookingStaffPort,
@@ -162,7 +162,7 @@ export class GetBookingByIdUseCase {
             {
               serviceRepo: this.serviceRepo,
               occupancyRepo: this.occupancyRepo,
-              txManager: this.txManager,
+              tx: this.tx,
               tenantAccess: this.tenantAccess,
             },
             {
@@ -214,7 +214,7 @@ export class GetBookingByIdUseCase {
         occupancyRepo: this.occupancyRepo,
         intakeSchemaRepo: this.intakeSchemaRepo,
         staffPort: this.staffPort,
-        txManager: this.txManager,
+        tx: this.tx,
       },
       booking,
       { includeActorNames: input.includeActorNames === true },

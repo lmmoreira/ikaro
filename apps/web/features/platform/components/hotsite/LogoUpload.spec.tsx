@@ -49,6 +49,7 @@ describe('LogoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/hotsite/logo.png',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();

@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { futureDate, nextWeekday, pastDate } from '../../../../test/utils/date-helpers';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
@@ -27,7 +27,7 @@ describe('ScheduleOpeningController', () => {
       .withActorId(ACTOR_ID)
       .withActorRole(actorRole)
       .build();
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     const tenantLock = new InMemoryTenantLock();
     // Matches RequestContextBuilder's own default settings, so the use case's authoritative
     // re-fetch (Codex PR #460 round-4/5 TOCTOU finding) agrees with the businessHours the

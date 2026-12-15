@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { BillingIdentityReadyResponse } from '@ikaro/types';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { EmailValidationError } from '../../../../shared/value-objects/email.vo';
 import { TaxIdValidationError } from '../../../../shared/value-objects/tax-id.vo';
 import type { BillingAccount } from '../../domain/billing-account.aggregate';
@@ -55,12 +55,12 @@ function applyPatch(account: BillingAccount, patch: BillingIdentityPatch): void 
 export class UpdateBillingIdentityUseCase {
   constructor(
     @Inject(BILLING_ACCOUNT_REPOSITORY) private readonly accounts: IBillingAccountRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   execute(input: UpdateBillingIdentityUseCaseInput): Promise<UpdateBillingIdentityUseCaseResult> {
     const { tenantId, ...patch } = input;
-    return this.txManager.run(async () => {
+    return this.tx.run(tenantId, async () => {
       const account = await this.accounts.findByTenantIdForUpdate(tenantId);
       if (!account) throw new BillingProvisioningError();
       applyPatch(account, patch);

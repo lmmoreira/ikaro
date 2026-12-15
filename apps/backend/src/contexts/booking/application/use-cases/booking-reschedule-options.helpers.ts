@@ -1,5 +1,5 @@
 import type { TenantAccessPort } from '../../../../shared/ports/tenant-access.port';
-import { ITransactionManager } from '../../../../shared/ports/transaction-manager.port';
+import { ITenantAdmittedTransaction } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Booking, BookingStatus } from '../../domain/booking.aggregate';
 import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
@@ -99,7 +99,7 @@ export function buildRescheduleOptions(
 export interface LoadRescheduleOptionsDeps {
   serviceRepo: IServiceRepository;
   occupancyRepo: IResourceOccupancyRepository;
-  txManager: ITransactionManager;
+  tx: ITenantAdmittedTransaction;
   // The cached access answer, for the billing cap's display clamp (M26-S18b).
   tenantAccess: TenantAccessPort;
 }
@@ -140,7 +140,7 @@ export async function loadRescheduleOptions(
   const [services, occupancyRows] = await Promise.all([
     deps.serviceRepo.findByIds(serviceIds, booking.tenantId),
     // The occupancy repository only works inside a transaction, reads included.
-    deps.txManager.run(() =>
+    deps.tx.run(booking.tenantId, () =>
       deps.occupancyRepo.findOccupancyByBookingLines(
         booking.tenantId,
         booking.lines.map((line) => line.lineId),

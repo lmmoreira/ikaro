@@ -1,3 +1,4 @@
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { addDaysUTC, utcDateToLocalDate } from '../../../../shared/utils/calendar-date';
 import { createTestBookableUntilGuard } from '../../../../test/infrastructure/test-bookable-until-guard';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -93,7 +94,7 @@ describe('RequestBookingUseCase', () => {
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       bookingRepo,
-      txManager,
+      new InMemoryTenantAdmittedTransaction(txManager),
       guardParts.guard,
     );
     const service = new ServiceBuilder().withTenantId(TENANT_A).withName('Lavagem Simples').build();

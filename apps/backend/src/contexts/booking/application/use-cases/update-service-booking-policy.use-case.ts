@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { ServiceBookingPolicyProps } from '../../domain/service.types';
 import { UpdateServiceBookingPolicyDto } from '../dtos/update-service-booking-policy.dto';
@@ -33,7 +33,7 @@ export class UpdateServiceBookingPolicyUseCase {
   constructor(
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -44,7 +44,7 @@ export class UpdateServiceBookingPolicyUseCase {
     // Read before the transaction opens — it is a platform read, not part of the service write.
     const tenantWindow = await this.bookingPlatform.getTenantBookingWindow(tenantId);
 
-    const service = await this.txManager.run(async () => {
+    const service = await this.tx.run(input.tenantId, async () => {
       // findByIdForUpdate — closes the lost-update race between two concurrent Service
       // configuration writes (see update-service-resource-requirements.use-case.ts's identical
       // comment).

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import { Booking } from '../../domain/booking.aggregate';
 import { FutureCommitmentException } from '../../domain/future-commitment-exception.aggregate';
@@ -73,7 +73,7 @@ export class ListFutureCommitmentExceptionsUseCase {
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(RESOURCE_OCCUPANCY_REPOSITORY)
     private readonly occupancyRepo: IResourceOccupancyRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -137,7 +137,7 @@ export class ListFutureCommitmentExceptionsUseCase {
     if (bySource.size === 0) return new Map();
 
     const result = new Map<string, FutureCommitmentAlternative[]>();
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await mapSequentially([...bySource], async ([sourceId, entries]) => {
         const alternatives = await this.alternativesForSource(
           tenantId,

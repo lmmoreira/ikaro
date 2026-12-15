@@ -1,5 +1,5 @@
 import { BookingErrorCode } from '@ikaro/types/protocol/errors';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { FutureCommitmentExceptionBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryFutureCommitmentExceptionRepository } from '../../../../test/repositories/booking/in-memory-future-commitment-exception.repository';
 import {
@@ -17,7 +17,10 @@ describe('DismissFutureCommitmentExceptionsUseCase', () => {
 
   beforeEach(() => {
     repo = new InMemoryFutureCommitmentExceptionRepository();
-    useCase = new DismissFutureCommitmentExceptionsUseCase(repo, new InMemoryTransactionManager());
+    useCase = new DismissFutureCommitmentExceptionsUseCase(
+      repo,
+      new InMemoryTenantAdmittedTransaction(),
+    );
   });
 
   const dismiss = (exceptionIds: string[], tenantId = TENANT_ID) =>

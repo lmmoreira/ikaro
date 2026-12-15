@@ -1,6 +1,5 @@
 import { StaffBuilder } from '../../../../test/builders/staff';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import { StaffDeactivated } from '../../domain/events/staff-deactivated.event';
 import {
@@ -9,6 +8,7 @@ import {
   StaffSelfDeactivationError,
 } from '../../domain/errors/staff-domain.error';
 import { DeactivateStaffUseCase } from './deactivate-staff.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -22,7 +22,7 @@ describe('DeactivateStaffUseCase', () => {
   beforeEach(() => {
     eventBus = new InMemoryEventBus();
     repo = new InMemoryStaffRepository(eventBus);
-    useCase = new DeactivateStaffUseCase(repo, new InMemoryTransactionManager());
+    useCase = new DeactivateStaffUseCase(repo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('deactivates a STAFF member — stores deactivatedBy and publishes StaffDeactivated', async () => {

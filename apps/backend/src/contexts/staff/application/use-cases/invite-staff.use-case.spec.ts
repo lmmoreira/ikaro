@@ -1,10 +1,11 @@
 import { StaffBuilder } from '../../../../test/builders/staff';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import { StaffInvited } from '../../domain/events/staff-invited.event';
 import { StaffAlreadyExistsError } from '../../domain/errors/staff-domain.error';
 import { InviteStaffUseCase } from './invite-staff.use-case';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -24,12 +25,23 @@ const baseDto = {
 describe('InviteStaffUseCase', () => {
   let repo: InMemoryStaffRepository;
   let eventBus: InMemoryEventBus;
+  let tx: InMemoryTenantAdmittedTransaction;
   let useCase: InviteStaffUseCase;
 
   beforeEach(() => {
     eventBus = new InMemoryEventBus();
     repo = new InMemoryStaffRepository(eventBus);
-    useCase = new InviteStaffUseCase(repo, new InMemoryTransactionManager());
+    tx = new InMemoryTenantAdmittedTransaction();
+    useCase = new InviteStaffUseCase(repo, tx);
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    tx.access.seedPurging(TENANT_A);
+
+    await expect(useCase.execute(baseDto)).rejects.toThrow(TenantPurgingError);
+
+    expect(await repo.findByTenantAndEmail(TENANT_A, 'novo@lavacar.com.br')).toBeNull();
+    expect(eventBus.published).toHaveLength(0);
   });
 
   it('creates an active staff row with name stored and publishes StaffInvited', async () => {

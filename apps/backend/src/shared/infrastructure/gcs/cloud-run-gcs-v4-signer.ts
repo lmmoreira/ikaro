@@ -22,6 +22,7 @@ export class CloudRunGcsV4Signer {
     method: 'GET' | 'PUT',
     expiresAt: Date,
     contentType?: string,
+    extensionHeaders?: Record<string, string>,
   ): Promise<string> {
     const [serviceAccountEmail, accessToken] = await Promise.all([
       this.getMetadataText('instance/service-accounts/default/email'),
@@ -34,6 +35,7 @@ export class CloudRunGcsV4Signer {
       expiresAt,
       contentType,
       serviceAccountEmail,
+      extensionHeaders,
     );
     const signedBlob = await this.signBlob(serviceAccountEmail, accessToken, stringToSign);
     const signature = Buffer.from(signedBlob, 'base64').toString('hex');
@@ -48,13 +50,17 @@ export class CloudRunGcsV4Signer {
     expiresAt: Date,
     contentType: string | undefined,
     serviceAccountEmail: string,
+    extensionHeaders: Record<string, string> | undefined,
   ): { query: string; canonicalUri: string; stringToSign: string } {
     const accessibleAt = new Date();
     const isoDate = formatIsoDate(accessibleAt);
     const date = isoDate.slice(0, 8);
     const credentialScope = `${date}/auto/storage/goog4_request`;
     const canonicalUri = `/${encodePathSegment(bucketName)}/${encodeStoragePath(storagePath)}`;
-    const { canonicalHeaders, signedHeaders } = buildCanonicalHeaders(contentType);
+    const { canonicalHeaders, signedHeaders } = buildCanonicalHeaders(
+      contentType,
+      extensionHeaders,
+    );
     const expiresInSeconds = Math.floor((expiresAt.getTime() - accessibleAt.getTime()) / 1000);
     const query = buildQueryString(
       serviceAccountEmail,
@@ -63,20 +69,11 @@ export class CloudRunGcsV4Signer {
       expiresInSeconds,
       signedHeaders,
     );
-    const canonicalRequest = [
-      method,
-      canonicalUri,
-      query,
-      canonicalHeaders,
-      signedHeaders,
-      'UNSIGNED-PAYLOAD',
-    ].join('\n');
-    const stringToSign = [
-      'GOOG4-RSA-SHA256',
+    const stringToSign = buildStringToSign(
+      [method, canonicalUri, query, canonicalHeaders, signedHeaders, 'UNSIGNED-PAYLOAD'],
       isoDate,
       credentialScope,
-      sha256(canonicalRequest),
-    ].join('\n');
+    );
     return { query, canonicalUri, stringToSign };
   }
 
@@ -117,16 +114,26 @@ export class CloudRunGcsV4Signer {
   }
 }
 
-function buildCanonicalHeaders(contentType: string | undefined): {
+// V4 canonical headers: lower-cased names sorted alphabetically, values trimmed. `host` and the
+// optional `content-type` are always signed; every extension header (for example
+// `x-goog-if-generation-match`) is signed too, so the client must send exactly those values.
+function buildCanonicalHeaders(
+  contentType: string | undefined,
+  extensionHeaders: Record<string, string> | undefined,
+): {
   canonicalHeaders: string;
   signedHeaders: string;
 } {
-  return contentType
-    ? {
-        canonicalHeaders: `content-type:${contentType}\nhost:${STORAGE_HOST}\n`,
-        signedHeaders: 'content-type;host',
-      }
-    : { canonicalHeaders: `host:${STORAGE_HOST}\n`, signedHeaders: 'host' };
+  const headers = new Map<string, string>([['host', STORAGE_HOST]]);
+  if (contentType) headers.set('content-type', contentType);
+  for (const [name, value] of Object.entries(extensionHeaders ?? {})) {
+    headers.set(name.toLowerCase(), value.trim());
+  }
+  const names = [...headers.keys()].sort();
+  return {
+    canonicalHeaders: names.map((name) => `${name}:${headers.get(name)}\n`).join(''),
+    signedHeaders: names.join(';'),
+  };
 }
 
 function buildQueryString(
@@ -146,6 +153,19 @@ function buildQueryString(
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, value]) => `${encodeQueryValue(key)}=${encodeQueryValue(value)}`)
     .join('&');
+}
+
+function buildStringToSign(
+  canonicalRequestParts: string[],
+  isoDate: string,
+  credentialScope: string,
+): string {
+  return [
+    'GOOG4-RSA-SHA256',
+    isoDate,
+    credentialScope,
+    sha256(canonicalRequestParts.join('\n')),
+  ].join('\n');
 }
 
 function formatIsoDate(date: Date): string {

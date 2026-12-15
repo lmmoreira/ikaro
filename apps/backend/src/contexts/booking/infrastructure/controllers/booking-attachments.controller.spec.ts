@@ -1,5 +1,6 @@
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
+import { makeTenantUploadService } from '../../../../test/utils/tenant-upload-service-fixture';
 import { GenerateAttachmentSignedUrlUseCase } from '../../application/use-cases/generate-attachment-signed-url.use-case';
 import { BookingAttachmentsController } from './booking-attachments.controller';
 
@@ -20,7 +21,9 @@ describe('BookingAttachmentsController', () => {
       .withActorRole('MANAGER')
       .build();
 
-    const useCase = new GenerateAttachmentSignedUrlUseCase(storageService);
+    const useCase = new GenerateAttachmentSignedUrlUseCase(
+      makeTenantUploadService(storageService).service,
+    );
     controller = new BookingAttachmentsController(ctx, useCase);
   });
 

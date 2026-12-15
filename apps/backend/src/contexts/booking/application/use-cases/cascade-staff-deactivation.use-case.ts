@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
 import { IResourceRepository, RESOURCE_REPOSITORY } from '../ports/resource-repository.port';
 import { ITenantLockPort, TENANT_LOCK_PORT } from '../ports/tenant-lock.port';
@@ -31,7 +31,7 @@ export class CascadeStaffDeactivationUseCase {
   constructor(
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
     @Inject(INBOX_REPOSITORY) private readonly inboxRepo: IInboxRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
     private readonly raiseExceptions: RaiseFutureCommitmentExceptionsForResourceService,
   ) {}
@@ -43,7 +43,7 @@ export class CascadeStaffDeactivationUseCase {
     // return before the transaction opens is fine here.
     if (await this.isAlreadyProcessed(input.eventId)) return { cascaded: false };
 
-    return this.txManager.run(async () => {
+    return this.tx.run(input.tenantId, async () => {
       // Serializes against CreateResourceUseCase/UpdateResourceUseCase's own lockTenantStaff
       // acquisition for the same (tenantId, staffId): whichever side wins the lock fully
       // determines what the other sees once it proceeds (M21-S06). The lookup below must happen

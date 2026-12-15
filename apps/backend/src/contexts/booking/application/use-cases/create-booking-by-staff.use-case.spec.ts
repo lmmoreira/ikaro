@@ -1,3 +1,4 @@
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { addDaysUTC, utcDateToLocalDate } from '../../../../shared/utils/calendar-date';
 import { createTestBookableUntilGuard } from '../../../../test/infrastructure/test-bookable-until-guard';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -98,7 +99,7 @@ describe('CreateBookingByStaffUseCase', () => {
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       bookingRepo,
-      txManager,
+      new InMemoryTenantAdmittedTransaction(txManager),
     ] as const;
     useCase = new CreateBookingByStaffUseCase(customerPort, ...sharedDeps, guardParts.guard);
     customerUseCase = new RequestAuthenticatedBookingUseCase(

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { TenantNotFoundError } from '../../domain/errors/platform-domain.error';
 import { ITenantRepository, TENANT_REPOSITORY } from '../ports/tenant-repository.port';
 
@@ -20,7 +20,7 @@ export interface RenameTenantUseCaseResult {
 export class RenameTenantUseCase {
   constructor(
     @Inject(TENANT_REPOSITORY) private readonly tenantRepo: ITenantRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: RenameTenantUseCaseInput): Promise<RenameTenantUseCaseResult> {
@@ -30,7 +30,7 @@ export class RenameTenantUseCase {
 
     tenant.updateName(name);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.tenantRepo.save(tenant);
     });
 

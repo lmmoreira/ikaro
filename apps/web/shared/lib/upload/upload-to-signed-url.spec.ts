@@ -24,6 +24,7 @@ describe('uploadFileToSignedUrl', () => {
     const requestSignedUrl = vi.fn().mockResolvedValue({
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/t-1/hotsite/logo.png',
+      requiredHeaders: { 'Content-Type': 'image/png' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -42,10 +43,29 @@ describe('uploadFileToSignedUrl', () => {
     expect(filePath).toBe('tenants/t-1/hotsite/logo.png');
   });
 
+  it('sends the signed headers exactly as issued, including the generation precondition', async () => {
+    const requestSignedUrl = vi.fn().mockResolvedValue({
+      signedUrl: 'https://storage.example.com/upload?sig=abc',
+      filePath: 'tenants/t-1/hotsite/logo.png',
+      requiredHeaders: { 'Content-Type': 'image/png', 'x-goog-if-generation-match': '1700000000' },
+    });
+    fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
+
+    await uploadFileToSignedUrl(makeFile('logo.png', 'image/png'), requestSignedUrl);
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://storage.example.com/upload?sig=abc',
+      expect.objectContaining({
+        headers: { 'Content-Type': 'image/png', 'x-goog-if-generation-match': '1700000000' },
+      }),
+    );
+  });
+
   it('accepts image/webp (client-side compressed upload) via the default allowed set', async () => {
     const requestSignedUrl = vi.fn().mockResolvedValue({
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/t-1/hotsite/logo.webp',
+      requiredHeaders: { 'Content-Type': 'image/png' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -73,6 +93,7 @@ describe('uploadFileToSignedUrl', () => {
     const requestSignedUrl = vi.fn().mockResolvedValue({
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/t-1/hotsite/logo.png',
+      requiredHeaders: { 'Content-Type': 'image/png' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 500 }));
 
@@ -85,6 +106,7 @@ describe('uploadFileToSignedUrl', () => {
     const requestSignedUrl = vi.fn().mockResolvedValue({
       signedUrl: 'https://storage.example.com/upload',
       filePath: 'tenants/t-1/docs/report.pdf',
+      requiredHeaders: { 'Content-Type': 'image/png' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 

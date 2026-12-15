@@ -1,5 +1,5 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
 import { BookingBuilder } from '../../../../test/builders/booking/index';
@@ -30,7 +30,7 @@ describe('RequestMoreInfoUseCase', () => {
     eventBus = new InMemoryEventBus();
     transitionRepo = new InMemoryBookingStatusTransitionRepository();
     bookingRepo = new InMemoryBookingRepository(eventBus, transitionRepo);
-    useCase = new RequestMoreInfoUseCase(bookingRepo, new InMemoryTransactionManager());
+    useCase = new RequestMoreInfoUseCase(bookingRepo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('records the staff message as the reason of one audit row', async () => {

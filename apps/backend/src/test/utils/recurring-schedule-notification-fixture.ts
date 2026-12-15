@@ -7,7 +7,7 @@ import { InMemoryNotificationCustomerPort } from '../infrastructure/in-memory-no
 import { InMemoryNotificationDispatcher } from '../infrastructure/in-memory-notification-dispatcher';
 import { InMemoryNotificationPlatformPort } from '../infrastructure/in-memory-notification-platform.port';
 import { InMemoryNotificationStaffPort } from '../infrastructure/in-memory-notification-staff.port';
-import { InMemoryTransactionManager } from '../infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryNotificationLogRepository } from '../repositories/notification/in-memory-notification-log.repository';
 import { InMemoryNotificationTemplateRepository } from '../repositories/notification/in-memory-notification-template.repository';
 
@@ -32,7 +32,7 @@ export class RecurringScheduleNotificationFixture {
   readonly staffPort = new InMemoryNotificationStaffPort();
   readonly templateRepo = new InMemoryNotificationTemplateRepository();
   readonly localizationPort = new JsonLocalizationAdapter();
-  readonly txManager = new InMemoryTransactionManager();
+  readonly tx = new InMemoryTenantAdmittedTransaction();
 
   constructor(locale = 'pt-BR') {
     this.customerPort.setCustomer(RECURRING_TENANT_ID, RECURRING_CUSTOMER_ID, {

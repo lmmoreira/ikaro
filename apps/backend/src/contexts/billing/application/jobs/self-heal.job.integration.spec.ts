@@ -1,3 +1,6 @@
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
@@ -43,7 +46,11 @@ describe('SelfHealJob (integration, UC-140)', () => {
       registrationRepo,
       world.prices,
       new InMemoryInboxRepository(),
-      world.txManager,
+      new TenantAdmittedTransaction(
+        world.txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       { appEnv: 'local', platformOwnerSlug: null },
     );
     evaluateFreeze = new EvaluateSuspensionFreezeUseCase(world.health);

@@ -1,4 +1,6 @@
 import { DataSource } from 'typeorm';
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
@@ -135,7 +137,11 @@ describe('MatchAvailabilityAlerts (integration)', () => {
     matchingService = new AvailabilityAlertMatchingService(
       alertRepo,
       platformPort,
-      new TypeOrmTransactionManager(ds),
+      new TenantAdmittedTransaction(
+        new TypeOrmTransactionManager(ds),
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       serviceRepo,
       getAvailability,
     );

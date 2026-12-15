@@ -4,7 +4,7 @@ import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryAvailabilityAlertRepository } from '../../../../test/repositories/booking/in-memory-availability-alert.repository';
 import { AvailabilityAlert } from '../../domain/availability-alert.aggregate';
 import { BookingConcurrentModificationError } from '../../domain/errors/booking-domain.error';
@@ -55,7 +55,7 @@ describe('ExpireAvailabilityAlertsJob', () => {
     job = new ExpireAvailabilityAlertsJob(
       new TenantJobRunner(directory, access),
       alertRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
   });
 

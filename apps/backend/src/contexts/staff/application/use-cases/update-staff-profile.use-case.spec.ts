@@ -1,5 +1,4 @@
 import { StaffBuilder } from '../../../../test/builders/staff';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import {
   LastActiveManagerError,
@@ -7,6 +6,7 @@ import {
   StaffNotFoundError,
 } from '../../domain/errors/staff-domain.error';
 import { UpdateStaffProfileUseCase } from './update-staff-profile.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -17,7 +17,7 @@ describe('UpdateStaffProfileUseCase', () => {
 
   beforeEach(() => {
     repo = new InMemoryStaffRepository();
-    useCase = new UpdateStaffProfileUseCase(repo, new InMemoryTransactionManager());
+    useCase = new UpdateStaffProfileUseCase(repo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('updates name and role, leaving email untouched', async () => {

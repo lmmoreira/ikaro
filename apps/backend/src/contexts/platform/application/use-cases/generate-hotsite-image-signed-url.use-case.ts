@@ -1,6 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
+import { TenantUploadService } from '../../../../shared/application/services/tenant-upload.service';
 import { GenerateHotsiteImageSignedUrlDto } from '../dtos/generate-hotsite-image-signed-url.dto';
 
 export type GenerateHotsiteImageSignedUrlUseCaseInput = GenerateHotsiteImageSignedUrlDto & {
@@ -11,11 +11,13 @@ export interface GenerateHotsiteImageSignedUrlUseCaseResult {
   signedUrl: string;
   filePath: string;
   expiresAt: string;
+  /** Headers the client must send on the PUT exactly as given (they are signed into the URL). */
+  requiredHeaders: Record<string, string>;
 }
 
 @Injectable()
 export class GenerateHotsiteImageSignedUrlUseCase {
-  constructor(@Inject(STORAGE_SERVICE) private readonly storageService: IStorageService) {}
+  constructor(private readonly uploads: TenantUploadService) {}
 
   async execute(
     dto: GenerateHotsiteImageSignedUrlUseCaseInput,
@@ -26,12 +28,13 @@ export class GenerateHotsiteImageSignedUrlUseCase {
     // needing a second lookup.
     const filePath = `tmp/${dto.tenantId}/${dto.purpose}/${uuidv7()}/${dto.fileName}`;
 
-    const { signedUrl, expiresAt } = await this.storageService.generateWriteSignedUrl(
-      filePath,
-      dto.contentType,
-      'private',
-    );
+    const { signedUrl, expiresAt, requiredHeaders } = await this.uploads.issueWriteUrl({
+      tenantId: dto.tenantId,
+      storagePath: filePath,
+      contentType: dto.contentType,
+      bucket: 'private',
+    });
 
-    return { signedUrl, filePath, expiresAt: expiresAt.toISOString() };
+    return { signedUrl, filePath, expiresAt: expiresAt.toISOString(), requiredHeaders };
   }
 }

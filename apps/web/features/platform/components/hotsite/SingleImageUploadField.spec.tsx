@@ -80,6 +80,7 @@ describe('SingleImageUploadField', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/hotsite/hero/banner.png',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
@@ -119,6 +120,7 @@ describe('SingleImageUploadField', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/hotsite/hero/banner.webp',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -528,6 +530,7 @@ describe('SingleImageUploadField', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/hotsite/branding/logo.png',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -555,6 +558,7 @@ describe('SingleImageUploadField', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/hotsite/seo-og-image/share.png',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -582,6 +586,7 @@ describe('SingleImageUploadField', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/hotsite/hero/banner.png',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -609,6 +614,7 @@ describe('SingleImageUploadField', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/hotsite/booking-cta/banner.png',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 

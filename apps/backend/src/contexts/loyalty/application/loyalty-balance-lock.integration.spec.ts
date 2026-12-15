@@ -27,6 +27,8 @@ import {
   CompleteBookingLoyaltyEffectsUseCaseInput,
 } from './use-cases/complete-booking-loyalty-effects/complete-booking-loyalty-effects.use-case';
 import { RedeemPointsUseCase } from './use-cases/redeem-points/redeem-points.use-case';
+import { TenantAdmittedTransaction } from '../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
 
 // docs/LOCK_CATALOG.md H7: every writer of loyalty.loyalty_balances takes the balance row lock
 // (SELECT ... FOR UPDATE) before it reads, inside its transaction. Each test holds writer A open
@@ -187,7 +189,15 @@ describe('Loyalty balance row lock (integration, H7)', () => {
   }
 
   function redeemUseCase(balanceRepo: TypeOrmLoyaltyBalanceRepository): RedeemPointsUseCase {
-    return new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager);
+    return new RedeemPointsUseCase(
+      balanceRepo,
+      redemptionRepo,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
+    );
   }
 
   function redeemInput(tenantId: string, customerId: string, points: number) {
@@ -207,7 +217,11 @@ describe('Loyalty balance row lock (integration, H7)', () => {
       balanceRepo,
       expiryLogRepo,
       new InMemoryExpirySweepStateRepository(),
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
     );
   }
 
@@ -233,7 +247,11 @@ describe('Loyalty balance row lock (integration, H7)', () => {
       inboxRepo,
       new InMemoryLoyaltyPlatformPort().withPointsPerCurrencyUnit(10),
       new InMemoryEventBus(),
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       access,
     );
   }
@@ -411,7 +429,11 @@ describe('Loyalty balance row lock (integration, H7)', () => {
       staleInbox,
       new InMemoryLoyaltyPlatformPort().withPointsPerCurrencyUnit(10),
       new InMemoryEventBus(),
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       new InMemoryTenantAccessPort(),
     );
 

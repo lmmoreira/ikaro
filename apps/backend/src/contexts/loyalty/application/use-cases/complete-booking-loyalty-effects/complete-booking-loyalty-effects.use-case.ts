@@ -4,9 +4,9 @@ import {
   OUTBOX_PUBLISHER,
 } from '../../../../../shared/ports/outbox-publisher.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../../shared/ports/tenant-admitted-transaction.port';
 import { LoyaltyBalance } from '../../../domain/loyalty-balance.aggregate';
 import { LoyaltyEntry } from '../../../domain/loyalty-entry.aggregate';
 import { LoyaltyRedemption } from '../../../domain/loyalty-redemption.aggregate';
@@ -111,7 +111,7 @@ export class CompleteBookingLoyaltyEffectsUseCase {
     @Inject(LOYALTY_PLATFORM_PORT)
     private readonly tenantSettingsPort: ILoyaltyPlatformPort,
     @Inject(OUTBOX_PUBLISHER) private readonly outboxPublisher: IOutboxPublisher,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(TENANT_ACCESS_PORT) private readonly tenantAccess: TenantAccessPort,
   ) {}
 
@@ -163,7 +163,7 @@ export class CompleteBookingLoyaltyEffectsUseCase {
   private async settle(plan: SettlementPlan): Promise<{ pointsRedeemed: number } | null> {
     const { dto, customerId, entries } = plan;
     try {
-      return await this.txManager.run(async () => {
+      return await this.tx.run(dto.tenantId, async () => {
         const balance = await this.balanceRepo.findOrCreateByCustomerForUpdate(
           dto.tenantId,
           customerId,
@@ -219,13 +219,13 @@ export class CompleteBookingLoyaltyEffectsUseCase {
   private async markProcessedWithoutRecording(
     dto: CompleteBookingLoyaltyEffectsUseCaseInput,
   ): Promise<CompleteBookingLoyaltyEffectsUseCaseResult> {
-    await this.txManager.run(() =>
+    await this.tx.run(dto.tenantId, () =>
       this.inboxRepo.markProcessed(dto.eventId, CompleteBookingLoyaltyEffectsUseCase.CONSUMER_NAME),
     );
     return SKIPPED_RESULT;
   }
 
-  // Read before the transaction opens: no cross-service call inside txManager.run().
+  // Read before the transaction opens: no cross-service call inside tx.run().
   private async mayEarnPoints(dto: CompleteBookingLoyaltyEffectsUseCaseInput): Promise<boolean> {
     try {
       const access = await this.tenantAccess.getAccess(dto.tenantId);

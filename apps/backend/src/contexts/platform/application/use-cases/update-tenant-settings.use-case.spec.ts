@@ -1,4 +1,4 @@
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantRepository } from '../../../../test/repositories/platform/in-memory-tenant.repository';
 import {
   TenantBuilder,
@@ -20,7 +20,7 @@ describe('UpdateTenantSettingsUseCase', () => {
 
   beforeEach(() => {
     tenantRepo = new InMemoryTenantRepository();
-    useCase = new UpdateTenantSettingsUseCase(tenantRepo, new InMemoryTransactionManager());
+    useCase = new UpdateTenantSettingsUseCase(tenantRepo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('throws TenantNotFoundError when the tenant does not exist', async () => {

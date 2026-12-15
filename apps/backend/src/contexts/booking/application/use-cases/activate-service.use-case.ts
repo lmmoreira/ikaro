@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { BOOKING_PLATFORM_PORT, IBookingPlatformPort } from '../ports/booking-platform.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
@@ -22,13 +22,13 @@ export class ActivateServiceUseCase {
   constructor(
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: ActivateServiceUseCaseInput): Promise<ActivateServiceUseCaseResult> {
     const { id, tenantId } = input;
 
-    const service = await this.txManager.run(async () => {
+    const service = await this.tx.run(tenantId, async () => {
       // findByIdForUpdate (not findById) — save() wholesale-replaces every child table
       // (resourceRequirements/legs/classResourceSlots) from this in-memory aggregate's current
       // state, so a stale pre-transaction read here would silently overwrite a concurrent

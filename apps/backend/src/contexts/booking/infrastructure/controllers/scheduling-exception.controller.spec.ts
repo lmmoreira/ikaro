@@ -3,7 +3,7 @@ import { InMemoryScheduleClosureRepository } from '../../../../test/repositories
 import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
 import { HttpException } from '@nestjs/common';
 import { BookingErrorCode } from '@ikaro/types/protocol/errors';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingQuoteRevisionRepository } from '../../../../test/repositories/booking/in-memory-booking-quote-revision.repository';
 import { InMemoryRecurringBookingScheduleRepository } from '../../../../test/repositories/booking/in-memory-recurring-booking-schedule.repository';
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
@@ -27,7 +27,7 @@ describe('SchedulingExceptionController', () => {
 
   beforeEach(() => {
     world = new FutureCommitmentFixture();
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     const ctx = new RequestContextBuilder()
       .withTenantId(TENANT_ID)
       .withActorId(STAFF_ID)

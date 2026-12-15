@@ -25,13 +25,16 @@ export class FeatureBookingPhotoUseCase {
       throw new HotsiteImageNotUploadedError(dto.filePath);
     }
 
-    const exists = await this.storageService.exists(dto.filePath);
-    if (!exists) throw new HotsiteImageNotUploadedError(dto.filePath);
+    // The generation read here is the one copied: an object replaced or erased since fails the copy.
+    const state = await this.storageService.getObjectState(dto.filePath);
+    if (!state || state.size === 0) throw new HotsiteImageNotUploadedError(dto.filePath);
 
     const fileName = dto.filePath.split('/').pop()!;
     const filePath = `tenants/${tenantId}/hotsite/gallery/${uuidv7()}/${fileName}`;
 
-    await this.storageService.copy(dto.filePath, filePath);
+    await this.storageService.copy(dto.filePath, filePath, 'public', {
+      sourceGeneration: state.generation,
+    });
 
     return { filePath, url: this.storageService.getPublicUrl(filePath), photoType: dto.photoType };
   }

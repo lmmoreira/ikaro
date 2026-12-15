@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingApprovalHoldExpiredError,
   BookingNotFoundError,
@@ -85,7 +85,7 @@ export class ApproveBookingUseCase {
     @Inject(SCHEDULE_OPENING_REPOSITORY) private readonly openingRepo: IScheduleOpeningRepository,
     private readonly availabilityService: AvailabilityService,
     private readonly slotConflictService: BookingSlotConflictService,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     private readonly bookableUntilGuard: BookableUntilGuard,
@@ -113,7 +113,7 @@ export class ApproveBookingUseCase {
     };
   }
 
-  // save() stays inside the txManager.run() callback — architecture-check's transactional-save
+  // save() stays inside the tx.run() callback — architecture-check's transactional-save
   // detector reads the AST nesting, not the call graph.
   private async approveUnderLock(
     booking: Booking,
@@ -123,7 +123,7 @@ export class ApproveBookingUseCase {
     input: ApproveBookingUseCaseInput,
   ): Promise<void> {
     const { tenantId, staffId, correlationId } = input;
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       // Approving at a NEW time moves the start, so it is a new commitment for the billing
       // `bookableUntil` cap (M26-S18b); an approval at the requested time adds nothing. The lock is
       // the first of the transaction (docs/LOCK_CATALOG.md B-U1, L-1), before the resource locks.

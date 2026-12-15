@@ -7,9 +7,9 @@ import {
 import { escapeHtml } from '../../../../../shared/utils/escape-html';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../../shared/ports/tenant-admitted-transaction.port';
 import { SendBookingInfoRequestedNotificationDto } from '../../dtos/send-booking-info-requested-notification.dto';
 import { BaseContactNotificationDto } from '../../dtos/base-contact-notification.dto';
 import {
@@ -54,14 +54,14 @@ export class SendBookingInfoRequestedNotificationUseCase extends BaseNotificatio
     @Inject(NOTIFICATION_LOG_REPOSITORY) logRepo: INotificationLogRepository,
     @Inject(INBOX_REPOSITORY) inboxRepo: IInboxRepository,
     @Inject(NOTIFICATION_DISPATCHER) dispatcher: INotificationDispatcher,
-    @Inject(TRANSACTION_MANAGER) txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) tx: ITenantAdmittedTransaction,
     @Inject(NOTIFICATION_TEMPLATE_REPOSITORY)
     private readonly templateRepo: INotificationTemplateRepository,
     @Inject(NOTIFICATION_PLATFORM_PORT) private readonly tenantPort: INotificationPlatformPort,
     @Inject(LOCALIZATION_PORT) private readonly localizationPort: ILocalizationPort,
     @Inject(APPLICATION_CONFIG) private readonly config: IApplicationConfig,
   ) {
-    super(logRepo, inboxRepo, dispatcher, txManager);
+    super(logRepo, inboxRepo, dispatcher, tx);
   }
 
   async execute(

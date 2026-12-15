@@ -1,3 +1,6 @@
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -66,7 +69,11 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
       hotsiteConfigRepo,
       leadFormConfigRepo,
       tenantRepo,
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       imagePathsService,
       new HotsiteImagePromotionService(
         new InMemoryStorageService(),
@@ -109,7 +116,11 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
       hotsiteConfigRepo,
       new ThrowingLeadFormConfigRepository(),
       tenantRepo,
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       imagePathsService,
       new HotsiteImagePromotionService(
         new InMemoryStorageService(),
@@ -155,7 +166,11 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
       hotsiteConfigRepo,
       leadFormConfigRepo,
       tenantRepo,
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       imagePathsService,
       new HotsiteImagePromotionService(
         new InMemoryStorageService(),

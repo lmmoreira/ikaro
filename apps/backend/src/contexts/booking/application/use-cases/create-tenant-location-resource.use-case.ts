@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Resource } from '../../domain/resource.aggregate';
 import { ResourceType } from '../../domain/resource.types';
 import { BOOKING_PLATFORM_PORT, IBookingPlatformPort } from '../ports/booking-platform.port';
@@ -41,7 +41,7 @@ export class CreateTenantLocationResourceUseCase {
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly platform: IBookingPlatformPort,
     @Inject(INBOX_REPOSITORY) private readonly inboxRepo: IInboxRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -80,7 +80,7 @@ export class CreateTenantLocationResourceUseCase {
       turnoverMinutes: 0,
     });
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.resourceRepo.save(resource);
       await this.inboxRepo.markProcessed(
         eventId,

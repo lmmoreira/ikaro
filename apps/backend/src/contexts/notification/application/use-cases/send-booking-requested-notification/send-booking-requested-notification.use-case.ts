@@ -4,9 +4,9 @@ import { escapeHtml } from '../../../../../shared/utils/escape-html';
 import { Address } from '../../../../../shared/value-objects/address';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../../shared/ports/tenant-admitted-transaction.port';
 import { SendBookingRequestedNotificationDto } from '../../dtos/send-booking-requested-notification.dto';
 import { BaseContactNotificationDto } from '../../dtos/base-contact-notification.dto';
 import {
@@ -64,12 +64,12 @@ export class SendBookingRequestedNotificationUseCase extends BaseNotificationUse
     @Inject(NOTIFICATION_DISPATCHER) dispatcher: INotificationDispatcher,
     @Inject(NOTIFICATION_STAFF_PORT) private readonly staffPort: INotificationStaffPort,
     @Inject(NOTIFICATION_PLATFORM_PORT) private readonly tenantPort: INotificationPlatformPort,
-    @Inject(TRANSACTION_MANAGER) txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) tx: ITenantAdmittedTransaction,
     @Inject(NOTIFICATION_TEMPLATE_REPOSITORY)
     private readonly templateRepo: INotificationTemplateRepository,
     @Inject(LOCALIZATION_PORT) private readonly localizationPort: ILocalizationPort,
   ) {
-    super(logRepo, inboxRepo, dispatcher, txManager);
+    super(logRepo, inboxRepo, dispatcher, tx);
   }
 
   async execute(

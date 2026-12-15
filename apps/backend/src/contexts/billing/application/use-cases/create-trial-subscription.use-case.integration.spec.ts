@@ -5,7 +5,6 @@ import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
 import { INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
-import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
 import { SignupRegistrationEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryFeaturePriceRepository } from '../../../../test/repositories/billing/in-memory-feature-price.repository';
 import { TenantProvisionedEventBuilder } from '../../../../test/builders/platform';
@@ -33,6 +32,7 @@ import {
   SIGNUP_REGISTRATION_REPOSITORY,
 } from '../ports/signup-registration-repository.port';
 import { SUBSCRIPTION_REPOSITORY } from '../ports/subscription-repository.port';
+import { TENANT_ADMITTED_TRANSACTION } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { CreateTrialSubscriptionUseCase } from './create-trial-subscription.use-case';
 
 describe('CreateTrialSubscriptionUseCase (integration)', () => {
@@ -87,7 +87,7 @@ describe('CreateTrialSubscriptionUseCase (integration)', () => {
       registrations,
       prices,
       app.get(INBOX_REPOSITORY),
-      app.get(TRANSACTION_MANAGER),
+      app.get(TENANT_ADMITTED_TRANSACTION),
       app.get(BILLING_PROVISIONING_CONFIG),
     );
 

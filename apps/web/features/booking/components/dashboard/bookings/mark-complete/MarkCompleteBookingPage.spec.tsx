@@ -244,6 +244,7 @@ describe('MarkCompleteBookingPage', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/bookings/b-1/after/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
 

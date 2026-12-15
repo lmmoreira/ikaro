@@ -6,9 +6,9 @@ import {
 } from '../../../../shared/ports/application-config.port';
 import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { PlatformTemplateNotFoundError } from '../../domain/errors/platform-template-not-found.error';
 import { NotificationTemplate } from '../../domain/notification-template.aggregate';
 import { NotificationTemplateKey } from '../../domain/notification-template-key.enum';
@@ -83,7 +83,7 @@ export abstract class BaseBillingNotificationUseCase extends BaseNotificationUse
     @Inject(NOTIFICATION_LOG_REPOSITORY) logRepo: INotificationLogRepository,
     @Inject(INBOX_REPOSITORY) inboxRepo: IInboxRepository,
     @Inject(NOTIFICATION_DISPATCHER) dispatcher: INotificationDispatcher,
-    @Inject(TRANSACTION_MANAGER) txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) tx: ITenantAdmittedTransaction,
     @Inject(NOTIFICATION_STAFF_PORT) private readonly staffPort: INotificationStaffPort,
     @Inject(NOTIFICATION_PLATFORM_PORT) private readonly tenantPort: INotificationPlatformPort,
     @Inject(NOTIFICATION_TEMPLATE_REPOSITORY)
@@ -91,7 +91,7 @@ export abstract class BaseBillingNotificationUseCase extends BaseNotificationUse
     @Inject(LOCALIZATION_PORT) protected readonly localizationPort: ILocalizationPort,
     @Inject(APPLICATION_CONFIG) private readonly config: IApplicationConfig,
   ) {
-    super(logRepo, inboxRepo, dispatcher, txManager);
+    super(logRepo, inboxRepo, dispatcher, tx);
   }
 
   protected async sendBillingEmail<K extends NotificationTemplateKey>(

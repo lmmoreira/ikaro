@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { RecurringBookingScheduleNotFoundError } from '../../domain/errors/recurring-booking-schedule.error';
 import {
   IRecurringBookingScheduleRepository,
@@ -28,7 +28,7 @@ export class RejectRecurringBookingScheduleUseCase {
   constructor(
     @Inject(RECURRING_BOOKING_SCHEDULE_REPOSITORY)
     private readonly scheduleRepo: IRecurringBookingScheduleRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -38,7 +38,7 @@ export class RejectRecurringBookingScheduleUseCase {
     if (!schedule) throw new RecurringBookingScheduleNotFoundError(input.scheduleId);
 
     schedule.reject(input.correlationId);
-    await this.txManager.run(() => this.scheduleRepo.save(schedule));
+    await this.tx.run(input.tenantId, () => this.scheduleRepo.save(schedule));
 
     return { id: schedule.id, status: 'CANCELLED' };
   }

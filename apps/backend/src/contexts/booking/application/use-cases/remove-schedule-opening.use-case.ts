@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   ResourceScopedScheduleRemovalForbiddenError,
   ScheduleOpeningNotFoundError,
@@ -27,7 +27,7 @@ export class RemoveScheduleOpeningUseCase {
     private readonly openingRepo: IScheduleOpeningRepository,
     @Inject(TENANT_LOCK_PORT)
     private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: RemoveScheduleOpeningUseCaseInput): Promise<void> {
@@ -41,7 +41,7 @@ export class RemoveScheduleOpeningUseCase {
       throw new ResourceScopedScheduleRemovalForbiddenError();
     }
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       // A resource-scoped opening on a date the tenant is normally closed can only exist
       // because this tenant-wide opening let it be created in the first place (see
       // OpenScheduleUseCase's tenant-window prerequisite) — removing it first would leave those

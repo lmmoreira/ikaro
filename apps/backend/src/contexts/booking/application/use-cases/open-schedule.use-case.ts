@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { ITenantLockPort, TENANT_LOCK_PORT } from '../ports/tenant-lock.port';
 import type { BusinessHours, DayHours } from '../../../../shared/value-objects/business-hours.vo';
 import { ScheduleOpening } from '../../domain/schedule-opening.aggregate';
@@ -56,7 +56,7 @@ export class OpenScheduleUseCase {
     private readonly platform: IBookingPlatformPort,
     @Inject(TENANT_LOCK_PORT)
     private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: OpenScheduleUseCaseInput): Promise<OpenScheduleUseCaseResult> {
@@ -95,7 +95,7 @@ export class OpenScheduleUseCase {
       notes: input.notes,
     });
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       await this.validateUnderLock(input, resource, weekday);
       await this.openingRepo.save(opening);
     });

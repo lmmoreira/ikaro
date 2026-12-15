@@ -25,6 +25,7 @@ import { InboxRecordEntity } from '../inbox/inbox-record.entity';
 import { OutboxEventEntity } from '../outbox/outbox-event.entity';
 import { OutboxModule } from '../outbox/outbox.module';
 import { OutboxRelayService } from '../outbox/outbox-relay.service';
+import { TenantAdmissionModule } from '../tenant-admission.module';
 import { TransactionManagerModule } from '../transaction-manager.module';
 import { EVENT_BUS, EVENT_BUS_TRANSPORT, IEventBus } from '../../ports/event-bus.port';
 import { IPushableEventBus, PUSHABLE_EVENT_BUS } from '../../ports/pushable-event-bus.port';
@@ -83,6 +84,7 @@ describe('EventBusModule wiring (real module graph)', () => {
         OutboxModule,
         InboxModule,
         TransactionManagerModule,
+        TenantAdmissionModule,
         ClockModule.register('local'),
         DevClockModule.register('local'),
         BillingModule,

@@ -2,7 +2,7 @@ import { createTestBookableUntilGuard } from '../../../../test/infrastructure/te
 import { InMemoryFutureCommitmentExceptionRepository } from '../../../../test/repositories/booking/in-memory-future-commitment-exception.repository';
 import { HttpException } from '@nestjs/common';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryBookingCustomerPort } from '../../../../test/infrastructure/in-memory-booking-customer.port';
 import { InMemoryBookingStaffPort } from '../../../../test/infrastructure/in-memory-booking-staff.port';
@@ -59,7 +59,7 @@ describe('RecurringBookingScheduleController', () => {
     const platformPort = new InMemoryBookingPlatformPort();
     renewalService = new RecurringScheduleRenewalService(platformPort, scheduleRepo);
     bookingRepo = new InMemoryBookingRepository(eventBus);
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     const tenantLock = new InMemoryTenantLock();
 
     const resource = new ResourceBuilder()

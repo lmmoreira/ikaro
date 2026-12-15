@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingNotFoundError,
   BookingScheduledInPastError,
@@ -78,7 +78,7 @@ export class RescheduleBookingUseCase {
     private readonly availabilityService: AvailabilityService,
     private readonly slotConflictService: BookingSlotConflictService,
     private readonly quoteService: BookingQuoteService,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     private readonly bookableUntilGuard: BookableUntilGuard,
@@ -123,7 +123,7 @@ export class RescheduleBookingUseCase {
     durationChange: RescheduleDurationChange | undefined,
     input: RescheduleBookingUseCaseInput,
   ): Promise<QuoteRevisionResult | undefined> {
-    return this.txManager.run(() =>
+    return this.tx.run(input.tenantId, () =>
       rescheduleBookingInTransaction(
         {
           bookingRepo: this.bookingRepo,

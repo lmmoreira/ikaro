@@ -1,4 +1,5 @@
 import { ServicePointsEarned } from '../../../domain/events/service-points-earned.event';
+import { TenantPurgingError } from '../../../../../shared/domain/tenant-admission.errors';
 import { AppLogger } from '../../../../../shared/observability/app-logger';
 import { InMemoryEventBus } from '../../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryLoyaltyBalanceRepository } from '../../../../../test/repositories/loyalty/in-memory-loyalty-balance.repository';
@@ -6,7 +7,7 @@ import { InMemoryLoyaltyEntryRepository } from '../../../../../test/repositories
 import { InMemoryLoyaltyPlatformPort } from '../../../../../test/infrastructure/in-memory-loyalty-platform.port';
 import { InMemoryLoyaltyRedemptionRepository } from '../../../../../test/repositories/loyalty/in-memory-loyalty-redemption.repository';
 import { InMemoryInboxRepository } from '../../../../../test/infrastructure/in-memory-inbox.repository';
-import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantAccessPort } from '../../../../../test/infrastructure/in-memory-tenant-access.port';
 import { LoyaltyBalanceBuilder } from '../../../../../test/builders/loyalty/index';
 import {
@@ -56,7 +57,7 @@ describe('CompleteBookingLoyaltyEffectsUseCase', () => {
   let tenantSettingsPort: InMemoryLoyaltyPlatformPort;
   let outboxPublisher: InMemoryEventBus;
   let tenantAccess: InMemoryTenantAccessPort;
-  let txManager: InMemoryTransactionManager;
+  let txManager: InMemoryTenantAdmittedTransaction;
   let useCase: CompleteBookingLoyaltyEffectsUseCase;
 
   beforeEach(() => {
@@ -67,7 +68,7 @@ describe('CompleteBookingLoyaltyEffectsUseCase', () => {
     tenantSettingsPort = new InMemoryLoyaltyPlatformPort().withPointsPerCurrencyUnit(10);
     outboxPublisher = new InMemoryEventBus();
     tenantAccess = new InMemoryTenantAccessPort();
-    txManager = new InMemoryTransactionManager();
+    txManager = new InMemoryTenantAdmittedTransaction();
 
     useCase = new CompleteBookingLoyaltyEffectsUseCase(
       entryRepo,
@@ -466,6 +467,15 @@ describe('CompleteBookingLoyaltyEffectsUseCase', () => {
       expect(entryRepo.entries).toHaveLength(2);
       expect(entryRepo.entries.every((entry) => entry.tenantId === TENANT_B_ID)).toBe(true);
     });
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    txManager.access.seedPurging(TENANT_ID);
+
+    await expect(useCase.execute(makeDto())).rejects.toThrow(TenantPurgingError);
+
+    expect(entryRepo.entries).toHaveLength(0);
+    expect(await balanceRepo.findByCustomer(TENANT_ID, CUSTOMER_ID)).toBeNull();
   });
 
   describe('balance row lock (docs/LOCK_CATALOG.md H7)', () => {

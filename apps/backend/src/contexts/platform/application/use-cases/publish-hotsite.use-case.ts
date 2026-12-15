@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   HotsiteNotFoundError,
   TenantNotFoundError,
@@ -33,7 +33,7 @@ export class PublishHotsiteUseCase {
     @Inject(TENANT_REPOSITORY) private readonly tenantRepo: ITenantRepository,
     @Inject(FRONTEND_REVALIDATION_PORT)
     private readonly frontendRevalidation: IFrontendRevalidationPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute({ tenantId }: PublishHotsiteUseCaseInput): Promise<PublishHotsiteUseCaseResult> {
@@ -45,7 +45,7 @@ export class PublishHotsiteUseCase {
 
     config.publish();
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.hotsiteConfigRepo.save(config);
     });
 

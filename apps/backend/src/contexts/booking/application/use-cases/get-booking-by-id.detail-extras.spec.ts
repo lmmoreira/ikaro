@@ -1,7 +1,7 @@
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryBookingStaffPort } from '../../../../test/infrastructure/in-memory-booking-staff.port';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { BookingBuilder, BookingLineBuilder } from '../../../../test/builders/booking/index';
 import { ServiceBuilder } from '../../../../test/builders/booking/service.builder';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
@@ -42,7 +42,7 @@ describe('GetBookingByIdUseCase — full booking detail (M23-S47)', () => {
       new InMemoryStorageService(),
       serviceRepo,
       occupancyRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       new InMemoryBookingStatusTransitionRepository(),
       staffPort,
       new InMemoryFutureCommitmentExceptionRepository(),

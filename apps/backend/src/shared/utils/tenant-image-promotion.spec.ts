@@ -24,12 +24,22 @@ describe('prepareTenantImagePromotion()', () => {
 
   it('plans the move of an uploaded tmp image to its permanent hotsite path', async () => {
     const tmp = `tmp/${TENANT}/gallery/u1/a.webp`;
-    storage.markAsUploaded(tmp);
+    const generation = storage.markAsUploaded(tmp);
 
     await expect(prepareTenantImagePromotion(storage, tmp, TENANT, rules())).resolves.toEqual({
       from: tmp,
       to: `tenants/${TENANT}/hotsite/gallery/u1/a.webp`,
+      sourceGeneration: generation,
     });
+  });
+
+  it('rejects the empty placeholder an upload reservation created: nobody uploaded over it', async () => {
+    const tmp = `tmp/${TENANT}/gallery/u1/a.webp`;
+    storage.simulateClientUpload(tmp, 0);
+
+    await expect(prepareTenantImagePromotion(storage, tmp, TENANT, rules())).rejects.toBeInstanceOf(
+      InvalidPathError,
+    );
   });
 
   it('rejects a tmp path that was never uploaded', async () => {
@@ -59,7 +69,7 @@ describe('prepareTenantImagePromotion()', () => {
     const wrong = `tmp/${TENANT}/gallery/u1/a.webp`;
     const right = `tmp/${TENANT}/service-profile/u1/a.webp`;
     storage.markAsUploaded(wrong);
-    storage.markAsUploaded(right);
+    const rightGeneration = storage.markAsUploaded(right);
     const withPurpose = rules({ tmpPurpose: 'service-profile' });
 
     await expect(
@@ -69,6 +79,7 @@ describe('prepareTenantImagePromotion()', () => {
       {
         from: right,
         to: `tenants/${TENANT}/hotsite/service-profile/u1/a.webp`,
+        sourceGeneration: rightGeneration,
       },
     );
   });
@@ -108,11 +119,12 @@ describe('executeTenantImagePromotion()', () => {
   it('copies each promotion to the public bucket, deletes the tmp source and the superseded objects', async () => {
     const storage = new InMemoryStorageService();
     const logger = new AppLogger('test');
+    const sourceGeneration = storage.markAsUploaded('tmp/t/p/u/a.webp');
 
     await executeTenantImagePromotion(
       storage,
       logger,
-      [{ from: 'tmp/t/p/u/a.webp', to: 'tenants/t/hotsite/p/u/a.webp' }],
+      [{ from: 'tmp/t/p/u/a.webp', to: 'tenants/t/hotsite/p/u/a.webp', sourceGeneration }],
       ['tenants/t/hotsite/p/old.webp'],
     );
 
@@ -136,7 +148,7 @@ describe('executeTenantImagePromotion()', () => {
       executeTenantImagePromotion(
         storage,
         logger,
-        [{ from: 'tmp/t/p/u/a.webp', to: 'tenants/t/hotsite/p/u/a.webp' }],
+        [{ from: 'tmp/t/p/u/a.webp', to: 'tenants/t/hotsite/p/u/a.webp', sourceGeneration: '1' }],
         ['tenants/t/hotsite/p/old.webp'],
       ),
     ).resolves.toBeUndefined();

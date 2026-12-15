@@ -1,5 +1,5 @@
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
 import { ResourceBuilder, ServiceBuilder } from '../../../../test/builders/booking/index';
@@ -45,7 +45,7 @@ describe('UpdateServiceLegsUseCase', () => {
       serviceRepo,
       resourceRepo,
       bookingPlatform,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     await resourceRepo.save(
       new ResourceBuilder().withTenantId(TENANT_A).withType(ResourceType.ROOM).build(),

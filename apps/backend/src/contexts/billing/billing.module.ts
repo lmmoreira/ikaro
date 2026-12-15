@@ -52,16 +52,11 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
 import { SharedCacheModule } from '../../shared/infrastructure/cache/shared-cache.module';
 import { RequestModule } from '../../shared/request/request.module';
 import { TENANT_ACCESS_PORT } from '../../shared/ports/tenant-access.port';
+import { BILLING_TENANT_ACCESS_PROVIDERS } from './billing-tenant-access.module-providers';
 import { BookingFeatureRemovalModule } from '../booking/booking-feature-removal.module';
 import { PlatformSettingsModule } from '../platform/platform-settings.module';
 import { BILLING_BOOKING_PORT } from './application/ports/billing-booking.port';
 import { BILLING_PLATFORM_PORT } from './application/ports/billing-platform.port';
-import { GetBookableUntilUseCase } from './application/use-cases/get-bookable-until.use-case';
-import { IsTenantPurgeRequestedUseCase } from './application/use-cases/is-tenant-purge-requested.use-case';
-import { GetTenantAccessUseCase } from './application/use-cases/get-tenant-access.use-case';
-import { ListSuspendedTenantIdsUseCase } from './application/use-cases/list-suspended-tenant-ids.use-case';
-import { ListTenantIdsNotEntitledToUseCase } from './application/use-cases/list-tenant-ids-not-entitled-to.use-case';
-import { TenantAccessAdapter } from './infrastructure/adapters/tenant-access.adapter';
 import { BillingBookingAdapter } from './infrastructure/cross-context/billing-booking.adapter';
 import { BillingPlatformAdapter } from './infrastructure/cross-context/billing-platform.adapter';
 import { ExtendGraceUseCase } from './application/use-cases/extend-grace.use-case';
@@ -217,12 +212,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ...BILLING_CONFIG_PROVIDERS,
     { provide: BILLING_PLATFORM_PORT, useClass: BillingPlatformAdapter },
     { provide: BILLING_BOOKING_PORT, useClass: BillingBookingAdapter },
-    GetTenantAccessUseCase,
-    GetBookableUntilUseCase,
-    IsTenantPurgeRequestedUseCase,
-    ListSuspendedTenantIdsUseCase,
-    ListTenantIdsNotEntitledToUseCase,
-    { provide: TENANT_ACCESS_PORT, useClass: TenantAccessAdapter },
+    ...BILLING_TENANT_ACCESS_PROVIDERS,
     CreateTrialSubscriptionUseCase,
     TenantProvisionedBillingHandler,
     SuspendTenantByOperatorUseCase,

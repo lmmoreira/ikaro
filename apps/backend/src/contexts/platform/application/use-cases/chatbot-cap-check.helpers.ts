@@ -65,7 +65,7 @@ export async function resolveExistingSession(
   // rejected once already at/over cap, not when this turn would cross it).
   if (session.messageCount + 2 > caps.maxMessagesPerConversation) {
     session.markCapped();
-    await deps.txManager.run(() => deps.sessionRepo.save(session));
+    await deps.tx.run(tenantId, () => deps.sessionRepo.save(session));
     rejectAndThrow(deps, 'message_cap', session.id, () => new ChatbotMessageCapReachedError());
   }
 

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingForbiddenError,
   BookingNotFoundError,
@@ -33,7 +33,7 @@ export interface SubmitBookingInfoUseCaseResult {
 export class SubmitBookingInfoUseCase {
   constructor(
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly photoExistenceService: PhotoExistenceService,
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(RESOURCE_OCCUPANCY_REPOSITORY)
@@ -63,13 +63,13 @@ export class SubmitBookingInfoUseCase {
       photoUrls,
     );
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       await this.bookingRepo.save(booking);
       await restartBookingHold(
         { serviceRepo: this.serviceRepo, occupancyRepo: this.occupancyRepo },
         booking,
       );
-      await this.txManager.scheduleAfterCommit(() =>
+      await this.tx.scheduleAfterCommit(() =>
         this.photoExistenceService.executePhotoPromotion(operations),
       );
     });

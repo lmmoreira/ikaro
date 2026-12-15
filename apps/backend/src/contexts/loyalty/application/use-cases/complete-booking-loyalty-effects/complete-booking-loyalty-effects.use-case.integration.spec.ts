@@ -19,6 +19,8 @@ import {
   CompleteBookingLoyaltyEffectsUseCase,
   CompleteBookingLoyaltyEffectsUseCaseInput,
 } from './complete-booking-loyalty-effects.use-case';
+import { TenantAdmittedTransaction } from '../../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
 
 // TD08 §12.3 / TD24-S03: before this story, ServicePointsEarned was published AFTER the
 // entries/balance/markProcessed transaction committed — a crash or a failed publish between the
@@ -83,7 +85,11 @@ describe('CompleteBookingLoyaltyEffectsUseCase (integration, TD24-S03 §12.3 re-
       inboxRepo,
       new InMemoryLoyaltyPlatformPort().withPointsPerCurrencyUnit(10),
       failingPublisher,
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       new InMemoryTenantAccessPort(),
     );
 
@@ -115,7 +121,11 @@ describe('CompleteBookingLoyaltyEffectsUseCase (integration, TD24-S03 §12.3 re-
       inboxRepo,
       new InMemoryLoyaltyPlatformPort().withPointsPerCurrencyUnit(10),
       workingPublisher,
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       new InMemoryTenantAccessPort(),
     );
 
@@ -156,7 +166,11 @@ describe('CompleteBookingLoyaltyEffectsUseCase (integration, TD24-S03 §12.3 re-
       inboxRepo,
       settings,
       new InMemoryEventBus(),
-      txManager,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       new InMemoryTenantAccessPort(),
     );
 
@@ -204,7 +218,11 @@ describe('CompleteBookingLoyaltyEffectsUseCase (integration, TD24-S03 §12.3 re-
         inboxRepo,
         new InMemoryLoyaltyPlatformPort().withPointsPerCurrencyUnit(10),
         eventBus,
-        txManager,
+        new TenantAdmittedTransaction(
+          txManager,
+          new TypeOrmTenantWriteLockAdapter(),
+          new InMemoryTenantAccessPort(),
+        ),
         tenantAccess,
       );
       warnSpy = jest.spyOn(AppLogger.prototype, 'warn').mockImplementation();

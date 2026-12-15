@@ -1,5 +1,5 @@
 import { AppLogger } from '../../../../shared/observability/app-logger';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryRecurringBookingScheduleRepository } from '../../../../test/repositories/booking/in-memory-recurring-booking-schedule.repository';
 import {
   FCE_TENANT_ID as TENANT_ID,
@@ -32,7 +32,7 @@ describe('syncRecurringScheduleAssignments', () => {
   const sync = (moved: Parameters<typeof syncRecurringScheduleAssignments>[2]) =>
     syncRecurringScheduleAssignments(
       {
-        txManager: new InMemoryTransactionManager(),
+        tx: new InMemoryTenantAdmittedTransaction(),
         scheduleRepo,
         bookingRepo: world.bookingRepo,
         occupancyRepo: world.occupancyRepo,

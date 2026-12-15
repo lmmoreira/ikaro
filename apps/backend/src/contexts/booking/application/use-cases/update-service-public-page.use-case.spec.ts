@@ -1,7 +1,7 @@
 import { ServiceBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
 import {
   ServiceNotFoundError,
@@ -19,14 +19,14 @@ describe('UpdateServicePublicPageUseCase', () => {
   let serviceRepo: InMemoryServiceRepository;
   let bookingPlatform: InMemoryBookingPlatformPort;
   let storage: InMemoryStorageService;
-  let txManager: InMemoryTransactionManager;
+  let txManager: InMemoryTenantAdmittedTransaction;
   let useCase: UpdateServicePublicPageUseCase;
 
   beforeEach(() => {
     serviceRepo = new InMemoryServiceRepository();
     bookingPlatform = new InMemoryBookingPlatformPort();
     storage = new InMemoryStorageService();
-    txManager = new InMemoryTransactionManager();
+    txManager = new InMemoryTenantAdmittedTransaction();
     useCase = new UpdateServicePublicPageUseCase(
       serviceRepo,
       bookingPlatform,
@@ -252,10 +252,10 @@ describe('UpdateServicePublicPageUseCase', () => {
       const service = new ServiceBuilder().withTenantId(TENANT_A).build();
       await serviceRepo.save(service);
       const inTransactionDuringExists: boolean[] = [];
-      const exists = storage.exists.bind(storage);
-      jest.spyOn(storage, 'exists').mockImplementation((path, bucket) => {
+      const getObjectState = storage.getObjectState.bind(storage);
+      jest.spyOn(storage, 'getObjectState').mockImplementation((path, bucket) => {
         inTransactionDuringExists.push(txManager.isInTransaction);
-        return exists(path, bucket);
+        return getObjectState(path, bucket);
       });
 
       await useCase.execute({

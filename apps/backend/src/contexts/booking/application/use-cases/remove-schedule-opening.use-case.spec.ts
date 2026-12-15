@@ -1,5 +1,5 @@
 import { futureDate } from '../../../../test/utils/date-helpers';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
 import { ScheduleOpeningBuilder } from '../../../../test/builders/booking/index';
@@ -21,7 +21,7 @@ describe('RemoveScheduleOpeningUseCase', () => {
   beforeEach(() => {
     repo = new InMemoryScheduleOpeningRepository();
     tenantLock = new InMemoryTenantLock();
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     useCase = new RemoveScheduleOpeningUseCase(repo, tenantLock, tx);
   });
 

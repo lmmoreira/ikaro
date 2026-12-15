@@ -3,9 +3,9 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { utcDateToLocalDate } from '../../../../shared/utils/calendar-date';
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import { BookingConcurrentModificationError } from '../../domain/errors/booking-domain.error';
@@ -32,7 +32,7 @@ export class ExpireRecurringBookingScheduleApprovalsJob {
     private readonly tenantRunner: TenantJobRunner,
     @Inject(RECURRING_BOOKING_SCHEDULE_REPOSITORY)
     private readonly scheduleRepo: IRecurringBookingScheduleRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async run(now: Date = new Date()): Promise<ExpireRecurringScheduleApprovalsJobResult> {
@@ -81,7 +81,7 @@ export class ExpireRecurringBookingScheduleApprovalsJob {
   ): Promise<boolean> {
     try {
       change(schedule);
-      await this.txManager.run(() => this.scheduleRepo.save(schedule));
+      await this.tx.run(schedule.tenantId, () => this.scheduleRepo.save(schedule));
       return true;
     } catch (err) {
       if (err instanceof BookingConcurrentModificationError) return false;

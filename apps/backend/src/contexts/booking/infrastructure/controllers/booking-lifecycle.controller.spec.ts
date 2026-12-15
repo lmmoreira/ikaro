@@ -3,7 +3,7 @@ import { InMemoryScheduleClosureRepository } from '../../../../test/repositories
 import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
 import { InMemoryFutureCommitmentExceptionRepository } from '../../../../test/repositories/booking/in-memory-future-commitment-exception.repository';
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { createAutoBookingResourceFixtures } from '../../../../test/repositories/booking/auto-degenerate-fixtures';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
@@ -65,28 +65,28 @@ describe('BookingLifecycleController', () => {
           new InMemoryScheduleOpeningRepository(),
           new AvailabilityService(),
           new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           createTestBookableUntilGuard().guard,
         ),
         rejectBooking: new RejectBookingUseCase(
           repo,
           occupancyRepo,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           new InMemoryTenantLock(),
         ),
-        requestMoreInfo: new RequestMoreInfoUseCase(repo, new InMemoryTransactionManager()),
+        requestMoreInfo: new RequestMoreInfoUseCase(repo, new InMemoryTenantAdmittedTransaction()),
         submitBookingInfo: new SubmitBookingInfoUseCase(
           repo,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new PhotoExistenceService(storageService),
           fixtures.serviceRepo,
           occupancyRepo,
         ),
         submitGuestBookingInfo: new SubmitGuestBookingInfoUseCase(
           repo,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new PhotoExistenceService(storageService),
           fixtures.serviceRepo,
           occupancyRepo,
@@ -200,28 +200,28 @@ describe('BookingLifecycleController', () => {
           new InMemoryScheduleOpeningRepository(),
           new AvailabilityService(),
           new BookingSlotConflictService(occupancyRepoB, new InMemoryTenantLock()),
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           createTestBookableUntilGuard().guard,
         ),
         new RejectBookingUseCase(
           bookingRepoB,
           occupancyRepoB,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryFutureCommitmentExceptionRepository(),
           new InMemoryTenantLock(),
         ),
-        new RequestMoreInfoUseCase(bookingRepoB, new InMemoryTransactionManager()),
+        new RequestMoreInfoUseCase(bookingRepoB, new InMemoryTenantAdmittedTransaction()),
         new SubmitBookingInfoUseCase(
           bookingRepoB,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new PhotoExistenceService(storageService),
           fixturesB.serviceRepo,
           occupancyRepoB,
         ),
         new SubmitGuestBookingInfoUseCase(
           bookingRepoB,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new PhotoExistenceService(storageService),
           fixturesB.serviceRepo,
           occupancyRepoB,

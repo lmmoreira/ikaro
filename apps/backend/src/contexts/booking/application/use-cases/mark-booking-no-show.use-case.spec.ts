@@ -1,8 +1,9 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
 import { BookingBuilder } from '../../../../test/builders/booking/index';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
 import { BookingStatus } from '../../domain/booking.aggregate';
 import {
   BookingAlreadyTerminalError,
@@ -37,13 +38,15 @@ describe('MarkBookingNoShowUseCase', () => {
   let bookingRepo: InMemoryBookingRepository;
   let transitionRepo: InMemoryBookingStatusTransitionRepository;
   let eventBus: InMemoryEventBus;
+  let tx: InMemoryTenantAdmittedTransaction;
   let useCase: MarkBookingNoShowUseCase;
 
   beforeEach(() => {
     eventBus = new InMemoryEventBus();
     transitionRepo = new InMemoryBookingStatusTransitionRepository();
     bookingRepo = new InMemoryBookingRepository(eventBus, transitionRepo);
-    useCase = new MarkBookingNoShowUseCase(bookingRepo, new InMemoryTransactionManager());
+    tx = new InMemoryTenantAdmittedTransaction();
+    useCase = new MarkBookingNoShowUseCase(bookingRepo, tx);
   });
 
   it('marks an ended APPROVED booking as NO_SHOW, records the audit row and publishes BookingNoShow', async () => {
@@ -131,5 +134,19 @@ describe('MarkBookingNoShowUseCase', () => {
     await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
       InvalidBookingTransitionError,
     );
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    const booking = endedApproved().build();
+    await bookingRepo.save(booking);
+    eventBus.clear();
+    tx.access.seedPurging(TENANT_A);
+
+    await expect(useCase.execute({ bookingId: booking.id, ...ctx })).rejects.toThrow(
+      TenantPurgingError,
+    );
+
+    expect(transitionRepo.all()).toHaveLength(0);
+    expect(eventBus.published).toHaveLength(0);
   });
 });

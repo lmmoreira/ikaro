@@ -142,6 +142,8 @@ export interface AttachmentSignedUrlResponse {
   signedUrl: string;
   filePath: string;
   expiresAt: string;
+  /** Headers the client must send on the PUT exactly as given (signed into the URL). */
+  requiredHeaders: Record<string, string>;
 }
 
 export interface StaffBookingCardResourceAssignment {

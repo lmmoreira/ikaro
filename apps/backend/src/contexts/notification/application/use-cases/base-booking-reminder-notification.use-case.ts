@@ -1,7 +1,7 @@
 import { escapeHtml } from '../../../../shared/utils/escape-html';
 import { NotificationTemplateKey } from '../../domain/notification-template-key.enum';
 import { IInboxRepository } from '../../../../shared/ports/inbox.port';
-import { ITransactionManager } from '../../../../shared/ports/transaction-manager.port';
+import { ITenantAdmittedTransaction } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { SendBookingReminderDueNotificationDto } from '../dtos/send-booking-reminder-due-notification.dto';
 import { INotificationDispatcher } from '../ports/notification-dispatcher.port';
 import { INotificationLogRepository } from '../ports/notification-log-repository.port';
@@ -31,11 +31,11 @@ export abstract class BaseBookingReminderNotificationUseCase extends BaseNotific
     inboxRepo: IInboxRepository,
     dispatcher: INotificationDispatcher,
     protected readonly tenantPort: INotificationPlatformPort,
-    txManager: ITransactionManager,
+    tx: ITenantAdmittedTransaction,
     protected readonly templateRepo: INotificationTemplateRepository,
     protected readonly localizationPort: ILocalizationPort,
   ) {
-    super(logRepo, inboxRepo, dispatcher, txManager);
+    super(logRepo, inboxRepo, dispatcher, tx);
   }
 
   async execute(

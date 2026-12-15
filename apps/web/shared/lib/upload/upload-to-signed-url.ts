@@ -21,7 +21,13 @@ export class SignedUrlUploadFailedError extends Error {
 export type RequestSignedUrl<T extends string = ImageContentType> = (
   fileName: string,
   contentType: T,
-) => Promise<{ readonly signedUrl: string; readonly filePath: string }>;
+) => Promise<{
+  readonly signedUrl: string;
+  readonly filePath: string;
+  // The headers storage requires on the PUT, signed into the URL: sent exactly as given, never
+  // rebuilt here (a generation-bound URL, M27-S03c, also needs x-goog-if-generation-match).
+  readonly requiredHeaders: Readonly<Record<string, string>>;
+}>;
 
 const UPLOAD_TIMEOUT_MS = 30_000;
 
@@ -39,11 +45,11 @@ export async function uploadFileToSignedUrl<T extends string = ImageContentType>
   }
 
   const contentType = file.type as T;
-  const { signedUrl, filePath } = await requestSignedUrl(file.name, contentType);
+  const { signedUrl, filePath, requiredHeaders } = await requestSignedUrl(file.name, contentType);
 
   const res = await fetch(signedUrl, {
     method: 'PUT',
-    headers: { 'Content-Type': contentType },
+    headers: { ...requiredHeaders },
     body: file,
     // bffServerFetch defaults every request to an 8s AbortSignal.timeout — this PUT goes
     // straight to cloud storage instead, so it needs its own guard against hanging forever on

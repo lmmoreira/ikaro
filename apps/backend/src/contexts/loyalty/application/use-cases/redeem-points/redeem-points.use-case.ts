@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../../shared/ports/tenant-admitted-transaction.port';
 import { LoyaltyRedemption } from '../../../domain/loyalty-redemption.aggregate';
 import { LoyaltyBalanceNotFoundError } from '../../../domain/errors/loyalty-domain.error';
 import {
@@ -38,13 +38,13 @@ export class RedeemPointsUseCase {
     @Inject(LOYALTY_BALANCE_REPOSITORY) private readonly balanceRepo: ILoyaltyBalanceRepository,
     @Inject(LOYALTY_REDEMPTION_REPOSITORY)
     private readonly redemptionRepo: ILoyaltyRedemptionRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: RedeemPointsUseCaseInput): Promise<RedeemPointsUseCaseResult> {
     // The balance row is locked for the whole transaction (docs/LOCK_CATALOG.md H7), so the
     // balance read here is the committed value of every earlier writer, never a stale one.
-    const { balance, redemption } = await this.txManager.run(async () => {
+    const { balance, redemption } = await this.tx.run(input.tenantId, async () => {
       const locked = await this.balanceRepo.findByCustomerForUpdate(
         input.tenantId,
         input.customerId,

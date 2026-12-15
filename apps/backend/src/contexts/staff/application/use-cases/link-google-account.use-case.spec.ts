@@ -1,5 +1,4 @@
 import { StaffBuilder } from '../../../../test/builders/staff';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryStaffRepository } from '../../../../test/repositories/staff/in-memory-staff.repository';
 import {
   StaffDeactivatedError,
@@ -8,6 +7,7 @@ import {
   StaffNotFoundError,
 } from '../../domain/errors/staff-domain.error';
 import { LinkGoogleAccountUseCase } from './link-google-account.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 describe('LinkGoogleAccountUseCase', () => {
   let repo: InMemoryStaffRepository;
@@ -15,7 +15,7 @@ describe('LinkGoogleAccountUseCase', () => {
 
   beforeEach(() => {
     repo = new InMemoryStaffRepository();
-    useCase = new LinkGoogleAccountUseCase(repo, new InMemoryTransactionManager());
+    useCase = new LinkGoogleAccountUseCase(repo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('throws StaffNotFoundError when staffId does not exist in the tenant', async () => {

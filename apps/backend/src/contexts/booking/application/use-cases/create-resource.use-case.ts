@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import type { BusinessHours } from '../../../../shared/value-objects/business-hours.vo';
 import { Resource } from '../../domain/resource.aggregate';
 import { ResourceType, ResourceWorkingHours } from '../../domain/resource.types';
@@ -35,7 +35,7 @@ export class CreateResourceUseCase {
   constructor(
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
     private readonly staffWrapValidation: StaffWrapValidationService,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
   ) {}
 
@@ -76,7 +76,7 @@ export class CreateResourceUseCase {
       turnoverMinutes: input.turnoverMinutes,
     });
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       // Serializes against CascadeStaffDeactivationUseCase's own lockTenantStaff acquisition for
       // the same (tenantId, refId): whichever side wins the lock fully determines what the other
       // sees once it proceeds (M21-S06).

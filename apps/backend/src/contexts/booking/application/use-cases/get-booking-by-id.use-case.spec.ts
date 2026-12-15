@@ -1,3 +1,4 @@
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { addDaysUTC, todayInTimezone } from '../../../../shared/utils/calendar-date';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryBookingStaffPort } from '../../../../test/infrastructure/in-memory-booking-staff.port';
@@ -10,7 +11,6 @@ import { InMemoryBookingRepository } from '../../../../test/repositories/booking
 import { InMemoryFutureCommitmentExceptionRepository } from '../../../../test/repositories/booking/in-memory-future-commitment-exception.repository';
 import { FutureCommitmentExceptionBuilder } from '../../../../test/builders/booking/future-commitment-exception.builder';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { InMemoryServiceIntakeSchemaRepository } from '../../../../test/repositories/booking/in-memory-service-intake-schema.repository';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
@@ -52,7 +52,7 @@ describe('GetBookingByIdUseCase', () => {
       storageService,
       serviceRepo,
       occupancyRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       transitionRepo,
       staffPort,
       exceptionRepo,

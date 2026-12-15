@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { BookingDomainError } from '../../domain/errors/booking-domain-error.base';
 import { FutureCommitmentExceptionNotFoundError } from '../../domain/errors/future-commitment-exception.error';
 import {
@@ -32,7 +32,7 @@ export class DismissFutureCommitmentExceptionsUseCase {
   constructor(
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -50,7 +50,7 @@ export class DismissFutureCommitmentExceptionsUseCase {
   ): Promise<FutureCommitmentExceptionResolutionOutcome> {
     const { tenantId, staffId, correlationId, reason } = input;
     try {
-      await this.txManager.run(async () => {
+      await this.tx.run(tenantId, async () => {
         const exception = await this.exceptionRepo.findByIdForUpdate(exceptionId, tenantId);
         if (!exception) throw new FutureCommitmentExceptionNotFoundError(exceptionId);
         exception.dismiss(staffId, reason, correlationId);

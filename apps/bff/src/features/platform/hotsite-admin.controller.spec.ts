@@ -54,6 +54,7 @@ const signedUrlResponse: GenerateHotsiteImageSignedUrlResponse = {
   signedUrl: 'https://storage.example.com/signed?token=abc',
   filePath: 'tenants/10000000-0000-4000-8000-000000000001/hotsite/branding/u1/logo.png',
   expiresAt: '2026-06-01T10:15:00.000Z',
+  requiredHeaders: { 'Content-Type': 'image/png' },
 };
 
 const readSignedUrlResponse: GenerateHotsiteImageReadSignedUrlResponse = {

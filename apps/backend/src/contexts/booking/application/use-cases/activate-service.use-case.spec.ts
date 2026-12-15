@@ -1,7 +1,8 @@
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { ServiceBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
+import { TenantPurgingError } from '../../../../shared/domain/tenant-admission.errors';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { ActivateServiceUseCase } from './activate-service.use-case';
 
@@ -12,11 +13,13 @@ describe('ActivateServiceUseCase', () => {
   let repo: InMemoryServiceRepository;
   let bookingPlatform: InMemoryBookingPlatformPort;
   let useCase: ActivateServiceUseCase;
+  let tx: InMemoryTenantAdmittedTransaction;
 
   beforeEach(() => {
     repo = new InMemoryServiceRepository();
     bookingPlatform = new InMemoryBookingPlatformPort();
-    useCase = new ActivateServiceUseCase(repo, bookingPlatform, new InMemoryTransactionManager());
+    tx = new InMemoryTenantAdmittedTransaction();
+    useCase = new ActivateServiceUseCase(repo, bookingPlatform, tx);
   });
 
   it('revalidates the public pages for the service tenant', async () => {
@@ -41,6 +44,21 @@ describe('ActivateServiceUseCase', () => {
 
     const persisted = await repo.findById(service.id, TENANT_A);
     expect(persisted!.isActive).toBe(true);
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    const service = new ServiceBuilder().withTenantId(TENANT_A).build();
+    service.deactivate();
+    await repo.save(service);
+    tx.access.seedPurging(TENANT_A);
+
+    await expect(useCase.execute({ id: service.id, tenantId: TENANT_A })).rejects.toThrow(
+      TenantPurgingError,
+    );
+
+    const persisted = await repo.findById(service.id, TENANT_A);
+    expect(persisted!.isActive).toBe(false);
+    expect(bookingPlatform.revalidatedTenantIds).toEqual([]);
   });
 
   it('does NOT delete the row from the repository', async () => {

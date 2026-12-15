@@ -5,13 +5,13 @@ import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memo
 import { InMemoryNotificationCustomerPort } from '../../../../test/infrastructure/in-memory-notification-customer.port';
 import { InMemoryNotificationDispatcher } from '../../../../test/infrastructure/in-memory-notification-dispatcher';
 import { InMemoryNotificationPlatformPort } from '../../../../test/infrastructure/in-memory-notification-platform.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryNotificationLogRepository } from '../../../../test/repositories/notification/in-memory-notification-log.repository';
 import { InMemoryNotificationTemplateRepository } from '../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { NotificationTemplateKey } from '../../domain/notification-template-key.enum';
 import { SendTenantUnavailableNoticeNotificationUseCase } from '../../application/use-cases/send-tenant-unavailable-notice-notification/send-tenant-unavailable-notice-notification.use-case';
 import { JsonLocalizationAdapter } from '../adapters/json-localization.adapter';
 import { TenantUnavailableNoticeHandler } from './tenant-unavailable-notice.handler';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0028-4000-8000-0000000000d1';
 const CUSTOMER_ID = 'cccccccc-0028-4000-8000-0000000000d1';
@@ -50,7 +50,7 @@ describe('TenantUnavailableNoticeHandler', () => {
       new InMemoryInboxRepository(),
       dispatcher,
       customerPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       tenantPort,
       new JsonLocalizationAdapter(),

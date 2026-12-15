@@ -9,6 +9,7 @@ import { TenantAdmissionModule } from '../../shared/infrastructure/tenant-admiss
 import { EventBusModule } from '../../shared/infrastructure/event-bus/event-bus.module';
 import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
+import { TenantStorageOperationEntity } from '../../shared/infrastructure/storage-operations/tenant-storage-operation.entity';
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
 import { OutboxEventEntity } from '../../shared/infrastructure/outbox/outbox-event.entity';
 import { EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
@@ -130,6 +131,7 @@ export async function createBookingIntegrationApp(
           AvailabilityAlertNotificationAttemptEntity,
           StaffEntity,
           InboxRecordEntity,
+          TenantStorageOperationEntity,
           ...(useRealOutbox ? [OutboxEventEntity] : []),
           ...extraEntities,
         ],

@@ -340,6 +340,7 @@ describe('HotsiteAdminController (component)', () => {
         signedUrl: 'https://storage.example.com/upload?sig=abc',
         filePath: `tmp/${TENANT_ID}/seo-og-image/u1/share.png`,
         expiresAt: '2026-07-29T01:00:00.000Z',
+        requiredHeaders: { 'Content-Type': 'image/png' },
       };
       backendHttpService.post.mockResolvedValueOnce(response);
 

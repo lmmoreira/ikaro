@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   ResourceScopedScheduleRemovalForbiddenError,
   ScheduleClosureNotFoundError,
@@ -23,7 +23,7 @@ export class RemoveClosureUseCase {
   constructor(
     @Inject(SCHEDULE_CLOSURE_REPOSITORY)
     private readonly closureRepo: IScheduleClosureRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: RemoveClosureUseCaseInput): Promise<void> {
@@ -36,7 +36,7 @@ export class RemoveClosureUseCase {
       throw new ResourceScopedScheduleRemovalForbiddenError();
     }
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       await this.closureRepo.delete(input.id, tenantId);
     });
   }

@@ -1,7 +1,7 @@
 import { InMemoryBalanceExpiryLogRepository } from '../../../../test/repositories/loyalty/in-memory-balance-expiry-log.repository';
 import { Test } from '@nestjs/testing';
 import { AppLogger } from '../../../../shared/observability/app-logger';
-import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
+import { TENANT_ADMITTED_TRANSACTION } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { BALANCE_EXPIRY_LOG_REPOSITORY } from '../ports/balance-expiry-log-repository.port';
 import { EXPIRY_SWEEP_STATE_REPOSITORY } from '../ports/expiry-sweep-state-repository.port';
 import { LOYALTY_BALANCE_REPOSITORY } from '../ports/loyalty-balance-repository.port';
@@ -15,6 +15,7 @@ import {
   LoyaltyEntryBuilder,
 } from '../../../../test/builders/loyalty/index';
 import { ExpirePointsJob } from './expire-points.job';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = '10000000-0000-7000-8000-000000000010';
 const CUSTOMER_ID = 'aaaaaaaa-0000-7000-8000-000000000010';
@@ -37,7 +38,13 @@ describe('ExpirePointsJob', () => {
     sweepState = new InMemoryExpirySweepStateRepository();
     txManager = new InMemoryTransactionManager();
     entryRepo.linkExpiryLog(expiryLogRepo);
-    job = new ExpirePointsJob(entryRepo, balanceRepo, expiryLogRepo, sweepState, txManager);
+    job = new ExpirePointsJob(
+      entryRepo,
+      balanceRepo,
+      expiryLogRepo,
+      sweepState,
+      new InMemoryTenantAdmittedTransaction(txManager),
+    );
   });
 
   it('returns zero counts when no entries have expired', async () => {
@@ -327,7 +334,10 @@ describe('ExpirePointsJob', () => {
           { provide: LOYALTY_BALANCE_REPOSITORY, useValue: balanceRepo },
           { provide: BALANCE_EXPIRY_LOG_REPOSITORY, useValue: expiryLogRepo },
           { provide: EXPIRY_SWEEP_STATE_REPOSITORY, useValue: sweepState },
-          { provide: TRANSACTION_MANAGER, useValue: txManager },
+          {
+            provide: TENANT_ADMITTED_TRANSACTION,
+            useValue: new InMemoryTenantAdmittedTransaction(txManager),
+          },
         ],
       }).compile();
       const entry = new LoyaltyEntryBuilder()

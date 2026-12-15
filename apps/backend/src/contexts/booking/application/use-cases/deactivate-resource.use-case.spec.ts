@@ -1,4 +1,4 @@
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { ResourceBuilder } from '../../../../test/builders/booking/index';
 import {
   FCE_OTHER_TENANT_ID,
@@ -23,7 +23,7 @@ describe('DeactivateResourceUseCase', () => {
     world = new FutureCommitmentFixture();
     useCase = new DeactivateResourceUseCase(
       world.resourceRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       world.raise,
     );
   });

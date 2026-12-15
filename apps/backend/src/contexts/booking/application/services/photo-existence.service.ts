@@ -7,6 +7,8 @@ import { AppLogger } from '../../../../shared/observability/app-logger';
 export interface PhotoPromotionOperation {
   from: string;
   to: string;
+  /** The generation the upload had when it was validated: the copy fails if it changed since. */
+  sourceGeneration: string;
 }
 
 export interface PreparedPhotoPromotion {
@@ -36,8 +38,10 @@ export class PhotoExistenceService {
       if (extractTenantIdFromTmpPath(path) !== tenantId) {
         throw new BookingPhotoNotUploadedError(path);
       }
-      const exists = await this.storageService.exists(path, 'private');
-      if (!exists) throw new BookingPhotoNotUploadedError(path);
+      // An object that is absent, or still the empty placeholder an upload reservation created
+      // (M27-S03c), was never uploaded.
+      const state = await this.storageService.getObjectState(path, 'private');
+      if (!state || state.size === 0) throw new BookingPhotoNotUploadedError(path);
 
       // Keep the tmp/ upload's uuid segment in the permanent path (tmp/<tenantId>/<uploadId>/
       // <fileName> -> tenants/<tenantId>/bookings/<bookingId>/<uploadId>/<fileName>) instead of
@@ -47,7 +51,7 @@ export class PhotoExistenceService {
       const fileName = segments.pop()!;
       const uploadId = segments.pop()!;
       const permanentPath = `tenants/${tenantId}/bookings/${bookingId}/${uploadId}/${fileName}`;
-      operations.push({ from: path, to: permanentPath });
+      operations.push({ from: path, to: permanentPath, sourceGeneration: state.generation });
       permanentPaths.push(permanentPath);
     }
     return { permanentPaths, operations };
@@ -55,9 +59,9 @@ export class PhotoExistenceService {
 
   /** Actual copy+delete — call via scheduleAfterCommit(), only after the booking row is saved. Best-effort per file. */
   async executePhotoPromotion(operations: PhotoPromotionOperation[]): Promise<void> {
-    for (const { from, to } of operations) {
+    for (const { from, to, sourceGeneration } of operations) {
       try {
-        await this.storageService.copy(from, to, 'private');
+        await this.storageService.copy(from, to, 'private', { sourceGeneration });
         await this.storageService.delete(from, 'private');
       } catch (err) {
         // Best-effort — the aggregate's photo fields already point at `to`; a failed copy just

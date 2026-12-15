@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
 import {
   HotsiteNotFoundError,
@@ -59,7 +59,7 @@ export class UpdateHotsiteContentUseCase {
     @Inject(LEAD_FORM_CONFIG_REPOSITORY)
     private readonly leadFormConfigRepo: ILeadFormConfigRepository,
     @Inject(TENANT_REPOSITORY) private readonly tenantRepo: ITenantRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly imagePathsService: HotsiteImagePathsService,
     private readonly imagePromotionService: HotsiteImagePromotionService,
     private readonly imageUrlResolver: HotsiteImageUrlResolver,
@@ -96,7 +96,7 @@ export class UpdateHotsiteContentUseCase {
     const leadFormConfig = await this.resolveLeadFormConfig(tenantId, audienceMode, questions);
 
     let isPlatformOwner = false;
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       // Locked and re-read here, not before the transaction — carouselDays vs.
       // maxBookingAdvanceDays is a cross-aggregate invariant (Tenant vs. HotsiteConfig). Reading
       // the tenant's settings before opening the transaction would validate against a value that
@@ -113,7 +113,7 @@ export class UpdateHotsiteContentUseCase {
 
       await this.hotsiteConfigRepo.save(config);
       if (leadFormConfig) await this.leadFormConfigRepo.save(leadFormConfig);
-      await this.txManager.scheduleAfterCommit(() =>
+      await this.tx.scheduleAfterCommit(() =>
         this.imagePromotionService.executeImagePromotion(promotions, deletions),
       );
     });

@@ -1,5 +1,5 @@
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
 import { ServiceBuilder } from '../../../../test/builders/booking/index';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
@@ -16,7 +16,11 @@ describe('DeactivateServiceUseCase', () => {
   beforeEach(() => {
     repo = new InMemoryServiceRepository();
     bookingPlatform = new InMemoryBookingPlatformPort();
-    useCase = new DeactivateServiceUseCase(repo, bookingPlatform, new InMemoryTransactionManager());
+    useCase = new DeactivateServiceUseCase(
+      repo,
+      bookingPlatform,
+      new InMemoryTenantAdmittedTransaction(),
+    );
   });
 
   it('revalidates the public pages for the service tenant', async () => {

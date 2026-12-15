@@ -10,10 +10,7 @@ import {
   TENANT_ADMITTED_TRANSACTION,
   type ITenantAdmittedTransaction,
 } from '../ports/tenant-admitted-transaction.port';
-import {
-  TENANT_WRITE_LOCK_PORT,
-  type TenantWriteLockPort,
-} from '../ports/tenant-write-lock.port';
+import { TENANT_WRITE_LOCK_PORT, type TenantWriteLockPort } from '../ports/tenant-write-lock.port';
 import { TRANSACTION_MANAGER, type ITransactionManager } from '../ports/transaction-manager.port';
 import { InMemoryTenantAccessPort } from '../../test/infrastructure/in-memory-tenant-access.port';
 import { createBookingIntegrationApp } from '../../test/utils/booking-integration-app';

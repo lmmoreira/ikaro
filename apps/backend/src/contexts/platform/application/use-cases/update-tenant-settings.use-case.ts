@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { deepMerge } from '../../../../shared/utils/deep-merge';
 import { TenantNotFoundError } from '../../domain/errors/platform-domain.error';
 import { TenantSettings, TenantSettingsProps } from '../../domain/value-objects/tenant-settings.vo';
@@ -29,7 +29,7 @@ export interface UpdateTenantSettingsUseCaseResult {
 export class UpdateTenantSettingsUseCase {
   constructor(
     @Inject(TENANT_REPOSITORY) private readonly tenantRepo: ITenantRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -37,7 +37,7 @@ export class UpdateTenantSettingsUseCase {
   ): Promise<UpdateTenantSettingsUseCaseResult> {
     const { tenantId, settings } = input;
 
-    return this.txManager.run(async () => {
+    return this.tx.run(tenantId, async () => {
       // findByIdForUpdate (not findById) — reads the current row under a real Postgres row
       // lock, bypassing CachingTenantRepository's read cache entirely. Serializes against a
       // concurrent read of businessHours mid-transaction (e.g.

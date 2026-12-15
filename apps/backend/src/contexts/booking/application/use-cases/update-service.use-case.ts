@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Money } from '../../../../shared/value-objects/money';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { Service } from '../../domain/service.aggregate';
@@ -32,14 +32,14 @@ export class UpdateServiceUseCase {
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(STORAGE_SERVICE) private readonly storageService: IStorageService,
   ) {}
 
   async execute(input: UpdateServiceUseCaseInput): Promise<UpdateServiceUseCaseResult> {
     const { id, tenantId, currency, locale } = input;
 
-    const service = await this.txManager.run(async () => {
+    const service = await this.tx.run(input.tenantId, async () => {
       // findByIdForUpdate (not findById) — reads under a real Postgres row lock, held until
       // this transaction commits. Serializes against any other findByIdForUpdate() caller on the
       // same row: a concurrent PATCH to this same service (lost-update protection), and

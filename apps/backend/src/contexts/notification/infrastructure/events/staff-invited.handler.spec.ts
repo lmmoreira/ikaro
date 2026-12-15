@@ -1,6 +1,5 @@
 import { InMemoryApplicationConfig } from '../../../../test/infrastructure/in-memory-application-config';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryNotificationDispatcher } from '../../../../test/infrastructure/in-memory-notification-dispatcher';
 import { InMemoryNotificationLogRepository } from '../../../../test/repositories/notification/in-memory-notification-log.repository';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
@@ -14,6 +13,7 @@ import { NotificationTemplateKey } from '../../domain/notification-template-key.
 import { INotificationDispatcher } from '../../application/ports/notification-dispatcher.port';
 import { SendStaffInvitationUseCase } from '../../application/use-cases/send-staff-invitation/send-staff-invitation.use-case';
 import { StaffInvitedHandler } from './staff-invited.handler';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const configService = new InMemoryApplicationConfig({ FRONTEND_URL: 'http://localhost:3000' });
 
@@ -67,7 +67,7 @@ describe('StaffInvitedHandler', () => {
       dispatcher,
       staffPort,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       localizationPort,
       configService,
@@ -112,7 +112,7 @@ describe('StaffInvitedHandler', () => {
       failingDispatcher,
       staffPort,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       localizationPort,
       configService,

@@ -19,9 +19,11 @@ resource "google_storage_bucket" "uploads" {
   public_access_prevention = "enforced"
 
   cors {
-    origin          = var.cors_origins
-    method          = ["PUT", "GET"]
-    response_header = ["Content-Type"]
+    origin = var.cors_origins
+    method = ["PUT", "GET"]
+    # `x-goog-if-generation-match`: the generation-bound signed PUT (M27-S03c) sends it as a request
+    # header, and a browser preflight fails unless the bucket CORS lists it.
+    response_header = ["Content-Type", "x-goog-if-generation-match"]
     max_age_seconds = 3600
   }
 

@@ -10,7 +10,7 @@ import { ResourceBuilder } from '../../../../test/builders/booking/resource.buil
 import { ServiceBuilder } from '../../../../test/builders/booking/service.builder';
 import { InMemoryBookingAvailabilityPort } from '../../../../test/infrastructure/in-memory-booking-availability';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryAvailabilityAlertRepository } from '../../../../test/repositories/booking/in-memory-availability-alert.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
 import { InMemoryScheduleClosureRepository } from '../../../../test/repositories/booking/in-memory-schedule-closure.repository';
@@ -67,7 +67,7 @@ describe('AvailabilityAlertMatchingService', () => {
     return new AvailabilityAlertMatchingService(
       repo,
       platformPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       serviceRepo,
       new AvailabilityQueryService(
         serviceRepo,

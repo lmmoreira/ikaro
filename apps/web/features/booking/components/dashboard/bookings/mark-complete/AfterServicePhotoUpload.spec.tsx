@@ -39,6 +39,7 @@ describe('AfterServicePhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
@@ -79,6 +80,7 @@ describe('AfterServicePhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.webp',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -110,6 +112,7 @@ describe('AfterServicePhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
@@ -141,6 +144,7 @@ describe('AfterServicePhotoUpload', () => {
       signedUrl: string;
       filePath: string;
       expiresAt: string;
+      requiredHeaders: Record<string, string>;
     }) => void = () => undefined;
     vi.mocked(createAttachmentSignedUrl).mockReturnValue(
       new Promise((resolve) => {
@@ -171,6 +175,7 @@ describe('AfterServicePhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     expect(await screen.findByText('Enviada')).toBeInTheDocument();
     // The callback fires from an effect that can flush after the DOM shows the new status.

@@ -6,9 +6,9 @@ import {
 } from '../../../../../shared/ports/application-config.port';
 import { IInboxRepository, INBOX_REPOSITORY } from '../../../../../shared/ports/inbox.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../../shared/ports/tenant-admitted-transaction.port';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import { DEFAULT_LOCALE } from '../../../domain/notification-locale.constants';
 import { TemplateVariables } from '../../../domain/notification-template-key.mapping';
@@ -57,13 +57,13 @@ export class SendResourceDeactivationImpactNotificationUseCase extends BaseNotif
     @Inject(NOTIFICATION_DISPATCHER) dispatcher: INotificationDispatcher,
     @Inject(NOTIFICATION_STAFF_PORT) private readonly staffPort: INotificationStaffPort,
     @Inject(NOTIFICATION_PLATFORM_PORT) private readonly tenantPort: INotificationPlatformPort,
-    @Inject(TRANSACTION_MANAGER) txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) tx: ITenantAdmittedTransaction,
     @Inject(NOTIFICATION_TEMPLATE_REPOSITORY)
     private readonly templateRepo: INotificationTemplateRepository,
     @Inject(LOCALIZATION_PORT) private readonly localizationPort: ILocalizationPort,
     @Inject(APPLICATION_CONFIG) private readonly config: IApplicationConfig,
   ) {
-    super(logRepo, inboxRepo, dispatcher, txManager);
+    super(logRepo, inboxRepo, dispatcher, tx);
   }
 
   async execute(

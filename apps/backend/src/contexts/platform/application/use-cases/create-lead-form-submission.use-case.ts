@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   ITenantSettingsPort,
   TENANT_SETTINGS_PORT,
@@ -80,7 +80,7 @@ export class CreateLeadFormSubmissionUseCase {
     @Inject(LEAD_FORM_SUBMISSION_REPOSITORY)
     private readonly repo: ILeadFormSubmissionRepository,
     @Inject(TENANT_SETTINGS_PORT) private readonly settingsPort: ITenantSettingsPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(CLOUDFLARE_TURNSTILE_PROVIDER) private readonly turnstile: ITurnstileVerifierPort,
   ) {}
 
@@ -135,7 +135,7 @@ export class CreateLeadFormSubmissionUseCase {
       correlationId: input.correlationId,
     });
 
-    await this.txManager.run(() => this.repo.save(submission));
+    await this.tx.run(tenantId, () => this.repo.save(submission));
 
     return { submissionId: submission.id };
   }

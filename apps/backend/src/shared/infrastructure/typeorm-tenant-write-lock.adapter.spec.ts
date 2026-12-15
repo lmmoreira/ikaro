@@ -41,12 +41,8 @@ describe('TypeOrmTenantWriteLockAdapter', () => {
       await adapter.lockShared('tenant-2');
     });
 
-    expect(manager.query).toHaveBeenNthCalledWith(1, expect.any(String), [
-      'tenant-write:tenant-1',
-    ]);
-    expect(manager.query).toHaveBeenNthCalledWith(2, expect.any(String), [
-      'tenant-write:tenant-2',
-    ]);
+    expect(manager.query).toHaveBeenNthCalledWith(1, expect.any(String), ['tenant-write:tenant-1']);
+    expect(manager.query).toHaveBeenNthCalledWith(2, expect.any(String), ['tenant-write:tenant-2']);
   });
 
   it.each([

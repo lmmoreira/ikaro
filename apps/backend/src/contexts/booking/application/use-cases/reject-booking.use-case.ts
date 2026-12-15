@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   BookingNotFoundError,
   InvalidBookingTransitionError,
@@ -44,7 +44,7 @@ export class RejectBookingUseCase {
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
     @Inject(RESOURCE_OCCUPANCY_REPOSITORY)
     private readonly occupancyRepo: IResourceOccupancyRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(FUTURE_COMMITMENT_EXCEPTION_REPOSITORY)
     private readonly exceptionRepo: IFutureCommitmentExceptionRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
@@ -74,7 +74,7 @@ export class RejectBookingUseCase {
 
     booking.reject({ type: input.actorRole, id: staffId }, input.reason, correlationId);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       // Releases this booking's HOLD row(s) immediately — the resource is free again right away,
       // not just after the 90-day GC sweep (M22-S03).
       await saveTerminalBookingsInTransaction(this.closingDeps, {

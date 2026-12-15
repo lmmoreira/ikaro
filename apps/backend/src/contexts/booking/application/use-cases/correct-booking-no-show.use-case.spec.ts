@@ -1,5 +1,5 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
 import { BookingBuilder } from '../../../../test/builders/booking/index';
@@ -38,7 +38,7 @@ describe('CorrectBookingNoShowUseCase', () => {
     eventBus = new InMemoryEventBus();
     transitionRepo = new InMemoryBookingStatusTransitionRepository();
     bookingRepo = new InMemoryBookingRepository(eventBus, transitionRepo);
-    useCase = new CorrectBookingNoShowUseCase(bookingRepo, new InMemoryTransactionManager());
+    useCase = new CorrectBookingNoShowUseCase(bookingRepo, new InMemoryTenantAdmittedTransaction());
   });
 
   it('completes the no-show, records the correction row and publishes BookingCompleted only', async () => {

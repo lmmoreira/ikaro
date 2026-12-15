@@ -8,13 +8,13 @@ import { PLATFORM_SCOPED_TEMPLATE_KEYS } from '../../contexts/notification/domai
 import { JsonLocalizationAdapter } from '../../contexts/notification/infrastructure/adapters/json-localization.adapter';
 import { IApplicationConfig } from '../../shared/ports/application-config.port';
 import { IInboxRepository } from '../../shared/ports/inbox.port';
-import { ITransactionManager } from '../../shared/ports/transaction-manager.port';
+import { ITenantAdmittedTransaction } from '../../shared/ports/tenant-admitted-transaction.port';
 import { NotificationTemplateBuilder } from '../builders/notification/notification-template.builder';
 import { InMemoryInboxRepository } from '../infrastructure/in-memory-inbox.repository';
 import { InMemoryNotificationDispatcher } from '../infrastructure/in-memory-notification-dispatcher';
 import { InMemoryNotificationPlatformPort } from '../infrastructure/in-memory-notification-platform.port';
 import { InMemoryNotificationStaffPort } from '../infrastructure/in-memory-notification-staff.port';
-import { InMemoryTransactionManager } from '../infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryNotificationLogRepository } from '../repositories/notification/in-memory-notification-log.repository';
 import { InMemoryNotificationTemplateRepository } from '../repositories/notification/in-memory-notification-template.repository';
 import { fakeConfig } from './fake-config';
@@ -27,7 +27,7 @@ type BillingUseCaseConstructor<T> = new (
   logRepo: INotificationLogRepository,
   inboxRepo: IInboxRepository,
   dispatcher: INotificationDispatcher,
-  txManager: ITransactionManager,
+  tx: ITenantAdmittedTransaction,
   staffPort: INotificationStaffPort,
   tenantPort: INotificationPlatformPort,
   templateRepo: INotificationTemplateRepository,
@@ -86,7 +86,7 @@ export class BillingNotificationFixture {
       this.logRepo,
       this.inboxRepo,
       this.dispatcher,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       this.staffPort,
       this.tenantPort,
       this.templateRepo,

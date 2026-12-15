@@ -1,7 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { CustomerBuilder } from '../../../../test/builders/customer/customer.builder';
 import { InMemoryCustomerRepository } from '../../../../test/repositories/customer/in-memory-customer.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
 import { testAddressProps } from '../../../../test/utils/address-helpers';
 import { GetCustomerByIdUseCase } from '../../application/use-cases/get-customer-by-id.use-case';
@@ -9,6 +8,7 @@ import { GetCustomerTenantsByIdUseCase } from '../../application/use-cases/get-c
 import { UpdateCustomerProfileUseCase } from '../../application/use-cases/update-customer-profile.use-case';
 import { SearchCustomersUseCase } from '../../application/use-cases/search-customers.use-case';
 import { CustomerController } from './customer.controller';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000140';
 
@@ -36,7 +36,7 @@ describe('CustomerController', () => {
     controller = new CustomerController(
       ctx,
       new GetCustomerByIdUseCase(repo),
-      new UpdateCustomerProfileUseCase(repo, new InMemoryTransactionManager()),
+      new UpdateCustomerProfileUseCase(repo, new InMemoryTenantAdmittedTransaction()),
       new SearchCustomersUseCase(repo),
       new GetCustomerTenantsByIdUseCase(repo),
     );
@@ -60,7 +60,7 @@ describe('CustomerController', () => {
       const ctrl = new CustomerController(
         ctx,
         new GetCustomerByIdUseCase(repo),
-        new UpdateCustomerProfileUseCase(repo, new InMemoryTransactionManager()),
+        new UpdateCustomerProfileUseCase(repo, new InMemoryTenantAdmittedTransaction()),
         new SearchCustomersUseCase(repo),
         new GetCustomerTenantsByIdUseCase(repo),
       );
@@ -167,7 +167,7 @@ describe('CustomerController', () => {
       const ctrl = new CustomerController(
         ctx,
         new GetCustomerByIdUseCase(repo),
-        new UpdateCustomerProfileUseCase(repo, new InMemoryTransactionManager()),
+        new UpdateCustomerProfileUseCase(repo, new InMemoryTenantAdmittedTransaction()),
         new SearchCustomersUseCase(repo),
         new GetCustomerTenantsByIdUseCase(repo),
       );

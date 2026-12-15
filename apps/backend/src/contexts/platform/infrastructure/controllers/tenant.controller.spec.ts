@@ -5,6 +5,8 @@ import { InMemoryTenantRepository } from '../../../../test/repositories/platform
 import { TenantBuilder } from '../../../../test/builders/platform/index';
 import { RequestContext } from '../../../../shared/request/request-context';
 import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
+import { TENANT_ADMITTED_TRANSACTION } from '../../../../shared/ports/tenant-admitted-transaction.port';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { TENANT_REPOSITORY } from '../../application/ports/tenant-repository.port';
 import { RenameTenantUseCase } from '../../application/use-cases/rename-tenant.use-case';
 import { TenantController } from './tenant.controller';
@@ -25,6 +27,7 @@ describe('TenantController', () => {
         { provide: TENANT_REPOSITORY, useValue: tenantRepo },
         { provide: RequestContext, useValue: tenantContext },
         { provide: TRANSACTION_MANAGER, useValue: new InMemoryTransactionManager() },
+        { provide: TENANT_ADMITTED_TRANSACTION, useValue: new InMemoryTenantAdmittedTransaction() },
       ],
     }).compile();
 

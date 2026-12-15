@@ -1,3 +1,5 @@
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
 import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -71,7 +73,11 @@ describe('SendChatMessageUseCase (integration — real Postgres cap enforcement)
       messageRepo,
       balanceRepo,
       registry,
-      new TypeOrmTransactionManager(dataSource),
+      new TenantAdmittedTransaction(
+        new TypeOrmTransactionManager(dataSource),
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
       fakeConfig(),
       new ChatbotConfigResolver(accessPort),
     );

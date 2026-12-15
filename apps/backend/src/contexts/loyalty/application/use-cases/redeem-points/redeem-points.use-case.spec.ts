@@ -7,6 +7,8 @@ import {
   LoyaltyInsufficientPointsError,
 } from '../../../domain/errors/loyalty-domain.error';
 import { RedeemPointsUseCase } from './redeem-points.use-case';
+import { TenantPurgingError } from '../../../../../shared/domain/tenant-admission.errors';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = '10000000-0000-7000-8000-000000000001';
 const CUSTOMER_ID = 'aaaaaaaa-0000-7000-8000-000000000001';
@@ -16,13 +18,39 @@ describe('RedeemPointsUseCase', () => {
   let balanceRepo: InMemoryLoyaltyBalanceRepository;
   let redemptionRepo: InMemoryLoyaltyRedemptionRepository;
   let txManager: InMemoryTransactionManager;
+  let tx: InMemoryTenantAdmittedTransaction;
   let useCase: RedeemPointsUseCase;
 
   beforeEach(() => {
     balanceRepo = new InMemoryLoyaltyBalanceRepository();
     redemptionRepo = new InMemoryLoyaltyRedemptionRepository();
     txManager = new InMemoryTransactionManager();
-    useCase = new RedeemPointsUseCase(balanceRepo, redemptionRepo, txManager);
+    tx = new InMemoryTenantAdmittedTransaction(txManager);
+    useCase = new RedeemPointsUseCase(balanceRepo, redemptionRepo, tx);
+  });
+
+  it('refuses_a_purging_tenant_and_writes_nothing', async () => {
+    await balanceRepo.upsert(
+      new LoyaltyBalanceBuilder()
+        .withTenantId(TENANT_ID)
+        .withCustomerId(CUSTOMER_ID)
+        .withCurrentPoints(50)
+        .build(),
+    );
+    tx.access.seedPurging(TENANT_ID);
+
+    await expect(
+      useCase.execute({
+        tenantId: TENANT_ID,
+        customerId: CUSTOMER_ID,
+        pointsToRedeem: 20,
+        pointsPerCurrencyUnit: 0,
+        redeemedBy: STAFF_ID,
+      }),
+    ).rejects.toThrow(TenantPurgingError);
+
+    expect((await balanceRepo.findByCustomer(TENANT_ID, CUSTOMER_ID))?.currentPoints).toBe(50);
+    expect(redemptionRepo.saved).toHaveLength(0);
   });
 
   it('decrements balance and returns correct result', async () => {

@@ -15,6 +15,9 @@ import { TypeOrmBalanceExpiryLogRepository } from '../../infrastructure/reposito
 import { TypeOrmLoyaltyBalanceRepository } from '../../infrastructure/repositories/typeorm-loyalty-balance.repository';
 import { TypeOrmLoyaltyEntryRepository } from '../../infrastructure/repositories/typeorm-loyalty-entry.repository';
 import { ExpirePointsJob } from './expire-points.job';
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -63,7 +66,11 @@ describe('ExpirePointsJob (integration, TD60-S01)', () => {
       balanceRepo,
       expiryLogRepo,
       sweepState,
-      new TypeOrmTransactionManager(ds),
+      new TenantAdmittedTransaction(
+        new TypeOrmTransactionManager(ds),
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
     );
   });
 

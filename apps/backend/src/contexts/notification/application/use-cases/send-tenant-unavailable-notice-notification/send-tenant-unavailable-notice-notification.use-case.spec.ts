@@ -4,12 +4,12 @@ import { InMemoryInboxRepository } from '../../../../../test/infrastructure/in-m
 import { InMemoryNotificationCustomerPort } from '../../../../../test/infrastructure/in-memory-notification-customer.port';
 import { InMemoryNotificationDispatcher } from '../../../../../test/infrastructure/in-memory-notification-dispatcher';
 import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastructure/in-memory-notification-platform.port';
-import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryNotificationLogRepository } from '../../../../../test/repositories/notification/in-memory-notification-log.repository';
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import { JsonLocalizationAdapter } from '../../../infrastructure/adapters/json-localization.adapter';
 import { SendTenantUnavailableNoticeNotificationUseCase } from './send-tenant-unavailable-notice-notification.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000002801';
 const OTHER_TENANT_ID = 'aaaaaaaa-0000-4000-8000-000000002802';
@@ -86,7 +86,7 @@ describe('SendTenantUnavailableNoticeNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       customerPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       tenantPort,
       new JsonLocalizationAdapter(),
@@ -195,7 +195,7 @@ describe('SendTenantUnavailableNoticeNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       customerPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       tenantPort,
       new JsonLocalizationAdapter(),
@@ -214,7 +214,7 @@ describe('SendTenantUnavailableNoticeNotificationUseCase', () => {
       inboxRepo,
       dispatcher,
       customerPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       tenantPort,
       new JsonLocalizationAdapter(),

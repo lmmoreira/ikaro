@@ -40,7 +40,9 @@ describe('HotsiteImagePromotionService', () => {
 
       const expectedPermanentPath = `tenants/${TENANT_A}/hotsite/branding/u1/logo.png`;
       expect(result.branding.logoUrl).toBe(expectedPermanentPath);
-      expect(result.promotions).toEqual([{ from: tmpPath, to: expectedPermanentPath }]);
+      expect(result.promotions).toEqual([
+        { from: tmpPath, to: expectedPermanentPath, sourceGeneration: expect.any(String) },
+      ]);
     });
 
     it('validates an already-permanent path exists, without adding it to promotions', async () => {
@@ -109,8 +111,16 @@ describe('HotsiteImagePromotionService', () => {
         );
 
         expect(result.promotions).toEqual([
-          { from: background, to: `tenants/${TENANT_A}/hotsite/section-background/u1/bg.jpg` },
-          { from: collageImage, to: `tenants/${TENANT_A}/hotsite/content-block/u2/a.jpg` },
+          {
+            from: background,
+            to: `tenants/${TENANT_A}/hotsite/section-background/u1/bg.jpg`,
+            sourceGeneration: expect.any(String),
+          },
+          {
+            from: collageImage,
+            to: `tenants/${TENANT_A}/hotsite/content-block/u2/a.jpg`,
+            sourceGeneration: expect.any(String),
+          },
         ]);
       });
 
@@ -243,17 +253,22 @@ describe('HotsiteImagePromotionService', () => {
 
       const expectedPermanentPath = `tenants/${TENANT_A}/hotsite/seo-og-image/u1/og-image.png`;
       expect(result.seo.ogImageUrl).toBe(expectedPermanentPath);
-      expect(result.promotions).toEqual([{ from: tmpPath, to: expectedPermanentPath }]);
+      expect(result.promotions).toEqual([
+        { from: tmpPath, to: expectedPermanentPath, sourceGeneration: expect.any(String) },
+      ]);
     });
   });
 
   describe('executeImagePromotion()', () => {
     it('copies each promotion to its public permanent path and deletes the tmp source', async () => {
-      storageService.markAsUploaded(`tmp/${TENANT_A}/branding/u1/logo.png`);
+      const sourceGeneration = storageService.markAsUploaded(
+        `tmp/${TENANT_A}/branding/u1/logo.png`,
+      );
       const promotions = [
         {
           from: `tmp/${TENANT_A}/branding/u1/logo.png`,
           to: `tenants/${TENANT_A}/hotsite/branding/u1/logo.png`,
+          sourceGeneration,
         },
       ];
 
@@ -284,8 +299,16 @@ describe('HotsiteImagePromotionService', () => {
         .mockRejectedValueOnce(new Error('boom'))
         .mockResolvedValueOnce(undefined);
       const promotions = [
-        { from: 'tmp/tenant-a/u1/a.png', to: `tenants/${TENANT_A}/hotsite/branding/u1/a.png` },
-        { from: 'tmp/tenant-a/u2/b.png', to: `tenants/${TENANT_A}/hotsite/branding/u2/b.png` },
+        {
+          from: 'tmp/tenant-a/u1/a.png',
+          to: `tenants/${TENANT_A}/hotsite/branding/u1/a.png`,
+          sourceGeneration: '1',
+        },
+        {
+          from: 'tmp/tenant-a/u2/b.png',
+          to: `tenants/${TENANT_A}/hotsite/branding/u2/b.png`,
+          sourceGeneration: '1',
+        },
       ];
 
       await expect(service.executeImagePromotion(promotions, [])).resolves.toBeUndefined();

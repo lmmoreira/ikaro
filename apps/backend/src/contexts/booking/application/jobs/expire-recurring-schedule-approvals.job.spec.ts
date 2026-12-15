@@ -2,7 +2,7 @@ import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-even
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryRecurringBookingScheduleRepository } from '../../../../test/repositories/booking/in-memory-recurring-booking-schedule.repository';
 import { BookingConcurrentModificationError } from '../../domain/errors/booking-domain.error';
 import { RecurringBookingSchedule } from '../../domain/recurring-booking-schedule.aggregate';
@@ -72,7 +72,7 @@ describe('ExpireRecurringBookingScheduleApprovalsJob', () => {
     job = new ExpireRecurringBookingScheduleApprovalsJob(
       new TenantJobRunner(directory, access),
       scheduleRepo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
   });
 

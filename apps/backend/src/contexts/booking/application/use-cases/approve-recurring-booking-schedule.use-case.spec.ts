@@ -1,5 +1,5 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryBookingCustomerPort } from '../../../../test/infrastructure/in-memory-booking-customer.port';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
@@ -147,7 +147,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
       new InMemoryScheduleOpeningRepository(),
       new InMemoryBookingPlatformPort(),
       new InMemoryTenantLock(),
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       new AvailabilityService(),
     );
   });
@@ -441,7 +441,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
         new InMemoryScheduleOpeningRepository(),
         new InMemoryBookingPlatformPort(),
         new InMemoryTenantLock(),
-        new InMemoryTransactionManager(),
+        new InMemoryTenantAdmittedTransaction(),
         new AvailabilityService(),
       );
 

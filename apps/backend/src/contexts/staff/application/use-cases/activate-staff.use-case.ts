@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   StaffAlreadyActiveError,
   StaffNotFoundError,
@@ -26,7 +26,7 @@ export interface ActivateStaffUseCaseResult {
 export class ActivateStaffUseCase {
   constructor(
     @Inject(STAFF_REPOSITORY) private readonly staffRepo: IStaffRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(dto: ActivateStaffUseCaseInput): Promise<ActivateStaffUseCaseResult> {
@@ -37,7 +37,7 @@ export class ActivateStaffUseCase {
     if (staff.id === dto.activatedBy) throw new StaffSelfReactivationError();
     if (staff.isActive) throw new StaffAlreadyActiveError(dto.staffId);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(dto.tenantId, async () => {
       staff.activate(dto.activatedBy, dto.correlationId);
       await this.staffRepo.save(staff);
     });

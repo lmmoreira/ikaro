@@ -9,7 +9,6 @@ import { InMemoryNotificationPlatformPort } from '../../../../../test/infrastruc
 import { InMemoryNotificationStaffPort } from '../../../../../test/infrastructure/in-memory-notification-staff.port';
 import { InMemoryNotificationTemplateRepository } from '../../../../../test/repositories/notification/in-memory-notification-template.repository';
 import { InMemoryLocalizationPort } from '../../../../../test/infrastructure/in-memory-localization.port';
-import { InMemoryTransactionManager } from '../../../../../test/infrastructure/in-memory-transaction-manager';
 import { SendBookingRequestedNotificationDtoBuilder } from '../../../../../test/builders/notification/index';
 import { NotificationDispatcherAdapter } from '../../../infrastructure/delivery/notification-dispatcher.adapter';
 import { EmailDeliveryChannelAdapter } from '../../../infrastructure/delivery/email-delivery-channel.adapter';
@@ -18,6 +17,7 @@ import { INotificationDispatcher, OutboundMessage } from '../../ports/notificati
 import { NotificationTemplateBuilder } from '../../../../../test/builders/notification/notification-template.builder';
 import { NotificationTemplateKey } from '../../../domain/notification-template-key.enum';
 import { SendBookingRequestedNotificationUseCase } from './send-booking-requested-notification.use-case';
+import { InMemoryTenantAdmittedTransaction } from '../../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_ID = 'aaaaaaaa-0005-4000-8000-000000000001';
 const OTHER_TENANT_ID = 'aaaaaaaa-0005-4000-8000-000000000002';
@@ -117,7 +117,7 @@ describe('SendBookingRequestedNotificationUseCase — multi-recipient partial-fa
       dispatcher,
       staffPort,
       tenantPort,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       templateRepo,
       localizationPort,
     );

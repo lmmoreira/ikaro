@@ -1,5 +1,5 @@
 import { InMemoryTurnstileVerifier } from '../../../../test/infrastructure/in-memory-turnstile-verifier';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
 import { InMemoryHotsiteConfigRepository } from '../../../../test/repositories/platform/in-memory-hotsite-config.repository';
 import { InMemoryLeadFormConfigRepository } from '../../../../test/repositories/platform/in-memory-lead-form-config.repository';
@@ -69,7 +69,7 @@ describe('CreateLeadFormSubmissionUseCase', () => {
   let leadFormConfigRepo: InMemoryLeadFormConfigRepository;
   let submissionRepo: InMemoryLeadFormSubmissionRepository;
   let settingsPort: InMemoryTenantSettingsPort;
-  let txManager: InMemoryTransactionManager;
+  let txManager: InMemoryTenantAdmittedTransaction;
   let turnstile: InMemoryTurnstileVerifier;
 
   beforeEach(() => {
@@ -77,7 +77,7 @@ describe('CreateLeadFormSubmissionUseCase', () => {
     leadFormConfigRepo = new InMemoryLeadFormConfigRepository();
     submissionRepo = new InMemoryLeadFormSubmissionRepository();
     settingsPort = new InMemoryTenantSettingsPort();
-    txManager = new InMemoryTransactionManager();
+    txManager = new InMemoryTenantAdmittedTransaction();
     turnstile = new InMemoryTurnstileVerifier();
     const getLeadFormPublicConfig = new LeadFormPublicConfigService(
       hotsiteConfigRepo,

@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { BookingNotFoundError } from '../../domain/errors/booking-domain.error';
 import { CorrectBookingNoShowDto } from '../dtos/correct-booking-no-show.dto';
 import { IBookingRepository, BOOKING_REPOSITORY } from '../ports/booking-repository.port';
@@ -30,7 +30,7 @@ export class CorrectBookingNoShowUseCase {
 
   constructor(
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -43,7 +43,7 @@ export class CorrectBookingNoShowUseCase {
 
     booking.correctNoShow({ type: 'MANAGER', id: staffId }, correlationId, input.reason);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.bookingRepo.save(booking);
     });
 

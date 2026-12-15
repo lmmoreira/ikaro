@@ -1,3 +1,6 @@
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
@@ -63,7 +66,14 @@ describe('UpdateBillingIdentityUseCase (integration, UC-118)', () => {
     ds = await createTestDataSource();
     txManager = new TypeOrmTransactionManager(ds);
     accounts = new TypeOrmBillingAccountRepository(ds.getRepository(BillingAccountEntity));
-    update = new UpdateBillingIdentityUseCase(accounts, txManager);
+    update = new UpdateBillingIdentityUseCase(
+      accounts,
+      new TenantAdmittedTransaction(
+        txManager,
+        new TypeOrmTenantWriteLockAdapter(),
+        new InMemoryTenantAccessPort(),
+      ),
+    );
     read = new GetBillingIdentityUseCase(accounts);
   });
 

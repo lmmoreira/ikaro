@@ -7,9 +7,9 @@ import {
   IApplicationConfig,
 } from '../../../../shared/ports/application-config.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { ChatbotMessage } from '../../domain/chatbot-message.aggregate';
 import { ChatbotSession } from '../../domain/chatbot-session.aggregate';
 import { ChatbotProviderUnavailableError } from '../../domain/errors/chatbot-domain.error';
@@ -58,7 +58,7 @@ export class SendChatMessageUseCase {
     @Inject(CHATBOT_PROVIDER_BALANCE_REPOSITORY)
     private readonly balanceRepo: IChatbotProviderBalanceRepository,
     @Inject(LLM_PROVIDER_REGISTRY) private readonly llmRegistry: LlmProviderRegistry,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     @Inject(APPLICATION_CONFIG) private readonly config: IApplicationConfig,
     private readonly chatbotConfigResolver: ChatbotConfigResolver,
     @Optional() private readonly tracingPort: ITracingPort = defaultTracingPort,
@@ -69,7 +69,7 @@ export class SendChatMessageUseCase {
       sessionRepo: this.sessionRepo,
       messageRepo: this.messageRepo,
       balanceRepo: this.balanceRepo,
-      txManager: this.txManager,
+      tx: this.tx,
       config: this.config,
       tracingPort: this.tracingPort,
       logger: this.logger,
@@ -95,7 +95,7 @@ export class SendChatMessageUseCase {
     // could previously exploit (PR #360 review finding — the session/messageCount used to be
     // written only in the final save alongside the message rows, after the LLM call returned).
     session.recordMessages(2); // USER + ASSISTANT rows for this turn, recorded as one instant
-    await this.txManager.run(() => this.sessionRepo.save(session));
+    await this.tx.run(tenantId, () => this.sessionRepo.save(session));
 
     const result = await this.completeOrHandleFailure(
       input,
@@ -121,7 +121,7 @@ export class SendChatMessageUseCase {
       'chatbot.output_tokens': result.outputTokens,
     });
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.messageRepo.save(userMessageRow);
       await this.messageRepo.save(assistantMessageRow);
       // UC-034 condition (c)'s success signal — see the matching failure-path write above.
@@ -171,7 +171,7 @@ export class SendChatMessageUseCase {
     throw new ChatbotProviderUnavailableError();
   }
 
-  // Cross-service network I/O — never inside txManager.run() (PR #267 precedent,
+  // Cross-service network I/O — never inside tx.run() (PR #267 precedent,
   // docs/ENGINEERING_RULES_BACKEND.md § Transactions). All reads/reservation writes above already
   // happened; the two message saves after this call returns are the only write left.
   private async completeOrHandleFailure(
@@ -194,7 +194,7 @@ export class SendChatMessageUseCase {
         maxPrice: config.maxPrice,
       });
     } catch (err: unknown) {
-      await this.txManager.run(async () => {
+      await this.tx.run(input.tenantId, async () => {
         if (isNewSession) {
           // A brand-new session has no chatbot_messages rows yet (those are only written after
           // a successful complete() call below), so deleting it entirely is safe — and

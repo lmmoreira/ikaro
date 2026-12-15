@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import {
   LastActiveManagerError,
   StaffNotFoundError,
@@ -26,7 +26,7 @@ export interface DeactivateStaffUseCaseResult {
 export class DeactivateStaffUseCase {
   constructor(
     @Inject(STAFF_REPOSITORY) private readonly staffRepo: IStaffRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(dto: DeactivateStaffUseCaseInput): Promise<DeactivateStaffUseCaseResult> {
@@ -38,7 +38,7 @@ export class DeactivateStaffUseCase {
 
     // Count check and save are inside the same transaction to prevent
     // concurrent deactivations from bypassing the last-manager guard.
-    await this.txManager.run(async () => {
+    await this.tx.run(dto.tenantId, async () => {
       if (staff.role === 'MANAGER' && staff.isActive) {
         const activeManagers = await this.staffRepo.countActiveManagersByTenant(dto.tenantId);
         if (activeManagers <= 1) throw new LastActiveManagerError();

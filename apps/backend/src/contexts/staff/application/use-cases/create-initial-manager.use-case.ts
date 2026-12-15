@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Staff } from '../../domain/staff.aggregate';
 import { IStaffRepository, STAFF_REPOSITORY } from '../ports/staff-repository.port';
 
@@ -25,7 +25,7 @@ export class CreateInitialManagerUseCase {
   constructor(
     @Inject(STAFF_REPOSITORY) private readonly staffRepo: IStaffRepository,
     @Inject(INBOX_REPOSITORY) private readonly inboxRepo: IInboxRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   // TD24-S04: closes the one consumer with no TenantProvisioned dedup coverage. The
@@ -53,7 +53,7 @@ export class CreateInitialManagerUseCase {
 
     const staff = Staff.inviteFromProvisioning(tenantId, adminEmail, correlationId);
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.staffRepo.save(staff);
       await this.inboxRepo.markProcessed(eventId, CreateInitialManagerUseCase.CONSUMER_NAME);
     });

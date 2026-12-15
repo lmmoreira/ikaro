@@ -1,6 +1,6 @@
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { InMemoryServiceRepository } from '../../../../test/repositories/booking/in-memory-service.repository';
@@ -23,7 +23,7 @@ const CORRELATION_ID = 'corr-guest-info-test';
 describe('SubmitGuestBookingInfoUseCase', () => {
   let repo: InMemoryBookingRepository;
   let transitionRepo: InMemoryBookingStatusTransitionRepository;
-  let txManager: InMemoryTransactionManager;
+  let txManager: InMemoryTenantAdmittedTransaction;
   let eventBus: InMemoryEventBus;
   let storageService: InMemoryStorageService;
   let occupancyRepo: InMemoryResourceOccupancyRepository;
@@ -31,7 +31,7 @@ describe('SubmitGuestBookingInfoUseCase', () => {
   let guestBookingId: string;
 
   beforeEach(async () => {
-    txManager = new InMemoryTransactionManager();
+    txManager = new InMemoryTenantAdmittedTransaction();
     eventBus = new InMemoryEventBus();
     transitionRepo = new InMemoryBookingStatusTransitionRepository();
     repo = new InMemoryBookingRepository(eventBus, transitionRepo);

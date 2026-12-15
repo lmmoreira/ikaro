@@ -3,9 +3,9 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { mapSequentially } from '../../../../shared/utils/sequential';
 import { AvailabilityAlert } from '../../domain/availability-alert.aggregate';
 import { BookingConcurrentModificationError } from '../../domain/errors/booking-domain.error';
@@ -44,7 +44,7 @@ export class ExpireAvailabilityAlertsJob {
     private readonly tenantRunner: TenantJobRunner,
     @Inject(AVAILABILITY_ALERT_REPOSITORY)
     private readonly alertRepo: IAvailabilityAlertRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async run(now: Date = new Date()): Promise<ExpireAvailabilityAlertsJobResult> {
@@ -91,7 +91,7 @@ export class ExpireAvailabilityAlertsJob {
   // an outcome the job is fine with; any other failure is logged and retried on the next run.
   private async expireOne(alert: AvailabilityAlert, correlationId: string): Promise<boolean> {
     try {
-      await this.txManager.run(async () => {
+      await this.tx.run(alert.tenantId, async () => {
         alert.expire(correlationId);
         await this.alertRepo.save(alert);
       });

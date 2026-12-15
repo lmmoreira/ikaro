@@ -1,9 +1,9 @@
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { createTestBookableUntilGuard } from '../../../../test/infrastructure/test-bookable-until-guard';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryBookingStaffPort } from '../../../../test/infrastructure/in-memory-booking-staff.port';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { InMemoryServiceIntakeSchemaRepository } from '../../../../test/repositories/booking/in-memory-service-intake-schema.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
@@ -101,7 +101,7 @@ describe('BookingController', () => {
         new BookingQuoteService(),
         new BookingIntakeValidationService(intakeSchemaRepo),
         repo,
-        new InMemoryTransactionManager(),
+        new InMemoryTenantAdmittedTransaction(),
         createTestBookableUntilGuard().guard,
       ),
       createBookingByStaff: makeStaffUseCase(customerProfilePort, repo),
@@ -119,7 +119,7 @@ describe('BookingController', () => {
         new BookingQuoteService(),
         new BookingIntakeValidationService(intakeSchemaRepo),
         repo,
-        new InMemoryTransactionManager(),
+        new InMemoryTenantAdmittedTransaction(),
         createTestBookableUntilGuard().guard,
       ),
       listBookings: new ListBookingsUseCase(
@@ -132,7 +132,7 @@ describe('BookingController', () => {
         storageService,
         new InMemoryServiceRepository(),
         new InMemoryResourceOccupancyRepository(),
-        new InMemoryTransactionManager(),
+        new InMemoryTenantAdmittedTransaction(),
         new InMemoryBookingStatusTransitionRepository(),
         new InMemoryBookingStaffPort(),
         new InMemoryFutureCommitmentExceptionRepository(),
@@ -186,7 +186,7 @@ describe('BookingController', () => {
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       repo,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       createTestBookableUntilGuard().guard,
     );
 
@@ -267,7 +267,7 @@ describe('BookingController', () => {
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoB,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           createTestBookableUntilGuard().guard,
         ),
         new RequestAuthenticatedBookingUseCase(
@@ -284,7 +284,7 @@ describe('BookingController', () => {
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoB,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           createTestBookableUntilGuard().guard,
         ),
         makeStaffUseCase(new InMemoryBookingCustomerPort(), repoB),
@@ -298,7 +298,7 @@ describe('BookingController', () => {
           storageService,
           new InMemoryServiceRepository(),
           new InMemoryResourceOccupancyRepository(),
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryBookingStatusTransitionRepository(),
           new InMemoryBookingStaffPort(),
           new InMemoryFutureCommitmentExceptionRepository(),
@@ -410,7 +410,7 @@ describe('BookingController', () => {
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoC,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           createTestBookableUntilGuard().guard,
         ),
         new RequestAuthenticatedBookingUseCase(
@@ -427,7 +427,7 @@ describe('BookingController', () => {
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoC,
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           createTestBookableUntilGuard().guard,
         ),
         makeStaffUseCase(noPhonePort, repoC),
@@ -441,7 +441,7 @@ describe('BookingController', () => {
           storageService,
           new InMemoryServiceRepository(),
           new InMemoryResourceOccupancyRepository(),
-          new InMemoryTransactionManager(),
+          new InMemoryTenantAdmittedTransaction(),
           new InMemoryBookingStatusTransitionRepository(),
           new InMemoryBookingStaffPort(),
           new InMemoryFutureCommitmentExceptionRepository(),

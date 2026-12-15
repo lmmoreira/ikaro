@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
+import { makeTenantUploadService } from '../../../../test/utils/tenant-upload-service-fixture';
 import { InMemoryFrontendRevalidationPort } from '../../../../test/infrastructure/in-memory-frontend-revalidation.port';
 import { RequestContextBuilder } from '../../../../test/factories/request-context.factory';
 import { HotsiteConfigBuilder } from '../../../../test/builders/platform';
@@ -63,7 +64,7 @@ describe('HotsiteAdminController', () => {
     // 'ikaro' is not this spec's tenant ('tenant-a'): the field must be present and false for it.
     const ownerPolicy = new PlatformOwnerPolicy('ikaro');
     const ctx = new RequestContextBuilder().withTenantId(TENANT_A).build();
-    const txManager = new InMemoryTransactionManager();
+    const txManager = new InMemoryTenantAdmittedTransaction();
     const imagePathsService = new HotsiteImagePathsService();
     const hotsiteContentReader = new HotsiteContentReader(
       repo,
@@ -91,7 +92,7 @@ describe('HotsiteAdminController', () => {
       ),
       new PublishHotsiteUseCase(repo, tenantRepo, frontendRevalidation, txManager),
       new UnpublishHotsiteUseCase(repo, tenantRepo, frontendRevalidation, txManager),
-      new GenerateHotsiteImageSignedUrlUseCase(storageService),
+      new GenerateHotsiteImageSignedUrlUseCase(makeTenantUploadService(storageService).service),
       new GenerateHotsiteImageReadSignedUrlUseCase(storageService),
       new FeatureBookingPhotoUseCase(storageService),
       new DeleteHotsiteImageUseCase(storageService),

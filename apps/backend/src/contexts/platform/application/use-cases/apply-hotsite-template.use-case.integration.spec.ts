@@ -1,3 +1,6 @@
+import { TenantAdmittedTransaction } from '../../../../shared/application/services/tenant-admitted-transaction.service';
+import { TypeOrmTenantWriteLockAdapter } from '../../../../shared/infrastructure/typeorm-tenant-write-lock.adapter';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { DataSource } from 'typeorm';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -84,7 +87,11 @@ describe('ApplyHotsiteTemplateUseCase (integration — real Postgres)', () => {
         hotsiteConfigRepo,
         new TypeOrmLeadFormConfigRepository(dataSource.getRepository(LeadFormConfigEntity)),
         tenantRepo,
-        new TypeOrmTransactionManager(dataSource),
+        new TenantAdmittedTransaction(
+          new TypeOrmTransactionManager(dataSource),
+          new TypeOrmTenantWriteLockAdapter(),
+          new InMemoryTenantAccessPort(),
+        ),
         imagePathsService,
         new HotsiteImagePromotionService(storage, imagePathsService, catalogue),
         new HotsiteImageUrlResolver(),

@@ -26,7 +26,9 @@ describe('ServiceImagePromotionService', () => {
         TENANT,
       );
 
-      expect(result.promotions).toEqual([{ from: tmp, to: `${PREFIX}u1/cover.webp` }]);
+      expect(result.promotions).toEqual([
+        { from: tmp, to: `${PREFIX}u1/cover.webp`, sourceGeneration: expect.any(String) },
+      ]);
       expect(result.profile.coverImageUrl).toBe(`${PREFIX}u1/cover.webp`);
     });
 
@@ -105,8 +107,15 @@ describe('ServiceImagePromotionService', () => {
   });
 
   it('execute() copies promotions and deletes superseded objects', async () => {
+    const sourceGeneration = storage.markAsUploaded(`tmp/${TENANT}/service-profile/u1/a.webp`);
     await service.execute(
-      [{ from: `tmp/${TENANT}/service-profile/u1/a.webp`, to: `${PREFIX}u1/a.webp` }],
+      [
+        {
+          from: `tmp/${TENANT}/service-profile/u1/a.webp`,
+          to: `${PREFIX}u1/a.webp`,
+          sourceGeneration,
+        },
+      ],
       [`${PREFIX}old.webp`],
     );
     expect(storage.copiedPaths).toHaveLength(1);

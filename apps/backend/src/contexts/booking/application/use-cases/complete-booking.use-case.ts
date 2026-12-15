@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Money } from '../../../../shared/value-objects/money';
 import { Booking } from '../../domain/booking.aggregate';
 import {
@@ -40,7 +40,7 @@ export class CompleteBookingUseCase {
 
   constructor(
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepo: IBookingRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly photoExistenceService: PhotoExistenceService,
   ) {}
 
@@ -71,9 +71,9 @@ export class CompleteBookingUseCase {
       input.discountByPoints,
     );
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       await this.bookingRepo.save(booking);
-      await this.txManager.scheduleAfterCommit(() =>
+      await this.tx.scheduleAfterCommit(() =>
         this.photoExistenceService.executePhotoPromotion(operations),
       );
     });

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { AvailabilityAlert } from '../../domain/availability-alert.aggregate';
 import { AvailabilityAlertNotFoundError } from '../../domain/errors/availability-alert.error';
 import { BookingServiceNotInTenantError } from '../../domain/errors/booking-domain.error';
@@ -47,7 +47,7 @@ export class UpdateAvailabilityAlertUseCase {
     private readonly alertRepo: IAvailabilityAlertRepository,
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly quoteService: BookingQuoteService,
     private readonly resultAssembler: AvailabilityAlertResultAssembler,
     private readonly bookableUntilGuard: BookableUntilGuard,
@@ -77,7 +77,7 @@ export class UpdateAvailabilityAlertUseCase {
     // answers 409 for a notified, expired or cancelled one, which must win over a 422 about the
     // body. Nothing is persisted or published until save(), so a refusal here discards the edit.
     await this.assertAgainstService(alert, input);
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       // First lock of the transaction (docs/LOCK_CATALOG.md B-U1, L-1); an edit must not make the
       // alert reach past the removal's effective date (UC-136 A11).
       const bookableUntil = await this.bookableUntilGuard.acquire(input.tenantId);

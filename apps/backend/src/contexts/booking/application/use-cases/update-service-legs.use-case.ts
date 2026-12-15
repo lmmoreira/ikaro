@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { ServiceLegReconstituteProps } from '../../domain/service-leg';
 import { toServiceLeg } from '../dtos/resource-requirement.dto';
@@ -29,7 +29,7 @@ export class UpdateServiceLegsUseCase {
     @Inject(SERVICE_REPOSITORY) private readonly serviceRepo: IServiceRepository,
     @Inject(RESOURCE_REPOSITORY) private readonly resourceRepo: IResourceRepository,
     @Inject(BOOKING_PLATFORM_PORT) private readonly bookingPlatform: IBookingPlatformPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: UpdateServiceLegsUseCaseInput): Promise<UpdateServiceLegsUseCaseResult> {
@@ -37,7 +37,7 @@ export class UpdateServiceLegsUseCase {
     const legs = input.legs.map(toServiceLeg);
     const allRequirementTypes = legs.flatMap((leg) => leg.resourceRequirements.map((r) => r.type));
 
-    const { service, totalSpanMinutes } = await this.txManager.run(async () => {
+    const { service, totalSpanMinutes } = await this.tx.run(input.tenantId, async () => {
       // findByIdForUpdate (not findById) — closes the lost-update race between two concurrent
       // Service configuration writes (see update-service.use-case.ts's identical comment).
       const current = await this.serviceRepo.findByIdForUpdate(id, tenantId);

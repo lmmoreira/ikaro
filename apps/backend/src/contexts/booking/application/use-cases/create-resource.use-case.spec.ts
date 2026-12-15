@@ -1,4 +1,4 @@
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBookingStaffPort } from '../../../../test/infrastructure/in-memory-booking-staff.port';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
@@ -36,7 +36,7 @@ describe('CreateResourceUseCase', () => {
     useCase = new CreateResourceUseCase(
       repo,
       staffWrapValidation,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       tenantLock,
     );
   });

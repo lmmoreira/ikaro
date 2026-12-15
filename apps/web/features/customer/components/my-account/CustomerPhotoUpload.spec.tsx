@@ -47,6 +47,7 @@ describe('CustomerPhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/bookings/b1/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
@@ -81,6 +82,7 @@ describe('CustomerPhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/bookings/b1/photo.webp',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
 
@@ -101,6 +103,7 @@ describe('CustomerPhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/bookings/b1/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));
     const onChange = vi.fn();
@@ -125,6 +128,7 @@ describe('CustomerPhotoUpload', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/bookings/b1/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     });
     fetchSpy.mockResolvedValue(new Response(null, { status: 500 }));
 
@@ -160,6 +164,7 @@ describe('CustomerPhotoUpload', () => {
               signedUrl: `https://storage.example.com/${fileName}`,
               filePath: `tenants/t1/bookings/b1/${fileName}`,
               expiresAt: '2026-06-15T12:00:00.000Z',
+              requiredHeaders: { 'Content-Type': 'image/jpeg' },
             }),
       );
       fetchSpy.mockResolvedValue(new Response(null, { status: 200 }));

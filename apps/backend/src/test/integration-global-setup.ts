@@ -105,6 +105,7 @@ import { AddWebhookReenabledAtToProviderHealth1748500000049 } from '../contexts/
 import { SeedBillingTemplates1748500000050 } from '../contexts/notification/infrastructure/migrations/1748500000050-SeedBillingTemplates';
 import { AddAmbiguousCreationIndex1748500000051 } from '../contexts/billing/infrastructure/migrations/1748500000051-AddAmbiguousCreationIndex';
 import { AddOperatorAuditOccurredAtIndex1748500000052 } from '../contexts/billing/infrastructure/migrations/1748500000052-AddOperatorAuditOccurredAtIndex';
+import { CreateSharedTenantStorageOperations1748500000054 } from '../shared/infrastructure/migrations/1748500000054-CreateSharedTenantStorageOperations';
 import { AddPurgeRequestedAtToSubscriptions1748500000053 } from '../contexts/billing/infrastructure/migrations/1748500000053-AddPurgeRequestedAtToSubscriptions';
 import { AddChargeVersion1748500000046 } from '../contexts/billing/infrastructure/migrations/1748500000046-AddChargeVersion';
 import { NotificationLogEntity } from '../contexts/notification/infrastructure/entities/notification-log.entity';
@@ -143,6 +144,7 @@ import { AddUniqueEmailPerTenant1716600000004 } from '../contexts/staff/infrastr
 import { AddInvitedByDeactivatedByToStaff1748000000001 } from '../contexts/staff/infrastructure/migrations/1748000000001-AddInvitedByDeactivatedByToStaff';
 import { InboxRecordEntity } from '../shared/infrastructure/inbox/inbox-record.entity';
 import { OutboxEventEntity } from '../shared/infrastructure/outbox/outbox-event.entity';
+import { TenantStorageOperationEntity } from '../shared/infrastructure/storage-operations/tenant-storage-operation.entity';
 import { AddSharedSchema1748400000005 } from '../shared/infrastructure/migrations/1748400000005-AddSharedSchema';
 import { CreateSharedOutbox1748400000006 } from '../shared/infrastructure/migrations/1748400000006-CreateSharedOutbox';
 import { CreateSharedInbox1748400000007 } from '../shared/infrastructure/migrations/1748400000007-CreateSharedInbox';
@@ -191,6 +193,7 @@ export default async function globalSetup(): Promise<void> {
       ExpirySweepStateEntity,
       InboxRecordEntity,
       OutboxEventEntity,
+      TenantStorageOperationEntity,
       ChatbotSessionEntity,
       ChatbotMessageEntity,
       ChatbotProviderBalanceEntity,
@@ -313,6 +316,7 @@ export default async function globalSetup(): Promise<void> {
       AddAmbiguousCreationIndex1748500000051,
       AddOperatorAuditOccurredAtIndex1748500000052,
       AddPurgeRequestedAtToSubscriptions1748500000053,
+      CreateSharedTenantStorageOperations1748500000054,
     ],
     synchronize: false,
     migrationsRun: false,

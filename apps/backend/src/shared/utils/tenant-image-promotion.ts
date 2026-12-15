@@ -7,6 +7,8 @@ import { HOTSITE_TMP_PATH_REGEX } from './tmp-path-regex';
 export interface ImagePromotionOperation {
   from: string;
   to: string;
+  /** The generation the upload had when it was validated: the copy fails if it changed since. */
+  sourceGeneration: string;
 }
 
 export interface TenantImagePathRules {
@@ -49,8 +51,14 @@ export async function prepareTenantImagePromotion(
     ) {
       throw rules.invalidPathError(path);
     }
-    if (!(await storageService.exists(path, 'private'))) throw rules.invalidPathError(path);
-    return { from: path, to: `tenants/${tenantId}/hotsite/${path.slice(tmpPrefix.length)}` };
+    // Absent, or still the empty placeholder an upload reservation created (M27-S03c): never uploaded.
+    const state = await storageService.getObjectState(path, 'private');
+    if (!state || state.size === 0) throw rules.invalidPathError(path);
+    return {
+      from: path,
+      to: `tenants/${tenantId}/hotsite/${path.slice(tmpPrefix.length)}`,
+      sourceGeneration: state.generation,
+    };
   }
 
   if (!path.startsWith(rules.permanentPrefix)) throw rules.invalidPathError(path);
@@ -70,9 +78,9 @@ export async function executeTenantImagePromotion(
   deletions: string[],
 ): Promise<void> {
   await Promise.all(
-    promotions.map(async ({ from, to }) => {
+    promotions.map(async ({ from, to, sourceGeneration }) => {
       try {
-        await storageService.copy(from, to, 'public');
+        await storageService.copy(from, to, 'public', { sourceGeneration });
         await storageService.delete(from, 'private');
       } catch (err) {
         // Best-effort — the row already points at `to`; a failed copy just means that path 404s

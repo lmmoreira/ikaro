@@ -174,6 +174,7 @@ describe('createAttachmentSignedUrl', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tenants/tenant-1/uploads/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     };
     fetchSpy.mockResolvedValue(
       new Response(JSON.stringify(signedUrl), {
@@ -203,6 +204,7 @@ describe('createAttachmentSignedUrl', () => {
           signedUrl: 'https://storage.example.com/upload?sig=abc',
           filePath: 'tmp/photo.jpg',
           expiresAt: '2026-06-15T12:00:00.000Z',
+          requiredHeaders: { 'Content-Type': 'image/jpeg' },
         }),
         { status: 201, headers: { 'content-type': 'application/json' } },
       ),
@@ -241,6 +243,7 @@ describe('createGuestAttachmentSignedUrl', () => {
       signedUrl: 'https://storage.example.com/upload?sig=abc',
       filePath: 'tmp/photo.jpg',
       expiresAt: '2026-06-15T12:00:00.000Z',
+      requiredHeaders: { 'Content-Type': 'image/jpeg' },
     };
     fetchSpy.mockResolvedValue(
       new Response(JSON.stringify(signedUrl), {
@@ -274,6 +277,7 @@ describe('createGuestAttachmentSignedUrl', () => {
           signedUrl: 'https://storage.example.com/upload?sig=abc',
           filePath: 'tmp/photo.jpg',
           expiresAt: '2026-06-15T12:00:00.000Z',
+          requiredHeaders: { 'Content-Type': 'image/jpeg' },
         }),
         { status: 201, headers: { 'content-type': 'application/json' } },
       ),

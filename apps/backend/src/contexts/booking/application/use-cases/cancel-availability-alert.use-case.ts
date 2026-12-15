@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { AvailabilityAlertNotFoundError } from '../../domain/errors/availability-alert.error';
 import {
   AVAILABILITY_ALERT_REPOSITORY,
@@ -28,7 +28,7 @@ export class CancelAvailabilityAlertUseCase {
   constructor(
     @Inject(AVAILABILITY_ALERT_REPOSITORY)
     private readonly alertRepo: IAvailabilityAlertRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -40,7 +40,7 @@ export class CancelAvailabilityAlertUseCase {
       throw new AvailabilityAlertNotFoundError(input.alertId);
     }
     if (alert.cancel(input.correlationId)) {
-      await this.txManager.run(() => this.alertRepo.save(alert));
+      await this.tx.run(input.tenantId, () => this.alertRepo.save(alert));
     }
     return { id: alert.id, status: 'CANCELLED' };
   }

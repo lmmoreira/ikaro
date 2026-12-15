@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Customer } from '../../domain/customer.aggregate';
 import { CUSTOMER_REPOSITORY, ICustomerRepository } from '../ports/customer-repository.port';
 
@@ -22,7 +22,7 @@ export interface FindOrCreateCustomerUseCaseResult {
 export class FindOrCreateCustomerUseCase {
   constructor(
     @Inject(CUSTOMER_REPOSITORY) private readonly customerRepo: ICustomerRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
@@ -35,7 +35,7 @@ export class FindOrCreateCustomerUseCase {
     if (existing) return { customerId: existing.id, created: false };
 
     const customer = Customer.create(input.tenantId, input.googleOAuthId, input.email, input.name);
-    await this.txManager.run(async () => {
+    await this.tx.run(input.tenantId, async () => {
       await this.customerRepo.save(customer);
     });
     return { customerId: customer.id, created: true };

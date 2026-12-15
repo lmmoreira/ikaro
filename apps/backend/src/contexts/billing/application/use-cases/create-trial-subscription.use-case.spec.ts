@@ -4,7 +4,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TaxId } from '../../../../shared/value-objects/tax-id.vo';
 import { FeaturePriceBuilder, SignupRegistrationBuilder } from '../../../../test/builders/billing';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryBillingAccountRepository } from '../../../../test/repositories/billing/in-memory-billing-account.repository';
 import { InMemoryFeaturePriceRepository } from '../../../../test/repositories/billing/in-memory-feature-price.repository';
 import { InMemorySignupRegistrationRepository } from '../../../../test/repositories/billing/in-memory-signup-registration.repository';
@@ -31,7 +31,7 @@ describe('CreateTrialSubscriptionUseCase', () => {
   let registrations: InMemorySignupRegistrationRepository;
   let prices: InMemoryFeaturePriceRepository;
   let inbox: InMemoryInboxRepository;
-  let txManager: InMemoryTransactionManager;
+  let txManager: InMemoryTenantAdmittedTransaction;
   let config: BillingProvisioningConfig;
   let useCase: CreateTrialSubscriptionUseCase;
 
@@ -42,7 +42,7 @@ describe('CreateTrialSubscriptionUseCase', () => {
     prices = new InMemoryFeaturePriceRepository();
     prices.seed(new FeaturePriceBuilder().withCountryCode('BR').build());
     inbox = new InMemoryInboxRepository();
-    txManager = new InMemoryTransactionManager();
+    txManager = new InMemoryTenantAdmittedTransaction();
     config = {
       appEnv: 'local',
       platformOwnerSlug: OWNER_SLUG,

@@ -81,9 +81,9 @@ describe('TenantAdmittedTransaction', () => {
   it('another tenant stays writable while one is purging', async () => {
     access.seedPurging(TENANT);
 
-    await expect(
-      runner.run('00000000-0000-7000-8000-00000000000b', async () => 'b'),
-    ).resolves.toBe('b');
+    await expect(runner.run('00000000-0000-7000-8000-00000000000b', async () => 'b')).resolves.toBe(
+      'b',
+    );
   });
 
   it('propagates the work error unchanged', async () => {

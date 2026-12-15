@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { futureDate, pastDate } from '../../../../test/utils/date-helpers';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryScheduleClosureRepository } from '../../../../test/repositories/booking/in-memory-schedule-closure.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
@@ -26,7 +26,7 @@ describe('ScheduleClosureController', () => {
       .withActorId(ACTOR_ID)
       .withActorRole(actorRole)
       .build();
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     return new ScheduleClosureController(
       ctx,
       new CloseScheduleUseCase(repo, resourceRepo, new InMemoryTenantLock(), tx),

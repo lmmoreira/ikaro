@@ -3,7 +3,7 @@ import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-mem
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { BookingBuilder } from '../../../../test/builders/booking/booking.builder';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingStatusTransitionRepository } from '../../../../test/repositories/booking/in-memory-booking-status-transition.repository';
@@ -84,7 +84,7 @@ describe('ExpireBookingHoldsJob', () => {
       occupancyRepo,
       new InMemoryFutureCommitmentExceptionRepository(),
       new InMemoryTenantLock(),
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
   });
 
@@ -167,7 +167,7 @@ describe('ExpireBookingHoldsJob', () => {
       occupancyRepo,
       new InMemoryFutureCommitmentExceptionRepository(),
       new InMemoryTenantLock(),
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
     );
     const a = await seed(TENANT_A, { holdExpiresAt: FUTURE });
     const b = await seed(TENANT_B);

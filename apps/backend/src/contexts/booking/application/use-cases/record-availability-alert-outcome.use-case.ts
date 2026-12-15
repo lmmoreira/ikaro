@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { AvailabilityAlertAttemptOutcome } from '../../domain/availability-alert.types';
 import {
   AVAILABILITY_ALERT_REPOSITORY,
@@ -37,13 +37,13 @@ export class RecordAvailabilityAlertOutcomeUseCase {
   constructor(
     @Inject(AVAILABILITY_ALERT_REPOSITORY)
     private readonly alertRepo: IAvailabilityAlertRepository,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(
     input: RecordAvailabilityAlertOutcomeUseCaseInput,
   ): Promise<RecordAvailabilityAlertOutcomeUseCaseResult> {
-    const recorded = await this.txManager.run(() =>
+    const recorded = await this.tx.run(input.tenantId, () =>
       this.alertRepo.recordAttemptOutcome(
         input.tenantId,
         input.alertId,

@@ -1,7 +1,7 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
 import { TenantProvisionedEventBuilder } from '../../../../test/builders/platform';
 import { ResourceType } from '../../domain/resource.types';
@@ -24,7 +24,7 @@ function makeHandler(): {
     repo,
     platform,
     inboxRepo,
-    new InMemoryTransactionManager(),
+    new InMemoryTenantAdmittedTransaction(),
   );
   const handler = new TenantProvisionedBookingHandler(useCase, eventBus);
   return { handler, repo, eventBus };

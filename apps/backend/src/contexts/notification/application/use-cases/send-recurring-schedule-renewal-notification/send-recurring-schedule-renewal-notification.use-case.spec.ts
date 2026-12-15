@@ -33,7 +33,7 @@ function buildUseCase(fx: RecurringScheduleNotificationFixture) {
     fx.customerPort,
     fx.servicePort,
     fx.tenantPort,
-    fx.txManager,
+    fx.tx,
     fx.templateRepo,
     fx.localizationPort,
   );

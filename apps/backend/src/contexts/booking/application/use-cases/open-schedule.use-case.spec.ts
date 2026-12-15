@@ -1,5 +1,5 @@
 import { pastDate, nextWeekday } from '../../../../test/utils/date-helpers';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
@@ -42,7 +42,7 @@ describe('OpenScheduleUseCase', () => {
       businessHours: settings.businessHours,
       locale: 'pt-BR',
     });
-    const tx = new InMemoryTransactionManager();
+    const tx = new InMemoryTenantAdmittedTransaction();
     useCase = new OpenScheduleUseCase(repo, resourceRepo, platform, tenantLock, tx);
   });
 

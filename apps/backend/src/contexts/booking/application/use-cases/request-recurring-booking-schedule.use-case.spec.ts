@@ -1,6 +1,6 @@
 import { createTestBookableUntilGuard } from '../../../../test/infrastructure/test-bookable-until-guard';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
 import { InMemoryBookingCustomerPort } from '../../../../test/infrastructure/in-memory-booking-customer.port';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
@@ -151,7 +151,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       staffPort,
       platformPort,
       tenantLock,
-      new InMemoryTransactionManager(),
+      new InMemoryTenantAdmittedTransaction(),
       new AvailabilityService(),
       guardParts.guard,
     );

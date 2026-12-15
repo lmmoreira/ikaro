@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { ScheduleClosure } from '../../domain/schedule-closure.aggregate';
 import { ScheduleAlreadyClosedError } from '../../domain/errors/booking-domain.error';
 import { ResourceNotActiveError, ResourceNotFoundError } from '../../domain/errors/resource.error';
@@ -40,7 +40,7 @@ export class CloseScheduleUseCase {
     private readonly resourceRepo: IResourceRepository,
     @Inject(TENANT_LOCK_PORT)
     private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
   ) {}
 
   async execute(input: CloseScheduleUseCaseInput): Promise<CloseScheduleUseCaseResult> {
@@ -63,7 +63,7 @@ export class CloseScheduleUseCase {
       notes: input.notes,
     });
 
-    await this.txManager.run(async () => {
+    await this.tx.run(tenantId, async () => {
       // Re-check the overlap invariant under the same per-(tenant, date) advisory lock
       // OpenScheduleUseCase/RemoveScheduleOpeningUseCase use, so two concurrent closure creates
       // for overlapping windows on the same date can't both pass the check before either

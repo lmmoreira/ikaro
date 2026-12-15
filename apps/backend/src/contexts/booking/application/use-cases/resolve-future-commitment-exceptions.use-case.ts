@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { BusinessHours } from '../../../../shared/value-objects/business-hours.vo';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
-  ITransactionManager,
-  TRANSACTION_MANAGER,
-} from '../../../../shared/ports/transaction-manager.port';
+  ITenantAdmittedTransaction,
+  TENANT_ADMITTED_TRANSACTION,
+} from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { Booking } from '../../domain/booking.aggregate';
 import { BookingDomainError } from '../../domain/errors/booking-domain-error.base';
 import { BookingNotFoundError } from '../../domain/errors/booking-domain.error';
@@ -108,7 +108,7 @@ export class ResolveFutureCommitmentExceptionsUseCase {
     @Inject(RECURRING_BOOKING_SCHEDULE_REPOSITORY)
     private readonly scheduleRepo: IRecurringBookingScheduleRepository,
     @Inject(TENANT_LOCK_PORT) private readonly tenantLock: ITenantLockPort,
-    @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ADMITTED_TRANSACTION) private readonly tx: ITenantAdmittedTransaction,
     private readonly availabilityService: AvailabilityService,
     private readonly slotConflictService: BookingSlotConflictService,
     @Inject(SCHEDULE_CLOSURE_REPOSITORY) private readonly closureRepo: IScheduleClosureRepository,
@@ -130,7 +130,7 @@ export class ResolveFutureCommitmentExceptionsUseCase {
     if (reassigned.length > 0) {
       await syncRecurringScheduleAssignments(
         {
-          txManager: this.txManager,
+          tx: this.tx,
           scheduleRepo: this.scheduleRepo,
           bookingRepo: this.bookingRepo,
           occupancyRepo: this.occupancyRepo,
@@ -150,7 +150,7 @@ export class ResolveFutureCommitmentExceptionsUseCase {
   ): Promise<FutureCommitmentExceptionResolutionOutcome> {
     const { tenantId, staffId, correlationId, resolutionType } = input;
     try {
-      await this.txManager.run(async () => {
+      await this.tx.run(input.tenantId, async () => {
         const snapshot = await this.lockResourcesFirst(input, exceptionId);
         const exception = await this.lockOpenEntry(exceptionId, tenantId);
         const booking = await this.loadBookingFor(exception, resolutionType, tenantId);

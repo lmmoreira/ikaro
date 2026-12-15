@@ -1,5 +1,5 @@
 import type { AddressSpec } from '@ikaro/i18n';
-import { ITransactionManager } from '../../../../shared/ports/transaction-manager.port';
+import { ITenantAdmittedTransaction } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { BusinessHours } from '../../../../shared/value-objects/business-hours.vo';
 import { Money } from '../../../../shared/value-objects/money';
 import { AvailabilityService } from '../../domain/services/availability.service';
@@ -73,7 +73,7 @@ export interface PersistRequestedBookingParams {
 // Bundled to keep persistRequestedBooking() under SonarCloud's max-parameters threshold (S107) —
 // same shape every caller already builds from its own constructor-injected fields.
 export interface PersistRequestedBookingDeps {
-  txManager: ITransactionManager;
+  tx: ITenantAdmittedTransaction;
   slotConflictService: BookingSlotConflictService;
   bookingRepo: IBookingRepository;
   photoExistenceService: PhotoExistenceService;
@@ -292,7 +292,7 @@ export async function persistRequestedBooking(
   const { booking, tenantId, operations, serviceMap } = params;
   const lockState = params.occupancyLockState ?? 'HOLD';
 
-  return deps.txManager.run(async () => {
+  return deps.tx.run(tenantId, async () => {
     // The bookable-until lock is the first lock of the transaction (docs/LOCK_CATALOG.md B-U1, L-1):
     // a plan save that removes BOOKING is ordered against this booking, and the cap is read after.
     await deps.bookableUntilGuard.assertCommitmentEndsWithin(
@@ -315,7 +315,7 @@ export async function persistRequestedBooking(
       lockState === 'HOLD' ? resolveHoldExpiresAt(serviceMap) : null,
     );
 
-    await deps.txManager.scheduleAfterCommit(() =>
+    await deps.tx.scheduleAfterCommit(() =>
       deps.photoExistenceService.executePhotoPromotion(operations),
     );
 

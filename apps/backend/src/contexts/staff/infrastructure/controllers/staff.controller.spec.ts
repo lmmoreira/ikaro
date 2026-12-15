@@ -12,6 +12,7 @@ import { InviteStaffUseCase } from '../../application/use-cases/invite-staff.use
 import { UpdateStaffProfileUseCase } from '../../application/use-cases/update-staff-profile.use-case';
 import { GetStaffUseCase } from '../../application/use-cases/get-staff.use-case';
 import { StaffController } from './staff.controller';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -34,10 +35,10 @@ function makeController(
     ctx,
     new GetStaffUseCase(repo),
     new GetStaffByIdUseCase(repo),
-    new InviteStaffUseCase(repo, new InMemoryTransactionManager()),
-    new DeactivateStaffUseCase(repo, new InMemoryTransactionManager()),
-    new ActivateStaffUseCase(repo, new InMemoryTransactionManager()),
-    new UpdateStaffProfileUseCase(repo, new InMemoryTransactionManager()),
+    new InviteStaffUseCase(repo, new InMemoryTenantAdmittedTransaction()),
+    new DeactivateStaffUseCase(repo, new InMemoryTenantAdmittedTransaction()),
+    new ActivateStaffUseCase(repo, new InMemoryTenantAdmittedTransaction()),
+    new UpdateStaffProfileUseCase(repo, new InMemoryTenantAdmittedTransaction()),
     new GetStaffTenantsByIdUseCase(repo),
   );
 }
@@ -327,10 +328,10 @@ describe('StaffController', () => {
         ctxNoActor,
         new GetStaffUseCase(repo),
         new GetStaffByIdUseCase(repo),
-        new InviteStaffUseCase(repo, txMgr),
-        new DeactivateStaffUseCase(repo, txMgr),
-        new ActivateStaffUseCase(repo, txMgr),
-        new UpdateStaffProfileUseCase(repo, txMgr),
+        new InviteStaffUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
+        new DeactivateStaffUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
+        new ActivateStaffUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
+        new UpdateStaffProfileUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
         new GetStaffTenantsByIdUseCase(repo),
       );
       const err = await ctrl
@@ -416,10 +417,10 @@ describe('StaffController', () => {
         ctxNoActor,
         new GetStaffUseCase(repo),
         new GetStaffByIdUseCase(repo),
-        new InviteStaffUseCase(repo, txMgr),
-        new DeactivateStaffUseCase(repo, txMgr),
-        new ActivateStaffUseCase(repo, txMgr),
-        new UpdateStaffProfileUseCase(repo, txMgr),
+        new InviteStaffUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
+        new DeactivateStaffUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
+        new ActivateStaffUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
+        new UpdateStaffProfileUseCase(repo, new InMemoryTenantAdmittedTransaction(txMgr)),
         new GetStaffTenantsByIdUseCase(repo),
       );
       const err = await ctrl

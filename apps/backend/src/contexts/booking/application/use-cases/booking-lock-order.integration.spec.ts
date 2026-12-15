@@ -2,6 +2,7 @@ import { BookableUntilGuard } from '../services/bookable-until.guard';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
+import { TENANT_ADMITTED_TRANSACTION } from '../../../../shared/ports/tenant-admitted-transaction.port';
 import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
 import { BookingBuilder, BookingLineBuilder } from '../../../../test/builders/booking/index';
 import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
@@ -467,7 +468,7 @@ describe('booking lock order (integration)', () => {
         let finished = false;
         const persisted = persistRequestedBooking(
           {
-            txManager: env.txManager,
+            tx: app.get(TENANT_ADMITTED_TRANSACTION),
             slotConflictService: app.get(BookingSlotConflictService),
             bookingRepo: app.get(BOOKING_REPOSITORY),
             photoExistenceService: app.get(PhotoExistenceService),

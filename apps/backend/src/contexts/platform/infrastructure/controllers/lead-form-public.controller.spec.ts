@@ -12,6 +12,8 @@ import {
 } from '../../../../test/builders/platform/lead-form-config.builder';
 import { RequestContext } from '../../../../shared/request/request-context';
 import { TRANSACTION_MANAGER } from '../../../../shared/ports/transaction-manager.port';
+import { TENANT_ADMITTED_TRANSACTION } from '../../../../shared/ports/tenant-admitted-transaction.port';
+import { InMemoryTenantAdmittedTransaction } from '../../../../test/infrastructure/in-memory-tenant-admitted-transaction';
 import { TENANT_SETTINGS_PORT } from '../../../../shared/ports/tenant-settings.port';
 import { HOTSITE_CONFIG_REPOSITORY } from '../../application/ports/hotsite-config-repository.port';
 import { LEAD_FORM_CONFIG_REPOSITORY } from '../../application/ports/lead-form-config-repository.port';
@@ -63,6 +65,7 @@ describe('LeadFormPublicController', () => {
         },
         { provide: TENANT_SETTINGS_PORT, useValue: new InMemoryTenantSettingsPort() },
         { provide: TRANSACTION_MANAGER, useValue: new InMemoryTransactionManager() },
+        { provide: TENANT_ADMITTED_TRANSACTION, useValue: new InMemoryTenantAdmittedTransaction() },
         { provide: RequestContext, useValue: requestContext },
         { provide: CLOUDFLARE_TURNSTILE_PROVIDER, useValue: turnstile },
       ],
