@@ -2,7 +2,7 @@
 
 **Status** · Active discovery · 2026-12-14 · Pre-canonical · [Discovery priorities](../proprity.md)
 
-**Review first** · [Open the interactive prototype](prototype/index.html) · [Delivery estimate](smart-onboarding_PROMOTION_SKETCH.md) · [Engineering gaps](smart-onboarding_GAP_ANALYSIS.md)
+**Review first** · [Golden path prototype](prototype/manager-02-quick-start.html) · [Full-journey prototype](prototype/index.html) · [Delivery estimate](smart-onboarding_PROMOTION_SKETCH.md) · [Engineering gaps](smart-onboarding_GAP_ANALYSIS.md)
 
 Start with BeloAuto. Choose the individual path, supply prices and check the first available time. Then try Casa Íris to inspect specialist assignments and the spa itinerary. Switch to the operator catalog to test composition independently. These examples are local, fictional and intentionally isolated from production.
 
@@ -14,7 +14,7 @@ A manager can turn the way they describe their business into a working appointme
 
 - 2026-12-14 — Should the hotsite have a separate onboarding flow? Include it in setup and reuse guided customization later in the dashboard.
 - 2026-12-14 — Which industries? Support appointment businesses across industries. Keep classes, enrollments and mixed session setup with M24.
-- 2026-12-14 — Does personalization require AI? Use conditional questions, curated suggestions and templates. No model calls.
+- 2026-12-14 — Does personalization require AI? Use conditional questions, curated suggestions and templates. No model calls. **Revised 2026-12-14:** website text drafting may use a model, as an accelerator only. See [Website text drafting](#website-text-drafting-revised-decision). Questions, presets and setup never depend on a model.
 - 2026-12-14 — How do managers enter? Open automatically on the first manager login for a new business. Allow skipping, resuming from the dashboard and reopening guided setup from Settings. Reopening starts from current business data.
 - 2026-12-14 — How deep should setup go? Aim for an operational business with few follow-up edits. Ask about exceptions progressively and hand off unusual cases to specialized editors. Keep optional enhancements skippable.
 - 2026-12-14 — Which experience? Combine short questions, live previews and a resumable checklist in one responsive journey. Give mobile and desktop equal priority.
@@ -26,6 +26,34 @@ A manager can turn the way they describe their business into a working appointme
 
 - 2026-12-14 — Where do people enter the flow? At “Quem atende?”, select existing members or explicitly invite a new member. The invite is a real access decision in the product and simulated only in discovery. Allow assigning services while first login is pending.
 
+- 2026-12-14 — Is the full chapter journey the default? No. A short golden path is the default: category, services with prices, hours, website, link live. Team, rooms, equipment and stages are asked inside the services step, only when the manager's answer needs them. Editor personalization and rehearsal become next steps after the link works. The full journey stays as the deep path for complex businesses. Presets remain operator-managed (Option B); this changes only what a first-time manager sees first.
+- 2026-12-14 — Does onboarding rebuild specialist editors? No. It prepares data, previews it and hands off to the existing editor with a return path (website editor, service stages, team). A static prototype cannot reproduce the visual hotsite editor; embedding it in the wizard needs a spike (dashboard topbar and leave-guard dependencies, locked-module provider, no stored template marker).
+
+## Design principles
+
+Reference rules for making Ikaro easy for a first-time manager. Use them to judge any onboarding or simplification screen.
+
+1. **Time to first value.** The north star is how fast the manager sees their own link with real slots. Setup completeness is secondary. Measure the first real booking separately.
+2. **Business questions, not system fields.** Ask “Quem atende?” and “Quanto tempo leva?”. Never expose resource types, selection modes or booking models.
+3. **Safe defaults that fail conservative.** “One client at a time” can only under-book. Complexity (team, rooms, equipment, stages) is revealed in place by the answer that needs it. A solo manager never sees it.
+4. **Ask only what changes the outcome.** One question per decision. Show a follow-up only when an earlier answer makes it relevant. Prefilled values come from signup, the category or earlier answers.
+5. **Show, don't describe.** A live preview updates as the manager answers. Real slot arithmetic beats an explanation.
+6. **Never invent business facts.** Prices start blank and are the manager's. Generated text uses only what the manager wrote and data already entered. No awards, years in business, testimonials or prices.
+7. **Reuse the product's own screens, vocabulary and controls.** Setup condenses the real Services, Recursos, Equipe and Configurações screens (same labels, same fields, same eligible chips) so what the manager learns here carries over. Where a specialist editor is richer (website), hand off with a return path instead of copying it.
+8. **Every step is skippable, resumable and editable afterwards.** Skipping never blocks the working link. A failed optional step never blocks the required ones.
+9. **Dynamic by construction.** Presets are operator-published compositions of typed blocks. Developers own new block types and behavior; operators compose; managers customize their own business.
+10. **Local activation.** Sharing is part of setup: WhatsApp message, QR code and an Instagram bio link, because that is how local businesses get their first customers.
+
+## Website text drafting (revised decision)
+
+Original decision: no model calls. Revised: a model may draft website copy from the manager's own description. The rest of onboarding remains deterministic.
+
+- **Flow.** Manager ticks modules (about, how it works, photos, testimonials, contact, contact form), writes a free-text description, then receives draft text for hero title and subtitle, about and how-it-works. Each text is editable, regenerable and labeled “Sugestão automática” until edited. Photos and testimonials stay placeholders. Nothing is published automatically.
+- **Output contract.** Structured fields validated against the module schemas, never raw markup.
+- **No invented claims.** The prompt and output check allow only content traceable to the description and entered services. Evidence to collect: how often managers accept, edit or discard drafts.
+- **Fallback.** If the provider is unavailable, the budget is exhausted or the manager skips, the category preset's default copy is used and setup continues. The prototype demonstrates this state.
+- **Boundaries to settle before promotion.** Per-tenant budget and rate limit (a trial tenant may not have paid), what data reaches the provider (the description and service names, never customer data), redaction and retention, pt-BR tone checks. Use the existing provider adapters and the public chatbot's accounting and failure handling as the starting point; keep it a Platform use case behind the LLM port, separate from the support-assistant discovery.
+
 ## Working documents
 
 | Question                                                | Discovery                                                  |
@@ -34,12 +62,13 @@ A manager can turn the way they describe their business into a working appointme
 | Does the journey fit a solo owner and a complex spa?    | [Business scenarios](smart-onboarding_SCENARIOS.md)        |
 | Where do definitions, answers and applied changes live? | [Architecture proposals](smart-onboarding_ARCHITECTURE.md) |
 | What does the manager see and do?                       | [Experience and rehearsal](smart-onboarding_UX.md)         |
-| Which operations belong to each actor?                  | [17 candidate use cases](smart-onboarding_USECASES.md)     |
+| Which operations belong to each actor?                  | [19 candidate use cases](smart-onboarding_USECASES.md)     |
 | What can be reused and what blocks delivery?            | [Gap analysis](smart-onboarding_GAP_ANALYSIS.md)           |
 | Which data is durable and how do retries work?          | [Data model](smart-onboarding_DATA_MODEL.md)               |
 | Which reads and commands are required?                  | [Contract sketch](smart-onboarding_API.md)                 |
 | How do screens map to components and states?            | [Prototype notes](prototype/dev-notes.md)                  |
 | What could ship first?                                  | [Promotion sketch](smart-onboarding_PROMOTION_SKETCH.md)   |
+| What is the shortest path to a live link?               | [Golden path](smart-onboarding_UX.md#golden-path-the-default-first-run) |
 
 These are working hypotheses around the decisions above. No new endpoint, schema, screen or milestone is approved by this discovery.
 
@@ -80,7 +109,7 @@ Possible delivery slices are setup and validation, adaptive questions, then webs
 
 ## Non-Goals / Out of scope
 
-No runtime AI, arbitrary executable workflow editor, class booking, real booking created by rehearsal, automatic website publication or bulk replacement of a live business. Do not change the signup identity process, add staff access silently, or require finishing every optional setting before opening the dashboard.
+No AI in questions, presets or scheduling decisions (website text drafting is the only model use, see above), arbitrary executable workflow editor, class booking, real booking created by rehearsal, automatic website publication or bulk replacement of a live business. Do not change the signup identity process, add staff access silently, or require finishing every optional setting before opening the dashboard.
 
 ## Promotion readiness
 

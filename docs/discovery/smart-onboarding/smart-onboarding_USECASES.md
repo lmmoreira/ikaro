@@ -1,6 +1,6 @@
 # Candidate use cases
 
-[Discovery](smart-onboarding.md) · Review identifiers only. Map existing UC-075 and UC-129 before allocating canonical numbers. [API references](smart-onboarding_API.md) use H01 for existing template/read/save operations and H02 for explicit publication.
+[Discovery](smart-onboarding.md) · Review identifiers only. Map existing UC-075 and UC-129 before allocating canonical numbers. [API references](smart-onboarding_API.md) use H01 for existing template/read/save operations and H02 for explicit publication. CAND-18 and CAND-19 were added after the golden-path prototype and are presentation and drafting layers over the same shared draft, not a second setup model.
 
 ### **CAND-01: Enter guided setup**
 
@@ -180,7 +180,7 @@
 - **Main Flow:**
   1. Show existing content and compatible templates.
   2. Apply locally, choose appearance, preview actual services and inspect replacements.
-  3. Persist reviewed draft using existing operations.
+  3. Persist reviewed draft using existing operations. Offer [drafted text](#cand-19-draft-website-text-from-a-description) when the manager has described the business.
 - **Alternative Flows:**
   - **A1:** No templates retains manual customization. A failed image upload preserves previous content. Concurrent edits block replacement. Skip retains scheduling.
   - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
@@ -290,3 +290,41 @@
 - **Postconditions:** A retired version is unavailable for new selection. Existing configurations remain intact.
 - **Events Triggered:** None.
 - **Contract reference:** P03/P07
+
+### **CAND-18: Run the golden path**
+
+- **Actor:** Manager
+- **Preconditions:** CAND-01 resolved a new business with no scheduling configuration. [Golden-path prototype](prototype/manager-02-quick-start.html) is the reference.
+- **Trigger:** First dashboard entry, choosing "Vamos começar".
+- **Main Flow:**
+  1. Show five steps inside the dashboard shell: business, services, hours, website, live. Persist each answer to the shared draft (A05) so the manager can leave and resume.
+  2. In services, reveal follow-up questions in the same step only when an answer needs them: team and invitation, room, equipment, eligible professionals, who is chosen, and stages. A solo answer with rooms and equipment off reveals none.
+  3. Compute a first free slot and a preview from the answers so far. Mark both as illustrative.
+  4. At the last step review the plan (A06). One explicit “Colocar no ar” applies it once (A07) and then publishes the website (H02), so services, hours and rules are active, the site is public and customers can book. “Salvar sem publicar” applies nothing publicly: the manager publishes later from the Hotsite page.
+- **Alternative Flows:**
+  - **A1:** Missing price, duration, eligible resource or stage name blocks the step with one summary and field messages. An empty eligible list never means unrestricted.
+  - **A2:** An apply failure keeps every answer and offers retry. A publish failure after a successful apply keeps the applied setup and offers retry or leaving the site unpublished.
+  - **A3:** Existing configuration or a business shape the golden path cannot represent opens the normal dashboard or the full journey, never a silent simplification.
+  - **A4:** Lost manager access stops the operation. Never load another tenant's draft.
+- **Postconditions:** A bookable service exists. The link is shared only after publication.
+- **Events Triggered:** Only those of the invoked existing domain operations. No new onboarding event.
+- **Contract reference:** A01/A03/A05/A06/A07/H02
+
+### **CAND-19: Draft website text from a description**
+
+- **Actor:** Manager
+- **Preconditions:** Website capability is available. Manager entered a short description of the business and chose the website sections.
+- **Trigger:** Manager asks for suggested text.
+- **Main Flow:**
+  1. Send the category, name, service names, selected sections and the manager's description to the drafting operation (A12).
+  2. Return one text per supported field (hero, about, how it works), each marked as an automatic suggestion.
+  3. Show the text in the preview. The manager edits, regenerates or resets a field to the preset's default copy. Edited fields are marked as the manager's own.
+  4. Persist only accepted text into the draft and the website draft. Nothing is published by this use case.
+- **Alternative Flows:**
+  - **A1:** Provider failure, timeout or budget exhaustion returns a non-blocking "unavailable" result and the preset default copy stays. Setup continues.
+  - **A2:** Text containing prices, addresses, years, certifications or other facts not in the manager's input is a defect of the draft. The manager reviews every field before publication.
+  - **A3:** No description entered keeps the preset default copy and does not call the provider.
+  - **A4:** Lost manager access stops the operation. Never load another tenant's draft.
+- **Postconditions:** Website draft holds default, suggested or edited text. Provenance of each field is visible to the manager.
+- **Events Triggered:** Only a usage record for the existing model-use accounting. No onboarding event.
+- **Contract reference:** A12/H01

@@ -12,6 +12,7 @@
 | Editable catalog content                                                | Localized catalog values                 | Validate pt-BR and English before publishing  |
 | Answers, resume position and progress                                   | Tenant-scoped server draft               | Save through authenticated manager operations |
 | Applied schedules, resources, services and website                      | Existing owning domains                  | Authorized domain use cases                   |
+| Suggested website text                                                  | Platform model-provider port, per call   | Manager accepts or edits before it is saved   |
 
 **Extension example.** An operator can add an existing equipment question to a pet shop journey. A developer adding a new answer that changes availability must define its meaning, validation, domain mapping, localized control and tests. Reordering a supported block should require no deployment when its prerequisites remain satisfied.
 
@@ -20,6 +21,12 @@
 Resolve visible blocks from the published preset, current answers and backend-authorized features. Use stable IDs for questions and repeated items. A chapter can contain multiple blocks. Use the same answer model on desktop and mobile.
 
 When “solo” becomes “team”, expose professional eligibility. When the answer reverses, exclude hidden answers from application and show consequential removals before saving. Revalidate on the server. A missing eligibility list can mean all active resources of a type in [existing booking logic](../../../apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts). Never translate “nobody selected” into unrestricted eligibility by accident.
+
+## Golden path and website text drafting
+
+The [golden path](prototype/manager-02-quick-start.html) is a presentation of the same blocks and shared draft, not a second setup model: five steps over the resolved journey, follow-up questions revealed in place by the answer that needs them. A manager who needs a deeper shape reaches the full journey from the same draft.
+
+Website text is the one place a model is used (decision revised on 2026-12-14). Keep it behind the existing Platform model-provider port and out of every decision: it drafts copy for hero, about and how-it-works from the manager's own description. A failure, timeout or exhausted budget falls back to the preset's default copy and never blocks setup. Nothing a model returns is saved or published without the manager's review. Open spikes: whether the chat-shaped provider port and the chatbot's accounting fit a single-turn drafting call, and where the per-tenant budget lives so drafting cannot consume the public chatbot's.
 
 ## Persistence and access
 

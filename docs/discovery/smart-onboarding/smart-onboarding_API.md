@@ -23,6 +23,7 @@ Operator operations follow the M26-S42 platform owner guard. Managers see only t
 | A09 | POST /onboarding/drafts/:id/rehearsal         | Service, date, permitted selections and optional slot. 200 transient summary, expected policy outcome and limitations. No reservation or notification.                               |
 | A10 | POST /onboarding/drafts/:id/changes           | Expected revision, source versions, accepted change IDs and request ID. 200 applied areas, conflicts, pending work and refreshed state. Reuses update rules.                         |
 | A11 | POST /onboarding/drafts/:id/finish            | Revision and optional deferred sections. 200 final checklist and remaining tasks. Completion never implies site publication.                                                         |
+| A12 | POST /onboarding/drafts/:id/website-text      | Revision, selected sections, description and optional field to regenerate. 200 text per field with source auto. 200 unavailable with preset default copy on provider failure. No write.  |
 | P01 | GET /platform/onboarding/presets              | Owner list with state, locale coverage, draft and active versions                                                                                                                    |
 | P02 | POST /platform/onboarding/presets             | Stable key and optional source version for duplication. 201 editable version                                                                                                         |
 | P03 | GET /platform/onboarding/presets/:id          | Draft, supported block dependencies, templates and version history                                                                                                                   |
@@ -65,6 +66,17 @@ A06 response excerpt after that save. Keep issues attached to stable item IDs ac
 ```
 
 Other block variants include team references, typed space/equipment units, ordered stages with resource requirements, weekly hours, confirmation policy and template ID. Use allowlisted keys, typed discriminators, limits from existing schemas and validation in both boundaries. Recheck all referenced entities in the current tenant.
+
+## Website text drafting (A12)
+
+Supports CAND-19 and the website step of CAND-18.
+
+- **Input.** Category key, business name, service names, selected sections and the manager's description. Bound the description length. No customer data, contacts, prices or other drafts are sent. Never log the description.
+- **Output.** A text per supported field, each tagged auto. The response is a suggestion: A12 never writes the website. The manager's accepted text is saved through A05 and H01.
+- **Provider.** Reuse the Platform model-provider port and its registry ([port](../../../apps/backend/src/contexts/platform/application/ports/llm-provider.port.ts)). The port is chat-shaped and its accounting is the public chatbot's, so a spike must confirm a single-turn drafting call, a tenant budget separate from the chatbot's, and a per-attempt timeout below the BFF's. Follow the retry and provider-selection rules in the backend engineering rules.
+- **Failure is non-blocking.** Timeout, provider error or exhausted budget returns 200 with an unavailable marker and the preset default copy, or 503 when even that cannot be loaded. The setup flow never stops on drafting. Repeated calls are rate limited per tenant.
+- **Not an authority.** The model never decides defaults, availability, prices or policies. It cannot invent facts: prompts forbid it and the manager reviews every field before publication.
+- **Access.** Same manager session, tenant and suspension rules as the other onboarding reads. Each call is a fresh suggestion and is not cached, so a retry after a lost response may return different text.
 
 ## Applying a reviewed plan
 

@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Configuração guiada · Ikaro</title>
+    <link rel="stylesheet" href="setup.css" />
+    <link rel="stylesheet" href="quick.css" />
+  </head>
+  <body>
+    <!-- Golden path (discovery). Dashboard shell cloned from manager-01-setup.html's manager-shell template.
+         Fictional data only: nothing is saved to a server, published or sent. Contracts: dev-notes.md. -->
+    <template id="manager-shell"
+      ><div class="dashboard-topbar">
+        <div class="topbar-brand">
+          <div class="topbar-logo-mark">B</div>
+          <span class="topbar-tenant-name">BeloAuto Demo</span>
+        </div>
+        <h1 class="topbar-page-title">Configuração guiada</h1>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 0.75rem">
+          <a href="../../../../journeys/shared/staff-login.html" class="topbar-avatar" title="Sair"
+            >AP</a
+          >
+          <span class="topbar-date">Hoje, 14 de dezembro de 2026</span>
+        </div>
+      </div>
+
+      <div class="dashboard-layout">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <div class="sidebar-logo">B</div>
+            <div>
+              <p class="sidebar-tenant-name">BeloAuto Demo</p>
+              <p class="sidebar-tenant-slug">@beloauto</p>
+            </div>
+          </div>
+          <nav class="sidebar-nav" style="margin-top: 0.5rem">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" /></svg
+              >Agenda</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" /></svg
+              >Horários</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                /></svg
+              >Serviços</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+                /></svg
+              >Fidelidade</a
+            >
+          </nav>
+          <p class="sidebar-section-label">Somente Gerente</p>
+          <nav class="sidebar-nav">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+            >
+              <svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+              Recursos
+            </a>
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+              >Equipe</a
+            >
+            <a
+              class="sidebar-nav-item active"
+              href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                /></svg
+              >Configurações</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path
+                  d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+                /></svg
+              >Hotsite</a
+            >
+          </nav>
+          <div class="sidebar-footer">
+            <div
+              class="list-avatar"
+              style="flex-shrink: 0; width: 2rem; height: 2rem; font-size: 0.8125rem"
+            >
+              AP
+            </div>
+            <div style="min-width: 0">
+              <p class="sidebar-user-name">Ana Pereira</p>
+              <span class="role-badge role-badge-manager">Gerente</span>
+            </div>
+            <a
+              class="sidebar-logout"
+              href="../../../../journeys/shared/staff-login.html"
+              title="Sair"
+              ><svg
+                width="16"
+                height="16"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" /></svg
+            ></a>
+          </div>
+        </aside>
+
+        <main class="main-content"><div class="dashboard-body"></div></main>
+      </div>
+      <nav class="bottom-nav">
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" /></svg
+          >Agenda</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" /></svg
+          >Horários</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+            /></svg
+          >Serviços</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polygon
+              points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+            /></svg
+          >Fidelidade</a
+        >
+        <button class="bottom-nav-item active" onclick="openSheet()">
+          <svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="1" />
+            <circle cx="19" cy="12" r="1" />
+            <circle cx="5" cy="12" r="1" /></svg
+          >Mais
+        </button>
+      </nav>
+
+      <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet()"></div>
+      <div class="bottom-sheet" id="manager-sheet">
+        <div class="bottom-sheet-handle"></div>
+        <p class="bottom-sheet-label">Somente Gerente</p>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+        >
+          <svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="14" y="14" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+          </svg>
+          Recursos
+        </a>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+          >Equipe</a
+        >
+        <a
+          class="bottom-sheet-item active"
+          href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            /></svg
+          >Configurações</a
+        >
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <path
+              d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+            /></svg
+          >Hotsite</a
+        >
+        <div
+          style="
+            padding: 0.75rem 1.25rem;
+            border-top: 1px solid var(--ba-secondary);
+            margin-top: 0.25rem;
+          "
+        >
+          <a
+            href="../../../../journeys/shared/staff-login.html"
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.875rem;
+              color: #dc2626;
+              font-size: 0.9375rem;
+              font-weight: 500;
+              text-decoration: none;
+            "
+            ><svg
+              width="20"
+              height="20"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" /></svg
+            >Sair</a
+          >
+        </div>
+      </div> </template
+    >
+    <div id="root"></div>
+    <script>
+/* ---------- data: what an operator-published category preset would carry ---------- */
+const CATS = {
+  wash: { label: 'Lava-rápido', emoji: '🚗', art: 'um lava-rápido', tint: '#2455b4', style: 'Moderno', buffer: 30, rooms: ['Box 1', 'Box 2'], equip: ['Polidora'],
+    services: [['Lavagem simples', 30], ['Lavagem completa', 60], ['Higienização interna', 90]],
+    h1: ['Seu carro limpo, sem fila', 'Agende sua lavagem em poucos cliques', 'Cuidado completo para o seu carro'],
+    example: 'Ex.: Lavamos carros e SUVs, com hora marcada e sem fila de espera.',
+    roomAsk: 'Dois carros não podem usar o mesmo box ao mesmo tempo.', equipAsk: 'Um serviço pode precisar de um equipamento, como a polidora.' },
+  salon: { label: 'Salão ou barbearia', emoji: '💈', art: 'um salão', tint: '#59396f', style: 'Elegante', buffer: 15, rooms: [], equip: ['Lavatório 1', 'Lavatório 2'],
+    services: [['Corte', 45], ['Barba', 30], ['Coloração', 90]],
+    h1: ['Seu horário, do seu jeito', 'Agende seu corte em poucos cliques', 'Cuidado com o seu visual'],
+    example: 'Ex.: Cortes masculinos e femininos, barba e coloração, com hora marcada.',
+    roomAsk: 'Alguma sala precisa estar livre para atender?', equipAsk: 'Duas pessoas dividindo o mesmo lavatório não podem usá-lo juntas.' },
+  pet: { label: 'Pet shop', emoji: '🐶', art: 'um pet shop', tint: '#106858', style: 'Natural', buffer: 15, rooms: [], equip: ['Banheira', 'Mesa de tosa'],
+    services: [['Banho', 45], ['Tosa', 60], ['Banho e tosa', 90]],
+    h1: ['Banho e tosa sem estresse', 'Agende o banho do seu pet', 'Seu pet bem cuidado'],
+    example: 'Ex.: Banho e tosa para cães e gatos de todos os portes.',
+    roomAsk: 'Alguma sala precisa estar livre para atender?', equipAsk: 'Dois pets podem precisar da mesma banheira no mesmo horário.' },
+  clinic: { label: 'Clínica ou consultório', emoji: '🦷', art: 'uma clínica', tint: '#2455b4', style: 'Moderno', buffer: 10, rooms: ['Consultório 1'], equip: ['Raio X'],
+    services: [['Consulta', 30], ['Limpeza', 45], ['Retorno', 20]],
+    h1: ['Cuidar de você começa aqui', 'Agende sua consulta online', 'Atendimento com hora marcada'],
+    example: 'Ex.: Consultas e limpeza odontológica, com agendamento online.',
+    roomAsk: 'O profissional pode estar livre enquanto o consultório está ocupado.', equipAsk: 'Algum procedimento usa um aparelho compartilhado?' },
+  spa: { label: 'Estética e spa', emoji: '🧖', art: 'um espaço de estética e bem-estar', tint: '#106858', style: 'Natural', buffer: 10, rooms: ['Sala de massagem 1', 'Sala de massagem 2'], equip: ['Aparelho de estética'],
+    services: [['Massagem', 60], ['Limpeza de pele', 60], ['Ritual completo', 165]],
+    h1: ['Um momento só seu', 'Reserve seu tratamento em poucos cliques', 'Bem-estar com hora marcada'],
+    example: 'Ex.: Massagens, limpeza de pele e rituais de relaxamento.',
+    roomAsk: 'Dois terapeutas livres não bastam se só há uma sala de massagem.', equipAsk: 'Os tratamentos dividem algum aparelho?' },
+  law: { label: 'Advocacia e consultoria', emoji: '⚖️', art: 'um escritório', tint: '#59396f', style: 'Elegante', buffer: 0, rooms: ['Sala de reunião'], equip: [],
+    services: [['Consulta inicial', 60], ['Revisão de contrato', 90]],
+    h1: ['Agende sua conversa com o escritório', 'Atendimento com hora marcada', 'Orientação com clareza'],
+    example: 'Ex.: Atendimento jurídico presencial e por vídeo, com hora marcada.',
+    roomAsk: 'Uma consulta presencial reserva uma sala de reunião?', equipAsk: 'Algum atendimento precisa de equipamento?' },
+  other: { label: 'Outro', emoji: '✨', art: 'um negócio', tint: '#2455b4', style: 'Moderno', buffer: 0, rooms: ['Sala 1'], equip: [],
+    services: [['Atendimento', 60]],
+    h1: ['Agende seu horário online', 'Escolha o melhor horário para você', 'Atendimento com hora marcada'],
+    example: 'Ex.: Descreva o que você faz, para quem e como atende.',
+    roomAsk: 'Pense em algo que dois clientes não podem usar ao mesmo tempo.', equipAsk: 'Algum atendimento precisa de um equipamento?' },
+};
+const WEEK = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+const DAY_LONG = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+const STEPS = [['negocio', 'Negócio'], ['servicos', 'Serviços'], ['horarios', 'Horários'], ['site', 'Site'], ['no-ar', 'No ar']];
+const OPTIONAL_MODULES = [['about', 'Sobre nós'], ['how', 'Como funciona'], ['gallery', 'Fotos'], ['testimonials', 'Depoimentos'], ['contact', 'Contato'], ['lead', 'Formulário de contato']];
+const BASE = new Date(2026, 11, 14); // fictional "today": Monday 14 Dec 2026
+const DASHBOARD_HOME = '../../../../journeys/staff/prototypes/agenda/00-agenda.html';
+const HOTSITE_EDITOR = '../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html';
+
+/* ---------- state ---------- */
+const q = new URLSearchParams(location.search);
+let uid = 10;
+function weekDays(on, open, close) { return WEEK.map((_, i) => ({ on: !!on[i], open, close })); }
+function fresh() {
+  return {
+    step: 0, name: 'Studio Bella', cat: null,
+    team: false,
+    roster: [
+      { id: 'owner', name: 'Ana Pereira', email: 'ana@example.com', role: 'Gerente', on: true },
+      { id: 'bia', name: 'Bia Lima', email: 'bia@example.com', role: 'Equipe', on: false },
+      { id: 'jo', name: 'Joana Santos', email: 'joana@example.com', role: 'Equipe', pending: true, on: false },
+    ],
+    invite: null,
+    useRoom: false, useEquip: false, rooms: [], equip: [], addRoom: '', addEquip: '',
+    services: [],
+    hours: weekDays([1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'), auto: false, buffer: 0,
+    modules: { about: true, how: true, gallery: false, testimonials: false, contact: false, lead: false },
+    whatsapp: '', desc: '',
+    texts: { h1: { v: '', st: 'def', i: 0 }, sub: { v: '', st: 'def', i: 0 }, about: { v: '', st: 'def', i: 0 }, how: { v: '', st: 'def', i: 0 } },
+    generated: false, published: false,
+  };
+}
+let s = fresh();
+const tools = { aiDown: false, failPublish: false };
+let ui = { generating: false, error: '', fields: {}, ai: false, note: '' };
+
+const el = (id) => document.getElementById(id);
+const cat = () => CATS[s.cat] || CATS.other;
+const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const num = (v) => Number(String(v).replace(',', '.'));
+const money = (v) => (v === '' ? 'Preço a definir' : num(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const profs = () => s.roster.filter((m) => m.on);
+const on = () => s.services.filter((x) => x.on && x.name.trim());
+const priced = (x) => num(x.price) > 0;
+const dur = (x) => (x.split ? x.parts.reduce((t, p, i) => t + num(p[1]) + (i < x.parts.length - 1 ? num(p[2]) : 0), 0) : Number(x.min));
+const slug = () => s.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const names = (ids) => ids.map((id) => s.roster.find((m) => m.id === id)?.name.split(' ')[0]).filter(Boolean);
+
+function newService(name, min) {
+  return { id: ++uid, name, min, price: '', on: true, staff: profs().map((m) => m.id), room: [...s.rooms], equip: [...s.equip], needs: { room: true, equip: true }, mode: 'CUSTOMER', split: false, parts: [] };
+}
+function setCategory(key) {
+  s.cat = key; s.generated = false;
+  s.services = CATS[key].services.map(([n, m]) => newService(n, m));
+  s.buffer = CATS[key].buffer; syncTexts(true, true);
+}
+
+/* ---------- text drafts: only the manager's words + data already entered ---------- */
+const firstSentence = (t) => t.split(/[.!?\n]/).map((x) => x.trim()).find(Boolean) || '';
+const endDot = (t) => (t.trim() ? t.trim().replace(/[.!?]*$/, '.') : '');
+const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a.at(-1) : a[0] || '');
+function gen(field, i, plain = false) {
+  const c = cat(), n = s.name, d = plain ? '' : s.desc.trim(), nm = on().map((x) => x.name.toLowerCase());
+  if (field === 'h1') return c.h1[i % c.h1.length];
+  if (field === 'sub') { const f = firstSentence(d); return [f ? endDot(f) + ' Escolha o serviço e veja os horários livres.' : 'Escolha o serviço, veja os horários livres e agende online.', 'Agende online, sem troca de mensagens. É rápido e você escolhe o melhor horário.', f ? endDot(f) : 'Atendimento com hora marcada.'][i % 3]; }
+  if (field === 'about') return [`${n} é ${c.art}. ${d ? endDot(d) + ' ' : ''}Agende online e escolha o horário que combina com você.`, `${nm.length ? 'Aqui você encontra ' + list(nm) + '. ' : ''}${d ? endDot(d) + ' ' : ''}O agendamento é online, em poucos cliques.`, `${d ? endDot(d) + ' ' : ''}Conheça ${n} e escolha seu horário sem complicação.`][i % 3];
+  const last = s.auto ? 'Receba a confirmação na hora' : `Aguarde a confirmação de ${n}`;
+  return [['Escolha o serviço', 'Veja os horários livres', last], ['Selecione o serviço', 'Escolha dia e horário', last], ['Diga o que precisa', 'Reserve o melhor horário', last]][i % 3].join('\n');
+}
+function syncTexts(includeSuggested = false, all = false) {
+  for (const f of ['h1', 'sub', 'about', 'how']) { const t = s.texts[f]; if (t.st === 'def' || all) { t.v = gen(f, 0, true); t.st = 'def'; t.i = 0; } else if (t.st === 'sug' && includeSuggested) t.v = gen(f, t.i); }
+}
+
+/* ---------- availability: illustrative, from the manager's own hours and the first service ---------- */
+const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function nextSlots(max = 4) {
+  const svc = on()[0];
+  if (!svc) return [];
+  const out = [];
+  for (let k = 1; k <= 14 && !out.length; k++) {
+    const day = new Date(BASE.getTime() + k * 864e5), i = (day.getDay() + 6) % 7, h = s.hours[i];
+    if (!h.on || mins(h.close) <= mins(h.open)) continue;
+    for (let m = mins(h.open); m + dur(svc) + Number(s.buffer || 0) <= mins(h.close) && out.length < max; m += 30)
+      out.push({ label: `${DAY_LONG[i].slice(0, 3)} ${day.getDate()} · ${hhmm(m)}`, long: `${DAY_LONG[i]}, ${day.getDate()} de dezembro às ${hhmm(m)}`, svc: svc.name });
+  }
+  return out;
+}
+
+/* ---------- validation: one summary in the action pane + a message under the field ---------- */
+function validate() {
+  const f = {}; let msg = '';
+  const fail = (key, text, summary) => { f[key] = text; msg = msg || summary || text; };
+  if (s.step === 1) {
+    if (!s.cat) fail('cat', 'Escolha o que você faz.');
+    if (!s.name.trim()) fail('name', 'Informe o nome do estabelecimento.');
+  }
+  if (s.step === 2) {
+    if (s.team && !profs().length) fail('team', 'Selecione pelo menos um profissional.');
+    if (s.useRoom && !s.rooms.length) fail('rooms', 'Informe pelo menos uma sala.');
+    if (s.useEquip && !s.equip.length) fail('equip', 'Informe pelo menos um equipamento.');
+    if (!on().length) fail('services', 'Adicione pelo menos um serviço.');
+    for (const x of on()) {
+      if (!priced(x)) fail('price.' + x.id, 'O preço deve ser maior que zero.', 'Informe o preço de cada serviço marcado.');
+      if (!(dur(x) > 0)) fail('dur.' + x.id, 'A duração deve ser maior que zero.');
+      if (x.split && x.parts.some((p) => !p[0].trim() || !(num(p[1]) > 0) || num(p[2]) < 0)) fail('parts.' + x.id, 'Dê um nome a cada etapa e confira os minutos.');
+      if (s.team && !x.staff.length) fail('staff.' + x.id, `Escolha quem faz ${x.name}.`);
+      if (s.useRoom && x.needs.room && !x.room.length) fail('room.' + x.id, 'Escolha uma sala elegível ou desmarque.');
+      if (s.useEquip && x.needs.equip && !x.equip.length) fail('equip.' + x.id, 'Escolha um equipamento elegível ou desmarque.');
+    }
+  }
+  if (s.step === 3) {
+    if (!s.hours.some((h) => h.on)) fail('hours', 'Abra pelo menos um dia.');
+    s.hours.forEach((h, i) => { if (h.on && mins(h.close) <= mins(h.open)) fail('hour.' + i, 'O fechamento deve ser depois da abertura.', 'Revise os horários de funcionamento.'); });
+    if (!(Number(s.buffer) >= 0)) fail('buffer', 'O intervalo não pode ser negativo.');
+  }
+  return { f, msg };
+}
+
+/* ---------- small view helpers, shaped like the real forms (journeys service/resource/team/settings) ---------- */
+const home = (label, cls = 'btn-secondary') => `<a class="${cls}" href="${DASHBOARD_HOME}">${label}</a>`;
+const btn = (label, act, cls = 'btn-secondary') => `<button type="button" class="${cls}" data-act="${act}">${label}</button>`;
+const invalid = (k) => (ui.fields[k] ? ' fb-field-invalid' : '');
+const msgOf = (k) => (ui.fields[k] ? `<p class="fb-field-msg" id="msg-${k}">${esc(ui.fields[k])}</p>` : '');
+const group = (label, control, hint = '', k = '') => `<div class="form-group"><label class="form-label">${label}</label>${control}${hint ? `<p class="form-hint">${hint}</p>` : ''}${msgOf(k)}</div>`;
+const input = (path, v, extra = '', k = '') => `<input class="form-input${invalid(k)}" data-in="${path}" value="${esc(v)}" ${extra}>`;
+const withPrefix = (path, v, k) => `<div class="input-prefix-group"><span class="input-prefix">R$</span><input class="form-input input-with-prefix${invalid(k)}" data-in="${path}" inputmode="decimal" placeholder="0,00" value="${esc(v)}"></div>`;
+const withSuffix = (path, v, suf, k) => `<div class="input-suffix-group"><input class="form-input input-with-suffix${invalid(k)}" data-in="${path}" inputmode="numeric" value="${esc(v)}"><span class="input-suffix">${suf}</span></div>`;
+const choice = (title, sub, act, on_) => `<button type="button" class="card model-card${on_ ? ' selected' : ''}" data-act="${act}" aria-pressed="${on_}"><p class="title">${title}</p><p class="sub">${sub}</p></button>`;
+const toggle = (title, sub, act, on_) => `<div class="toggle-row"><div><div class="toggle-label">${title}</div><div class="toggle-sub">${sub}</div></div><button type="button" class="toggle-switch${on_ ? ' on' : ''}" role="switch" aria-checked="${on_}" aria-label="${esc(title)}" data-act="${act}"><span class="toggle-knob"></span></button></div>`;
+const pill = (label, act, on_) => `<button type="button" class="filter-tab${on_ ? ' active' : ''}" data-act="${act}" aria-pressed="${on_}">${label}</button>`;
+const divider = (t) => `<p class="section-divider">${t}</p>`;
+const chip = (label, act) => `<span class="pool-chip">${esc(label)}<button type="button" data-act="${act}" aria-label="Remover ${esc(label)}">×</button></span>`;
+const addSelect = (id, options, placeholder) => `<select class="form-input" data-add="${id}" ${options.length ? '' : 'disabled'} aria-label="${placeholder}"><option value="">${placeholder}</option>${options.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`;
+const initials = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
+/* ---------- steps ---------- */
+function stepNegocio() {
+  return group('O que você faz? *', `<div class="pick-grid">${Object.entries(CATS).map(([k, c]) => `<button type="button" class="card model-card${s.cat === k ? ' selected' : ''}" data-act="cat:${k}" aria-pressed="${s.cat === k}"><p class="title">${c.emoji} ${c.label}</p></button>`).join('')}</div>`, 'Isso só prepara sugestões. Você pode mudar tudo depois.', 'cat')
+    + group('Nome do estabelecimento *', input('name', s.name, 'autocomplete="organization"', 'name'), '', 'name')
+    + group('Slug (endereço do site)', `<input class="form-input" value="${esc(slug())}" readonly aria-readonly="true" style="background:var(--ba-secondary)">`, 'O slug não pode ser alterado depois da criação do estabelecimento.');
+}
+function memberRow(m, i) {
+  return `<label class="member-row"><input type="checkbox" data-chk="person:${m.id}" ${m.on ? 'checked' : ''} aria-label="${esc(m.name)} recebe agendamentos"><div class="list-avatar list-avatar-${(i % 5) + 1}">${initials(m.name)}</div><div class="member-info"><div class="member-name">${esc(m.name)}${m.id === 'owner' ? ' (você)' : ''}</div><div class="member-meta">${esc(m.email)}</div></div><div class="member-right">${m.pending ? '<span class="badge-trial">Convite pendente</span>' : `<span class="badge-exempt">${m.role}</span>`}</div></label>`;
+}
+function inviteForm() {
+  const v = s.invite;
+  return `<div class="card invite-card"><div class="form-row"><div class="form-group"><label class="form-label">Nome *</label><input class="form-input${v.err.first ? ' fb-field-invalid' : ''}" data-in="invite.first" value="${esc(v.first)}">${v.err.first ? `<p class="fb-field-msg">${v.err.first}</p>` : ''}</div><div class="form-group"><label class="form-label">Sobrenome *</label><input class="form-input${v.err.last ? ' fb-field-invalid' : ''}" data-in="invite.last" value="${esc(v.last)}">${v.err.last ? `<p class="fb-field-msg">${v.err.last}</p>` : ''}</div></div>
+    <div class="form-group"><label class="form-label">E-mail *</label><input class="form-input${v.err.email ? ' fb-field-invalid' : ''}" data-in="invite.email" type="email" value="${esc(v.email)}">${v.err.email ? `<p class="fb-field-msg">${v.err.email}</p>` : '<p class="form-hint">O convite é enviado para este e-mail. A pessoa precisa entrar com uma conta Google que use o mesmo endereço. O convite expira em 7 dias.</p>'}</div>
+    <div class="flow">${btn('Enviar convite', 'sendInvite', 'btn-primary')}${btn('Cancelar', 'cancelInvite')}</div><p class="form-hint">Neste protótipo nenhum e-mail é enviado. A pessoa já pode receber agendamentos enquanto o convite está pendente.</p></div>`;
+}
+function eligible(x) {
+  let h = '';
+  if (s.team) {
+    const free = profs().filter((m) => !x.staff.includes(m.id));
+    h += `<div class="elig"><label class="form-label">Profissional · Elegíveis (${x.staff.length})</label><div class="chips">${x.staff.map((id) => chip(s.roster.find((m) => m.id === id).name, `unstaff:${x.id}:${id}`)).join('')}</div>${addSelect('staff:' + x.id, free.map((m) => [m.id, m.name]), '+ Adicionar profissional elegível…')}${msgOf('staff.' + x.id)}
+      ${x.staff.length > 1 ? `<label class="form-label" style="margin-top:.75rem">Como é escolhido dentro do grupo elegível?</label><label class="radio-row"><input type="radio" name="mode-${x.id}" data-act="mode:${x.id}:CUSTOMER" ${x.mode === 'CUSTOMER' ? 'checked' : ''}> Cliente escolhe entre ${list(names(x.staff))}</label><label class="radio-row"><input type="radio" name="mode-${x.id}" data-act="mode:${x.id}:AUTO" ${x.mode === 'AUTO' ? 'checked' : ''}> Sistema atribui automaticamente</label>` : ''}</div>`;
+  }
+  for (const [key, label, use, pool] of [['room', 'Sala', s.useRoom, s.rooms], ['equip', 'Equipamento', s.useEquip, s.equip]]) {
+    if (!use) continue;
+    const free = pool.filter((n) => !x[key].includes(n));
+    h += `<div class="elig"><label class="radio-row"><input type="checkbox" data-chk="need:${x.id}:${key}" ${x.needs[key] ? 'checked' : ''}> <b>${label}</b> · precisa para este serviço</label>${x.needs[key] ? `<label class="form-label">Elegíveis (${x[key].length})</label><div class="chips">${x[key].map((n) => chip(n, `unres:${x.id}:${key}:${esc(n)}`)).join('')}</div>${addSelect(key + ':' + x.id, free.map((n) => [n, n]), `+ Adicionar ${label.toLowerCase()} elegível…`)}${msgOf(key + '.' + x.id)}` : ''}</div>`;
+  }
+  return h;
+}
+function legs(x) {
+  const total = dur(x);
+  return `<div class="legs"><p class="form-label">Etapas ordenadas</p><p class="form-hint" style="margin-top:0">Cada etapa tem sua duração e o tempo de transição até a próxima. Um serviço com etapas tem duração fixa, a soma delas.</p>
+    ${x.parts.map((p, i) => `<div class="leg"><div class="form-row"><div class="form-group"><label class="form-label">Nome da etapa</label><input class="form-input" data-in="part.${x.id}.${i}.0" value="${esc(p[0])}"></div><div class="form-group"><label class="form-label">Duração</label>${withSuffix(`part.${x.id}.${i}.1`, p[1], 'min')}</div></div>${i < x.parts.length - 1 ? `<div class="form-group"><label class="form-label">Transição até a próxima etapa</label>${withSuffix(`part.${x.id}.${i}.2`, p[2], 'min')}</div>` : ''}${x.parts.length > 2 ? btn('Remover', `delpart:${x.id}:${i}`, 'text') : ''}</div>`).join('')}
+    ${msgOf('parts.' + x.id)}<div class="flow">${btn('+ Adicionar etapa', `addpart:${x.id}`)}${btn('Usar duração única', `single:${x.id}`, 'text')}</div><p class="form-hint"><b>Duração total:</b> ${total} min</p></div>`;
+}
+function serviceBlock(x) {
+  const duration = x.split ? `<div class="input-suffix-group"><input class="form-input input-with-suffix" value="${dur(x)}" readonly aria-readonly="true" style="background:var(--ba-secondary)"><span class="input-suffix">min</span></div>` : withSuffix(`svc.${x.id}.min`, x.min, 'min', 'dur.' + x.id);
+  return `<div class="svc-block${x.on ? '' : ' off'}"><div class="svc-head"><b>${esc(x.name || 'Novo serviço')}</b><button type="button" class="mini" data-act="delsvc:${x.id}" aria-label="Remover serviço ${esc(x.name || 'Novo serviço')}">× Remover</button></div>
+    ${x.on ? `<div class="form-group"><label class="form-label">Nome do serviço *</label>${input(`svc.${x.id}.name`, x.name)}</div>
+    <div class="form-row"><div class="form-group" style="margin-bottom:0"><label class="form-label">Preço *</label>${withPrefix(`svc.${x.id}.price`, x.price, 'price.' + x.id)}${msgOf('price.' + x.id)}</div><div class="form-group" style="margin-bottom:0"><label class="form-label">Duração *</label>${duration}${x.split ? '<p class="form-hint">Calculada a partir das etapas (duração das etapas + transições).</p>' : ''}${msgOf('dur.' + x.id)}</div></div>
+    ${eligible(x)}${x.split ? legs(x) : btn('Dividir em etapas (jornada com múltiplas etapas)', `split:${x.id}`, 'text')}` : ''}</div>`;
+}
+function stepServicos() {
+  const c = cat();
+  return `${divider('Quem atende?')}<div class="model-picker">${choice('Só eu', 'Você atende os clientes sozinho(a)', 'team:no', !s.team)}${choice('Uma equipe', 'Mais de uma pessoa recebe agendamentos', 'team:yes', s.team)}</div>
+    ${s.team ? `<div class="reveal"><label class="form-label">Quem vai receber agendamentos?</label><div class="member-list">${s.roster.map(memberRow).join('')}</div>${msgOf('team')}${s.invite ? inviteForm() : btn('+ Convidar profissional', 'openInvite', 'text')}<p class="form-hint">Quem ainda não fez o primeiro acesso já pode receber agendamentos. Remover alguém daqui não remove o acesso ao painel.</p></div>` : ''}
+    ${divider('Espaços e equipamentos')}<p class="form-hint" style="margin-top:0">Para marcar um horário, o Ikaro também precisa verificar se há uma sala ou um equipamento livre? ${esc(c.roomAsk)}</p>
+    ${toggle('Sala', 'Uma sala específica é reservada', 'room:' + (s.useRoom ? 'no' : 'yes'), s.useRoom)}
+    ${s.useRoom ? `<div class="reveal"><label class="form-label">Quais são as salas?</label><div class="chips">${s.rooms.map((n) => chip(n, 'delroom:' + esc(n))).join('')}</div><div class="flow"><input class="form-input" data-in="addRoom" value="${esc(s.addRoom)}" placeholder="Ex: Sala 3" aria-label="Nome da sala">${btn('Adicionar', 'addroom')}</div>${msgOf('rooms')}</div>` : ''}
+    ${toggle('Equipamento', 'Um equipamento específico é reservado', 'equip:' + (s.useEquip ? 'no' : 'yes'), s.useEquip)}
+    ${s.useEquip ? `<div class="reveal"><label class="form-label">Quais são os equipamentos?</label><div class="chips">${s.equip.map((n) => chip(n, 'delequip:' + esc(n))).join('')}</div><div class="flow"><input class="form-input" data-in="addEquip" value="${esc(s.addEquip)}" placeholder="Ex: Secador" aria-label="Nome do equipamento">${btn('Adicionar', 'addequip')}</div><p class="form-hint">${esc(c.equipAsk)}</p>${msgOf('equip')}</div>` : ''}
+    ${divider('Serviços')}${msgOf('services')}${s.services.map(serviceBlock).join('')}${btn('+ Adicionar serviço', 'addSvc', 'text')}`;
+}
+function stepHorarios() {
+  const presets = [['Seg a Sex, 9h às 18h', [1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'], ['Seg a Sáb, 8h às 18h', [1, 1, 1, 1, 1, 1, 0], '08:00', '18:00'], ['Todos os dias, 9h às 20h', [1, 1, 1, 1, 1, 1, 1], '09:00', '20:00']];
+  const same = (p) => s.hours.every((h, i) => !!h.on === !!p[1][i] && (!h.on || (h.open === p[2] && h.close === p[3])));
+  const sl = nextSlots();
+  return `${divider('Horário de funcionamento')}<div class="chips">${presets.map((p, i) => pill(p[0], 'preset:' + i, same(p))).join('')}</div>
+    ${s.hours.map((h, i) => `<div class="week-row"><b>${WEEK[i]}</b><input type="time" class="form-input${invalid('hour.' + i)}" data-in="hour.${i}.open" value="${h.open}" ${h.on ? '' : 'disabled'} aria-label="${WEEK[i]}: abre"><input type="time" class="form-input${invalid('hour.' + i)}" data-in="hour.${i}.close" value="${h.close}" ${h.on ? '' : 'disabled'} aria-label="${WEEK[i]}: fecha"><label class="radio-row"><input type="checkbox" data-chk="closed:${i}" ${h.on ? '' : 'checked'}> Fechado</label>${msgOf('hour.' + i)}</div>`).join('')}${msgOf('hours')}
+    <p class="form-hint">Fuso horário: America/Sao_Paulo (Brasília). Definido no cadastro.</p>
+    ${divider('Agendamento')}${toggle('Aprovação automática', 'Aprova novos agendamentos sem revisão manual do staff', 'auto:' + (s.auto ? 'no' : 'yes'), s.auto)}
+    ${group('Buffer entre agendamentos', withSuffix('buffer', s.buffer, 'min', 'buffer'), `Tempo de preparo entre o fim de um serviço e o início do próximo.${cat().buffer ? ` Sugerido para ${cat().label.toLowerCase()}: ${cat().buffer} min.` : ''}`, 'buffer')}
+    <div class="summary" id="slot-note">${slotNote(sl)}</div>`;
+}
+function slotNote(sl = nextSlots()) {
+  if (!sl.length) return 'Abra pelo menos um dia com horários válidos para ver o primeiro horário livre.';
+  return `✅ Primeiro horário livre para <b>${esc(sl[0].svc)}</b>: <b>${esc(sl[0].long)}</b>.<div class="slot-list">${sl.map((x) => `<span class="slot-pill">${esc(x.label)}</span>`).join('')}</div><span class="form-hint">Exemplo calculado com seus horários, a duração do serviço e o buffer, sem ocupações anteriores.</span>`;
+}
+function textField(f, label, rows) {
+  const t = s.texts[f], tag = t.st === 'sug' ? '<span class="tag-ai">Sugestão automática</span>' : t.st === 'edit' ? '<span class="tag-edit">Editado por você</span>' : '<span class="tag-def">Texto padrão do modelo</span>';
+  return `<div class="form-group"><div class="field-head"><label class="form-label" for="t-${f}">${label}</label>${tag}</div><textarea id="t-${f}" class="form-textarea" rows="${rows}" data-in="text.${f}">${esc(t.v)}</textarea><div><button type="button" class="mini" data-act="regen:${f}" ${ui.generating ? 'disabled' : ''}>↻ Gerar outra opção</button> <button type="button" class="mini" data-act="reset:${f}">Voltar ao texto padrão</button></div></div>`;
+}
+function stepSite() {
+  const c = cat(), down = ui.ai;
+  return `${divider('Conte sobre seu negócio, com suas palavras')}<textarea class="form-textarea" data-in="desc" rows="3" placeholder="${esc(c.example)}" aria-label="Descrição do negócio">${esc(s.desc)}</textarea>
+    <div class="flow" style="margin-top:.75rem"><button type="button" class="btn-primary" data-act="generate" id="gen-btn" ${ui.generating || !s.desc.trim() ? 'disabled' : ''}>${ui.generating ? 'Escrevendo…' : s.generated ? '↻ Escrever de novo' : '✨ Escrever os textos para mim'}</button><span class="form-hint" style="align-self:center">${s.desc.trim() ? 'Usamos só o que você escreveu e os dados já informados.' : 'Escreva uma ou duas frases para liberar.'}</span></div>
+    ${down ? '<div class="fb fb-error" role="status" style="margin-top:.75rem"><span>As sugestões automáticas não estão disponíveis agora. Mantivemos o texto padrão do seu segmento. Você pode editar e tentar de novo mais tarde.</span></div>' : ''}
+    ${s.generated && !down ? '<div class="fb fb-success" role="status" style="margin-top:.75rem"><span>Textos sugeridos. Confira no site e ajuste o que quiser antes de publicar. Não incluímos prêmios, anos de experiência ou depoimentos que você não escreveu.</span></div>' : ''}
+    ${divider('Seu Hotsite · prévia do rascunho')}<output id="site-status" class="form-hint" style="display:block;margin:0 0 .5rem">${siteStatus()}</output><div id="canvas">${site(true)}</div>
+    <p class="form-hint">Estilo recomendado para ${esc(c.label.toLowerCase())}: <b>${c.style}</b>. Para comparar estilos, trocar logo e cores, use o <a href="${HOTSITE_EDITOR}">editor do Hotsite</a> depois de publicar.</p>
+    <p class="form-hint">Sem tempo agora? ${btn('Usar o texto padrão e continuar', 'skipText', 'text')}</p>`;
+}
+/* The Site step copies the real visual editor (VisualHotsiteEditorView): the site is the canvas, a click selects a
+   section, the inspector on the right lists the page structure or the fields of the selected section. */
+const SEC = { hero: 'Hero', services: 'Lista de serviços', about: 'Sobre', how: 'Bloco de conteúdo', gallery: 'Galeria', testimonials: 'Depoimentos', contact: 'Contato', lead: 'Formulário de leads' };
+const siteStatus = () => (ui.sel ? `Rascunho — selecionado: ${SEC[ui.sel]}` : 'Rascunho — selecione uma seção da prévia');
+function modRow(k) {
+  if (k === 'hero' || k === 'services') return `<div class="mod-row"><button type="button" class="mod-name" data-act="sec:${k}">${SEC[k]}</button><span class="tag-def">Sempre incluído</span></div>`;
+  const on_ = s.modules[k];
+  return `<div class="mod-row"><button type="button" class="mod-name" data-act="sec:${k}" ${on_ ? '' : 'disabled'}>${SEC[k]}</button><button type="button" class="toggle-switch${on_ ? ' on' : ''}" role="switch" aria-checked="${on_}" aria-label="Mostrar ${SEC[k]}" data-act="mod:${k}"><span class="toggle-knob"></span></button></div>`;
+}
+function inspector() {
+  const k = ui.sel;
+  if (!k) return `<h3 class="insp-title">Estrutura da página</h3><p class="form-hint" style="margin-top:0">Selecione uma seção da prévia para ver os detalhes.</p><div class="mods">${['hero', 'services', 'about', 'how', 'gallery', 'testimonials', 'contact', 'lead'].map(modRow).join('')}<div class="mod-row"><span class="mod-name">Chamada para agendamento</span><span class="tag-def">Sempre incluído</span></div><div class="mod-row"><span class="mod-name">Rodapé</span><span class="tag-def">Sempre incluído</span></div></div>`;
+  const more = `<p class="form-hint">Layout, botões e imagem: <a href="${HOTSITE_EDITOR}">editor do Hotsite</a>.</p>`;
+  let f = '';
+  if (k === 'hero') f = textField('h1', 'Título *', 2) + textField('sub', 'Subtítulo (opcional)', 3) + more;
+  else if (k === 'about') f = textField('about', 'Texto *', 5) + more;
+  else if (k === 'how') f = textField('how', 'Etapas (uma por linha)', 5) + more;
+  else if (k === 'contact') f = group('WhatsApp', input('whatsapp', s.whatsapp, 'type="tel" placeholder="(31) 99999-9999"'), 'Telefone, endereço e redes ficam em Configurações.') + more;
+  else if (k === 'services') f = `<p class="form-hint" style="margin-top:0">Os serviços e preços vêm da etapa Serviços.</p><div class="flow">${btn('Ir para Serviços', 'goto:2')}</div>`;
+  else f = `<p class="form-hint" style="margin-top:0">${k === 'gallery' ? 'As fotos' : k === 'testimonials' ? 'Os depoimentos' : 'O formulário'} são adicionados no <a href="${HOTSITE_EDITOR}">editor do Hotsite</a>.${k === 'testimonials' ? ' Não inventamos depoimentos.' : ''}</p>`;
+  return `<button type="button" class="mini" data-act="sec:none">← Voltar para organizar módulos</button><h3 class="insp-title">${SEC[k]}</h3>${f}`;
+}
+function updateSite() {
+  const cv = el('canvas'); if (cv) cv.innerHTML = site(true);
+  const st = el('site-status'); if (st) st.textContent = siteStatus();
+  const ins = el('inspector'); if (ins) ins.innerHTML = inspector();
+}
+function stepNoAr() {
+  const sl = nextSlots();
+  if (!s.published) {
+    const row = (t, sub, to) => `<div class="summary-row"><div><b>${t}</b><small>${sub}</small></div>${btn('Editar', 'goto:' + to, 'text')}</div>`;
+    return `${row(esc(s.name), esc(cat().label), 1)}${row(on().map((x) => `${esc(x.name)} · ${dur(x)} min · ${money(x.price)}`).join('<br>'), (s.team ? 'Equipe: ' + list(names(profs().map((m) => m.id))) : 'Só você') + (s.useRoom ? ' · Salas: ' + list(s.rooms) : '') + (s.useEquip ? ' · Equip.: ' + list(s.equip) : ''), 2)}${row(WEEK.filter((_, i) => s.hours[i].on).map((d) => d.slice(0, 3)).join(', '), `${s.auto ? 'Aprovação automática' : 'Você aprova cada pedido'} · buffer ${s.buffer || 0} min`, 3)}${row(`Site com ${4 + Object.values(s.modules).filter(Boolean).length} seções`, s.generated ? 'Textos sugeridos, revisados por você' : 'Textos padrão do segmento', 4)}
+      ${sl.length ? `<div class="summary">✅ Um cliente já conseguiria agendar <b>${esc(sl[0].svc)}</b> em <b>${esc(sl[0].long)}</b>.</div>` : ''}<div class="summary"><b>Ao colocar no ar:</b><br>✓ Seus serviços, horários e regras ficam ativos<br>✓ O site é publicado<br>✓ Seus clientes já podem agendar</div><p class="form-hint">Prefere revisar antes? Use “Salvar sem publicar” e publique depois na página do Hotsite. Você pode alterar tudo depois em Serviços, Recursos, Equipe, Horários e Configurações.</p>`;
+  }
+  const link = `ikaro.invalid/${slug()}`, msg = `Agora você pode agendar na ${s.name} online: https://${link}`;
+  return `<div class="summary"><b>Seu link está no ar.</b> Seus clientes já podem agendar. Compartilhe e veja o primeiro pedido chegar.</div>
+    <p class="linkbox" style="margin:.75rem 0 0">🔗 ${esc(link)}</p><p class="form-hint">Endereço de exemplo. Nada foi publicado de verdade.</p>
+    <div class="share"><div><a class="btn-primary" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>${btn('Copiar link', 'copy')}<p class="form-hint">Dica: coloque o link na bio do Instagram.</p></div><canvas class="qr" id="qr" width="25" height="25" aria-label="QR code de exemplo"></canvas></div>
+    ${divider('Próximos passos')}<a class="card step-link" href="${HOTSITE_EDITOR}"><b>🎨 Personalizar o site no editor</b><br><small>Estilos, logo, cores e fotos. Abre o editor do Hotsite.</small></a><a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-hotsite.html" target="_blank" rel="noopener"><b>👀 Ver como cliente</b><br><small>Abre o seu site como um cliente que ainda não entrou.</small></a><a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-login.html" target="_blank" rel="noopener"><b>🔑 Entrar como cliente</b><br><small>Entre com o Google na área do cliente (Minha conta) do seu site. Use uma janela anônima para manter o painel aberto.</small></a><a class="card step-link" href="manager-01-setup.html?case=${s.cat === 'other' || !s.cat ? 'wash' : s.cat}&page=try"><b>🧪 Testar um agendamento como cliente</b><br><small>Simulação, sem reservar horário nem enviar mensagens.</small></a><a class="card step-link" href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"><b>⚙️ Completar contato e endereço</b><br><small>Telefone, endereço e redes sociais em Configurações.</small></a>`;
+}
+
+/* ---------- website preview (tenant branded; reuses .frame / .hero / .inside) ---------- */
+function site(edit) {
+  const c = cat(), a = on(), how = s.texts.how.v.split('\n').filter(Boolean);
+  const w = (k, cls, html) => edit
+    ? `<div class="${cls} sec${ui.sel === k ? ' is-selected' : ''}" role="button" tabindex="0" data-act="sec:${k}" aria-pressed="${ui.sel === k}" aria-label="Selecionar seção: ${SEC[k]}">${ui.sel === k ? '<span class="sel-badge">Selecionado</span>' : ''}${html}</div>`
+    : `<div class="${cls}">${html}</div>`;
+  return `<div class="frame" style="--tint:${c.tint}">${edit ? '' : `<div class="state ${s.published ? 'live' : 'draft'}">${s.published ? 'Publicado (exemplo)' : 'Rascunho: ainda não publicado'}</div>`}<header>${esc(s.name || 'Seu negócio')}</header>
+    ${w('hero', 'hero', `<small>${s.cat ? esc(c.label) : 'Seu segmento'}</small><h2>${esc(s.texts.h1.v || gen('h1', 0, true))}</h2><p>${esc(s.texts.sub.v || gen('sub', 0, true))}</p><span class="cta">Agendar horário</span>`)}
+    ${w('services', 'inside', `<h6>Serviços</h6>${a.length ? a.map((x) => `<div class="line"><div>${esc(x.name)}<small>${dur(x)} min${s.team && x.staff.length ? ' · com ' + esc(list(names(x.staff))) : ''}</small></div><b>${x.price === '' ? 'R$ —' : money(x.price)}</b></div>`).join('') : '<div class="ph">Seus serviços aparecem aqui</div>'}`)}
+    ${s.modules.about ? w('about', 'inside', `<h6>Sobre nós</h6><p>${esc(s.texts.about.v)}</p>`) : ''}
+    ${s.modules.how ? w('how', 'inside', `<h6>Como funciona</h6><ol>${how.map((h) => `<li>${esc(h)}</li>`).join('')}</ol>`) : ''}
+    ${s.modules.gallery ? w('gallery', 'inside', '<h6>Fotos</h6><div class="grid3"><div class="ph">Foto</div><div class="ph">Foto</div><div class="ph">Foto</div></div>') : ''}
+    ${s.modules.testimonials ? w('testimonials', 'inside', '<h6>Depoimentos</h6><div class="ph">Os depoimentos dos seus clientes aparecerão aqui.</div>') : ''}
+    ${s.modules.contact ? w('contact', 'inside', `<h6>Contato</h6>${s.whatsapp ? 'WhatsApp: ' + esc(s.whatsapp) : '<div class="ph">Adicione seu WhatsApp</div>'}`) : ''}
+    ${s.modules.lead ? w('lead', 'inside', '<h6>Fale com a gente</h6><div class="ph">Formulário de contato</div>') : ''}
+    <div class="inside" style="text-align:center;font-size:.6875rem;opacity:.6">${esc(s.name)} · feito com Ikaro</div></div>`;
+}
+/* ---------- page assembly: dashboard shell + tabs + form + action pane (fb-layout) ---------- */
+const HINTS = ['Leva cerca de 3 minutos.', 'Tudo isso pode ser alterado depois em Configurações.', 'Equipe, salas, equipamentos e etapas podem ser ajustados depois em Equipe, Recursos e Serviços. A duração só afeta novos agendamentos.', 'Os horários valem para novos agendamentos. Horários em vigor imediatamente.', 'Os textos são rascunho. O site só fica público quando você publicar.', 'Colocar no ar ativa seus serviços e publica o site de uma vez. Para só salvar, use “Salvar sem publicar” e publique depois no Hotsite.'];
+const TITLES = ['Boas-vindas', 'Negócio', 'Serviços', 'Horários', 'Site', 'No ar'];
+function body() {
+  switch (s.step) {
+    case 0: return `<p class="form-hint" style="font-size:.9375rem;opacity:.8;margin:0 0 1rem">Em cerca de 3 minutos você terá um link para seus clientes agendarem. Depois você ajusta tudo em Serviços, Equipe, Horários e Configurações.</p><ol class="welcome"><li><b>O que você faz</b> e como atende</li><li><b>Serviços</b> e preços</li><li><b>Horários</b> de atendimento</li><li><b>Seu site</b>, com textos sugeridos</li><li><b>Link no ar</b>, pronto para compartilhar no WhatsApp</li></ol>`;
+    case 1: return stepNegocio();
+    case 2: return stepServicos();
+    case 3: return stepHorarios();
+    case 4: return stepSite();
+    default: return stepNoAr();
+  }
+}
+function tabs() {
+  if (s.step === 0) return '';
+  return `<div class="f-tabs" role="tablist" aria-label="Etapas">${STEPS.map(([k, l], i) => { const n = i + 1, done = n < s.step || (n === 5 && s.published); return `<button type="button" role="tab" class="f-tab${n === s.step ? ' active' : ''}" aria-selected="${n === s.step}" data-act="goto:${n}" ${n > s.step && !done ? 'disabled' : ''}>${done && n !== s.step ? '✓ ' : ''}${l}</button>`; }).join('')}</div>`;
+}
+function controls() {
+  if (s.step === 0) return btn('Vamos começar', 'start', 'btn-primary') + home('Fazer depois');
+  if (s.step === 5) return s.published ? home('Ir para o painel', 'btn-primary') : btn('Colocar no ar', 'publish', 'btn-primary') + btn('Voltar', 'back') + home('Salvar sem publicar', 'text');
+  return btn('Continuar', 'next', 'btn-primary') + btn('Voltar', 'back');
+}
+function resultHtml() {
+  if (!ui.error) return ui.note ? `<div class="fb fb-success" role="status"><span>${esc(ui.note)}</span></div>` : '';
+  return `<div class="fb fb-error" role="alert"><span>${esc(ui.error)}</span></div>`;
+}
+function render() {
+  syncTexts();
+  const shell = el('manager-shell'), root = el('root');
+  root.replaceChildren(shell.content.cloneNode(true));
+  root.querySelector('.topbar-page-title').textContent = 'Configuração guiada';
+  for (const n of root.querySelectorAll('.sidebar-tenant-name,.topbar-tenant-name')) n.textContent = s.name;
+  for (const n of root.querySelectorAll('.sidebar-logo,.topbar-logo-mark')) n.textContent = (s.name || 'I')[0];
+  const sl = root.querySelector('.sidebar-tenant-slug'); if (sl) sl.textContent = '@' + slug();
+  for (const a of root.querySelectorAll('.sidebar-nav-item')) a.classList.toggle('active', a.href.includes('configuracoes'));
+  const showInsp = s.step === 4, mobile = matchMedia('(max-width:1023px)').matches;
+  const title = s.step === 0 ? `Vamos colocar o ${esc(s.name)} no ar?` : s.published && s.step === 5 ? 'Seu link está no ar' : TITLES[s.step];
+  const sub = s.step > 0 ? `Etapa ${Math.min(s.step, 5)} de 5 · ${STEPS[s.step - 1][1]}` : '';
+  root.querySelector('.dashboard-body').innerHTML = `<div class="fb-layout"><div class="form-col">${tabs()}<h2 class="page-title" tabindex="-1">${title}</h2>${sub ? `<p class="form-hint" style="margin:0 0 1rem">${sub}</p>` : ''}<fieldset>${body()}</fieldset>${mobile && showInsp ? `<div id="inspector" class="card insp">${inspector()}</div>` : ''}<footer class="tools"><a href="index.html">Índice do protótipo</a><label><input type="checkbox" data-tool="aiDown" ${tools.aiDown ? 'checked' : ''}> Simular: sugestão automática indisponível</label><label><input type="checkbox" data-tool="failPublish" ${tools.failPublish ? 'checked' : ''}> Simular: falha ao publicar</label>${btn('Reiniciar', 'restart', 'text')}<small>Dados fictícios · nada é salvo, publicado ou enviado</small></footer></div>
+    <aside class="fb-pane" aria-label="Ações"><div class="card"><div class="fb-buttons" id="desktop-controls"></div><hr><p class="pane-hint">${s.step === 5 && s.published ? 'Seu site está publicado. Para editar ou despublicar, use a página do Hotsite.' : HINTS[s.step]}</p></div><div id="desktop-result"></div>${!mobile && showInsp ? `<div id="inspector" class="card insp">${inspector()}</div>` : ''}</aside></div>`;
+  root.insertAdjacentHTML('beforeend', '<div class="fb-mobile-bar"><div id="mobile-result"></div><div id="mobile-controls" class="fb-buttons"></div></div>');
+  el(mobile ? 'mobile-controls' : 'desktop-controls').innerHTML = controls();
+  el(mobile ? 'mobile-result' : 'desktop-result').innerHTML = resultHtml();
+  if (mobile) { const c = el('mobile-controls'); const sec = c.querySelector('.btn-secondary'); if (sec) c.prepend(sec); }
+  if (s.step === 5 && s.published) drawQr();
+  document.title = TITLES[s.step] + ' · Ikaro';
+}
+function refreshLive() {
+  syncTexts();
+  const cv = el('canvas'); if (cv) cv.innerHTML = site(true);
+  const note = el('slot-note'); if (note) note.innerHTML = slotNote();
+}
+function drawQr() {
+  const cv = el('qr'); if (!cv) return; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 25, 25); x.fillStyle = '#111';
+  let seed = 7; for (const ch of s.name) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+  const r = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) if (r() > 0.5) x.fillRect(i, j, 1, 1);
+  for (const [ox, oy] of [[0, 0], [18, 0], [0, 18]]) { x.fillStyle = '#fff'; x.fillRect(ox, oy, 7, 7); x.fillStyle = '#111'; x.fillRect(ox, oy, 7, 7); x.fillStyle = '#fff'; x.fillRect(ox + 1, oy + 1, 5, 5); x.fillStyle = '#111'; x.fillRect(ox + 2, oy + 2, 3, 3); }
+}
+
+/* ---------- behavior ---------- */
+function focusTitle() { window.scrollTo(0, 0); document.querySelector('.page-title')?.focus({ preventScroll: true }); }
+function go(n) { s.step = n; ui.error = ''; ui.fields = {}; ui.note = ''; render(); focusTitle(); }
+function next() { const v = validate(); if (v.msg) { ui.error = v.msg; ui.fields = v.f; render(); return; } go(s.step + 1); }
+function toggleSelect(list_, v) { const i = list_.indexOf(v); if (i >= 0) list_.splice(i, 1); else list_.push(v); }
+function setTeam(yes) {
+  s.team = yes; const owner = s.roster[0]; owner.on = yes ? true : false;
+  for (const x of s.services) x.staff = yes ? profs().map((m) => m.id) : [];
+}
+function sendInvite() {
+  const v = s.invite; v.err = {};
+  if (!v.first.trim()) v.err.first = 'Informe o nome.'; if (!v.last.trim()) v.err.last = 'Informe o sobrenome.';
+  if (!/^\S+@\S+\.\S+$/.test(v.email)) v.err.email = 'E-mail inválido.';
+  if (Object.keys(v.err).length) { render(); return; }
+  const id = 'inv' + ++uid; s.roster.push({ id, name: `${v.first.trim()} ${v.last.trim()}`, email: v.email.trim(), role: 'Equipe', pending: true, on: true });
+  for (const x of s.services) x.staff.push(id);
+  s.invite = null; render();
+}
+const acts = {
+  start: () => go(1), next, back: () => go(Math.max(s.step - 1, 0)),
+  restart: () => { s = fresh(); ui = { generating: false, error: '', fields: {}, ai: false, note: '' }; render(); },
+  addSvc: () => { s.services.push(newService('Novo serviço', 30)); render(); },
+  openInvite: () => { s.invite = { first: '', last: '', email: '', err: {} }; render(); }, cancelInvite: () => { s.invite = null; render(); }, sendInvite,
+  addroom: () => { const n = s.addRoom.trim(); if (n && !s.rooms.includes(n)) { s.rooms.push(n); s.services.forEach((x) => x.room.push(n)); } s.addRoom = ''; render(); },
+  addequip: () => { const n = s.addEquip.trim(); if (n && !s.equip.includes(n)) { s.equip.push(n); s.services.forEach((x) => x.equip.push(n)); } s.addEquip = ''; render(); },
+  copy: () => { ui.note = 'Link copiado (exemplo).'; render(); setTimeout(() => { ui.note = ''; render(); }, 1800); },
+  skipText: () => { syncTexts(false, true); s.generated = false; go(5); },
+  publish: () => { if (tools.failPublish) { ui.error = 'Não foi possível publicar agora. Suas respostas continuam salvas. Tente novamente.'; render(); return; } s.published = true; ui.error = ''; render(); focusTitle(); },
+  generate: () => generate(),
+};
+function act(a) {
+  const [n, ...r] = a.split(':');
+  if (acts[n]) return acts[n]();
+  const svc = (id) => s.services.find((x) => x.id == id);
+  if (n === 'cat') { setCategory(r[0]); ui.error = ''; ui.fields = {}; if (s.useRoom) { s.rooms = [...CATS[r[0]].rooms]; } if (s.useEquip) { s.equip = [...CATS[r[0]].equip]; } s.services.forEach((x) => { x.room = [...s.rooms]; x.equip = [...s.equip]; x.staff = profs().map((m) => m.id); }); }
+  else if (n === 'goto') return go(Number(r[0]));
+  else if (n === 'team') setTeam(r[0] === 'yes');
+  else if (n === 'room') { s.useRoom = r[0] === 'yes'; if (s.useRoom && !s.rooms.length) s.rooms = [...cat().rooms]; s.services.forEach((x) => (x.room = [...s.rooms])); }
+  else if (n === 'equip') { s.useEquip = r[0] === 'yes'; if (s.useEquip && !s.equip.length) s.equip = [...cat().equip]; s.services.forEach((x) => (x.equip = [...s.equip])); }
+  else if (n === 'delroom') { s.rooms = s.rooms.filter((v) => v !== r.join(':')); s.services.forEach((x) => (x.room = x.room.filter((v) => v !== r.join(':')))); }
+  else if (n === 'delequip') { s.equip = s.equip.filter((v) => v !== r.join(':')); s.services.forEach((x) => (x.equip = x.equip.filter((v) => v !== r.join(':')))); }
+  else if (n === 'delsvc') s.services = s.services.filter((x) => x.id != r[0]);
+  else if (n === 'unstaff') svc(r[0]).staff = svc(r[0]).staff.filter((v) => v !== r[1]);
+  else if (n === 'unres') svc(r[0])[r[1]] = svc(r[0])[r[1]].filter((v) => v !== r.slice(2).join(':'));
+  else if (n === 'mode') svc(r[0]).mode = r[1];
+  else if (n === 'split') { const x = svc(r[0]); x.split = true; const a_ = Math.ceil(x.min / 2); x.parts = [['Primeira parte', a_, 0], ['Segunda parte', x.min - a_ || 15, 0]]; }
+  else if (n === 'single') { const x = svc(r[0]); x.min = dur(x); x.split = false; x.parts = []; }
+  else if (n === 'addpart') svc(r[0]).parts.push(['Nova etapa', 15, 0]);
+  else if (n === 'delpart') svc(r[0]).parts.splice(Number(r[1]), 1);
+  else if (n === 'preset') { const P = [[[1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'], [[1, 1, 1, 1, 1, 1, 0], '08:00', '18:00'], [[1, 1, 1, 1, 1, 1, 1], '09:00', '20:00']][r[0]]; s.hours = weekDays(P[0], P[1], P[2]); }
+  else if (n === 'auto') { s.auto = r[0] === 'yes'; syncTexts(true); }
+  else if (n === 'sec') { ui.sel = r[0] === 'none' ? null : r[0]; updateSite(); if (ui.sel && matchMedia('(max-width:1023px)').matches) el('inspector')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  else if (n === 'mod') { s.modules[r[0]] = !s.modules[r[0]]; if (ui.sel === r[0]) ui.sel = null; return updateSite(); }
+  else if (n === 'regen') { const t = s.texts[r[0]]; t.i += 1; t.v = gen(r[0], t.i); t.st = tools.aiDown ? 'def' : 'sug'; ui.ai = tools.aiDown; if (tools.aiDown) t.v = gen(r[0], 0, true); }
+  else if (n === 'reset') s.texts[r[0]] = { v: gen(r[0], 0, true), st: 'def', i: 0 };
+  render();
+}
+function generate() {
+  if (!s.desc.trim()) return;
+  ui.generating = true; ui.ai = false; render();
+  setTimeout(() => {
+    ui.generating = false;
+    if (tools.aiDown) { ui.ai = true; render(); return; }
+    for (const f of ['h1', 'sub', 'about', 'how']) { const t = s.texts[f]; t.i = t.st === 'sug' ? t.i + 1 : 0; t.v = gen(f, t.i); t.st = 'sug'; }
+    s.generated = true; render();
+  }, 900);
+}
+function onInput(e) {
+  const t = e.target, k = t.dataset.in, p = k.split('.');
+  if (['name', 'whatsapp', 'desc', 'addRoom', 'addEquip'].includes(k)) { s[k] = t.value; if (k === 'name') syncTexts(true); }
+  else if (k === 'buffer') s.buffer = t.value;
+  else if (p[0] === 'invite') s.invite[p[1]] = t.value;
+  else if (p[0] === 'svc') { const x = s.services.find((v) => v.id == p[1]); x[p[2]] = t.value; }
+  else if (p[0] === 'part') { const x = s.services.find((v) => v.id == p[1]); x.parts[Number(p[2])][Number(p[3])] = t.value; }
+  else if (p[0] === 'hour') s.hours[Number(p[1])][p[2]] = t.value;
+  else if (p[0] === 'text') { const tx = s.texts[p[1]]; tx.v = t.value; tx.st = 'edit'; const tag = t.closest('.form-group').querySelector('.tag-ai,.tag-def,.tag-edit'); if (tag) { tag.className = 'tag-edit'; tag.textContent = 'Editado por você'; } }
+  if (k === 'desc') { const b = el('gen-btn'); if (b) b.disabled = ui.generating || !s.desc.trim(); }
+  if (ui.error) { const v = validate(); if (!v.msg) { ui.error = ''; ui.fields = {}; render(); const f = document.querySelector(`[data-in="${k}"]`); f?.focus(); return; } }
+  refreshLive();
+}
+function onCheck(t) {
+  const [n, a, b] = t.dataset.chk.split(':');
+  if (n === 'person') { const m = s.roster.find((v) => v.id === a); m.on = t.checked; s.services.forEach((x) => { if (m.on) x.staff.push(m.id); else x.staff = x.staff.filter((v) => v !== m.id); }); }
+  else if (n === 'svcon') s.services.find((x) => x.id == a).on = t.checked;
+  else if (n === 'need') s.services.find((x) => x.id == a).needs[b] = t.checked;
+  else if (n === 'closed') s.hours[Number(a)].on = !t.checked;
+  render();
+}
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-act]'); if (!t || t.type === 'radio') return; if (t.tagName === 'A') return; e.preventDefault(); act(t.dataset.act); });
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('sec')) { e.preventDefault(); act(e.target.dataset.act); } });
+document.addEventListener('input', (e) => { if (e.target.dataset.in) onInput(e); });
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.chk) onCheck(t);
+  else if (t.dataset.tool) { tools[t.dataset.tool] = t.checked; ui.error = ''; render(); }
+  else if (t.dataset.add !== undefined) { const [kind, id] = t.dataset.add.split(':'), x = s.services.find((v) => v.id == id); if (t.value) { x[kind].push(t.value); render(); } }
+  else if (t.type === 'radio' && t.dataset.act) act(t.dataset.act);
+  else if (t.type === 'time') onInput(e);
+});
+matchMedia('(max-width:1023px)').addEventListener('change', render);
+
+/* ---------- boot: ?category=spa&step=3 (+ team=yes rooms=yes equipment=yes desc= published=yes state=aiDown) ---------- */
+(function boot() {
+  if (q.get('category') && CATS[q.get('category')]) {
+    setCategory(q.get('category'));
+    if (q.get('team') === 'yes') { s.roster[1].on = true; setTeam(true); s.roster[1].on = true; s.services.forEach((x) => (x.staff = profs().map((m) => m.id))); }
+    if (q.get('rooms') === 'yes') { s.useRoom = true; s.rooms = [...cat().rooms]; s.services.forEach((x) => (x.room = [...s.rooms])); }
+    if (q.get('equipment') === 'yes') { s.useEquip = true; s.equip = [...cat().equip]; s.services.forEach((x) => (x.equip = [...s.equip])); }
+    const step = Math.min(5, Math.max(1, Number(q.get('step')) || 1));
+    if (step > 2) s.services.forEach((x, i) => (x.price = String(40 + i * 30)));
+    if (q.get('desc')) s.desc = q.get('desc');
+    if (q.get('split') === 'yes' && s.services[0]) { const x = s.services[0]; x.split = true; x.parts = [['Primeira parte', 30, 5], ['Segunda parte', 60, 10]]; }
+    s.step = step; s.published = step === 5 && q.get('published') === 'yes';
+  }
+  if (q.get('state') === 'aiDown') tools.aiDown = true;
+  render();
+})();
+
+    </script>
+  </body>
+</html>

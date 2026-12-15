@@ -15,12 +15,12 @@ Count separately testable delivery stories including their unit, integration, UI
 | Delivery group                             | Candidates       | Work packages with story ranges                                                                                                                                    | Total |
 | ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
 | A · Catalog and shared setup               | 01–03, 08, 15–17 | Tenant-safe catalog storage and publication 2–3, operator authoring and validation 2–3, shared draft and conflict recovery 2–3, first-login routing and resume 1–2 | 7–11  |
-| B · First working appointment              | 02–04, 07, 09–10 | Typed block resolution and defaults 1–2, service and price editing 1–2, hours and policy 1–2, atomic apply and replay 2–3, readiness and pilot path 1–2            | 6–11  |
-| C · Website and rehearsal                  | 10–13            | Template previews and preservation 2–3, publication and sharing 1–2, service/slot rehearsal 2–3, manager outcome and completion 1–2                                | 6–10  |
+| B · First working appointment              | 02–04, 07, 09–10, 18 | Typed block resolution and defaults 1–2, service and price editing 1–2, hours and policy 1–2, atomic apply and replay 2–3, readiness and pilot path 1–2, golden-path steps and inline follow-ups 1–2 | 7–13  |
+| C · Website and rehearsal                  | 10–13, 19        | Template previews and preservation 2–3, publication and sharing 1–2, service/slot rehearsal 2–3, manager outcome and completion 1–2, website text drafting with fallback 2–4 | 8–14  |
 | D · Teams and mixed constraints            | 04–07, 09–10, 12 | Staff linking and invitation boundary 2–3, facility units and bulk eligibility 2–3, staged treatments 2–4, recompute and rehearsal parity across combinations 2–3  | 8–13  |
 | E · Existing businesses and operator depth | 08, 14–17        | Settings entry and current-data import 1–2, diff and impact 2–3, safe per-area apply and recovery 2–4, advanced preset preview and retirement 2–3                  | 7–12  |
 
-**Pilot A+B+C = 19–32 stories. Full A through E = 34–57 stories.** A includes a basic versioned release and archive guard. E adds lifecycle management and comparison across complex presets. B includes appointment bootstrap currently planned in M24. Do not count it a second time. Split or combine delivery groups only after the experiments below. No calendar estimate until comparable story throughput is available.
+**Pilot A+B+C = 22–38 stories. Full A through E = 37–63 stories.** The golden path (CAND-18) is counted in B as the default presentation over the same blocks, and website text drafting (CAND-19) in C. Both were added after the first estimate (19–32 and 34–57). A includes a basic versioned release and archive guard. E adds lifecycle management and comparison across complex presets. B includes appointment bootstrap currently planned in M24. Do not count it a second time. Split or combine delivery groups only after the experiments below. No calendar estimate until comparable story throughput is available.
 
 ## Dependency order
 
@@ -50,6 +50,7 @@ flowchart LR
 | Gap occupancy, same-professional continuity or concurrent units require new scheduling primitives | Size an independent Booking extension before promising affected D scenarios                    |
 | Full rehearsal must validate submission-only rules                                                | Estimate a side-effect-free decision API separately. The estimate covers read-only projection  |
 | Existing website editor lacks safe draft or conflict handling for the intended changes            | Scope version guards and recovery before C                                                     |
+| The chat-shaped model-provider port or the chatbot's accounting cannot serve single-turn drafting | Size a drafting port and separate tenant budget before C, or ship C with default copy only    |
 
 ## Pilot and release checks
 

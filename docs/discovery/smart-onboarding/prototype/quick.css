@@ -1,0 +1,127 @@
+/* Golden path page. The dashboard look comes from setup.css (tokens.css + feedback-pane.css + the
+   shared dashboard shell). The blocks below are the page-local form styles the real prototypes
+   repeat per page (staff/prototypes/servicos/02-service-create.html, manager/prototypes/equipe,
+   manager/prototypes/configuracoes, the f-tabs of the service editor). New in this file:
+   .reveal (a follow-up question shown after an answer, inside the same step), .pool-chip (the
+   eligible chips of the service Recursos tab) and the website preview details. */
+
+/* ---- form fields, as in the service-create prototype ---- */
+.form-group { margin-bottom: 1.25rem; min-width: 0; }
+.form-label { display: block; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: rgba(17, 24, 39, 0.45); margin-bottom: 0.375rem; }
+.form-input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--ba-secondary); border-radius: var(--ba-radius); padding: 0.6875rem 0.875rem; font-size: 0.9375rem; font-family: inherit; color: var(--ba-text); background: white; }
+.form-input:focus { outline: none; border-color: var(--ba-primary); }
+.form-input[disabled] { opacity: 0.5; }
+.form-textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--ba-secondary); border-radius: var(--ba-radius); padding: 0.6875rem 0.875rem; font-size: 0.9375rem; font-family: inherit; color: var(--ba-text); background: white; resize: vertical; min-height: 80px; }
+.form-hint { font-size: 0.8125rem; opacity: 0.5; color: var(--ba-text); margin-top: 0.375rem; }
+.form-hint a { color: #2563eb; opacity: 1; }
+.input-prefix-group, .input-suffix-group { position: relative; }
+.input-prefix { position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%); font-size: 0.9375rem; font-weight: 600; color: rgba(17, 24, 39, 0.45); pointer-events: none; }
+.input-with-prefix { padding-left: 2.25rem !important; }
+.input-suffix { position: absolute; right: 0.875rem; top: 50%; transform: translateY(-50%); font-size: 0.8125rem; color: rgba(17, 24, 39, 0.45); pointer-events: none; }
+.input-with-suffix { padding-right: 3.5rem !important; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem; }
+@media (max-width: 560px) { .form-row { grid-template-columns: 1fr; } }
+.section-divider { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: rgba(17, 24, 39, 0.35); margin: 1.5rem 0 0.75rem; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 0.875rem 1rem; border-radius: var(--ba-radius); background: var(--ba-secondary); margin-bottom: 0.75rem; gap: 1rem; }
+.toggle-label { font-size: 0.9375rem; font-weight: 600; color: var(--ba-text); }
+.toggle-sub { font-size: 0.8125rem; opacity: 0.55; margin-top: 0.125rem; }
+.toggle-switch { width: 2.75rem; height: 1.5rem; border-radius: 9999px; background: #d1d5db; position: relative; cursor: pointer; flex-shrink: 0; border: none; padding: 0; }
+.toggle-switch.on { background: var(--ba-primary); }
+.toggle-knob { position: absolute; top: 2px; left: 2px; width: 1.25rem; height: 1.25rem; border-radius: 9999px; background: white; transition: transform 0.15s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+.toggle-switch.on .toggle-knob { transform: translateX(1.25rem); }
+.model-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; }
+@media (max-width: 560px) { .model-picker { grid-template-columns: 1fr; } }
+.model-card { padding: 1rem; cursor: pointer; }
+.model-card p.title { font-weight: 700; color: var(--ba-text); margin-bottom: 0.25rem; }
+.model-card p.sub { font-size: 0.8125rem; opacity: 0.6; }
+.model-card.selected { border: 2px solid #2563eb; background: var(--ba-secondary); }
+.radio-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; margin: 0.25rem 0; cursor: pointer; }
+
+/* ---- tabs for the steps (the f-tabs / editor-tab pattern of the service and hotsite editors) ---- */
+.f-tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--ba-secondary); margin-bottom: 1rem; overflow-x: auto; }
+.f-tab { padding: 0.625rem 0; font-size: 0.9375rem; font-weight: 400; color: rgba(17, 24, 39, 0.55); background: none; border: 0; border-bottom: 2px solid transparent; white-space: nowrap; cursor: pointer; }
+.f-tab.active { color: var(--ba-text); font-weight: 600; border-bottom-color: #2563eb; }
+.f-tab[disabled] { cursor: default; opacity: 0.45; }
+.page-title { font-size: 1.125rem; font-weight: 700; margin-bottom: 0.25rem; }
+
+/* ---- follow-up questions revealed inline ---- */
+.reveal { border-left: 3px solid #2563eb; padding-left: 0.875rem; margin: 0.25rem 0 1rem; }
+.invite-card { padding: 1rem; margin: 0.5rem 0; }
+.member-list { border: 1px solid var(--ba-secondary); border-radius: var(--ba-radius); background: white; margin-bottom: 0.5rem; }
+.member-list .member-row { cursor: pointer; }
+.svc-block { border: 1px solid var(--ba-secondary); border-radius: var(--ba-radius); padding: 1rem; margin-bottom: 0.75rem; background: white; }
+.svc-block.off { opacity: 0.6; }
+.elig { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--ba-secondary); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0.25rem 0 0.5rem; }
+.pool-chip { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 9999px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 0.25rem 0.625rem; font-size: 0.75rem; font-weight: 600; }
+.pool-chip button { background: none; border: 0; color: inherit; font-size: 0.875rem; padding: 0 0.125rem; }
+.filter-tab.locked { background: #f3f4f6; border-color: #e5e7eb; color: #4b5563; cursor: default; }
+.leg { border: 1px dashed #cbd5e1; border-radius: var(--ba-radius); padding: 0.75rem; margin-bottom: 0.5rem; }
+.legs { margin-top: 1rem; }
+.week-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+.week-row .fb-field-msg { grid-column: 2 / -1; margin: 0; }
+@media (max-width: 560px) { .week-row { grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr); } .week-row .radio-row { grid-column: 2 / -1; } }
+.welcome { padding-left: 1.25rem; display: grid; gap: 0.375rem; }
+.summary-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--ba-secondary); align-items: flex-start; }
+.summary-row small { display: block; opacity: 0.6; }
+.summary { margin: 0.75rem 0; }
+.slot-list { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.375rem 0; }
+.slot-pill { font-size: 0.8125rem; font-weight: 600; padding: 0.125rem 0.5rem; border-radius: 6px; background: #dcfce7; color: #166534; }
+.field-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.tag-ai, .tag-edit, .tag-def { font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; white-space: nowrap; margin-bottom: 0.375rem; }
+.tag-ai { background: #dbeafe; color: #1d4ed8; }
+.tag-edit { background: #dcfce7; color: #166534; }
+.tag-def { background: #f3f4f6; color: #4b5563; }
+.mini { font: inherit; font-size: 0.75rem; font-weight: 700; color: #2563eb; background: none; border: 0; padding: 0.25rem 0; margin-right: 0.5rem; }
+.share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; margin-top: 0.75rem; }
+.share > div { display: grid; gap: 0.5rem; }
+.share a.btn-primary, .share button { text-align: center; text-decoration: none; }
+@media (max-width: 560px) { .share { grid-template-columns: 1fr; } }
+.qr { width: 7rem; height: 7rem; image-rendering: pixelated; border: 1px solid var(--ba-secondary); border-radius: 8px; padding: 0.25rem; background: #fff; }
+a.step-link { display: block; text-decoration: none; color: inherit; margin-bottom: 0.5rem; padding: 0.875rem 1rem; }
+a.step-link:hover { border-color: #2563eb; }
+.meter { height: 0.5rem; background: #e5e7eb; border-radius: 9999px; overflow: hidden; margin: 0.5rem 0; }
+.meter > i { display: block; height: 100%; background: #2563eb; }
+.pane-hint { font-size: 0.75rem; opacity: 0.5; color: var(--ba-text); line-height: 1.5; }
+.fb-pane hr { border: none; border-top: 1px solid var(--ba-secondary); margin: 1rem 0; }
+footer.tools { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; font-size: 0.8125rem; }
+
+/* ---- website preview (the only tenant-branded area; reuses .frame / .hero / .inside) ---- */
+.frame .state { text-align: center; font-size: 0.6875rem; font-weight: 700; padding: 0.25rem; }
+.frame .state.draft { background: #fef3c7; color: #92400e; }
+.frame .state.live { background: #dcfce7; color: #166534; }
+.frame .cta { display: inline-block; background: #fff; color: var(--tint); font-weight: 700; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.8125rem; }
+.frame .hero h2 { font-size: 1.25rem; }
+.frame .hero p { margin: 0.375rem 0 0.875rem; font-size: 0.8125rem; }
+.frame .inside h6 { font-size: 0.875rem; color: var(--tint); margin-bottom: 0.375rem; }
+.frame .inside + .inside { border-top: 1px solid #f0f0f0; }
+.frame .inside p, .frame .inside ol { font-size: 0.8125rem; }
+.frame .inside ol { padding-left: 1.125rem; }
+.frame .line { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px dashed #e5e7eb; font-size: 0.8125rem; }
+.frame .line small { display: block; opacity: 0.6; }
+.frame .chip { display: inline-block; margin: 0.125rem; padding: 0.125rem 0.5rem; border: 1px solid var(--tint); color: var(--tint); border-radius: 6px; font-weight: 600; font-size: 0.75rem; }
+.frame .ph { background: #f3f4f6; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 0.75rem; text-align: center; font-size: 0.75rem; opacity: 0.8; }
+.frame .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.375rem; }
+.preview-box { margin-top: 0.75rem; }
+
+/* "Salvar e sair" and "Salvar sem publicar" are links to the dashboard; same look as button.text */
+a.text { color: #2563eb; font-weight: 600; font-size: 0.8125rem; padding: 0.5rem 0; text-decoration: none; }
+a.text:hover { text-decoration: underline; }
+
+/* Site step = the real visual editor's model: the site is the canvas, the inspector holds the fields */
+.frame .sec { position: relative; cursor: pointer; }
+.frame .sec:hover { outline: 2px dashed #93c5fd; outline-offset: -2px; }
+.frame .sec:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.frame .sec.is-selected { outline: 2px solid #2563eb; outline-offset: -2px; }
+.sel-badge { position: absolute; top: 0.375rem; right: 0.375rem; z-index: 1; background: #2563eb; color: #fff; font-size: 0.625rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; }
+.insp { padding: 1rem; margin-top: 1rem; }
+.insp-title { font-size: 1rem; font-weight: 700; margin: 0.5rem 0; }
+.mods { display: grid; gap: 0.25rem; }
+.mod-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--ba-secondary); }
+.mod-name { font: inherit; font-size: 0.9375rem; font-weight: 600; color: var(--ba-text); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.mod-name[disabled] { cursor: default; opacity: 0.55; font-weight: 400; }
+button.mod-name:not([disabled]):hover { color: #2563eb; }
+span.mod-name { cursor: default; font-weight: 400; opacity: 0.8; }
+#canvas { margin-top: 0.25rem; }
+.svc-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }

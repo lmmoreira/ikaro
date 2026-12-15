@@ -12,7 +12,39 @@ Today the [dashboard root](../../../apps/web/app/dashboard/page.tsx) redirects t
 
 Show a compact dashboard checklist after leaving. “Continuar configuração” resumes the last relevant unanswered question. Under Settings, “Configuração guiada” opens current business data with choices to review everything or change one area. Explain what will change before applying.
 
-## Five chapters, one responsive journey
+## Golden path: the default first run
+
+[Open the prototype](prototype/manager-02-quick-start.html). Target: a live, shareable link in about three minutes. It is the default entry. It lives inside the dashboard shell, under Configurações, and every field, label and control is the one the manager will meet later in Serviços, Recursos, Equipe and Configurações, so setup teaches the product instead of hiding it.
+
+| Step (tab) | What the manager does | Immediate feedback |
+| ---------- | --------------------- | ------------------ |
+| Welcome | Sees five steps and “about 3 minutes”; can explore the panel instead | Name from signup |
+| 1 · Negócio | Picks a category, confirms the name; the slug is read-only | Nothing to preview yet: the site is shown only in step 4 |
+| 2 · Serviços | Answers “Quem atende?”, switches Sala and Equipamento on if needed, then fills each service: name, price, duration | Follow-ups appear in place (below). The manager sees the entered prices in the website preview from step 4 |
+| 3 · Horários | Taps a preset or edits the week (open, close, Fechado), chooses Aprovação automática, sets the buffer | First free slot is computed from those answers |
+| 4 · Site | Describes the business and taps “Escrever os textos para mim”. Then edits the site itself: a click on a section opens its core fields on the right, as in the Hotsite's visual editor | The site is the canvas and the preview at once, with “Rascunho — selecionado: Hero”. Skipping keeps the category's default copy |
+| 5 · No ar | Reviews a short summary that lists what going live does (services, hours and rules active, site published, customers can book), then taps “Colocar no ar” (one explicit action). “Salvar sem publicar” leaves the site for the Hotsite page | Link, WhatsApp message, QR code, Instagram tip, then three next steps |
+
+**Follow-ups appear where the answer needs them.** The manager is never sent elsewhere to finish a decision they just made:
+- “Uma equipe” reveals the member list, with the invite form (name, surname, e-mail) one tap away. A pending invite can already be scheduled.
+- Switching on “Sala” or “Equipamento” reveals their names, prefilled from the category.
+- Each service then shows its eligible professionals, rooms and equipment as chips (the Recursos tab's pattern), and, with two or more professionals, “Cliente escolhe” or “Sistema atribui automaticamente”.
+- “Dividir em etapas” opens the stage editor inside the service, and the duration becomes the calculated total.
+A solo manager answering “Só eu” and leaving both switches off sees none of this.
+
+**Rules this path demonstrates.**
+- Prices are never suggested. Price is the only required value per service that has no default.
+- The conservative default is one client at a time; capacity only grows when the manager adds eligible people, rooms or equipment.
+- An empty eligible list blocks the step. It never silently means “anyone”.
+- A failure in an optional step (text suggestions, publish) keeps every earlier answer and offers retry or skip.
+- Errors appear once in the action pane and under the field; on mobile the pane is the bottom bar and the website preview moves under the form. In the Site step there is no separate preview: the site is the canvas, a section click selects it and the inspector shows “Estrutura da página” (module list with switches) or the selected section's fields, copying `VisualHotsiteEditorView`; on mobile the inspector sits below the site. Only the Site step has a site view. Steps 1 to 3 and No ar have none: the review lists what goes live, and the published screen offers “Ver como cliente” instead of a preview.
+- There is no “Salvar e sair” in the steps: it is a three-minute flow. “Fazer depois” (welcome), “Salvar sem publicar” and “Ir para o painel” leave for the dashboard's first page (the agenda). The golden path has no save, pause or resume: answers live only while the page is open, which is acceptable for a three-minute flow. Leaving early simply returns to the dashboard.
+
+**After the link works.** Personalize the site in the existing editor, see the site as a customer, sign in to the customer area (Minha conta) through the real customer login, test a booking in the simulation, complete contact details in Configurações. There is no impersonation: signing in as a customer uses the ordinary Google customer login of the tenant.
+
+**Observe in the pilot.** Time to first free slot and to publish, price entry mistakes, which follow-ups solo and team managers open, whether managers accept, edit or discard drafted text, share-channel use. Compare against the full journey.
+
+## Five chapters, one responsive journey (deep path)
 
 | Chapter     | Example interaction                                                                 | Immediate feedback                                                         |
 | ----------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
