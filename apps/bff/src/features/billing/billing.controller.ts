@@ -70,6 +70,7 @@ import {
   BackendBillingReactivateSchema,
   BackendBillingSummarySchema,
 } from './billing.schemas';
+import { SkipActiveStaffCheck } from '../../shared/decorators/skip-active-staff-check.decorator';
 import { readTenantAccess } from './tenant-access.reader';
 
 // The billing slice's authenticated routes. The tenant always comes from the JWT (the backend client
@@ -87,6 +88,7 @@ export class BillingController {
   // tenant: no feature owns it, and every authenticated role may read it while suspended. The
   // backend port keeps the 300 s / 10 s cache.
   @Get('access')
+  @SkipActiveStaffCheck()
   async getAccess(@CurrentUser() user: CurrentUserPayload): Promise<BillingAccessResponse> {
     const access = await readTenantAccess(this.backendHttp, user.tenantId, this.logger);
     return toBillingAccessResponse(user.role, access);

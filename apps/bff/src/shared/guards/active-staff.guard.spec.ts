@@ -7,6 +7,8 @@ import { AxiosError } from 'axios';
 import { AuthErrorCode, BffErrorCode, StaffErrorCode } from '@ikaro/types';
 import { makeExecutionContext } from '../../test/execution-context.factory';
 import { BackendInternalClient } from '../http/backend-internal-client';
+import { SKIP_ACTIVE_STAFF_CHECK_KEY } from '../decorators/skip-active-staff-check.decorator';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ActiveStaffGuard } from './active-staff.guard';
 
 const STAFF_ID = '30000000-0000-4000-8000-000000000001';
@@ -29,9 +31,12 @@ function makeConfigService(): ConfigService {
   } as unknown as ConfigService;
 }
 
-function makeGuard(http: HttpService, isPublic = false): ActiveStaffGuard {
+function makeGuard(http: HttpService, isPublic = false, skipCheck = false): ActiveStaffGuard {
   const reflector = new Reflector();
-  jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(isPublic);
+  jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) => {
+    if (key === IS_PUBLIC_KEY) return isPublic;
+    return key === SKIP_ACTIVE_STAFF_CHECK_KEY ? skipCheck : false;
+  });
   return new ActiveStaffGuard(new BackendInternalClient(http, makeConfigService()), reflector);
 }
 
@@ -51,6 +56,24 @@ describe('ActiveStaffGuard', () => {
 
     expect(result).toBe(true);
     expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it('returns true for a @SkipActiveStaffCheck() route without calling backend (the access read of a purging tenant)', async () => {
+    const http = makeHttp(false);
+    const guard = makeGuard(http, false, true);
+
+    const result = await guard.canActivate(ctx(activeUser));
+
+    expect(result).toBe(true);
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it('still checks the staff member on a route without the marker', async () => {
+    const http = makeHttp(false);
+    const guard = makeGuard(http);
+
+    await expect(guard.canActivate(ctx(activeUser))).rejects.toMatchObject({ status: 403 });
+    expect(http.get).toHaveBeenCalled();
   });
 
   it('returns true for CUSTOMER role without calling backend', async () => {

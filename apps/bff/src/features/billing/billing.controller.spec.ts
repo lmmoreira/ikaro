@@ -12,6 +12,7 @@ import {
   BillingSummaryBuilder,
 } from '../../test/builders/billing-summary.builder';
 import { ROLES_KEY } from '../../shared/decorators/roles.decorator';
+import { SKIP_ACTIVE_STAFF_CHECK_KEY } from '../../shared/decorators/skip-active-staff-check.decorator';
 import type { CurrentUserPayload } from '../../shared/decorators/current-user.decorator';
 import { BillingController } from './billing.controller';
 
@@ -33,6 +34,17 @@ const BACKEND_ANSWER = {
   operational: false,
   features: [],
 };
+
+describe('BillingController access read marker (M27-S03)', () => {
+  it('skips the active-staff check on GET access only', () => {
+    const marked = (name: keyof BillingController) =>
+      Reflect.getMetadata(SKIP_ACTIVE_STAFF_CHECK_KEY, BillingController.prototype[name]) === true;
+
+    expect(marked('getAccess')).toBe(true);
+    expect(marked('getSummary')).toBe(false);
+    expect(marked('getIdentity')).toBe(false);
+  });
+});
 
 describe('BillingController', () => {
   it('reads the access of the tenant in the JWT from the backend internal endpoint', async () => {

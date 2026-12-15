@@ -10,6 +10,7 @@ import { AxiosError } from 'axios';
 import { Request } from 'express';
 import { AuthErrorCode, BffErrorCode, StaffErrorCode } from '@ikaro/types';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { SKIP_ACTIVE_STAFF_CHECK_KEY } from '../decorators/skip-active-staff-check.decorator';
 import { getCurrentUser } from '../decorators/current-user.decorator';
 import { BackendInternalClient } from '../http/backend-internal-client';
 import { throwProblemDetail } from '../http/problem-detail';
@@ -31,6 +32,12 @@ export class ActiveStaffGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) return true;
+
+    const skipCheck = this.reflector.getAllAndOverride<boolean>(SKIP_ACTIVE_STAFF_CHECK_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (skipCheck) return true;
 
     const req = context.switchToHttp().getRequest<Request>();
     const user = getCurrentUser(req);

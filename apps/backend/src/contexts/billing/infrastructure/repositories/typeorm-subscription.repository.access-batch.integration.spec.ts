@@ -222,6 +222,7 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
         entitledActive: newTenant(),
         exempt: newTenant(),
         trialing: newTenant(),
+        pastDue: newTenant(),
         suspended: newTenant(),
       };
       const unmarkedEntitled = newTenant();
@@ -233,6 +234,7 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
         exempt: true,
       });
       await seed(marked.trialing, 'TRIALING', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.pastDue, 'PAST_DUE', ['HOTSITE', 'LEAD_FORM'], { purgeRequested: true });
       await seed(marked.suspended, 'SUSPENDED', ['HOTSITE'], { purgeRequested: true });
       await seed(unmarkedEntitled, 'ACTIVE', ['HOTSITE', 'LEAD_FORM']);
 

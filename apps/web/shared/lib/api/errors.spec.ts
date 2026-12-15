@@ -9,6 +9,7 @@ import {
   ForbiddenError,
   isBillingDenial,
   isFeatureNotEntitledResponse,
+  isTenantSuspendedResponse,
   isSessionRejected,
   nullWhenNotEntitled,
   parseErrorBody,
@@ -40,6 +41,28 @@ describe('parseErrorBody', () => {
   it('resolves to an empty object when the body is empty', async () => {
     const res = new Response('');
     await expect(parseErrorBody(res)).resolves.toEqual({});
+  });
+});
+
+describe('isTenantSuspendedResponse', () => {
+  it('is true for the typed 403 of a suspended tenant, and leaves the body readable', async () => {
+    const res = new Response(JSON.stringify({ code: 'BILLING_TENANT_SUSPENDED' }), {
+      status: 403,
+    });
+
+    await expect(isTenantSuspendedResponse(res)).resolves.toBe(true);
+    await expect(res.json()).resolves.toEqual({ code: 'BILLING_TENANT_SUSPENDED' });
+  });
+
+  it.each([
+    [403, { code: 'BILLING_FEATURE_NOT_ENTITLED' }],
+    [403, { code: 'GENERIC_FORBIDDEN' }],
+    [500, { code: 'BILLING_TENANT_SUSPENDED' }],
+    [200, {}],
+  ])('is false for %s %j', async (status, body) => {
+    await expect(
+      isTenantSuspendedResponse(new Response(JSON.stringify(body), { status })),
+    ).resolves.toBe(false);
   });
 });
 
