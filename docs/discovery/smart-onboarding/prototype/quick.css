@@ -74,11 +74,6 @@
 .tag-edit { background: #dcfce7; color: #166534; }
 .tag-def { background: #f3f4f6; color: #4b5563; }
 .mini { font: inherit; font-size: 0.75rem; font-weight: 700; color: #2563eb; background: none; border: 0; padding: 0.25rem 0; margin-right: 0.5rem; }
-.share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; margin-top: 0.75rem; }
-.share > div { display: grid; gap: 0.5rem; }
-.share a.btn-primary, .share button { text-align: center; text-decoration: none; }
-@media (max-width: 560px) { .share { grid-template-columns: 1fr; } }
-.qr { width: 7rem; height: 7rem; image-rendering: pixelated; border: 1px solid var(--ba-secondary); border-radius: 8px; padding: 0.25rem; background: #fff; }
 a.step-link { display: block; text-decoration: none; color: inherit; margin-bottom: 0.5rem; padding: 0.875rem 1rem; }
 a.step-link:hover { border-color: #2563eb; }
 .meter { height: 0.5rem; background: #e5e7eb; border-radius: 9999px; overflow: hidden; margin: 0.5rem 0; }

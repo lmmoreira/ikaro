@@ -477,7 +477,7 @@ function fresh() {
     invite: null,
     useRoom: false, useEquip: false, rooms: [], equip: [], addRoom: '', addEquip: '',
     services: [],
-    hours: weekDays([1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'), auto: false, buffer: 0, sameHours: true,
+    hours: weekDays([1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'), auto: false, buffer: 0,
     modules: { about: true, how: true, gallery: false, testimonials: false, contact: false, lead: false },
     whatsapp: '', desc: '',
     texts: { h1: { v: '', st: 'def', i: 0 }, sub: { v: '', st: 'def', i: 0 }, about: { v: '', st: 'def', i: 0 }, how: { v: '', st: 'def', i: 0 } },
@@ -678,10 +678,9 @@ function stepHorarios() {
   const presets = [['Seg a Sex, 9h às 18h', [1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'], ['Seg a Sáb, 8h às 18h', [1, 1, 1, 1, 1, 1, 0], '08:00', '18:00'], ['Todos os dias, 9h às 20h', [1, 1, 1, 1, 1, 1, 1], '09:00', '20:00']];
   const same = (p) => s.hours.every((h, i) => !!h.on === !!p[1][i] && (!h.on || (h.open === p[2] && h.close === p[3])));
   const sl = nextSlots();
-  return `${divider('Horário de funcionamento')}<div class="chips">${presets.map((p, i) => pill(p[0], 'preset:' + i, same(p))).join('')}</div>
+  return `${divider('Horário de funcionamento')}<p class="form-hint" style="margin-top:0">Estes são os horários do seu estabelecimento.${s.team ? ' Se alguém da equipe trabalha em outros dias ou horas, ajuste o horário de cada pessoa depois, em Recursos.' : ''}</p><div class="chips">${presets.map((p, i) => pill(p[0], 'preset:' + i, same(p))).join('')}</div>
     ${s.hours.map((h, i) => `<div class="week-row"><b>${WEEK[i]}</b><input type="time" class="form-input${invalid('hour.' + i)}" data-in="hour.${i}.open" value="${h.open}" ${h.on ? '' : 'disabled'} aria-label="${WEEK[i]}: abre"><input type="time" class="form-input${invalid('hour.' + i)}" data-in="hour.${i}.close" value="${h.close}" ${h.on ? '' : 'disabled'} aria-label="${WEEK[i]}: fecha"><label class="radio-row"><input type="checkbox" data-chk="closed:${i}" ${h.on ? '' : 'checked'}> Fechado</label>${msgOf('hour.' + i)}</div>`).join('')}${msgOf('hours')}
     <p class="form-hint">Fuso horário: America/Sao_Paulo (Brasília). Definido no cadastro.</p>
-    ${s.team ? `<p class="ask">Todos trabalham nesses horários?</p><div class="model-picker">${choice('Sim, todos', 'Cada pessoa segue o horário do estabelecimento', 'same:yes', s.sameHours)}${choice('Cada um tem o seu horário', 'Há quem trabalhe em outros dias ou horas', 'same:no', !s.sameHours)}</div>${s.sameHours ? '' : '<div class="reveal"><p class="form-hint" style="margin:0">Combinado. Depois de colocar no ar, ajuste o horário de cada pessoa em Equipe. Até lá, valem os horários do estabelecimento.</p></div>'}` : ''}
     <p class="ask">Como os pedidos entram?</p><div class="model-picker">${choice('Aceito direto', 'O horário fica reservado na hora', 'auto:yes', s.auto)}${choice('Eu confirmo cada pedido', 'Você aprova antes de reservar o horário', 'auto:no', !s.auto)}</div><p class="form-hint" style="margin-top:0">Corresponde a “Aprovação automática” em Configurações.</p>
     <p class="ask">Precisa de um tempo entre um cliente e outro?</p><div class="form-group"><div class="chips">${[0, 10, 15, 30].map((v) => pill(v ? v + ' min' : 'Não precisa', 'buf:' + v, Number(s.buffer) === v)).join('')}</div>${withSuffix('buffer', s.buffer, 'min', 'buffer')}<p class="form-hint">Por exemplo, ${cat().bufferEx}. É o “Buffer entre agendamentos” em Configurações, valendo para o estabelecimento todo.${cat().buffer ? ` Sugerido para ${cat().label.toLowerCase()}: ${cat().buffer} min.` : ''}</p>${msgOf('buffer')}</div>
     <div class="summary" id="slot-note">${slotNote(sl)}</div>`;
@@ -738,10 +737,9 @@ function stepNoAr() {
     return `${row(esc(s.name), esc(cat().label), 1)}${row(on().map((x) => `${esc(x.name)} · ${dur(x)} min · ${money(x.price)}`).join('<br>'), (s.team ? 'Equipe: ' + list(names(profs().map((m) => m.id))) : 'Só você') + (s.useRoom ? ' · ' + list(kindsOf(s.rooms).map(([k, n]) => `${k} (${n})`)) : '') + (s.useEquip ? ' · ' + list(kindsOf(s.equip).map(([k, n]) => `${k} (${n})`)) : ''), 2)}${row(WEEK.filter((_, i) => s.hours[i].on).map((d) => d.slice(0, 3)).join(', '), `${s.auto ? 'Aprovação automática' : 'Você aprova cada pedido'} · buffer ${s.buffer || 0} min`, 3)}${row(`Site com ${4 + Object.values(s.modules).filter(Boolean).length} seções`, s.generated ? 'Textos sugeridos, revisados por você' : 'Textos padrão do segmento', 4)}
       ${sl.length ? `<div class="summary">✅ Um cliente já conseguiria agendar <b>${esc(sl[0].svc)}</b> em <b>${esc(sl[0].long)}</b>.</div>` : ''}<div class="summary"><b>Ao colocar no ar:</b><br>✓ Seus serviços, horários e regras ficam ativos<br>✓ O site é publicado<br>✓ Seus clientes já podem agendar</div><p class="form-hint">Prefere revisar antes? Use “Salvar sem publicar” e publique depois na página do Hotsite. Você pode alterar tudo depois em Serviços, Recursos, Equipe, Horários e Configurações.</p>`;
   }
-  const link = `ikaro.invalid/${slug()}`, msg = `Agora você pode agendar na ${s.name} online: https://${link}`;
+  const link = shareLink();
   return `<div class="summary"><b>Seu link está no ar.</b> Seus clientes já podem agendar. Compartilhe e veja o primeiro pedido chegar.</div>
-    <p class="linkbox" style="margin:.75rem 0 0">🔗 ${esc(link)}</p><p class="form-hint">Endereço de exemplo. Nada foi publicado de verdade.</p>
-    <div class="share"><div><a class="btn-primary" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>${btn('Copiar link', 'copy')}<p class="form-hint">Dica: coloque o link na bio do Instagram.</p></div><canvas class="qr" id="qr" width="25" height="25" aria-label="QR code de exemplo"></canvas></div>
+    <p class="linkbox" style="margin:.75rem 0 0">🔗 ${esc(link)}</p><p class="form-hint">Endereço de exemplo. Nada foi publicado de verdade. Dica: coloque o link na bio do Instagram.</p>
     ${divider('Próximos passos')}<a class="card step-link" href="${HOTSITE_EDITOR}"><b>🎨 Personalizar o site no editor</b><br><small>Estilos, logo, cores e fotos. Abre o editor do Hotsite.</small></a><a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-hotsite.html" target="_blank" rel="noopener"><b>👀 Ver como cliente</b><br><small>Abre o seu site como um cliente que ainda não entrou.</small></a><a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-login.html" target="_blank" rel="noopener"><b>🔑 Entrar como cliente</b><br><small>Entre com o Google na área do cliente (Minha conta) do seu site. Use uma janela anônima para manter o painel aberto.</small></a><a class="card step-link" href="manager-01-setup.html?case=${s.cat === 'other' || !s.cat ? 'wash' : s.cat}&page=try"><b>🧪 Testar um agendamento como cliente</b><br><small>Simulação, sem reservar horário nem enviar mensagens.</small></a><a class="card step-link" href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"><b>⚙️ Completar contato e endereço</b><br><small>Telefone, endereço e redes sociais em Configurações.</small></a>`;
 }
 
@@ -779,9 +777,11 @@ function tabs() {
   if (s.step === 0) return '';
   return `<div class="f-tabs" role="tablist" aria-label="Etapas">${STEPS.map(([k, l], i) => { const n = i + 1, done = n < s.step || (n === 5 && s.published); return `<button type="button" role="tab" class="f-tab${n === s.step ? ' active' : ''}" aria-selected="${n === s.step}" data-act="goto:${n}" ${n > s.step && !done ? 'disabled' : ''}>${done && n !== s.step ? '✓ ' : ''}${l}</button>`; }).join('')}</div>`;
 }
+const shareLink = () => `ikaro.invalid/${slug()}`;
+const whatsappHref = () => `https://wa.me/?text=${encodeURIComponent(`Agora você pode agendar na ${s.name} online: https://${shareLink()}`)}`;
 function controls() {
   if (s.step === 0) return btn('Vamos começar', 'start', 'btn-primary') + home('Fazer depois');
-  if (s.step === 5) return s.published ? home('Ir para o painel', 'btn-primary') : btn('Colocar no ar', 'publish', 'btn-primary') + btn('Voltar', 'back') + home('Salvar sem publicar', 'text');
+  if (s.step === 5) return s.published ? `<a class="btn-primary" href="${whatsappHref()}" target="_blank" rel="noopener">Enviar no WhatsApp</a>` + btn('Copiar link', 'copy') + home('Começar a usar o Ikaro', 'btn-secondary') : btn('Colocar no ar', 'publish', 'btn-primary') + btn('Voltar', 'back') + home('Salvar sem publicar', 'text');
   return btn('Continuar', 'next', 'btn-primary') + btn('Voltar', 'back');
 }
 function resultHtml() {
@@ -806,7 +806,6 @@ function render() {
   el(mobile ? 'mobile-controls' : 'desktop-controls').innerHTML = controls();
   el(mobile ? 'mobile-result' : 'desktop-result').innerHTML = resultHtml();
   if (mobile) { const c = el('mobile-controls'); const sec = c.querySelector('.btn-secondary'); if (sec) c.prepend(sec); }
-  if (s.step === 5 && s.published) drawQr();
   document.title = TITLES[s.step] + ' · Ikaro';
 }
 function refreshLive() {
@@ -816,14 +815,6 @@ function refreshLive() {
   const mt = el('meter'); if (mt) mt.innerHTML = meterHtml();
   document.querySelectorAll('[data-act^="buf:"]').forEach((b) => { const on_ = Number(s.buffer) === Number(b.dataset.act.split(':')[1]); b.classList.toggle('active', on_); b.setAttribute('aria-pressed', on_); });
 }
-function drawQr() {
-  const cv = el('qr'); if (!cv) return; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 25, 25); x.fillStyle = '#111';
-  let seed = 7; for (const ch of s.name) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
-  const r = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) if (r() > 0.5) x.fillRect(i, j, 1, 1);
-  for (const [ox, oy] of [[0, 0], [18, 0], [0, 18]]) { x.fillStyle = '#fff'; x.fillRect(ox, oy, 7, 7); x.fillStyle = '#111'; x.fillRect(ox, oy, 7, 7); x.fillStyle = '#fff'; x.fillRect(ox + 1, oy + 1, 5, 5); x.fillStyle = '#111'; x.fillRect(ox + 2, oy + 2, 3, 3); }
-}
-
 /* ---------- behavior ---------- */
 function focusTitle() { window.scrollTo(0, 0); document.querySelector('.page-title')?.focus({ preventScroll: true }); }
 function go(n) { s.step = n; ui.error = ''; ui.fields = {}; ui.note = ''; render(); focusTitle(); }
@@ -832,7 +823,7 @@ function toggleSelect(list_, v) { const i = list_.indexOf(v); if (i >= 0) list_.
 function setTeam(yes) {
   s.team = yes; const owner = s.roster[0]; owner.on = yes ? true : false;
   for (const x of s.services) x.staff = yes ? profs().map((m) => m.id) : [];
-  if (!yes) { s.useRoom = false; s.useEquip = false; s.rooms = []; s.equip = []; for (const x of s.services) { x.room = []; x.equip = []; } s.sameHours = true; }
+  if (!yes) { s.useRoom = false; s.useEquip = false; s.rooms = []; s.equip = []; for (const x of s.services) { x.room = []; x.equip = []; } }
 }
 function sendInvite() {
   const v = s.invite; v.err = {};
@@ -866,7 +857,6 @@ function act(a) {
   else if (n === 'more') { const k = r[0], kind = r.slice(1).join(':'), pool = k === 'room' ? s.rooms : s.equip, u = nextUnit(kind, pool); pool.push(u); s.services.forEach((x) => x[k].push(u)); }
   else if (n === 'less') { const k = r[0], kind = r.slice(1).join(':'), pool = k === 'room' ? s.rooms : s.equip, units = pool.filter((v) => kindOf(v) === kind); if (units.length > 1) { const u = units.at(-1); pool.splice(pool.indexOf(u), 1); s.services.forEach((x) => (x[k] = x[k].filter((v) => v !== u))); } }
   else if (n === 'delkind') { const k = r[0], kind = r.slice(1).join(':'), keep = (v) => kindOf(v) !== kind; if (k === 'room') s.rooms = s.rooms.filter(keep); else s.equip = s.equip.filter(keep); s.services.forEach((x) => (x[k] = x[k].filter(keep))); }
-  else if (n === 'same') s.sameHours = r[0] === 'yes';
   else if (n === 'buf') s.buffer = Number(r[0]);
   else if (n === 'delsvc') s.services = s.services.filter((x) => x.id != r[0]);
   else if (n === 'unstaff') svc(r[0]).staff = svc(r[0]).staff.filter((v) => v !== r[1]);
