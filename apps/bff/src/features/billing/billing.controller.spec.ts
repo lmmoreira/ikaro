@@ -12,6 +12,7 @@ import {
   BillingSummaryBuilder,
 } from '../../test/builders/billing-summary.builder';
 import { ROLES_KEY } from '../../shared/decorators/roles.decorator';
+import { ADMIT_TENANT_DENIAL_KEY } from '../../shared/decorators/admit-tenant-denial.decorator';
 import type { CurrentUserPayload } from '../../shared/decorators/current-user.decorator';
 import { BillingController } from './billing.controller';
 
@@ -34,19 +35,32 @@ const BACKEND_ANSWER = {
   features: [],
 };
 
+describe('BillingController access read marker (M27-S03)', () => {
+  it('admits the tenant denial on GET access only', () => {
+    const marked = (name: keyof BillingController) =>
+      Reflect.getMetadata(ADMIT_TENANT_DENIAL_KEY, BillingController.prototype[name]) === true;
+
+    expect(marked('getAccess')).toBe(true);
+    expect(marked('getSummary')).toBe(false);
+    expect(marked('getIdentity')).toBe(false);
+  });
+});
+
 describe('BillingController', () => {
   it('reads the access of the tenant in the JWT from the backend internal endpoint', async () => {
     const backendHttp = makeBackendHttp();
-    backendHttp.get.mockResolvedValueOnce(BACKEND_ANSWER);
+    backendHttp.getWithoutTenant.mockResolvedValueOnce(BACKEND_ANSWER);
 
     await new BillingController(backendHttp).getAccess(user('MANAGER'));
 
-    expect(backendHttp.get).toHaveBeenCalledWith(`/internal/billing/tenants/${TENANT_ID}/access`);
+    expect(backendHttp.getWithoutTenant).toHaveBeenCalledWith(
+      `/internal/billing/tenants/${TENANT_ID}/access`,
+    );
   });
 
   it('reduces the answer by role and never forwards the suspension reason', async () => {
     const backendHttp = makeBackendHttp();
-    backendHttp.get.mockResolvedValue(BACKEND_ANSWER);
+    backendHttp.getWithoutTenant.mockResolvedValue(BACKEND_ANSWER);
     const controller = new BillingController(backendHttp);
 
     await expect(controller.getAccess(user('MANAGER'))).resolves.toEqual({
@@ -66,10 +80,10 @@ describe('BillingController', () => {
 
   it('fails open on a backend outage (5xx or network), with every feature', async () => {
     const backendHttp = makeBackendHttp();
-    backendHttp.get.mockRejectedValueOnce(
+    backendHttp.getWithoutTenant.mockRejectedValueOnce(
       new HttpException('down', HttpStatus.SERVICE_UNAVAILABLE),
     );
-    backendHttp.get.mockRejectedValueOnce(new Error('ECONNRESET'));
+    backendHttp.getWithoutTenant.mockRejectedValueOnce(new Error('ECONNRESET'));
     const controller = new BillingController(backendHttp);
 
     const viaHttpError = await controller.getAccess(user('MANAGER'));
@@ -82,7 +96,7 @@ describe('BillingController', () => {
 
   it('fails open when the backend answer has an unexpected shape', async () => {
     const backendHttp = makeBackendHttp();
-    backendHttp.get.mockResolvedValueOnce({ unexpected: true });
+    backendHttp.getWithoutTenant.mockResolvedValueOnce({ unexpected: true });
 
     await expect(new BillingController(backendHttp).getAccess(user('CUSTOMER'))).resolves.toEqual({
       operational: true,
@@ -92,7 +106,9 @@ describe('BillingController', () => {
 
   it('does not swallow a 4xx (an unknown tenant is a real answer, never fail-open)', async () => {
     const backendHttp = makeBackendHttp();
-    backendHttp.get.mockRejectedValueOnce(new HttpException('not found', HttpStatus.NOT_FOUND));
+    backendHttp.getWithoutTenant.mockRejectedValueOnce(
+      new HttpException('not found', HttpStatus.NOT_FOUND),
+    );
 
     await expect(new BillingController(backendHttp).getAccess(user('MANAGER'))).rejects.toThrow(
       HttpException,

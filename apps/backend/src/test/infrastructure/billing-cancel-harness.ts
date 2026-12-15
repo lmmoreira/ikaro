@@ -1,3 +1,4 @@
+import { InMemoryTenantPurgeJobRepository } from '../repositories/billing/in-memory-tenant-purge-job.repository';
 import { CancelSubscriptionUseCase } from '../../contexts/billing/application/use-cases/cancel-subscription.use-case';
 import { ReactivateSubscriptionUseCase } from '../../contexts/billing/application/use-cases/reactivate-subscription.use-case';
 import { RecoveryChargePlanner } from '../../contexts/billing/application/services/recovery-charge-planner.service';
@@ -13,6 +14,7 @@ import { createPlanHarness } from './billing-plan-harness';
 export function createCancelHarness() {
   const base = createPlanHarness();
   const recoveryPlanner = new RecoveryChargePlanner(base.charges, base.prices);
+  const purgeJobs = new InMemoryTenantPurgeJobRepository();
   const cancel = new CancelSubscriptionUseCase(
     base.subscriptions,
     base.accounts,
@@ -27,6 +29,7 @@ export function createCancelHarness() {
     base.charges,
     base.txManager,
     base.clock,
+    purgeJobs,
     recoveryPlanner,
     base.reissue,
     base.issuer,
@@ -42,5 +45,5 @@ export function createCancelHarness() {
     base.charges,
     base.cancellation,
   );
-  return { ...base, recoveryPlanner, cancel, reactivate, setExempt, audits };
+  return { ...base, recoveryPlanner, purgeJobs, cancel, reactivate, setExempt, audits };
 }

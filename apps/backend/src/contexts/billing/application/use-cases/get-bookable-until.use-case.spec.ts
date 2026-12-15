@@ -144,4 +144,18 @@ describe('GetBookableUntilUseCase', () => {
 
     await expect(useCase.execute({ tenantId: uuidv7() })).rejects.toBe(failure);
   });
+
+  it('returns null for a tenant with a purge requested, whatever removal is pending', async () => {
+    const subscription = new SubscriptionBuilder()
+      .withStatus('ACTIVE')
+      .withTimezone(TIMEZONE)
+      .withItems([bookingItem(new Date(NOW.getTime() + 5 * DAY_MS))])
+      .withPurgeRequestedAt(new Date(NOW.getTime() - MINUTE_MS))
+      .build();
+    await subscriptions.save(subscription);
+
+    await expect(useCase.execute({ tenantId: subscription.tenantId })).resolves.toEqual({
+      bookableUntil: null,
+    });
+  });
 });

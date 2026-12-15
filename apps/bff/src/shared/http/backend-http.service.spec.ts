@@ -193,6 +193,33 @@ describe('BackendHttpService', () => {
     });
   });
 
+  describe('getWithoutTenant()', () => {
+    it('sends the internal key and the correlation id, and no tenant or actor header', async () => {
+      const { service, http } = makeService({ tenantId: 'tid-actor' }, 'corr-access');
+      http.get.mockReturnValue(axiosOf({ operational: false }));
+
+      const result = await service.getWithoutTenant('/internal/billing/tenants/t1/access');
+
+      expect(result).toEqual({ operational: false });
+      expect(http.get).toHaveBeenCalledWith(
+        'http://backend:3001/internal/billing/tenants/t1/access',
+        {
+          headers: { 'X-Internal-Key': INTERNAL_KEY, 'X-Correlation-ID': 'corr-access' },
+          timeout: 10_000,
+        },
+      );
+    });
+
+    it('forwards a backend non-2xx with its status', async () => {
+      const { service, http } = makeService();
+      const err = new AxiosError('boom');
+      err.response = { status: 404, data: { title: 'Not found' } } as AxiosResponse;
+      http.get.mockReturnValue(throwError(() => err));
+
+      await expect(service.getWithoutTenant('/x')).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
   describe('postForPublic()', () => {
     it('defaults to the same 10s timeout as every other method when none is given', async () => {
       const { service, http } = makeService({ tenantId: 'tid-actor' });

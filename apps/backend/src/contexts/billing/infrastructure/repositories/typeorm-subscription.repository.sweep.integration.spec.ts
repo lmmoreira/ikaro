@@ -253,6 +253,47 @@ describe('TypeOrmSubscriptionRepository status-sweep selectors (integration, UC-
     });
   });
 
+  // M27-S03: a purge-requested subscription leaves every sweep selector, beside `NOT s.exempt`; its
+  // unmarked twin (same shape, no purge) stays selected, so the predicate is the only difference.
+  describe('a purge-requested subscription (M27-S03)', () => {
+    const marked = (b: SubscriptionEntityBuilder) => b.withPurgeRequestedAt(ago(0));
+
+    it('findTrialEndedForJob excludes it and keeps its unmarked twin', async () => {
+      const twin = await seed((b) => b.withStatus('TRIALING').withTrialEndsAt(ago(2)));
+      await seed((b) => marked(b.withStatus('TRIALING').withTrialEndsAt(ago(2))));
+
+      expect(mine(await repo.findTrialEndedForJob(NOW, 1000))).toEqual([twin]);
+    });
+
+    it('findTrialEndingForJob excludes it and keeps its unmarked twin', async () => {
+      const inWindow = new Date(NOW.getTime() + 2 * DAY_MS);
+      const twin = await seed((b) => b.withStatus('TRIALING').withTrialEndsAt(inWindow));
+      await seed((b) => marked(b.withStatus('TRIALING').withTrialEndsAt(inWindow)));
+
+      const refs = await repo.findTrialEndingForJob(
+        NOW,
+        new Date(NOW.getTime() + 5 * DAY_MS),
+        1000,
+      );
+
+      expect(mine(refs)).toEqual([twin]);
+    });
+
+    it('findGraceExpiredForJob excludes it and keeps its unmarked twin', async () => {
+      const twin = await seed((b) => b.withStatus('PAST_DUE').withPastDueSince(ago(20)));
+      await seed((b) => marked(b.withStatus('PAST_DUE').withPastDueSince(ago(20))));
+
+      expect(mine(await repo.findGraceExpiredForJob(NOW, 1000))).toEqual([twin]);
+    });
+
+    it('findCancelDueForJob excludes it and keeps its unmarked twin', async () => {
+      const twin = await seed((b) => b.withStatus('ACTIVE').withCancelAt(ago(2)));
+      await seed((b) => marked(b.withStatus('ACTIVE').withCancelAt(ago(2))));
+
+      expect(mine(await repo.findCancelDueForJob(NOW, 1000))).toEqual([twin]);
+    });
+  });
+
   it('lists the distinct merchant profile keys in use, once each and in key order (UC-116)', async () => {
     const base = uuidv7().slice(-8);
     await seed((b) => b.withMerchantProfileKey(`ZZ_${base}_B`));

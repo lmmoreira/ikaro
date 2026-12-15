@@ -84,6 +84,32 @@ describe('TypeOrmSubscriptionRepository price-impact reads (integration)', () =>
     expect(mine(page.map((s) => s.tenantId)).sort()).toEqual([trial, active, pastDue].sort());
   });
 
+  it('leaves a purge-requested tenant out of the reach and of the used prices, keeping its unmarked twin (M27-S03)', async () => {
+    const twin = await seed((b) => b.withStatus('ACTIVE'));
+    const purged = await seed((b) => b.withStatus('ACTIVE').withPurgeRequestedAt(new Date()));
+
+    const page = await repo.listAffectedByPriceChange({ countryCode: 'BR', keys: key, limit: 500 });
+    const ids = mine(page.map((s) => s.tenantId));
+
+    expect(ids).toContain(twin);
+    expect(ids).not.toContain(purged);
+  });
+
+  it('a price held only by a purge-requested tenant is no longer used, and is again once unmarked (M27-S03)', async () => {
+    // Mexico is no other spec's country, so the marked tenant is the only holder of its prices.
+    await seed((b) => b.withCountryCode('MX').withCurrency('MXN').withPurgeRequestedAt(new Date()));
+
+    expect(await repo.listUsedPriceKeys('MX')).toEqual([]);
+
+    await ds.query(
+      `UPDATE "billing"."subscriptions" SET "purge_requested_at" = NULL WHERE "tenant_id" = ANY($1::uuid[])`,
+      [tenants],
+    );
+    expect(await repo.listUsedPriceKeys('MX')).toEqual([
+      { featureKey: 'HOTSITE', tier: 'STANDARD' },
+    ]);
+  });
+
   it('pages by keyset on the tenant id without skipping or repeating one', async () => {
     const seeded: string[] = [];
     for (let i = 0; i < 7; i++) seeded.push(await seed());

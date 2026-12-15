@@ -47,7 +47,10 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
   async listSuspendedTenantIds(): Promise<string[]> {
     // Oldest suspension first, like the production query's `ORDER BY suspended_at`.
     return this.saved
-      .filter((subscription) => subscription.status === 'SUSPENDED')
+      .filter(
+        (subscription) =>
+          subscription.status === 'SUSPENDED' || subscription.purgeRequestedAt !== null,
+      )
       .sort((a, b) => (a.suspendedAt?.getTime() ?? 0) - (b.suspendedAt?.getTime() ?? 0))
       .map((subscription) => subscription.tenantId);
   }
@@ -64,6 +67,7 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       .flatMap((subscription) =>
         (subscription.status === 'TRIALING' || subscription.status === 'ACTIVE') &&
         !subscription.exempt &&
+        subscription.purgeRequestedAt === null &&
         subscription.nextDueDate !== null &&
         subscription.nextDueDate.value <= dueOnOrBefore
           ? [{ tenantId: subscription.tenantId, nextDueDate: subscription.nextDueDate.value }]
@@ -85,6 +89,7 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       this.saved.flatMap((s) =>
         s.status === 'TRIALING' &&
         !s.exempt &&
+        s.purgeRequestedAt === null &&
         s.trialEndsAt !== null &&
         s.trialEndsAt.getTime() <= now.getTime()
           ? [{ tenantId: s.tenantId, dueAt: s.trialEndsAt }]
@@ -105,6 +110,7 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       this.saved.flatMap((s) =>
         s.status === 'TRIALING' &&
         !s.exempt &&
+        s.purgeRequestedAt === null &&
         s.trialEndsAt !== null &&
         s.trialEndsAt.getTime() >= from.getTime() &&
         s.trialEndsAt.getTime() <= to.getTime()
@@ -126,6 +132,7 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       this.saved.flatMap((s) =>
         s.status === 'PAST_DUE' &&
         !s.exempt &&
+        s.purgeRequestedAt === null &&
         s.pastDueSince !== null &&
         s.pastDueSince.getTime() <= cutoff &&
         (s.graceUntil === null || s.graceUntil.getTime() <= now.getTime())
@@ -154,6 +161,7 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
         s.cancelAt !== null &&
         s.cancelAt.getTime() <= now.getTime() &&
         !s.exempt &&
+        s.purgeRequestedAt === null &&
         s.status !== 'SUSPENDED'
           ? [{ tenantId: s.tenantId, dueAt: s.cancelAt }]
           : [],
@@ -172,15 +180,15 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       .slice(0, limit);
   }
 
-  // Operational and not on a trial (a trial grants every feature): no active item for the feature.
+  // Operational and not on a trial (a trial grants every feature): no active item for the feature;
+  // plus every tenant with a purge requested, whatever its status (M27-S03).
   async findTenantIdsNotEntitledTo(featureKey: FeatureKey, now: Date): Promise<string[]> {
     return this.saved
       .filter(
-        (subscription) => subscription.status === 'ACTIVE' || subscription.status === 'PAST_DUE',
-      )
-      .filter(
         (subscription) =>
-          !subscription.entitledAt(now).some((entry) => entry.featureKey === featureKey),
+          subscription.purgeRequestedAt !== null ||
+          ((subscription.status === 'ACTIVE' || subscription.status === 'PAST_DUE') &&
+            !subscription.entitledAt(now).some((entry) => entry.featureKey === featureKey)),
       )
       .map((subscription) => subscription.tenantId);
   }
@@ -194,6 +202,7 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
         (subscription) =>
           subscription.countryCode.value === query.countryCode &&
           !subscription.exempt &&
+          subscription.purgeRequestedAt === null &&
           ['TRIALING', 'ACTIVE', 'PAST_DUE'].includes(subscription.status) &&
           subscription.selection.some((entry) => wanted.has(`${entry.featureKey}:${entry.tier}`)) &&
           (query.afterTenantId === undefined || subscription.tenantId > query.afterTenantId),
@@ -205,7 +214,13 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
   async listUsedPriceKeys(countryCode: string): Promise<PriceKey[]> {
     const keys = new Map<string, PriceKey>();
     for (const subscription of this.saved) {
-      if (subscription.countryCode.value !== countryCode || subscription.exempt) continue;
+      if (
+        subscription.countryCode.value !== countryCode ||
+        subscription.exempt ||
+        subscription.purgeRequestedAt !== null
+      ) {
+        continue;
+      }
       for (const { featureKey, tier } of subscription.selection) {
         keys.set(`${featureKey}:${tier}`, { featureKey, tier });
       }

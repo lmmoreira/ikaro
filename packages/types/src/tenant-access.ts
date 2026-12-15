@@ -35,6 +35,8 @@ export const SUSPENSION_ACCESS_POLICIES = Object.keys(
 export interface TenantAccessView {
   operational: boolean;
   features: readonly { key: string }[];
+  /** A purge was requested for the tenant (M27): denied under every policy (internal marker). */
+  purging?: boolean;
 }
 
 export interface TenantAccessRequirement {
@@ -69,7 +71,9 @@ export function isAdmittedWhileSuspended(
  * suspended tenant holds no entitled feature (`Subscription.entitledAt` returns none), which would
  * otherwise turn every route a policy admits, such as the hotsite manifest that declares
  * `@RequiresFeature('HOTSITE')` beside `PUBLIC_MANIFEST`, into a `FEATURE_NOT_ENTITLED` denial.
- * An operational tenant is decided by entitlement, which a route that owns no feature or opts out
+ * A tenant with a purge requested (`purging`) is denied under every policy, including the ones that
+ * admit a suspended tenant's manager or any caller: nothing may be written for it, and its manager
+ * must not reach reactivation or payment (M27, UC-134 A1). An operational tenant is decided by entitlement, which a route that owns no feature or opts out
  * with `@NoFeatureGate()` skips.
  */
 export function evaluateTenantAccess(
@@ -77,6 +81,7 @@ export function evaluateTenantAccess(
   requirement: TenantAccessRequirement,
   role: ActorRole | undefined,
 ): TenantAccessVerdict {
+  if (access.purging === true) return 'TENANT_SUSPENDED';
   if (!access.operational) {
     const policy = requirement.policy ?? 'DEFAULT_DENY';
     return isAdmittedWhileSuspended(policy, role) ? 'ALLOW' : 'TENANT_SUSPENDED';

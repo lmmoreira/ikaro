@@ -303,7 +303,7 @@ graph TD
 
 ---
 
-### M27-S03 — Purge denial in the access decision, refusals and subscription batch reads
+### M27-S03 — Purge denial in the access decision, refusals and subscription batch reads ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** L

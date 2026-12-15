@@ -356,11 +356,12 @@ export class Subscription extends AggregateRoot {
   }
 
   /**
-   * The single entitlement formula: SUSPENDED → none; TRIALING → every sellable feature (chatbot
-   * at BASIC); otherwise the items active now. Computed on demand, never stored.
+   * The single entitlement formula: a purge requested (M27) or SUSPENDED → none; TRIALING → every
+   * sellable feature (chatbot at BASIC); otherwise the items active now. Computed on demand, never
+   * stored.
    */
   entitledAt(now: Date): SelectionEntry[] {
-    if (this._status === 'SUSPENDED') return [];
+    if (this._purgeRequestedAt !== null || this._status === 'SUSPENDED') return [];
     if (this._status === 'TRIALING') return defaultSelection();
     return selectionActiveAt(this._items, now);
   }
@@ -370,7 +371,8 @@ export class Subscription extends AggregateRoot {
    * no end is pending (M26-S18b: the BOOKING cap). Reads the items directly: `entitledAt` grants
    * every feature during a trial, so it cannot see that the first paid period omits one.
    *
-   * - `SUSPENDED` → `null` (the entitlement gate already blocks everything).
+   * - `SUSPENDED`, or a purge requested (M27) → `null` (the entitlement gate already blocks
+   *   everything).
    * - `TRIALING` → the feature is granted until `trialEndsAt`; if no item covers `trialEndsAt` that
    *   instant is the end, otherwise the chain of covering items is followed.
    * - otherwise → the chain of items covering `now`: an open-ended item ends nothing, an item with
@@ -380,7 +382,7 @@ export class Subscription extends AggregateRoot {
    *   it is still refused beyond that boundary; a feature the subscription never held answers `null`.
    */
   entitlementEndsAt(featureKey: FeatureKey, now: Date): Date | null {
-    if (this._status === 'SUSPENDED') return null;
+    if (this._purgeRequestedAt !== null || this._status === 'SUSPENDED') return null;
     let cursor: Date;
     if (this._status === 'TRIALING') {
       if (this._trialEndsAt === null) return null;

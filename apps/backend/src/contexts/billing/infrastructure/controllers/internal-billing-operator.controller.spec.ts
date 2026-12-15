@@ -1,3 +1,4 @@
+import { InMemoryTenantPurgeJobRepository } from '../../../../test/repositories/billing/in-memory-tenant-purge-job.repository';
 import { InternalApiGuard } from '../../../../shared/guards/internal-api.guard';
 import { PlatformAdminGuard } from '../../../../shared/guards/platform-admin.guard';
 import { SubscriptionBuilder } from '../../../../test/builders/billing';
@@ -43,6 +44,7 @@ describe('InternalBillingOperatorController', () => {
         audits,
         tx,
         clock,
+        new InMemoryTenantPurgeJobRepository(),
       ),
       new ExtendGraceUseCase(subscriptions, audits, tx, clock),
       new SetTenantExemptUseCase(

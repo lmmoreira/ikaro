@@ -48,6 +48,7 @@ export function buildTrialEndedQuery(
   const query = sweepQuery(repo, 's.trialEndsAt')
     .where("s.status = 'TRIALING'")
     .andWhere('NOT s.exempt')
+    .andWhere('s.purgeRequestedAt IS NULL')
     .andWhere('s.trialEndsAt <= :now', { now });
   return page(query, 's.trialEndsAt', limit, after);
 }
@@ -69,6 +70,7 @@ export function buildTrialEndingQuery(
   const query = sweepQuery(repo, 's.trialEndsAt')
     .where("s.status = 'TRIALING'")
     .andWhere('NOT s.exempt')
+    .andWhere('s.purgeRequestedAt IS NULL')
     .andWhere('s.trialEndsAt >= :from', { from })
     .andWhere('s.trialEndsAt <= :to', { to });
   return page(query, 's.trialEndsAt', limit, after);
@@ -89,6 +91,7 @@ export function buildGraceExpiredQuery(
   const query = sweepQuery(repo, 's.pastDueSince')
     .where("s.status = 'PAST_DUE'")
     .andWhere('NOT s.exempt')
+    .andWhere('s.purgeRequestedAt IS NULL')
     .andWhere('s.pastDueSince <= :cutoff', { cutoff })
     .andWhere('(s.graceUntil IS NULL OR s.graceUntil <= :now)', { now });
   return page(query, 's.pastDueSince', limit, after);
@@ -109,7 +112,8 @@ export function buildCancelDueQuery(
     .where('s.cancelAt IS NOT NULL')
     .andWhere('s.cancelAt <= :now', { now })
     .andWhere("s.status IN ('TRIALING', 'ACTIVE', 'PAST_DUE')")
-    .andWhere('NOT s.exempt');
+    .andWhere('NOT s.exempt')
+    .andWhere('s.purgeRequestedAt IS NULL');
   return page(query, 's.cancelAt', limit, after);
 }
 

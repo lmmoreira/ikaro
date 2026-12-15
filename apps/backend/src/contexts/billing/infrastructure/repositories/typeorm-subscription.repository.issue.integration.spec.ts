@@ -15,14 +15,15 @@ describe('TypeOrmSubscriptionRepository.findDueForIssueForJob (integration, UC-1
   const seed = async (
     status: string,
     nextDueDate: string | null,
-    options: { exempt?: boolean } = {},
+    options: { exempt?: boolean; purgeRequested?: boolean } = {},
   ): Promise<string> => {
     const tenantId = uuidv7();
     tenants.push(tenantId);
     const builder = new SubscriptionEntityBuilder()
       .withTenantId(tenantId)
       .withNextDueDate(nextDueDate)
-      .withExempt(options.exempt ?? false);
+      .withExempt(options.exempt ?? false)
+      .withPurgeRequestedAt(options.purgeRequested ? new Date() : null);
     if (status === 'SUSPENDED') builder.withSuspension('NON_PAYMENT', new Date());
     else builder.withStatus(status);
     await dataSource.getRepository(SubscriptionEntity).insert(builder.build());
@@ -64,6 +65,16 @@ describe('TypeOrmSubscriptionRepository.findDueForIssueForJob (integration, UC-1
   // Other tests' rows share the table, so every assertion looks at this spec's own tenants only.
   const mine = (refs: { tenantId: string }[]): string[] =>
     refs.map((ref) => ref.tenantId).filter((id) => tenants.includes(id));
+
+  it('excludes a purge-requested subscription and keeps its unmarked twin (M27-S03)', async () => {
+    const twin = await seed('ACTIVE', '2026-03-12');
+    await seed('ACTIVE', '2026-03-12', { purgeRequested: true });
+    await seed('TRIALING', '2026-03-12', { purgeRequested: true });
+
+    const ids = await repo.findDueForIssueForJob('2026-03-21', 1000);
+
+    expect(mine(ids)).toEqual([twin]);
+  });
 
   it('selects TRIALING and ACTIVE subscriptions due on or before the date, soonest first', async () => {
     const later = await seed('ACTIVE', '2026-03-20');

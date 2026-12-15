@@ -81,6 +81,19 @@ export class BackendHttpService {
     );
   }
 
+  // The gate's own lookup (M27-S03): the backend guard denies a tenant with a purge requested under
+  // every policy, including a read of that tenant's own access answer, so this read names the tenant
+  // in the path and sends none in a header (the guard passes a request with no tenant). It still
+  // carries the internal key and the correlation id, and needs no user.
+  async getWithoutTenant<T>(path: string): Promise<T> {
+    return this.call(
+      this.http.get<T>(`${this.baseUrl}${path}`, {
+        headers: this.tenantlessHeaders(),
+        timeout: 10_000,
+      }),
+    );
+  }
+
   async getForPublic<T>(
     path: string,
     tenantId: string,

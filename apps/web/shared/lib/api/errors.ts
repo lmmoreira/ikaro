@@ -74,6 +74,15 @@ export async function isFeatureNotEntitledResponse(res: Response): Promise<boole
   return body.code === BillingErrorCode.FEATURE_NOT_ENTITLED;
 }
 
+// `true` for the typed refusal of a suspended tenant on a route that does not admit the caller. For
+// the public manifest it only happens when a purge was requested (a plain suspension still admits
+// it), so the page has nothing to render and treats the tenant as unavailable (UC-134 A1).
+export async function isTenantSuspendedResponse(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false;
+  const body = await parseErrorBody(res.clone());
+  return body.code === BillingErrorCode.TENANT_SUSPENDED;
+}
+
 // The two typed billing denials are `403`s, but the caller is logged in: the tenant lacks a
 // feature, or is suspended on a route that does not admit the caller (UC-125, UC-121).
 export function isBillingDenial(err: FetchError): boolean {

@@ -1,7 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { FeatureKey } from '@ikaro/validation';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, QueryFailedError, Repository, SelectQueryBuilder } from 'typeorm';
+import {
+  Brackets,
+  EntityManager,
+  In,
+  QueryFailedError,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { drainDomainEvents } from '../../../../shared/infrastructure/outbox/drain-domain-events';
 import { runInNewTransaction } from '../../../../shared/infrastructure/run-in-new-transaction';
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
@@ -157,11 +164,12 @@ export class TypeOrmSubscriptionRepository
   }
 
   // The two batch queries are public so the integration spec can `EXPLAIN` the exact SQL that runs.
+  // A tenant with a purge requested (M27-S03) is in the set whatever its status, an exempt one too.
   buildSuspendedIdsQuery(): SelectQueryBuilder<SubscriptionEntity> {
     return this.repo
       .createQueryBuilder('s')
       .select('s.tenantId', 'tenantId')
-      .where('s.status = :status', { status: 'SUSPENDED' })
+      .where('(s.status = :status OR s.purgeRequestedAt IS NOT NULL)', { status: 'SUSPENDED' })
       .orderBy('s.suspendedAt', 'ASC');
   }
 
@@ -177,6 +185,7 @@ export class TypeOrmSubscriptionRepository
       .addSelect('CAST(s.nextDueDate AS text)', 'nextDueDate')
       .where("s.status IN ('TRIALING', 'ACTIVE')")
       .andWhere('NOT s.exempt')
+      .andWhere('s.purgeRequestedAt IS NULL')
       .andWhere('s.nextDueDate <= :dueOnOrBefore', { dueOnOrBefore });
     if (after) {
       query.andWhere('(s.nextDueDate, s.tenantId) > (:afterDate, :afterTenant)', {
@@ -187,24 +196,29 @@ export class TypeOrmSubscriptionRepository
     return query.orderBy('s.nextDueDate', 'ASC').addOrderBy('s.tenantId', 'ASC').limit(limit);
   }
 
+  // Operational tenants lacking the feature, plus every tenant with a purge requested (M27-S03),
+  // whatever its status or entitlement.
   buildNotEntitledQuery(featureKey: FeatureKey, now: Date): SelectQueryBuilder<SubscriptionEntity> {
-    return this.repo
-      .createQueryBuilder('s')
-      .select('s.tenantId', 'tenantId')
-      .where('s.status IN (:...statuses)', { statuses: ['ACTIVE', 'PAST_DUE'] })
-      .andWhere((qb) => {
-        const items = qb
-          .subQuery()
-          .select('1')
-          .from(SubscriptionItemEntity, 'i')
-          .where('i.tenantId = s.tenantId')
-          .andWhere('i.subscriptionId = s.id')
-          .andWhere('i.featureKey = :featureKey')
-          .andWhere('i.startsAt <= :now')
-          .andWhere('(i.endsAt IS NULL OR i.endsAt > :now)')
-          .getQuery();
-        return `NOT EXISTS ${items}`;
-      })
+    const query = this.repo.createQueryBuilder('s').select('s.tenantId', 'tenantId');
+    const items = query
+      .subQuery()
+      .select('1')
+      .from(SubscriptionItemEntity, 'i')
+      .where('i.tenantId = s.tenantId')
+      .andWhere('i.subscriptionId = s.id')
+      .andWhere('i.featureKey = :featureKey')
+      .andWhere('i.startsAt <= :now')
+      .andWhere('(i.endsAt IS NULL OR i.endsAt > :now)')
+      .getQuery();
+    return query
+      .where(
+        new Brackets((operational) =>
+          operational
+            .where('s.status IN (:...statuses)', { statuses: ['ACTIVE', 'PAST_DUE'] })
+            .andWhere(`NOT EXISTS ${items}`),
+        ),
+      )
+      .orWhere('s.purgeRequestedAt IS NOT NULL')
       .setParameters({ featureKey, now })
       .orderBy('s.tenantId', 'ASC');
   }

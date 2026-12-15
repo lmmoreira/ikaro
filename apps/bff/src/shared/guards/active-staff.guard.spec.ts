@@ -7,6 +7,8 @@ import { AxiosError } from 'axios';
 import { AuthErrorCode, BffErrorCode, StaffErrorCode } from '@ikaro/types';
 import { makeExecutionContext } from '../../test/execution-context.factory';
 import { BackendInternalClient } from '../http/backend-internal-client';
+import { ADMIT_TENANT_DENIAL_KEY } from '../decorators/admit-tenant-denial.decorator';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ActiveStaffGuard } from './active-staff.guard';
 
 const STAFF_ID = '30000000-0000-4000-8000-000000000001';
@@ -29,9 +31,12 @@ function makeConfigService(): ConfigService {
   } as unknown as ConfigService;
 }
 
-function makeGuard(http: HttpService, isPublic = false): ActiveStaffGuard {
+function makeGuard(http: HttpService, isPublic = false, admitDenial = false): ActiveStaffGuard {
   const reflector = new Reflector();
-  jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(isPublic);
+  jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) => {
+    if (key === IS_PUBLIC_KEY) return isPublic;
+    return key === ADMIT_TENANT_DENIAL_KEY ? admitDenial : false;
+  });
   return new ActiveStaffGuard(new BackendInternalClient(http, makeConfigService()), reflector);
 }
 
@@ -51,6 +56,45 @@ describe('ActiveStaffGuard', () => {
 
     expect(result).toBe(true);
     expect(http.get).not.toHaveBeenCalled();
+  });
+
+  describe('@AdmitTenantDenial() (the access read of a purging tenant, M27-S03)', () => {
+    const denied = (status: number, code: string): HttpService =>
+      ({
+        get: jest.fn().mockReturnValue(
+          throwError(() => {
+            const err = new AxiosError();
+            err.response = { status, data: { code } } as never;
+            return err;
+          }),
+        ),
+      }) as unknown as HttpService;
+
+    it('admits the tenant denial the staff-status call gets', async () => {
+      const guard = makeGuard(denied(403, 'BILLING_TENANT_SUSPENDED'), false, true);
+
+      await expect(guard.canActivate(ctx(activeUser))).resolves.toBe(true);
+    });
+
+    it('still refuses a deactivated staff member on an ordinary tenant', async () => {
+      const guard = makeGuard(makeHttp(false), false, true);
+
+      await expect(guard.canActivate(ctx(activeUser))).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('still refuses any other backend error', async () => {
+      const forbidden = makeGuard(denied(403, 'FORBIDDEN'), false, true);
+      const gone = makeGuard(denied(404, 'STAFF_NOT_FOUND'), false, true);
+
+      await expect(forbidden.canActivate(ctx(activeUser))).rejects.toMatchObject({ status: 403 });
+      await expect(gone.canActivate(ctx(activeUser))).rejects.toMatchObject({ status: 401 });
+    });
+
+    it('does not admit the tenant denial on a route without the marker', async () => {
+      const guard = makeGuard(denied(403, 'BILLING_TENANT_SUSPENDED'));
+
+      await expect(guard.canActivate(ctx(activeUser))).rejects.toMatchObject({ status: 403 });
+    });
   });
 
   it('returns true for CUSTOMER role without calling backend', async () => {
