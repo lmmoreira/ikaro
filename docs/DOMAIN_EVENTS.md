@@ -861,7 +861,7 @@ Ikaro charging its tenants (`docs/DOMAIN_MODEL.md` § Billing Context, `docs/USE
 #### **TenantPurgeWarning** *(M27 — class built M27-S02 (`contexts/billing/domain/events/tenant-purge-warning.event.ts`, audit-log line in `BillingAuditLogHandler`); the emitter is the daily sweep (M27-S22); the notification template key, its mapping and both locale entries already exist from M26-S11)*
 - **Trigger:** the purge job at 30 and 7 days before the clean-up deadline (UC-132, M27); deduped by `purge_warning_30_sent_at` / `purge_warning_7_sent_at`, cleared on reactivation
 - **Data:** `noticeId` (unique per deadline revision and threshold), `subscriptionId`, `suspendedAt` (episode), `suspensionReason`, `daysBefore` (30 or 7), `purgeAt`, `recipientEmail?`. Show `purgeDate` with support guidance for OPERATOR and payment guidance only for eligible recovery.
-- **Consumers:** Notification (`skipWhenSuspended: false`, billing email else managers) and audit-log. Verify the episode and fence before sending. Persist a durable receipt of confirmed send for Billing (UC-132).
+- **Consumers:** Notification (`skipWhenSuspended: false`, billing email else managers) and audit-log. Verify the episode and that no purge is requested before sending. Persist a durable receipt of confirmed send for Billing (UC-132).
 
 #### **TenantPurgeWarningSent** *(M27-S22, planned)*
 - **Trigger:** Notification confirms a warning send and commits its receipt to the outbox. Use a stable episode/threshold/deadline revision deduplication key. No address in the receipt.

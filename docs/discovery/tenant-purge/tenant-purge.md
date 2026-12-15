@@ -1,6 +1,6 @@
 # Tenant purge, discard and deactivation — Discovery
 
-**Status:** promoted on 2026-12-14 into the canonical docs and milestone M27 (§9). This folder stays the permanent *why*; the canonical docs hold the *what*.
+**Status:** promoted on 2026-12-14 into the canonical docs and milestone M27 (§9). **Amended 2026-12-15 (owner): a purge starts only for a tenant `SUSPENDED` for at least 24 hours (the operator delete and the automatic purge) or, for the discard of a never-paid trial, after a 10-minute erasure start delay. This removes the write lock (P-W1), the admitted-transaction runner and the upload tracking this document and the data map still mention below; where they conflict, the amendment wins. See `plan/M27-TENANT-PURGE.md` § Re-plan 2026-12-15.** This folder stays the permanent *why*; the canonical docs hold the *what*.
 **Milestone target:** M27 (slice G of the billing discovery). Follow-up to M26; M28 to M30 follow (`docs/discovery/stripe-us/`, `automatic-collection/`, `annual-billing/`).
 **Companions:** `tenant-purge_DATA_MAP.md` (the per-context deletion map, the single data inventory M17-S51 reuses) · `prototype/` (operator screens).
 
@@ -68,7 +68,7 @@ Each new `DomainEvent` needs its line in its context's `<Context>AuditLogHandler
 - Each participant's `PurgeTenantData` → no aggregate: a use case over repositories (a bounded bulk deletion, not a domain-state change).
 
 ### Race primitive (the job's creation)
-The job is created under **P-W1 exclusive then B-R1** (`subscriptionRepo.findByTenantIdForUpdate`): the cron, the discard and the operator delete lock the subscription row, re-check eligibility (age, `exempt`, not reactivated, `purge_requested_at` unset, no job in flight), insert the job and set `purge_requested_at` and enqueue the request in the same transaction; the partial unique index (**B-Q1**) is the backstop. Reactivation, unsuspend and payment confirmation already take B-R1, so they serialise with it: a reactivation that wins clears the clock, a job that wins makes reactivation see `purge_requested_at` on the subscription it already locked and refuse. `docs/LOCK_CATALOG.md` B-Q1 gains this pairing at promotion. Provider I/O (cancelling charges) happens in the PROVIDER step, never inside this transaction.
+The job is created under **B-R1** (`subscriptionRepo.findByTenantIdForUpdate`; the earlier P-W1 write lock was dropped, 2026-12-15): the cron, the discard and the operator delete lock the subscription row, re-check eligibility (age, `exempt`, not reactivated, `purge_requested_at` unset, no job in flight), insert the job and set `purge_requested_at` and enqueue the request in the same transaction; the partial unique index (**B-Q1**) is the backstop. Reactivation, unsuspend and payment confirmation already take B-R1, so they serialise with it: a reactivation that wins clears the clock, a job that wins makes reactivation see `purge_requested_at` on the subscription it already locked and refuse. `docs/LOCK_CATALOG.md` B-Q1 gains this pairing at promotion. Provider I/O (cancelling charges) happens in the PROVIDER step, never inside this transaction.
 
 ### Cron selection (hot path of a system job)
 The daily job selects eligible subscriptions by keyset (paged by id), one transaction per subscription like the status sweep; exempt and in-flight tenants are excluded by the selection itself, so skipped rows cannot starve the rest. Warnings dedupe through `purge_warning_30_sent_at` / `purge_warning_7_sent_at` (cleared on reactivation). A cross-tenant job needs its own standalone index if the existing ones cannot serve `(status, suspended_at)` without `tenant_id` — check at story discovery.
@@ -98,7 +98,7 @@ The operator accounts grid needs per row `purgeJob { id, status, reason, request
 ### CAND-03 — A context erases its tenant data (every participant)
 - **Actor:** system. **Trigger:** `TenantPurgeRequested` (and, for PLATFORM, `TenantPurgeRootRequested`).
 - **Main flow:** the participant deletes its tables per the data map, children first, in `LIMIT` batches of short transactions (no cross-service I/O inside a transaction), until a final count is zero; then publishes `TenantPurgeContextCompleted`. Logs carry `tenant_id`, `purge_job_id` and per-table counts, never PII.
-- **Alternatives:** resume incomplete work from committed progress. Replay only verified outcomes with original counts. On repeated failure apply decision 16. Test delayed events regardless of suspension policy and all jobs outside `TenantJobRunner`, including points expiry and retention. The denial list and P-W1 cover exempt and trial tenants too.
+- **Alternatives:** resume incomplete work from committed progress. Replay only verified outcomes with original counts. On repeated failure apply decision 16. Test delayed events regardless of suspension policy and all jobs outside `TenantJobRunner`, including points expiry and retention. The denial list covers exempt and trial tenants too; P-W1 was dropped (2026-12-15).
 - **Events:** `TenantPurgeContextCompleted`.
 
 ### CAND-04 — Platform deletes the root and frees the slug

@@ -37,7 +37,7 @@ Legend: **Erase** = delete every row where `tenant_id = X`. **Keep** = retained 
 2. **No cross-service I/O inside a transaction.** Storage and provider calls are outside transactions. Persist checkpoints and outbox records in short transactions.
 3. **No cross-context SQL:** each context deletes only its own schema; Billing never reaches into another context.
 4. **Lock-wait budget:** each transaction stays under the 2 s lock wait (retryable 503); the batch size is tuned on the largest staging tenant.
-5. **Deny and drain.** Use P-W1 before B-R1 on admission. All writers participate, including delayed events, crons and capability issuance. Confirm external authorization before any erasure.
+5. **Deny, then wait.** The tenant is denied from the request commit. The operator delete and the automatic purge only start for a tenant suspended for at least 24 hours, and a discard waits the 10-minute erasure start delay, so no write lock is used (2026-12-15). Late events are skipped or re-checked per handler (UC-132 A6). Confirm external authorization before any erasure.
 6. **Diagnostics.** Log tenant/job IDs, safe codes and counts only. UC-150 relies on independent evidence even when logs or local job history are missing.
 
 ## Findings carried into promotion
