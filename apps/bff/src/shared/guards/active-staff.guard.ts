@@ -8,13 +8,21 @@ import {
 import { Reflector } from '@nestjs/core';
 import { AxiosError } from 'axios';
 import { Request } from 'express';
-import { AuthErrorCode, BffErrorCode, StaffErrorCode } from '@ikaro/types';
+import { AuthErrorCode, BffErrorCode, BillingErrorCode, StaffErrorCode } from '@ikaro/types';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { SKIP_ACTIVE_STAFF_CHECK_KEY } from '../decorators/skip-active-staff-check.decorator';
+import { ADMIT_TENANT_DENIAL_KEY } from '../decorators/admit-tenant-denial.decorator';
 import { getCurrentUser } from '../decorators/current-user.decorator';
 import { BackendInternalClient } from '../http/backend-internal-client';
 import { throwProblemDetail } from '../http/problem-detail';
 import { StaffActiveResponse } from '../types/backend-responses';
+
+// The backend's typed refusal of a tenant that denies every policy (a purge was requested): the
+// staff-status call carries the tenant header, so the denial reaches this guard as that 403.
+function isTenantDenial(err: unknown): boolean {
+  if (!(err instanceof AxiosError) || err.response?.status !== HttpStatus.FORBIDDEN) return false;
+  const body = err.response.data as { code?: unknown } | undefined;
+  return body?.code === BillingErrorCode.TENANT_SUSPENDED;
+}
 
 @Injectable()
 export class ActiveStaffGuard implements CanActivate {
@@ -33,11 +41,10 @@ export class ActiveStaffGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const skipCheck = this.reflector.getAllAndOverride<boolean>(SKIP_ACTIVE_STAFF_CHECK_KEY, [
+    const admitTenantDenial = this.reflector.getAllAndOverride<boolean>(ADMIT_TENANT_DENIAL_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
-    if (skipCheck) return true;
 
     const req = context.switchToHttp().getRequest<Request>();
     const user = getCurrentUser(req);
@@ -57,6 +64,7 @@ export class ActiveStaffGuard implements CanActivate {
 
       return true;
     } catch (err) {
+      if (admitTenantDenial && isTenantDenial(err)) return true;
       this.rethrowStatusCheckError(err);
     }
   }

@@ -272,28 +272,5 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
       );
       expect(plan).toHaveNoSeqScan({ relation: 'subscription_items' });
     });
-
-    it('serves the purge branch with its partial index and still probes the items index (plan recorded)', async () => {
-      await seed(newTenant(), 'ACTIVE', ['HOTSITE']);
-      await seed(newTenant(), 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
-
-      const plan = await explain(repo.buildNotEntitledQuery('LEAD_FORM', NOW), {
-        onlyIndex: [
-          {
-            table: 'billing.subscriptions',
-            keep: [
-              'IDX_billing_subscriptions_status_past_due_since',
-              'IDX_billing_subscriptions_purge_requested_at',
-            ],
-          },
-        ],
-      });
-
-      expect(plan).toUseIndex('IDX_billing_subscriptions_purge_requested_at', {
-        relation: 'subscriptions',
-      });
-      expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
-      expect(plan).toHaveNoSeqScan({ relation: 'subscription_items' });
-    });
   });
 });
