@@ -28,6 +28,19 @@
 4. **Catalog distribution.** Prove a regular tenant can read only published content through the approved tenant-scoped read path. No cross-tenant draft lookup or direct cross-context joins.
 5. **Simulation parity.** Compare the rehearsal result and real submission in isolated tests for manual and automatic decisions, intake requirements, expired slots and ineligible services. Show uncertainty where submission-time checks cannot run.
 
+## Como fazer and capacity questions
+
+Findings from the 2026-12-15 inspection, to settle before promotion.
+
+| Boundary | Evidence today | Consequence |
+| -------- | -------------- | ----------- |
+| Capacity box | The box is derived from the answers (staff, rooms, equipment). The exclusivity engine is the booking context's `resource_occupancy` | The box is illustrative. Compare it to real availability in isolated tests before showing it as a promise |
+| Not representable | A room's `maxCapacity` (an optional physical ceiling for several clients in one room, used by class sessions in M24), different resources per stage, and a solo person sharing a space with someone outside Ikaro | Ask later in the specialist editor. Never silently simplify |
+| Guided tours | `apps/web` has no tour library, no `data-tour` anchors and no help or tutorial route | A lesson layer and stable anchors are new work. Adding anchors must not change layout or accessibility |
+| Practice bookings | The booking backend has no test, sandbox or practice flag | A lesson that needs a request either uses a real booking and offers cancellation, or waits for the first real one. A flag touches booking, notifications, loyalty and reporting |
+| Booking on a customer's behalf | UC-108 is built: `POST /bookings/staff` (“+ Novo → Agendamento” on the Agenda) creates a booking directly in `APPROVED` for a customer or a guest, so nothing waits for a decision | A lesson about deciding a request still needs a `PENDING` booking, which only the customer flow creates. The first lesson uses the manager's own Google account on their own site. A separate, shorter lesson (“Agendar para um cliente”) can use UC-108 and needs no customer login |
+| Same browser sessions | Customers and staff are separate rows per tenant and the same Google account is allowed. Whether a customer login replaces the manager's session cookie in one browser is unverified | Run a spike. The fallback is a private window, as the published screen already suggests |
+
 ## M24 overlap and exclusions
 
 | Earlier scope                                                                                           | Proposed reconciliation at promotion                                                                                                              |

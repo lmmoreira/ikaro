@@ -34,6 +34,16 @@ The [stage editor](../../../apps/web/features/booking/components/dashboard/servi
 
 Test an occupied device during the facial, a free but unqualified therapist and a missing room. Ask if the same therapist must follow the guest throughout. Verify continuity and gap occupancy before claiming support. If a constraint cannot be represented, preserve the draft and identify the gap. Only link to an advanced editor if it can actually express the requirement.
 
+## A barbershop with a team
+
+**Answers.** A team of three (the manager and two barbers). “Algum atendimento ocupa um espaço que só cabe um cliente por vez?” — Sim, with the category's suggestion “Cadeira”: two chairs. “Algum atendimento usa um equipamento que só serve um cliente por vez?” — Não.
+
+**What follows.** Capacity is the smallest of three barbers and two chairs: two clients at once, limited by Cadeira. The box says so and that one more chair would allow three. Each service lists the eligible barbers and chairs.
+
+**Variants.** A shop with no chair limit answers Não to both and is limited only by its barbers. A shop that also shares a washbasin answers Sim to the equipment question and adds it, as an example the category suggested, not an assumption. The same two questions apply to a law firm with a shared meeting room or a spa with a single device.
+
+**Check.** A solo barber sees neither question and “one client at a time”. Switching from team to solo clears the chairs and equipment.
+
 ## Additional coverage
 
 | Business          | Distinguishing question                           | Evidence of a correct setup                            |

@@ -65,6 +65,10 @@ The planned UC-075 bootstrap promises atomic scheduling and working hours. Setti
 
 Any new domain event must follow [the shared envelope](../../DOMAIN_EVENTS.md), including eventId, tenantId, occurredAt, correlationId, eventName, eventVersion and data. Register audit coverage, consumer deduplication and suspension handling. Prefer synchronous read models over new events for wizard navigation. Prove real topic wiring if new distribution is introduced.
 
+## Lesson progress (open)
+
+A lesson's finished mark is neither a draft answer nor tenant configuration. It belongs to a person (a manager or a staff member, possibly on several devices), and a person can belong to several tenants, so any server storage is keyed by tenant and user, never by tenant alone. Options to compare: none (device storage only), a per-user preference, or a small tenant-scoped table. No analytics need is established yet. Do not store progress inside the onboarding draft: it would be deleted with it and would be wrong for staff who never saw the wizard.
+
 ## Migration and retention checks
 
 New tables can be introduced empty. Detect existing business configuration at entry, without auto-enrolling every historical tenant. Never infer that “no draft” means “new business”. Test trial provisioning, purge, reinstatement, malformed old drafts, tenant mismatch, unsupported schema versions and independent rollback of a new UI release. Define archive duration and maximum draft size before production.

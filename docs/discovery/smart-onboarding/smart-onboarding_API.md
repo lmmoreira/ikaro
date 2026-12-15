@@ -86,6 +86,10 @@ Supports CAND-19 and the website step of CAND-18.
 4. For initial scheduling see [transaction boundary](smart-onboarding_DATA_MODEL.md). For edits reuse existing commands and show partial completion per area. Require a new review for conflicting live versions. Do not silently resubmit unrelated updates.
 5. After commit refresh actual availability and return remaining tasks. If the manager disconnects, recover using the receipt and read current status before offering another apply.
 
+## Como fazer
+
+No operation is proposed. Lessons are content in the web app and the actions a lesson asks the person to take use the ordinary booking and agenda operations. Whether a user's finished lessons need a server read and write, or can stay on the device, is open (see the data model note). The capacity box is computed in the page from the answers and from existing availability reads, and needs no operation of its own.
+
 ## Existing operations to reuse
 
 | Surface                                             | Existing implementation                                                                                                            | Boundary                                                                                  |

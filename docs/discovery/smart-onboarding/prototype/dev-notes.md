@@ -10,6 +10,8 @@ Open [index.html](index.html) from this checkout. Each example uses one local HT
 | ---------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
 | index.html                                                 | Discovery | Select a profile, deep link or failure state                                                                               |
 | manager-01-setup.html                                      | Discovery | Shared screen renderer keyed by page, case and state. Keep rehearsal in this shell to avoid engaging the real booking form |
+| manager-02-quick-start.html, quick.css | Discovery | Golden path (see below) |
+| manager-03-how-to.html, howto.css | Discovery | “Como fazer” menu page and lesson player over real screens (see below) |
 | setup.css                                                  | Discovery | Imports [shared tokens](../../../../journeys/shared/tokens.css) and adapts the guided layout                               |
 | apps/web/app/dashboard/onboarding/page.tsx                 | GAP       | Proposed manager entry. Keep route thin                                                                                    |
 | apps/web/app/dashboard/platform/onboarding/page.tsx        | GAP       | Proposed operator entry under owner guard                                                                                  |
@@ -73,6 +75,26 @@ Standalone page, `quick.css` on top of `setup.css`. The dashboard shell is clone
 **Deliberate limits.** Generated text is canned and deterministic (name, description, service names): it demonstrates the contract, not model quality. Photos and testimonials are placeholders. There is no QR code in the prototype (it cluttered the screen); “Enviar no WhatsApp” and “Copiar link” live in the action pane. The link domain is non-routable and the WhatsApp button only opens a prefilled message link. No invitation is sent.
 
 **Known gaps to resolve before promotion.** The simultaneous-capacity count of the discovery (`maxCapacity` of a Sala or Equipamento) is not asked: the first release assumes one unit per name. Per-stage resource requirements (who and which room for each stage) are not asked inline: the stage editor covers names, duration and transitions, and the per-stage resources stay in the service Recursos tab. Open spike: can the visual editor be hosted in the wizard, or is the handoff enough?
+
+## Como fazer (`manager-03-how-to.html`)
+
+A menu item for every role (sidebar and the mobile “Mais” sheet), not only the manager. It holds guided lessons and the “Próximos passos” that used to fill the published screen. The published screen of the golden path keeps three of them (Personalizar o site, Ver como cliente and the lesson) and links to “Ver todos os passos em Como fazer”.
+
+**Deep links.** `manager-03-how-to.html` (index), `?lesson=today` (opens the lesson), `&step=<1-10>`, `?done=today` (marks the lesson as done).
+
+**The lesson shows the real screens, unchanged.** Each step is one real prototype page in a frame, with one highlighted area and a short tag pointing at what to look at, plus a helper card above it (part, step count, title, text, points, dots, Voltar / Próximo / Sair da aula, arrow keys). The frame is not interactive: the lesson only observes. On mobile the frame shows the real mobile layout without highlights, and the buttons move to the bottom bar.
+
+| Step | Real screen shown | Pointed at |
+| ---- | ----------------- | ---------- |
+| 1-3 Como cliente | `customer/prototypes/book-a-service/01-service-selection`, `02-calendar-slot`, `03-review-confirm` | Service list, day and time, order summary. Step 1 has “Abrir meu site” and a note that the booking is real |
+| 4-5 | `staff/prototypes/agenda/00-agenda` | “Precisa de ação”, then a pending card |
+| 6-8 | `staff/prototypes/agenda/01-booking-detail` | Cliente and Data e horário, Serviços and Recursos reservados, Ações (Aprovar / Rejeitar / Pedir mais informações) |
+| 9 | `staff/prototypes/agenda/02-approve-success` | The approval banner |
+| 10 | `staff/prototypes/agenda/03-booking-detail-approved` | Cancelar agendamento, for a test booking |
+
+**Booking goes first.** The data the lesson needs does not exist in a new business, so part 1 has the manager make a real booking on their own site (their own Google account as the customer), and part 2 walks the staff side with it. Known cost: a real booking occupies the slot, sends the real e-mails and can show in reports, so the last step offers to cancel it. A “practice” flag that avoids this would touch booking, notifications, loyalty and reporting and is a spike, not a prototype detail. The alternative that needs nothing new is starting the lesson when the first real booking arrives.
+
+**Prototype limits.** The pointing is drawn over the frame at fixed coordinates of the 1280px desktop layout, because a `file://` page cannot read or draw inside another page. In the product the tour layer would sit on the live screen and find its targets by stable anchors (`data-tour`), which no screen has today. The screens shown are the prototypes' own sample data (Sala + projetor + técnico, João Silva), not the manager's business. The steps' wording is draft copy for review, including when to approve or reject: it states only what the real screens offer.
 
 ## Screen 1 — Boas-vindas (`welcome`)
 

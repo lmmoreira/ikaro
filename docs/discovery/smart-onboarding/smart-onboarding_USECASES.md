@@ -1,6 +1,6 @@
 # Candidate use cases
 
-[Discovery](smart-onboarding.md) · Review identifiers only. Map existing UC-075 and UC-129 before allocating canonical numbers. [API references](smart-onboarding_API.md) use H01 for existing template/read/save operations and H02 for explicit publication. CAND-18 and CAND-19 were added after the golden-path prototype and are presentation and drafting layers over the same shared draft, not a second setup model.
+[Discovery](smart-onboarding.md) · Review identifiers only. Map existing UC-075 and UC-129 before allocating canonical numbers. [API references](smart-onboarding_API.md) use H01 for existing template/read/save operations and H02 for explicit publication. CAND-18, CAND-19 and CAND-20 were added after the golden-path prototype and are presentation and drafting layers over the same shared draft, not a second setup model.
 
 ### **CAND-01: Enter guided setup**
 
@@ -298,7 +298,7 @@
 - **Trigger:** First dashboard entry, choosing "Vamos começar".
 - **Main Flow:**
   1. Show five steps inside the dashboard shell: business, services, hours, website, live. Persist each answer to the shared draft (A05) so the manager can leave and resume.
-  2. In services, reveal follow-up questions in the same step only when an answer needs them: team and invitation, room, equipment, eligible professionals, who is chosen, and stages. A solo answer with rooms and equipment off reveals none.
+  2. In services, reveal follow-up questions in the same step only when an answer needs them: team and invitation, then two generic questions (a space and equipment that serve one client at a time), eligible professionals, who is chosen, and stages. Show how many clients can be served at once and what limits it. A solo answer reveals none of the space and equipment questions.
   3. Compute a first free slot and a preview from the answers so far. Mark both as illustrative.
   4. At the last step review the plan (A06). One explicit “Colocar no ar” applies it once (A07) and then publishes the website (H02), so services, hours and rules are active, the site is public and customers can book. “Salvar sem publicar” applies nothing publicly: the manager publishes later from the Hotsite page.
 - **Alternative Flows:**
@@ -328,3 +328,22 @@
 - **Postconditions:** Website draft holds default, suggested or edited text. Provenance of each field is visible to the manager.
 - **Events Triggered:** Only a usage record for the existing model-use accounting. No onboarding event.
 - **Contract reference:** A12/H01
+
+### **CAND-20: Learn by doing in Como fazer**
+
+- **Actor:** Any signed-in manager or staff member
+- **Preconditions:** The person is signed in to the dashboard. The tenant has a bookable service for lessons that need a booking. A lesson about deciding a request needs a pending request, which the customer flow creates. A booking staff create for a customer (UC-108) is approved at once.
+- **Trigger:** Opens “Como fazer” from the menu, or follows a next step from the published screen.
+- **Main Flow:**
+  1. List lessons and next steps for the person's role, marking finished lessons.
+  2. Open a lesson. Show each step on the real screen of the person's own business with one highlighted area and a short explanation.
+  3. For a lesson that needs data (for example a pending request), begin with a step that creates it through the normal customer flow, then continue on the staff screens.
+  4. Mark the lesson finished and return to the list.
+- **Alternative Flows:**
+  - **A1:** The screen or the data a step needs does not exist yet. Show the step as unavailable with the reason, or start the lesson when the first real request arrives. Never fall back to invented sample data.
+  - **A2:** A step's target is not found on the live screen. Show the explanation without the highlight and let the person continue.
+  - **A3:** A role without access to a screen sees only the lessons it can follow.
+  - **A4:** Leaving a lesson never changes business data. The lesson only observes.
+- **Postconditions:** Only the person's lesson progress changes. A booking created by the first step is a real booking and the lesson offers to cancel it.
+- **Events Triggered:** Only those of the ordinary operations the person performs (a booking, a cancellation). No lesson event.
+- **Contract reference:** None proposed. Lessons are content in the web app. See the API and data model notes.

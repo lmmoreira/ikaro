@@ -12,6 +12,8 @@ An Ikaro operator should be able to add a law firm or pet shop using existing in
 | Tenant manager | Actual services, prices, schedules, eligible people and spaces, presentation and publishing                                | Offer consultations only on Wednesdays                             |
 | Developer      | New field types, answer semantics, scheduling rules, validation, permissions and operations                                | Add a new resource allocation capability                           |
 
+Per-category question content is catalog content, so an operator edits it without a deployment: the space and equipment kinds the category suggests, the example sentence and the “why” sentence under each question, a stage example, a buffer example and the default buffer. A category may leave them empty (Outro), in which case the questions stay generic with no suggestions. The questions themselves, their meaning and their validation stay with developers. Content must read as an example, never as an assumption that the business has it.
+
 Separate industry, operations and appearance. A solo lawyer and a large practice can share a service catalog while seeing different staffing questions. A visual style never changes availability.
 
 ## Proposed operator workflow
@@ -32,6 +34,7 @@ Use the existing [owner-only platform area](../../../apps/web/app/dashboard/plat
 | Pet shop | Bath, grooming, combined appointment         | A specialized station may limit concurrent bookings |
 | Spa      | Massage, facial, multi-stage treatment       | Ask which stages need a therapist, room or device   |
 | Other    | Blank service card and manual category label | Ask what limits concurrent appointments             |
+| Barbershop or salon | Haircut, beard, coloring            | With a team, ask about a chair or washbasin only as examples under the generic space and equipment questions |
 
 The [original presets](../multivertical-booking/multivertical-booking_ONBOARDING_PRESETS.md) are starting examples. Keep appointment presets A/B/C/G traceable. Do not expose class or session options D/E/F in this scope.
 

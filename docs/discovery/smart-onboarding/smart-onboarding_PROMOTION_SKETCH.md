@@ -40,6 +40,10 @@ flowchart LR
 - **D exit.** Run spa, salon, clinic and shared-bay cases against real availability. Explicitly reject unrepresentable requirements. Validate concurrent staff deactivation and equipment contention.
 - **E exit.** Existing edits survive a new preset version. Show affected reservations before changes. Prove recovery after one area succeeds and the next fails. No bootstrap against a configured business.
 
+## Not yet in the range
+
+Two additions after the estimate are **not counted**: the adaptive capacity questions (per-category content in the catalog, the generic space and equipment blocks, the capacity box) and the Como fazer lesson layer (stable anchors, the lesson player, the first lesson, a per-user progress store if one is needed). They are hypotheses to size at promotion. The capacity questions fit inside group B and D work; Como fazer reads as its own group that depends on the anchors and on the spike for same-browser sessions and practice bookings in the gap analysis. Do not use the numbers above as the cost of either.
+
 ## What could change the estimate
 
 | Finding                                                                                           | Decision before promotion                                                                      |

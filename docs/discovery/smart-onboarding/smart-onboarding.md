@@ -27,6 +27,11 @@ A manager can turn the way they describe their business into a working appointme
 - 2026-12-14 — Where do people enter the flow? At “Quem atende?”, select existing members or explicitly invite a new member. The invite is a real access decision in the product and simulated only in discovery. Allow assigning services while first login is pending.
 
 - 2026-12-14 — Is the full chapter journey the default? No. A short golden path is the default: category, services with prices, hours, website, link live. Team, rooms, equipment and stages are asked inside the services step, only when the manager's answer needs them. Editor personalization and rehearsal become next steps after the link works. The full journey stays as the deep path for complex businesses. Presets remain operator-managed (Option B); this changes only what a first-time manager sees first.
+- 2026-12-15 — How does the manager tell us about the business? With rules, not free text. A manager does not know what to type, so the product asks short questions about constraints, in business language, and only where the answer can limit capacity. Questions stay generic and presume nothing about the business (not every barbershop has a washbasin); the examples shown come from the chosen business type, to help the manager think. Details in [the question model](smart-onboarding_UX.md#ask-about-constraints-not-about-equipment).
+- 2026-12-15 — Is team, room and equipment configuration a fixed set of fields? No. Two generic questions (a space that serves one client at a time, equipment that serves one client at a time), asked only when there is a team, with a live “how many clients at once” box that names what limits the agenda and what one more unit would change. A solo manager sees none of it. The box is a teaching aid, not the booking engine.
+- 2026-12-15 — Business hours or each person's hours? The golden path configures only the business hours and says so. Each team member's own schedule is edited later in Recursos. There is no “same hours for everyone” question.
+- 2026-12-15 — What does the published screen offer? “Enviar no WhatsApp” and “Copiar link” in the action pane, then “Começar a usar o Ikaro” (opens the agenda). No QR code. Three next steps remain and the rest live in “Como fazer”.
+- 2026-12-15 — Where do practical tutorials live? A “Como fazer” menu item for every role, not only managers. Lessons run on the real screens with a helper that points at what to look at, using the manager's own business, never a temporary tenant. A lesson that needs data starts by creating it (booking goes first). See [Como fazer](smart-onboarding_UX.md#como-fazer-lessons-on-the-real-screens).
 - 2026-12-14 — Does onboarding rebuild specialist editors? No. It prepares data, previews it and hands off to the existing editor with a return path (website editor, service stages, team). A static prototype cannot reproduce the visual hotsite editor; embedding it in the wizard needs a spike (dashboard topbar and leave-guard dependencies, locked-module provider, no stored template marker).
 
 ## Design principles
@@ -42,7 +47,9 @@ Reference rules for making Ikaro easy for a first-time manager. Use them to judg
 7. **Reuse the product's own screens, vocabulary and controls.** Setup condenses the real Services, Recursos, Equipe and Configurações screens (same labels, same fields, same eligible chips) so what the manager learns here carries over. Where a specialist editor is richer (website), hand off with a return path instead of copying it.
 8. **Every step is skippable, resumable and editable afterwards.** Skipping never blocks the working link. A failed optional step never blocks the required ones.
 9. **Dynamic by construction.** Presets are operator-published compositions of typed blocks. Developers own new block types and behavior; operators compose; managers customize their own business.
-10. **Local activation.** Sharing is part of setup: WhatsApp message, QR code and an Instagram bio link, because that is how local businesses get their first customers.
+10. **Local activation.** Sharing is part of setup: a WhatsApp message, a copyable link and an Instagram bio tip, because that is how local businesses get their first customers.
+11. **Rules guide the manager; free text does not.** Ask about constraints, in business language, only where the answer can limit capacity. Stay generic, presume nothing about the business, and show examples of the chosen business type. Questions get more specific only when an earlier answer needs it.
+12. **Teach on the real product.** After setup, practical lessons (“Como fazer”) show the real screens with the manager's own business and point at what matters, instead of describing screens or showing fake ones.
 
 ## Website text drafting (revised decision)
 
@@ -62,13 +69,15 @@ Original decision: no model calls. Revised: a model may draft website copy from 
 | Does the journey fit a solo owner and a complex spa?    | [Business scenarios](smart-onboarding_SCENARIOS.md)        |
 | Where do definitions, answers and applied changes live? | [Architecture proposals](smart-onboarding_ARCHITECTURE.md) |
 | What does the manager see and do?                       | [Experience and rehearsal](smart-onboarding_UX.md)         |
-| Which operations belong to each actor?                  | [19 candidate use cases](smart-onboarding_USECASES.md)     |
+| Which operations belong to each actor?                  | [20 candidate use cases](smart-onboarding_USECASES.md)     |
 | What can be reused and what blocks delivery?            | [Gap analysis](smart-onboarding_GAP_ANALYSIS.md)           |
 | Which data is durable and how do retries work?          | [Data model](smart-onboarding_DATA_MODEL.md)               |
 | Which reads and commands are required?                  | [Contract sketch](smart-onboarding_API.md)                 |
 | How do screens map to components and states?            | [Prototype notes](prototype/dev-notes.md)                  |
 | What could ship first?                                  | [Promotion sketch](smart-onboarding_PROMOTION_SKETCH.md)   |
 | What is the shortest path to a live link?               | [Golden path](smart-onboarding_UX.md#golden-path-the-default-first-run) |
+| How are team, space and equipment questions derived?    | [Question model](smart-onboarding_UX.md#ask-about-constraints-not-about-equipment) |
+| How does the manager learn the product afterwards?      | [Como fazer](smart-onboarding_UX.md#como-fazer-lessons-on-the-real-screens) |
 
 These are working hypotheses around the decisions above. No new endpoint, schema, screen or milestone is approved by this discovery.
 
@@ -103,6 +112,7 @@ For each scenario map answers to existing primitives, infer only safe defaults a
 - Website publication is optional. How should cross-device resume handle competing edits, existing services and incomplete drafts from another manager?
 - Which steps depend on the plan, trial state or manager permissions? What happens when access changes mid-flow?
 - Can the current preview and availability paths support a safe simulation? Define exactly what the simulation proves.
+- Como fazer: does a lesson built on a real booking by the manager's own Google account work in practice (does a customer login replace the manager's session in the same browser)? Is a practice flag worth the cost across booking, notifications, loyalty and reporting, or is starting the lesson at the first real booking enough? See the [gap analysis](smart-onboarding_GAP_ANALYSIS.md#como-fazer-and-capacity-questions).
 - Observe owners working unaided. Record time to first valid slot, preview and shared link, skipped steps, corrections and requests for help. A fully occupied week alone should never imply broken setup.
 
 Possible delivery slices are setup and validation, adaptive questions, then website and activation. Test the whole journey before choosing milestone boundaries.

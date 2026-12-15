@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Como fazer · Ikaro</title>
+    <link rel="stylesheet" href="setup.css" />
+    <link rel="stylesheet" href="quick.css" />
+    <link rel="stylesheet" href="howto.css" />
+  </head>
+  <body>
+    <!-- "Como fazer" (discovery). A menu item for every role. Lessons run on the real screens, unchanged, with a helper
+         pointing at what to look at. The frames show the real prototypes; the pointing is drawn over them. Fictional data only. -->
+<template id="manager-shell"
+      ><div class="dashboard-topbar">
+        <div class="topbar-brand">
+          <div class="topbar-logo-mark">B</div>
+          <span class="topbar-tenant-name">BeloAuto Demo</span>
+        </div>
+        <h1 class="topbar-page-title">Configuração guiada</h1>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 0.75rem">
+          <a href="../../../../journeys/shared/staff-login.html" class="topbar-avatar" title="Sair"
+            >AP</a
+          >
+          <span class="topbar-date">Hoje, 14 de dezembro de 2026</span>
+        </div>
+      </div>
+
+      <div class="dashboard-layout">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <div class="sidebar-logo">B</div>
+            <div>
+              <p class="sidebar-tenant-name">BeloAuto Demo</p>
+              <p class="sidebar-tenant-slug">@beloauto</p>
+            </div>
+          </div>
+          <nav class="sidebar-nav" style="margin-top: 0.5rem">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" /></svg
+              >Agenda</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" /></svg
+              >Horários</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                /></svg
+              >Serviços</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+                /></svg
+              >Fidelidade</a
+            >
+          <a class="sidebar-nav-item" href="manager-03-how-to.html"><svg class="sidebar-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>Como fazer</a>
+          </nav>
+          <p class="sidebar-section-label">Somente Gerente</p>
+          <nav class="sidebar-nav">
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+            >
+              <svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+              Recursos
+            </a>
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+              >Equipe</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                /></svg
+              >Configurações</a
+            >
+            <a
+              class="sidebar-nav-item"
+              href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+              ><svg
+                class="sidebar-nav-icon"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path
+                  d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+                /></svg
+              >Hotsite</a
+            >
+          </nav>
+          <div class="sidebar-footer">
+            <div
+              class="list-avatar"
+              style="flex-shrink: 0; width: 2rem; height: 2rem; font-size: 0.8125rem"
+            >
+              AP
+            </div>
+            <div style="min-width: 0">
+              <p class="sidebar-user-name">Ana Pereira</p>
+              <span class="role-badge role-badge-manager">Gerente</span>
+            </div>
+            <a
+              class="sidebar-logout"
+              href="../../../../journeys/shared/staff-login.html"
+              title="Sair"
+              ><svg
+                width="16"
+                height="16"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" /></svg
+            ></a>
+          </div>
+        </aside>
+
+        <main class="main-content"><div class="dashboard-body"></div></main>
+      </div>
+      <nav class="bottom-nav">
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/agenda/00-agenda.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" /></svg
+          >Agenda</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/horarios/00-schedule.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" /></svg
+          >Horários</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/servicos/01-servicos-list.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+            /></svg
+          >Serviços</a
+        >
+        <a
+          class="bottom-nav-item"
+          href="../../../../journeys/staff/prototypes/fidelidade/00-customer-search.html"
+          ><svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polygon
+              points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+            /></svg
+          >Fidelidade</a
+        >
+        <button class="bottom-nav-item active" onclick="openSheet()">
+          <svg
+            class="bottom-nav-icon"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="1" />
+            <circle cx="19" cy="12" r="1" />
+            <circle cx="5" cy="12" r="1" /></svg
+          >Mais
+        </button>
+      </nav>
+
+      <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet()"></div>
+      <div class="bottom-sheet" id="manager-sheet">
+        <div class="bottom-sheet-handle"></div>
+        <a class="bottom-sheet-item" href="manager-03-how-to.html"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>Como fazer</a>
+        <p class="bottom-sheet-label">Somente Gerente</p>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/resources/01-resources-list.html"
+        >
+          <svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="14" y="14" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+          </svg>
+          Recursos
+        </a>
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/equipe/01-team-list.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+          >Equipe</a
+        >
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            /></svg
+          >Configurações</a
+        >
+        <a
+          class="bottom-sheet-item"
+          href="../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html"
+          ><svg
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <path
+              d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+            /></svg
+          >Hotsite</a
+        >
+        <div
+          style="
+            padding: 0.75rem 1.25rem;
+            border-top: 1px solid var(--ba-secondary);
+            margin-top: 0.25rem;
+          "
+        >
+          <a
+            href="../../../../journeys/shared/staff-login.html"
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.875rem;
+              color: #dc2626;
+              font-size: 0.9375rem;
+              font-weight: 500;
+              text-decoration: none;
+            "
+            ><svg
+              width="20"
+              height="20"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" /></svg
+            >Sair</a
+          >
+        </div>
+      </div> </template
+    >
+    <div id="root"></div>
+    <script>
+const PROTO = '../../../../journeys/';
+const HOTSITE_EDITOR = PROTO + 'manager/prototypes/hotsite/01-hotsite-editor.html';
+const CUSTOMER_SITE = PROTO + 'customer/prototypes/login/00-hotsite.html';
+const BOOK = PROTO + 'customer/prototypes/book-a-service/';
+const AGENDA = PROTO + 'staff/prototypes/agenda/';
+
+/* A lesson = ordered steps. Each step shows one REAL screen (page) unchanged and one highlighted area (rect, in the
+   1280px desktop layout of that page; crop hides the prototype banners of the real files). */
+const LESSONS = [{
+  id: 'today', icon: '📅', title: 'Receber e decidir pedidos', sub: 'Seu “para hoje”: do pedido do cliente até a sua decisão.', min: 3, who: 'Todos',
+  steps: [
+    { part: 'Como cliente', title: 'Comece como um cliente', page: BOOK + '01-service-selection.html', crop: 0, cropM: 0, h: 560, hm: 640, rect: [320, 188, 640, 284], tag: 'Escolha um serviço',
+      text: 'Para ter o que decidir, o primeiro passo é fazer um pedido no seu próprio site. Veja o que o cliente enxerga e faça o mesmo.',
+      note: 'É um pedido de verdade: ele ocupa o horário e você recebe os e-mails. No fim da aula você pode cancelar.',
+      open: { label: 'Abrir meu site', href: CUSTOMER_SITE } },
+    { part: 'Como cliente', title: 'Escolha o dia e o horário', page: BOOK + '02-calendar-slot.html', crop: 0, cropM: 0, h: 560, hm: 640, rect: [320, 188, 620, 222], tag: 'Dia e horário',
+      text: 'Os horários livres vêm das regras que você configurou: horário de funcionamento, duração do serviço e intervalo entre clientes.' },
+    { part: 'Como cliente', title: 'Confira e confirme', page: BOOK + '03-review-confirm.html', crop: 0, cropM: 0, h: 560, hm: 640, rect: [320, 188, 640, 198], tag: 'Seu pedido', next: 'Já fiz o pedido',
+      text: 'Revise o serviço, o dia e o horário e confirme o pedido. Depois volte aqui para ver o outro lado.' },
+    { part: 'Do seu lado', title: 'O pedido chegou na Agenda', page: AGENDA + '00-agenda.html', crop: 33, cropM: 52, h: 700, hm: 700, rect: [256, 276, 1008, 32], tag: 'Precisa de ação',
+      text: 'Os pedidos que esperam por você ficam em “Precisa de ação”, no topo da Agenda. Esse é o seu “para hoje”.' },
+    { part: 'Do seu lado', title: 'Leia o cartão do pedido', page: AGENDA + '00-agenda.html', crop: 33, cropM: 52, h: 700, hm: 700, rect: [256, 486, 1008, 156], tag: 'Um pedido',
+      text: 'Cada cartão mostra quem pediu, o serviço, o dia e a hora e o valor.',
+      points: ['“Cliente” tem cadastro. “Visitante” pediu sem cadastro.', '“Pendente” quer dizer: espera a sua decisão.'] },
+    { part: 'Do seu lado', title: 'Abra o pedido: quem e quando', page: AGENDA + '01-booking-detail.html', crop: 69, cropM: 153, h: 780, hm: 780, rect: [256, 140, 632, 286], tag: 'Quem e quando',
+      text: 'Antes de decidir, veja quem pediu e para quando.',
+      points: ['Você consegue atender nesse dia e horário?', 'É um cliente conhecido? Os pontos de fidelidade aparecem aqui.'] },
+    { part: 'Do seu lado', title: 'Veja o que será reservado', page: AGENDA + '01-booking-detail.html', crop: 69, cropM: 153, h: 780, hm: 780, rect: [256, 438, 632, 390], tag: 'O que será usado',
+      text: 'O serviço, com preço e duração, e os recursos reservados para este atendimento.',
+      points: ['Sala, equipamento e profissional: escolhidos pelo cliente ou atribuídos pelo sistema.', '“Do conjunto” quer dizer que só a quantidade é reservada.'] },
+    { part: 'Do seu lado', title: 'Decida', page: AGENDA + '01-booking-detail.html', crop: 69, cropM: 153, h: 780, hm: 780, rect: [896, 140, 368, 322], tag: 'Sua decisão', next: 'Aprovar o pedido',
+      text: 'Estas são as três respostas possíveis:',
+      points: ['<b>Aprovar agendamento:</b> quando você consegue atender. O sistema confere se o horário ainda está livre e o cliente recebe a confirmação por e-mail.', '<b>Rejeitar:</b> quando você não consegue atender.', '<b>Pedir mais informações:</b> quando falta algo para decidir.'] },
+    { part: 'Do seu lado', title: 'Pronto: o cliente foi avisado', page: AGENDA + '02-approve-success.html', crop: 33, cropM: 52, h: 700, hm: 700, rect: [256, 104, 632, 140], tag: 'Aprovado',
+      text: 'O horário ficou reservado no calendário e o cliente recebeu a confirmação por e-mail.' },
+    { part: 'Do seu lado', title: 'Era só para aprender? Cancele', page: AGENDA + '03-booking-detail-approved.html', crop: 69, cropM: 172, h: 780, hm: 780, rect: [916, 372, 328, 58], tag: 'Cancelar o teste', next: 'Concluir aula',
+      text: 'Se este pedido foi só um teste, cancele agora para liberar o horário. Se for um pedido real, siga com o atendimento.',
+      points: ['<b>Marcar concluído:</b> quando o atendimento terminar.', '<b>Cancelar agendamento:</b> o cliente é avisado por e-mail.'] },
+  ],
+}];
+
+const q = new URLSearchParams(location.search);
+const el = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const isMobile = () => matchMedia('(max-width:1023px)').matches;
+let view = 'index', lessonId = null, idx = 0, banner = '';
+const done = new Set((q.get('done') || '').split(',').filter(Boolean));
+const lessonOf = (id) => LESSONS.find((l) => l.id === id);
+
+function indexHtml() {
+  const lessons = LESSONS.map((l) => `<button type="button" class="card step-link lesson-card" data-act="open:${l.id}"><span class="lesson-card-head"><b>${l.icon} ${esc(l.title)}</b><span class="role-badge">${esc(l.who)}</span>${done.has(l.id) ? '<span class="badge-done">Feito ✓</span>' : ''}</span><br><small>${esc(l.sub)} ${l.min} min · telas reais do seu painel.</small></button>`).join('');
+  return `<div class="form-col howto-index">${banner ? `<div class="fb fb-success" role="status"><span>${esc(banner)}</span></div>` : ''}<h2 class="page-title" tabindex="-1">Como fazer</h2>
+    <p class="form-hint" style="margin:0 0 1rem">Aprenda fazendo, no seu próprio negócio. As aulas mostram as telas reais do painel e apontam onde olhar.</p>
+    <p class="section-divider">Aulas guiadas</p>${lessons}
+    <p class="section-divider">Próximos passos</p>
+    ${CARDS}</div>`;
+}
+const CARDS = `<a class="card step-link" href="${HOTSITE_EDITOR}"><b>🎨 Personalizar o site no editor</b><br><small>Estilos, logo, cores e fotos. Abre o editor do Hotsite.</small></a>
+    <a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-hotsite.html" target="_blank" rel="noopener"><b>👀 Ver como cliente</b><br><small>Abre o seu site como um cliente que ainda não entrou.</small></a>
+    <a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-login.html" target="_blank" rel="noopener"><b>🔑 Entrar como cliente</b><br><small>Entre com o Google na área do cliente (Minha conta) do seu site. Use uma janela anônima para manter o painel aberto.</small></a>
+    <a class="card step-link" href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"><b>⚙️ Completar contato e endereço</b><br><small>Telefone, endereço e redes sociais em Configurações.</small></a>`;
+
+function lessonHtml() {
+  const L = lessonOf(lessonId), S = L.steps[idx], n = L.steps.length, mobile = isMobile();
+  const sw = mobile ? 390 : 1280, crop = mobile ? S.cropM : S.crop, h = mobile ? S.hm : S.h, [x, y, w, hh] = S.rect;
+  const ty = y - crop, below = ty < 36;
+  const hl = mobile ? '' : `<div class="hl" style="left:${x}px;top:${ty}px;width:${w}px;height:${hh}px"><span class="hl-tag" style="${below ? `top:${hh + 8}px` : 'top:-34px'}">${esc(S.tag)}</span></div>`;
+  const dots = L.steps.map((s, i) => `<button type="button" class="dot${i === idx ? ' on' : i < idx ? ' past' : ''}${i && s.part !== L.steps[i - 1].part ? ' gap' : ''}" data-act="goto:${i}" aria-label="Passo ${i + 1}: ${esc(s.title)}" aria-current="${i === idx}"></button>`).join('');
+  const actions = (idx ? `<button type="button" class="btn-secondary" data-act="back">Voltar</button>` : '') + `<button type="button" class="btn-primary" data-act="next">${esc(S.next || 'Próximo')}</button>`;
+  return `<div class="lesson-bar card"><div class="lesson-meta"><span class="lesson-part">${esc(S.part)}</span><span class="lesson-count">Passo ${idx + 1} de ${n} · ${esc(L.title)}</span></div>
+      <h2 class="page-title" tabindex="-1">${esc(S.title)}</h2><p class="lesson-text">${esc(S.text)}</p>
+      ${S.points ? `<ul class="lesson-points">${S.points.map((p) => `<li>${p}</li>`).join('')}</ul>` : ''}
+      ${S.note ? `<div class="summary lesson-note">${esc(S.note)}</div>` : ''}
+      ${S.open ? `<p style="margin:.5rem 0 0"><a class="btn-secondary" href="${S.open.href}" target="_blank" rel="noopener">${esc(S.open.label)}</a></p>` : ''}
+      <div class="lesson-foot"><div class="dots" role="group" aria-label="Passos da aula">${dots}</div>${mobile ? '' : `<div class="lesson-actions">${actions}<button type="button" class="text" data-act="exit">Sair da aula</button></div>`}</div></div>
+    <div class="howto-wrap"><div class="howto-stage" data-w="${sw}" data-h="${h}" style="width:${sw}px;height:${h}px"><iframe src="${S.page}" title="Tela real: ${esc(S.title)}" tabindex="-1" style="top:${-crop}px;width:${sw}px;height:${h + crop}px"></iframe>${hl}</div></div>
+    <p class="form-hint">Esta é a tela real, sem alterações. ${mobile ? '' : 'A área em destaque é onde olhar. '}Nesta aula você só observa.${mobile ? '' : ' Use as setas do teclado para avançar.'}</p>`;
+}
+function fit() {
+  const wrap = document.querySelector('.howto-wrap'); if (!wrap) return;
+  const st = wrap.firstElementChild, k = Math.min(1, wrap.clientWidth / Number(st.dataset.w));
+  st.style.transform = `scale(${k})`; wrap.style.height = Number(st.dataset.h) * k + 'px';
+}
+function render() {
+  const shell = el('manager-shell'), root = el('root');
+  root.replaceChildren(shell.content.cloneNode(true));
+  root.querySelector('.topbar-page-title').textContent = 'Como fazer';
+  for (const a of root.querySelectorAll('.sidebar-nav-item,.bottom-sheet-item')) a.classList.toggle('active', a.getAttribute('href') === 'manager-03-how-to.html');
+  root.querySelector('.dashboard-body').innerHTML = view === 'index' ? indexHtml() : lessonHtml();
+  if (view === 'lesson' && isMobile()) {
+    const S = lessonOf(lessonId).steps[idx], n = lessonOf(lessonId).steps.length;
+    root.insertAdjacentHTML('beforeend', `<div class="fb-mobile-bar"><div id="mobile-controls" class="fb-buttons">${idx ? '<button type="button" class="btn-secondary" data-act="back">Voltar</button>' : '<button type="button" class="btn-secondary" data-act="exit">Sair</button>'}<button type="button" class="btn-primary" data-act="next">${esc(S.next || 'Próximo')}</button></div></div>`);
+  }
+  document.title = (view === 'index' ? 'Como fazer' : lessonOf(lessonId).title) + ' · Ikaro';
+  fit();
+}
+function openLesson(id, step = 0) { view = 'lesson'; lessonId = id; idx = step; banner = ''; render(); window.scrollTo(0, 0); document.querySelector('.page-title')?.focus({ preventScroll: true }); }
+function leave(msg = '') { view = 'index'; banner = msg; render(); window.scrollTo(0, 0); }
+function next() { const n = lessonOf(lessonId).steps.length; if (idx < n - 1) { idx++; render(); document.querySelector('.page-title')?.focus({ preventScroll: true }); } else { done.add(lessonId); leave('Aula concluída: ' + lessonOf(lessonId).title + '. Você pode refazê-la quando quiser.'); } }
+function back() { if (idx > 0) { idx--; render(); document.querySelector('.page-title')?.focus({ preventScroll: true }); } }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const [a, v] = t.dataset.act.split(':'); e.preventDefault();
+  if (a === 'open') openLesson(v); else if (a === 'goto') { idx = Number(v); render(); } else if (a === 'next') next(); else if (a === 'back') back(); else if (a === 'exit') leave();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeSheet();
+  if (view !== 'lesson' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') back();
+});
+window.addEventListener('resize', fit);
+matchMedia('(max-width:1023px)').addEventListener('change', render);
+function openSheet() { el('manager-sheet').classList.add('open'); el('sheet-backdrop').classList.add('open'); }
+function closeSheet() { el('manager-sheet')?.classList.remove('open'); el('sheet-backdrop')?.classList.remove('open'); }
+
+/* boot: ?lesson=today&step=4 opens a step (1-based); ?done=today marks a lesson as done */
+(function boot() {
+  const l = lessonOf(q.get('lesson'));
+  if (l) { view = 'lesson'; lessonId = l.id; idx = Math.min(l.steps.length, Math.max(1, Number(q.get('step')) || 1)) - 1; }
+  render();
+})();
+    </script>
+  </body>
+</html>
