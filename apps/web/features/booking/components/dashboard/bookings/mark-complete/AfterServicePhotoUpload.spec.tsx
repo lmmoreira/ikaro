@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
@@ -165,7 +165,7 @@ describe('AfterServicePhotoUpload', () => {
       screen.getByLabelText('Depois do serviço'),
       makeFile('photo.jpg', 'image/jpeg'),
     );
-    expect(onUploadingChange).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onUploadingChange).toHaveBeenLastCalledWith(true));
 
     finishUpload({
       signedUrl: 'https://storage.example.com/upload?sig=abc',
@@ -173,6 +173,7 @@ describe('AfterServicePhotoUpload', () => {
       expiresAt: '2026-06-15T12:00:00.000Z',
     });
     expect(await screen.findByText('Enviada')).toBeInTheDocument();
-    expect(onUploadingChange).toHaveBeenLastCalledWith(false);
+    // The callback fires from an effect that can flush after the DOM shows the new status.
+    await waitFor(() => expect(onUploadingChange).toHaveBeenLastCalledWith(false));
   });
 });
