@@ -217,6 +217,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
   }
 
   async claimForProviderCreation(tenantId: string, chargeId: string, now: Date): Promise<boolean> {
+    if (this.purgeRequestedTenants.has(tenantId)) return false;
     const charge = await this.findById(tenantId, chargeId);
     if (!charge?.open || !this.awaitingCreation(charge)) return false;
     const claim = this.leaseOf(charge);
@@ -237,7 +238,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
       const attempt = ref.lastAttemptAt === null ? '0' : `1${ref.lastAttemptAt.toISOString()}`;
       return `${attempt}|${ref.id}`;
     };
-    return this.saved
+    return this.jobCandidates()
       .filter((c) => {
         const claim = this.leaseOf(c);
         return c.open && this.awaitingCreation(c) && (!claim || this.leaseFree(claim, now));
@@ -260,7 +261,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
     after?: OverdueChargeRef,
   ): Promise<OverdueChargeRef[]> {
     const key = (ref: OverdueChargeRef): string => `${ref.dueDate}|${ref.id}`;
-    return this.saved
+    return this.jobCandidates()
       .filter(
         (c) =>
           c.status === 'PENDING' &&
@@ -279,7 +280,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
     after?: DueChargeRef,
   ): Promise<DueChargeRef[]> {
     return this.dueRefs(
-      this.saved.filter((c) => c.open && c.dueDate.value <= dueOnOrBefore),
+      this.jobCandidates().filter((c) => c.open && c.dueDate.value <= dueOnOrBefore),
       limit,
       after,
     );
@@ -292,7 +293,9 @@ export class InMemoryChargeRepository implements IChargeRepository {
     after?: DueChargeRef,
   ): Promise<DueChargeRef[]> {
     return this.dueRefs(
-      this.saved.filter((c) => c.open && c.dueDate.value >= fromDate && c.dueDate.value <= toDate),
+      this.jobCandidates().filter(
+        (c) => c.open && c.dueDate.value >= fromDate && c.dueDate.value <= toDate,
+      ),
       limit,
       after,
     );
@@ -300,7 +303,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
 
   async listOpenForJob(limit: number, after?: DueChargeRef): Promise<DueChargeRef[]> {
     return this.dueRefs(
-      this.saved.filter((c) => c.open),
+      this.jobCandidates().filter((c) => c.open),
       limit,
       after,
     );
@@ -312,7 +315,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
     after?: RecoveryChargeRef,
   ): Promise<RecoveryChargeRef[]> {
     const key = (ref: RecoveryChargeRef): string => `${ref.tenantId}|${ref.subscriptionId}`;
-    return this.saved
+    return this.jobCandidates()
       .filter((c) => c.kind === 'RECOVERY' && c.open)
       .map((c) => ({ tenantId: c.tenantId, id: c.id, subscriptionId: c.subscriptionId }))
       .filter((ref) => after === undefined || key(ref) > key(after))
@@ -330,7 +333,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
     after?: DueChargeRef,
   ): Promise<DueChargeRef[]> {
     return this.dueRefs(
-      this.saved.filter((c) => {
+      this.jobCandidates().filter((c) => {
         const endsAt = this.trialEnds.get(`${c.tenantId}|${c.subscriptionId}`);
         return c.open && endsAt !== undefined && endsAt <= trialEndsOnOrBefore;
       }),
@@ -345,7 +348,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
     after?: PaidChargeRef,
   ): Promise<PaidChargeRef[]> {
     const key = (ref: PaidChargeRef): string => `${ref.paidAt.toISOString()}|${ref.id}`;
-    return this.saved
+    return this.jobCandidates()
       .filter((c) => c.status === 'PAID' && c.paidAt !== null && c.paidAt >= paidSince)
       .map((c) => ({ tenantId: c.tenantId, id: c.id, paidAt: c.paidAt as Date }))
       .filter((ref) => after === undefined || key(ref) > key(after))
@@ -362,7 +365,7 @@ export class InMemoryChargeRepository implements IChargeRepository {
   ): Promise<AmbiguousCreationRef[]> {
     const key = (ref: AmbiguousCreationRef): string =>
       `${ref.lastAttemptAt.toISOString()}|${ref.id}`;
-    return this.saved
+    return this.jobCandidates()
       .filter((c) => c.status === 'CANCELED' && this.awaitingCreation(c))
       .flatMap((c) => {
         const lastAttemptAt = this.leaseOf(c)?.lastAttemptAt ?? null;
@@ -380,10 +383,18 @@ export class InMemoryChargeRepository implements IChargeRepository {
     after?: DueChargeRef,
   ): Promise<DueChargeRef[]> {
     return this.dueRefs(
-      this.saved.filter((c) => c.providerCancelPending),
+      this.jobCandidates().filter((c) => c.providerCancelPending),
       limit,
       after,
     );
+  }
+
+  // The charge store knows no subscriptions: a spec says which tenants have a purge requested, as
+  // the production selectors exclude them through the subscription row (M27-S03b).
+  readonly purgeRequestedTenants = new Set<string>();
+
+  private jobCandidates(): Charge[] {
+    return this.saved.filter((c) => !this.purgeRequestedTenants.has(c.tenantId));
   }
 
   private awaitingCreation(charge: Charge): boolean {

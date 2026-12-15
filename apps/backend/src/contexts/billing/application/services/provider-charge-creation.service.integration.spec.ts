@@ -6,6 +6,8 @@ import {
   ok,
   paymentPayload,
 } from '../../infrastructure/providers/asaas-recorded-fixtures';
+import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
+import { waitForParkedBehind } from '../../../../test/utils/booking-lock-race-world';
 import {
   createSweepWorld,
   type SweepTenant,
@@ -252,5 +254,179 @@ describe('ProviderChargeCreationService (integration): racers settle on the olde
     );
     expect(stub.callsTo('POST', '/customers')).toHaveLength(callsBefore);
     expect((await world.chargeRows(tenant.tenantId))[0].providerCreationStatus).toBe('PENDING');
+  });
+});
+
+// M27-S03b: a purge admitted after the creation was claimed. The real transactions, the real
+// subscription row lock (B-R1) and the fake provider; the pre-check and the claim cannot stop a call
+// already started (S03c's P-W1 does), so the READY write is the fence that is proven here.
+describe('ProviderChargeCreationService (integration): a purge requested around the provider call', () => {
+  let world: SweepWorld;
+  let tenant: SweepTenant;
+
+  beforeAll(async () => {
+    world = await createSweepWorld();
+  });
+
+  beforeEach(async () => {
+    tenant = await world.seedSubscription({ configure: (b) => b.withTrialEndsAt(null) });
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await world.cleanup();
+  });
+
+  afterAll(async () => {
+    await world.destroy();
+  });
+
+  const seedPending = () =>
+    world.seedCharge(tenant, {
+      dueDate: addDaysUTC(todayUTC(), 7),
+      period: [todayUTC(), addDaysUTC(todayUTC(), 30)],
+      ready: false,
+    });
+  const run = (chargeId: string) =>
+    world.creation.execute({ tenantId: tenant.tenantId, chargeId, correlationId: 'corr-purge' });
+  // The purge admission's shape (docs/LOCK_CATALOG.md B-Q1): the subscription row, locked, marked.
+  const requestPurge = (hold?: Promise<void>, onLocked?: (pid: number) => void) =>
+    world.txManager.run(async () => {
+      const subscription = await world.subscriptions.findByTenantIdForUpdate(tenant.tenantId);
+      if (!subscription) throw new Error('seeded subscription missing');
+      subscription.requestPurge(new Date());
+      await world.subscriptions.save(subscription);
+      if (onLocked) {
+        const [{ pid }] = await getActiveEntityManager()!.query<{ pid: number }[]>(
+          'SELECT pg_backend_pid() AS pid',
+        );
+        onLocked(pid);
+      }
+      await hold;
+    });
+  const purgeDuringCreateCharge = () => {
+    const createCharge = world.provider.createCharge.bind(world.provider);
+    return jest.spyOn(world.provider, 'createCharge').mockImplementationOnce(async (input) => {
+      const created = await createCharge(input);
+      await requestPurge();
+      return created;
+    });
+  };
+
+  it('purge_requested_returns_PURGING_before_the_claim: no provider call and no attempt counted', async () => {
+    const charge = await seedPending();
+    await requestPurge();
+    const createCharge = jest.spyOn(world.provider, 'createCharge');
+
+    await expect(run(charge.id)).resolves.toBe('PURGING');
+
+    expect(createCharge).not.toHaveBeenCalled();
+    expect((await world.chargeRows(tenant.tenantId))[0].providerCreationAttempts).toBe(0);
+  });
+
+  it('an open charge: the READY write cancels it, stores the provider id with no link, announces nothing and cancels it at the provider', async () => {
+    const charge = await seedPending();
+    purgeDuringCreateCharge();
+
+    await expect(run(charge.id)).resolves.toBe('CANCELED');
+
+    const [row] = await world.chargeRows(tenant.tenantId);
+    expect(row.status).toBe('CANCELED');
+    expect(row.providerCreationStatus).toBe('READY');
+    expect(row.providerChargeId).not.toBeNull();
+    expect(row.paymentUrl).toBeNull();
+    expect(row.providerCancelPending).toBe(false);
+    expect((await world.provider.fetchChargeStatus(row.providerChargeId as string)).state).toBe(
+      'CANCELED',
+    );
+    const issued = await world.ds.query(
+      `SELECT 1 FROM shared.outbox WHERE tenant_id = $1 AND event_name = 'ChargeIssued'`,
+      [tenant.tenantId],
+    );
+    expect(issued).toHaveLength(0);
+  });
+
+  it('a charge already cancelled while the call was in flight keeps its provider id with no link and is cancelled at the provider', async () => {
+    const charge = await seedPending();
+    const createCharge = world.provider.createCharge.bind(world.provider);
+    jest.spyOn(world.provider, 'createCharge').mockImplementationOnce(async (input) => {
+      const created = await createCharge(input);
+      await requestPurge();
+      await world.ds.query(`UPDATE billing.charges SET status = 'CANCELED' WHERE id = $1`, [
+        charge.id,
+      ]);
+      return created;
+    });
+
+    await expect(run(charge.id)).resolves.toBe('CANCELED');
+
+    const [row] = await world.chargeRows(tenant.tenantId);
+    expect(row.paymentUrl).toBeNull();
+    expect((await world.provider.fetchChargeStatus(row.providerChargeId as string)).state).toBe(
+      'CANCELED',
+    );
+  });
+
+  it('a charge a webhook paid while the call was in flight keeps PAID: the provider id is stored with no link, no flag and no provider cancel', async () => {
+    const charge = await seedPending();
+    const createCharge = world.provider.createCharge.bind(world.provider);
+    jest.spyOn(world.provider, 'createCharge').mockImplementationOnce(async (input) => {
+      const created = await createCharge(input);
+      await requestPurge();
+      await world.ds.query(
+        `UPDATE billing.charges SET status = 'PAID', paid_at = now(), method = 'PIX' WHERE id = $1`,
+        [charge.id],
+      );
+      return created;
+    });
+
+    await expect(run(charge.id)).resolves.toBe('READY');
+
+    const [row] = await world.chargeRows(tenant.tenantId);
+    expect(row.status).toBe('PAID');
+    expect(row.providerChargeId).not.toBeNull();
+    expect(row.paymentUrl).toBeNull();
+    expect(row.providerCancelPending).toBe(false);
+    expect((await world.provider.fetchChargeStatus(row.providerChargeId as string)).state).not.toBe(
+      'CANCELED',
+    );
+  });
+
+  it('B-R1 then B-C1: the READY write parks behind the transaction that is marking the purge, then decides on its committed state', async () => {
+    const charge = await seedPending();
+    let release!: () => void;
+    let signalLocked!: (holderPid: number) => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const locked = new Promise<number>((resolve) => (signalLocked = resolve));
+    let marking!: Promise<void>;
+    const createCharge = world.provider.createCharge.bind(world.provider);
+    jest.spyOn(world.provider, 'createCharge').mockImplementationOnce(async (input) => {
+      const created = await createCharge(input);
+      marking = requestPurge(gate, signalLocked);
+      await locked;
+      return created;
+    });
+
+    const creating = run(charge.id);
+    const holderPid = await locked;
+    let chargeRowFree = false;
+    try {
+      await waitForParkedBehind(world.ds, holderPid);
+      // B-R1 before B-C1: the parked creation holds no charge lock yet, so another transaction can
+      // take the row at once; a reversed order would make this NOWAIT fail with a lock error.
+      await world.ds.transaction((manager) =>
+        manager.query('SELECT 1 FROM billing.charges WHERE id = $1 FOR UPDATE NOWAIT', [charge.id]),
+      );
+      chargeRowFree = true;
+    } finally {
+      release();
+      await marking;
+    }
+
+    expect(chargeRowFree).toBe(true);
+    await expect(creating).resolves.toBe('CANCELED');
+    const [row] = await world.chargeRows(tenant.tenantId);
+    expect(row.status).toBe('CANCELED');
+    expect(row.paymentUrl).toBeNull();
   });
 });

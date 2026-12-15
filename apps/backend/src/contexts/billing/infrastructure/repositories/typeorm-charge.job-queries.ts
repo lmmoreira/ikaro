@@ -7,6 +7,7 @@ import type {
 } from '../../application/ports/charge-repository.port';
 import { PROVIDER_CREATION_LEASE_MINUTES } from '../../domain/billing-constants';
 import { ChargeEntity } from '../entities/charge.entity';
+import { excludePurgeRequested } from './typeorm-charge.purge-filter';
 import { afterAmbiguousCreation, afterPendingCreation } from './typeorm-charge.sql';
 
 // The cross-tenant job selectors of the charge repository (no tenant: ids only), each served by its
@@ -48,6 +49,7 @@ export function buildPendingCreationQuery(
       `(c.providerCreationLastAttemptAt IS NULL OR c.providerCreationLastAttemptAt < :cutoff)`,
       { cutoff: new Date(now.getTime() - PROVIDER_CREATION_LEASE_MINUTES * 60_000) },
     );
+  excludePurgeRequested(query);
   if (after) query.andWhere(...afterPendingCreation(after));
   return query
     .orderBy('c.providerCreationLastAttemptAt', 'ASC', 'NULLS FIRST')
@@ -76,6 +78,7 @@ export function buildOverdueCandidatesQuery(
     .where("c.status = 'PENDING'")
     .andWhere("c.providerCreationStatus = 'READY'")
     .andWhere('c.dueDate <= :dueOnOrBefore', { dueOnOrBefore });
+  excludePurgeRequested(query);
   if (after) {
     query.andWhere('(c.dueDate, c.id) > (:afterDate, :afterId)', {
       afterDate: after.dueDate,
@@ -104,6 +107,7 @@ export function buildAmbiguousCreationQuery(
     .andWhere("c.providerCreationStatus = 'PENDING'")
     .andWhere('c.providerChargeId IS NULL')
     .andWhere('c.providerCreationLastAttemptAt < :attemptedBefore', { attemptedBefore });
+  excludePurgeRequested(query);
   if (after) query.andWhere(...afterAmbiguousCreation(after));
   return query
     .orderBy('c.providerCreationLastAttemptAt', 'ASC')

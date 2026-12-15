@@ -243,7 +243,8 @@ export class Charge extends AggregateRoot {
    * repeat is a no-op with no second event. `recipientEmail` is the billing email the caller
    * resolved (`resolveBillingRecipientEmail`); `exempt` is the subscription's flag read under its
    * lock, so the receipt consumer can tell "no billing email, tell the managers" from "exempt, tell
-   * nobody".
+   * nobody". `purging` is the same fact for a subscription whose purge was requested (M27-S03b):
+   * the receipt consumer sends nothing.
    */
   markPaid(
     method: PaymentMethod | null,
@@ -252,6 +253,7 @@ export class Charge extends AggregateRoot {
     correlationId: string,
     recipientEmail: string | null,
     exempt: boolean,
+    purging = false,
   ): void {
     if (this._status === 'PAID') return;
     if (this._status !== 'PENDING' && this._status !== 'OVERDUE' && this._status !== 'CANCELED') {
@@ -263,7 +265,10 @@ export class Charge extends AggregateRoot {
     this._receiptUrl = receiptUrl;
     this._providerCancelPending = false;
     this.addDomainEvent(
-      ChargePaid.forCharge(this, correlationId, method, paidAt, receiptUrl, recipientEmail, exempt),
+      ChargePaid.forCharge(this, correlationId, method, paidAt, receiptUrl, recipientEmail, {
+        exempt,
+        purging,
+      }),
     );
   }
 
@@ -354,6 +359,26 @@ export class Charge extends AggregateRoot {
         ChargeIssued.forCharge(this, notice.correlationId, paymentUrl, notice.recipientEmail),
       );
     }
+  }
+
+  /**
+   * M27-S03b: the provider created the charge after the tenant's purge was requested. Only the
+   * provider and its id are stored, so the later cancel at the provider can find it: no link (the
+   * BILLING purge step clears links, and a late write must not bring one back), no event, and the
+   * status is untouched. Legal on a charge of any status (a webhook can have paid it meanwhile). A
+   * repeat of the same provider and id is a no-op; a different one is a second provider charge.
+   */
+  markCreationReadyForPurge(provider: BillingProvider, providerChargeId: string): void {
+    if (providerChargeId.trim() === '') {
+      throw new ChargeInvariantError('A provider charge needs a non-empty id');
+    }
+    if (this._providerCreationStatus === 'READY') {
+      if (this._providerChargeId === providerChargeId && this._provider === provider) return;
+      throw this.illegal('be created at the provider twice');
+    }
+    this._provider = provider;
+    this._providerChargeId = providerChargeId;
+    this._providerCreationStatus = 'READY';
   }
 
   /**

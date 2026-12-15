@@ -70,8 +70,8 @@ function toResponse(
  * A tenant with a purge requested is refused first (`assertNotPurging`, M27-S03).
  *
  * M26-D3: the provider is called with no transaction and no lock held. The write that follows is one
- * short transaction under the charge row lock (B-C1, no B-R1: it changes charge columns and reads
- * nothing from the subscription) on a fresh read, because a webhook can have settled the charge in
+ * short transaction, B-R1 then B-C1 (M27-S03b: the subscription row is read only to refuse a purge
+ * requested while the call was in flight), on a fresh read of the charge, because a webhook can have settled the charge in
  * between. The link is stored whatever the charge has become, and the payability rule is applied
  * again to that fresh read.
  */
@@ -94,7 +94,7 @@ export class GetOrRegenerateChargePaymentLinkUseCase {
   ): Promise<GetOrRegenerateChargePaymentLinkUseCaseResult> {
     // UC-134 A1: a tenant with a purge requested is refused before any charge is read, so no early
     // return below (paid, usable link) can hand it a link. The fresh read bypasses the access cache.
-    // This pre-call refusal does not fence a provider call already in flight (`store()`: M27-S03b).
+    // This pre-call refusal does not fence a provider call already in flight: `store()` does, under B-R1.
     await assertNotPurging(
       await this.subscriptions.findFreshByTenantId(input.tenantId),
       this.purgeJobs,
@@ -169,6 +169,13 @@ export class GetOrRegenerateChargePaymentLinkUseCase {
     link: ProviderPaymentLink,
   ): Promise<BillingPaymentLinkResponse> {
     const fresh = await this.txManager.run(async () => {
+      // B-R1 then B-C1 (M27-S03b): a purge requested while the provider call was in flight is decided
+      // under the subscription lock every purge admission takes, so no link is stored or returned for
+      // it. `assertNotPurging` is a plain read, safe inside B-R1.
+      await assertNotPurging(
+        await this.subscriptions.findByTenantIdForUpdate(input.tenantId),
+        this.purgeJobs,
+      );
       const locked = await this.charges.findByIdForUpdate(input.tenantId, input.chargeId);
       if (locked === null) return null;
       locked.renewPaymentLink(link.paymentUrl, link.expiresAt);
