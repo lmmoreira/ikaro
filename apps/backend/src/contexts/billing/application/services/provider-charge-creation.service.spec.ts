@@ -455,4 +455,106 @@ describe('ProviderChargeCreationService', () => {
       }),
     ).resolves.toBe('NOT_FOUND');
   });
+  describe('a tenant with a purge requested (M27-S03b)', () => {
+    const requestPurge = async () => {
+      const subscription = await subscriptions.findByTenantId(tenantId);
+      subscription?.requestPurge(NOW);
+      if (subscription) await subscriptions.save(subscription);
+    };
+
+    it('purge_requested_returns_PURGING_without_claim_or_provider_call', async () => {
+      await seedAccount();
+      await requestPurge();
+
+      await expect(run()).resolves.toBe('PURGING');
+
+      expect(provider.inputs).toHaveLength(0);
+      expect(provider.customers).toHaveLength(0);
+      const stored = await charges.findById(tenantId, charge.id);
+      expect(stored?.providerCreationAttempts).toBe(0);
+    });
+
+    it('purge_check_reads_the_subscription_fresh_a_cached_unmarked_copy_is_ignored', async () => {
+      await seedAccount();
+      await requestPurge();
+      const cached = jest.spyOn(subscriptions, 'findByTenantId');
+      const fresh = jest.spyOn(subscriptions, 'findFreshByTenantId');
+
+      await run();
+
+      expect(fresh).toHaveBeenCalledWith(tenantId);
+      expect(cached).not.toHaveBeenCalled();
+    });
+
+    it('purge_committed_between_claim_and_createCharge_ends_cancelled_at_the_provider_with_no_link', async () => {
+      await seedAccount();
+      provider.beforeCreate = requestPurge;
+
+      await expect(run()).resolves.toBe('CANCELED');
+
+      const stored = await charges.findById(tenantId, charge.id);
+      expect(stored?.status).toBe('CANCELED');
+      expect(stored?.providerChargeId).not.toBeNull();
+      expect(stored?.paymentUrl).toBeNull();
+      expect(stored?.providerCreationStatus).toBe('READY');
+      expect(provider.charges.get(stored?.providerChargeId ?? '')?.state).toBe('CANCELED');
+      expect(stored?.providerCancelPending).toBe(false);
+      expect(outbox.published.filter((e) => e.eventName === 'ChargeIssued')).toHaveLength(0);
+    });
+
+    it('a cancel at the provider that fails leaves the flag for S11 (the retry jobs no longer select the tenant)', async () => {
+      await seedAccount();
+      provider.beforeCreate = async () => {
+        await requestPurge();
+        provider.failNextCall('UNAVAILABLE');
+      };
+
+      await expect(run()).resolves.toBe('CANCELED');
+
+      expect((await charges.findById(tenantId, charge.id))?.providerCancelPending).toBe(true);
+    });
+
+    it('a charge already CANCELED while the call was in flight keeps its provider id with no link and is cancelled at the provider', async () => {
+      await seedAccount();
+      provider.beforeCreate = async () => {
+        await requestPurge();
+        const cancelled = await charges.findById(tenantId, charge.id);
+        cancelled?.cancel();
+        if (cancelled) await charges.save(cancelled);
+      };
+
+      await expect(run()).resolves.toBe('CANCELED');
+
+      const stored = await charges.findById(tenantId, charge.id);
+      expect(stored?.paymentUrl).toBeNull();
+      expect(provider.charges.get(stored?.providerChargeId ?? '')?.state).toBe('CANCELED');
+    });
+
+    it('a charge a webhook paid while the call was in flight keeps PAID, its provider id with no link, no flag and no provider cancel', async () => {
+      await seedAccount();
+      provider.beforeCreate = async () => {
+        await requestPurge();
+        const paid = await charges.findById(tenantId, charge.id);
+        paid?.markPaid('PIX', NOW, null, 'corr-paid', null, false, true);
+        if (paid) await charges.save(paid);
+      };
+
+      await expect(run()).resolves.toBe('READY');
+
+      const stored = await charges.findById(tenantId, charge.id);
+      expect(stored?.status).toBe('PAID');
+      expect(stored?.providerChargeId).not.toBeNull();
+      expect(stored?.paymentUrl).toBeNull();
+      expect(stored?.providerCancelPending).toBe(false);
+      expect(provider.charges.get(stored?.providerChargeId ?? '')?.state).not.toBe('CANCELED');
+    });
+
+    it('a tenant with no purge requested is unaffected (the ordinary READY path keeps its link)', async () => {
+      await seedAccount();
+
+      await expect(run()).resolves.toBe('READY');
+
+      expect((await charges.findById(tenantId, charge.id))?.paymentUrl).not.toBeNull();
+    });
+  });
 });

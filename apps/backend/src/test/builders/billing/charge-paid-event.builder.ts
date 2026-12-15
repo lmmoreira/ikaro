@@ -12,6 +12,7 @@ export class ChargePaidEventBuilder {
   private paidAt: Date = new Date(Date.now() - 60_000);
   private receiptUrl: string | null = 'https://receipt.example.test/charge-1';
   private recipientEmail: string | null = 'billing@example.test';
+  private purging = false;
   private exempt = false;
 
   withTenantId(tenantId: string): this {
@@ -64,6 +65,11 @@ export class ChargePaidEventBuilder {
     return this;
   }
 
+  withPurging(purging: boolean): this {
+    this.purging = purging;
+    return this;
+  }
+
   build(): ChargePaid {
     return new ChargePaid(this.tenantId, this.correlationId, {
       chargeId: this.chargeId,
@@ -74,6 +80,7 @@ export class ChargePaidEventBuilder {
       receiptUrl: this.receiptUrl,
       recipientEmail: this.recipientEmail,
       exempt: this.exempt,
+      purging: this.purging,
     });
   }
 }

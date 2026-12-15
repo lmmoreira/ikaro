@@ -123,6 +123,16 @@ describe('Charge', () => {
       });
     });
 
+    it('markPaid_with_purging_puts_the_flag_on_the_event, and an ordinary payment keeps it false (M27-S03b)', () => {
+      const purging = chargeIn('PENDING');
+      purging.markPaid('PIX', PAID_AT, null, 'corr-purge', null, false, true);
+      const ordinary = chargeIn('PENDING');
+      ordinary.markPaid('PIX', PAID_AT, null, 'corr-1', 'a@b.test', false);
+
+      expect(purging.clearDomainEvents()[0]).toMatchObject({ data: { purging: true } });
+      expect(ordinary.clearDomainEvents()[0]).toMatchObject({ data: { purging: false } });
+    });
+
     it('raises no second ChargePaid for a repeated paid fact', () => {
       const charge = chargeIn('PENDING');
       charge.markPaid('PIX', PAID_AT, null, 'corr-1', null, false);

@@ -37,6 +37,13 @@ describe('SendChargePaidNotificationUseCase', () => {
     expect(fixture.dispatcher.dispatched).toEqual([]);
   });
 
+  it('purging_sends_nothing_and_writes_no_log_row (M27-S03b), even with no recipient', async () => {
+    const result = await useCase.execute(dto().withPurging(true).withRecipientEmail(null).build());
+
+    expect(result).toEqual({ emailSent: false });
+    expect(fixture.dispatcher.dispatched).toEqual([]);
+  });
+
   it('without a billing email, a tenant that is not exempt still falls back to the managers', async () => {
     const result = await useCase.execute(dto().withRecipientEmail(null).build());
 

@@ -6,4 +6,6 @@ export interface SendChargePaidNotificationDto extends BaseNotificationDto {
   paidAt: string;
   recipientEmail: string | null;
   exempt: boolean;
+  /** The tenant's purge was requested when the payment was applied (M27-S03b): no receipt. */
+  purging: boolean;
 }

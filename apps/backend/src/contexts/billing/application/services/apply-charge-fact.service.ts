@@ -53,6 +53,8 @@ export interface ApplyChargeFactReport {
   realigned: boolean;
   /** The open replacement charge the revival made unnecessary, cancelled in the same transaction. */
   cancelledReplacementId: string | null;
+  /** A payment landed for a tenant with a purge requested (M27-S03b): logged after commit, the money is returned by hand. */
+  paymentDuringPurge: boolean;
   /** Set when this call made the charge `PAID` (not a duplicate, a no-op or a refunded double payment). */
   paid: PaidCharge | null;
 }
@@ -84,6 +86,7 @@ const NOTHING_APPLIED: Omit<ApplyChargeFactReport, 'result'> = {
   revived: false,
   realigned: false,
   cancelledReplacementId: null,
+  paymentDuringPurge: false,
   paid: null,
 };
 
@@ -122,6 +125,7 @@ export class ApplyChargeFactService {
     const report = await this.applyInTransaction(input);
     // After the commit, so a rolled-back or redelivered application never logs a payment twice.
     this.logPaid(input, report);
+    this.logPaymentDuringPurge(input, report);
     return report;
   }
 
@@ -156,6 +160,7 @@ export class ApplyChargeFactService {
         revived: outcome.revived,
         realigned: outcome.realigned,
         cancelledReplacementId: followUps.cancelledReplacement?.id ?? null,
+        paymentDuringPurge: outcome.paymentDuringPurge,
         paid: this.paidOf(input, outcome, charge, ctx.now),
       };
     });
@@ -169,7 +174,12 @@ export class ApplyChargeFactService {
     charge: Charge,
     appliedAt: Date,
   ): PaidCharge | null {
-    if (input.fact.type !== 'PAID' || outcome.result !== 'APPLIED' || outcome.doublePaid) {
+    if (
+      input.fact.type !== 'PAID' ||
+      outcome.result !== 'APPLIED' ||
+      outcome.doublePaid ||
+      outcome.paymentDuringPurge
+    ) {
       return null;
     }
     return {
@@ -178,6 +188,19 @@ export class ApplyChargeFactService {
       appliedAt,
       reactivated: outcome.reactivated,
     };
+  }
+
+  // UC-132 A7: a payment landed after the purge was requested. It is recorded and the purge goes on;
+  // Ikaro does not refund, so the operator returns it by hand (`docs/RUNBOOKS.md` § Purge). The alert
+  // reads this line; after the commit, so a rolled-back or redelivered application logs nothing twice.
+  private logPaymentDuringPurge(input: ApplyChargeFactInput, report: ApplyChargeFactReport): void {
+    if (!report.paymentDuringPurge) return;
+    this.logger.warn('billing_payment_during_purge: return the payment by hand', {
+      tenantId: input.tenantId,
+      chargeId: input.chargeId,
+      correlationId: input.correlationId,
+      source: input.inbox ? 'WEBHOOK' : 'PROVIDER_READ',
+    });
   }
 
   // M26-S36: the one source line of the "paid with no manual action" and "payment to reactivation

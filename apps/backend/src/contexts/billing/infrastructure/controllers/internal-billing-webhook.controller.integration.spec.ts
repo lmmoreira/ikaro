@@ -401,6 +401,59 @@ describe('InternalBillingWebhookController (integration)', () => {
     });
   });
 
+  describe('a tenant with a purge requested (M27-S03b, UC-132 A7)', () => {
+    const markPurge = (tenantId: string) =>
+      ds.query(`UPDATE billing.subscriptions SET purge_requested_at = now() WHERE tenant_id = $1`, [
+        tenantId,
+      ]);
+
+    it('a payment is recorded: 200, the charge PAID with no receipt link, the subscription row untouched, and the event says purging', async () => {
+      const { tenantId, chargeId, providerChargeId } = await seed('PAST_DUE');
+      await markPurge(tenantId);
+      const before = await subscriptionRow(tenantId);
+      fake.simulatePayment(providerChargeId, 'PIX');
+      const [delivery] = fake.drainDeliveries();
+
+      const response = await post(delivery);
+
+      expect(response.status).toBe(200);
+      expect(await chargeRow(chargeId)).toMatchObject({
+        status: 'PAID',
+        method: 'PIX',
+        receiptUrl: null,
+      });
+      const after = await subscriptionRow(tenantId);
+      expect(after).toMatchObject({
+        status: 'PAST_DUE',
+        hasEverPaid: before.hasEverPaid,
+        version: before.version,
+      });
+      expect(after.currentPeriodEnd).toEqual(before.currentPeriodEnd);
+      expect(publishedFor(tenantId, 'ChargePaid')[0].data).toMatchObject({
+        purging: true,
+        recipientEmail: null,
+        receiptUrl: null,
+      });
+      expect(publishedFor(tenantId, 'SubscriptionReactivated')).toHaveLength(0);
+    });
+
+    it('a full refund records the charge only: no suspension and no recovery charge', async () => {
+      const { tenantId, chargeId, providerChargeId } = await seed('ACTIVE');
+      fake.simulatePayment(providerChargeId, 'CARD');
+      for (const delivery of fake.drainDeliveries()) await post(delivery);
+      await markPurge(tenantId);
+      fake.simulateRefund(providerChargeId, 'FULL');
+      const [refund] = fake.drainDeliveries();
+
+      expect((await post(refund)).status).toBe(200);
+
+      expect(await chargeRow(chargeId)).toMatchObject({ status: 'REFUNDED' });
+      expect(await subscriptionRow(tenantId)).toMatchObject({ status: 'ACTIVE' });
+      expect(await ds.getRepository(ChargeEntity).countBy({ tenantId, kind: 'RECOVERY' })).toBe(0);
+      expect(publishedFor(tenantId, 'SubscriptionSuspended')).toHaveLength(0);
+    });
+  });
+
   describe('tenant isolation', () => {
     it("a webhook resolves exactly one tenant and never touches another tenant's charge", async () => {
       const a = await seed('PAST_DUE');

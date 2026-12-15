@@ -9,6 +9,7 @@ export class SendChargePaidNotificationDtoBuilder {
   private paidAt: string = new Date(Date.now() + 0 * 24 * 60 * 60 * 1000).toISOString();
   private recipientEmail: string | null = 'billing@example.test';
   private exempt = false;
+  private purging = false;
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
@@ -50,6 +51,11 @@ export class SendChargePaidNotificationDtoBuilder {
     return this;
   }
 
+  withPurging(purging: boolean): this {
+    this.purging = purging;
+    return this;
+  }
+
   build(): SendChargePaidNotificationDto {
     return {
       tenantId: this.tenantId,
@@ -60,6 +66,7 @@ export class SendChargePaidNotificationDtoBuilder {
       paidAt: this.paidAt,
       recipientEmail: this.recipientEmail,
       exempt: this.exempt,
+      purging: this.purging,
     };
   }
 }

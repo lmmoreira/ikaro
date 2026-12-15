@@ -15,6 +15,7 @@ export interface SendChargePaidNotificationUseCaseInput {
   paidAt: SendChargePaidNotificationDto['paidAt'];
   recipientEmail: SendChargePaidNotificationDto['recipientEmail'];
   exempt: SendChargePaidNotificationDto['exempt'];
+  purging: SendChargePaidNotificationDto['purging'];
 }
 export type SendChargePaidNotificationUseCaseResult = BillingEmailResult;
 
@@ -26,7 +27,9 @@ export class SendChargePaidNotificationUseCase extends BaseBillingNotificationUs
   async execute(
     input: SendChargePaidNotificationUseCaseInput,
   ): Promise<SendChargePaidNotificationUseCaseResult> {
-    if (input.exempt) return { emailSent: false };
+    // A tenant being purged is sent nothing either (M27-S03b): the payment is recorded, the money is
+    // returned by hand, and no log row is written for a tenant whose data is being erased.
+    if (input.exempt || input.purging) return { emailSent: false };
     const emailSent = await this.sendBillingEmail({
       key: NotificationTemplateKey.CHARGE_PAID,
       dto: input,
