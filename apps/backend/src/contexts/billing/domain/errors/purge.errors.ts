@@ -3,8 +3,8 @@ import type { DomainErrorShape } from '../../../../shared/domain/domain-error-sh
 import { BillingDomainError } from './billing-domain.error';
 
 // The refusals of the tenant purge (M27, UC-147 / UC-148 / UC-141). They live beside, not inside,
-// `billing-domain.error.ts`, which is at its file-length budget. Nothing throws them yet: the
-// coordinator and the access decision do, from M27-S03 on; this story gives them their wire codes.
+// `billing-domain.error.ts`, which is at its file-length budget. The access decision and the refusal
+// helper throw them (M27-S03); the coordinator and the operator routes do from M27-S13 on.
 
 /** A purge is already requested for the tenant: a job is in flight, failed or completed. `409`. */
 export class PurgeInProgressError extends BillingDomainError implements DomainErrorShape {

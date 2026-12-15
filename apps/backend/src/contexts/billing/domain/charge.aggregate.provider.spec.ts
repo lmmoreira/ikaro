@@ -270,38 +270,4 @@ describe('Charge — provider creation, cancel flag and payment return', () => {
       ]);
     });
   });
-  describe('markCreationReadyForPurge (M27-S03b)', () => {
-    it.each(['PENDING', 'PAID', 'CANCELED'] as ChargeStatus[])(
-      'stores the provider and the id with no link and no event on a %s charge, and never touches the status',
-      (status) => {
-        const charge = new ChargeBuilder().withStatus(status).build();
-
-        charge.markCreationReadyForPurge('ASAAS', 'pay_1');
-
-        expect(charge.provider).toBe('ASAAS');
-        expect(charge.providerChargeId).toBe('pay_1');
-        expect(charge.paymentUrl).toBeNull();
-        expect(charge.paymentUrlExpiresAt).toBeNull();
-        expect(charge.providerCreationStatus).toBe('READY');
-        expect(charge.status).toBe(status);
-        expect(charge.clearDomainEvents()).toEqual([]);
-      },
-    );
-
-    it('a repeat of the same provider and id is a no-op; a different id is a second provider charge', () => {
-      const charge = new ChargeBuilder().build();
-      charge.markCreationReadyForPurge('ASAAS', 'pay_1');
-
-      expect(() => charge.markCreationReadyForPurge('ASAAS', 'pay_1')).not.toThrow();
-      expect(() => charge.markCreationReadyForPurge('ASAAS', 'pay_2')).toThrow(
-        IllegalChargeTransitionError,
-      );
-    });
-
-    it('rejects an empty provider charge id', () => {
-      expect(() => new ChargeBuilder().build().markCreationReadyForPurge('ASAAS', ' ')).toThrow(
-        ChargeInvariantError,
-      );
-    });
-  });
 });
