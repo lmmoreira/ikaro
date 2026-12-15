@@ -53,6 +53,12 @@ export interface ChargeFactOutcome {
    * (M26-S36: payment to reactivation time).
    */
   readonly reactivated: boolean;
+  /**
+   * A payment landed for a subscription whose purge was requested (M27-S03b): recorded (or, for a
+   * period already held by a settled sibling, left for the manual return) with no effect on the
+   * subscription. The service logs `billing_payment_during_purge` after commit.
+   */
+  readonly paymentDuringPurge: boolean;
 }
 
 const NO_CHANGE: ChargeFactOutcome = {
@@ -65,6 +71,7 @@ const NO_CHANGE: ChargeFactOutcome = {
   revived: false,
   realigned: false,
   reactivated: false,
+  paymentDuringPurge: false,
 };
 
 const ILLEGAL: ChargeFactOutcome = { ...NO_CHANGE, result: 'ILLEGAL' };
@@ -148,15 +155,20 @@ function applyPaid(
     charge.clearProviderCancelPending();
     return { ...NO_CHANGE, chargeChanged: flagged, doublePaid: true };
   }
+  const purging = isPurging(subscription);
   const wasSuspended = subscription.status === 'SUSPENDED';
+  // A purge records the payment and nothing else: no receipt link or billing e-mail is kept (the
+  // BILLING purge step clears them), and the event says so, so no receipt is sent.
   charge.markPaid(
     fact.method,
     fact.paidAt,
-    fact.receiptUrl,
+    purging ? null : fact.receiptUrl,
     ctx.correlationId,
-    ctx.recipientEmail,
+    purging ? null : ctx.recipientEmail,
     subscription.exempt,
+    purging,
   );
+  if (purging) return paidDuringPurge(wasCancelled);
   const applied =
     charge.kind === 'RECOVERY'
       ? applyRecoveryPaid(charge, subscription, fact, ctx)
@@ -168,6 +180,18 @@ function applyPaid(
   return wasCancelled && !outcome.doublePaid
     ? alignToRevivedCharge(charge, subscription, fact.paidAt, outcome)
     : outcome;
+}
+
+/** A purge was requested for the tenant (M27): no payment or reversal may change its subscription. */
+function isPurging(subscription: Subscription): boolean {
+  return subscription.purgeRequestedAt !== null;
+}
+
+// The charge is `PAID` and the subscription is left exactly as it is (no reactivation, no period
+// move, no realignment). A revived charge still counts as revived, so its open replacement is
+// cancelled and `UQ_billing_charges_period` holds when the revived charge is saved.
+function paidDuringPurge(wasCancelled: boolean): ChargeFactOutcome {
+  return { ...NO_CHANGE, result: 'APPLIED', chargeChanged: true, revived: wasCancelled };
 }
 
 // The period of a cancelled `PERIOD` charge is already held by the charge that replaced it: the
@@ -212,6 +236,8 @@ function applyReversal(
   if (fact.type === 'REFUNDED') charge.markRefunded(charge.amount);
   else charge.markChargeback();
   if (charge.status === before) return NO_CHANGE;
+  // A tenant being purged is never suspended or given a recovery charge: the charge alone records it.
+  if (isPurging(subscription)) return { ...NO_CHANGE, result: 'APPLIED', chargeChanged: true };
   const suspendedByReversal = subscription.reversePayment(
     {
       kind: charge.kind,
@@ -245,9 +271,16 @@ export function applyChargeFact(
   ctx: ChargeFactContext,
 ): ChargeFactOutcome {
   try {
-    return fact.type === 'PAID'
-      ? applyPaid(charge, subscription, fact, ctx)
-      : applyReversal(charge, subscription, fact, ctx);
+    const outcome =
+      fact.type === 'PAID'
+        ? applyPaid(charge, subscription, fact, ctx)
+        : applyReversal(charge, subscription, fact, ctx);
+    // The payment alert: a recorded payment, or a second one on a held period left for the manual return.
+    const alert =
+      fact.type === 'PAID' &&
+      isPurging(subscription) &&
+      (outcome.result === 'APPLIED' || outcome.doublePaid);
+    return alert ? { ...outcome, paymentDuringPurge: true } : outcome;
   } catch (err) {
     if (err instanceof IllegalChargeTransitionError) return ILLEGAL;
     throw err;

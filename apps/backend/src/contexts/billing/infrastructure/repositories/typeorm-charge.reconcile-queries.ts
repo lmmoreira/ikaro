@@ -6,6 +6,7 @@ import type {
 } from '../../application/ports/charge-repository.port';
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
+import { excludePurgeRequested } from './typeorm-charge.purge-filter';
 
 // The reconcile selectors of the charge repository (UC-116, M26-S07): cross-tenant, ids only, each
 // served by its own standalone partial index and paged by keyset in that index's order. The
@@ -27,6 +28,7 @@ function pageByDue(
   limit: number,
   after?: DueChargeRef,
 ): SelectQueryBuilder<ChargeEntity> {
+  excludePurgeRequested(query);
   if (after) {
     query.andWhere('(c.dueDate, c.id) > (:afterDate, :afterId)', {
       afterDate: after.dueDate,
@@ -81,6 +83,7 @@ export function buildOpenRecoveryQuery(
     .addSelect('c.subscriptionId', 'subscriptionId')
     .where("c.kind = 'RECOVERY'")
     .andWhere("c.status IN ('PENDING','OVERDUE')");
+  excludePurgeRequested(query);
   if (after) {
     query.andWhere('(c.tenantId, c.subscriptionId) > (:afterTenantId, :afterSubscriptionId)', {
       afterTenantId: after.tenantId,
@@ -117,6 +120,7 @@ export function buildRecentlyPaidQuery(
     .addSelect('c.paidAt', 'paidAt')
     .where("c.status = 'PAID'")
     .andWhere('c.paidAt >= :paidSince', { paidSince });
+  excludePurgeRequested(query);
   if (after) {
     query.andWhere('(c.paidAt, c.id) > (:afterPaidAt, :afterId)', {
       afterPaidAt: after.paidAt,

@@ -21,6 +21,13 @@ interface ChargePaidData extends Record<string, unknown> {
    * Absent on an event written before it existed: not exempt.
    */
   exempt?: boolean;
+  /**
+   * The subscription had a purge requested when the payment was applied (M27-S03b): the payment is
+   * recorded and the event still reaches the audit log, but the receipt is never sent, and
+   * `recipientEmail: null` alone would fall back to the managers. Absent on an event written before
+   * it existed: not purging.
+   */
+  purging?: boolean;
 }
 
 /** The first provider-verified paid signal for a charge (docs/DOMAIN_EVENTS.md § ChargePaid). */
@@ -42,6 +49,7 @@ export class ChargePaid extends DomainEvent<ChargePaidData> {
     receiptUrl: string | null,
     recipientEmail: string | null,
     exempt: boolean,
+    purging = false,
   ): ChargePaid {
     return new ChargePaid(charge.tenantId, correlationId, {
       chargeId: charge.id,
@@ -52,6 +60,7 @@ export class ChargePaid extends DomainEvent<ChargePaidData> {
       receiptUrl,
       recipientEmail,
       exempt,
+      purging,
     });
   }
 }

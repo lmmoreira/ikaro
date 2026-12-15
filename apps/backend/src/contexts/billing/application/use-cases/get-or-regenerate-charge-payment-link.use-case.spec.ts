@@ -317,6 +317,51 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (UC-119)', () => {
       await expect(link(charge)).resolves.toMatchObject({ status: 'PENDING' });
     });
 
+    it('store_fence: a purge requested while the regenerate call is in flight stores no link and returns none (M27-S03b)', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: past() });
+      const before = (await stored(charge)).paymentUrl;
+      regenerate.mockImplementationOnce(async () => {
+        await mark();
+        return { paymentUrl: 'https://pay.example/regenerated', expiresAt: null };
+      });
+
+      await expect(link(charge)).rejects.toBeInstanceOf(PurgeInProgressError);
+
+      expect((await stored(charge)).paymentUrl).toBe(before);
+    });
+
+    it('store_fence answers REACTIVATE_NOT_ALLOWED (PURGED) when the purge completed meanwhile', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: past() });
+      regenerate.mockImplementationOnce(async () => {
+        await mark('COMPLETED');
+        return { paymentUrl: 'https://pay.example/regenerated', expiresAt: null };
+      });
+
+      await expect(link(charge)).rejects.toMatchObject({ reason: 'PURGED' });
+    });
+
+    it('store_fence takes B-R1 before B-C1', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: past() });
+      const order: string[] = [];
+      const sub = jest.spyOn(h.subscriptions, 'findByTenantIdForUpdate');
+      sub.mockImplementation(async (id) => {
+        order.push('B-R1');
+        return Object.getPrototypeOf(h.subscriptions).findByTenantIdForUpdate.call(
+          h.subscriptions,
+          id,
+        );
+      });
+      const ch = jest.spyOn(h.charges, 'findByIdForUpdate');
+      ch.mockImplementation(async (t, id) => {
+        order.push('B-C1');
+        return Object.getPrototypeOf(h.charges).findByIdForUpdate.call(h.charges, t, id);
+      });
+
+      await link(charge);
+
+      expect(order).toEqual(['B-R1', 'B-C1']);
+    });
+
     it('unmarked_subscription_never_reads_the_job', async () => {
       const charge = await seed({ paymentUrlExpiresAt: future() });
       const spy = jest.spyOn(h.purgeJobs, 'findLatestByTenant');

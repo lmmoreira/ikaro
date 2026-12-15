@@ -32,6 +32,7 @@ describe('ChargePaid', () => {
         'receiptUrl',
         'recipientEmail',
         'exempt',
+        'purging',
       ].sort(),
     );
   });
@@ -57,7 +58,24 @@ describe('ChargePaid', () => {
       receiptUrl: null,
       recipientEmail: 'billing@example.test',
       exempt: false,
+      purging: false,
     });
+  });
+
+  it('carries purging: true when the payment was applied for a tenant with a purge requested', () => {
+    const event = ChargePaid.forCharge(
+      { tenantId: 'tenant-1', id: 'charge-1', amount: MinorAmount.create(4900, 'BRL') },
+      'corr-1',
+      'CARD',
+      new Date('2026-03-10T15:00:00Z'),
+      null,
+      null,
+      false,
+      true,
+    );
+
+    expect(event.data.purging).toBe(true);
+    expect(new ChargePaidEventBuilder().build().data.purging).toBe(false);
   });
 
   it('carries exempt: true when the payment landed on an exempt subscription', () => {

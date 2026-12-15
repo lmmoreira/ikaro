@@ -9,6 +9,7 @@ import {
   BillingAddressRequiredError,
   ChargeNotFoundError,
 } from '../../domain/errors/billing-domain.error';
+import { PurgeInProgressError } from '../../domain/errors/purge.errors';
 
 // The payment link against Postgres: the real charge repository, the row lock (docs/LOCK_CATALOG.md
 // B-C1) and the fake provider. The clock is the real one, so every instant is relative to now.
@@ -137,5 +138,84 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (integration, UC-119)', () => 
     const row = await chargeRow(tenant.tenantId);
     expect(row.status).toBe('PAID');
     expect(row.paymentUrlExpiresAt).toBeNull();
+  });
+  describe('a purge requested around the provider call (M27-S03b)', () => {
+    const seedExpired = async () => {
+      const tenant = await activeTenant();
+      const charge = await world.seedCharge(tenant, {
+        dueDate: addDaysUTC(todayUTC(), 3),
+        paymentUrlExpiresAt: expired(),
+      });
+      return { tenant, charge };
+    };
+    // The purge admission's shape (docs/LOCK_CATALOG.md B-Q1): the subscription row, locked, then
+    // marked, in one transaction.
+    const requestPurge = (
+      tenantId: string,
+      hold?: Promise<void>,
+      onLocked?: (pid: number) => void,
+    ) =>
+      world.txManager.run(async () => {
+        const subscription = await world.subscriptions.findByTenantIdForUpdate(tenantId);
+        if (!subscription) throw new Error('seeded subscription missing');
+        subscription.requestPurge(new Date());
+        await world.subscriptions.save(subscription);
+        if (onLocked) {
+          const [{ pid }] = await getActiveEntityManager()!.query<{ pid: number }[]>(
+            'SELECT pg_backend_pid() AS pid',
+          );
+          onLocked(pid);
+        }
+        await hold;
+      });
+
+    it('a purge admitted while the provider call is in flight: store() neither saves nor returns a payment link', async () => {
+      const { tenant, charge } = await seedExpired();
+      const before = (await chargeRow(tenant.tenantId)).paymentUrl;
+      jest.spyOn(world.provider, 'regeneratePaymentLink').mockImplementationOnce(async () => {
+        await requestPurge(tenant.tenantId);
+        return { paymentUrl: 'https://pay.example/regenerated', expiresAt: null };
+      });
+
+      await expect(
+        world.paymentLink.execute({ tenantId: tenant.tenantId, chargeId: charge.id }),
+      ).rejects.toThrow(PurgeInProgressError);
+
+      expect((await chargeRow(tenant.tenantId)).paymentUrl).toBe(before);
+    });
+
+    it('B-R1: a store parked behind the transaction that is marking the purge sees it committed and refuses', async () => {
+      const { tenant, charge } = await seedExpired();
+      const before = (await chargeRow(tenant.tenantId)).paymentUrl;
+      let release!: () => void;
+      let signalLocked!: (holderPid: number) => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const locked = new Promise<number>((resolve) => (signalLocked = resolve));
+      let marking!: Promise<void>;
+      let answering!: Promise<unknown>;
+      // The purge holds the subscription row (marked, uncommitted) while the store starts: the
+      // regenerate call itself is the moment the store is about to begin.
+      jest.spyOn(world.provider, 'regeneratePaymentLink').mockImplementationOnce(async () => {
+        marking = requestPurge(tenant.tenantId, gate, signalLocked);
+        await locked;
+        return { paymentUrl: 'https://pay.example/regenerated', expiresAt: null };
+      });
+
+      answering = world.paymentLink.execute({ tenantId: tenant.tenantId, chargeId: charge.id });
+      const holderPid = await locked;
+      const outcome = answering.then(
+        () => 'resolved',
+        (err: unknown) => err,
+      );
+      try {
+        await waitForParkedBehind(world.ds, holderPid);
+      } finally {
+        release();
+        await marking;
+      }
+
+      expect(await outcome).toBeInstanceOf(PurgeInProgressError);
+      expect((await chargeRow(tenant.tenantId)).paymentUrl).toBe(before);
+    });
   });
 });
