@@ -109,10 +109,13 @@ export class GcsSignedUrlAdapter implements IStorageService, OnApplicationBootst
     bucket: 'private' | 'public' = 'private',
   ): Promise<StoredObjectState | null> {
     const file = this.storage.bucket(this.bucketNameOf(bucket)).file(storagePath);
-    const [exists] = await file.exists();
-    if (!exists) return null;
-    const [metadata] = await file.getMetadata();
-    return { generation: String(metadata.generation), size: Number(metadata.size ?? 0) };
+    try {
+      const [metadata] = await file.getMetadata();
+      return { generation: String(metadata.generation), size: Number(metadata.size ?? 0) };
+    } catch (error) {
+      if ((error as { code?: number }).code === 404) return null;
+      throw error;
+    }
   }
 
   private bucketNameOf(bucket: 'private' | 'public'): string {

@@ -305,15 +305,23 @@ describe('GcsSignedUrlAdapter', () => {
 
     it('reports the current generation and size, or null when the object is gone', async () => {
       const mockGetMetadata = jest.fn().mockResolvedValue([{ generation: 42, size: '1024' }]);
-      mockFile.mockReturnValue({ exists: mockFileExists, getMetadata: mockGetMetadata });
+      mockFile.mockReturnValue({ getMetadata: mockGetMetadata });
       const service = makeService({});
 
       await expect(service.getObjectState('tmp/t/u/a.jpg')).resolves.toEqual({
         generation: '42',
         size: 1024,
       });
-      mockFileExists.mockResolvedValue([false]);
+      mockGetMetadata.mockRejectedValue({ code: 404 });
       await expect(service.getObjectState('tmp/t/u/a.jpg')).resolves.toBeNull();
+    });
+
+    it('propagates a metadata failure that is not a 404 so the caller fails closed', async () => {
+      const failure = Object.assign(new Error('unavailable'), { code: 503 });
+      mockFile.mockReturnValue({ getMetadata: jest.fn().mockRejectedValue(failure) });
+      const service = makeService({});
+
+      await expect(service.getObjectState('tmp/t/u/a.jpg')).rejects.toBe(failure);
     });
   });
 

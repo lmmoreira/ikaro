@@ -3,13 +3,13 @@ import { TenantStorageOperationEntity } from '../../../shared/infrastructure/sto
 
 export class TenantStorageOperationEntityBuilder {
   private tenantId = uuidv7();
-  private id = uuidv7();
+  private readonly id = uuidv7();
   private storagePath = 'tmp/tenant/upload/photo.jpg';
-  private bucket: 'private' | 'public' = 'private';
+  private readonly bucket: 'private' | 'public' = 'private';
   private status: 'RESERVED' | 'READY' = 'RESERVED';
   private generation: string | null = null;
   private expiresAt = new Date(Date.now() + 30 * 60 * 1000);
-  private createdAt = new Date();
+  private readonly createdAt = new Date();
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
