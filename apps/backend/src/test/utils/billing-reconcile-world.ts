@@ -1,3 +1,4 @@
+import { InMemoryTenantPurgeJobRepository } from '../repositories/billing/in-memory-tenant-purge-job.repository';
 import { ReconcileChargesJob } from '../../contexts/billing/application/jobs/reconcile-charges.job';
 import { ChargeProviderSyncService } from '../../contexts/billing/application/services/charge-provider-sync.service';
 import { ProviderAccountsService } from '../../contexts/billing/application/services/provider-accounts.service';
@@ -38,12 +39,15 @@ export async function createReconcileWorld() {
     world.txManager,
     world.clock,
   );
+  const purgeJobs = new InMemoryTenantPurgeJobRepository();
   const paymentLink = new GetOrRegenerateChargePaymentLinkUseCase(
     world.charges,
     world.accounts,
     world.registry,
     world.txManager,
     world.clock,
+    world.subscriptions,
+    purgeJobs,
   );
   const providerAccounts = new ProviderAccountsService(world.subscriptions, world.registry);
   // The daily KPI line is exercised by its own specs; the reconcile world only needs it not to touch
@@ -78,6 +82,7 @@ export async function createReconcileWorld() {
     recordPass,
     recordReturn,
     paymentLink,
+    purgeJobs,
     reconcile,
   };
 }

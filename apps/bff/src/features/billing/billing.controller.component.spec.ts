@@ -58,7 +58,7 @@ describe('BillingController (component)', () => {
 
   it('GET /v1/billing/access → 200 for a MANAGER, with the status', async () => {
     setupActiveGuardMock(httpService);
-    backendHttpService.get.mockResolvedValueOnce(BACKEND_ANSWER);
+    backendHttpService.getWithoutTenant.mockResolvedValueOnce(BACKEND_ANSWER);
 
     const res = await request(app.getHttpServer())
       .get('/v1/billing/access')
@@ -70,7 +70,7 @@ describe('BillingController (component)', () => {
 
   it('GET /v1/billing/access → 200 for STAFF, without the status', async () => {
     setupActiveGuardMock(httpService);
-    backendHttpService.get.mockResolvedValueOnce(BACKEND_ANSWER);
+    backendHttpService.getWithoutTenant.mockResolvedValueOnce(BACKEND_ANSWER);
 
     const res = await request(app.getHttpServer())
       .get('/v1/billing/access')
@@ -81,7 +81,7 @@ describe('BillingController (component)', () => {
   });
 
   it('GET /v1/billing/access → 200 for a CUSTOMER, operational and the customer-facing features', async () => {
-    backendHttpService.get.mockResolvedValueOnce(BACKEND_ANSWER);
+    backendHttpService.getWithoutTenant.mockResolvedValueOnce(BACKEND_ANSWER);
 
     const res = await request(app.getHttpServer())
       .get('/v1/billing/access')
@@ -99,7 +99,7 @@ describe('BillingController (component)', () => {
     'never puts the suspension reason or an internal marker on the wire for %s',
     async (_role, makeJwt, needsGuardMock) => {
       if (needsGuardMock) setupActiveGuardMock(httpService);
-      backendHttpService.get.mockResolvedValueOnce(BACKEND_ANSWER);
+      backendHttpService.getWithoutTenant.mockResolvedValueOnce(BACKEND_ANSWER);
 
       const res = await request(app.getHttpServer())
         .get('/v1/billing/access')
@@ -110,18 +110,38 @@ describe('BillingController (component)', () => {
       expect(res.text).not.toContain('NON_PAYMENT');
       expect(res.text).not.toContain('provisional');
       expect(res.text).not.toContain('degraded');
+      expect(res.text).not.toContain('purging');
     },
   );
 
+  it('answers a purging tenant as denied and never puts the purging marker on the wire', async () => {
+    setupActiveGuardMock(httpService);
+    backendHttpService.getWithoutTenant.mockResolvedValueOnce({
+      status: 'SUSPENDED',
+      suspensionReason: null,
+      operational: false,
+      features: [],
+      purging: true,
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/v1/billing/access')
+      .set('Authorization', `Bearer ${makeManagerJwt(jwtService)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'SUSPENDED', operational: false, features: [] });
+    expect(res.text).not.toContain('purging');
+  });
+
   it('reads the tenant from the JWT only: a tenantId query parameter is ignored', async () => {
     setupActiveGuardMock(httpService);
-    backendHttpService.get.mockResolvedValueOnce(BACKEND_ANSWER);
+    backendHttpService.getWithoutTenant.mockResolvedValueOnce(BACKEND_ANSWER);
 
     await request(app.getHttpServer())
       .get(`/v1/billing/access?tenantId=${TENANT_ID_2}`)
       .set('Authorization', `Bearer ${makeManagerJwt(jwtService)}`);
 
-    expect(backendHttpService.get).toHaveBeenCalledWith(
+    expect(backendHttpService.getWithoutTenant).toHaveBeenCalledWith(
       `/internal/billing/tenants/${TENANT_ID}/access`,
     );
   });

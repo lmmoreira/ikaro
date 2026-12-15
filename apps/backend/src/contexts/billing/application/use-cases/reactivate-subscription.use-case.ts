@@ -15,6 +15,7 @@ import {
 import { ReactivateNotAllowedError } from '../../domain/errors/subscription-lifecycle.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import { toOpenCharge } from '../helpers/billing-summary.helper';
+import { assertNotPurging } from '../helpers/purge-refusal.helper';
 import { lockOpenCharges } from '../helpers/lock-open-charges.helper';
 import { loadSubscriptionForUpdate } from '../helpers/operator-billing.helpers';
 import {
@@ -22,6 +23,10 @@ import {
   IBillingAccountRepository,
 } from '../ports/billing-account-repository.port';
 import { CHARGE_REPOSITORY, IChargeRepository } from '../ports/charge-repository.port';
+import {
+  ITenantPurgeJobRepository,
+  TENANT_PURGE_JOB_REPOSITORY,
+} from '../ports/tenant-purge-job-repository.port';
 import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
@@ -82,6 +87,8 @@ const HANDED_OVER: ReadonlySet<ProviderChargeCreationResult> = new Set([
  *   charge remains (A4); a creation that did not complete is a retryable
  *   `BILLING_PROVIDER_UNAVAILABLE` with the charge left `PENDING` for the creation retry (A3).
  *
+ * A tenant with a purge requested is refused first, under B-R1 (`assertNotPurging`, UC-134 A1).
+ *
  * Lock order: B-R1 → B-C1 (one batched query). The answer never carries a payment URL.
  */
 @Injectable()
@@ -94,6 +101,7 @@ export class ReactivateSubscriptionUseCase {
     @Inject(CHARGE_REPOSITORY) private readonly charges: IChargeRepository,
     @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
     @Inject(CLOCK) private readonly clock: IClock,
+    @Inject(TENANT_PURGE_JOB_REPOSITORY) private readonly purgeJobs: ITenantPurgeJobRepository,
     private readonly recoveryPlanner: RecoveryChargePlanner,
     private readonly reissue: ProviderChargeReissueService,
     private readonly issuer: PeriodChargeIssuer,
@@ -121,6 +129,8 @@ export class ReactivateSubscriptionUseCase {
   private reactivateLocked(input: ReactivateSubscriptionUseCaseInput): Promise<Reactivation> {
     return this.txManager.run(async () => {
       const subscription = await loadSubscriptionForUpdate(this.subscriptions, input.tenantId);
+      // A purge requested for the tenant refuses before anything is read or written (UC-134 A1).
+      await assertNotPurging(subscription, this.purgeJobs);
       if (subscription.reactivationPath(this.clock.now()) === 'CLEAR_CANCEL') {
         const issuePeriod = await this.clearCancel(subscription);
         await this.subscriptions.save(subscription);

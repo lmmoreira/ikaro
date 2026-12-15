@@ -178,4 +178,42 @@ describe('Subscription — the BOOKING cap (M26-S18b)', () => {
 
     expect(subscription.bookableUntil(NOW)).toBeNull();
   });
+
+  describe('a purge requested (M27-S03)', () => {
+    const purgeAt = new Date(NOW.getTime() - 60_000);
+    const withRemoval = () =>
+      new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withItems([
+          item('BOOKING', new Date(NOW.getTime() - 30 * DAY_MS), DEC_15_LOCAL_MIDNIGHT),
+          item('HOTSITE', new Date(NOW.getTime() - 30 * DAY_MS), null),
+        ]);
+
+    it('entitledAt_empty_and_entitlementEndsAt_null_when_purge_requested', () => {
+      const subscription = withRemoval().withPurgeRequestedAt(purgeAt).build();
+
+      expect(subscription.entitledAt(NOW)).toEqual([]);
+      expect(subscription.entitlementEndsAt('BOOKING', NOW)).toBeNull();
+      expect(subscription.bookableUntil(NOW)).toBeNull();
+    });
+
+    it('is empty for a TRIALING subscription too (a trial would otherwise grant every feature)', () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('TRIALING')
+        .withPurgeRequestedAt(purgeAt)
+        .build();
+
+      expect(subscription.entitledAt(NOW)).toEqual([]);
+    });
+
+    it('leaves an unmarked subscription exactly as it was', () => {
+      const subscription = withRemoval().withPurgeRequestedAt(null).build();
+
+      expect(subscription.entitledAt(NOW).map((entry) => entry.featureKey)).toEqual(
+        expect.arrayContaining(['BOOKING', 'HOTSITE']),
+      );
+      expect(subscription.entitlementEndsAt('BOOKING', NOW)).toEqual(DEC_15_LOCAL_MIDNIGHT);
+      expect(subscription.bookableUntil(NOW)).toBe('2026-12-15');
+    });
+  });
 });

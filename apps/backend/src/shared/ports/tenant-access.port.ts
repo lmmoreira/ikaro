@@ -17,9 +17,11 @@ export interface TenantAccessFeature {
  * `TenantAccessPort`). `operational` is `status !== 'SUSPENDED'`; a feature is entitled when the
  * tenant is operational and the feature is in `features`.
  *
- * `provisional` and `degraded` are internal-only markers (M25-S13 discovery): no role-reduced view
- * ever carries them. `provisional`: a tenant inside the provisioning window, no subscription yet.
- * `degraded`: the fail-open answer after a lookup error (never cached).
+ * `provisional`, `degraded` and `purging` are internal-only markers (M25-S13 discovery, M27-S03): no
+ * role-reduced view ever carries them. `provisional`: a tenant inside the provisioning window, no
+ * subscription yet. `degraded`: the fail-open answer after a lookup error (never cached).
+ * `purging`: a purge was requested for the tenant (`purge_requested_at`), the answer is the denied
+ * `SUSPENDED` shape, and `TenantAccessGuard` refuses it under every suspension policy.
  */
 export interface TenantAccess {
   status: TenantAccessStatus;
@@ -35,6 +37,7 @@ export interface TenantAccess {
   bookableUntil?: string | null;
   provisional?: true;
   degraded?: true;
+  purging?: true;
 }
 
 /**
@@ -53,13 +56,17 @@ export interface TenantAccessPort {
   getBookableUntil(tenantId: string): Promise<string | null>;
 
   /**
-   * Ids of tenants whose subscription is `SUSPENDED`, for the rare cross-tenant scan (never one
-   * `getAccess` per tenant). A tenant with no subscription row at all is not in this list even when
+   * Ids of tenants whose subscription is `SUSPENDED` **or has a purge requested** (M27-S03, any
+   * status, an exempt one included), for the rare cross-tenant scan (never one `getAccess` per
+   * tenant). A tenant with no subscription row at all is not in this list even when
    * `getAccess` denies it after the provisioning window: Billing reads only its own tables here,
    * and the M26 self-heal job repairs that incident.
    */
   listSuspendedTenantIds(): Promise<string[]>;
 
-  /** Ids of operational tenants that lack one feature (ids only: never another tenant's state). */
+  /**
+   * Ids of operational tenants that lack one feature, plus every tenant with a purge requested
+   * whatever its status or entitlement (M27-S03); ids only: never another tenant's state.
+   */
   findTenantIdsNotEntitledTo(feature: FeatureKey): Promise<string[]>;
 }

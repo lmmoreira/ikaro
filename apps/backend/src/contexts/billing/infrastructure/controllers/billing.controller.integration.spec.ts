@@ -108,6 +108,42 @@ describe('BillingController (integration)', () => {
       .get(path)
       .set(actorHeaders(tenantId, uuidv7(), role));
 
+  // M27-S03, UC-134 A1: the real guard over the real access answer and a real database.
+  describe('a tenant with a purge requested', () => {
+    it('refuses the manager on a guarded billing route with 403 TENANT_SUSPENDED, where a merely suspended manager is admitted', async () => {
+      const purging = await seedTenant((b) =>
+        b
+          .withSuspension('NON_PAYMENT', new Date(Date.now() - DAY_MS))
+          .withTrialEndsAt(null)
+          .withPurgeRequestedAt(new Date()),
+      );
+      const suspended = await seedTenant((b) =>
+        b.withSuspension('NON_PAYMENT', new Date(Date.now() - DAY_MS)).withTrialEndsAt(null),
+      );
+
+      const refused = await get('/billing/summary', purging.tenantId).expect(403);
+      await get('/billing/summary', suspended.tenantId).expect(200);
+
+      expect(refused.body.code).toBe('BILLING_TENANT_SUSPENDED');
+    });
+
+    it('guard_returns_403_after_root_deleted: a customer session gets 403 once the tenant row is gone, never a 500', async () => {
+      const { tenantId } = await seedTenant((b) => b.withPurgeRequestedAt(new Date()));
+      await ds.query(`DELETE FROM "platform"."tenants" WHERE "id" = $1`, [tenantId]);
+
+      const refused = await get('/billing/summary', tenantId, 'CUSTOMER').expect(403);
+
+      expect(refused.body.code).toBe('BILLING_TENANT_SUSPENDED');
+    });
+
+    it("does not refuse tenant B because tenant A's purge was requested (tenant isolation)", async () => {
+      await seedTenant((b) => b.withStatus('ACTIVE').withPurgeRequestedAt(new Date()));
+      const other = await seedTenant((b) => b.withStatus('ACTIVE').withTrialEndsAt(null));
+
+      await get('/billing/summary', other.tenantId).expect(200);
+    });
+  });
+
   describe('GET /billing/summary', () => {
     it('answers the manager of an active tenant with real prices and no payment URL', async () => {
       const { tenantId, subscriptionId } = await seedTenant((b) =>

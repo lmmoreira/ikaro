@@ -28,9 +28,9 @@ export class CancelNotAllowedError extends BillingDomainError implements DomainE
   }
 }
 
-/** Why a reactivate is refused (UC-134). `PURGED` arrives with M27, which owns the purge. */
+/** Why a reactivate is refused (UC-134). `PURGED`: the tenant's purge is `COMPLETED` (M27). */
 export type ReactivateNotAllowedReason =
-  'OPERATOR_SUSPENSION' | 'NOTHING_TO_REACTIVATE' | 'CANCELLATION_DUE';
+  'OPERATOR_SUSPENSION' | 'NOTHING_TO_REACTIVATE' | 'CANCELLATION_DUE' | 'PURGED';
 
 /**
  * The manager's reactivate has nothing to do or is not theirs to do: an `OPERATOR` suspension is

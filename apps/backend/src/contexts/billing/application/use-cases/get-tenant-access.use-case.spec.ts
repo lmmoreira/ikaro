@@ -262,6 +262,156 @@ describe('GetTenantAccessUseCase', () => {
     });
   });
 
+  describe('a tenant with a purge requested (M27-S03, UC-134 A1)', () => {
+    const DENIED = {
+      status: 'SUSPENDED',
+      suspensionReason: null,
+      operational: false,
+      features: [],
+      purging: true,
+    };
+    const purgeAt = new Date(NOW.getTime() - 60 * MINUTE_MS);
+
+    it.each([
+      ['TRIALING', (b: SubscriptionBuilder) => b.withStatus('TRIALING')],
+      ['ACTIVE', (b: SubscriptionBuilder) => b.withStatus('ACTIVE')],
+      ['PAST_DUE', (b: SubscriptionBuilder) => b.withStatus('PAST_DUE')],
+      ['ACTIVE and exempt', (b: SubscriptionBuilder) => b.withStatus('ACTIVE').withExempt(true)],
+      [
+        'SUSPENDED for NON_PAYMENT',
+        (b: SubscriptionBuilder) => b.withSuspension('NON_PAYMENT', new Date(NOW.getTime() - 1000)),
+      ],
+    ])('purge_requested_returns_denied_shape_with_purging: %s', async (_label, shape) => {
+      const subscription = shape(new SubscriptionBuilder()).withPurgeRequestedAt(purgeAt).build();
+      await subscriptions.save(subscription);
+
+      const access = await useCase.execute({ tenantId: subscription.tenantId });
+
+      expect(access).toEqual(DENIED);
+    });
+
+    it('carries no bookable cap and no feature, even with a running BOOKING item', async () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withItems([
+          new SubscriptionItemBuilder()
+            .withFeatureKey('BOOKING')
+            .withStartsAt(new Date(NOW.getTime() - 10 * MINUTE_MS))
+            .withEndsAt(new Date(NOW.getTime() + 24 * 60 * MINUTE_MS))
+            .build(),
+        ])
+        .withPurgeRequestedAt(purgeAt)
+        .build();
+      await subscriptions.save(subscription);
+
+      const access = await useCase.execute({ tenantId: subscription.tenantId });
+
+      expect(access).toEqual(DENIED);
+      expect(access).not.toHaveProperty('bookableUntil');
+    });
+
+    it('purging_lookup_never_throws: answers purging without any platform lookup, even when the tenant root is gone', async () => {
+      // `platform` knows no tenant: a lookup of it would throw BillingTenantNotFoundError.
+      const subscription = new SubscriptionBuilder().withPurgeRequestedAt(purgeAt).build();
+      await subscriptions.save(subscription);
+      const lookup = jest.spyOn(platform, 'getTenantInfo');
+
+      await expect(useCase.execute({ tenantId: subscription.tenantId })).resolves.toEqual(DENIED);
+      expect(lookup).not.toHaveBeenCalled();
+    });
+
+    it("never denies another tenant: tenant A's purge leaves tenant B's answer untouched", async () => {
+      const purged = new SubscriptionBuilder().withPurgeRequestedAt(purgeAt).build();
+      const other = new SubscriptionBuilder().withStatus('TRIALING').build();
+      await subscriptions.save(purged);
+      await subscriptions.save(other);
+
+      const access = await useCase.execute({ tenantId: other.tenantId });
+
+      expect(access.operational).toBe(true);
+      expect(access).not.toHaveProperty('purging');
+    });
+  });
+
+  describe('a subscription with no purge requested answers exactly as before (M27-S03 non-regression)', () => {
+    const itemEnding = (key: 'HOTSITE' | 'BOOKING', endsAt: Date | null) =>
+      new SubscriptionItemBuilder()
+        .withFeatureKey(key)
+        .withStartsAt(new Date(NOW.getTime() - 10 * MINUTE_MS))
+        .withEndsAt(endsAt)
+        .build();
+
+    it.each([
+      [
+        'TRIALING',
+        new SubscriptionBuilder().withStatus('TRIALING'),
+        { status: 'TRIALING', suspensionReason: null, operational: true },
+      ],
+      [
+        'ACTIVE with an item',
+        new SubscriptionBuilder().withStatus('ACTIVE').withItems([itemEnding('HOTSITE', null)]),
+        {
+          status: 'ACTIVE',
+          suspensionReason: null,
+          operational: true,
+          features: [{ key: 'HOTSITE', tier: 'STANDARD' }],
+        },
+      ],
+      [
+        'PAST_DUE with an item',
+        new SubscriptionBuilder().withStatus('PAST_DUE').withItems([itemEnding('HOTSITE', null)]),
+        {
+          status: 'PAST_DUE',
+          suspensionReason: null,
+          operational: true,
+          features: [{ key: 'HOTSITE', tier: 'STANDARD' }],
+        },
+      ],
+      [
+        'exempt ACTIVE with an item',
+        new SubscriptionBuilder()
+          .withStatus('ACTIVE')
+          .withExempt(true)
+          .withItems([itemEnding('HOTSITE', null)]),
+        {
+          status: 'ACTIVE',
+          suspensionReason: null,
+          operational: true,
+          features: [{ key: 'HOTSITE', tier: 'STANDARD' }],
+        },
+      ],
+      [
+        'SUSPENDED',
+        new SubscriptionBuilder().withSuspension('CANCELED', new Date(NOW.getTime() - 1000)),
+        { status: 'SUSPENDED', suspensionReason: 'CANCELED', operational: false, features: [] },
+      ],
+    ])('%s (no purge, golden)', async (_label, builder, expected) => {
+      const subscription = builder.withPurgeRequestedAt(null).build();
+      await subscriptions.save(subscription);
+
+      const access = await useCase.execute({ tenantId: subscription.tenantId });
+
+      expect(access).toMatchObject(expected);
+      expect(access).not.toHaveProperty('purging');
+    });
+
+    it('keeps a pending BOOKING removal cap (null_column_output_identical_to_today)', async () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withItems([itemEnding('BOOKING', new Date(NOW.getTime() + 24 * 60 * MINUTE_MS))])
+        .withPurgeRequestedAt(null)
+        .build();
+      await subscriptions.save(subscription);
+
+      const access = await useCase.execute({ tenantId: subscription.tenantId });
+
+      expect(access.bookableUntil).toEqual(
+        utcDateToLocalDate(new Date(NOW.getTime() + 24 * 60 * MINUTE_MS), 'America/Sao_Paulo'),
+      );
+      expect(access).not.toHaveProperty('purging');
+    });
+  });
+
   describe('a successfully read missing subscription (UC-120 A1)', () => {
     it('allows a tenant 14 minutes old as a pending trial, with the provisional TRIALING-shaped answer', async () => {
       const tenantId = uuidv7();

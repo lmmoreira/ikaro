@@ -40,6 +40,19 @@ export class InMemoryTenantAccessPort implements TenantAccessPort {
     this.suspendedIds.push(tenantId);
   }
 
+  // A tenant with a purge requested (M27-S03): the real answer is the denied SUSPENDED shape with
+  // the internal `purging` marker, and the tenant is on the suspended list, whatever its status.
+  seedPurging(tenantId: string): void {
+    this.byTenant.set(tenantId, {
+      status: 'SUSPENDED',
+      suspensionReason: null,
+      operational: false,
+      features: [],
+      purging: true,
+    });
+    this.suspendedIds.push(tenantId);
+  }
+
   // A suspended tenant coming back: operational again, with every feature (the default).
   reactivate(tenantId: string): void {
     this.byTenant.delete(tenantId);

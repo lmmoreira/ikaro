@@ -329,7 +329,8 @@ describe('CustomersController (component)', () => {
         .mockResolvedValueOnce([
           { tenantId: TENANT_ID, currentPoints: 120 },
           { tenantId: TENANT_ID_2, currentPoints: 8 },
-        ])
+        ]);
+      backendHttpService.getWithoutTenant
         .mockResolvedValueOnce(OPERATIONAL_ACCESS)
         .mockResolvedValueOnce(SUSPENDED_ACCESS);
 
@@ -355,7 +356,7 @@ describe('CustomersController (component)', () => {
           operational: false,
         },
       ]);
-      expect(backendHttpService.get).toHaveBeenCalledWith(
+      expect(backendHttpService.getWithoutTenant).toHaveBeenCalledWith(
         `/internal/billing/tenants/${TENANT_ID_2}/access`,
       );
     });
@@ -377,8 +378,8 @@ describe('CustomersController (component)', () => {
       backendHttpService.get
         .mockResolvedValueOnce([{ tenantId: TENANT_ID, customerId: CUSTOMER_ID }])
         .mockResolvedValueOnce([{ id: TENANT_ID, slug: 'lavacar-bh', name: 'Lavacar BH' }])
-        .mockResolvedValueOnce([{ tenantId: TENANT_ID, currentPoints: 120 }])
-        .mockResolvedValueOnce(OPERATIONAL_ACCESS);
+        .mockResolvedValueOnce([{ tenantId: TENANT_ID, currentPoints: 120 }]);
+      backendHttpService.getWithoutTenant.mockResolvedValueOnce(OPERATIONAL_ACCESS);
 
       const res = await request(app.getHttpServer())
         .get('/v1/customers/tenants')
@@ -395,7 +396,7 @@ describe('CustomersController (component)', () => {
         },
       ]);
       // Only the caller's own tenants are read: no other tenant's state is looked up.
-      expect(backendHttpService.get).not.toHaveBeenCalledWith(
+      expect(backendHttpService.getWithoutTenant).not.toHaveBeenCalledWith(
         `/internal/billing/tenants/${TENANT_ID_2}/access`,
       );
       expect(backendHttpService.get).toHaveBeenCalledWith('/customers/me/tenants');

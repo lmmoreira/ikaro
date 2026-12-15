@@ -88,6 +88,23 @@ describe('ListPublishedHotsitesUseCase', () => {
     ]);
   });
 
+  it('excludes a tenant with a purge requested and keeps the others (M27-S03)', async () => {
+    await tenantRepo.save(new TenantBuilder().withId(TENANT_A).withSlug('lava-rapido').build());
+    await tenantRepo.save(new TenantBuilder().withId(TENANT_B).withSlug('lava-purgado').build());
+    const configA = new HotsiteConfigBuilder().withTenantId(TENANT_A).buildPublished();
+    await hotsiteConfigRepo.save(configA);
+    await hotsiteConfigRepo.save(
+      new HotsiteConfigBuilder().withTenantId(TENANT_B).buildPublished(),
+    );
+    access.seedPurging(TENANT_B);
+
+    const result = await useCase.execute();
+
+    expect(result.items).toEqual([
+      { slug: 'lava-rapido', updatedAt: configA.updatedAt.toISOString() },
+    ]);
+  });
+
   it('reads the suspended ids once for the whole list, never per tenant', async () => {
     await tenantRepo.save(new TenantBuilder().withId(TENANT_A).withSlug('lava-rapido').build());
     await tenantRepo.save(new TenantBuilder().withId(TENANT_B).withSlug('lava-outro').build());

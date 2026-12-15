@@ -21,7 +21,10 @@ export interface GetTenantAccessUseCaseInput {
 export type GetTenantAccessUseCaseResult = TenantAccess;
 
 /**
- * UC-120: resolves one tenant's access. A subscription answers through `entitledAt(now)` (the one
+ * UC-120: resolves one tenant's access. A subscription with a purge requested (`purge_requested_at`,
+ * M27) answers the denied `SUSPENDED` shape with the internal `purging` marker first, before every
+ * other path and with no platform lookup, so it never throws, before or after the tenant root is
+ * deleted (UC-134 A1). Any other subscription answers through `entitledAt(now)` (the one
  * entitlement formula). A *successfully read* missing subscription is a provisioning incident: a
  * pending trial inside `PROVISIONING_GRACE_MINUTES`, a denial after it. A *transient lookup error*
  * fails open (`degraded`, never cached by the adapter); an unknown tenant is a typed not-found.
@@ -51,6 +54,7 @@ export class GetTenantAccessUseCase {
   }
 
   private fromSubscription(subscription: Subscription): TenantAccess {
+    if (subscription.purgeRequestedAt !== null) return this.purging();
     const status = subscription.status;
     const now = this.clock.now();
     const bookableUntil = subscription.bookableUntil(now);
@@ -63,6 +67,18 @@ export class GetTenantAccessUseCase {
         .map((entry) => ({ key: entry.featureKey, tier: entry.tier })),
       // Present only when a removal is pending, so an answer with no cap is unchanged.
       ...(bookableUntil === null ? {} : { bookableUntil }),
+    };
+  }
+
+  // Denied under every policy by `evaluateTenantAccess`; `features` and the cap are empty, so a
+  // cached copy of it grants nothing.
+  private purging(): TenantAccess {
+    return {
+      status: 'SUSPENDED',
+      suspensionReason: null,
+      operational: false,
+      features: [],
+      purging: true,
     };
   }
 

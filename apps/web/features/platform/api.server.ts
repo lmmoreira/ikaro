@@ -9,6 +9,7 @@ import {
 } from '@/features/platform/hotsite/revalidate';
 import { withoutLinksToUnavailableSections } from '@/features/platform/hotsite/feature-availability';
 import { bffPublicFetch } from '@/shared/lib/api/bff-server';
+import { isTenantSuspendedResponse } from '@/shared/lib/api/errors';
 
 // Single source of truth for the manifest URL — fetchManifest() (below) and
 // resolveLocale() (shared/lib/i18n/resolve-locale.ts) both need it but apply different
@@ -38,7 +39,7 @@ export async function fetchManifestResponse(slug: string): Promise<Response> {
 export const fetchManifest = cache(async (slug: string): Promise<HotsiteManifestResponse> => {
   const res = await fetchManifestResponse(slug);
 
-  if (res.status === 404) notFound();
+  if (res.status === 404 || (await isTenantSuspendedResponse(res))) notFound();
   if (!res.ok) throw new Error(`Failed to fetch manifest for slug "${slug}"`);
 
   return withoutLinksToUnavailableSections((await res.json()) as HotsiteManifestResponse);

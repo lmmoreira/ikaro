@@ -49,6 +49,19 @@ describe('TenantJobRunner', () => {
     expect(access.listSuspendedCalls).toBe(0);
   });
 
+  it('skips a tenant with a purge requested in the operational scope and keeps it in includingSuspended (M27-S03)', async () => {
+    const PURGING = { id: '00000000-0000-7000-8000-000000000005', timezone: 'UTC' };
+    directory.seed([PURGING]);
+    access.seedPurging(PURGING.id);
+
+    await runner.forEachTenant({ label: LABEL }, NOW, collect);
+    expect(seen).not.toContain(PURGING.id);
+
+    seen = [];
+    await runner.forEachTenant({ label: LABEL, scope: 'includingSuspended' }, NOW, collect);
+    expect(seen).toContain(PURGING.id);
+  });
+
   it('skips a tenant that lacks the required feature', async () => {
     await runner.forEachTenant({ label: LABEL, requires: 'BOOKING' }, NOW, collect);
 

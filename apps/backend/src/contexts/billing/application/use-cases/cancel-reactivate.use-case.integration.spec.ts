@@ -5,7 +5,11 @@ import {
   todayInTimezone,
 } from '../../../../shared/utils/calendar-date';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
-import { ChargeBuilder, SubscriptionItemEntityBuilder } from '../../../../test/builders/billing';
+import {
+  ChargeBuilder,
+  SubscriptionItemEntityBuilder,
+  TenantPurgeJobEntityBuilder,
+} from '../../../../test/builders/billing';
 import { InMemoryBillingBookingPort } from '../../../../test/infrastructure/in-memory-billing-booking.port';
 import {
   createSweepWorld,
@@ -19,12 +23,15 @@ import {
 } from '../../../../test/utils/booking-lock-race-world';
 import { issuedPeriodWindow } from '../../domain/subscription-issue-window';
 import { ANCHOR_DAY_MAX } from '../../domain/subscription.types';
+import { PurgeInProgressError } from '../../domain/errors/purge.errors';
 import { ReactivateNotAllowedError } from '../../domain/errors/subscription-lifecycle.errors';
 import { BillingAccountEntity } from '../../infrastructure/entities/billing-account.entity';
 import { OperatorAuditEntity } from '../../infrastructure/entities/operator-audit.entity';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
+import { TenantPurgeJobEntity } from '../../infrastructure/entities/tenant-purge-job.entity';
 import { SubscriptionItemEntity } from '../../infrastructure/entities/subscription-item.entity';
 import { TypeOrmOperatorAuditRepository } from '../../infrastructure/repositories/typeorm-operator-audit.repository';
+import { TypeOrmTenantPurgeJobRepository } from '../../infrastructure/repositories/typeorm-tenant-purge-job.repository';
 import { PeriodChargeIssuer } from '../services/period-charge-issuer.service';
 import { PlanChangeChargePlanner } from '../services/plan-change-charge-planner.service';
 import { ProviderChargeReissueService } from '../services/provider-charge-reissue.service';
@@ -34,6 +41,7 @@ import { GetBillingSummaryUseCase } from './get-billing-summary.use-case';
 import { ReactivateSubscriptionUseCase } from './reactivate-subscription.use-case';
 import { SavePlanUseCase } from './save-plan.use-case';
 import { SetTenantExemptUseCase } from './set-tenant-exempt.use-case';
+import { UnsuspendTenantUseCase } from './unsuspend-tenant.use-case';
 
 const ZONE = 'America/Sao_Paulo';
 const HOTSITE = { featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const };
@@ -49,11 +57,22 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
   let savePlan: SavePlanUseCase;
   let setExempt: SetTenantExemptUseCase;
   let booking: InMemoryBillingBookingPort;
+  let purgeJobs: TypeOrmTenantPurgeJobRepository;
+  let unsuspend: UnsuspendTenantUseCase;
   const today = () => todayInTimezone(ZONE, new Date());
 
   beforeAll(async () => {
     world = await createSweepWorld();
     booking = new InMemoryBillingBookingPort();
+    purgeJobs = new TypeOrmTenantPurgeJobRepository(world.ds.getRepository(TenantPurgeJobEntity));
+    unsuspend = new UnsuspendTenantUseCase(
+      world.subscriptions,
+      world.accounts,
+      new TypeOrmOperatorAuditRepository(world.ds.getRepository(OperatorAuditEntity)),
+      world.txManager,
+      world.clock,
+      purgeJobs,
+    );
     issuer = new PeriodChargeIssuer(
       world.subscriptions,
       world.accounts,
@@ -79,6 +98,7 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
       world.charges,
       world.txManager,
       world.clock,
+      purgeJobs,
       recoveryPlanner,
       reissue,
       issuer,
@@ -160,6 +180,90 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
     (await world.chargeRows(tenant.tenantId)).filter(
       (row) => row.kind === 'RECOVERY' && (row.status === 'PENDING' || row.status === 'OVERDUE'),
     );
+
+  // M27-S03, UC-134 A1: a purge requested refuses under B-R1, with the job state read from Postgres.
+  describe('a tenant with a purge requested', () => {
+    const jobTenants: string[] = [];
+
+    afterEach(async () => {
+      if (jobTenants.length > 0) {
+        await world.ds.query(
+          `DELETE FROM "billing"."tenant_purge_jobs" WHERE "tenant_id" = ANY($1::uuid[])`,
+          [jobTenants],
+        );
+        jobTenants.length = 0;
+      }
+    });
+
+    async function seedPurging(status: string, suspension: 'NON_PAYMENT' | 'OPERATOR') {
+      const tenant = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension(suspension, world.daysAgo(3))
+            .withTrialEndsAt(null)
+            .withPurgeRequestedAt(new Date()),
+      });
+      jobTenants.push(tenant.tenantId);
+      await world.ds.getRepository(TenantPurgeJobEntity).insert(
+        new TenantPurgeJobEntityBuilder()
+          .withTenantId(tenant.tenantId)
+          .withStatus(status)
+          .withCompletedAt(status === 'COMPLETED' ? new Date() : null)
+          .build(),
+      );
+      return tenant;
+    }
+
+    it.each(['REQUESTED', 'IN_PROGRESS', 'FAILED'])(
+      'reactivate is refused with PURGE_IN_PROGRESS while the job is %s, and writes no charge',
+      async (status) => {
+        const tenant = await seedPurging(status, 'NON_PAYMENT');
+
+        await expect(doReactivate(tenant)).rejects.toBeInstanceOf(PurgeInProgressError);
+
+        expect(await world.chargeRows(tenant.tenantId)).toHaveLength(0);
+        expect((await world.subscriptionRow(tenant.tenantId)).status).toBe('SUSPENDED');
+      },
+    );
+
+    it('reactivate is refused with REACTIVATE_NOT_ALLOWED (PURGED) once the job is COMPLETED', async () => {
+      const tenant = await seedPurging('COMPLETED', 'NON_PAYMENT');
+
+      await expect(doReactivate(tenant)).rejects.toMatchObject({ reason: 'PURGED' });
+    });
+
+    it('unsuspend is refused the same way and leaves the suspension in place', async () => {
+      const tenant = await seedPurging('IN_PROGRESS', 'OPERATOR');
+      const completed = await seedPurging('COMPLETED', 'OPERATOR');
+      const lift = (t: SweepTenant) =>
+        unsuspend.execute({
+          tenantId: t.tenantId,
+          operator: 'Ana',
+          reason: 'mistake',
+          correlationId: 'corr-s03',
+        });
+
+      await expect(lift(tenant)).rejects.toBeInstanceOf(PurgeInProgressError);
+      await expect(lift(completed)).rejects.toMatchObject({ reason: 'PURGED' });
+
+      expect((await world.subscriptionRow(tenant.tenantId)).status).toBe('SUSPENDED');
+      expect(world.outbox.published).toHaveLength(0);
+    });
+
+    it("does not refuse another tenant's reactivation (tenant isolation)", async () => {
+      await seedPurging('IN_PROGRESS', 'NON_PAYMENT');
+      const other = await world.seedSubscription({
+        configure: (b) =>
+          b
+            .withStatus('SUSPENDED')
+            .withSuspension('NON_PAYMENT', world.daysAgo(3))
+            .withTrialEndsAt(null),
+      });
+
+      await expect(doReactivate(other)).resolves.toBeDefined();
+    });
+  });
 
   describe('reactivate', () => {
     it('B-R1 and the open-recovery unique: two simultaneous reactivates leave one open recovery charge and both answers carry it', async () => {

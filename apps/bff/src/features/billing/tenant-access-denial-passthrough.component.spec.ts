@@ -124,9 +124,11 @@ describe('BFF tenant-access denial pass-through (component)', () => {
   // No call, to the backend's own client or the active-staff guard's HTTP client, may ask for a
   // tenant's access answer: the BFF has nothing to decide with it.
   const accessLookups = (): unknown[] =>
-    [...backendHttpService.get.mock.calls, ...httpService.get.mock.calls].filter(([url]) =>
-      String(url).includes('/access'),
-    );
+    [
+      ...backendHttpService.get.mock.calls,
+      ...backendHttpService.getWithoutTenant.mock.calls,
+      ...httpService.get.mock.calls,
+    ].filter(([url]) => String(url).includes('/access'));
 
   describe.each(DENIALS)('$label', ({ code, detail }) => {
     it.each(FAMILY_ROUTES)(
@@ -204,7 +206,7 @@ describe('BFF tenant-access denial pass-through (component)', () => {
 
     it('answers GET /v1/billing/access with no BFF annotation, reading the backend answer', async () => {
       setupActiveGuardMock(httpService);
-      backendHttpService.get.mockResolvedValueOnce({
+      backendHttpService.getWithoutTenant.mockResolvedValueOnce({
         status: 'SUSPENDED',
         operational: false,
         features: [],
@@ -229,10 +231,12 @@ describe('BFF tenant-access denial pass-through (component)', () => {
       const tenant = { id: TENANT_ID_2, slug: 'lavacar-sp', name: 'Lavacar SP' };
 
       setupActiveGuardMock(httpService);
-      backendHttpService.get
-        .mockResolvedValueOnce([staffRecord])
-        .mockResolvedValueOnce([tenant])
-        .mockResolvedValueOnce({ status: 'SUSPENDED', operational: false, features: [] });
+      backendHttpService.get.mockResolvedValueOnce([staffRecord]).mockResolvedValueOnce([tenant]);
+      backendHttpService.getWithoutTenant.mockResolvedValueOnce({
+        status: 'SUSPENDED',
+        operational: false,
+        features: [],
+      });
       const list = await request(app.getHttpServer())
         .get('/v1/auth/staff-tenants')
         .set('Authorization', `Bearer ${makeManagerJwt(jwtService)}`);
@@ -270,7 +274,8 @@ describe('BFF tenant-access denial pass-through (component)', () => {
           { id: TENANT_ID, slug: 'lavacar-bh', name: 'Lavacar BH' },
           { id: TENANT_ID_2, slug: 'lavacar-sp', name: 'Lavacar SP' },
         ])
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+      backendHttpService.getWithoutTenant
         .mockResolvedValueOnce({ status: 'ACTIVE', operational: true, features: [] })
         .mockResolvedValueOnce({ status: 'SUSPENDED', operational: false, features: [] });
       const list = await request(app.getHttpServer())

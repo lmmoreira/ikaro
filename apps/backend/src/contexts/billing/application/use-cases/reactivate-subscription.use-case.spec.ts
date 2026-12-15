@@ -4,6 +4,7 @@ import {
   ChargeBuilder,
   SubscriptionBuilder,
   SubscriptionItemBuilder,
+  TenantPurgeJobBuilder,
 } from '../../../../test/builders/billing';
 import { AddressBuilder } from '../../../../test/builders/shared';
 import { createCancelHarness } from '../../../../test/infrastructure/billing-cancel-harness';
@@ -13,6 +14,7 @@ import {
   BillingProviderUnavailableError,
   BillingTenantNotFoundError,
 } from '../../domain/errors/billing-domain.error';
+import { PurgeInProgressError } from '../../domain/errors/purge.errors';
 import { ReactivateNotAllowedError } from '../../domain/errors/subscription-lifecycle.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
 
@@ -469,5 +471,79 @@ describe('ReactivateSubscriptionUseCase (UC-134)', () => {
         correlationId: CORRELATION,
       }),
     ).rejects.toBeInstanceOf(BillingTenantNotFoundError);
+  });
+
+  describe('a tenant with a purge requested (M27-S03, UC-134 A1)', () => {
+    const markedSuspended = () =>
+      new SubscriptionBuilder()
+        .withTrialEndsAt(null)
+        .withItems([hotsite()])
+        .withSuspension('NON_PAYMENT', SUSPENDED_AT)
+        .withPurgeRequestedAt(new Date())
+        .build();
+
+    it.each(['REQUESTED', 'IN_PROGRESS', 'FAILED'] as const)(
+      'refuses with PURGE_IN_PROGRESS while the job is %s: no charge, no provider call, nothing saved',
+      async (status) => {
+        const subscription = markedSuspended();
+        await h.subscriptions.save(subscription);
+        h.purgeJobs.saved.push(
+          new TenantPurgeJobBuilder()
+            .withTenantId(subscription.tenantId)
+            .withStatus(status)
+            .build(),
+        );
+        const create = jest.spyOn(h.provider, 'createCharge');
+
+        await expect(reactivate(subscription)).rejects.toBeInstanceOf(PurgeInProgressError);
+
+        expect(await openRecovery(subscription)).toBeNull();
+        expect(create).not.toHaveBeenCalled();
+        expect((await stored(subscription)).status).toBe('SUSPENDED');
+      },
+    );
+
+    it('refuses with REACTIVATE_NOT_ALLOWED (PURGED) once the purge is COMPLETED', async () => {
+      const subscription = markedSuspended();
+      await h.subscriptions.save(subscription);
+      h.purgeJobs.saved.push(
+        new TenantPurgeJobBuilder()
+          .withTenantId(subscription.tenantId)
+          .withStatus('COMPLETED')
+          .build(),
+      );
+
+      await expect(reactivate(subscription)).rejects.toMatchObject({ reason: 'PURGED' });
+    });
+
+    it('refuses a scheduled-cancel reactivation too (the refusal comes before the path is chosen)', async () => {
+      const subscription = new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withItems([hotsite()])
+        .withAnchorDay(1)
+        .withTrialEndsAt(null)
+        .withCurrentPeriod(new Date('2026-03-01T03:00:00Z'), MARCH_END)
+        .withCancelAt(MARCH_END)
+        .withNextDueDate('2026-05-01')
+        .withPurgeRequestedAt(new Date())
+        .build();
+      await h.subscriptions.save(subscription);
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(PurgeInProgressError);
+      expect((await stored(subscription)).cancelAt).not.toBeNull();
+    });
+
+    it('unmarked_subscription_never_reads_the_job', async () => {
+      const subscription = suspended('NON_PAYMENT');
+      await h.subscriptions.save(subscription);
+      await h.accounts.save(
+        new BillingAccountBuilder().withTenantId(subscription.tenantId).build(),
+      );
+      const spy = jest.spyOn(h.purgeJobs, 'findLatestByTenant');
+
+      await expect(reactivate(subscription)).rejects.toBeInstanceOf(BillingAddressRequiredError);
+
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 });

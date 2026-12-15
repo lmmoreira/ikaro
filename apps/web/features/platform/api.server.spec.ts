@@ -123,6 +123,23 @@ describe('fetchManifest', () => {
     expect(mockNotFound).toHaveBeenCalledOnce();
   });
 
+  it('calls notFound() when the tenant is denied for a requested purge (403 BILLING_TENANT_SUSPENDED)', async () => {
+    fetchSpy.mockResolvedValue(
+      new Response(JSON.stringify({ code: 'BILLING_TENANT_SUSPENDED' }), { status: 403 }),
+    );
+
+    await expect(fetchManifest('tenant-purging')).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockNotFound).toHaveBeenCalled();
+  });
+
+  it('still throws on another 403 (a missing feature is not an unavailable tenant)', async () => {
+    fetchSpy.mockResolvedValue(
+      new Response(JSON.stringify({ code: 'BILLING_FEATURE_NOT_ENTITLED' }), { status: 403 }),
+    );
+
+    await expect(fetchManifest('tenant-no-feature')).rejects.toThrow('Failed to fetch manifest');
+  });
+
   it('throws when the BFF returns a non-404 error', async () => {
     fetchSpy.mockResolvedValue(new Response(null, { status: 500 }));
 

@@ -170,7 +170,7 @@ describe('CustomersController', () => {
   });
 
   describe('getTenants()', () => {
-    it('includes the current tenant alongside the others, each enriched, in exactly 5 backend calls (3 reads and one access read per tenant)', async () => {
+    it('includes the current tenant alongside the others, each enriched, in exactly 5 backend calls (3 reads and one tenant-less access read per tenant)', async () => {
       const getMock = jest
         .fn()
         .mockResolvedValueOnce([
@@ -184,10 +184,12 @@ describe('CustomersController', () => {
         .mockResolvedValueOnce([
           { tenantId: TENANT_ID, currentPoints: 120 },
           { tenantId: TENANT_ID_B, currentPoints: 8 },
-        ])
+        ]);
+      const accessMock = jest
+        .fn()
         .mockResolvedValueOnce({ status: 'ACTIVE', operational: true, features: [] })
         .mockResolvedValueOnce({ status: 'SUSPENDED', operational: false, features: [] });
-      const backendHttp = makeBackendHttp({ get: getMock });
+      const backendHttp = makeBackendHttp({ get: getMock, getWithoutTenant: accessMock });
       const controller = new CustomersController(backendHttp);
 
       const result = await controller.getTenants();
@@ -208,8 +210,9 @@ describe('CustomersController', () => {
           operational: false,
         },
       ]);
-      expect(getMock).toHaveBeenCalledTimes(5);
-      expect(getMock).toHaveBeenCalledWith(`/internal/billing/tenants/${TENANT_ID_B}/access`);
+      expect(getMock).toHaveBeenCalledTimes(3);
+      expect(accessMock).toHaveBeenCalledTimes(2);
+      expect(accessMock).toHaveBeenCalledWith(`/internal/billing/tenants/${TENANT_ID_B}/access`);
       expect(getMock).toHaveBeenCalledWith('/customers/me/tenants');
       // TD31 Story 18: one batch call regardless of how many tenants the customer is
       // linked to — the backend resolves the caller's own pairs itself, no client-known
@@ -223,8 +226,8 @@ describe('CustomersController', () => {
           .fn()
           .mockResolvedValueOnce([{ tenantId: TENANT_ID, customerId: CUSTOMER_ID }])
           .mockResolvedValueOnce([{ id: TENANT_ID, slug: 'lavacar-bh', name: 'Lavacar BH' }])
-          .mockResolvedValueOnce([{ tenantId: TENANT_ID, currentPoints: 120 }])
-          .mockResolvedValue(ACTIVE_ACCESS),
+          .mockResolvedValueOnce([{ tenantId: TENANT_ID, currentPoints: 120 }]),
+        getWithoutTenant: jest.fn().mockResolvedValue(ACTIVE_ACCESS),
       });
       const controller = new CustomersController(backendHttp);
 
@@ -247,8 +250,8 @@ describe('CustomersController', () => {
           .fn()
           .mockResolvedValueOnce([{ tenantId: TENANT_ID, customerId: CUSTOMER_ID }])
           .mockResolvedValueOnce([{ id: TENANT_ID, slug: 'lavacar-bh', name: 'Lavacar BH' }])
-          .mockResolvedValueOnce([])
-          .mockResolvedValue(ACTIVE_ACCESS),
+          .mockResolvedValueOnce([]),
+        getWithoutTenant: jest.fn().mockResolvedValue(ACTIVE_ACCESS),
       });
       const controller = new CustomersController(backendHttp);
 
@@ -271,8 +274,8 @@ describe('CustomersController', () => {
           .fn()
           .mockResolvedValueOnce([{ tenantId: TENANT_ID, customerId: CUSTOMER_ID }])
           .mockResolvedValueOnce([])
-          .mockResolvedValueOnce([{ tenantId: TENANT_ID, currentPoints: 120 }])
-          .mockResolvedValue(ACTIVE_ACCESS),
+          .mockResolvedValueOnce([{ tenantId: TENANT_ID, currentPoints: 120 }]),
+        getWithoutTenant: jest.fn().mockResolvedValue(ACTIVE_ACCESS),
       });
       const controller = new CustomersController(backendHttp);
 

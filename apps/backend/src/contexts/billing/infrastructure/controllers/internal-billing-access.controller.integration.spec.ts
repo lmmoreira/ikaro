@@ -134,6 +134,25 @@ describe('InternalBillingAccessController (integration)', () => {
       });
     });
 
+    it('answers a purge-requested tenant: not operational, no features, purging, even over an ACTIVE subscription (M27-S03)', async () => {
+      const tenantId = newTenantId();
+      await seedSubscription(
+        tenantId,
+        (b) => b.withStatus('ACTIVE').withPurgeRequestedAt(new Date()),
+        ['HOTSITE'],
+      );
+
+      const { body } = await get(accessUrl(tenantId)).expect(200);
+
+      expect(body).toEqual({
+        status: 'SUSPENDED',
+        suspensionReason: null,
+        operational: false,
+        features: [],
+        purging: true,
+      });
+    });
+
     it('answers an exempt tenant: operational with exactly its items', async () => {
       const tenantId = newTenantId();
       await seedSubscription(tenantId, (b) => b.withStatus('ACTIVE').withExempt(true), [

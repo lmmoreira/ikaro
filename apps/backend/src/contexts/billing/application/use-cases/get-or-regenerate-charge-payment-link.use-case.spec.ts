@@ -1,4 +1,8 @@
-import { ChargeBuilder, SubscriptionBuilder } from '../../../../test/builders/billing';
+import {
+  ChargeBuilder,
+  SubscriptionBuilder,
+  TenantPurgeJobBuilder,
+} from '../../../../test/builders/billing';
 import { createReconcileHarness } from '../../../../test/infrastructure/billing-reconcile-harness';
 import type { Charge } from '../../domain/charge.aggregate';
 import {
@@ -7,6 +11,7 @@ import {
   ChargeNotFoundError,
   ChargeNotPayableError,
 } from '../../domain/errors/billing-domain.error';
+import { PurgeInProgressError } from '../../domain/errors/purge.errors';
 import { ProviderNotSupportedError } from '../../domain/errors/billing-provider.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
 
@@ -244,6 +249,81 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (UC-119)', () => {
       expect((await stored(charge)).paymentUrl).toBe(
         `https://pay.example/${charge.providerChargeId}/renewed`,
       );
+    });
+  });
+
+  describe('a tenant with a purge requested (M27-S03, UC-134 A1)', () => {
+    const mark = async (jobStatus: 'IN_PROGRESS' | 'COMPLETED' = 'IN_PROGRESS') => {
+      subscription.requestPurge(new Date());
+      await h.subscriptions.save(subscription);
+      h.purgeJobs.saved.push(
+        new TenantPurgeJobBuilder()
+          .withTenantId(subscription.tenantId)
+          .withStatus(jobStatus)
+          .build(),
+      );
+    };
+
+    it('payment_link_refused_before_charge_lookup_and_early_returns: a usable link is not handed out', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: future() });
+      await mark();
+
+      await expect(link(charge)).rejects.toBeInstanceOf(PurgeInProgressError);
+      expect(regenerate).not.toHaveBeenCalled();
+    });
+
+    it('refuses for an expired link without asking the provider', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: past() });
+      await mark();
+
+      await expect(link(charge)).rejects.toBeInstanceOf(PurgeInProgressError);
+      expect(regenerate).not.toHaveBeenCalled();
+    });
+
+    it('refuses for a PAID charge', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: past() });
+      const paid = await stored(charge);
+      paid.markPaid('PIX', h.clock.now(), null, 'corr', null, false);
+      await h.charges.save(paid);
+      await mark();
+
+      await expect(link(charge)).rejects.toBeInstanceOf(PurgeInProgressError);
+    });
+
+    it('refuses for an unknown charge id, before the not-found', async () => {
+      await mark();
+
+      await expect(
+        h.paymentLink.execute({ tenantId: subscription.tenantId, chargeId: 'x' }),
+      ).rejects.toBeInstanceOf(PurgeInProgressError);
+    });
+
+    it('answers REACTIVATE_NOT_ALLOWED (PURGED) once the purge is COMPLETED', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: past() });
+      await mark('COMPLETED');
+
+      await expect(link(charge)).rejects.toMatchObject({ reason: 'PURGED' });
+    });
+
+    it('does not refuse another tenant (tenant isolation)', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: future() });
+      const other = new SubscriptionBuilder()
+        .withStatus('ACTIVE')
+        .withItems([h.hotsiteItem()])
+        .withPurgeRequestedAt(new Date())
+        .build();
+      await h.seedTenant(other);
+
+      await expect(link(charge)).resolves.toMatchObject({ status: 'PENDING' });
+    });
+
+    it('unmarked_subscription_never_reads_the_job', async () => {
+      const charge = await seed({ paymentUrlExpiresAt: future() });
+      const spy = jest.spyOn(h.purgeJobs, 'findLatestByTenant');
+
+      await link(charge);
+
+      expect(spy).not.toHaveBeenCalled();
     });
   });
 });
