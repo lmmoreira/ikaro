@@ -61,7 +61,7 @@ The table, diagram and story dependencies use the original IDs. Build in wave or
 | M27-S02 | Purge job aggregate, repository, B-J1 lock and the purge events (incl. `TenantDeactivated`) | S01 |
 | M27-S03 | Purge denial in the access decision, refusals and subscription batch reads | S01, S02 |
 | M27-S03b | Billing job selectors and payment-during-purge rule | S03 |
-| M27-S03d | Remove the in-flight fences S03b added (optional simplification; S03c was dropped) | S03b |
+| M27-S03d | Remove the in-flight fences S03b added and fix the stale wording in the delivered S01–S03b code (S03c was dropped) | S03b |
 | M27-S04 | Participant kit (shared eraser, handler base, completion publishing, erasure start delay) | S02, S03 |
 | M27-S21 | Late-event hardening: handlers that run for a denied tenant must not recreate erased data | S03 |
 | M27-S13 | Purge coordinator: request, record steps, request the root, complete (UC-132) | S01, S02, S03, S04, S21 |
@@ -448,7 +448,7 @@ graph TD
 
 ---
 
-### M27-S03d — Remove the in-flight fences S03b added (optional simplification)
+### M27-S03d — Remove the in-flight fences S03b added and fix the stale wording in the delivered S01–S03b code
 
 **Agent:** backend-ts
 **Complexity:** S
@@ -456,7 +456,7 @@ graph TD
 **Dependencies:** M27-S03b
 **Pattern:** deletion of code that guards a window the purge rule closes; no new abstraction.
 
-**Description:** S03b added two guards against a purge being admitted while a provider call is in flight: the post-provider `READY` write that cancels at the provider when the subscription is marked (`ProviderChargeCreationService` → `Charge.markCreationReadyForPurge`), and the payment-link `store()` taking B-R1 before B-C1 and refusing a marked tenant. Both existed because nothing but S03c's P-W1 stopped a call already started. With the purge rule no participant starts before the erasure start delay (10 minutes) and a provider call ends within seconds, so a charge created or a link regenerated in that window is simply open when the PROVIDER step (S11) cancels every open charge. The pre-call refusals (`'PURGING'` result, `assertNotPurging`) and the selector exclusion stay: they stop new work for a marked tenant. Remove the two fences, the claim SQL's duplicate `NOT EXISTS` block if it only repeats the pre-check, and the comments that name S03c or P-W1. **Decide at story discovery whether to do this at all:** the guards are small, tested and harmless; the case for removing them is only that they carry a lock-order change (`store()` takes B-R1) and wording about a fence that no longer exists. If the owner prefers to keep them, cut this story and reword the three comments in a docs-only change.
+**Description:** S03b added two guards against a purge being admitted while a provider call is in flight: the post-provider `READY` write that cancels at the provider when the subscription is marked (`ProviderChargeCreationService` → `Charge.markCreationReadyForPurge`), and the payment-link `store()` taking B-R1 before B-C1 and refusing a marked tenant. Both existed because nothing but S03c's P-W1 stopped a call already started. With the purge rule no participant starts before the erasure start delay (10 minutes) and a provider call ends within seconds, so a charge created or a link regenerated in that window is simply open when the PROVIDER step (S11) cancels every open charge. The pre-call refusals (`'PURGING'` result, `assertNotPurging`) and the selector exclusion stay: they stop new work for a marked tenant. Remove the two fences, the claim SQL's duplicate `NOT EXISTS` block if it only repeats the pre-check, and the comments that name S03c or P-W1. **Firm (owner, 2026-12-15, after a review of the delivered S01–S03b code):** remove the two fences and the duplicate claim guard; the `READY` write branch creates a `READY` charge with no payment link and `store()` adds a subscription row lock to a user-facing path. Also fix the stale wording the review found: the header comment of `purge.errors.ts` ("nothing throws them yet"), the comments naming S03c or P-W1, and the `docs/LOCK_CATALOG.md` rows for the removed `store()` B-R1 take (lines 161–162, 274, 315). Optional trims the review offered, to be decided at discovery (the reviewers would keep them): the S03 reactivate and payment-link refusals (redundant with the access guard after its 10 s cache), `TenantPurgeStep`'s `structuredClone`/`deepFreeze`, and confirming S17 uses `BILLING_PURGE_PROTECTED`.
 
 **Backend use case steps:** none (removal).
 **Backend HTTP surface:** none. **BFF endpoint spec:** none. **New migration / i18n keys / env vars / feature flags:** none.
