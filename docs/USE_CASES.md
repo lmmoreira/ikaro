@@ -3443,7 +3443,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Trigger:** `TenantDeactivated` (`docs/DOMAIN_EVENTS.md`).
 - **Main Flow:** Billing ignores stale events after a fresh state and `deactivationId` comparison under lock. A concurrent suspension keeps its reason and clock. Otherwise Billing cancels any open charge (locally and at the provider), clears `cancel_at`, and sets the subscription `SUSPENDED` with reason `CANCELED`, so no further charge is issued and the clean-up clock of UC-132 starts. The issue job (UC-113 A11) also skips any tenant with `is_active = false`. The suspension happens asynchronously in this consumer, so the operator action answers `202` with a pending state.
 - **Alternative Flows:**
-   - **A1: Exempt** → UC-148 refuses the transition. Ignore stale events while exempt. UC-147 can still delete the tenant.
+   - **A1: Exempt** → UC-148 refuses the transition. Ignore stale events while exempt. UC-147 cannot delete it until its exemption is removed and it has been suspended for 24 hours.
    - **A2: The tenant is reactivated** → the manual reactivation path of UC-134 applies; on `SubscriptionReactivated` Platform verifies current operational status, no purge and a current transition before it calls `Tenant.activate()` for a tenant the operator deactivated (a plain suspend or unsuspend never touches `is_active`), so crons, settings edits and billing resume.
    - **A3: Provider cancellation fails** → persist outstanding flags, retry via reconciliation and show these independently of deactivation progress.
    - **A4: Already deactivated** → idempotent no-op.
@@ -3487,7 +3487,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Alternative Flows:**
    - **A1: Already deactivated** → idempotent no-op (`202`, no new event, no audit row).
    - **A2: Ikaro's own tenant** → `403 BILLING_PURGE_PROTECTED`.
-   - **A3: Exempt or already suspended** → refuse a new transition with `409 BILLING_PURGE_NOT_ALLOWED`. Keep the suspension reason and clock. UC-147 remains available.
+   - **A3: Exempt or already suspended** → refuse a new transition with `409 BILLING_PURGE_NOT_ALLOWED`. Keep the suspension reason and clock. UC-147 deletes it only after 24 hours of suspension (an exempt tenant: after its exemption is removed).
    - **A4: Provider cancellation fails** → display outstanding provider work separately (UC-142 A3).
    - **A5: The tenant is reactivated later** → the manual path of UC-134; only on a matching `SubscriptionReactivated.deactivationId` with current eligibility Platform calls `Tenant.activate()` (UC-142 A2), so crons, settings edits and billing resume. A plain suspend or unsuspend never touches `is_active`.
    - **A6: The session's tenant is not the platform owner** → `404`.
