@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { ModuleMetadata, Provider } from '@nestjs/common';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
+import { TenantAdmissionModule } from '../../shared/infrastructure/tenant-admission.module';
 import { EventBusModule } from '../../shared/infrastructure/event-bus/event-bus.module';
 import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
@@ -138,6 +139,7 @@ export async function createBookingIntegrationApp(
       OutboxModule,
       InboxModule,
       TransactionManagerModule,
+      TenantAdmissionModule,
       RequestModule,
       BookingModule,
       ...extraModules,

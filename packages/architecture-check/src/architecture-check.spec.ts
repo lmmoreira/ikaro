@@ -32,6 +32,22 @@ describe('architecture checks', () => {
     expect(result.findings).toHaveLength(1);
   });
 
+  it('transactional-save recognises a save inside the admitted runner (M27-S03c)', () => {
+    const project = fixtureProject({
+      '/repo/apps/backend/src/contexts/demo/application/demo.use-case.ts': `
+        interface ITenantAdmittedTransaction { run(tenantId: string, callback: () => Promise<void>): Promise<void> }
+        interface Repository { save(): Promise<void> }
+        declare const admitted: ITenantAdmittedTransaction;
+        declare const repository: Repository;
+        async function valid() { await admitted.run('t', async () => { await repository.save(); }); }
+        async function invalid() { await repository.save(); }
+      `,
+    });
+    const result = checkTransactionalSaves(project);
+    expectScannedTargets(result, 2);
+    expect(result.findings).toHaveLength(1);
+  });
+
   it('rejects registered external I/O inside a transaction while allowing post-commit scheduling', () => {
     const project = fixtureProject({
       '/repo/apps/backend/src/contexts/demo/application/ports/external.port.ts': `

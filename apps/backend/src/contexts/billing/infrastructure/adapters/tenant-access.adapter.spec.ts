@@ -4,6 +4,7 @@ import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../../test/b
 import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-clock';
 import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-memory-billing-platform.port';
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
+import { IsTenantPurgeRequestedUseCase } from '../../application/use-cases/is-tenant-purge-requested.use-case';
 import { GetBookableUntilUseCase } from '../../application/use-cases/get-bookable-until.use-case';
 import { GetTenantAccessUseCase } from '../../application/use-cases/get-tenant-access.use-case';
 import { ListSuspendedTenantIdsUseCase } from '../../application/use-cases/list-suspended-tenant-ids.use-case';
@@ -23,6 +24,7 @@ describe('TenantAccessAdapter', () => {
     adapter = new TenantAccessAdapter(
       new GetTenantAccessUseCase(subscriptions, new InMemoryBillingPlatformPort(), clock),
       new GetBookableUntilUseCase(subscriptions, clock),
+      new IsTenantPurgeRequestedUseCase(subscriptions),
       new ListSuspendedTenantIdsUseCase(subscriptions),
       new ListTenantIdsNotEntitledToUseCase(subscriptions, clock),
     );
@@ -97,5 +99,26 @@ describe('TenantAccessAdapter', () => {
     await expect(adapter.findTenantIdsNotEntitledTo('LEAD_FORM')).resolves.toEqual([
       lacking.tenantId,
     ]);
+  });
+});
+
+describe('TenantAccessAdapter.isPurgeRequested', () => {
+  it('reads the purge flag through the use case, uncached', async () => {
+    const subscriptions = new InMemorySubscriptionRepository();
+    const clock = new AdvanceableClock(NOW);
+    const adapter = new TenantAccessAdapter(
+      new GetTenantAccessUseCase(subscriptions, new InMemoryBillingPlatformPort(), clock),
+      new GetBookableUntilUseCase(subscriptions, clock),
+      new IsTenantPurgeRequestedUseCase(subscriptions),
+      new ListSuspendedTenantIdsUseCase(subscriptions),
+      new ListTenantIdsNotEntitledToUseCase(subscriptions, clock),
+    );
+    const marked = new SubscriptionBuilder().withPurgeRequestedAt(NOW).build();
+    await subscriptions.save(marked);
+
+    await expect(adapter.isPurgeRequested(marked.tenantId)).resolves.toBe(true);
+    await expect(adapter.isPurgeRequested('00000000-0000-7000-8000-00000000dead')).resolves.toBe(
+      false,
+    );
   });
 });

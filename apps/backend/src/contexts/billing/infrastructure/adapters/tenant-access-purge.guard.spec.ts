@@ -9,6 +9,7 @@ import { SubscriptionBuilder } from '../../../../test/builders/billing';
 import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-clock';
 import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-memory-billing-platform.port';
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
+import { IsTenantPurgeRequestedUseCase } from '../../application/use-cases/is-tenant-purge-requested.use-case';
 import { GetBookableUntilUseCase } from '../../application/use-cases/get-bookable-until.use-case';
 import { GetTenantAccessUseCase } from '../../application/use-cases/get-tenant-access.use-case';
 import { ListSuspendedTenantIdsUseCase } from '../../application/use-cases/list-suspended-tenant-ids.use-case';
@@ -56,6 +57,7 @@ describe('TenantAccessGuard over a tenant with a purge requested', () => {
     adapter = new TenantAccessAdapter(
       new GetTenantAccessUseCase(subscriptions, new InMemoryBillingPlatformPort(), clock),
       new GetBookableUntilUseCase(subscriptions, clock),
+      new IsTenantPurgeRequestedUseCase(subscriptions),
       new ListSuspendedTenantIdsUseCase(subscriptions),
       new ListTenantIdsNotEntitledToUseCase(subscriptions, clock),
     );

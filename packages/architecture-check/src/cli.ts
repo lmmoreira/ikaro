@@ -29,6 +29,7 @@ import {
   checkSharedValueObjectErrorMapperCoverage,
   checkEventHandlerSuspensionDeclaration,
   checkTenantAccessRouteMetadata,
+  checkTenantWriteAdmission,
   checkTestBuilderCoverage,
   checkTestDataHarnessRegistrations,
   checkTransactionalIo,
@@ -47,6 +48,7 @@ import {
   type DocOrientationPolicy,
   type ErrorMapperException,
   type ExternalSideEffectPort,
+  type TenantWriteAdmissionException,
   type IkaroTypesDriftException,
   type JestCacheDirectoryException,
   type TenantAccessRoutePolicy,
@@ -163,6 +165,14 @@ const ikaroTypesDriftExceptions: IkaroTypesDriftException[] = (policy.exceptions
   )
   .map((exception) => ({ path: exception.path, name: exception.name }));
 // Not filtered like the others: an entry missing a field must reach the detector, which rejects it.
+const tenantWriteAdmissionExceptions: TenantWriteAdmissionException[] = (policy.exceptions ?? [])
+  .filter((exception) => exception.rule === 'tenant-write-admission')
+  .map((exception) => ({
+    path: exception.path ?? '',
+    rationale: exception.rationale ?? '',
+    owner: exception.owner ?? '',
+    reviewBy: exception.reviewBy ?? '',
+  }));
 const jestCacheDirectoryExceptions: JestCacheDirectoryException[] = (policy.exceptions ?? [])
   .filter((exception) => exception.rule === 'jest-cache-directory')
   .map((exception) => ({
@@ -243,6 +253,7 @@ const results = [
   checkClosedEnumRegistry([validation, types], closedEnumRegistry),
   checkTenantAccessRouteMetadata([backend], tenantAccessRouteMetadata),
   checkEventHandlerSuspensionDeclaration(backend),
+  checkTenantWriteAdmission(backend, tenantWriteAdmissionExceptions),
 ];
 // Documentation that names a detector or a doc size is checked against what this run just computed.
 const KNOWN_RULE_IDS = new Set([

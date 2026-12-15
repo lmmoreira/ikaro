@@ -53,6 +53,14 @@ export class InMemoryTenantAccessPort implements TenantAccessPort {
     this.suspendedIds.push(tenantId);
   }
 
+  // The authoritative purge flag alone, with the cached answer left operational: a second
+  // instance still holding a stale cached `getAccess` while the purge was already requested.
+  seedPurgeFlagOnly(tenantId: string): void {
+    this.purgeFlagOnly.add(tenantId);
+  }
+
+  private readonly purgeFlagOnly = new Set<string>();
+
   // A suspended tenant coming back: operational again, with every feature (the default).
   reactivate(tenantId: string): void {
     this.byTenant.delete(tenantId);
@@ -82,6 +90,17 @@ export class InMemoryTenantAccessPort implements TenantAccessPort {
   async getBookableUntil(tenantId: string): Promise<string | null> {
     this.getBookableUntilCalls.push(tenantId);
     return this.byTenant.get(tenantId)?.bookableUntil ?? null;
+  }
+
+  // The authoritative write-time purge read (M27-S03c): the seeded `purging` marker, never the
+  // cached-read error from `getAccessError`; `isPurgeRequestedError` models a failed read.
+  readonly isPurgeRequestedCalls: string[] = [];
+  isPurgeRequestedError: Error | null = null;
+
+  async isPurgeRequested(tenantId: string): Promise<boolean> {
+    this.isPurgeRequestedCalls.push(tenantId);
+    if (this.isPurgeRequestedError) throw this.isPurgeRequestedError;
+    return this.purgeFlagOnly.has(tenantId) || this.byTenant.get(tenantId)?.purging === true;
   }
 
   async listSuspendedTenantIds(): Promise<string[]> {

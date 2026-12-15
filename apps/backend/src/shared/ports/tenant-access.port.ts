@@ -56,6 +56,14 @@ export interface TenantAccessPort {
   getBookableUntil(tenantId: string): Promise<string | null>;
 
   /**
+   * Whether a purge was requested for the tenant (`purge_requested_at`), read at write time
+   * (M27-S03c): bypasses every cache and joins the caller's transaction, so a second instance
+   * holding a stale `getAccess` answer still refuses the write. A tenant with no subscription row
+   * is not purging (provisioning). A failed read propagates: it never fails open.
+   */
+  isPurgeRequested(tenantId: string): Promise<boolean>;
+
+  /**
    * Ids of tenants whose subscription is `SUSPENDED` **or has a purge requested** (M27-S03, any
    * status, an exempt one included), for the rare cross-tenant scan (never one `getAccess` per
    * tenant). A tenant with no subscription row at all is not in this list even when

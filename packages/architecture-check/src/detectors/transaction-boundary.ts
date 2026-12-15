@@ -12,10 +12,26 @@ function isFunctionBoundary(node: Node): boolean {
   ].includes(node.getKind());
 }
 
-export function isTransactionRun(call: CallExpression): boolean {
+// The two application-facing transaction openers: the raw manager, and the admitted runner every
+// tenant data writer uses since M27-S03c (it opens the same transaction after taking P-W1).
+const TRANSACTION_OPENER_TYPES = new Set(['ITransactionManager', 'ITenantAdmittedTransaction']);
+
+function isTransactionOpenerType(expression: Node): boolean {
+  const symbolName = expression.getType().getSymbol()?.getName();
+  return symbolName !== undefined && TRANSACTION_OPENER_TYPES.has(symbolName);
+}
+
+// The raw manager only: what the tenant-write-admission detector flags outside its registry.
+export function isRawTransactionManagerRun(call: CallExpression): boolean {
   const expression = call.getExpression();
   if (!Node.isPropertyAccessExpression(expression) || expression.getName() !== 'run') return false;
   return expression.getExpression().getType().getSymbol()?.getName() === 'ITransactionManager';
+}
+
+export function isTransactionRun(call: CallExpression): boolean {
+  const expression = call.getExpression();
+  if (!Node.isPropertyAccessExpression(expression) || expression.getName() !== 'run') return false;
+  return isTransactionOpenerType(expression.getExpression());
 }
 
 function isAfterCommitCallback(node: Node): boolean {
@@ -28,7 +44,7 @@ function isAfterCommitCallback(node: Node): boolean {
   if (Node.isPropertyAccessExpression(expression)) {
     return (
       expression.getName() === 'scheduleAfterCommit' &&
-      expression.getExpression().getType().getSymbol()?.getName() === 'ITransactionManager'
+      isTransactionOpenerType(expression.getExpression())
     );
   }
 
@@ -51,7 +67,9 @@ export function isDirectlyInsideTransactionCallback(call: CallExpression): boole
   let current: Node | undefined = call.getParent();
   while (current) {
     if (Node.isCallExpression(current) && isTransactionRun(current)) {
-      const callback = current.getArguments()[0];
+      // The work callback is the last argument: `run(work)` on the manager, `run(tenantId, work)` on
+      // the admitted runner.
+      const callback = current.getArguments().at(-1);
       if (!callback) return false;
       let descendant: Node | undefined = call;
       while (descendant && descendant !== current) {

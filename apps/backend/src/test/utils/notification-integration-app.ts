@@ -11,6 +11,7 @@ import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
+import { TenantAdmissionModule } from '../../shared/infrastructure/tenant-admission.module';
 import { HotsiteConfigEntity } from '../../contexts/platform/infrastructure/entities/hotsite-config.entity';
 import { TenantEntity } from '../../contexts/platform/infrastructure/entities/tenant.entity';
 import { PlatformModule } from '../../contexts/platform/platform.module';
@@ -88,6 +89,7 @@ export async function createNotificationIntegrationApp(
       OutboxModule,
       InboxModule,
       TransactionManagerModule,
+      TenantAdmissionModule,
       PlatformModule,
       StaffModule,
       NotificationModule,

@@ -36,6 +36,7 @@ import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-recor
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
 import { EventBusModule } from '../../shared/infrastructure/event-bus/event-bus.module';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
+import { TenantAdmissionModule } from '../../shared/infrastructure/tenant-admission.module';
 import { EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
 import { STORAGE_SERVICE } from '../../shared/ports/storage.service.port';
@@ -105,6 +106,7 @@ export async function createSuspendedExperienceApp(
       OutboxModule,
       InboxModule,
       TransactionManagerModule,
+      TenantAdmissionModule,
       RequestModule,
       ClockModule.register(appEnv),
       DevClockModule.register(appEnv),

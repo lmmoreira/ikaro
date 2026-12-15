@@ -20,6 +20,7 @@ import { EventBusModule } from './shared/infrastructure/event-bus/event-bus.modu
 import { InboxModule } from './shared/infrastructure/inbox/inbox.module';
 import { OutboxModule } from './shared/infrastructure/outbox/outbox.module';
 import { TransactionManagerModule } from './shared/infrastructure/transaction-manager.module';
+import { TenantAdmissionModule } from './shared/infrastructure/tenant-admission.module';
 import { InternalApiGuard } from './shared/guards/internal-api.guard';
 import { PubSubPushGuard } from './shared/guards/pubsub-push.guard';
 import { TenantAccessGuard } from './shared/guards/tenant-access.guard';
@@ -92,6 +93,7 @@ import {
     OutboxModule,
     InboxModule,
     TransactionManagerModule,
+    TenantAdmissionModule,
     RequestModule,
     PlatformModule,
     BookingModule,

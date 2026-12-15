@@ -1,7 +1,11 @@
 import { ArgumentsHost } from '@nestjs/common';
 import { BaseErrorFilter } from '@ikaro/nestjs-http';
-import { AuthErrorCode } from '@ikaro/types';
+import { AuthErrorCode, BillingErrorCode } from '@ikaro/types';
 import { ErrorFilter } from './error.filter';
+import {
+  TenantAdmissionUnavailableError,
+  TenantPurgingError,
+} from '../domain/tenant-admission.errors';
 import {
   DEADLOCK_DETECTED_SQLSTATE,
   LOCK_NOT_AVAILABLE_SQLSTATE,
@@ -58,5 +62,31 @@ describe('ErrorFilter', () => {
 
     expect(status).toHaveBeenCalledWith(500);
     expect(set).not.toHaveBeenCalledWith('Retry-After', expect.anything());
+  });
+});
+
+describe('ErrorFilter tenant write admission (M27-S03c)', () => {
+  it('renders a TenantPurgingError as 403 TENANT_SUSPENDED, like the access guard', () => {
+    const { host, status, json } = makeHost();
+
+    new ErrorFilter().catch(new TenantPurgingError('tenant-a'), host);
+
+    expect(status).toHaveBeenCalledWith(403);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ code: BillingErrorCode.TENANT_SUSPENDED }),
+    );
+  });
+
+  it('renders a TenantAdmissionUnavailableError as the retryable 503, with no driver text', () => {
+    const { host, status, json, set } = makeHost();
+
+    new ErrorFilter().catch(
+      new TenantAdmissionUnavailableError('tenant-a', new Error('SELECT secret FROM x')),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(503);
+    expect(set).toHaveBeenCalledWith('Retry-After', expect.any(String));
+    expect(JSON.stringify(json.mock.calls)).not.toContain('SELECT secret');
   });
 });

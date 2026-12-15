@@ -1622,6 +1622,279 @@
       "rationale": "This fixture intentionally renders the gallery's native runtime-image boundary so the component test exercises the same published gallery markup as production.",
       "owner": "web",
       "reviewBy": "2026-11-30"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/shared/application/services/tenant-admitted-transaction.service.ts",
+      "rationale": "The admitted runner: it opens the transaction through ITransactionManager and takes P-W1 shared itself, so it is the choke point rather than a writer behind it.",
+      "owner": "platform",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/shared/infrastructure/typeorm-transaction-manager.ts",
+      "rationale": "The transaction machinery itself: it opens the transaction the admitted runner (and every exempt path) runs in, so it cannot be an admitted writer.",
+      "owner": "platform",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/shared/infrastructure/outbox/outbox-relay.service.ts",
+      "rationale": "Outbox plumbing: claims and marks relay rows in short transactions; rows are delivery state, not tenant data a purge erases, and a relay that stopped for a purging tenant would strand events the purge's own completion messages use.",
+      "owner": "platform",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/shared/utils/publish-to-outbox-in-chunks.ts",
+      "rationale": "Outbox plumbing: writes outbox rows in bounded chunks for a producer that is itself admitted or exempt on its own path; the rows are delivery state, not tenant data.",
+      "owner": "platform",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-charge.repository.ts",
+      "rationale": "Billing's retained data (docs/DATA_RETENTION_AND_PRIVACY.md, tenant-purge data map): the purge keeps these rows and Billing is the owner of the purge flag, so its repository self-managed-transaction fallback is ordered against the purge request by B-R1, not by P-W1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-feature-price.repository.ts",
+      "rationale": "Billing's retained data (docs/DATA_RETENTION_AND_PRIVACY.md, tenant-purge data map): the purge keeps these rows and Billing is the owner of the purge flag, so its repository self-managed-transaction fallback is ordered against the purge request by B-R1, not by P-W1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-subscription.repository.ts",
+      "rationale": "Billing's retained data (docs/DATA_RETENTION_AND_PRIVACY.md, tenant-purge data map): the purge keeps these rows and Billing is the owner of the purge flag, so its repository self-managed-transaction fallback is ordered against the purge request by B-R1, not by P-W1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/infrastructure/repositories/typeorm-tenant-purge-job.repository.ts",
+      "rationale": "Billing's retained data (docs/DATA_RETENTION_AND_PRIVACY.md, tenant-purge data map): the purge keeps these rows and Billing is the owner of the purge flag, so its repository self-managed-transaction fallback is ordered against the purge request by B-R1, not by P-W1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/services/ambiguous-creation-resolver.service.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/services/apply-charge-fact.service.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/services/period-charge-issuer.service.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/services/provider-charge-cancellation.service.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/services/provider-charge-creation.service.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/cancel-subscription.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/confirm-plan.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/extend-grace.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/publish-subscription-reminders.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/record-payment-return.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/save-plan.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/set-tenant-exempt.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/suspend-tenant-by-operator.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/sweep-one-subscription.use-case.ts",
+      "rationale": "Retained financial fact or Billing-owned state the purge keeps (charges, provider events, subscription lifecycle): it must still be recorded after a purge is admitted (payment during purge, M27-S03b) and is ordered against the purge request by B-R1.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/reactivate-subscription.use-case.ts",
+      "rationale": "Refuses a purge-marked tenant itself under B-R1 with its typed purge error (M27-S03: BILLING_PURGE_IN_PROGRESS or REACTIVATE_NOT_ALLOWED 'PURGED'); the admitted runner would pre-empt that documented answer with a generic 403.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/unsuspend-tenant.use-case.ts",
+      "rationale": "Refuses a purge-marked tenant itself under B-R1 with its typed purge error (M27-S03: BILLING_PURGE_IN_PROGRESS or REACTIVATE_NOT_ALLOWED 'PURGED'); the admitted runner would pre-empt that documented answer with a generic 403.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/get-or-regenerate-charge-payment-link.use-case.ts",
+      "rationale": "Refuses a purge-marked tenant itself under B-R1 with its typed purge error (M27-S03: BILLING_PURGE_IN_PROGRESS or REACTIVATE_NOT_ALLOWED 'PURGED'); the admitted runner would pre-empt that documented answer with a generic 403.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/adjust-feature-prices.use-case.ts",
+      "rationale": "Global catalog write with no tenant (feature prices apply to every tenant), so there is no tenant to admit.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/create-feature-price.use-case.ts",
+      "rationale": "Global catalog write with no tenant (feature prices apply to every tenant), so there is no tenant to admit.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/schedule-feature-price-version.use-case.ts",
+      "rationale": "Global catalog write with no tenant (feature prices apply to every tenant), so there is no tenant to admit.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/billing/application/use-cases/reserve-signup-registration.use-case.ts",
+      "rationale": "Runs before any tenant exists (a signup registration keyed by tax id), so there is no tenant to admit.",
+      "owner": "billing",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/platform/application/services/tenant-provisioning.service.ts",
+      "rationale": "Creates the tenant itself: the tenant row does not exist before this transaction, so it cannot be purging and there is nothing to take P-W1 on.",
+      "owner": "platform",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/platform/application/jobs/chatbot-retention-purge.job.ts",
+      "rationale": "Delete-only retention job over expired rows across tenants: it creates no data, so it cannot recreate erased data.",
+      "owner": "platform",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/platform/application/jobs/lead-form-retention-purge.job.ts",
+      "rationale": "Delete-only retention job over expired rows across tenants: it creates no data, so it cannot recreate erased data.",
+      "owner": "platform",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/booking/application/jobs/resource-occupancy-retention-purge.job.ts",
+      "rationale": "Delete-only retention job over expired rows across tenants: it creates no data, so it cannot recreate erased data.",
+      "owner": "booking",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-availability-alert.repository.ts",
+      "rationale": "Repository self-managed-transaction fallback, reached only when a caller has no ambient transaction. Every use case that writes through this repository opens an admitted transaction first (enforced on the use-case side by this detector), so the fallback is not a separate writer path; it is listed so a new caller outside a use case is reviewed.",
+      "owner": "booking",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-booking.repository.ts",
+      "rationale": "Repository self-managed-transaction fallback, reached only when a caller has no ambient transaction. Every use case that writes through this repository opens an admitted transaction first (enforced on the use-case side by this detector), so the fallback is not a separate writer path; it is listed so a new caller outside a use case is reviewed.",
+      "owner": "booking",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-future-commitment-exception.repository.ts",
+      "rationale": "Repository self-managed-transaction fallback, reached only when a caller has no ambient transaction. Every use case that writes through this repository opens an admitted transaction first (enforced on the use-case side by this detector), so the fallback is not a separate writer path; it is listed so a new caller outside a use case is reviewed.",
+      "owner": "booking",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-recurring-booking-schedule.repository.ts",
+      "rationale": "Repository self-managed-transaction fallback, reached only when a caller has no ambient transaction. Every use case that writes through this repository opens an admitted transaction first (enforced on the use-case side by this detector), so the fallback is not a separate writer path; it is listed so a new caller outside a use case is reviewed.",
+      "owner": "booking",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-service-intake-schema.repository.ts",
+      "rationale": "Repository self-managed-transaction fallback, reached only when a caller has no ambient transaction. Every use case that writes through this repository opens an admitted transaction first (enforced on the use-case side by this detector), so the fallback is not a separate writer path; it is listed so a new caller outside a use case is reviewed.",
+      "owner": "booking",
+      "reviewBy": "2027-06-15"
+    },
+    {
+      "rule": "tenant-write-admission",
+      "path": "apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-service.repository.ts",
+      "rationale": "Repository self-managed-transaction fallback, reached only when a caller has no ambient transaction. Every use case that writes through this repository opens an admitted transaction first (enforced on the use-case side by this detector), so the fallback is not a separate writer path; it is listed so a new caller outside a use case is reviewed.",
+      "owner": "booking",
+      "reviewBy": "2027-06-15"
     }
   ],
   "projects": [
