@@ -50,7 +50,7 @@ flowchart TD
 
     List -->|"Excluir (SUSPENDED for 24 h or more) — M27, UC-147"| Delete["Excluir conta — type the slug + reason (09)"]:::gap
     Delete -->|"validation / submitting / error"| DeleteStates["09b / 09c / 09d"]:::gap
-    Delete -->|"exempt, or suspended under 24 h (UC-147 A3, A6)"| DeleteExempt["refused: remove the exemption and wait 24 h of suspension (09e, 09g)"]:::gap
+    Delete -->|"exempt, or suspended under 24 h (UC-147 A3, A6)"| DeleteExempt["refused: exempt, remove the exemption and wait 24 h (09e); suspended under 24 h, with the date it becomes available (09j)"]:::gap
     Delete -->|"own tenant 403 / active 409 / in flight 409"| DeleteRefused["09f / 09g / 09h"]:::gap
     Delete -->|"confirm → 202"| DeleteDone["List + 'Excluindo… n/9' (09i, 01e)"]:::gap
     DeleteDone --> Progress["Andamento n/9 (10) — UC-149"]:::gap
