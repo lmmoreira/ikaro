@@ -451,7 +451,7 @@ graph TD
 
 ---
 
-### M27-S03d — Remove the in-flight fences S03b added and fix the stale wording in the delivered S01–S03b code
+### M27-S03d — Remove the in-flight fences S03b added and fix the stale wording in the delivered S01–S03b code ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** S
