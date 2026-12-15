@@ -168,5 +168,20 @@ describe('GetOrRegenerateChargePaymentLinkUseCase (integration, UC-119)', () => 
 
       expect((await chargeRow(tenant.tenantId)).paymentUrl).toBe('https://pay.example/regenerated');
     });
+
+    it('store_takes_b_c1_only: the real transaction after the provider call never locks the subscription row', async () => {
+      const tenant = await activeTenant();
+      const charge = await world.seedCharge(tenant, {
+        dueDate: addDaysUTC(todayUTC(), 3),
+        paymentUrlExpiresAt: expired(),
+      });
+      const subscriptionLock = jest.spyOn(world.subscriptions, 'findByTenantIdForUpdate');
+
+      await expect(
+        world.paymentLink.execute({ tenantId: tenant.tenantId, chargeId: charge.id }),
+      ).resolves.toMatchObject({ status: 'PENDING' });
+
+      expect(subscriptionLock).not.toHaveBeenCalled();
+    });
   });
 });
