@@ -278,6 +278,9 @@ RolesGuard (only on routes decorated with @Roles())
 ActiveStaffGuard (skipped on @Public() routes)
   │  For a staff caller, asks the backend whether the staff member is still active
   │  → rejects a deactivated staff member's still-valid JWT
+  │  A route marked @AdmitTenantDenial() (only GET /v1/billing/access) also admits the one typed
+  │  403 BILLING_TENANT_SUSPENDED that call gets from a tenant with a purge requested; a deactivated
+  │  staff member and every other error are still refused
   ▼
 (no tenant-access guard — the BFF makes no entitlement or suspension decision since M25-S33; the backend guard
   on the real call is the only enforcement point, and the BFF forwards its typed 403, BILLING_FEATURE_NOT_ENTITLED or
