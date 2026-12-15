@@ -451,3 +451,10 @@ When a rule is "every entry of this data map behaves the same" (every gated hots
 
 Real incident: M25-S31a, 2026-11-17 (the first reader pair made two backend requests per render and no spec could tell, because `cache` was a no-op in the test).
 
+## An "it was not published / not stored" assertion must read the sink the code writes — and be shown to fail once
+
+A zero-length assertion passes for the wrong reason as easily as the right one. The M27-S03b fence test asserted that no `ChargeIssued` existed by running `SELECT 1 FROM shared.outbox …`, but the billing sweep world publishes through `InMemoryOutboxPublisher`, so that table is never written and the assertion could not fail; it survived review until the positive version of the same check (`expected 1, received 0`) exposed it in M27-S03d.
+
+- **Read the same sink the world wires**: `world.outbox.published` for an in-memory outbox, the `shared.outbox` table only where the real `TypeOrmOutboxPublisher` is wired. Check how the world constructs the publisher before writing the query.
+- **Show the assertion can fail**: before trusting an absence check, run it once against a case where the thing is present (or delete the production line and see it go red). A "no X happened" test with no matching "X happens" test beside it is the shape that hides this.
+- Same trap for any "nothing was written" check on a table, a file or a queue the test setup replaces with a fake.
