@@ -521,7 +521,7 @@ function capacity(x) {
   if (s.useEquip && x.needs.equip) lim.push({ k: 'equip', n: x.equip.length, label: kindsOf(x.equip).map(([k]) => k).join(' e ') });
   const cap = Math.min(...lim.map((l) => l.n)), tight = lim.filter((l) => l.n === cap), loose = lim.filter((l) => l.n > cap);
   const gate = loose.length && tight.length === 1 && tight[0].k !== 'staff' ? tight[0] : null;
-  return { cap, gate, more: gate ? Math.min(cap + 1, ...loose.map((l) => l.n)) : cap };
+  return { cap, gate, lim, more: gate ? Math.min(cap + 1, ...loose.map((l) => l.n)) : cap };
 }
 function meterHtml() {
   const svcs = on();
@@ -530,9 +530,13 @@ function meterHtml() {
   return '<ul>' + svcs.map((x) => {
     const m = capacity(x);
     const head = m.cap > 0 ? `até <b>${m.cap}</b> ${m.cap === 1 ? 'cliente' : 'clientes'} ao mesmo tempo` : 'ainda sem capacidade. Revise quem e o que atende';
-    const tip = m.gate && m.more > m.cap ? `<br><small>Com mais uma unidade, até ${m.more}.</small>` : '';
-    return `<li><b>${esc(x.name)}</b>: ${head}${m.gate ? ` · limitado por ${esc(m.gate.label)}` : ''}${tip}</li>`;
-  }).join('') + '</ul>';
+    const bars = m.lim.map(l => {
+      const label = l.label || ({ staff: 'Profissionais', room: 'Espaços', equip: 'Equipamentos' })[l.k];
+      return `<div class="limit-line"><span>${esc(label)}</span><meter min="0" max="${Math.max(1,...m.lim.map(v=>v.n))}" value="${l.n}"></meter><strong>${l.n}</strong></div>`;
+    }).join('');
+    const compare = m.gate && m.cap > 0 ? `<details class="coach"><summary>Experimentar mais uma unidade de ${esc(m.gate.label)}</summary><p>Com mais uma unidade disponível, a capacidade passaria de <b>${m.cap} para ${m.more}</b> por vez. Nada mudou nos seus recursos.</p></details>` : '';
+    return `<li><b>${esc(x.name)}</b> · ${head}${bars}${compare}</li>`;
+  }).join('') + '</ul><small>Estimativa por serviço, com todos disponíveis e uma unidade de cada grupo por cliente. Não some os serviços que dividem recursos.</small>';
 }
 
 /* ---------- text drafts: only the manager's words + data already entered ---------- */
@@ -554,15 +558,14 @@ function syncTexts(includeSuggested = false, all = false) {
 /* ---------- availability: illustrative, from the manager's own hours and the first service ---------- */
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-function nextSlots(max = 4) {
-  const svc = on()[0];
+function nextSlots(max = 4, svc = on()[0]) {
   if (!svc) return [];
   const out = [];
   for (let k = 1; k <= 14 && !out.length; k++) {
     const day = new Date(BASE.getTime() + k * 864e5), i = (day.getDay() + 6) % 7, h = s.hours[i];
-    if (!h.on || mins(h.close) <= mins(h.open)) continue;
+    if (!h.on || !h.open || !h.close || mins(h.close) <= mins(h.open)) continue;
     for (let m = mins(h.open); m + dur(svc) + Number(s.buffer || 0) <= mins(h.close) && out.length < max; m += 30)
-      out.push({ label: `${DAY_LONG[i].slice(0, 3)} ${day.getDate()} · ${hhmm(m)}`, long: `${DAY_LONG[i]}, ${day.getDate()} de dezembro às ${hhmm(m)}`, svc: svc.name });
+      out.push({ day:i, start:m, label: `${DAY_LONG[i].slice(0, 3)} ${day.getDate()} · ${hhmm(m)}`, long: `${DAY_LONG[i]}, ${day.getDate()} de dezembro às ${hhmm(m)}`, svc: svc.name });
   }
   return out;
 }
@@ -592,7 +595,8 @@ function validate() {
   if (s.step === 3) {
     if (!s.hours.some((h) => h.on)) fail('hours', 'Abra pelo menos um dia.');
     s.hours.forEach((h, i) => { if (h.on && mins(h.close) <= mins(h.open)) fail('hour.' + i, 'O fechamento deve ser depois da abertura.', 'Revise os horários de funcionamento.'); });
-    if (!(Number(s.buffer) >= 0)) fail('buffer', 'O intervalo não pode ser negativo.');
+    if (!Number.isInteger(Number(s.buffer)) || Number(s.buffer)<0) fail('buffer', 'Informe minutos inteiros a partir de zero.');
+    if (!msg && on().every(x=>!nextSlots(1,x).length)) fail('hours','Nenhum serviço cabe no expediente. Amplie o horário ou ajuste a duração e o intervalo.');
   }
   return { f, msg };
 }
@@ -654,7 +658,7 @@ function serviceBlock(x) {
   return `<div class="svc-block${x.on ? '' : ' off'}"><div class="svc-head"><b>${esc(x.name || 'Novo serviço')}</b><button type="button" class="mini" data-act="delsvc:${x.id}" aria-label="Remover serviço ${esc(x.name || 'Novo serviço')}">× Remover</button></div>
     ${x.on ? `<div class="form-group"><label class="form-label">Nome do serviço *</label>${input(`svc.${x.id}.name`, x.name)}</div>
     <div class="form-row"><div class="form-group" style="margin-bottom:0"><label class="form-label">Preço *</label>${withPrefix(`svc.${x.id}.price`, x.price, 'price.' + x.id)}${msgOf('price.' + x.id)}</div><div class="form-group" style="margin-bottom:0"><label class="form-label">Duração *</label>${duration}${x.split ? '<p class="form-hint">Calculada a partir das etapas (duração das etapas + transições).</p>' : ''}${msgOf('dur.' + x.id)}</div></div>
-    ${eligible(x)}${x.split ? legs(x) : `<p class="form-hint" style="margin:.75rem 0 .25rem">Esse serviço tem etapas, como ${esc(cat().stageEx)}?</p>${btn('Sim, dividir em etapas', `split:${x.id}`, 'text')}`}` : ''}</div>`;
+    <details class="coach" ${x.split || ['staff','room','equip','parts'].some(k => ui.fields[k+'.'+x.id]) ? 'open' : ''} data-options="${x.id}"><summary>${s.team ? 'Quem atende, recursos e etapas' : 'Dividir em etapas'}${x.split ? ' · '+x.parts.length+' etapas' : ''}</summary>${eligible(x)}${x.split ? legs(x) : `<p class="form-hint" style="margin:.75rem 0 .25rem">Esse serviço tem etapas, como ${esc(cat().stageEx)}?</p>${btn('Sim, dividir em etapas', `split:${x.id}`, 'text')}`}</details>` : ''}</div>`;
 }
 function askPool(kind) {
   const c = cat(), room = kind === 'room', use = room ? s.useRoom : s.useEquip, pool = room ? s.rooms : s.equip, sug = room ? c.spaces : c.gear, kinds = kindsOf(pool);
@@ -669,7 +673,7 @@ function askPool(kind) {
       <div class="flow"><input class="form-input" data-in="${room ? 'addRoom' : 'addEquip'}" value="${esc(room ? s.addRoom : s.addEquip)}" placeholder="Ex: ${esc(sug[1] || sug[0] || (room ? 'Sala' : 'Equipamento'))}" aria-label="${room ? 'Nome do espaço' : 'Nome do equipamento'}">${btn('Adicionar', 'addkind:' + kind)}</div>${msgOf(room ? 'rooms' : 'equip')}<p class="form-hint">Cada unidade vira um recurso, que você pode renomear depois em Recursos.</p></div>` : ''}`;
 }
 function stepServicos() {
-  return `${divider('Quem atende?')}<div class="model-picker">${choice('Só eu', 'Você atende os clientes sozinho(a)', 'team:no', !s.team)}${choice('Uma equipe', 'Mais de uma pessoa recebe agendamentos', 'team:yes', s.team)}</div>
+  return `<p class="coach-intro">Vamos preparar os serviços de <b>${esc(s.name)}</b>. ${esc(cat().label)} é o ponto de partida. Mantenha só o que você oferece.</p>${divider('Quem atende?')}<div class="model-picker">${choice('Só eu', 'Você atende os clientes sozinho(a)', 'team:no', !s.team)}${choice('Uma equipe', 'Mais de uma pessoa recebe agendamentos', 'team:yes', s.team)}</div>
     ${s.team ? `<div class="reveal"><label class="form-label">Quem vai receber agendamentos?</label><div class="member-list">${s.roster.map(memberRow).join('')}</div>${msgOf('team')}${s.invite ? inviteForm() : btn('+ Convidar profissional', 'openInvite', 'text')}<p class="form-hint">Quem ainda não fez o primeiro acesso já pode receber agendamentos. Remover alguém daqui não remove o acesso ao painel.</p></div>${askPool('room')}${askPool('equip')}` : '<p class="form-hint">Sem equipe, espaço e equipamento não limitam a sua agenda: você atende um cliente por vez. Se isso mudar, adicione depois em Recursos.</p>'}
     ${divider('Quantos clientes ao mesmo tempo')}<div class="summary capacity" id="meter">${meterHtml()}</div>
     ${divider('Serviços')}${msgOf('services')}${s.services.map(serviceBlock).join('')}${btn('+ Adicionar serviço', 'addSvc', 'text')}`;
@@ -677,17 +681,25 @@ function stepServicos() {
 function stepHorarios() {
   const presets = [['Seg a Sex, 9h às 18h', [1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'], ['Seg a Sáb, 8h às 18h', [1, 1, 1, 1, 1, 1, 0], '08:00', '18:00'], ['Todos os dias, 9h às 20h', [1, 1, 1, 1, 1, 1, 1], '09:00', '20:00']];
   const same = (p) => s.hours.every((h, i) => !!h.on === !!p[1][i] && (!h.on || (h.open === p[2] && h.close === p[3])));
-  const sl = nextSlots();
   return `${divider('Horário de funcionamento')}<p class="form-hint" style="margin-top:0">Estes são os horários do seu estabelecimento.${s.team ? ' Se alguém da equipe trabalha em outros dias ou horas, ajuste o horário de cada pessoa depois, em Recursos.' : ''}</p><div class="chips">${presets.map((p, i) => pill(p[0], 'preset:' + i, same(p))).join('')}</div>
     ${s.hours.map((h, i) => `<div class="week-row"><b>${WEEK[i]}</b><input type="time" class="form-input${invalid('hour.' + i)}" data-in="hour.${i}.open" value="${h.open}" ${h.on ? '' : 'disabled'} aria-label="${WEEK[i]}: abre"><input type="time" class="form-input${invalid('hour.' + i)}" data-in="hour.${i}.close" value="${h.close}" ${h.on ? '' : 'disabled'} aria-label="${WEEK[i]}: fecha"><label class="radio-row"><input type="checkbox" data-chk="closed:${i}" ${h.on ? '' : 'checked'}> Fechado</label>${msgOf('hour.' + i)}</div>`).join('')}${msgOf('hours')}
     <p class="form-hint">Fuso horário: America/Sao_Paulo (Brasília). Definido no cadastro.</p>
-    <p class="ask">Como os pedidos entram?</p><div class="model-picker">${choice('Aceito direto', 'O horário fica reservado na hora', 'auto:yes', s.auto)}${choice('Eu confirmo cada pedido', 'Você aprova antes de reservar o horário', 'auto:no', !s.auto)}</div><p class="form-hint" style="margin-top:0">Corresponde a “Aprovação automática” em Configurações.</p>
+    <p class="ask">Como os pedidos entram?</p><div class="model-picker">${choice('Aceito direto', 'O horário fica reservado na hora', 'auto:yes', s.auto)}${choice('Eu confirmo cada pedido', 'Você aprova antes de reservar o horário', 'auto:no', !s.auto)}</div><p class="form-hint" style="margin-top:0">${s.auto ? 'O cliente recebe a confirmação sem esperar sua decisão.' : 'O cliente vê o pedido como pendente até você responder.'}</p>
+    <details class="coach"><summary>Ainda não sei. O que vocês recomendam?</summary><p>Se você também recebe pedidos por telefone e precisa conferir outra agenda, comece com a confirmação manual. Se todos os horários estão no Ikaro, aceitar direto evita a espera. Você pode mudar isso em Configurações.</p>${btn('Quero confirmar cada pedido','auto:no','text')}</details>
     <p class="ask">Precisa de um tempo entre um cliente e outro?</p><div class="form-group"><div class="chips">${[0, 10, 15, 30].map((v) => pill(v ? v + ' min' : 'Não precisa', 'buf:' + v, Number(s.buffer) === v)).join('')}</div>${withSuffix('buffer', s.buffer, 'min', 'buffer')}<p class="form-hint">Por exemplo, ${cat().bufferEx}. É o “Buffer entre agendamentos” em Configurações, valendo para o estabelecimento todo.${cat().buffer ? ` Sugerido para ${cat().label.toLowerCase()}: ${cat().buffer} min.` : ''}</p>${msgOf('buffer')}</div>
-    <div class="summary" id="slot-note">${slotNote(sl)}</div>`;
+    ${divider('Um dia na sua agenda')}<label class="form-label" for="day-service">Experimentar com</label><select class="form-input" id="day-service">${on().map(x=>`<option value="${x.id}" ${x.id===ui.dayService?'selected':''}>${esc(x.name)}</option>`).join('')}</select><div id="slot-note" aria-live="polite">${slotNote()}</div>`;
 }
-function slotNote(sl = nextSlots()) {
-  if (!sl.length) return 'Abra pelo menos um dia com horários válidos para ver o primeiro horário livre.';
-  return `✅ Primeiro horário livre para <b>${esc(sl[0].svc)}</b>: <b>${esc(sl[0].long)}</b>.<div class="slot-list">${sl.map((x) => `<span class="slot-pill">${esc(x.label)}</span>`).join('')}</div><span class="form-hint">Exemplo calculado com seus horários, a duração do serviço e o buffer, sem ocupações anteriores.</span>`;
+function slotNote() {
+  const x=on().find(v=>v.id===ui.dayService)||on()[0], gap=Number(s.buffer);
+  if (!Number.isInteger(gap)||gap<0) return 'Confira os minutos de intervalo.';
+  const first=nextSlots(1,x)[0], missing=on().filter(v=>!nextSlots(1,v).length);
+  const warning=missing.length?`<p class="fb-field-msg">Não cabe no expediente com o intervalo atual: ${missing.map(v=>esc(v.name)).join(', ')}. Ajuste os horários ou a duração em Serviços.</p>`:'';
+  if (!first || !(dur(x)>0)) return warning;
+  const items=[], end=mins(s.hours[first.day].close);
+  for(let t=first.start;t+dur(x)+gap<=end && items.length<3;t+=dur(x)+gap){
+    items.push(`<div class="day-job"><b>${hhmm(t)} – ${hhmm(t+dur(x))}</b><span>${esc(x.name)}</span></div>${gap?`<div class="day-gap">${gap} min · ${esc(cat().bufferEx)}</div>`:''}`);
+  }
+  return `${warning}<div class="summary"><b>${WEEK[first.day]} · ${s.hours[first.day].open} – ${s.hours[first.day].close}</b><div class="day-plan">${items.join('')}</div><small>Exemplo de início do dia para uma pessoa, sem reservas anteriores. Altere o intervalo acima para comparar. A disponibilidade real depende da agenda e dos recursos.</small></div>`;
 }
 function textField(f, label, rows) {
   const t = s.texts[f], tag = t.st === 'sug' ? '<span class="tag-ai">Sugestão automática</span>' : t.st === 'edit' ? '<span class="tag-edit">Editado por você</span>' : '<span class="tag-def">Texto padrão do modelo</span>';
@@ -761,7 +773,7 @@ function site(edit) {
     <div class="inside" style="text-align:center;font-size:.6875rem;opacity:.6">${esc(s.name)} · feito com Ikaro</div></div>`;
 }
 /* ---------- page assembly: dashboard shell + tabs + form + action pane (fb-layout) ---------- */
-const HINTS = ['Leva cerca de 3 minutos.', 'Tudo isso pode ser alterado depois em Configurações.', 'Equipe, salas, equipamentos e etapas podem ser ajustados depois em Equipe, Recursos e Serviços. A duração só afeta novos agendamentos.', 'Os horários valem para novos agendamentos. Horários em vigor imediatamente.', 'Os textos são rascunho. O site só fica público quando você publicar.', 'Colocar no ar ativa seus serviços e publica o site de uma vez. Para só salvar, use “Salvar sem publicar” e publique depois no Hotsite.'];
+const HINTS = ['Leva cerca de 3 minutos.', 'Tudo isso pode ser alterado depois em Configurações.', 'Equipe, salas, equipamentos e etapas podem ser ajustados depois em Equipe, Recursos e Serviços. A duração só afeta novos agendamentos.', 'Confira o exemplo no fim da página. Os horários só entram em vigor quando você salva a configuração.', 'Os textos são rascunho. O site só fica público quando você publicar.', 'Colocar no ar ativa seus serviços e publica o site de uma vez. Para só salvar, use “Salvar sem publicar” e publique depois no Hotsite.'];
 const TITLES = ['Boas-vindas', 'Negócio', 'Serviços', 'Horários', 'Site', 'No ar'];
 function body() {
   switch (s.step) {
@@ -789,6 +801,7 @@ function resultHtml() {
   return `<div class="fb fb-error" role="alert"><span>${esc(ui.error)}</span></div>`;
 }
 function render() {
+  const expanded = [...document.querySelectorAll('details[data-options][open]')].map(d=>d.dataset.options);
   syncTexts();
   const shell = el('manager-shell'), root = el('root');
   root.replaceChildren(shell.content.cloneNode(true));
@@ -806,6 +819,7 @@ function render() {
   el(mobile ? 'mobile-controls' : 'desktop-controls').innerHTML = controls();
   el(mobile ? 'mobile-result' : 'desktop-result').innerHTML = resultHtml();
   if (mobile) { const c = el('mobile-controls'); const sec = c.querySelector('.btn-secondary'); if (sec) c.prepend(sec); }
+  for (const d of document.querySelectorAll('details[data-options]')) if (expanded.includes(d.dataset.options)) d.open=true;
   document.title = TITLES[s.step] + ' · Ikaro';
 }
 function refreshLive() {
@@ -857,7 +871,7 @@ function act(a) {
   else if (n === 'more') { const k = r[0], kind = r.slice(1).join(':'), pool = k === 'room' ? s.rooms : s.equip, u = nextUnit(kind, pool); pool.push(u); s.services.forEach((x) => x[k].push(u)); }
   else if (n === 'less') { const k = r[0], kind = r.slice(1).join(':'), pool = k === 'room' ? s.rooms : s.equip, units = pool.filter((v) => kindOf(v) === kind); if (units.length > 1) { const u = units.at(-1); pool.splice(pool.indexOf(u), 1); s.services.forEach((x) => (x[k] = x[k].filter((v) => v !== u))); } }
   else if (n === 'delkind') { const k = r[0], kind = r.slice(1).join(':'), keep = (v) => kindOf(v) !== kind; if (k === 'room') s.rooms = s.rooms.filter(keep); else s.equip = s.equip.filter(keep); s.services.forEach((x) => (x[k] = x[k].filter(keep))); }
-  else if (n === 'buf') s.buffer = Number(r[0]);
+  else if (n === 'buf') { s.buffer = Number(r[0]); document.querySelector('[data-in=buffer]').value=s.buffer; refreshLive(); return; }
   else if (n === 'delsvc') s.services = s.services.filter((x) => x.id != r[0]);
   else if (n === 'unstaff') svc(r[0]).staff = svc(r[0]).staff.filter((v) => v !== r[1]);
   else if (n === 'unres') svc(r[0])[r[1]] = svc(r[0])[r[1]].filter((v) => v !== r.slice(2).join(':'));
@@ -910,6 +924,7 @@ document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key ==
 document.addEventListener('input', (e) => { if (e.target.dataset.in) onInput(e); });
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.id==='day-service') { ui.dayService=Number(t.value); el('slot-note').innerHTML=slotNote(); return; }
   if (t.dataset.chk) onCheck(t);
   else if (t.dataset.tool) { tools[t.dataset.tool] = t.checked; ui.error = ''; render(); }
   else if (t.dataset.add !== undefined) { const [kind, id] = t.dataset.add.split(':'), x = s.services.find((v) => v.id == id); if (t.value) { x[kind].push(t.value); render(); } }
@@ -924,7 +939,7 @@ matchMedia('(max-width:1023px)').addEventListener('change', render);
     setCategory(q.get('category'));
     if (q.get('team') === 'yes') { s.roster[1].on = true; setTeam(true); s.roster[1].on = true; s.services.forEach((x) => (x.staff = profs().map((m) => m.id))); }
     if (q.get('rooms') === 'yes') { s.useRoom = true; s.rooms = unitNames(cat().spaces[0] || 'Sala', 2); s.services.forEach((x) => (x.room = [...s.rooms])); }
-    if (q.get('equipment') === 'yes') { s.useEquip = true; s.equip = unitNames(cat().gear[0] || 'Equipamento', 2); s.services.forEach((x) => (x.equip = [...s.equip])); }
+    if (q.get('equipment') === 'yes') { s.useEquip = true; s.equip = unitNames(cat().gear[0] || 'Equipamento', 1); s.services.forEach((x) => (x.equip = [...s.equip])); }
     const step = Math.min(5, Math.max(1, Number(q.get('step')) || 1));
     if (step > 2) s.services.forEach((x, i) => (x.price = String(40 + i * 30)));
     if (q.get('desc')) s.desc = q.get('desc');

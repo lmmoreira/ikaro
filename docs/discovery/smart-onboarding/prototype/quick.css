@@ -133,3 +133,13 @@ span.mod-name { cursor: default; font-weight: 400; opacity: 0.8; }
 .kind-row .stepper { margin: 0; }
 .reveal .flow { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .reveal .flow .form-input { flex: 1 1 12rem; width: auto; }
+
+/* In-context explanations and illustrative day plan inside the existing form. */
+.coach, .coach-intro { margin: .875rem 0; font-size: .9rem; line-height: 1.5; }
+.coach summary { cursor: pointer; color: var(--ba-primary); font-weight: 600; }
+.coach p { margin: .75rem 0 .375rem; }
+.limit-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, 35%) 2rem; align-items: center; gap: .5rem; margin: .4rem 0; font-size: .8125rem; overflow-wrap: anywhere; }
+.limit-line meter { width: 100%; }
+.day-plan { margin: .75rem 0; }
+.day-job { display: flex; flex-wrap: wrap; gap: .5rem 1rem; background:white; border-left: 3px solid var(--ba-primary); padding: .75rem; border-radius: .35rem; margin-top: 2px; }
+.day-gap { padding: .35rem .75rem; font-size: .8125rem; color: #475569; border-left: 3px dotted #94a3b8; }
