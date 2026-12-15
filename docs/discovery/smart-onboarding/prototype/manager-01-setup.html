@@ -1443,11 +1443,11 @@
         switch (p) {
           case 'welcome':
             return (
-              `<p>Olá, Ana. Vamos preparar <b>${name()}</b> para receber clientes? Você pode sair e voltar quando quiser.</p>` +
+              `<p>Olá, Ana. Vamos preparar <b>${name()}</b> para receber clientes em cerca de 3 minutos.</p>` +
               section(
-                '<b>1 · Conte como você trabalha</b><p>Escolha os serviços e quem atende.</p><b>2 · Abra a agenda</b><p>Confira horários e regras de confirmação.</p><b>3 · Veja como ficou</b><p>Experimente o site e faça uma reserva de teste.</p>',
+                '<b>1 · Serviços</b> e quem atende<br><b>2 · Horários</b> e regras<br><b>3 · Seu site</b> e um teste',
               ) +
-              button('Explorar o painel agora', 'pause', 'text')
+              button('Fazer depois', 'pause', 'text')
             );
           case 'category':
             return (
@@ -2118,7 +2118,7 @@
           impact: !d.restarting && d.change === 'hours' && d.newEnd < '18:00',
         })[p];
       function side() {
-        if (p === 'invite' || p === 'members') return '';
+        if (p === 'invite' || p === 'members' || p === 'welcome') return '';
         if (group() === 'operator')
           return section(
             `<span class="kicker">Modelo · rascunho</span><h2>${escape(d.opName)}</h2><p>${escape(d.suggestion)} · ${escape(d.minutes)} min</p>Estilo ${colors[d.opStyle][0]}<div class="swatch" style="background:${colors[d.opStyle][1]}"></div><small>Dados de demonstração. Sem publicação real.</small>`,
@@ -2250,7 +2250,7 @@
             .querySelector('.topbar-date')
             .insertAdjacentHTML('beforebegin', '<span class="badge-trial">Rascunho</span>');
         const cardTitle = `<h2 class="section-card-title guided-title" tabindex="-1">${title}</h2>`;
-        const intro = `${cardTitle}${ch < 5 ? `<div class="row"><p class="section-card-sub">${sim ? 'Simulação de reserva' : `Etapa ${ch + 1} de 5 · ${chap[ch]}`}</p>${hide || ['members', 'invite'].includes(p) ? '' : button('Salvar e sair', 'pause', 'text')}</div>` : ''}`;
+        const intro = `${cardTitle}${ch < 5 && p !== 'welcome' ? `<div class="row"><p class="section-card-sub">${sim ? 'Simulação de reserva' : `Etapa ${ch + 1} de 5 · ${chap[ch]}`}</p>${hide || ['members', 'invite'].includes(p) ? '' : button('Salvar e sair', 'pause', 'text')}</div>` : ''}`;
         const main = root.querySelector('.dashboard-body');
         if (hide || isCatalog || p === 'dashboard') {
           main.innerHTML = `<section class="section-card">${intro}${content}${result}</section>${foot}`;

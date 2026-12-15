@@ -79,6 +79,8 @@ Standalone page, `quick.css` on top of `setup.css`. The dashboard shell is clone
 
 **Props:** `tenantName: string, canStart: boolean`
 
+**Simplified 2026-12-15:** one sentence (“em cerca de 3 minutos”), three short lines (Serviços, Horários, Seu site), “Vamos começar” and “Fazer depois”. No step counter, no “Salvar e sair” and no site preview on this screen.
+
 **BFF call:** A01/A03
 
 | Field or transition | Rule                                                  | Error message                         |

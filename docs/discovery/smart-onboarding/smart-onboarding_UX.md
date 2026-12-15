@@ -8,7 +8,7 @@ Today the [dashboard root](../../../apps/web/app/dashboard/page.tsx) redirects t
 
 > Vamos colocar o Studio Bella no ar?
 >
-> Vamos começar · Explorar o painel agora
+> Vamos começar · Fazer depois
 
 Show a compact dashboard checklist after leaving. “Continuar configuração” resumes the last relevant unanswered question. Under Settings, “Configuração guiada” opens current business data with choices to review everything or change one area. Explain what will change before applying.
 
