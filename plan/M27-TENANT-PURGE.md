@@ -364,7 +364,7 @@ graph TD
 
 ---
 
-### M27-S03b — Billing job selectors and payment-during-purge rule
+### M27-S03b — Billing job selectors and payment-during-purge rule ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
