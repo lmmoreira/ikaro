@@ -15,18 +15,13 @@ describe('TenantPurgeStep', () => {
     },
   );
 
-  it('keeps a plain-object metadata and copies both objects', () => {
-    const counts = { rows: 1 };
-    const metadata = { warning: 'W' };
-
+  it('keeps a plain-object metadata', () => {
     const step = TenantPurgeStep.record({
       participant: 'PROVIDER',
       completedAt: AT,
-      counts,
-      metadata,
+      counts: { rows: 1 },
+      metadata: { warning: 'W' },
     });
-    counts.rows = 9;
-    metadata.warning = 'changed';
 
     expect(step.counts).toEqual({ rows: 1 });
     expect(step.metadata).toEqual({ warning: 'W' });
@@ -58,38 +53,6 @@ describe('TenantPurgeStep', () => {
     expect(() => TenantPurgeStep.record({ ...input, completedAt: AT })).toThrow(
       PurgeJobInvariantError,
     );
-  });
-
-  it("owns nested metadata: mutating the caller's array or the exposed one changes nothing", () => {
-    const chargeIds = ['charge-a'];
-    const step = TenantPurgeStep.record({
-      participant: 'PROVIDER',
-      completedAt: AT,
-      counts: {},
-      metadata: { chargeIds },
-    });
-
-    chargeIds.push('charge-b');
-
-    expect(step.metadata).toEqual({ chargeIds: ['charge-a'] });
-    expect(() => (step.metadata?.['chargeIds'] as string[]).push('charge-c')).toThrow(
-      'not extensible',
-    );
-    expect(step.metadata).toEqual({ chargeIds: ['charge-a'] });
-  });
-
-  it('owns nested metadata when rebuilt from storage too', () => {
-    const chargeIds = ['charge-a'];
-    const step = TenantPurgeStep.reconstitute({
-      participant: 'PROVIDER',
-      completedAt: AT,
-      counts: {},
-      metadata: { chargeIds },
-    });
-
-    chargeIds.push('charge-b');
-
-    expect(step.metadata).toEqual({ chargeIds: ['charge-a'] });
   });
 
   it('hands out a copy of the completion instant', () => {

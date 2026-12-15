@@ -5,8 +5,8 @@ import type { ITenantPurgeJobRepository } from '../ports/tenant-purge-job-reposi
 
 /**
  * UC-134 A1: refuses a command on a subscription whose purge was requested (`purge_requested_at`,
- * M27). The guard already denies an admitted manager session; this covers a request admitted before
- * the purge was requested and the operator routes the guard does not gate. A subscription with no
+ * M27). The guard already denies a manager session once its 10 s access answer expires; this covers
+ * that window and the operator routes the guard does not gate. A subscription with no
  * purge requested returns without reading anything: the job is read on the refusal path only.
  *
  * - the latest job is `COMPLETED` → `ReactivateNotAllowedError('PURGED')` (`409

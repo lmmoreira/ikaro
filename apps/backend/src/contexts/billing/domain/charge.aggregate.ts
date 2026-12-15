@@ -362,26 +362,6 @@ export class Charge extends AggregateRoot {
   }
 
   /**
-   * M27-S03b: the provider created the charge after the tenant's purge was requested. Only the
-   * provider and its id are stored, so the later cancel at the provider can find it: no link (the
-   * BILLING purge step clears links, and a late write must not bring one back), no event, and the
-   * status is untouched. Legal on a charge of any status (a webhook can have paid it meanwhile). A
-   * repeat of the same provider and id is a no-op; a different one is a second provider charge.
-   */
-  markCreationReadyForPurge(provider: BillingProvider, providerChargeId: string): void {
-    if (providerChargeId.trim() === '') {
-      throw new ChargeInvariantError('A provider charge needs a non-empty id');
-    }
-    if (this._providerCreationStatus === 'READY') {
-      if (this._providerChargeId === providerChargeId && this._provider === provider) return;
-      throw this.illegal('be created at the provider twice');
-    }
-    this._provider = provider;
-    this._providerChargeId = providerChargeId;
-    this._providerCreationStatus = 'READY';
-  }
-
-  /**
    * TD64: a charge cancelled while its creation call was in flight, whose answer was never stored,
    * is found at the provider by its reference. Only the provider and its id are stored (there is no
    * link to show for a cancelled charge); no event is raised and the status is untouched. Legal only

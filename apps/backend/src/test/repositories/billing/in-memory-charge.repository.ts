@@ -217,7 +217,6 @@ export class InMemoryChargeRepository implements IChargeRepository {
   }
 
   async claimForProviderCreation(tenantId: string, chargeId: string, now: Date): Promise<boolean> {
-    if (this.purgeRequestedTenants.has(tenantId)) return false;
     const charge = await this.findById(tenantId, chargeId);
     if (!charge?.open || !this.awaitingCreation(charge)) return false;
     const claim = this.leaseOf(charge);

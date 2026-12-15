@@ -455,7 +455,7 @@ describe('ProviderChargeCreationService', () => {
       }),
     ).resolves.toBe('NOT_FOUND');
   });
-  describe('a tenant with a purge requested (M27-S03b)', () => {
+  describe('a tenant with a purge requested', () => {
     const requestPurge = async () => {
       const subscription = await subscriptions.findByTenantId(tenantId);
       subscription?.requestPurge(NOW);
@@ -486,67 +486,18 @@ describe('ProviderChargeCreationService', () => {
       expect(cached).not.toHaveBeenCalled();
     });
 
-    it('purge_committed_between_claim_and_createCharge_ends_cancelled_at_the_provider_with_no_link', async () => {
+    it('purge_committed_after_the_pre_check_gives_an_ordinary_READY_charge_with_its_link_and_a_ChargeIssued', async () => {
       await seedAccount();
       provider.beforeCreate = requestPurge;
-
-      await expect(run()).resolves.toBe('CANCELED');
-
-      const stored = await charges.findById(tenantId, charge.id);
-      expect(stored?.status).toBe('CANCELED');
-      expect(stored?.providerChargeId).not.toBeNull();
-      expect(stored?.paymentUrl).toBeNull();
-      expect(stored?.providerCreationStatus).toBe('READY');
-      expect(provider.charges.get(stored?.providerChargeId ?? '')?.state).toBe('CANCELED');
-      expect(stored?.providerCancelPending).toBe(false);
-      expect(outbox.published.filter((e) => e.eventName === 'ChargeIssued')).toHaveLength(0);
-    });
-
-    it('a cancel at the provider that fails leaves the flag for S11 (the retry jobs no longer select the tenant)', async () => {
-      await seedAccount();
-      provider.beforeCreate = async () => {
-        await requestPurge();
-        provider.failNextCall('UNAVAILABLE');
-      };
-
-      await expect(run()).resolves.toBe('CANCELED');
-
-      expect((await charges.findById(tenantId, charge.id))?.providerCancelPending).toBe(true);
-    });
-
-    it('a charge already CANCELED while the call was in flight keeps its provider id with no link and is cancelled at the provider', async () => {
-      await seedAccount();
-      provider.beforeCreate = async () => {
-        await requestPurge();
-        const cancelled = await charges.findById(tenantId, charge.id);
-        cancelled?.cancel();
-        if (cancelled) await charges.save(cancelled);
-      };
-
-      await expect(run()).resolves.toBe('CANCELED');
-
-      const stored = await charges.findById(tenantId, charge.id);
-      expect(stored?.paymentUrl).toBeNull();
-      expect(provider.charges.get(stored?.providerChargeId ?? '')?.state).toBe('CANCELED');
-    });
-
-    it('a charge a webhook paid while the call was in flight keeps PAID, its provider id with no link, no flag and no provider cancel', async () => {
-      await seedAccount();
-      provider.beforeCreate = async () => {
-        await requestPurge();
-        const paid = await charges.findById(tenantId, charge.id);
-        paid?.markPaid('PIX', NOW, null, 'corr-paid', null, false, true);
-        if (paid) await charges.save(paid);
-      };
 
       await expect(run()).resolves.toBe('READY');
 
       const stored = await charges.findById(tenantId, charge.id);
-      expect(stored?.status).toBe('PAID');
-      expect(stored?.providerChargeId).not.toBeNull();
-      expect(stored?.paymentUrl).toBeNull();
+      expect(stored?.status).toBe('PENDING');
+      expect(stored?.paymentUrl).not.toBeNull();
+      expect(stored?.providerCreationStatus).toBe('READY');
       expect(stored?.providerCancelPending).toBe(false);
-      expect(provider.charges.get(stored?.providerChargeId ?? '')?.state).not.toBe('CANCELED');
+      expect(outbox.published.filter((e) => e.eventName === 'ChargeIssued')).toHaveLength(1);
     });
 
     it('a tenant with no purge requested is unaffected (the ordinary READY path keeps its link)', async () => {

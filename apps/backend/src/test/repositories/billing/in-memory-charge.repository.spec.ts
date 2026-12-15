@@ -59,7 +59,7 @@ describe('InMemoryChargeRepository purge exclusion', () => {
     expect(tenants).toEqual([TENANT_B]);
   });
 
-  it('the creation claim is refused for the marked tenant only', async () => {
+  it('claim_for_provider_creation_ignores_the_purge_marker: the selectors skip the tenant, the claim is eligibility and lease only', async () => {
     const awaiting = (tenantId: string) =>
       charges
         .findOpenByTenant(tenantId)
@@ -67,7 +67,7 @@ describe('InMemoryChargeRepository purge exclusion', () => {
     const a = await awaiting(TENANT_A);
     const b = await awaiting(TENANT_B);
 
-    expect(await charges.claimForProviderCreation(TENANT_A, a.id, NOW)).toBe(false);
+    expect(await charges.claimForProviderCreation(TENANT_A, a.id, NOW)).toBe(true);
     expect(await charges.claimForProviderCreation(TENANT_B, b.id, NOW)).toBe(true);
   });
 });

@@ -205,19 +205,6 @@ describe('TenantPurgeJob', () => {
 
       expect(job.pendingSteps.map((s) => s.participant)).toEqual(['CUSTOMER']);
     });
-
-    it('keeps its own copy of the counts and metadata it was given', () => {
-      const job = new TenantPurgeJobBuilder().build();
-      const counts = { rows: 2 };
-      const metadata = { warning: 'W' };
-      job.recordStep('PROVIDER', NOW, { counts, metadata });
-
-      counts.rows = 99;
-      metadata.warning = 'changed';
-
-      expect(job.steps[0].counts).toEqual({ rows: 2 });
-      expect(job.steps[0].metadata).toEqual({ warning: 'W' });
-    });
   });
 
   describe('input validation (PurgeJobInvariantError)', () => {

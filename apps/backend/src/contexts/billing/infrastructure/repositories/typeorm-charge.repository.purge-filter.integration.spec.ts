@@ -209,18 +209,18 @@ describe('TypeOrmChargeRepository job selectors and a purge request (integration
   });
 
   describe('the creation claim', () => {
-    it('claim_for_provider_creation_returns_false_for_a_purge_requested_tenant_and_counts_no_attempt', async () => {
+    it('claim_for_provider_creation_ignores_the_purge_marker: the claim is eligibility and lease only', async () => {
       const t = await newTenant();
       const charge = await seed(t, (b) => b);
       await markPurge(t.tenantId, new Date());
 
-      expect(await repo.claimForProviderCreation(t.tenantId, charge.id, new Date())).toBe(false);
+      expect(await repo.claimForProviderCreation(t.tenantId, charge.id, new Date())).toBe(true);
 
       const [row] = await dataSource.query<{ provider_creation_attempts: number }[]>(
         `SELECT provider_creation_attempts FROM billing.charges WHERE id = $1`,
         [charge.id],
       );
-      expect(row.provider_creation_attempts).toBe(0);
+      expect(row.provider_creation_attempts).toBe(1);
     });
 
     it('still claims for an unmarked tenant beside a marked one', async () => {

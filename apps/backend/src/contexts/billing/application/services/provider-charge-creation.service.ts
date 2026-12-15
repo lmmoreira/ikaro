@@ -45,8 +45,8 @@ export interface CreateProviderChargeCommand {
  * What became of one creation attempt. `READY` is the only outcome that leaves a payable charge.
  * `CANCELED` created it at the provider and then cancelled it there, because the charge was
  * cancelled (or its tenant exempted) while the call was in flight. `PROVIDER_FAILED` leaves it
- * `PENDING` for the retry query. `NOT_FOUND`, `NOT_PENDING`, `EXEMPT`, `TENANT_INACTIVE`, `PURGING` (the tenant's purge was
- * requested: it is never invoiced again, M27-S03b), `HELD`,
+ * `PENDING` for the retry query. `NOT_FOUND`, `NOT_PENDING`, `EXEMPT`, `TENANT_INACTIVE`, `PURGING` (the tenant's
+ * purge was requested: it is never invoiced again), `HELD`,
  * `PROVIDER_UNSUPPORTED`, `WAITING_FOR_CANCEL` (the charge it replaced is still payable at the
  * provider) and `NOT_CLAIMED` make no provider call at all. None of them throws: a
  * provider failure is part of the design, not an error of the run.
@@ -99,8 +99,9 @@ export class ProviderChargeCreationService {
     if (subscription === null) return 'NOT_FOUND';
     // Free access and a deactivated tenant are never invoiced, whichever path inserted the charge.
     if (subscription.exempt) return 'EXEMPT';
-    // A tenant being erased is never invoiced either. The claim SQL repeats it and the READY write
-    // fences a purge admitted after this point; only S03c's P-W1 stops a call already started.
+    // A tenant being erased is never invoiced either. A purge committed after this read is not
+    // fenced: no participant starts for at least the erasure start delay, and the PROVIDER purge
+    // step cancels every open charge at the provider.
     if (subscription.purgeRequestedAt !== null) {
       this.logger.log('billing_charge_creation_purging: skipped', { tenantId, chargeId });
       return 'PURGING';
@@ -332,12 +333,21 @@ export class ProviderChargeCreationService {
   ): Promise<string | null> {
     const recipientEmail = resolveBillingRecipientEmail(exempt, account);
     return this.txManager.run(async () => {
-      // B-R1 then B-C1 (docs/LOCK_CATALOG.md): exemption and purge are decided under the subscription
-      // lock, not from the snapshot read before the provider call.
+      // B-R1 then B-C1 (docs/LOCK_CATALOG.md): exemption is decided under the subscription lock, not
+      // from the snapshot read before the provider call.
       const current = await this.subscriptions.findByTenantIdForUpdate(command.tenantId);
       const locked = await this.charges.findByIdForUpdate(command.tenantId, command.chargeId);
       if (locked === null) return null;
-      this.recordCreation(command, locked, current, provider, created, recipientEmail);
+      // Exempted while the provider call was in flight (UC-113 A1): cancelled here, so it
+      // announces nothing.
+      if (current?.exempt && locked.open) locked.cancel();
+      locked.markCreationReady(
+        provider,
+        created.providerChargeId,
+        created.paymentUrl,
+        created.expiresAt,
+        { correlationId: command.correlationId, recipientEmail },
+      );
       if (locked.status !== 'CANCELED') {
         await this.charges.save(locked);
         return null;
@@ -346,37 +356,5 @@ export class ProviderChargeCreationService {
       await this.charges.save(locked);
       return created.providerChargeId;
     });
-  }
-
-  // Mutates the freshly locked charge only (the save stays in the transaction callback). A purge
-  // requested while the provider call was in flight (M27-S03b) keeps the provider id so the charge
-  // can be cancelled there, but stores no payment link and announces nothing: an open charge is
-  // cancelled here, a charge a webhook already paid keeps its status (the payment is recorded, the
-  // money is returned by hand). An exemption (UC-113 A1) cancels an open charge the same way and
-  // announces nothing, but keeps the link.
-  private recordCreation(
-    command: CreateProviderChargeCommand,
-    locked: Charge,
-    current: Subscription | null,
-    provider: BillingProvider,
-    created: { providerChargeId: string; paymentUrl: string; expiresAt: Date | null },
-    recipientEmail: string | null,
-  ): void {
-    if (current?.purgeRequestedAt) {
-      if (locked.open) locked.cancel();
-      locked.markCreationReadyForPurge(provider, created.providerChargeId);
-      return;
-    }
-    if (current?.exempt && locked.open) locked.cancel();
-    locked.markCreationReady(
-      provider,
-      created.providerChargeId,
-      created.paymentUrl,
-      created.expiresAt,
-      {
-        correlationId: command.correlationId,
-        recipientEmail,
-      },
-    );
   }
 }
