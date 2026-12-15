@@ -20,6 +20,7 @@ import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url
 import { HotsiteImagePromotionService } from '../services/hotsite-image-promotion.service';
 import { PackageTemplateCatalogueAdapter } from '../../infrastructure/adapters/package-template-catalogue.adapter';
 import { UpdateHotsiteContentUseCase } from './update-hotsite-content.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -51,6 +52,7 @@ describe('UpdateHotsiteContentUseCase', () => {
         storageService,
         imagePathsService,
         new PackageTemplateCatalogueAdapter(),
+        new InMemoryTenantStorageOperationRepository(),
       ),
       new HotsiteImageUrlResolver(),
       storageService,

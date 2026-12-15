@@ -9,6 +9,7 @@ import { ServiceImagePromotionService } from '../../application/services/service
 import { UpdateServicePublicPageUseCase } from '../../application/use-cases/update-service-public-page.use-case';
 import { ServicePublicSlugTakenError } from '../../domain/errors/booking-domain.error';
 import { ServicePublicPageController } from './service-public-page.controller';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-0000000029c2';
 const UNKNOWN_ID = '20000000-0000-4000-8000-0000000000aa';
@@ -25,7 +26,10 @@ describe('ServicePublicPageController (TD56-S03, UC-013 A5)', () => {
         repo,
         new InMemoryBookingPlatformPort(),
         new InMemoryTenantAdmittedTransaction(),
-        new ServiceImagePromotionService(new InMemoryStorageService()),
+        new ServiceImagePromotionService(
+          new InMemoryStorageService(),
+          new InMemoryTenantStorageOperationRepository(),
+        ),
         new InMemoryStorageService(),
       ),
     );

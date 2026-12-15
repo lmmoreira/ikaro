@@ -2,6 +2,7 @@ import { InMemoryStorageService } from '../../../../test/infrastructure/in-memor
 import { ServicePublicProfileInvalidError } from '../../domain/errors/booking-domain.error';
 import { ServicePublicProfile } from '../../domain/service-public-profile.vo';
 import { ServiceImagePromotionService } from './service-image-promotion.service';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT = '10000000-0000-4000-8000-000000000001';
 const OTHER_TENANT = '10000000-0000-4000-8000-000000000002';
@@ -10,10 +11,12 @@ const PREFIX = `tenants/${TENANT}/hotsite/service-profile/`;
 describe('ServiceImagePromotionService', () => {
   let storage: InMemoryStorageService;
   let service: ServiceImagePromotionService;
+  let operations: InMemoryTenantStorageOperationRepository;
 
   beforeEach(() => {
     storage = new InMemoryStorageService();
-    service = new ServiceImagePromotionService(storage);
+    operations = new InMemoryTenantStorageOperationRepository();
+    service = new ServiceImagePromotionService(storage, operations);
   });
 
   describe('prepare()', () => {
@@ -27,7 +30,12 @@ describe('ServiceImagePromotionService', () => {
       );
 
       expect(result.promotions).toEqual([
-        { from: tmp, to: `${PREFIX}u1/cover.webp`, sourceGeneration: expect.any(String) },
+        {
+          tenantId: TENANT,
+          from: tmp,
+          to: `${PREFIX}u1/cover.webp`,
+          sourceGeneration: expect.any(String),
+        },
       ]);
       expect(result.profile.coverImageUrl).toBe(`${PREFIX}u1/cover.webp`);
     });
@@ -111,6 +119,7 @@ describe('ServiceImagePromotionService', () => {
     await service.execute(
       [
         {
+          tenantId: TENANT,
           from: `tmp/${TENANT}/service-profile/u1/a.webp`,
           to: `${PREFIX}u1/a.webp`,
           sourceGeneration,
@@ -120,5 +129,19 @@ describe('ServiceImagePromotionService', () => {
     );
     expect(storage.copiedPaths).toHaveLength(1);
     expect(storage.deletedPaths).toContain(`${PREFIX}old.webp`);
+  });
+
+  it('pending_operation_settles_copy_and_promotion: recorded before the copy, settled once it has returned', async () => {
+    const from = `tmp/${TENANT}/service-profile/u1/a.webp`;
+    const sourceGeneration = storage.markAsUploaded(from);
+    const promotion = { tenantId: TENANT, from, to: `${PREFIX}u1/a.webp`, sourceGeneration };
+
+    await service.begin(TENANT, [promotion]);
+    expect(operations.all).toEqual([
+      expect.objectContaining({ storagePath: from, status: 'PROMOTING' }),
+    ]);
+
+    await service.execute([promotion], []);
+    expect(operations.all).toEqual([]);
   });
 });

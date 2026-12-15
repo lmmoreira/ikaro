@@ -15,7 +15,7 @@ export class TenantStorageOperationEntity {
   bucket!: 'private' | 'public';
 
   @Column({ name: 'status', type: 'varchar', length: 10 })
-  status!: 'RESERVED' | 'READY';
+  status!: 'RESERVED' | 'READY' | 'PROMOTING';
 
   @Column({ name: 'generation', type: 'text', nullable: true })
   generation!: string | null;

@@ -31,6 +31,7 @@ import { Tenant } from '../../domain/tenant.aggregate';
 import { Slug } from '../../../../shared/value-objects/slug.vo';
 import { TenantSettings } from '../../domain/value-objects/tenant-settings.vo';
 import { HotsiteAdminController } from './hotsite-admin.controller';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const BOOKING_ID = '20000000-0000-4000-8000-000000000001';
@@ -85,6 +86,7 @@ describe('HotsiteAdminController', () => {
           storageService,
           imagePathsService,
           new PackageTemplateCatalogueAdapter(),
+          new InMemoryTenantStorageOperationRepository(),
         ),
         new HotsiteImageUrlResolver(),
         storageService,
@@ -94,7 +96,11 @@ describe('HotsiteAdminController', () => {
       new UnpublishHotsiteUseCase(repo, tenantRepo, frontendRevalidation, txManager),
       new GenerateHotsiteImageSignedUrlUseCase(makeTenantUploadService(storageService).service),
       new GenerateHotsiteImageReadSignedUrlUseCase(storageService),
-      new FeatureBookingPhotoUseCase(storageService),
+      new FeatureBookingPhotoUseCase(
+        storageService,
+        new InMemoryTenantAdmittedTransaction(),
+        new InMemoryTenantStorageOperationRepository(),
+      ),
       new DeleteHotsiteImageUseCase(storageService),
       new ListHotsiteTemplatesUseCase(new PackageTemplateCatalogueAdapter(), storageService),
       new ApplyHotsiteTemplateUseCase(

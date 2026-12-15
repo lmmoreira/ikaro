@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { uuidv7 } from '../../domain/uuid-v7';
 import type {
   ITenantStorageOperationRepository,
   TenantStorageOperation,
@@ -43,11 +44,44 @@ export class TypeOrmTenantStorageOperationRepository implements ITenantStorageOp
     return (result.affected ?? 0) > 0;
   }
 
+  async beginPromotions(
+    tenantId: string,
+    promotions: ReadonlyArray<{ storagePath: string; generation: string }>,
+    expiresAt: Date,
+  ): Promise<void> {
+    if (promotions.length === 0) return;
+    const createdAt = new Date();
+    await this.repository
+      .createQueryBuilder()
+      .insert()
+      .values(
+        promotions.map(({ storagePath, generation }) => ({
+          tenantId,
+          id: uuidv7(),
+          storagePath,
+          bucket: 'private' as const,
+          status: 'PROMOTING' as const,
+          generation,
+          expiresAt,
+          createdAt,
+        })),
+      )
+      .orUpdate(['status', 'generation', 'expires_at'], ['tenant_id', 'storage_path'])
+      .execute();
+  }
+
+  async settle(tenantId: string, storagePath: string): Promise<void> {
+    await this.repository.delete({ tenantId, storagePath });
+  }
+
   async deleteExpired(tenantId: string, before: Date): Promise<number> {
     const result = await this.repository
       .createQueryBuilder()
       .delete()
-      .where('tenant_id = :tenantId AND expires_at < :before', { tenantId, before })
+      .where("tenant_id = :tenantId AND status = 'READY' AND expires_at < :before", {
+        tenantId,
+        before,
+      })
       .execute();
     return result.affected ?? 0;
   }
@@ -55,7 +89,10 @@ export class TypeOrmTenantStorageOperationRepository implements ITenantStorageOp
   async countOutstanding(tenantId: string, now: Date): Promise<number> {
     return this.repository
       .createQueryBuilder('op')
-      .where('op.tenant_id = :tenantId AND op.expires_at >= :now', { tenantId, now })
+      .where(
+        "op.tenant_id = :tenantId AND (op.status IN ('RESERVED', 'PROMOTING') OR op.expires_at >= :now)",
+        { tenantId, now },
+      )
       .getCount();
   }
 }

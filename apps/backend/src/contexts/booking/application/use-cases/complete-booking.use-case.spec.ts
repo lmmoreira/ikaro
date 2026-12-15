@@ -18,6 +18,7 @@ import {
 } from '../../domain/errors/booking-domain.error';
 import { PhotoExistenceService } from '../services/photo-existence.service';
 import { CompleteBookingUseCase } from './complete-booking.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const CUSTOMER_ID = '40000000-0000-4000-8000-000000000301';
 
@@ -70,7 +71,7 @@ describe('CompleteBookingUseCase', () => {
     useCase = new CompleteBookingUseCase(
       bookingRepo,
       new InMemoryTenantAdmittedTransaction(),
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
     );
   });
 

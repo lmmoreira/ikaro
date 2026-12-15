@@ -8,6 +8,7 @@ import {
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImagePromotionService } from './hotsite-image-promotion.service';
 import { PackageTemplateCatalogueAdapter } from '../../infrastructure/adapters/package-template-catalogue.adapter';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -15,13 +16,16 @@ const TENANT_B = '10000000-0000-4000-8000-000000000002';
 describe('HotsiteImagePromotionService', () => {
   let storageService: InMemoryStorageService;
   let service: HotsiteImagePromotionService;
+  let operations: InMemoryTenantStorageOperationRepository;
 
   beforeEach(() => {
     storageService = new InMemoryStorageService();
+    operations = new InMemoryTenantStorageOperationRepository();
     service = new HotsiteImagePromotionService(
       storageService,
       new HotsiteImagePathsService(),
       new PackageTemplateCatalogueAdapter(),
+      operations,
     );
   });
 
@@ -41,7 +45,12 @@ describe('HotsiteImagePromotionService', () => {
       const expectedPermanentPath = `tenants/${TENANT_A}/hotsite/branding/u1/logo.png`;
       expect(result.branding.logoUrl).toBe(expectedPermanentPath);
       expect(result.promotions).toEqual([
-        { from: tmpPath, to: expectedPermanentPath, sourceGeneration: expect.any(String) },
+        {
+          tenantId: TENANT_A,
+          from: tmpPath,
+          to: expectedPermanentPath,
+          sourceGeneration: expect.any(String),
+        },
       ]);
     });
 
@@ -112,11 +121,13 @@ describe('HotsiteImagePromotionService', () => {
 
         expect(result.promotions).toEqual([
           {
+            tenantId: TENANT_A,
             from: background,
             to: `tenants/${TENANT_A}/hotsite/section-background/u1/bg.jpg`,
             sourceGeneration: expect.any(String),
           },
           {
+            tenantId: TENANT_A,
             from: collageImage,
             to: `tenants/${TENANT_A}/hotsite/content-block/u2/a.jpg`,
             sourceGeneration: expect.any(String),
@@ -254,7 +265,12 @@ describe('HotsiteImagePromotionService', () => {
       const expectedPermanentPath = `tenants/${TENANT_A}/hotsite/seo-og-image/u1/og-image.png`;
       expect(result.seo.ogImageUrl).toBe(expectedPermanentPath);
       expect(result.promotions).toEqual([
-        { from: tmpPath, to: expectedPermanentPath, sourceGeneration: expect.any(String) },
+        {
+          tenantId: TENANT_A,
+          from: tmpPath,
+          to: expectedPermanentPath,
+          sourceGeneration: expect.any(String),
+        },
       ]);
     });
   });
@@ -266,6 +282,7 @@ describe('HotsiteImagePromotionService', () => {
       );
       const promotions = [
         {
+          tenantId: TENANT_A,
           from: `tmp/${TENANT_A}/branding/u1/logo.png`,
           to: `tenants/${TENANT_A}/hotsite/branding/u1/logo.png`,
           sourceGeneration,
@@ -300,11 +317,13 @@ describe('HotsiteImagePromotionService', () => {
         .mockResolvedValueOnce(undefined);
       const promotions = [
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u1/a.png',
           to: `tenants/${TENANT_A}/hotsite/branding/u1/a.png`,
           sourceGeneration: '1',
         },
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u2/b.png',
           to: `tenants/${TENANT_A}/hotsite/branding/u2/b.png`,
           sourceGeneration: '1',
@@ -318,6 +337,29 @@ describe('HotsiteImagePromotionService', () => {
     it('resolves without doing anything for empty promotions and deletions', async () => {
       await expect(service.executeImagePromotion([], [])).resolves.toBeUndefined();
     });
+  });
+
+  it('pending_operation_settles_copy_and_promotion: recorded before the copy, settled once it has returned', async () => {
+    const from = `tmp/${TENANT_A}/branding/u1/logo.png`;
+    const sourceGeneration = storageService.markAsUploaded(from);
+    const promotion = {
+      tenantId: TENANT_A,
+      from,
+      to: `tenants/${TENANT_A}/hotsite/branding/u1/logo.png`,
+      sourceGeneration,
+    };
+
+    await service.beginImagePromotion(TENANT_A, [promotion]);
+    expect(operations.all).toEqual([
+      expect.objectContaining({
+        storagePath: from,
+        status: 'PROMOTING',
+        generation: sourceGeneration,
+      }),
+    ]);
+
+    await service.executeImagePromotion([promotion], []);
+    expect(operations.all).toEqual([]);
   });
 });
 
@@ -339,6 +381,7 @@ describe('HotsiteImagePromotionService — catalogue assets', () => {
       storageService,
       new HotsiteImagePathsService(),
       new PackageTemplateCatalogueAdapter(),
+      new InMemoryTenantStorageOperationRepository(),
     );
   });
 

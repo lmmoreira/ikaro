@@ -73,6 +73,7 @@ export class CompleteBookingUseCase {
 
     await this.tx.run(tenantId, async () => {
       await this.bookingRepo.save(booking);
+      await this.photoExistenceService.beginPhotoPromotion(tenantId, operations);
       await this.tx.scheduleAfterCommit(() =>
         this.photoExistenceService.executePhotoPromotion(operations),
       );

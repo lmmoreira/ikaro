@@ -35,7 +35,9 @@ services:
   gcs-emulator:
     image: fsouza/fake-gcs-server:latest
     container_name: ikaro-gcs
-    command: -scheme http -port 4443 -backend memory -external-url http://localhost:4443 -public-host localhost:4443
+    # -cors-headers: a signed upload PUT carries x-goog-if-generation-match (M27-S03c), which makes the
+    # browser send a preflight; the emulator allows only the headers it is told, as the bucket's CORS rule does.
+    command: -scheme http -port 4443 -backend memory -external-url http://localhost:4443 -public-host localhost:4443 -cors-headers x-goog-if-generation-match
     ports:
       - '4443:4443'
     healthcheck:

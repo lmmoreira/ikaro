@@ -136,6 +136,65 @@ describe('tenant upload reservation (integration)', () => {
     expect(await rows(otherTenant)).toHaveLength(1);
   });
 
+  it('pending_operation_settles_copy_and_promotion: a PROMOTING row stays outstanding whatever its age until settled', async () => {
+    const tenantId = uuidv7();
+    const path = `tmp/${tenantId}/u1/photo.jpg`;
+    await uploads.issueWriteUrl({ tenantId, storagePath: path, contentType: 'image/jpeg' });
+
+    await operations.beginPromotions(
+      tenantId,
+      [{ storagePath: path, generation: '7' }],
+      new Date(),
+    );
+
+    const [row] = await rows(tenantId);
+    expect(row).toMatchObject({ status: 'PROMOTING', generation: '7' });
+    const aDayLater = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await expect(operations.countOutstanding(tenantId, aDayLater)).resolves.toBe(1);
+
+    await operations.settle(tenantId, path);
+    expect(await rows(tenantId)).toEqual([]);
+    await expect(operations.countOutstanding(tenantId, aDayLater)).resolves.toBe(0);
+  });
+
+  it('beginPromotions records an upload that has no reservation (signed before tracking existed)', async () => {
+    const tenantId = uuidv7();
+    const path = `tmp/${tenantId}/legacy/photo.jpg`;
+
+    await operations.beginPromotions(
+      tenantId,
+      [{ storagePath: path, generation: '3' }],
+      new Date(),
+    );
+    await operations.beginPromotions(
+      tenantId,
+      [{ storagePath: path, generation: '3' }],
+      new Date(),
+    );
+
+    expect(await rows(tenantId)).toEqual([
+      expect.objectContaining({ storage_path: path, status: 'PROMOTING' }),
+    ]);
+  });
+
+  it('a stalled RESERVED row is not deleted as expired and still counts', async () => {
+    const tenantId = uuidv7();
+    await ds.query(
+      `INSERT INTO shared.tenant_storage_operations (tenant_id, id, storage_path, bucket, status, generation, expires_at)
+       VALUES ($1, $2, $3, 'private', 'RESERVED', NULL, now() - interval '1 hour')`,
+      [tenantId, uuidv7(), `tmp/${tenantId}/stalled/a.jpg`],
+    );
+
+    await uploads.issueWriteUrl({
+      tenantId,
+      storagePath: `tmp/${tenantId}/new/b.jpg`,
+      contentType: 'image/jpeg',
+    });
+
+    expect(await rows(tenantId)).toHaveLength(2);
+    await expect(operations.countOutstanding(tenantId, new Date())).resolves.toBe(2);
+  });
+
   it("countOutstanding counts only the tenant's unexpired reservations", async () => {
     const tenantId = uuidv7();
     await uploads.issueWriteUrl({

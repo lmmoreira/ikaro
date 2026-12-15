@@ -10,6 +10,7 @@ import {
 import { ServicePublicProfile } from '../../domain/service-public-profile.vo';
 import { ServiceImagePromotionService } from '../services/service-image-promotion.service';
 import { UpdateServicePublicPageUseCase } from './update-service-public-page.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000001';
 const TENANT_B = '10000000-0000-4000-8000-000000000002';
@@ -31,7 +32,7 @@ describe('UpdateServicePublicPageUseCase', () => {
       serviceRepo,
       bookingPlatform,
       txManager,
-      new ServiceImagePromotionService(storage),
+      new ServiceImagePromotionService(storage, new InMemoryTenantStorageOperationRepository()),
       storage,
     );
   });

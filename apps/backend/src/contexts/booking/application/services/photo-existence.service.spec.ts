@@ -1,6 +1,7 @@
 import { InMemoryStorageService } from '../../../../test/infrastructure/in-memory-storage.service';
 import { BookingPhotoNotUploadedError } from '../../domain/errors/booking-domain.error';
 import { PhotoExistenceService } from './photo-existence.service';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = 'tenant-a';
 const TENANT_B = 'tenant-b';
@@ -9,10 +10,12 @@ const BOOKING_ID = 'booking-1';
 describe('PhotoExistenceService', () => {
   let storageService: InMemoryStorageService;
   let service: PhotoExistenceService;
+  let operations: InMemoryTenantStorageOperationRepository;
 
   beforeEach(() => {
     storageService = new InMemoryStorageService();
-    service = new PhotoExistenceService(storageService);
+    operations = new InMemoryTenantStorageOperationRepository();
+    service = new PhotoExistenceService(storageService, operations);
   });
 
   describe('preparePhotoPromotion()', () => {
@@ -37,11 +40,13 @@ describe('PhotoExistenceService', () => {
       ]);
       expect(result.operations).toEqual([
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u1/photo1.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/u1/photo1.jpg`,
           sourceGeneration: generation1,
         },
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u2/photo2.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/u2/photo2.jpg`,
           sourceGeneration: generation2,
@@ -117,6 +122,7 @@ describe('PhotoExistenceService', () => {
       const sourceGeneration = storageService.markAsUploaded('tmp/tenant-a/u1/photo1.jpg');
       const operations = [
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u1/photo1.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/photo1.jpg`,
           sourceGeneration,
@@ -142,6 +148,7 @@ describe('PhotoExistenceService', () => {
 
       await service.executePhotoPromotion([
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u1/photo1.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/photo1.jpg`,
           sourceGeneration,
@@ -163,11 +170,13 @@ describe('PhotoExistenceService', () => {
         .mockResolvedValueOnce(undefined);
       const operations = [
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u1/a.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/a.jpg`,
           sourceGeneration: '1',
         },
         {
+          tenantId: TENANT_A,
           from: 'tmp/tenant-a/u2/b.jpg',
           to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/b.jpg`,
           sourceGeneration: '1',
@@ -180,6 +189,50 @@ describe('PhotoExistenceService', () => {
       // succeeded, so its tmp source must have been deleted for real (delete() isn't mocked).
       expect(storageService.deletedPaths).not.toContain(operations[0].from);
       expect(storageService.deletedPaths).toContain(operations[1].from);
+    });
+  });
+
+  describe('pending promotion record', () => {
+    const FROM = 'tmp/tenant-a/u1/photo1.jpg';
+    const operation = (sourceGeneration: string) => ({
+      tenantId: TENANT_A,
+      from: FROM,
+      to: `tenants/${TENANT_A}/bookings/${BOOKING_ID}/u1/photo1.jpg`,
+      sourceGeneration,
+    });
+
+    it('pending_operation_settles_copy_and_promotion: recorded before the copy, settled once it has returned', async () => {
+      const generation = storageService.markAsUploaded(FROM);
+      await service.beginPhotoPromotion(TENANT_A, [operation(generation)]);
+
+      expect(operations.all).toEqual([
+        expect.objectContaining({ storagePath: FROM, status: 'PROMOTING', generation }),
+      ]);
+      await expect(operations.countOutstanding(TENANT_A, new Date())).resolves.toBe(1);
+
+      await service.executePhotoPromotion([operation(generation)]);
+
+      expect(operations.all).toEqual([]);
+    });
+
+    it('a copy that failed still has a result, so its record is settled', async () => {
+      const generation = storageService.markAsUploaded(FROM);
+      await service.beginPhotoPromotion(TENANT_A, [operation(generation)]);
+      jest.spyOn(storageService, 'copy').mockRejectedValue(new Error('boom'));
+
+      await service.executePhotoPromotion([operation(generation)]);
+
+      expect(operations.all).toEqual([]);
+    });
+
+    it('a record that cannot be settled stays outstanding and does not fail the after-commit work', async () => {
+      const generation = storageService.markAsUploaded(FROM);
+      await service.beginPhotoPromotion(TENANT_A, [operation(generation)]);
+      jest.spyOn(operations, 'settle').mockRejectedValue(new Error('db down'));
+
+      await expect(service.executePhotoPromotion([operation(generation)])).resolves.toBeUndefined();
+
+      await expect(operations.countOutstanding(TENANT_A, new Date())).resolves.toBe(1);
     });
   });
 });

@@ -315,6 +315,7 @@ export async function persistRequestedBooking(
       lockState === 'HOLD' ? resolveHoldExpiresAt(serviceMap) : null,
     );
 
+    await deps.photoExistenceService.beginPhotoPromotion(tenantId, operations);
     await deps.tx.scheduleAfterCommit(() =>
       deps.photoExistenceService.executePhotoPromotion(operations),
     );

@@ -113,6 +113,7 @@ export class UpdateHotsiteContentUseCase {
 
       await this.hotsiteConfigRepo.save(config);
       if (leadFormConfig) await this.leadFormConfigRepo.save(leadFormConfig);
+      await this.imagePromotionService.beginImagePromotion(tenantId, promotions);
       await this.tx.scheduleAfterCommit(() =>
         this.imagePromotionService.executeImagePromotion(promotions, deletions),
       );

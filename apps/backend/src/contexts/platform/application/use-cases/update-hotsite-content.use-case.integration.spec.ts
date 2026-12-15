@@ -22,6 +22,7 @@ import { TypeOrmTenantRepository } from '../../infrastructure/repositories/typeo
 import { ILeadFormConfigRepository } from '../ports/lead-form-config-repository.port';
 import { LeadFormConfig } from '../../domain/lead-form-config.aggregate';
 import { UpdateHotsiteContentUseCase } from './update-hotsite-content.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 /** Forces a failure on the "second write" to prove the transaction genuinely wraps both saves. */
 class ThrowingLeadFormConfigRepository implements ILeadFormConfigRepository {
@@ -79,6 +80,7 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
         new InMemoryStorageService(),
         imagePathsService,
         new PackageTemplateCatalogueAdapter(),
+        new InMemoryTenantStorageOperationRepository(),
       ),
       new HotsiteImageUrlResolver(),
       new InMemoryStorageService(),
@@ -126,6 +128,7 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
         new InMemoryStorageService(),
         imagePathsService,
         new PackageTemplateCatalogueAdapter(),
+        new InMemoryTenantStorageOperationRepository(),
       ),
       new HotsiteImageUrlResolver(),
       new InMemoryStorageService(),
@@ -176,6 +179,7 @@ describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggre
         new InMemoryStorageService(),
         imagePathsService,
         new PackageTemplateCatalogueAdapter(),
+        new InMemoryTenantStorageOperationRepository(),
       ),
       new HotsiteImageUrlResolver(),
       new InMemoryStorageService(),

@@ -1,3 +1,4 @@
+import { uuidv7 } from '../../../shared/domain/uuid-v7';
 import type {
   ITenantStorageOperationRepository,
   TenantStorageOperation,
@@ -36,10 +37,38 @@ export class InMemoryTenantStorageOperationRepository implements ITenantStorageO
     return true;
   }
 
+  async beginPromotions(
+    tenantId: string,
+    promotions: ReadonlyArray<{ storagePath: string; generation: string }>,
+    expiresAt: Date,
+  ): Promise<void> {
+    for (const { storagePath, generation } of promotions) {
+      const existing = this.all.find(
+        (row) => row.tenantId === tenantId && row.storagePath === storagePath,
+      );
+      const id = existing?.id ?? uuidv7();
+      this.rows.set(this.key(tenantId, id), {
+        tenantId,
+        id,
+        storagePath,
+        bucket: 'private',
+        status: 'PROMOTING',
+        generation,
+        expiresAt,
+      });
+    }
+  }
+
+  async settle(tenantId: string, storagePath: string): Promise<void> {
+    for (const [key, row] of this.rows) {
+      if (row.tenantId === tenantId && row.storagePath === storagePath) this.rows.delete(key);
+    }
+  }
+
   async deleteExpired(tenantId: string, before: Date): Promise<number> {
     let removed = 0;
     for (const [key, row] of this.rows) {
-      if (row.tenantId === tenantId && row.expiresAt < before) {
+      if (row.tenantId === tenantId && row.status === 'READY' && row.expiresAt < before) {
         this.rows.delete(key);
         removed++;
       }
@@ -48,6 +77,8 @@ export class InMemoryTenantStorageOperationRepository implements ITenantStorageO
   }
 
   async countOutstanding(tenantId: string, now: Date): Promise<number> {
-    return this.all.filter((row) => row.tenantId === tenantId && row.expiresAt >= now).length;
+    return this.all.filter(
+      (row) => row.tenantId === tenantId && (row.status !== 'READY' || row.expiresAt >= now),
+    ).length;
   }
 }

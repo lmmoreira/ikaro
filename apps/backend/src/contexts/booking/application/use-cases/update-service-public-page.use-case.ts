@@ -73,7 +73,7 @@ export class UpdateServicePublicPageUseCase {
       if (published === false) current.unpublishPublicPage();
 
       await this.serviceRepo.save(current);
-      await this.scheduleStorageWork(prepared?.promotions ?? [], deletions);
+      await this.scheduleStorageWork(tenantId, prepared?.promotions ?? [], deletions);
       return current;
     });
 
@@ -115,10 +115,12 @@ export class UpdateServicePublicPageUseCase {
   }
 
   private async scheduleStorageWork(
+    tenantId: string,
     promotions: ImagePromotionOperation[],
     deletions: string[],
   ): Promise<void> {
     if (promotions.length === 0 && deletions.length === 0) return;
+    await this.imagePromotion.begin(tenantId, promotions);
     await this.tx.scheduleAfterCommit(() => this.imagePromotion.execute(promotions, deletions));
   }
 }

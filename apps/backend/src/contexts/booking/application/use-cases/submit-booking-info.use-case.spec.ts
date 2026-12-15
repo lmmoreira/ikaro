@@ -17,6 +17,7 @@ import {
 } from '../../domain/errors/booking-domain.error';
 import { PhotoExistenceService } from '../services/photo-existence.service';
 import { SubmitBookingInfoUseCase } from './submit-booking-info.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000501';
 const TENANT_B = '10000000-0000-4000-8000-000000000502';
@@ -44,7 +45,7 @@ describe('SubmitBookingInfoUseCase', () => {
     useCase = new SubmitBookingInfoUseCase(
       bookingRepo,
       new InMemoryTenantAdmittedTransaction(),
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
       new InMemoryServiceRepository(),
       occupancyRepo,
     );

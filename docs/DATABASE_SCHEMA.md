@@ -1602,7 +1602,7 @@ Transport infrastructure for the transactional outbox/inbox pattern (TD24) — n
 
 ### `shared.tenant_storage_operations`
 
-Upload reservations under the tenant write fence (M27-S03c, migration `1748500000054`): a path is reserved, an empty placeholder object is created in storage, and the placeholder's generation is recorded here before the signed `PUT` bound to it is issued. Rows live as long as the signed URL: the tenant's next reservation deletes its expired rows, and the purge's storage step reads `countOutstanding`.
+External storage work a tenant has outstanding, tracked to a definitive result under the tenant write fence (M27-S03c, migration `1748500000054`). An upload: a path is reserved (`RESERVED`), an empty placeholder object is created in storage, and the placeholder's generation is recorded (`READY`) before the signed `PUT` bound to it is issued. A promotion (the copy to the permanent path, including a booking photo featured into the gallery): recorded as `PROMOTING` in the transaction that saves the owning row, and removed when the copy has returned, whether it succeeded or failed. A placeholder call that failed is removed only once the object is confirmed gone. Time never settles `RESERVED` or `PROMOTING`: they stay counted by `countOutstanding` until a result, or until the purge's STORAGE step resolves them. A `READY` row also expires with its signed URL, and the tenant's next reservation deletes its expired `READY` rows.
 
 | Column | Type | Constraints |
 |--------|------|-------------|
@@ -1610,8 +1610,8 @@ Upload reservations under the tenant write fence (M27-S03c, migration `174850000
 | id | UUID | NOT NULL, part of the PK |
 | storage_path | TEXT | NOT NULL, `UNIQUE(tenant_id, storage_path)` |
 | bucket | VARCHAR(10) | NOT NULL, `CHECK IN ('private','public')` |
-| status | VARCHAR(10) | NOT NULL, `CHECK IN ('RESERVED','READY')` |
-| generation | TEXT | NULL exactly while `RESERVED` (`CHECK`) |
+| status | VARCHAR(10) | NOT NULL, `CHECK IN ('RESERVED','READY','PROMOTING')` |
+| generation | TEXT | NULL exactly while `RESERVED` (`CHECK`); for `PROMOTING` the source version the copy is pinned to |
 | expires_at | TIMESTAMPTZ | NOT NULL; `INDEX (tenant_id, expires_at)` |
 | created_at | TIMESTAMPTZ | NOT NULL, default `now()` |
 

@@ -1,10 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
+import {
+  type ITenantStorageOperationRepository,
+  TENANT_STORAGE_OPERATION_REPOSITORY,
+} from '../../../../shared/ports/tenant-storage-operation-repository.port';
+import { beginTenantPromotions } from '../../../../shared/utils/tenant-image-promotion';
 import { extractTenantIdFromTmpPath } from '../../../../shared/utils/extract-tenant-id-from-tmp-path';
 import { BookingPhotoNotUploadedError } from '../../domain/errors/booking-domain.error';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 
 export interface PhotoPromotionOperation {
+  tenantId: string;
   from: string;
   to: string;
   /** The generation the upload had when it was validated: the copy fails if it changed since. */
@@ -20,7 +26,11 @@ export interface PreparedPhotoPromotion {
 export class PhotoExistenceService {
   private readonly logger = new AppLogger(PhotoExistenceService.name);
 
-  constructor(@Inject(STORAGE_SERVICE) private readonly storageService: IStorageService) {}
+  constructor(
+    @Inject(STORAGE_SERVICE) private readonly storageService: IStorageService,
+    @Inject(TENANT_STORAGE_OPERATION_REPOSITORY)
+    private readonly operations: ITenantStorageOperationRepository,
+  ) {}
 
   /**
    * Pure validation + path computation — call before the aggregate is constructed/saved. No
@@ -51,15 +61,28 @@ export class PhotoExistenceService {
       const fileName = segments.pop()!;
       const uploadId = segments.pop()!;
       const permanentPath = `tenants/${tenantId}/bookings/${bookingId}/${uploadId}/${fileName}`;
-      operations.push({ from: path, to: permanentPath, sourceGeneration: state.generation });
+      operations.push({
+        tenantId,
+        from: path,
+        to: permanentPath,
+        sourceGeneration: state.generation,
+      });
       permanentPaths.push(permanentPath);
     }
     return { permanentPaths, operations };
   }
 
-  /** Actual copy+delete — call via scheduleAfterCommit(), only after the booking row is saved. Best-effort per file. */
+  /** Call inside the admitted transaction that saves the booking, before scheduling the copy. */
+  beginPhotoPromotion(tenantId: string, operations: PhotoPromotionOperation[]): Promise<void> {
+    return beginTenantPromotions(this.operations, tenantId, operations);
+  }
+
+  /**
+   * Actual copy+delete — call via scheduleAfterCommit(), only after the booking row is saved.
+   * Best-effort per file; each file's pending record is settled once its copy has returned.
+   */
   async executePhotoPromotion(operations: PhotoPromotionOperation[]): Promise<void> {
-    for (const { from, to, sourceGeneration } of operations) {
+    for (const { tenantId, from, to, sourceGeneration } of operations) {
       try {
         await this.storageService.copy(from, to, 'private', { sourceGeneration });
         await this.storageService.delete(from, 'private');
@@ -72,6 +95,19 @@ export class PhotoExistenceService {
           (err as Error).stack,
         );
       }
+      await this.settle(tenantId, from);
+    }
+  }
+
+  private async settle(tenantId: string, from: string): Promise<void> {
+    try {
+      await this.operations.settle(tenantId, from);
+    } catch (err) {
+      // The record stays outstanding, which is the safe direction: the purge resolves it.
+      this.logger.error(
+        `Failed to settle the promotion record of ${from}: ${(err as Error).message}`,
+        (err as Error).stack,
+      );
     }
   }
 }

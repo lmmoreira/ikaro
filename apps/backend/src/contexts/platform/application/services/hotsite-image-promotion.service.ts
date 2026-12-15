@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
 import {
+  beginTenantPromotions,
   executeTenantImagePromotion,
   ImagePromotionOperation,
   prepareTenantImagePromotion,
@@ -9,6 +10,10 @@ import { HotsiteImageNotUploadedError } from '../../domain/errors/platform-domai
 import { HotsiteBranding, HotsiteModule, HotsiteSeo } from '../../domain/hotsite-config.aggregate';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { ITemplateCatalogue, TEMPLATE_CATALOGUE } from '../ports/template-catalogue.port';
+import {
+  type ITenantStorageOperationRepository,
+  TENANT_STORAGE_OPERATION_REPOSITORY,
+} from '../../../../shared/ports/tenant-storage-operation-repository.port';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 
 export type { ImagePromotionOperation };
@@ -28,6 +33,8 @@ export class HotsiteImagePromotionService {
     @Inject(STORAGE_SERVICE) private readonly storageService: IStorageService,
     private readonly imagePathsService: HotsiteImagePathsService,
     @Inject(TEMPLATE_CATALOGUE) private readonly templateCatalogue: ITemplateCatalogue,
+    @Inject(TENANT_STORAGE_OPERATION_REPOSITORY)
+    private readonly operations: ITenantStorageOperationRepository,
   ) {}
 
   /**
@@ -113,11 +120,22 @@ export class HotsiteImagePromotionService {
     return oldPaths.filter((path) => !newPaths.includes(path) && path.startsWith(tenantPrefix));
   }
 
+  /** Call inside the admitted transaction that saves the config, before scheduling the copy. */
+  beginImagePromotion(tenantId: string, promotions: ImagePromotionOperation[]): Promise<void> {
+    return beginTenantPromotions(this.operations, tenantId, promotions);
+  }
+
   /**
    * Actual copy+delete — call via scheduleAfterCommit(), only after the config row is saved.
    * Best-effort per file (see executeTenantImagePromotion).
    */
   executeImagePromotion(promotions: ImagePromotionOperation[], deletions: string[]): Promise<void> {
-    return executeTenantImagePromotion(this.storageService, this.logger, promotions, deletions);
+    return executeTenantImagePromotion(
+      this.storageService,
+      this.operations,
+      this.logger,
+      promotions,
+      deletions,
+    );
   }
 }

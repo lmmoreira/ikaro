@@ -62,16 +62,28 @@ describe('TenantUploadService', () => {
     expect(storage.uploadedPaths).toEqual([]);
   });
 
-  it('a placeholder creation failure issues no URL and leaves an expiring reservation', async () => {
+  it('a placeholder creation failure issues no URL and settles the row once the path is confirmed gone', async () => {
     storage.placeholderError = new Error('storage down');
 
     await expect(issue()).rejects.toThrow('storage down');
 
     expect(storage.uploadedPaths).toEqual([]);
-    expect(fixture.operations.all).toEqual([expect.objectContaining({ status: 'RESERVED' })]);
+    expect(storage.deletedPaths).toEqual([PATH]);
+    expect(fixture.operations.all).toEqual([]);
   });
 
-  it("cleans only this tenant's expired reservations on the next reservation", async () => {
+  it('crash_after_placeholder_stays_outstanding: a failed cleanup leaves the row RESERVED and counted whatever its age', async () => {
+    storage.placeholderError = new Error('storage down');
+    jest.spyOn(storage, 'delete').mockRejectedValue(new Error('still down'));
+
+    await expect(issue()).rejects.toThrow('storage down');
+
+    expect(fixture.operations.all).toEqual([expect.objectContaining({ status: 'RESERVED' })]);
+    const aDayLater = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await expect(fixture.operations.countOutstanding(TENANT, aDayLater)).resolves.toBe(1);
+  });
+
+  it("cleans only this tenant's expired READY reservations on the next reservation", async () => {
     const expired = new Date(Date.now() - 60 * 60 * 1000);
     for (const tenantId of [TENANT, OTHER]) {
       await fixture.operations.insertReserved({
@@ -81,6 +93,7 @@ describe('TenantUploadService', () => {
         bucket: 'private',
         expiresAt: expired,
       });
+      await fixture.operations.markReady(tenantId, `${tenantId}-old`, '5');
     }
     const service = fixture.service;
 
@@ -101,5 +114,30 @@ describe('TenantUploadService', () => {
 
     await expect(fixture.operations.countOutstanding(TENANT, new Date())).resolves.toBe(1);
     await expect(fixture.operations.countOutstanding(OTHER, new Date())).resolves.toBe(0);
+  });
+
+  it('an expired RESERVED or PROMOTING row is neither cleaned nor forgotten: only a result settles it', async () => {
+    const expired = new Date(Date.now() - 60 * 60 * 1000);
+    await fixture.operations.insertReserved({
+      tenantId: TENANT,
+      id: 'reserved-old',
+      storagePath: `tmp/${TENANT}/old/reserved.jpg`,
+      bucket: 'private',
+      expiresAt: expired,
+    });
+    await fixture.operations.beginPromotions(
+      TENANT,
+      [{ storagePath: `tmp/${TENANT}/old/promoting.jpg`, generation: '9' }],
+      expired,
+    );
+
+    await issue();
+
+    const statuses = fixture.operations.all.map((row) => row.status).sort();
+    expect(statuses).toEqual(['PROMOTING', 'READY', 'RESERVED']);
+    await expect(fixture.operations.countOutstanding(TENANT, new Date())).resolves.toBe(3);
+
+    await fixture.operations.settle(TENANT, `tmp/${TENANT}/old/promoting.jpg`);
+    await expect(fixture.operations.countOutstanding(TENANT, new Date())).resolves.toBe(2);
   });
 });

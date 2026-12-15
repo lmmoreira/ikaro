@@ -30,6 +30,7 @@ import { HotsiteImagePromotionService } from '../services/hotsite-image-promotio
 import { HotsiteTemplateMaterializer } from '../services/hotsite-template-materializer.service';
 import { ApplyHotsiteTemplateUseCase } from './apply-hotsite-template.use-case';
 import { UpdateHotsiteContentUseCase } from './update-hotsite-content.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const PUBLIC_BASE = 'http://fake-public-gcs/ikaro-local-public/';
 
@@ -93,7 +94,12 @@ describe('ApplyHotsiteTemplateUseCase (integration — real Postgres)', () => {
           new InMemoryTenantAccessPort(),
         ),
         imagePathsService,
-        new HotsiteImagePromotionService(storage, imagePathsService, catalogue),
+        new HotsiteImagePromotionService(
+          storage,
+          imagePathsService,
+          catalogue,
+          new InMemoryTenantStorageOperationRepository(),
+        ),
         new HotsiteImageUrlResolver(),
         storage,
         ownerPolicy,

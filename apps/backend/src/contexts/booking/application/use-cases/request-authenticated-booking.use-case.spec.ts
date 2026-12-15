@@ -41,6 +41,7 @@ import {
 } from '../../domain/errors/booking-domain.error';
 import { BookingStatus } from '../../domain/booking.aggregate';
 import { RequestAuthenticatedBookingUseCase } from './request-authenticated-booking.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000200';
 const CUSTOMER_ID = '20000000-0000-4000-8000-000000000001';
@@ -87,7 +88,7 @@ describe('RequestAuthenticatedBookingUseCase', () => {
       closureRepo,
       openingRepo,
       new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       bookingRepo,
@@ -201,7 +202,7 @@ describe('RequestAuthenticatedBookingUseCase', () => {
       closureRepo,
       openingRepo,
       new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       bookingRepo,

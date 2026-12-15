@@ -34,6 +34,7 @@ import {
   BookingSlotClosedError,
 } from '../../domain/errors/booking-domain.error';
 import { createBookingAddress, persistRequestedBooking } from './booking-request.helpers';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000100';
 const BR_ADDRESS_SPEC = countrySpec('BR').address;
@@ -82,7 +83,10 @@ describe('persistRequestedBooking', () => {
     closureRepo = new InMemoryScheduleClosureRepository();
     openingRepo = new InMemoryScheduleOpeningRepository();
     slotConflictService = new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock());
-    photoExistenceService = new PhotoExistenceService(new InMemoryStorageService());
+    photoExistenceService = new PhotoExistenceService(
+      new InMemoryStorageService(),
+      new InMemoryTenantStorageOperationRepository(),
+    );
     // M22-S03: a service with zero resourceRequirements (every fixture here, and every real
     // service until a manager explicitly configures it) falls back to the tenant's LOCATION
     // resource during write-path resolution.

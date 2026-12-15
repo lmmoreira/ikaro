@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  type ITenantStorageOperationRepository,
+  TENANT_STORAGE_OPERATION_REPOSITORY,
+} from '../../../../shared/ports/tenant-storage-operation-repository.port';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { IStorageService, STORAGE_SERVICE } from '../../../../shared/ports/storage.service.port';
 import {
+  beginTenantPromotions,
   executeTenantImagePromotion,
   ImagePromotionOperation,
   prepareTenantImagePromotion,
@@ -26,7 +31,11 @@ export interface PreparedServiceImagePromotion {
 export class ServiceImagePromotionService {
   private readonly logger = new AppLogger(ServiceImagePromotionService.name);
 
-  constructor(@Inject(STORAGE_SERVICE) private readonly storageService: IStorageService) {}
+  constructor(
+    @Inject(STORAGE_SERVICE) private readonly storageService: IStorageService,
+    @Inject(TENANT_STORAGE_OPERATION_REPOSITORY)
+    private readonly operations: ITenantStorageOperationRepository,
+  ) {}
 
   private permanentPrefix(tenantId: string): string {
     return `tenants/${tenantId}/hotsite/${SERVICE_PROFILE_PURPOSE}/`;
@@ -71,8 +80,19 @@ export class ServiceImagePromotionService {
     );
   }
 
+  // Call inside the admitted transaction that saves the service, before scheduling the copy.
+  begin(tenantId: string, promotions: ImagePromotionOperation[]): Promise<void> {
+    return beginTenantPromotions(this.operations, tenantId, promotions);
+  }
+
   // Call via txManager.scheduleAfterCommit(), only once the service row is saved.
   execute(promotions: ImagePromotionOperation[], deletions: string[]): Promise<void> {
-    return executeTenantImagePromotion(this.storageService, this.logger, promotions, deletions);
+    return executeTenantImagePromotion(
+      this.storageService,
+      this.operations,
+      this.logger,
+      promotions,
+      deletions,
+    );
   }
 }

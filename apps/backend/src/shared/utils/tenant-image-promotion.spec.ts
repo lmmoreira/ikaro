@@ -1,6 +1,11 @@
 import { InMemoryStorageService } from '../../test/infrastructure/in-memory-storage.service';
 import { AppLogger } from '../observability/app-logger';
-import { executeTenantImagePromotion, prepareTenantImagePromotion } from './tenant-image-promotion';
+import {
+  beginTenantPromotions,
+  executeTenantImagePromotion,
+  prepareTenantImagePromotion,
+} from './tenant-image-promotion';
+import { InMemoryTenantStorageOperationRepository } from '../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT = '10000000-0000-4000-8000-000000000001';
 const OTHER_TENANT = '10000000-0000-4000-8000-000000000002';
@@ -27,6 +32,7 @@ describe('prepareTenantImagePromotion()', () => {
     const generation = storage.markAsUploaded(tmp);
 
     await expect(prepareTenantImagePromotion(storage, tmp, TENANT, rules())).resolves.toEqual({
+      tenantId: TENANT,
       from: tmp,
       to: `tenants/${TENANT}/hotsite/gallery/u1/a.webp`,
       sourceGeneration: generation,
@@ -77,6 +83,7 @@ describe('prepareTenantImagePromotion()', () => {
     ).rejects.toBeInstanceOf(InvalidPathError);
     await expect(prepareTenantImagePromotion(storage, right, TENANT, withPurpose)).resolves.toEqual(
       {
+        tenantId: TENANT,
         from: right,
         to: `tenants/${TENANT}/hotsite/service-profile/u1/a.webp`,
         sourceGeneration: rightGeneration,
@@ -123,8 +130,16 @@ describe('executeTenantImagePromotion()', () => {
 
     await executeTenantImagePromotion(
       storage,
+      new InMemoryTenantStorageOperationRepository(),
       logger,
-      [{ from: 'tmp/t/p/u/a.webp', to: 'tenants/t/hotsite/p/u/a.webp', sourceGeneration }],
+      [
+        {
+          tenantId: 't',
+          from: 'tmp/t/p/u/a.webp',
+          to: 'tenants/t/hotsite/p/u/a.webp',
+          sourceGeneration,
+        },
+      ],
       ['tenants/t/hotsite/p/old.webp'],
     );
 
@@ -147,13 +162,78 @@ describe('executeTenantImagePromotion()', () => {
     await expect(
       executeTenantImagePromotion(
         storage,
+        new InMemoryTenantStorageOperationRepository(),
         logger,
-        [{ from: 'tmp/t/p/u/a.webp', to: 'tenants/t/hotsite/p/u/a.webp', sourceGeneration: '1' }],
+        [
+          {
+            tenantId: 't',
+            from: 'tmp/t/p/u/a.webp',
+            to: 'tenants/t/hotsite/p/u/a.webp',
+            sourceGeneration: '1',
+          },
+        ],
         ['tenants/t/hotsite/p/old.webp'],
       ),
     ).resolves.toBeUndefined();
 
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(storage.deletedPaths).toEqual(['tenants/t/hotsite/p/old.webp']);
+  });
+
+  it('settles each promotion record once its copy has returned, whether it succeeded or failed', async () => {
+    const storage = new InMemoryStorageService();
+    const operations = new InMemoryTenantStorageOperationRepository();
+    const logger = new AppLogger('test');
+    jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const okGeneration = storage.markAsUploaded('tmp/t/p/u/ok.webp');
+    const failGeneration = storage.markAsUploaded('tmp/t/p/u/fail.webp');
+    const promotions = [
+      {
+        tenantId: 't',
+        from: 'tmp/t/p/u/ok.webp',
+        to: 'tenants/t/hotsite/p/u/ok.webp',
+        sourceGeneration: okGeneration,
+      },
+      {
+        tenantId: 't',
+        from: 'tmp/t/p/u/fail.webp',
+        to: 'tenants/t/hotsite/p/u/fail.webp',
+        sourceGeneration: failGeneration,
+      },
+    ];
+    await beginTenantPromotions(operations, 't', promotions);
+    expect(operations.all.map((row) => row.status)).toEqual(['PROMOTING', 'PROMOTING']);
+    jest.spyOn(storage, 'copy').mockImplementation(async (from) => {
+      if (from.endsWith('fail.webp')) throw new Error('boom');
+    });
+
+    await executeTenantImagePromotion(storage, operations, logger, promotions, []);
+
+    expect(operations.all).toEqual([]);
+  });
+
+  it('a record that cannot be settled stays outstanding and is logged, never thrown', async () => {
+    const storage = new InMemoryStorageService();
+    const operations = new InMemoryTenantStorageOperationRepository();
+    const logger = new AppLogger('test');
+    const errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const sourceGeneration = storage.markAsUploaded('tmp/t/p/u/a.webp');
+    const promotions = [
+      {
+        tenantId: 't',
+        from: 'tmp/t/p/u/a.webp',
+        to: 'tenants/t/hotsite/p/u/a.webp',
+        sourceGeneration,
+      },
+    ];
+    await beginTenantPromotions(operations, 't', promotions);
+    jest.spyOn(operations, 'settle').mockRejectedValue(new Error('db down'));
+
+    await expect(
+      executeTenantImagePromotion(storage, operations, logger, promotions, []),
+    ).resolves.toBeUndefined();
+
+    expect(errorSpy).toHaveBeenCalled();
+    await expect(operations.countOutstanding('t', new Date())).resolves.toBe(1);
   });
 });

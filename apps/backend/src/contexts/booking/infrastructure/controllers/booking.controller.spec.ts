@@ -38,6 +38,7 @@ import { BookingIntakeValidationService } from '../../application/services/booki
 import { PhotoExistenceService } from '../../application/services/photo-existence.service';
 import { BookingStatus } from '../../domain/booking.aggregate';
 import { IBookingCustomerPort } from '../../application/ports/booking-customer.port';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000110';
 const CUSTOMER_ID = '20000000-0000-4000-8000-000000000110';
@@ -97,7 +98,7 @@ describe('BookingController', () => {
         new InMemoryScheduleClosureRepository(),
         new InMemoryScheduleOpeningRepository(),
         new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-        new PhotoExistenceService(storageService),
+        new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
         new BookingQuoteService(),
         new BookingIntakeValidationService(intakeSchemaRepo),
         repo,
@@ -115,7 +116,7 @@ describe('BookingController', () => {
         new InMemoryScheduleClosureRepository(),
         new InMemoryScheduleOpeningRepository(),
         new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-        new PhotoExistenceService(storageService),
+        new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
         new BookingQuoteService(),
         new BookingIntakeValidationService(intakeSchemaRepo),
         repo,
@@ -182,7 +183,7 @@ describe('BookingController', () => {
       new InMemoryScheduleClosureRepository(),
       new InMemoryScheduleOpeningRepository(),
       new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       repo,
@@ -263,7 +264,7 @@ describe('BookingController', () => {
           new InMemoryScheduleClosureRepository(),
           new InMemoryScheduleOpeningRepository(),
           new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoB,
@@ -280,7 +281,7 @@ describe('BookingController', () => {
           new InMemoryScheduleClosureRepository(),
           new InMemoryScheduleOpeningRepository(),
           new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoB,
@@ -406,7 +407,7 @@ describe('BookingController', () => {
           new InMemoryScheduleClosureRepository(),
           new InMemoryScheduleOpeningRepository(),
           new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoC,
@@ -423,7 +424,7 @@ describe('BookingController', () => {
           new InMemoryScheduleClosureRepository(),
           new InMemoryScheduleOpeningRepository(),
           new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           new BookingQuoteService(),
           new BookingIntakeValidationService(intakeSchemaRepo),
           repoC,

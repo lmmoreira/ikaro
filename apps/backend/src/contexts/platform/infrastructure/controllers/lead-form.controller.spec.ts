@@ -21,6 +21,8 @@ import { TEMPLATE_CATALOGUE } from '../../application/ports/template-catalogue.p
 import { TENANT_REPOSITORY } from '../../application/ports/tenant-repository.port';
 import { PackageTemplateCatalogueAdapter } from '../adapters/package-template-catalogue.adapter';
 import { HotsiteContentReader } from '../../application/services/hotsite-content-reader.service';
+import { TENANT_STORAGE_OPERATION_REPOSITORY } from '../../../../shared/ports/tenant-storage-operation-repository.port';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 import { HotsiteImagePromotionService } from '../../application/services/hotsite-image-promotion.service';
 import { HotsiteImagePathsService } from '../../domain/services/hotsite-image-paths.service';
 import { HotsiteImageUrlResolver } from '../../domain/services/hotsite-image-url-resolver.service';
@@ -59,6 +61,10 @@ describe('LeadFormController', () => {
         { provide: TEMPLATE_CATALOGUE, useClass: PackageTemplateCatalogueAdapter },
         { provide: TRANSACTION_MANAGER, useValue: new InMemoryTransactionManager() },
         { provide: STORAGE_SERVICE, useValue: new InMemoryStorageService() },
+        {
+          provide: TENANT_STORAGE_OPERATION_REPOSITORY,
+          useValue: new InMemoryTenantStorageOperationRepository(),
+        },
         { provide: TENANT_SETTINGS_PORT, useValue: new InMemoryTenantSettingsPort() },
         HotsiteContentReader,
         HotsiteImagePathsService,

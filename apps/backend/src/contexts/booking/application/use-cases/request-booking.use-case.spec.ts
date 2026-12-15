@@ -49,6 +49,7 @@ import {
 } from '../../domain/errors/booking-domain.error';
 import { BookingStatus } from '../../domain/booking.aggregate';
 import { RequestBookingUseCase } from './request-booking.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000100';
 const CORRELATION_ID = 'corr-request-booking-test';
@@ -90,7 +91,7 @@ describe('RequestBookingUseCase', () => {
       closureRepo,
       openingRepo,
       new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       bookingRepo,

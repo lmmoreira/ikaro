@@ -1,10 +1,12 @@
 import { IStorageService } from '../ports/storage.service.port';
+import type { ITenantStorageOperationRepository } from '../ports/tenant-storage-operation-repository.port';
 import { AppLogger } from '../observability/app-logger';
 import { extractTenantIdFromTmpPath } from './extract-tenant-id-from-tmp-path';
 import { redactStoragePathForLogging } from './redact-storage-path-for-logging';
 import { HOTSITE_TMP_PATH_REGEX } from './tmp-path-regex';
 
 export interface ImagePromotionOperation {
+  tenantId: string;
   from: string;
   to: string;
   /** The generation the upload had when it was validated: the copy fails if it changed since. */
@@ -55,6 +57,7 @@ export async function prepareTenantImagePromotion(
     const state = await storageService.getObjectState(path, 'private');
     if (!state || state.size === 0) throw rules.invalidPathError(path);
     return {
+      tenantId,
       from: path,
       to: `tenants/${tenantId}/hotsite/${path.slice(tmpPrefix.length)}`,
       sourceGeneration: state.generation,
@@ -66,19 +69,46 @@ export async function prepareTenantImagePromotion(
   return null;
 }
 
+// A promotion's row lives until its copy has returned; the signed URL's own expiry is irrelevant to
+// it, so this only has to satisfy the column.
+const PROMOTION_RECORD_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * Records, under the tenant write fence, that these uploads are about to be copied. Call it inside
+ * the same admitted transaction that saves the owning row, before scheduling the copy: a tenant
+ * being purged is refused there, and a copy that starts is visible to the purge until it returns.
+ */
+export async function beginTenantPromotions(
+  operations: ITenantStorageOperationRepository,
+  tenantId: string,
+  promotions: ReadonlyArray<{ from: string; sourceGeneration: string }>,
+): Promise<void> {
+  await operations.beginPromotions(
+    tenantId,
+    promotions.map(({ from, sourceGeneration }) => ({
+      storagePath: from,
+      generation: sourceGeneration,
+    })),
+    new Date(Date.now() + PROMOTION_RECORD_TTL_MS),
+  );
+}
+
 /**
  * Actual copy+delete — call via scheduleAfterCommit(), only after the owning row is saved.
  * Best-effort per file: each operation catches its own error (never rethrows), so running them
- * concurrently is safe — there is no shared state and no ordering dependency between files.
+ * concurrently is safe — there is no shared state and no ordering dependency between files. Each
+ * file's pending record is settled once its copy has returned, whether it succeeded or failed; a
+ * copy that never returns (a crash) leaves the record outstanding for the purge to resolve.
  */
 export async function executeTenantImagePromotion(
   storageService: IStorageService,
+  operations: ITenantStorageOperationRepository,
   logger: AppLogger,
   promotions: ImagePromotionOperation[],
   deletions: string[],
 ): Promise<void> {
   await Promise.all(
-    promotions.map(async ({ from, to, sourceGeneration }) => {
+    promotions.map(async ({ tenantId, from, to, sourceGeneration }) => {
       try {
         await storageService.copy(from, to, 'public', { sourceGeneration });
         await storageService.delete(from, 'private');
@@ -91,6 +121,7 @@ export async function executeTenantImagePromotion(
           (err as Error).stack,
         );
       }
+      await settlePromotion(operations, logger, tenantId, from);
     }),
   );
 
@@ -107,4 +138,21 @@ export async function executeTenantImagePromotion(
       }
     }),
   );
+}
+
+async function settlePromotion(
+  operations: ITenantStorageOperationRepository,
+  logger: AppLogger,
+  tenantId: string,
+  from: string,
+): Promise<void> {
+  try {
+    await operations.settle(tenantId, from);
+  } catch (err) {
+    // The row stays outstanding, which is the safe direction: the purge resolves it.
+    logger.error(
+      `Failed to settle the promotion record of ${redactStoragePathForLogging(from)}: ${(err as Error).message}`,
+      (err as Error).stack,
+    );
+  }
 }

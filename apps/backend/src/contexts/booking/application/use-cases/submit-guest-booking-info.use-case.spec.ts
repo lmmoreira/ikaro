@@ -15,6 +15,7 @@ import {
 } from '../../domain/errors/booking-domain.error';
 import { PhotoExistenceService } from '../services/photo-existence.service';
 import { SubmitGuestBookingInfoUseCase } from './submit-guest-booking-info.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000021';
 const TENANT_B = '10000000-0000-4000-8000-000000000022';
@@ -50,7 +51,7 @@ describe('SubmitGuestBookingInfoUseCase', () => {
     useCase = new SubmitGuestBookingInfoUseCase(
       repo,
       txManager,
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
       new InMemoryServiceRepository(),
       occupancyRepo,
     );

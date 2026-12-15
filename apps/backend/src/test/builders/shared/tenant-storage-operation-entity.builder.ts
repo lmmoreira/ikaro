@@ -6,7 +6,7 @@ export class TenantStorageOperationEntityBuilder {
   private readonly id = uuidv7();
   private storagePath = 'tmp/tenant/upload/photo.jpg';
   private readonly bucket: 'private' | 'public' = 'private';
-  private status: 'RESERVED' | 'READY' = 'RESERVED';
+  private status: 'RESERVED' | 'READY' | 'PROMOTING' = 'RESERVED';
   private generation: string | null = null;
   private expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   private readonly createdAt = new Date();
@@ -23,6 +23,12 @@ export class TenantStorageOperationEntityBuilder {
 
   ready(generation: string): this {
     this.status = 'READY';
+    this.generation = generation;
+    return this;
+  }
+
+  promoting(generation: string): this {
+    this.status = 'PROMOTING';
     this.generation = generation;
     return this;
   }

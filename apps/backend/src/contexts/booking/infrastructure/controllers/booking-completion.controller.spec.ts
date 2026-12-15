@@ -31,6 +31,7 @@ import { PhotoExistenceService } from '../../application/services/photo-existenc
 import { BookingStatus } from '../../domain/booking.aggregate';
 import { BookingLineBuilder } from '../../../../test/builders/booking/booking-line.builder';
 import { Money } from '../../../../shared/value-objects/money';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const CUSTOMER_ID = '40000000-0000-4000-8000-000000000110';
 
@@ -118,7 +119,7 @@ describe('BookingCompletionController', () => {
         new CompleteBookingUseCase(
           bookingRepo,
           new InMemoryTenantAdmittedTransaction(),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
         ),
         new MarkBookingNoShowUseCase(bookingRepo, new InMemoryTenantAdmittedTransaction()),
         new CorrectBookingNoShowUseCase(bookingRepo, new InMemoryTenantAdmittedTransaction()),

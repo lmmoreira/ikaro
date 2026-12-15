@@ -38,10 +38,12 @@ export interface IssueWriteUrlInput {
  *    does, makes every URL issued for it fail: storage cannot recreate it, and generation zero
  *    ("create if absent") is never used.
  *
- * A promotion reads the object's state, rejects the empty placeholder and pins its copy to the
- * generation it read (`prepareTenantImagePromotion`, `PhotoExistenceService`). The reservation row
- * is not settled on promotion: it expires on its own and is deleted by the tenant's next
- * reservation; `countOutstanding` reports the live ones.
+ * A promotion reads the object's state, rejects the empty placeholder, pins its copy to the
+ * generation it read and records itself as PROMOTING under the fence before the copy starts
+ * (`prepareTenantImagePromotion`, `PhotoExistenceService`); the row is settled when the copy has
+ * returned. Every row stays outstanding until its work has a definitive result: a placeholder call
+ * that failed is settled only once the object is confirmed gone, and one lost to a crash stays
+ * RESERVED for the purge's STORAGE step to resolve (`countOutstanding`).
  */
 @Injectable()
 export class TenantUploadService {
@@ -75,8 +77,15 @@ export class TenantUploadService {
       });
     });
 
-    // 2. External work, outside every transaction and lock.
-    const placeholder = await this.storage.createPlaceholder(storagePath, bucket);
+    // 2. External work, outside every transaction and lock. A failed call is not a result: the
+    // object may exist anyway (a timeout after the server accepted it), so the row is settled only
+    // after the path is confirmed gone; otherwise it stays RESERVED and outstanding.
+    const placeholder = await this.storage
+      .createPlaceholder(storagePath, bucket)
+      .catch(async (error: unknown) => {
+        await this.cleanUp(tenantId, storagePath, bucket);
+        throw error;
+      });
 
     // 3. Record the generation under the fence, then sign. A purge admitted between 1 and here is
     // refused by this transaction, and the placeholder it may have outlived is removed.
@@ -90,17 +99,30 @@ export class TenantUploadService {
         if (!recorded) throw new Error(`Upload reservation ${operationId} is no longer pending`);
       });
     } catch (error) {
-      await this.storage.delete(storagePath, bucket).catch((cleanupError: unknown) => {
-        this.logger.warn('Could not remove an upload placeholder after a refused reservation', {
-          tenantId,
-          error: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
-        });
-      });
+      await this.cleanUp(tenantId, storagePath, bucket);
       throw error;
     }
 
     return this.storage.generateWriteSignedUrl(storagePath, contentType, bucket, {
       ifGenerationMatch: placeholder.generation,
     });
+  }
+
+  // Removes the object and settles its row only when the removal is confirmed; a failed removal
+  // leaves the row outstanding so the purge does not treat the path as clean.
+  private async cleanUp(
+    tenantId: string,
+    storagePath: string,
+    bucket: 'private' | 'public',
+  ): Promise<void> {
+    try {
+      await this.storage.delete(storagePath, bucket);
+      await this.operations.settle(tenantId, storagePath);
+    } catch (cleanupError) {
+      this.logger.warn('Could not settle an upload reservation; it stays outstanding', {
+        tenantId,
+        error: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+      });
+    }
   }
 }

@@ -48,6 +48,7 @@ import { BookingIntakeValidationService } from '../services/booking-intake-valid
 import { PhotoExistenceService } from '../services/photo-existence.service';
 import { CreateBookingByStaffUseCase } from './create-booking-by-staff.use-case';
 import { RequestAuthenticatedBookingUseCase } from './request-authenticated-booking.use-case';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000390';
 const CUSTOMER_ID = '20000000-0000-4000-8000-000000000390';
@@ -95,7 +96,7 @@ describe('CreateBookingByStaffUseCase', () => {
       closureRepo,
       openingRepo,
       new BookingSlotConflictService(occupancyRepo, new InMemoryTenantLock()),
-      new PhotoExistenceService(storageService),
+      new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
       new BookingQuoteService(),
       new BookingIntakeValidationService(intakeSchemaRepo),
       bookingRepo,

@@ -22,6 +22,7 @@ import { SubmitGuestBookingInfoUseCase } from '../../application/use-cases/submi
 import { BookingSlotConflictService } from '../../application/services/booking-slot-conflict.service';
 import { PhotoExistenceService } from '../../application/services/photo-existence.service';
 import { BookingStatus } from '../../domain/booking.aggregate';
+import { InMemoryTenantStorageOperationRepository } from '../../../../test/repositories/shared/in-memory-tenant-storage-operation.repository';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000110';
 const TENANT_B = '10000000-0000-4000-8000-000000000111';
@@ -80,14 +81,14 @@ describe('BookingLifecycleController', () => {
         submitBookingInfo: new SubmitBookingInfoUseCase(
           repo,
           new InMemoryTenantAdmittedTransaction(),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           fixtures.serviceRepo,
           occupancyRepo,
         ),
         submitGuestBookingInfo: new SubmitGuestBookingInfoUseCase(
           repo,
           new InMemoryTenantAdmittedTransaction(),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           fixtures.serviceRepo,
           occupancyRepo,
         ),
@@ -215,14 +216,14 @@ describe('BookingLifecycleController', () => {
         new SubmitBookingInfoUseCase(
           bookingRepoB,
           new InMemoryTenantAdmittedTransaction(),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           fixturesB.serviceRepo,
           occupancyRepoB,
         ),
         new SubmitGuestBookingInfoUseCase(
           bookingRepoB,
           new InMemoryTenantAdmittedTransaction(),
-          new PhotoExistenceService(storageService),
+          new PhotoExistenceService(storageService, new InMemoryTenantStorageOperationRepository()),
           fixturesB.serviceRepo,
           occupancyRepoB,
         ),

@@ -70,6 +70,7 @@ export class SubmitGuestBookingInfoUseCase {
         { serviceRepo: this.serviceRepo, occupancyRepo: this.occupancyRepo },
         booking,
       );
+      await this.photoExistenceService.beginPhotoPromotion(input.tenantId, operations);
       await this.tx.scheduleAfterCommit(() =>
         this.photoExistenceService.executePhotoPromotion(operations),
       );
