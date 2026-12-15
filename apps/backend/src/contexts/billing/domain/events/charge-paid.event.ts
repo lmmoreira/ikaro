@@ -48,8 +48,7 @@ export class ChargePaid extends DomainEvent<ChargePaidData> {
     paidAt: Date,
     receiptUrl: string | null,
     recipientEmail: string | null,
-    exempt: boolean,
-    purging = false,
+    flags: { readonly exempt: boolean; readonly purging?: boolean },
   ): ChargePaid {
     return new ChargePaid(charge.tenantId, correlationId, {
       chargeId: charge.id,
@@ -59,8 +58,8 @@ export class ChargePaid extends DomainEvent<ChargePaidData> {
       paidAt: paidAt.toISOString(),
       receiptUrl,
       recipientEmail,
-      exempt,
-      purging,
+      exempt: flags.exempt,
+      purging: flags.purging ?? false,
     });
   }
 }

@@ -45,6 +45,7 @@ describe('applyChargeFact for a subscription with a purge requested (M27-S03b)',
       ['PERIOD', 'ACTIVE', period],
       ['PERIOD', 'PAST_DUE', period],
       ['PERIOD', 'SUSPENDED', period],
+      ['RECOVERY', 'PAST_DUE', recovery],
       ['RECOVERY', 'SUSPENDED', recovery],
       ['RECOVERY', 'ACTIVE', recovery],
     ] as const)(

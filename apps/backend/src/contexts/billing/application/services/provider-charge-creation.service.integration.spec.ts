@@ -409,13 +409,21 @@ describe('ProviderChargeCreationService (integration): a purge requested around 
 
     const creating = run(charge.id);
     const holderPid = await locked;
+    let chargeRowFree = false;
     try {
       await waitForParkedBehind(world.ds, holderPid);
+      // B-R1 before B-C1: the parked creation holds no charge lock yet, so another transaction can
+      // take the row at once; a reversed order would make this NOWAIT fail with a lock error.
+      await world.ds.transaction((manager) =>
+        manager.query('SELECT 1 FROM billing.charges WHERE id = $1 FOR UPDATE NOWAIT', [charge.id]),
+      );
+      chargeRowFree = true;
     } finally {
       release();
       await marking;
     }
 
+    expect(chargeRowFree).toBe(true);
     await expect(creating).resolves.toBe('CANCELED');
     const [row] = await world.chargeRows(tenant.tenantId);
     expect(row.status).toBe('CANCELED');

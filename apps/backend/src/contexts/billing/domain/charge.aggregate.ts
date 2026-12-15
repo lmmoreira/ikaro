@@ -265,16 +265,10 @@ export class Charge extends AggregateRoot {
     this._receiptUrl = receiptUrl;
     this._providerCancelPending = false;
     this.addDomainEvent(
-      ChargePaid.forCharge(
-        this,
-        correlationId,
-        method,
-        paidAt,
-        receiptUrl,
-        recipientEmail,
+      ChargePaid.forCharge(this, correlationId, method, paidAt, receiptUrl, recipientEmail, {
         exempt,
         purging,
-      ),
+      }),
     );
   }
 

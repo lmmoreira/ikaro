@@ -45,7 +45,7 @@ describe('ChargePaid', () => {
       new Date('2026-03-10T15:00:00Z'),
       null,
       'billing@example.test',
-      false,
+      { exempt: false },
     );
 
     expect(event).toMatchObject({ tenantId: 'tenant-1', correlationId: 'corr-1' });
@@ -70,8 +70,7 @@ describe('ChargePaid', () => {
       new Date('2026-03-10T15:00:00Z'),
       null,
       null,
-      false,
-      true,
+      { exempt: false, purging: true },
     );
 
     expect(event.data.purging).toBe(true);
