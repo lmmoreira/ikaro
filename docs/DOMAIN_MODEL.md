@@ -1772,7 +1772,7 @@ Subscription {
   subscriptionId:    SubscriptionId
   tenantId:          TenantId          -- exactly one per tenant (UNIQUE)
   status:            'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED'
-  suspensionReason:  'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR' | null   -- non-null iff SUSPENDED
+  suspensionReason:  'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR' | null   -- non-null iff SUSPENDED; M27-S16b adds 'SELF_DISCARD'
   countryCode:       CountryCode       -- fixed at start
   currency:          'BRL' | 'USD'     -- fixed at start (BR -> BRL, US -> USD)
   timezone:          IANA zone         -- snapshot of the tenant timezone, IMMUTABLE; every period boundary is local midnight in it; the BOOKING cap date (`bookableUntil`) is derived in it; `Tenant.updateSettings` refuses a change of the tenant's zone (TD61), so the two agree unless the tenant was edited before that guard (an operator corrects it, by runbook: `docs/RUNBOOKS.md` § Correct a tenant's timezone (operator))
@@ -1847,7 +1847,8 @@ Items hold only the *selected plan*. There are **no trial rows** (trial access c
 | `SUSPENDED` (`OPERATOR`) → `TRIALING` | `unsuspend` while `trialEndsAt` is still in the future (otherwise it lands in `ACTIVE`, above) | operator |
 | any → `ACTIVE` (exempt) | `setExempt`: free access, never charged; clears the trial, period and due fields, replaces the plan and, when it ends a suspension, raises `SubscriptionReactivated` | operator |
 | exempt → `TRIALING` | `clearExempt`: a fresh 14-day first-selection window, default paid items in place of the open-ended ones; never for the `PLATFORM_OWNER_TENANT_SLUG` tenant | operator |
-| `SUSPENDED` → (denied, then erased) | purge, self-service discard or operator delete (`purge_requested_at` set; the status itself does not change, and an `exempt` or `TRIALING` tenant is denied the same way) | purge coordinator (M27) |
+| `TRIALING` / `SUSPENDED` → `SUSPENDED` (`SELF_DISCARD`) *(M27-S16b, planned)* | the manager's discard of a never-paid tenant (UC-141): suspends a `TRIALING` tenant, or changes the reason of a never-paid suspended one keeping its `suspended_at` | manager |
+| `SUSPENDED` → (denied, then erased) | age purge, the sweep's purge of a discarded trial, or operator delete (`purge_requested_at` set; the status itself does not change; the tenant has been `SUSPENDED` for at least 24 hours, an `exempt` or active one is refused first) | purge coordinator (M27) |
 
 **Operator edge cases settled in M25-S08** (the transition table above does not say): an operator `suspend` of a subscription that is already `SUSPENDED`, for any reason, changes nothing and raises no event (`suspendByOperator` returns `false`): converting a payment suspension into an `OPERATOR` one would let the operator lift it with `unsuspend` and restore access without a payment, which UC-111 forbids, so a `NON_PAYMENT` suspension keeps its reason, its `suspendedAt` and its payment-lifts-it rule. An `unsuspend` returns the subscription to `TRIALING` when its `trialEndsAt` is still in the future (the trial was never consumed, so `ACTIVE` with items that only start at `trialEndsAt` would entitle nothing), otherwise to `ACTIVE`; either way the reason, `suspendedAt` and both purge-warning marks are cleared.
 

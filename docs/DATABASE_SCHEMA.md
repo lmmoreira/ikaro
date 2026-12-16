@@ -1340,7 +1340,7 @@ A separate aggregate from `subscriptions` (different actor, different reasons to
 | id | UUID | PRIMARY KEY |
 | tenant_id | UUID | NOT NULL, `UQ_billing_subscriptions_tenant`; also UNIQUE (tenant_id, id) |
 | status | VARCHAR(12) | NOT NULL — `TRIALING` \| `ACTIVE` \| `PAST_DUE` \| `SUSPENDED` |
-| suspension_reason | VARCHAR(20) | NULLABLE — `NON_PAYMENT` \| `CANCELED` \| `PAYMENT_REVERSED` \| `OPERATOR`; CHECK: NOT NULL iff status = `'SUSPENDED'` |
+| suspension_reason | VARCHAR(20) | NULLABLE — `NON_PAYMENT` \| `CANCELED` \| `PAYMENT_REVERSED` \| `OPERATOR` (`SELF_DISCARD` is added by M27-S16b, planned); CHECK: NOT NULL iff status = `'SUSPENDED'` |
 | country_code | CHAR(2) | NOT NULL — fixed at start |
 | currency | CHAR(3) | NOT NULL — fixed at start |
 | timezone | VARCHAR(64) | NOT NULL — IANA zone copied from `TenantProvisioned`, **immutable**; every "tenant-local" value here uses it |
@@ -1541,7 +1541,7 @@ Types are the minimum M25-S03 needs (the discovery data model lists column names
 | Column | Allowed values |
 |---|---|
 | `subscriptions.status` | `TRIALING`, `ACTIVE`, `PAST_DUE`, `SUSPENDED` |
-| `subscriptions.suspension_reason` | `NON_PAYMENT`, `CANCELED`, `PAYMENT_REVERSED`, `OPERATOR` (`CHK_billing_subscriptions_suspension_reason_value`); NOT NULL iff `status = 'SUSPENDED'` (`CHK_billing_subscriptions_suspension_reason`) |
+| `subscriptions.suspension_reason` | `NON_PAYMENT`, `CANCELED`, `PAYMENT_REVERSED`, `OPERATOR` (`CHK_billing_subscriptions_suspension_reason_value`; M27-S16b adds `SELF_DISCARD` with an expand-only migration, planned); NOT NULL iff `status = 'SUSPENDED'` (`CHK_billing_subscriptions_suspension_reason`) |
 | `subscriptions.cycle`, `feature_prices.cycle` | `MONTHLY` |
 | `subscription_items.feature_key`, `charge_lines.feature_key`, `feature_prices.feature_key` | the `FeatureKey` set (`closed-enum-registry` mirror) |
 | `charges.kind` | `PERIOD`, `RECOVERY` |
