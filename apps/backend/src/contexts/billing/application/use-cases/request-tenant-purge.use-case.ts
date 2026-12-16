@@ -37,7 +37,11 @@ export interface RequestTenantPurgeUseCaseResult {
  * `Subscription.assertPurgeAdmissible` applies the reason's own rule; then, in the same
  * transaction, the job is inserted `REQUESTED` (B-Q1 is the backstop for a second one),
  * `purge_requested_at` is set and `TenantPurgeRequested` is enqueued in the outbox. From that
- * commit the tenant is denied under every policy (M27-S03). It reads no feature flag: the callers
+ * commit the tenant is denied under every policy (M27-S03), on every instance once its cached
+ * access answer expires: a `SUSPENDED` answer is cached up to 10 s (`CachingSubscriptionRepository`),
+ * and the purge starts at least 24 h after the suspension, so nothing is in flight in that window;
+ * reactivation, unsuspend and the payment link read the subscription under B-R1 and refuse at once.
+ * It reads no feature flag: the callers
  * do. Ikaro's own tenant is resolved before the transaction through the existing platform port
  * (a cross-context read, never inside the locked section), like `SetTenantExemptUseCase`.
  *

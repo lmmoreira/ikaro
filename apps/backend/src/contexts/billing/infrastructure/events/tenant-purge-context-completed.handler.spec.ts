@@ -32,6 +32,8 @@ describe('TenantPurgeContextCompletedHandler', () => {
     eventBus = new InMemoryEventBus();
     handler = new TenantPurgeContextCompletedHandler(
       eventBus,
+      // The handler only calls execute(); the recording double stands in for the class, whose
+      // constructor needs the whole persistence graph a handler spec has no reason to build.
       useCase as unknown as RecordTenantPurgeStepUseCase,
     );
     jest.spyOn(AppLogger.prototype, 'error').mockImplementation();

@@ -51,6 +51,8 @@ describe('TypeOrmTenantPurgeWorkRepository', () => {
       .withLeaseGeneration(3)
       .build();
     const findOne = jest.fn().mockResolvedValue(entity);
+    // One-method stubs cast once, the repo-wide boundary for an adapter unit spec; the behaviour is
+    // proven against real Postgres by the adapter's integration spec.
     const manager = { findOne } as unknown as EntityManager;
     const pooledRepo = new TypeOrmTenantPurgeWorkRepository({
       manager,

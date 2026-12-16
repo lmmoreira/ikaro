@@ -102,7 +102,9 @@ describe('RequestTenantPurgeUseCase (integration): lock B-R1 against the writers
       if (end.jobs === 1) {
         expect(end).toEqual({ status: 'SUSPENDED', purgeRequested: true, jobs: 1 });
         expect(purge.status).toBe('fulfilled');
+        // Refused by the purge guard, not by a deadlock (40P01) or any other failure.
         expect(lift.status).toBe('rejected');
+        expect((lift as PromiseRejectedResult).reason).toBeInstanceOf(PurgeInProgressError);
       } else {
         expect(end).toEqual({ status: 'ACTIVE', purgeRequested: false, jobs: 0 });
         expect(lift.status).toBe('fulfilled');
