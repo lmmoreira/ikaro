@@ -1,4 +1,5 @@
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { OUTBOX_PUBLISH_CHUNK_SIZE } from '../../../../shared/utils/publish-to-outbox-in-chunks';
@@ -22,13 +23,21 @@ describe('NotifyExpiringPointsJob', () => {
   let outboxPublisher: InMemoryEventBus;
   let settingsPort: InMemoryLoyaltyPlatformPort;
   let txManager: InMemoryTransactionManager;
+  let tenantAccess: InMemoryTenantAccessPort;
 
   beforeEach(() => {
     entryRepo = new InMemoryLoyaltyEntryRepository();
     outboxPublisher = new InMemoryEventBus();
     settingsPort = new InMemoryLoyaltyPlatformPort();
     txManager = new InMemoryTransactionManager();
-    job = new NotifyExpiringPointsJob(entryRepo, outboxPublisher, settingsPort, txManager);
+    tenantAccess = new InMemoryTenantAccessPort();
+    job = new NotifyExpiringPointsJob(
+      entryRepo,
+      outboxPublisher,
+      settingsPort,
+      txManager,
+      tenantAccess,
+    );
   });
 
   it('writes a tenant with more customers than one chunk in several transactions', async () => {
@@ -263,6 +272,70 @@ describe('NotifyExpiringPointsJob', () => {
       (e) => e.eventName === 'PointsExpiringSoon',
     ) as PointsExpiringSoon[];
     expect(events[0].data.customerId).toBe(CUSTOMER_2);
+  });
+
+  describe('a tenant with a purge requested (M27-S21)', () => {
+    async function seedExpiring(tenantId: string, customerId: string) {
+      await entryRepo.save(
+        new LoyaltyEntryBuilder()
+          .withTenantId(tenantId)
+          .withCustomerId(customerId)
+          .withPoints(10)
+          .withExpiresAt(soon(3))
+          .build(),
+      );
+    }
+
+    it('writes no PointsExpiringSoon for it and still warns every other tenant', async () => {
+      await seedExpiring(TENANT_A, CUSTOMER_1);
+      await seedExpiring(TENANT_B, CUSTOMER_2);
+      tenantAccess.seedPurging(TENANT_A);
+
+      const result = await job.run();
+
+      const published = outboxPublisher.published.filter(
+        (event): event is PointsExpiringSoon => event instanceof PointsExpiringSoon,
+      );
+      expect(published.map((event) => event.tenantId)).toEqual([TENANT_B]);
+      expect(result.customersNotified).toBe(1);
+    });
+
+    it('still warns a suspended tenant that has no purge requested', async () => {
+      await seedExpiring(TENANT_A, CUSTOMER_1);
+      tenantAccess.seedSuspended(TENANT_A);
+
+      const result = await job.run();
+
+      expect(result.customersNotified).toBe(1);
+    });
+
+    it('logs one job_skipped_purge line per skipped tenant', async () => {
+      await seedExpiring(TENANT_A, CUSTOMER_1);
+      await seedExpiring(TENANT_A, CUSTOMER_2);
+      tenantAccess.seedPurging(TENANT_A);
+      const logSpy = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
+
+      await job.run();
+
+      expect(
+        logSpy.mock.calls.filter(([message]) => String(message).includes('warning skipped')),
+      ).toEqual([
+        [
+          'Points-expiring warning skipped: a purge is requested for the tenant',
+          { event: 'job_skipped_purge', job: 'NotifyExpiringPointsJob', tenantId: TENANT_A },
+        ],
+      ]);
+      logSpy.mockRestore();
+    });
+
+    it('fails the run before any read or write when the purge list cannot be read', async () => {
+      await seedExpiring(TENANT_A, CUSTOMER_1);
+      tenantAccess.batchReadError = new Error('billing unreachable');
+
+      await expect(job.run()).rejects.toThrow('billing unreachable');
+
+      expect(outboxPublisher.published).toEqual([]);
+    });
   });
 
   describe('failure isolation (TD60-S01)', () => {

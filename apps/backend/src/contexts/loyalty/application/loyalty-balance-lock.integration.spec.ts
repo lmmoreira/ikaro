@@ -208,6 +208,7 @@ describe('Loyalty balance row lock (integration, H7)', () => {
       expiryLogRepo,
       new InMemoryExpirySweepStateRepository(),
       txManager,
+      new InMemoryTenantAccessPort(),
     );
   }
 

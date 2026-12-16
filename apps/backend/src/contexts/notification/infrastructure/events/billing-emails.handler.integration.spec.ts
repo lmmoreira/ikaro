@@ -202,6 +202,50 @@ describe('Billing emails to the manager (integration)', () => {
     },
   );
 
+  // M27-S21: a Billing e-mail event delivered after the tenant's purge was requested is dropped by
+  // the real gate before the use case runs: no notification_logs row, no e-mail, no template read.
+  it.each(cases)(
+    '%s for a tenant with a purge requested writes no row and sends no email (M27-S21)',
+    async (_name, build) => {
+      access.seedPurging(tenantA.tenantId);
+      const event = build(tenantA.tenantId);
+
+      await eventBus.publish(event);
+
+      expect(await logsFor(tenantA.tenantId, event.eventId)).toEqual([]);
+      expect(dispatcher.dispatched).toEqual([]);
+    },
+  );
+
+  it('a purge on tenant A does not stop the same event for tenant B (tenant isolation, M27-S21)', async () => {
+    access.seedPurging(tenantA.tenantId);
+    const event = new ChargePaidEventBuilder()
+      .withTenantId(tenantB.tenantId)
+      .withRecipientEmail(null)
+      .build();
+
+    await eventBus.publish(event);
+
+    expect(await logsFor(tenantB.tenantId, event.eventId)).toHaveLength(1);
+    expect(dispatcher.dispatched.map((m) => m.to)).toEqual([tenantB.managerEmail]);
+  });
+
+  it('a lookup that fails for a purge-gated e-mail fails the delivery instead of sending (M27-S21 fail closed)', async () => {
+    access.getAccessError = new Error('billing unreachable');
+    const event = new ChargePaidEventBuilder()
+      .withTenantId(tenantA.tenantId)
+      .withRecipientEmail(null)
+      .build();
+    try {
+      await eventBus.publish(event);
+    } finally {
+      access.getAccessError = null;
+    }
+
+    expect(dispatcher.dispatched).toEqual([]);
+    expect(await logsFor(tenantA.tenantId, event.eventId)).toEqual([]);
+  });
+
   it('goes to the event billing email instead of the managers when it has one', async () => {
     const event = new ChargePaidEventBuilder()
       .withTenantId(tenantA.tenantId)

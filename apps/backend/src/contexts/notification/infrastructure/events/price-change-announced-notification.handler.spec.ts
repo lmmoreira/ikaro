@@ -57,7 +57,7 @@ describe('PriceChangeAnnouncedNotificationHandler', () => {
       expect.objectContaining({
         eventName: 'SubscriptionPriceChangeAnnounced',
         consumerName: 'send-price-change-announced-notification',
-        options: { skipWhenSuspended: false },
+        options: { skipWhenSuspended: false, skipWhenPurging: true },
       }),
     ]);
   });

@@ -22,7 +22,7 @@ export class SubscriptionSuspendedTenantUnavailableHandler implements OnModuleIn
       SubscriptionSuspended.name,
       (event) => this.handle(event),
       SubscriptionSuspendedTenantUnavailableHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

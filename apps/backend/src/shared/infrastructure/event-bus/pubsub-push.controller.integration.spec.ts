@@ -68,6 +68,7 @@ describe('PubSubPushController (integration)', () => {
   let app: INestApplication;
   let handlerSpy: jest.Mock;
   let gatedHandlerSpy: jest.Mock;
+  let purgeGatedHandlerSpy: jest.Mock;
   let access: InMemoryTenantAccessPort;
 
   beforeAll(async () => {
@@ -94,6 +95,11 @@ describe('PubSubPushController (integration)', () => {
     bus.subscribe(StubEvent.name, gatedHandlerSpy, 'gated-consumer', {
       skipWhenSuspended: true,
     });
+    purgeGatedHandlerSpy = jest.fn().mockResolvedValue(undefined);
+    bus.subscribe(StubEvent.name, purgeGatedHandlerSpy, 'purge-gated-consumer', {
+      skipWhenSuspended: false,
+      skipWhenPurging: true,
+    });
 
     app = moduleRef.createNestApplication();
     await app.init();
@@ -107,6 +113,8 @@ describe('PubSubPushController (integration)', () => {
     handlerSpy.mockClear();
     handlerSpy.mockResolvedValue(undefined);
     gatedHandlerSpy.mockClear();
+    purgeGatedHandlerSpy.mockClear();
+    access.getAccessError = null;
     access.reactivate('tenant-1');
   });
 
@@ -154,6 +162,52 @@ describe('PubSubPushController (integration)', () => {
         .expect(204);
 
       expect(handlerSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // M27-S21: a skipWhenPurging subscription over the real push path. A purging tenant is
+  // acknowledged (204) and never reaches the handler; an unreadable access answer is a 5xx so
+  // Pub/Sub redelivers (fail closed), and the redelivery after recovery runs the handler once.
+  describe('skipWhenPurging on the push path (M27-S21)', () => {
+    const pushBody = (): Record<string, unknown> => ({
+      message: {
+        data: encode(new StubEvent({ value: 'purge' })),
+        messageId: 'm-purge',
+        attributes: {},
+      },
+      subscription: 'projects/ikaro-local/subscriptions/ikaro-StubEvent-purge-gated-consumer',
+    });
+    const push = () =>
+      request(app.getHttpServer())
+        .post('/pubsub/push')
+        .set('Authorization', 'Bearer fake-valid-token')
+        .send(pushBody());
+
+    it('acknowledges (204) a purging tenant without running the handler', async () => {
+      access.seedPurging('tenant-1');
+
+      await push().expect(204);
+
+      expect(purgeGatedHandlerSpy).not.toHaveBeenCalled();
+    });
+
+    it('still runs the handler for a tenant that is only suspended', async () => {
+      access.seedSuspended('tenant-1');
+
+      await push().expect(204);
+
+      expect(purgeGatedHandlerSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns 5xx with no side effect while the access read fails, then runs the handler once after recovery', async () => {
+      access.getAccessError = new Error('billing unreachable');
+
+      await push().expect(500);
+      expect(purgeGatedHandlerSpy).not.toHaveBeenCalled();
+
+      access.getAccessError = null;
+      await push().expect(204);
+      expect(purgeGatedHandlerSpy).toHaveBeenCalledTimes(1);
     });
   });
 

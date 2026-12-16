@@ -6,6 +6,7 @@ import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
 import { GetBookableUntilUseCase } from '../../application/use-cases/get-bookable-until.use-case';
 import { GetTenantAccessUseCase } from '../../application/use-cases/get-tenant-access.use-case';
+import { ListPurgingTenantIdsUseCase } from '../../application/use-cases/list-purging-tenant-ids.use-case';
 import { ListSuspendedTenantIdsUseCase } from '../../application/use-cases/list-suspended-tenant-ids.use-case';
 import { ListTenantIdsNotEntitledToUseCase } from '../../application/use-cases/list-tenant-ids-not-entitled-to.use-case';
 import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
@@ -25,6 +26,7 @@ describe('TenantAccessAdapter', () => {
       new GetBookableUntilUseCase(subscriptions, clock),
       new ListSuspendedTenantIdsUseCase(subscriptions),
       new ListTenantIdsNotEntitledToUseCase(subscriptions, clock),
+      new ListPurgingTenantIdsUseCase(subscriptions),
     );
   });
 
@@ -85,6 +87,15 @@ describe('TenantAccessAdapter', () => {
 
   it('lets an unknown tenant through as a typed not-found', async () => {
     await expect(adapter.getAccess(uuidv7())).rejects.toBeInstanceOf(BillingTenantNotFoundError);
+  });
+
+  it('lists the purge-marked tenant ids through the purging use case, a plain suspension excluded (M27-S21)', async () => {
+    const purging = new SubscriptionBuilder().withPurgeRequestedAt(NOW).build();
+    const suspended = new SubscriptionBuilder().withSuspension('OPERATOR', NOW).build();
+    await subscriptions.save(purging);
+    await subscriptions.save(suspended);
+
+    await expect(adapter.listPurgingTenantIds()).resolves.toEqual([purging.tenantId]);
   });
 
   it('lists suspended tenant ids and the tenants lacking a feature, ids only', async () => {

@@ -14,16 +14,35 @@ function handlerFiles(context: string): string[] {
     .sort();
 }
 
-// Every declaration written at a `eventBus.subscribe(` call site of the file, in source order.
-function declarations(context: string, file: string): string[] {
-  const source = readFileSync(join(CONTEXTS_DIR, context, 'infrastructure/events', file), 'utf8');
-  const calls = source.split('eventBus.subscribe').slice(1);
+function readHandler(context: string, file: string): string {
+  return readFileSync(join(CONTEXTS_DIR, context, 'infrastructure/events', file), 'utf8');
+}
+
+// Every options literal written at a `eventBus.subscribe(` call site of the file, in source order.
+// `skipWhenPurging` (M27-S21) is the only key allowed after `skipWhenSuspended`.
+const OPTIONS_LITERAL =
+  /\{\s*(?:requires:\s*'(\w+)',\s*)?skipWhenSuspended:\s*(true|false)\s*(?:,\s*skipWhenPurging:\s*(true|false))?\s*,?\s*\}/;
+
+function optionLiterals(context: string, file: string) {
+  const calls = readHandler(context, file).split('eventBus.subscribe').slice(1);
   return calls.map((call) => {
-    const match =
-      /\{\s*(?:requires:\s*'(\w+)',\s*)?skipWhenSuspended:\s*(true|false)\s*,?\s*\}/.exec(call);
+    const match = OPTIONS_LITERAL.exec(call);
     if (!match) throw new Error(`${file}: a subscribe() call without a skipWhenSuspended literal`);
-    return `${match[1] ? `requires ${match[1]}, ` : ''}skipWhenSuspended ${match[2]}`;
+    return { requires: match[1], suspended: match[2], purging: match[3] };
   });
+}
+
+// What each subscription declares for `skipWhenSuspended`, e.g. 'skipWhenSuspended false'.
+function declarations(context: string, file: string): string[] {
+  return optionLiterals(context, file).map(
+    ({ requires, suspended }) =>
+      `${requires ? `requires ${requires}, ` : ''}skipWhenSuspended ${suspended}`,
+  );
+}
+
+// What each subscription declares for `skipWhenPurging`: 'true', 'false' or 'absent'.
+function purgeDeclarations(context: string, file: string): string[] {
+  return optionLiterals(context, file).map(({ purging }) => purging ?? 'absent');
 }
 
 describe('declared skipWhenSuspended values (UC-123)', () => {
@@ -124,6 +143,105 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
       const declared = declarations(context, file);
       expect(declared).toHaveLength(sites);
       expect(declared.every((value) => value === 'skipWhenSuspended false')).toBe(true);
+    });
+  });
+
+  // M27-S21: a handler that runs for a suspended tenant and writes tenant data or sends e-mail must
+  // also drop a late event for a tenant with a purge requested (`skipWhenPurging: true`).
+  describe('skipWhenPurging (M27-S21)', () => {
+    const MUST_SKIP_WHEN_PURGING: ReadonlyArray<readonly [string, string]> = [
+      ['loyalty', 'booking-completed.handler.ts'],
+      ['booking', 'staff-deactivated.handler.ts'],
+      ['booking', 'tenant-provisioned.handler.ts'],
+      ['booking', 'subscription-suspended-tenant-unavailable.handler.ts'],
+      ['staff', 'tenant-provisioned.handler.ts'],
+      ['billing', 'tenant-provisioned-billing.handler.ts'],
+      ['notification', 'tenant-provisioned.handler.ts'],
+      ['notification', 'staff-invited.handler.ts'],
+      ['notification', 'tenant-unavailable-notice.handler.ts'],
+      ['notification', 'billing-reminder-notification.handler.ts'],
+      ['notification', 'charge-paid-notification.handler.ts'],
+      ['notification', 'plan-changed-notification.handler.ts'],
+      ['notification', 'charge-issued-notification.handler.ts'],
+      ['notification', 'subscription-suspended-notification.handler.ts'],
+      ['notification', 'price-change-announced-notification.handler.ts'],
+      ['notification', 'subscription-past-due-notification.handler.ts'],
+      ['notification', 'subscription-reactivated-notification.handler.ts'],
+      ['notification', 'subscription-cancelled-notification.handler.ts'],
+    ];
+
+    // Runs while a purge is requested, by design: the audit trail, the three hotsite revalidations
+    // (no tenant data), the dead-letter monitor (logs only) and the purge participants themselves.
+    const RUNS_WHILE_PURGING = new Set([
+      'loyalty-audit-log.handler.ts',
+      'booking-audit-log.handler.ts',
+      'staff-audit-log.handler.ts',
+      'platform-audit-log.handler.ts',
+      'billing-audit-log.handler.ts',
+      'plan-changed-hotsite-revalidation.handler.ts',
+      'subscription-reactivated-hotsite-revalidation.handler.ts',
+      'subscription-suspended-hotsite-revalidation.handler.ts',
+      'dead-letter.handler.ts',
+    ]);
+    const PURGE_PARTICIPANT_HANDLER = /^tenant-purge-.*\.handler\.ts$/;
+
+    function contexts(): string[] {
+      return readdirSync(CONTEXTS_DIR, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .filter((name) => {
+          try {
+            return handlerFiles(name).length > 0;
+          } catch {
+            return false;
+          }
+        });
+    }
+
+    it('has 18 subscriptions that must skip when purging', () => {
+      expect(MUST_SKIP_WHEN_PURGING).toHaveLength(18);
+    });
+
+    it.each(MUST_SKIP_WHEN_PURGING.map(([context, file]) => [context, file]))(
+      '%s/%s declares skipWhenSuspended false and skipWhenPurging true',
+      (context, file) => {
+        expect(declarations(context, file)).toEqual(['skipWhenSuspended false']);
+        expect(purgeDeclarations(context, file)).toEqual(['true']);
+      },
+    );
+
+    it('classifies every skipWhenSuspended false handler: it skips when purging or is on the allow-list', () => {
+      const must = new Set(MUST_SKIP_WHEN_PURGING.map(([context, file]) => `${context}/${file}`));
+      const unclassified: string[] = [];
+      for (const context of contexts()) {
+        for (const file of handlerFiles(context)) {
+          const runsWhileSuspended = declarations(context, file).some(
+            (value) => value === 'skipWhenSuspended false',
+          );
+          if (!runsWhileSuspended) continue;
+          const classified =
+            must.has(`${context}/${file}`) ||
+            RUNS_WHILE_PURGING.has(file) ||
+            PURGE_PARTICIPANT_HANDLER.test(file);
+          if (!classified) unclassified.push(`${context}/${file}`);
+        }
+      }
+      // A new handler that runs while suspended must be placed in MUST_SKIP_WHEN_PURGING (it writes
+      // tenant data or sends e-mail) or in RUNS_WHILE_PURGING with a reason.
+      expect(unclassified).toEqual([]);
+    });
+
+    it('never declares skipWhenPurging on the audit-log, revalidation, dead-letter or participant handlers', () => {
+      const offenders: string[] = [];
+      for (const context of contexts()) {
+        for (const file of handlerFiles(context)) {
+          const exempt = RUNS_WHILE_PURGING.has(file) || PURGE_PARTICIPANT_HANDLER.test(file);
+          if (exempt && purgeDeclarations(context, file).some((value) => value === 'true')) {
+            offenders.push(`${context}/${file}`);
+          }
+        }
+      }
+      expect(offenders).toEqual([]);
     });
   });
 });

@@ -55,7 +55,7 @@ describe('SubscriptionSuspendedNotificationHandler', () => {
       expect.objectContaining({
         eventName: 'SubscriptionSuspended',
         consumerName: 'send-subscription-suspended-notification',
-        options: { skipWhenSuspended: false },
+        options: { skipWhenSuspended: false, skipWhenPurging: true },
       }),
     ]);
   });

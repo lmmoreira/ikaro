@@ -6,6 +6,10 @@ import {
   ITransactionManager,
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
+import {
+  TENANT_ACCESS_PORT,
+  type TenantAccessPort,
+} from '../../../../shared/ports/tenant-access.port';
 import { utcDateString } from '../../../../shared/utils/calendar-date';
 import { publishToOutboxInChunks } from '../../../../shared/utils/publish-to-outbox-in-chunks';
 import { mapSequentiallyIsolated } from '../../../../shared/utils/sequential-isolated';
@@ -32,8 +36,13 @@ export class NotifyExpiringPointsJob {
     @Inject(OUTBOX_PUBLISHER) private readonly outboxPublisher: IOutboxPublisher,
     @Inject(LOYALTY_PLATFORM_PORT) private readonly settingsPort: ILoyaltyPlatformPort,
     @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ACCESS_PORT) private readonly tenantAccess: TenantAccessPort,
   ) {}
 
+  // A tenant with a purge requested is skipped (M27-S21). The purge list is read once per run,
+  // before any read or write, and a failed read fails the run (the trigger is redelivered); a purge
+  // requested mid-run is not seen until the next run (accepted residual: at most a tenant-keyed
+  // outbox row, swept at 14 days, whose e-mail the gate drops).
   async run(
     now: Date = new Date(),
     warningDays = DEFAULT_EXPIRY_WARNING_DAYS,
@@ -44,8 +53,18 @@ export class NotifyExpiringPointsJob {
 
     const entries = await this.entryRepo.findExpiringSoon(now, to);
     if (entries.length === 0) return { customersNotified: 0 };
+    // Read before any write; a failed read fails the run.
+    const purging = new Set(await this.tenantAccess.listPurgingTenantIds());
 
     const groupsByTenant = this.groupByTenant(entries);
+    for (const tenantId of [...groupsByTenant.keys()].filter((id) => purging.has(id))) {
+      groupsByTenant.delete(tenantId);
+      this.logger.log('Points-expiring warning skipped: a purge is requested for the tenant', {
+        event: 'job_skipped_purge',
+        job: 'NotifyExpiringPointsJob',
+        tenantId,
+      });
+    }
     // One tenant's failure (its settings read, its publish) does not stop the tenants after it; the
     // helper throws once at the end so the trigger is redelivered, and the outbox dedup keys make
     // the tenants that already published a no-op on the retry.

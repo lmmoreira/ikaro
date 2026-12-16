@@ -21,7 +21,7 @@ export class ChargeIssuedNotificationHandler implements OnModuleInit {
       ChargeIssued.name,
       (event) => this.handle(event),
       ChargeIssuedNotificationHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

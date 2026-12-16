@@ -58,7 +58,7 @@ describe('ChargeIssuedNotificationHandler', () => {
       expect.objectContaining({
         eventName: 'ChargeIssued',
         consumerName: 'send-charge-issued-notification',
-        options: { skipWhenSuspended: false },
+        options: { skipWhenSuspended: false, skipWhenPurging: true },
       }),
     ]);
   });

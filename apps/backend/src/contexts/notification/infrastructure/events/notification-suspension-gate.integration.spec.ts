@@ -4,6 +4,8 @@ import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { IEventBus } from '../../../../shared/ports/event-bus.port';
 import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';
+import { TenantProvisionedEventBuilder } from '../../../../test/builders/platform/tenant-provisioned-event.builder';
+import { NotificationTemplateEntity } from '../entities/notification-template.entity';
 import { NotificationLogEntity } from '../entities/notification-log.entity';
 import { CustomerEntity } from '../../../customer/infrastructure/entities/customer.entity';
 import { StaffEntity } from '../../../staff/infrastructure/entities/staff.entity';
@@ -147,6 +149,60 @@ describe('Notification handlers behind the event delivery gate (integration)', (
         (m) => m.notificationType === 'staff-invitation' && m.to === tenantA.adminEmail,
       ),
     ).toBe(true);
+  });
+
+  // M27-S21: skipWhenSuspended false is not "always deliver": StaffInvited also declares
+  // skipWhenPurging, so a tenant being erased gets no invitation e-mail, while a plain suspension
+  // (the test above) still does.
+  it('drops the staff invitation for a tenant with a purge requested: no log, no email (M27-S21)', async () => {
+    access.seedPurging(tenantA.tenantId);
+    const event = new StaffInvitedEventBuilder()
+      .withTenantId(tenantA.tenantId)
+      .withCorrelationId(uuidv7())
+      .withStaffId(tenantA.staffId)
+      .build();
+
+    await eventBus.publish(event);
+
+    expect(await logsFor(tenantA.tenantId, event.eventId)).toHaveLength(0);
+    expect(dispatcher.dispatched).toHaveLength(0);
+  });
+
+  it("a purge on tenant A does not stop tenant B's staff invitation (tenant isolation, M27-S21)", async () => {
+    access.seedPurging(tenantA.tenantId);
+    const event = new StaffInvitedEventBuilder()
+      .withTenantId(tenantB.tenantId)
+      .withCorrelationId(uuidv7())
+      .withStaffId(tenantB.staffId)
+      .build();
+
+    await eventBus.publish(event);
+
+    expect(
+      dispatcher.dispatched.some(
+        (m) => m.notificationType === 'staff-invitation' && m.to === tenantB.adminEmail,
+      ),
+    ).toBe(true);
+  });
+
+  it('seeds no notification templates for a tenant with a purge requested (M27-S21, TenantProvisioned)', async () => {
+    const tenantC = await provisionTenant('c');
+    const templates = ds.getRepository(NotificationTemplateEntity);
+    await templates.delete({ tenantId: tenantC.tenantId });
+    access.seedPurging(tenantC.tenantId);
+
+    try {
+      await eventBus.publish(
+        new TenantProvisionedEventBuilder()
+          .withTenantId(tenantC.tenantId)
+          .withAdminEmail(tenantC.adminEmail)
+          .build(),
+      );
+
+      expect(await templates.count({ where: { tenantId: tenantC.tenantId } })).toBe(0);
+    } finally {
+      access.reactivate(tenantC.tenantId);
+    }
   });
 
   it("never lets tenant A's suspension stop tenant B's email (tenant isolation)", async () => {

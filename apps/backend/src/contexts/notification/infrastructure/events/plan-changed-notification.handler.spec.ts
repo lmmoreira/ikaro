@@ -55,7 +55,7 @@ describe('PlanChangedNotificationHandler', () => {
       expect.objectContaining({
         eventName: 'PlanChanged',
         consumerName: 'send-plan-changed-notification',
-        options: { skipWhenSuspended: false },
+        options: { skipWhenSuspended: false, skipWhenPurging: true },
       }),
     ]);
   });

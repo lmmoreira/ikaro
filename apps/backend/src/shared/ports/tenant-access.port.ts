@@ -69,4 +69,12 @@ export interface TenantAccessPort {
    * whatever its status or entitlement (M27-S03); ids only: never another tenant's state.
    */
   findTenantIdsNotEntitledTo(feature: FeatureKey): Promise<string[]>;
+
+  /**
+   * Ids of tenants with a purge requested, any status (M27-S21): only the purge-marked ones, never
+   * the plain `SUSPENDED` set, because a cron that keeps running for a suspended tenant (loyalty
+   * expiry, O-L1) must still skip a tenant whose data is being erased. One indexed read per run,
+   * ids only; a failed read propagates (the caller fails the run, it never assumes "none").
+   */
+  listPurgingTenantIds(): Promise<string[]>;
 }

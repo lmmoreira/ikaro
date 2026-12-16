@@ -255,6 +255,15 @@ describe('CachingSubscriptionRepository', () => {
       expect(cache.getCalls).toHaveLength(0);
     });
 
+    it('forwards the purge-marked ids read (M27-S21) to the repository, uncached', async () => {
+      const marked = new SubscriptionBuilder().withPurgeRequestedAt(NOW).build();
+      await inner.save(marked);
+      await inner.save(new SubscriptionBuilder().withStatus('ACTIVE').build());
+
+      await expect(repo.listPurgingTenantIds()).resolves.toEqual([marked.tenantId]);
+      expect(cache.getCalls).toHaveLength(0);
+    });
+
     it('forwards the merchant profile keys read of reconcile (UC-116) to the repository, uncached', async () => {
       await inner.save(new SubscriptionBuilder().withMerchantProfileKey('BRL_FAKE').build());
       await inner.save(new SubscriptionBuilder().withMerchantProfileKey('BRL_FAKE').build());

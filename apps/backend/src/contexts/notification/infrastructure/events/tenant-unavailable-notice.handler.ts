@@ -23,7 +23,7 @@ export class TenantUnavailableNoticeHandler implements OnModuleInit {
       TenantUnavailableNoticeDue.name,
       (event) => this.handle(event),
       TenantUnavailableNoticeHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

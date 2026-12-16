@@ -21,7 +21,7 @@ export class PlanChangedNotificationHandler implements OnModuleInit {
       PlanChanged.name,
       (event) => this.handle(event),
       PlanChangedNotificationHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

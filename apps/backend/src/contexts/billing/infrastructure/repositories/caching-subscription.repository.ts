@@ -127,6 +127,10 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
     return this.repo.listSuspendedTenantIds();
   }
 
+  listPurgingTenantIds(): Promise<string[]> {
+    return this.repo.listPurgingTenantIds();
+  }
+
   findDueForIssueForJob(
     dueOnOrBefore: string,
     limit: number,

@@ -21,7 +21,7 @@ export class SubscriptionReactivatedNotificationHandler implements OnModuleInit 
       SubscriptionReactivated.name,
       (event) => this.handle(event),
       SubscriptionReactivatedNotificationHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

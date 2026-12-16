@@ -4,6 +4,10 @@ import {
   ITransactionManager,
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
+import {
+  TENANT_ACCESS_PORT,
+  type TenantAccessPort,
+} from '../../../../shared/ports/tenant-access.port';
 import { mapSequentiallyIsolated } from '../../../../shared/utils/sequential-isolated';
 import { LoyaltyEntry } from '../../domain/loyalty-entry.aggregate';
 import {
@@ -50,21 +54,33 @@ export class ExpirePointsJob {
     @Inject(EXPIRY_SWEEP_STATE_REPOSITORY)
     private readonly sweepState: IExpirySweepStateRepository,
     @Inject(TRANSACTION_MANAGER) private readonly txManager: ITransactionManager,
+    @Inject(TENANT_ACCESS_PORT) private readonly tenantAccess: TenantAccessPort,
   ) {}
 
   // Invariant: after a run that did not throw, every entry due up to `now` is in the expiry log.
   // The watermark therefore moves only when every customer group succeeded; a failing group makes
   // the helper throw after the others were tried, which skips `advanceTo`, so the retry (and the
   // next night's run) re-reads the same slice and only the still-unprocessed entries come back.
+  //
+  // A tenant with a purge requested is skipped (M27-S21): its entries are being erased and the
+  // tenant can never become operational again, so they are never expired and the watermark may pass
+  // them. The purge list is read once per run, before any read or write, and a failed read fails
+  // the run (never "no tenant is purging"). A purge requested mid-run is not seen until the next run
+  // (accepted residual): an erased balance is never upserted and `balance_expiry_log.entry_id`
+  // references `loyalty_entries`, so a group working on erased entries fails and the retry is clean.
   async run(now: Date = new Date()): Promise<ExpirePointsJobResult> {
+    const purging = new Set(await this.tenantAccess.listPurgingTenantIds());
     const processedThrough = await this.sweepState.getProcessedThrough();
     const from = processedThrough
       ? new Date(processedThrough.getTime() - WATERMARK_OVERLAP_MS)
       : null;
     const due = await this.entryRepo.findUnprocessedDueBetween(from, now);
+    const groups = [...this.groupByCustomer(due).values()];
+    const runnable = groups.filter((entries) => !purging.has(entries[0].tenantId));
+    this.logSkippedTenants(groups, purging);
 
     const outcomes = await mapSequentiallyIsolated(
-      [...this.groupByCustomer(due).values()],
+      runnable,
       (entries) => this.processGroup(entries),
       {
         onFailure: (entries, err) =>
@@ -83,6 +99,19 @@ export class ExpirePointsJob {
       affectedCustomers: outcomes.filter((o) => o.entriesProcessed > 0).length,
       totalPointsExpired: outcomes.reduce((sum, o) => sum + o.pointsExpired, 0),
     };
+  }
+
+  private logSkippedTenants(groups: LoyaltyEntry[][], purging: ReadonlySet<string>): void {
+    const skipped = new Set(
+      groups.map((entries) => entries[0].tenantId).filter((tenantId) => purging.has(tenantId)),
+    );
+    for (const tenantId of skipped) {
+      this.logger.log('Points expiry skipped: a purge is requested for the tenant', {
+        event: 'job_skipped_purge',
+        job: 'ExpirePointsJob',
+        tenantId,
+      });
+    }
   }
 
   private groupByCustomer(entries: LoyaltyEntry[]): Map<string, LoyaltyEntry[]> {

@@ -97,6 +97,13 @@ export interface ISubscriptionRepository {
   listSuspendedTenantIds(): Promise<string[]>;
 
   /**
+   * Cross-tenant system read (M27-S21): ids of subscriptions with `purge_requested_at` set, any
+   * status, oldest request first. Served by the partial index
+   * `IDX_billing_subscriptions_purge_requested_at`. Ids only.
+   */
+  listPurgingTenantIds(): Promise<string[]>;
+
+  /**
    * Cross-tenant system read (UC-120 A4): ids of operational tenants that are not on a trial (a
    * trial grants every feature) and have no item for `featureKey` active at `now`. Ids only.
    */
