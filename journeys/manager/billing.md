@@ -52,7 +52,7 @@ flowchart TD
     Suspended -->|"Reativar assinatura: recovery charge (UC-134)"| Hosted
 
     Billing -->|"Descartar este teste (never paid, UC-141, deferred)"| Discard["Deferred: discard confirmation — type the slug (10; 10b submitting, 10c mismatch, 10d refused, 10e error)"]:::deferred
-    Discard -->|"202"| Discarding["Deferred: Descartando… (10f)"]:::deferred
+    Discard -->|"200 purgeAt: suspended, erased 24 h later"| Discarding["Deferred: Descartando… (10f)"]:::deferred
     Discard -->|"confirm"| Erased(("Tenant erased, slug and trial freed"))
 
     Billing -.->|"deferred slices"| Deferred["Deferred: Cobrança automática — Pix Automático / card (UC-135, UC-143; 07*) · Ciclo anual e add-on (UC-144, UC-145; 01q, 11, 12, 13)"]:::deferred
@@ -102,7 +102,7 @@ Folder: `manager/prototypes/billing/` — relocated from `docs/discovery/tenant-
 | `06`, `06b`–`06f` | Cancel: confirm, scheduled, error, immediate (trial with nothing paid, `06d`), trial with the first invoice paid, immediate (past due, `06f`) | UC-133 | ✅ Built (M26-S31) |
 | `07`, `07b`–`07d` | Cobrança automática (preview only, "prévia – ainda não disponível"): activate, active, pending, error | UC-135 | ❓ Deferred |
 | `08`, `08b`–`08i`, `09` | Plano: edit with preview, trial review, dependency error, saved, editable suspended plan before paying (08e, UC-136 A14) and read-only (past due, operator suspension), scheduled changes, save error, BOOKING in use, trial "Confirme seu plano" | UC-136, UC-130 | ✅ Done (M26-S30) |
-| `10`, `10b`–`10f` | Discard a never-paid tenant: what is erased and kept, irreversible and asynchronous, type the slug to confirm (`10`); submitting (`10b`); slug mismatch, 400 (`10c`); refused, `409 BILLING_DISCARD_NOT_ALLOWED` (`10d`); error, nothing erased (`10e`); "Descartando…" after the `202` (`10f`) | UC-141 | ❓ Deferred (slice G, M27); states drawn 2026-12-14 |
+| `10`, `10b`–`10f` | Discard a never-paid tenant: what is erased and kept, irreversible, blocked at once and erased 24 hours later, type the slug to confirm (`10`); submitting (`10b`); slug mismatch, 400 (`10c`); refused, `409 BILLING_DISCARD_NOT_ALLOWED` (`10d`); error, nothing erased (`10e`); "Descartando…" after the `200` with `purgeAt` (`10f`) | UC-141 | ❓ Deferred (slice G, M27); states drawn 2026-12-14 |
 | `11`, `12`, `13`, `01q` | Annual subscription (slice H): summary, mid-year add-on, cancel, suspended recovery | UC-144, UC-145, UC-133, UC-134 | ❓ Deferred |
 
 No screen of the Billing promotion stays in `docs/discovery/tenant-billing/prototype/` (which now holds only an index and the discovery dev-notes). The hotsite trial CTA panel is in `manager/prototypes/hotsite/01g`/`01h`, the public signup screens are in `guest/prototypes/ikaro-trial/`, and flows that cross over are linked by relative path.

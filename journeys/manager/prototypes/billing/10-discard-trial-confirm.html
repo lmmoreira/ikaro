@@ -122,8 +122,8 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-141 (Manager Discards a Never-Paid Tenant). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     COMPONENT: DiscardTrialConfirm (GAP) — página de confirmação SEPARADA (como servicos/03b-deactivate-confirm.html); alcançada pelo botão vermelho de contorno "Descartar este teste" da ação lateral da página Assinatura; "Voltar" retorna a 01b-billing-trial.html — padrão detail-layout de confirmação
-    BFF CALL:  POST /v1/billing/discard { confirmSlug } -> 202 { purgeJobId } (TRIALING or SUSPENDED/NON_PAYMENT or CANCELED never paid only; starts the purge, frees slug and trial eligibility when it completes) | 400 slug mismatch | 409 BILLING_DISCARD_NOT_ALLOWED | 409 BILLING_PURGE_IN_PROGRESS
-    Irreversível; assíncrono (202): o gerente digita o slug para confirmar e o apagamento corre em etapas. Não se aplica a quem já pagou. Estados: 10 (confirmar), 10b (enviando), 10c (slug não confere), 10d (recusa 409 BILLING_DISCARD_NOT_ALLOWED), 10e (erro), 10f (Descartando…).
+    BFF CALL:  POST /v1/billing/discard { confirmSlug } -> 200 { purgeAt } (TRIALING or SUSPENDED/NON_PAYMENT or CANCELED never paid only; suspends the tenant with SELF_DISCARD, the daily sweep starts the purge 24 h after suspended_at and frees slug and trial eligibility when it completes) | 400 slug mismatch | 409 BILLING_DISCARD_NOT_ALLOWED | 409 BILLING_PURGE_IN_PROGRESS
+    Irreversível; bloqueio imediato e apagamento automático 24 horas depois: o gerente digita o slug para confirmar. Não se aplica a quem já pagou. Estados: 10 (confirmar), 10b (enviando), 10c (slug não confere), 10d (recusa 409 BILLING_DISCARD_NOT_ALLOWED), 10e (erro), 10f (Descartando…).
   -->
 
   <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
@@ -165,14 +165,14 @@
  <ul class="plain"><li>O negócio <strong>Lavacar BeloAuto</strong> (<strong>ikaro.app/lavacar-beloauto</strong>) e o hotsite.</li>
  <li>Serviços, horários, equipe, clientes, agendamentos e pontos de fidelidade cadastrados neste teste.</li>
  <li>Configurações, imagens enviadas e os dados de cobrança guardados na Ikaro.</li></ul>
- <p style="font-size:0.9375rem;line-height:1.55;margin:.75rem 0 0;color:var(--ba-text);">A exclusão é <strong>irreversível</strong> e acontece em etapas, em poucos minutos. Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias antes de sumir de vez. Nada foi cobrado, então não há valor a reembolsar.</p></section>
+ <p style="font-size:0.9375rem;line-height:1.55;margin:.75rem 0 0;color:var(--ba-text);">A exclusão é <strong>irreversível</strong> e acontece em etapas. Sua conta é bloqueada agora e os dados são apagados automaticamente 24 horas depois. Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias antes de sumir de vez. Nada foi cobrado, então não há valor a reembolsar.</p></section>
 <section class="section-card"><p class="section-card-title">O que fica</p>
  <ul class="plain"><li>O cadastro no provedor de pagamento, que processa os dados de cobrança e o guarda por obrigação fiscal.</li>
  <li>O registro desta exclusão na auditoria da Ikaro.</li></ul></section>
 <section class="section-card" style="background:#f8fafc;"><p class="section-card-title">E depois?</p>
- <ul class="plain"><li>O endereço <strong>lavacar-beloauto</strong> volta a ficar disponível para um novo cadastro.</li>
- <li>Sua conta Google volta a poder iniciar um <strong>novo teste de 14 dias</strong>.</li>
- <li>Você verá a confirmação nesta tela. Não enviamos e-mail: os registros de envio também são apagados.</li></ul></section>
+ <ul class="plain"><li>O endereço <strong>lavacar-beloauto</strong> volta a ficar disponível para um novo cadastro depois da exclusão, cerca de um dia depois do descarte.</li>
+ <li>Sua conta Google volta a poder iniciar um <strong>novo teste de 14 dias</strong> depois da exclusão.</li>
+ <li>Você verá a confirmação nesta tela.</li></ul></section>
 <section class="section-card"><p class="section-card-title">Confirme digitando o endereço</p>
  <label class="form-label" for="slug-confirm">Digite <strong>lavacar-beloauto</strong> para confirmar</label>
  <input class="form-input" id="slug-confirm" type="text" autocomplete="off" placeholder="lavacar-beloauto" oninput="var ok=this.value.trim()==='lavacar-beloauto';['d1','d2'].forEach(function(i){var e=document.getElementById(i);e.setAttribute('aria-disabled',ok?'false':'true');e.style.opacity=ok?'':'.45';e.style.pointerEvents=ok?'':'none';});">

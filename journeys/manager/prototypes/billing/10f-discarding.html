@@ -122,8 +122,8 @@
     DRAFT PROTOTYPE (planned Billing milestone) -- illustrative only: tenant names, prices and dates are invented.
     Grounds UC-141 (Manager Discards a Never-Paid Tenant). See docs/USE_CASES.md and docs/discovery/tenant-billing/tenant-billing.md.
     COMPONENT: DiscardTrialConfirm (GAP) — página de confirmação SEPARADA (como servicos/03b-deactivate-confirm.html); alcançada pelo botão vermelho de contorno "Descartar este teste" da ação lateral da página Assinatura; "Voltar" retorna a 01b-billing-trial.html — padrão detail-layout de confirmação
-    BFF CALL:  POST /v1/billing/discard { confirmSlug } -> 202 { purgeJobId } (TRIALING or SUSPENDED/NON_PAYMENT or CANCELED never paid only; starts the purge, frees slug and trial eligibility when it completes) | 400 slug mismatch | 409 BILLING_DISCARD_NOT_ALLOWED | 409 BILLING_PURGE_IN_PROGRESS
-    Irreversível; assíncrono (202): o gerente digita o slug para confirmar e o apagamento corre em etapas. Não se aplica a quem já pagou. Estados: 10 (confirmar), 10b (enviando), 10c (slug não confere), 10d (recusa 409 BILLING_DISCARD_NOT_ALLOWED), 10e (erro), 10f (Descartando…).
+    BFF CALL:  POST /v1/billing/discard { confirmSlug } -> 200 { purgeAt } (TRIALING or SUSPENDED/NON_PAYMENT or CANCELED never paid only; suspends the tenant with SELF_DISCARD, the daily sweep starts the purge 24 h after suspended_at and frees slug and trial eligibility when it completes) | 400 slug mismatch | 409 BILLING_DISCARD_NOT_ALLOWED | 409 BILLING_PURGE_IN_PROGRESS
+    Irreversível; bloqueio imediato e apagamento automático 24 horas depois: o gerente digita o slug para confirmar. Não se aplica a quem já pagou. Estados: 10 (confirmar), 10b (enviando), 10c (slug não confere), 10d (recusa 409 BILLING_DISCARD_NOT_ALLOWED), 10e (erro), 10f (Descartando…).
   -->
 
   <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
@@ -159,9 +159,9 @@
       <div class="dashboard-body">
 <div class="detail-layout" style="display:block"><div class="bill-wrap" style="max-width:40rem;margin:0 auto;">
 <section class="section-card" style="text-align:center;padding:2rem 1.25rem;"><p class="section-card-title" style="margin-bottom:.5rem;">Descartando…</p>
-<p class="muted" style="margin-bottom:1rem;">Estamos apagando os dados de <strong>Lavacar BeloAuto</strong>. Isso leva alguns minutos e não pode ser desfeito.</p>
-<p class="muted">A conta já está bloqueada para uso. Quando terminar, o endereço <strong>lavacar-beloauto</strong> e o teste voltam a ficar disponíveis. Não enviamos e-mail de confirmação.</p></section>
-<p class="muted" style="text-align:center;">Estado exibido logo após a resposta 202; o próximo acesso à conta já é recusado pelo bloqueio da exclusão (a tela de conta indisponível, não esta).</p>
+<p class="muted" style="margin-bottom:1rem;">Os dados de <strong>Lavacar BeloAuto</strong> serão apagados em 24 horas, a partir de 27/10/2026 às 14:30. Isso não pode ser desfeito.</p>
+<p class="muted">A conta já está bloqueada para uso. Quando a exclusão terminar, o endereço <strong>lavacar-beloauto</strong> e o teste voltam a ficar disponíveis.</p></section>
+<p class="muted" style="text-align:center;">Estado exibido logo após a resposta 200 com <code>purgeAt</code>; o próximo acesso à conta já é recusado pela suspensão (a tela de conta indisponível, não esta).</p>
 </div></div></div>
       </div>
     </main>
