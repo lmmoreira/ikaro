@@ -171,3 +171,15 @@ span.mod-name { cursor: default; font-weight: 400; opacity: 0.8; }
 .save-state { font-size: 0.8125rem; }
 .save-state.saved { color: #0f766e; }
 .save-state.error { color: #b91c1c; }
+
+/* Invite form: three boxes and the primary button on one row, the button as tall as the boxes */
+.invite-row { display: flex; gap: .5rem; align-items: stretch; flex-wrap: nowrap; margin-top: .5rem; }
+.invite-row .form-input { flex: 1 1 5rem; width: auto; min-width: 0; }
+.invite-row .invite-email { flex: 1.5 1 7rem; }
+.invite-row .invite-btn { flex: 0 0 auto; padding: 0 1rem; white-space: nowrap; font-size: .9375rem; font-weight: 600; cursor: pointer; }
+@media (max-width: 640px) { .invite-row { flex-wrap: wrap; } .invite-row .form-input { flex: 1 1 8rem; } .invite-row .invite-email { flex: 1 1 100%; } .invite-row .invite-btn { flex: 1 1 100%; padding: .6875rem 1rem; } }
+
+.model-picker-center .model-card { text-align: center; align-items: center; }
+.model-picker-center .model-card .title, .model-picker-center .model-card .sub { text-align: center; }
+
+.svc-more { margin: .5rem 0 0; }

@@ -117,11 +117,11 @@ Items marked "recommended" are the main agent's recommendations after an externa
   3. For a space-only business ask "Quem escolhe o espaço?": the customer chooses, or the system assigns. Apply writes only ROOM (and optional EQUIPMENT) requirements and **no STAFF requirement**. Capacity is the number of eligible space units. Tenant hours apply.
   4. Show how many clients can be served at once and what limits it. Review shared hours and exceptions.
 - **Alternative Flows:**
-  - **A1:** No active match keeps the draft incomplete. Offer existing member selection and tell the manager that anyone missing is invited in Equipe (see CAND-24). The wizard never sends an invitation, so no invitation race exists in it. A person invited but not yet logged in is already selectable. Concurrent deactivation or duplicate wrapping forces a refresh.
+  - **A1:** No active match keeps the draft incomplete. Offer existing member selection and the inline invite (CAND-24). A person invited but not yet logged in is already selectable. Concurrent deactivation or duplicate wrapping forces a refresh.
   - **A2:** Lost manager access stops the operation. Never load another tenant's draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
   - **A4:** Space-only with no space unit blocks the step. Out of scope: open desks serving several people at once (`maxCapacity`).
-- **Postconditions:** Each applied staff reference resolves once. No invitation is sent by onboarding.
+- **Postconditions:** Each applied staff reference resolves once. Invitations are sent only by the explicit invite button (CAND-24), never by saving the draft.
 - **Events Triggered:** None. Invitations are Equipe's.
 - **Contract reference:** A04/A05/A06
 - **Acceptance criteria:** the court-rental scenario completes with no professional (D25). A booking of a service with no STAFF requirement completes end to end: **verify in the Wave 0 spike** (the only evidence so far is that `assertResourceRequirementsAvailable` does not require a STAFF type).
@@ -419,13 +419,15 @@ See CAND-15.
 - **Preconditions:** The Serviços step with *Uma equipe*.
 - **Trigger:** The manager needs someone who does not exist yet.
 - **Main Flow:**
-  1. A "Convidar equipe" link opens the existing Equipe screen in a new tab. The draft is already saved (autosave).
-  2. The wizard never invites.
-  3. When the manager returns to the tab the roster is refetched (focus event) and the new person is selectable. A person invited but not yet logged in is already selectable.
+  1. Under "Uma equipe" a mini form asks for name, surname and e-mail, and a button "Convidar e adicionar".
+  2. The BFF calls the existing invite endpoint with role STAFF. The person appears in the roster as "Convite pendente", is switched on, and is added to every service's eligible list (the manager can narrow it later).
+  3. A banner confirms "Convite enviado para <e-mail>". A person invited but not yet logged in can already be scheduled.
 - **Alternative Flows:**
-  - **A1:** "Uma equipe" chosen and only the manager exists: say what that means for capacity (one worker at a time) and let the manager continue.
-  - **A2:** The plan lacks `HOTSITE`: the staff list endpoint requires it (D19), so the roster read returns 403 and the step explains it instead of failing.
-- **Postconditions:** No invitation is sent by onboarding.
+  - **A1:** Invalid e-mail, missing surname or an e-mail already in the list: a field message, nothing is sent.
+  - **A2:** The invite call fails: the message says nothing was sent and the form keeps what was typed.
+  - **A3:** "Uma equipe" chosen and only the manager exists: say what that means for capacity (one worker at a time) and let the manager continue.
+  - **A4:** The plan lacks `HOTSITE`: the staff routes require it (D19), so the roster read and the invite return 403 and the step explains it instead of failing.
+- **Postconditions:** One STAFF invitation per explicit click, sent immediately; the draft only stores who is selected.
 - **Events Triggered:** None (invitations are Equipe's).
 - **Contract reference:** `GET /staff` (existing)
 

@@ -6,7 +6,7 @@
     <title>Configuração guiada · Ikaro</title>
     <link rel="stylesheet" href="setup.css" />
   </head>
-  <body>
+  <body><div style="background:#fef3c7;color:#78350f;padding:.5rem 1rem;font:14px/1.4 system-ui;text-align:center">Protótipo antigo, só para referência (caminho de 34 telas). O fluxo atual está em <a href="manager-02-quick-start.html" style="color:inherit;font-weight:600">manager-02-quick-start.html</a>, com a busca de tipo de negócio.</div>
     <!-- All simulated roles share the same in-memory draft. See dev-notes.md for the screen contracts. -->
     <template id="manager-shell"
       ><div class="dashboard-topbar">
@@ -2425,14 +2425,6 @@
           }
           case 'cancelTeam':
             if (p === 'members') d.roster.forEach((m, i) => (m.selected = !!previousSelection[i]));
-            if (
-              p === 'invite' &&
-              (invite.firstName || invite.lastName || invite.email) &&
-              !confirm(
-                'Você tem um convite não enviado. Se sair agora, os dados preenchidos serão perdidos.',
-              )
-            )
-              return;
             p = 'team';
             if (stack.at(-1) === 'team') stack.pop();
             return go('team');
@@ -2536,7 +2528,6 @@
             return go('category');
           case 'category':
             if (d.k !== x) {
-              if (!confirm('Trocar as sugestões e reiniciar as respostas deste exemplo?')) return;
               d = { ...initial(x), name: d.name, restarting: d.restarting };
             }
             break;

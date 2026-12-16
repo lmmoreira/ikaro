@@ -85,7 +85,18 @@ No minute estimate is promised anywhere in the copy until the pilot measures "ti
 
 ## Step 2 · Serviços: who, what, limits, stages
 
-One step with four sections in a fixed order; no separate step is added. Each section appears when the earlier answer needs it, so a solo manager who answers "Só eu" and keeps every default sees only sections A and B.
+**Revised 2026-12-16 (owner): Serviços is split into short sub-pages inside the same step.** The step bar still has six steps; the sub-header reads "Etapa 2 de 6 · Serviços · parte 2 de 3". The pages appear only when they apply:
+
+| Sub-page | Title | Shown for | Content |
+| -------- | ----- | --------- | ------- |
+| 1 · who | "Quem atende os clientes?" | everyone | the three cards; "Uma equipe" adds the roster and the invite form |
+| 2 · limits | "O que mais limita a sua agenda?" | team and resource-only | the abstraction of spaces and equipment, with examples (below) |
+| 3 · services | "Quais serviços você oferece?" | everyone | name, price, duration per service and one "Mais opções" block per service (closed by default, summary adds only what differs, such as "· 2 etapas"); the capacity meter at the end |
+| (inline) Mais opções | under each service | opened by the manager | a show/hide block, not a screen: quem faz (default "Todos, por padrão"), Espaço and Equipamento with "usa neste serviço", the stage question and the stage editor |
+
+Solo sees two short pages and a team three; the extra options are inline. "Voltar" moves between sub-pages; leaving step 3 backwards lands on the services page. **Defaults:** every service uses a space when spaces exist; a service uses equipment only when the manager ticks it (an alignment machine is not part of an oil change). Validation runs per sub-page (a team needs a person; a resource-only business needs a space; each service needs price and duration; detail errors are summarised on the services page with the service's name).
+
+**The sections below (A–D) describe what the sub-pages contain**, not separate screens.
 
 | Section | Question (pt-BR) | What it does |
 | ------- | ---------------- | ------------ |
@@ -113,11 +124,18 @@ One step with four sections in a fixed order; no separate step is added. Each se
 
 ### Team: roster and handoff (recommended, D16)
 
-"Uma equipe" lists the people who already exist, each with a switch. The wizard never invites. A "Convidar equipe" link opens the existing Equipe screen in a new tab; the draft is already saved, and when the manager returns to the wizard tab the roster is refetched. A person with a pending invitation can already be scheduled ("Convite pendente" is shown separately from scheduling eligibility).
+"Uma equipe" lists the people who already exist, each with a switch, and below them a small invite form: "Convidar alguém da equipe" with three boxes on one row, *Nome*, *Sobrenome* and *E-mail*, and the primary button "Convidar e adicionar" at the end, as tall as the boxes (it wraps below on a phone). The invitation goes out right away as a STAFF invitation (say so in the line above the form); the person appears as "Convite pendente", is switched on and is added to every service's eligible list. Roles and resend stay in Equipe (a link, not the only way). A person with a pending invitation can already be scheduled.
 
 If "Uma equipe" is chosen and only the manager exists, the capacity box says so: "Por enquanto só você atende, então cabe um cliente por vez. Convide sua equipe para atender mais clientes juntos." The team list needs the HOTSITE feature (the staff controller requires it); on a plan without it the list shows the 403 as "Sua assinatura não inclui a lista da equipe" and the manager can continue with "Só eu" (D19, verify the exact copy at story discovery).
 
 ### C · What limits simultaneous appointments
+
+**Sub-page 2, the hardest abstraction for the manager (revised 2026-12-16).** A coworking must list its rooms; a car wash often has nothing to list. So the page starts with a plain question and an example from the manager's own business, and the lists stay hidden until the manager says yes:
+- **Question:** "Para atender dois clientes ao mesmo tempo, falta alguma coisa além de gente?" with one hint line: "Pense em salas, boxes, cadeiras, máquinas ou aparelhos que só um cliente usa por vez."
+- **Example in their business** (a tag "Costuma ter", "Depende" or "Sempre", then a scenario with numbers): garage, "Você tem 3 mecânicos, mas só 1 elevador: só um carro sobe por vez, então o elevador limita"; salon, three hairdressers and one shampoo basin; spa, three therapists and two massage rooms; coworking, "se há 2 salas, só 2 reservas ao mesmo tempo". Each example also says when it does *not* apply.
+- **Two centered answers, nothing pre-selected:** "Não, só quem está livre importa" and "Sim, salas e/ou equipamentos podem limitar a minha agenda". Continuing without answering is blocked ("Escolha uma das opções"). "Sim" with nothing listed is blocked. "Não" after listing things clears them and offers "Desfazer".
+- **After "Sim":** Espaços and Equipamentos, each with the category's own examples ("Salas, boxes, cadeiras… Em oficina e auto center: Elevador, Box de serviço"), tap-to-add chips, a quantity stepper per kind, "Ou digite outro", and the capacity meter at the end.
+- **Resource-only** (revised 2026-12-16) has no question and its own wording, because nobody is booked: title "O que o cliente reserva?", intro "O cliente escolhe um espaço e um horário, sem escolher um profissional. O que ele pode reservar, e quantos você tem?", the line "Cada unidade vira uma opção na agenda", and one example per category about what the customer books (court, room, booth, box) and how to count it ("Se há 2 quadras e 1 salão, informe Quadra 2 e Salão de festas 1"). Espaços is "Espaços que o cliente reserva" (required); Equipamentos is "(opcional)" and only for things the customer reserves together with the space. Known polish left: the generic "why" hints of the category still appear under each section and read team-oriented.
 
 Only where relevant (a team with shared spaces, or resource-only mode). The generic question model is in [Ask about constraints, not about equipment](#ask-about-constraints-not-about-equipment): "Algum atendimento ocupa um espaço que só cabe um cliente por vez?" and "Algum atendimento usa um equipamento que só serve um cliente por vez?", each Não (default) or Sim; Sim reveals the units. A solo manager is not asked. Resource-only mode asks the space question implicitly (the space is the product).
 
@@ -388,4 +406,17 @@ Stages are decided per service card with the plain question "Esse serviço tem e
 
 Make the subject explicit. "Sim" on the equipment question tells Ikaro to check that equipment's availability. "Não" means the person's calendar is sufficient. The object is named by the manager, with category examples as suggestions. Never imply a manual check by the manager.
 
-On "Quem atende?", let the manager pick a registered person, including themselves and people whose invitation is still pending (they can already be scheduled). The wizard never invites: it says the person must be invited in Equipe by e-mail and link there, and offers "Convidar equipe" ([team handoff](#team-roster-and-handoff-recommended-d16)). Show "Convite pendente" separately from scheduling eligibility. Removing somebody from setup does not remove dashboard access. The prototype uses fictional member records and never contacts an e-mail provider.
+On "Quem atende?", let the manager pick a registered person, including themselves and people whose invitation is still pending (they can already be scheduled), or invite someone with name and e-mail without leaving the page ([team roster and invite](#team-roster-and-handoff-recommended-d16)). Show "Convite pendente" separately from scheduling eligibility. Removing somebody from setup does not remove dashboard access. The prototype uses fictional member records and never contacts an e-mail provider.
+
+## No browser dialogs
+
+The wizard never uses `confirm`, `alert` or `prompt`. A reversible change is made at once and the action pane shows what happened with a "Desfazer" button that restores the previous state (changing the business type, "Quem atende?", going back to one stage, discarding edited texts; a template already had its own undo). A change that cannot be undone and loses real data would use the shared `ui/alert-dialog` (confirmation) or `ui/dialog`, never the browser's; none is needed today. Undo is available until the next action or step change.
+
+## Eligible lists: show the default, narrow on demand
+
+Each service starts with **everyone** eligible (all people, all rooms of the kinds it uses, all equipment). The step shows one line, "Quem pode atender: Ana e Bia · *Todos, por padrão*" with "Escolher quais". With a single unit it shows only "Pode usar: Polidora 1" and no control. Opening the list shows the chips and "Adicionar à lista" with the tag "*Escolhido por você*" and "Voltar para todos". So the manager always knows what the wizard filled in and what they chose.
+
+
+## Quantity versus "Capacidade máxima"
+
+The number the wizard asks for ("2 elevadores") is **how many separate resources to create**: each unit becomes its own Resource ("Elevador 1", "Elevador 2"), one client at a time each. It is **not** the real `maxCapacity`, an optional ceiling of how many clients share *one* resource at once (labelled "Capacidade máxima" in Recursos, used by class sessions in M24). The wizard never sets `maxCapacity`; a room that holds several clients at once (open coworking desks) is adjusted later in Recursos. The copy must say "quantos você tem", never "capacidade".

@@ -16,7 +16,7 @@ Related: [data model](smart-onboarding_DATA_MODEL.md) (the single home of the dr
 | - | -------- | ----------- |
 | 1 | The category catalogue ships as a **versioned package**, not an operator-edited database. | No catalogue tables, no per-tenant projection, no operator screens (the old CAND-15/16/17 and P01–P07 are dropped). Adding a business type is a reviewed change plus a deploy. A port keeps a database possible later. |
 | 2 | **Hours and contact are saved step by step** through the existing tenant settings update. Only the Booking graph (services, resources, requirements, legs) is applied atomically, once, at go-live. | UC-075's "roll back the whole configuration" is narrowed to the Booking graph. No cross-context transaction is needed. |
-| 3 | **The wizard never invites people.** It lists people who already exist (the manager, active staff, staff with a pending invitation) and tells the manager to invite the rest in Equipe. | No invitation side effects, no email, no race on invitations inside the apply. |
+| 3 | **The wizard invites in one simple form** (name and surname, e-mail, always role STAFF), as a live call to the existing invite endpoint, outside the draft. Everything else about people (roles, resend, remove) stays in Equipe. Decided 2026-12-16 (second revision). | The e-mail leaves while the draft is still being set up; the apply needs a real `staffId`. Open: confirm at story discovery that sending immediately is acceptable, or defer the call to go-live (then the person cannot be in the eligible lists until then). |
 | 4 | **First-run entry** is decided on the post-login dashboard landing only, never on a deep link. | See [First-run entry](#first-run-entry). |
 | 5 | **Rehearsal (CAND-12) is dropped.** Como fazer teaches the booking flow with the real one. | No simulated views, no A09. |
 | 6 | **No new domain event** for the MVP. | `TenantSchedulingBootstrapped` is unbuilt and has no consumer. Setup state is derived from data. UC-075 is reworded at promotion. |
@@ -352,7 +352,7 @@ About 34–42 stories, excluding Como fazer (about 8: anchors, player, lesson co
 | 1 | Solo car wash | Só eu, flat service |
 | 2 | Car wash with two bays and three workers | Team, space units, capacity meter |
 | 3 | Barbershop with several professionals | Per-service eligibility |
-| 4 | Newly created team with no invited workers | Only the manager exists, capacity message, Equipe handoff |
+| 4 | Newly created team with no invited workers | Only the manager exists, capacity message, inline invite form |
 | 5 | Spa with stages | Legs, Casa Íris acceptance |
 | 6 | Court rental (resource-only) | No STAFF requirement, customer or system picks the space |
 | 7 | Clinic with rooms and specialties | Staff plus rooms, per-service eligibility |
@@ -378,7 +378,7 @@ Things the review could not settle from the code. None changes the direction, ea
 | 2 | Stage selection modes: which assignment modes `setLegs` allows besides AUTO, and how a customer-picks-the-space service maps | Defines what the wizard may offer in resource-only and staged services |
 | 3 | Whether narrowing tenant hours revalidates existing resources | D7. `UpdateTenantSettingsUseCase` does not (verified), but a later resource edit may |
 | 4 | Whether a schema-completeness guard covers the `platform` schema for the M27 purge | Retention and purge |
-| 5 | Whether `StaffInvited` mails at once | Only for the Equipe handoff copy |
+| 5 | Whether `StaffInvited` mails at once | Decides whether the inline invite may send while the draft is still being set up (the form says "o convite é enviado agora") |
 | 6 | The buffer: a new tenant's `serviceBufferMinutes` defaults to 60, long for most businesses | The wizard writes the category's suggestion and the Hours step shows it as a choice |
 | 7 | The per-tenant drafting counter's home and its daily limit | AI budget |
 | 8 | Whether `RenameTenant` needs its own feature entitlement | D19. Class-level HOTSITE seen, nothing more |

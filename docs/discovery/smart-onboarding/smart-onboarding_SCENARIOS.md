@@ -72,9 +72,9 @@ Steps behind it: reuse the signup identity; ask how many cars can actually be se
 | Item | Expected |
 | ---- | -------- |
 | Preconditions | New tenant, only the manager exists as staff, category `salon` |
-| Wizard answers | "Uma equipe"; the roster shows only the manager; the manager taps "Convidar equipe" (Equipe opens in a new tab), invites two barbers by e-mail, and returns to the wizard tab |
-| Booking graph | STAFF [manager] only, plus any invited person who appears in the refetched roster and is selected (a pending invitation can be scheduled). No invitation is sent by the wizard; the draft is unchanged by the tab trip |
-| Copy | While only the manager exists: "Por enquanto só você atende, então cabe um cliente por vez." After the refetch the roster lists the new people with "Convite pendente" |
+| Wizard answers | "Uma equipe"; the roster shows only the manager; the manager fills the invite form twice (name and surname, e-mail) and the two barbers appear as "Convite pendente", switched on |
+| Booking graph | STAFF [manager] plus the two invited barbers (each invited immediately as STAFF and selected) (a pending invitation can be scheduled). An invitation is sent only if the manager used the invite form |
+| Copy | While only the manager exists: "Por enquanto só você atende, então cabe um cliente por vez." After each invite the roster lists the new person with "Convite pendente" |
 | Availability | One client at a time until the extra people are selected; then capacity follows S3 |
 
 On a plan without the HOTSITE feature the team list returns 403: the roster shows the entitlement message and "Só eu" remains available (verify the copy at story discovery).
