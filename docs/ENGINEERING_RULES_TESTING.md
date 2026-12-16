@@ -286,6 +286,12 @@ const tenantTodayKey = new Intl.DateTimeFormat('en-CA', {
 - **Outside the window:** a large weekday offset (the existing specs use 9 or more); no weekday can bring that one inside.
 - `e2e/helpers/booking/slot-seed.spec.ts` sweeps every half hour of two weeks and pins the Friday-evening and Saturday-evening cases; run any new date helper the same way rather than on the day it was written. A date-dependent E2E that passes today proves nothing about tomorrow.
 
+## An E2E helper that edits Billing rows with SQL must evict the tenant's cached access answer
+
+Billing caches a tenant's subscription (the answer behind the access read) for up to 300 s, and a SQL write never evicts it; only `save()` does. Since M27-S21 the consumers of `TenantProvisioned` read that answer as soon as the subscription exists, so by the time a helper such as `removeFeatures` deletes plan rows, the full plan may already be cached and `expectFeatures` polls a stale answer until it times out (`billing-missing-feature.spec.ts`, found on the PR's first CI run and reproduced locally).
+
+**Fix:** after any SQL edit of `billing.subscriptions` or `billing.subscription_items`, call `evictTenantAccessCache(tenantId)` (`apps/web/e2e/helpers/billing/suspension.ts`), which posts to the dev-only `POST /internal/dev/billing/tenants/:tenantId/evict-access` (`local` and `staging`, both operator keys, `404` in production; `docs/API_CONTRACTS.md`). Prefer an operator route that goes through `save()` when one exists; operator suspend is refused for an exempt tenant, which is why the plan-reduction helper uses the eviction route.
+
 ## An E2E fixture or assertion that depends on "what is bookable now" must trim to the clock and leave room — the availability read lists elapsed slots, and the last half hour of a day has nothing to spare
 
 **The availability read lists the whole business day, including hours already behind the clock.** Staff and the alert sweep read the same endpoint, so it is deliberately not trimmed (`docs/BUSINESS_LOGIC_REFERENCE.md` § Booking — Booking Window). Booking a start at or before now is `422 BOOKING_SCHEDULED_IN_PAST`, and the public booking page hides slots before `now + minimum notice`. Four consequences, each of which failed CI for a different spec:
