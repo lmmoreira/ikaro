@@ -90,7 +90,7 @@ The executable case "Casa Íris" uses a reduced fixture of that spa: two terapeu
 | Item | Expected |
 | ---- | -------- |
 | Preconditions | New tenant, category `spa`; the people above exist and are active |
-| Wizard answers | "Uma equipe"; the service "Tratamento completo" R$ 280; "Esse serviço tem etapas?" — "Sim, tem etapas"; four stages as below; transitions 5 min; "Ajustar esta etapa" used on Preparação, Tratamento, Descanso and Finalização; hours entered in step 3 |
+| Wizard answers | "Uma equipe"; the service "Tratamento completo" R$ 280; "Esse serviço tem etapas?" — "Sim, tem etapas"; four stages as below; transitions 5 min; each stage's own space and equipment set on Preparação, Tratamento, Descanso and Finalização; hours entered in step 3 |
 | Booking graph | Resources: 3 STAFF, 2 ROOM. Service "Tratamento completo": stages (legs) written through the legs operation; **no flat requirements, no service-level buffer** (cleared by `setLegs`); total 120 min computed |
 | Availability | See below |
 

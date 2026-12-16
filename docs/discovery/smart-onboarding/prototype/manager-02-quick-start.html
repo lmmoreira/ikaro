@@ -574,12 +574,13 @@ const nextUnit = (kind, pool) => { let i = 1; while (pool.includes(`${kind} ${i}
 const names = (ids) => ids.map((id) => s.roster.find((m) => m.id === id)?.name.split(' ')[0]).filter(Boolean);
 
 function newService(name, min) {
-  return { id: ++uid, name, min, price: '', on: true, staff: profs().map((m) => m.id), room: [...s.rooms], equip: [...s.equip], needs: { room: true, equip: false }, mode: 'CUSTOMER', split: false, parts: [] };
+  return { id: ++uid, name, min, price: '', on: true, staff: profs().map((m) => m.id), room: [...s.rooms], equip: [], needs: { room: s.rooms.length > 0, equip: false }, mode: 'CUSTOMER', split: false, parts: [] };
 }
 /* a stage (leg) is an object with its own id so it can use the same eligibility controls as a service */
 function newPart(n, m, g) { return { id: ++uid, n, m, g, own: false, needs: { staff: true, room: true, equip: true }, staff: [], room: [], equip: [] }; }
-function adjustPart(x, p) { p.own = true; p.staff = [...x.staff]; p.room = [...x.room]; p.equip = [...x.equip]; p.needs = { staff: true, room: !!x.needs.room, equip: !!x.needs.equip }; }
-function eachHolder(fn) { for (const x of s.services) { fn(x); for (const p of x.parts) if (p.own) fn(p); } }
+function adjustPart(x, p) { p.own = true; p.init = true; p.staff = [...x.staff]; p.room = [...x.room]; p.equip = [...x.equip]; p.needs = { staff: x.needs.staff !== false, room: !!x.needs.room, equip: !!x.needs.equip }; }
+const syncNeeds = () => { for (const x of s.services) for (const p of x.parts) if (!p.init) { adjustPart(x, p); p.init = true; } eachHolder((h) => { h.needs.room = h.room.length > 0; h.needs.equip = h.equip.length > 0; }); };
+function eachHolder(fn) { for (const x of s.services) { fn(x); for (const p of x.parts) fn(p); } }
 function holder(id) { for (const x of s.services) { if (x.id == id) return x; const p = x.parts.find((v) => v.id == id); if (p) return p; } }
 function setCategory(key) {
   s.cat = key; s.limAsk = null; s.generated = false; s.space = !!CATS[key].space;
@@ -590,7 +591,7 @@ function setCategory(key) {
 /* ---------- capacity: how many clients one service can take at the same time, from the answers so far ---------- */
 function stageLimits(x, p) {
   const own = !!(p && p.own), h = own ? p : x, lim = [];
-  if (!s.space && (!s.team || !own || p.needs.staff)) lim.push({ k: 'staff', n: s.team ? h.staff.length : 1 });
+  if (!s.space && (!s.team || h.needs.staff !== false)) lim.push({ k: 'staff', n: s.team ? h.staff.length : 1 });
   if (s.useRoom && h.needs.room) lim.push({ k: 'room', n: h.room.length, label: kindsOf(h.room).map(([k]) => k).join(' e ') || 'Espaços' });
   if (s.useEquip && h.needs.equip) lim.push({ k: 'equip', n: h.equip.length, label: kindsOf(h.equip).map(([k]) => k).join(' e ') || 'Equipamentos' });
   return lim;
@@ -653,6 +654,7 @@ function nextSlots(max = 4, svc = on()[0]) {
 
 /* ---------- validation: one summary in the action pane + a message under the field ---------- */
 function validate() {
+  syncNeeds();
   const f = {}; let msg = '';
   const fail = (key, text, summary) => { f[key] = text; msg = msg || summary || text; };
   if (s.step === 1) {
@@ -663,18 +665,19 @@ function validate() {
     const sub = curSub(), toDetails = (x, text) => (sub === 'services' ? `Revise os detalhes de “${x.name || 'um serviço'}”: ${text}` : text.charAt(0).toUpperCase() + text.slice(1));
     const details = (x) => {
       if (x.split && x.parts.some((p) => !p.n.trim() || !(Number.isInteger(num(p.m)) && num(p.m) > 0) || !(Number.isInteger(num(p.g)) && num(p.g) >= 0))) fail('parts.' + x.id, 'Dê um nome a cada etapa e confira os minutos.', toDetails(x, 'dê um nome a cada etapa e confira os minutos.'));
-      if (x.split) for (const p of x.parts) if (p.own) {
-        if (!p.needs.staff && !p.needs.room && !p.needs.equip) fail('stage.' + p.id, `Selecione o que a etapa ${p.n} usa ou volte para “Usar o mesmo do serviço”.`, toDetails(x, `selecione o que a etapa ${p.n} usa.`));
+      if (x.split) for (const p of x.parts) {
+        if (!p.needs.staff && !p.needs.room && !p.needs.equip) fail('stage.' + p.id, `Selecione o que a etapa ${p.n} usa.`, toDetails(x, `selecione o que a etapa ${p.n} usa.`));
         if (s.team && p.needs.staff && !p.staff.length) fail('stage.' + p.id, `Escolha quem faz a etapa ${p.n}.`, toDetails(x, `escolha quem faz a etapa ${p.n}.`));
         if (s.useRoom && p.needs.room && !p.room.length) fail('stage.' + p.id, `Escolha um espaço para a etapa ${p.n} ou desmarque.`, toDetails(x, `escolha um espaço para a etapa ${p.n}.`));
         if (s.useEquip && p.needs.equip && !p.equip.length) fail('stage.' + p.id, `Escolha um equipamento para a etapa ${p.n} ou desmarque.`, toDetails(x, `escolha um equipamento para a etapa ${p.n}.`));
       }
-      if (s.team && !x.staff.length) fail('staff.' + x.id, `Escolha quem faz ${x.name}.`, toDetails(x, 'escolha quem atende.'));
+      if (s.team && x.needs.staff !== false && !x.staff.length) fail('staff.' + x.id, `Escolha quem faz ${x.name}.`, toDetails(x, 'escolha quem atende.'));
       if (s.useRoom && x.needs.room && !x.room.length) fail('room.' + x.id, 'Escolha um espaço elegível ou desmarque.', toDetails(x, 'escolha um espaço.'));
       if (s.useEquip && x.needs.equip && !x.equip.length) fail('equip.' + x.id, 'Escolha um equipamento elegível ou desmarque.', toDetails(x, 'escolha um equipamento.'));
     };
     if (sub === 'who' && s.team && !profs().length) fail('team', 'Selecione pelo menos um profissional.');
     if (sub === 'limits' && s.space && !s.rooms.length) fail('rooms', 'Adicione pelo menos um espaço que o cliente reserva.');
+    if (sub === 'limits' && s.space && s.rooms.length) { const bad = on().find((x) => (x.split ? !x.parts.some((p) => (p.own ? p : x).room.length) : !x.room.length)); if (bad) fail('rooms', `Marque o espaço em que “${bad.name}” acontece.`); }
     if (sub === 'limits' && !s.space && !s.limAsk && !s.rooms.length && !s.equip.length) fail('limits', 'Escolha uma das opções para continuar.');
     if (sub === 'limits' && !s.space && s.limAsk === 'yes' && !s.rooms.length && !s.equip.length) fail('limits', 'Adicione pelo menos um espaço ou equipamento, ou escolha “Não”.');
     if (sub === 'services') {
@@ -752,8 +755,9 @@ function stepBusiness() {
 function memberRow(m, i) {
   return `<label class="member-row"><input type="checkbox" data-chk="person:${m.id}" ${m.on ? 'checked' : ''} aria-label="${esc(m.name)} recebe agendamentos"><div class="list-avatar list-avatar-${(i % 5) + 1}">${initials(m.name)}</div><div class="member-info"><div class="member-name">${esc(m.name)}${m.id === 'owner' ? ' (você)' : ''}</div><div class="member-meta">${esc(m.email)}</div></div><div class="member-right">${m.pending ? '<span class="badge-trial">Convite pendente</span>' : `<span class="badge-exempt">${m.role}</span>`}</div></label>`;
 }
-function modeRadios(x, who, names_) {
-  return `<label class="form-label" style="margin-top:.75rem">${who}</label><label class="radio-row"><input type="radio" name="mode-${x.id}" data-act="mode:${x.id}:CUSTOMER" ${x.mode === 'CUSTOMER' ? 'checked' : ''}> Cliente escolhe entre ${list(names_)}</label><label class="radio-row"><input type="radio" name="mode-${x.id}" data-act="mode:${x.id}:AUTO" ${x.mode === 'AUTO' ? 'checked' : ''}> Sistema atribui automaticamente</label>`;
+function modeRadios(x, who, names_, key = 'mode') {
+  const cur = x[key] || (key === 'mode' ? 'CUSTOMER' : s.space && key === 'modeRoom' ? 'CUSTOMER' : 'AUTO');
+  return `<label class="form-label" style="margin-top:.75rem">${who}</label><label class="radio-row"><input type="radio" name="mode-${key}-${x.id}" data-act="mode:${x.id}:${key}:CUSTOMER" ${cur === 'CUSTOMER' ? 'checked' : ''}> Cliente escolhe entre ${list(names_)}</label><label class="radio-row"><input type="radio" name="mode-${key}-${x.id}" data-act="mode:${x.id}:${key}:AUTO" ${cur === 'AUTO' ? 'checked' : ''}> Sistema atribui automaticamente</label>`;
 }
 const sameSet = (sel, pool) => sel.length === pool.length && pool.every((v) => sel.includes(v));
 /* Default is "all of them": one line, tagged as filled by us. The manager opens the list only to narrow it; once narrowed it is tagged as his choice. */
@@ -764,35 +768,39 @@ function poolPick(h, key, pool, label, nameOf, unAct) {
   const free = pool.filter((v) => !sel.includes(v));
   return `<div class="flow"><span class="tag-edit">Escolhido por você</span>${btn('Voltar para todos', 'pickall:' + k, 'text')}</div><div class="chips">${sel.map((v) => chip(nameOf(v), unAct(v))).join('')}</div>${addSelect(key + ':' + h.id, free.map((v) => [v, nameOf(v)]), '+ Adicionar à lista…')}`;
 }
+/* The same three switches at every level: Usa profissional, Usa espaço, Usa equipamento. The lists behind them stay hidden until "Escolher quais". */
 function eligible(x) {
-  const stage = !Array.isArray(x.parts), staged = !stage && x.split;
+  const stage = !Array.isArray(x.parts), staged = !stage && x.split, nm = (id) => s.roster.find((m) => m.id === id).name;
+  const sw = (kind, label, on_) => `<label class="radio-row"><input type="checkbox" data-chk="${kind === 'staff' ? 'need:' + x.id + ':staff' : 'uses:' + kind + ':' + x.id}" ${on_ ? 'checked' : ''}> <b>${label}</b></label>`;
   let h = '';
   if (s.team) {
-    const shown = !stage || x.needs.staff, nm = (id) => s.roster.find((m) => m.id === id).name;
-    const head = stage ? `<label class="radio-row"><input type="checkbox" data-chk="need:${x.id}:staff" ${x.needs.staff ? 'checked' : ''}> <b>Profissional</b> · usa nesta etapa</label>` : '<label class="form-label">Profissional</label>';
-    h += `<div class="elig">${head}${shown ? `${poolPick(x, 'staff', profs().map((m) => m.id), 'Quem pode atender', nm, (id) => `unstaff:${x.id}:${id}`)}${msgOf('staff.' + x.id)}
+    const on_ = x.needs.staff !== false;
+    h += `<div class="elig">${sw('staff', 'Usa profissional', on_)}${on_ ? `${poolPick(x, 'staff', profs().map((m) => m.id), 'Quem pode atender', nm, (id) => `unstaff:${x.id}:${id}`)}${msgOf('staff.' + x.id)}
       ${!stage && !staged && x.staff.length > 1 ? modeRadios(x, 'Como é escolhido dentro do grupo elegível?', names(x.staff)) : ''}${staged ? '<p class="form-hint">Em serviços com etapas, o sistema atribui quem atende cada etapa.</p>' : ''}` : ''}</div>`;
   }
-  for (const [key, label, use, pool] of [['room', 'Espaço', s.useRoom, s.rooms], ['equip', 'Equipamento', s.useEquip, s.equip]]) {
-    if (!use) continue;
-    const locked = s.space && key === 'room' && !stage, shown = locked || x.needs[key];
-    const head = locked ? '<label class="form-label"><b>Espaço</b> que o cliente reserva</label>' : `<label class="radio-row"><input type="checkbox" data-chk="need:${x.id}:${key}" ${x.needs[key] ? 'checked' : ''}> <b>${label}</b> · usa ${stage ? 'nesta etapa' : 'neste serviço'}</label>`;
-    h += `<div class="elig">${head}${shown ? `${poolPick(x, key, pool, 'Pode usar', (n) => n, (n) => `unres:${x.id}:${key}:${esc(n)}`)}${msgOf(key + '.' + x.id)}${locked && !staged && x.room.length > 1 ? modeRadios(x, 'Quem escolhe o espaço?', x.room) : ''}${locked && staged ? '<p class="form-hint">Em serviços com etapas, o sistema atribui o espaço.</p>' : ''}` : ''}</div>`;
-  }
+  const kindBlock = (k, label, pool, who, key) => {
+    if (!pool.length) return '';
+    const used = x[k], kinds = kindsOf(pool).map(([n]) => n), on_ = used.length > 0;
+    const boxes = kinds.length > 1 ? `<div class="kind-pick">${kinds.map((n) => `<label class="radio-row"><input type="checkbox" data-chk="usek:${k}:${x.id}:${esc(n)}" ${used.some((v) => kindOf(v) === n) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>` : '';
+    const mode = !stage && !staged && used.length > 1 ? modeRadios(x, who, used, key) : '';
+    return `<div class="elig">${sw(k, label, on_)}${on_ ? boxes + mode : ''}</div>`;
+  };
+  h += kindBlock('room', 'Usa espaço', s.rooms, 'Quem escolhe o espaço?', 'modeRoom');
+  h += kindBlock('equip', 'Usa equipamento', s.equip, 'Quem escolhe o equipamento?', 'modeEquip');
   return h;
 }
 const reqLine = (x, p) => {
   const h = p.own ? p : x, bits = [];
-  if (!s.space && (!p.own || p.needs.staff)) bits.push(s.team ? list(names(h.staff)) || 'ninguém elegível' : 'você');
+  if (!s.space && h.needs.staff !== false) bits.push(s.team ? list(names(h.staff)) || 'ninguém elegível' : 'você');
   if (s.useRoom && h.needs.room) bits.push(list(kindsOf(h.room).map(([k]) => k)) || 'nenhum espaço');
   if (s.useEquip && h.needs.equip) bits.push(list(kindsOf(h.equip).map(([k]) => k)) || 'nenhum equipamento');
   return bits.length ? bits.join(' + ') : 'nada específico';
 };
 function legs(x) {
-  const total = dur(x), adjustable = s.team || s.useRoom || s.useEquip;
-  return `<div class="legs"><p class="form-label">Etapas, na ordem</p><p class="form-hint" style="margin-top:0">Cada etapa tem a sua duração e o tempo até a próxima. A duração do serviço é a soma. ${adjustable ? 'Cada etapa começa usando o mesmo que o serviço. Ajuste só onde muda.' : ''}</p>
+  const total = dur(x), adjustable = s.team || s.space || s.useRoom || s.useEquip;
+  return `<div class="legs"><p class="form-label">Etapas, na ordem</p><p class="form-hint" style="margin-top:0">Cada etapa tem a sua duração e o tempo até a próxima. A duração do serviço é a soma. ${adjustable ? 'Cada etapa tem o seu próprio profissional, espaço e equipamento: marque o que cada uma usa.' : ''}</p>
     ${x.parts.map((p, i) => `<div class="leg"><b class="leg-title">Etapa ${i + 1}</b><div class="form-row"><div class="form-group"><label class="form-label" for="part-${p.id}-n">Nome da etapa</label>${input(`part.${x.id}.${i}.n`, p.n, `id="part-${p.id}-n"`)}</div><div class="form-group"><label class="form-label" for="part-${p.id}-m">Duração</label>${withSuffix(`part.${x.id}.${i}.m`, p.m, 'min', '', `Duração da etapa ${i + 1}`, `part-${p.id}-m`)}</div></div>${i < x.parts.length - 1 ? `<div class="form-group"><label class="form-label" for="part-${p.id}-g">Tempo até a próxima etapa</label>${withSuffix(`part.${x.id}.${i}.g`, p.g, 'min', '', `Tempo depois da etapa ${i + 1}`, `part-${p.id}-g`)}</div>` : ''}
-      ${adjustable ? `<p class="form-hint stage-needs"><b>${p.own ? 'Esta etapa usa' : 'Mesmo do serviço'}:</b> ${esc(reqLine(x, p))}</p>${p.own ? `<div class="stage-own">${eligible(p)}</div>${btn('Usar o mesmo do serviço', 'inherit:' + p.id, 'text')}` : btn('Ajustar esta etapa', 'adjust:' + p.id, 'text')}` : ''}${msgOf('stage.' + p.id)}${x.parts.length > 2 ? btn('Remover etapa', `delpart:${x.id}:${i}`, 'text') : ''}</div>`).join('')}
+      ${adjustable ? `<div class="stage-own">${eligible(p)}</div>` : ''}${msgOf('stage.' + p.id)}${x.parts.length > 2 ? btn('Remover etapa', `delpart:${x.id}:${i}`, 'text') : ''}</div>`).join('')}
     ${msgOf('parts.' + x.id)}<div class="flow">${btn('+ Adicionar etapa', `addpart:${x.id}`)}</div><p class="form-hint"><b>Duração total:</b> ${total} min</p><p class="form-hint">Quer a mesma pessoa em todas as etapas, duas pessoas ao mesmo tempo ou o cliente escolhendo por etapa? Isso fica em Serviços → Recursos, depois.</p></div>`;
 }
 const stageAsk = (x) => `<p class="ask">Esse serviço tem etapas, como ${esc(cat().stageEx)}?</p><p class="form-hint" style="margin-top:0">Etapas são partes seguidas do mesmo atendimento, cada uma com a sua duração e o que ela usa. Se tudo acontece de uma vez só, responda Não.</p><div class="model-picker">${choice('Não', 'Uma etapa só', 'single:' + x.id, !x.split)}${choice('Sim', 'Dividir em etapas', 'split:' + x.id, x.split)}</div>`;
@@ -838,38 +846,38 @@ function poolSection(kind) {
   const c = cat(), room = kind === 'room', pool = room ? s.rooms : s.equip, sug = room ? c.spaces : c.gear, kinds = kindsOf(pool);
   const free = sug.filter((v) => !kinds.some(([k]) => k === v));
   return `<div class="pool-sec">${divider(s.space ? (room ? 'Espaços que o cliente reserva' : 'Equipamentos (opcional)') : room ? 'Espaços' : 'Equipamentos')}${s.space && !room ? '<p class="form-hint" style="margin-top:0">Só se o cliente pode reservar junto com o espaço, como um projetor ou uma churrasqueira. Se não, deixe vazio.</p>' : ''}${sug.length ? `<p class="form-hint" style="margin-top:0">${room ? 'Salas, boxes, cadeiras…' : 'Máquinas e aparelhos…'} Em ${esc(c.label.toLowerCase())}: ${esc(sug.slice(0, 3).join(', '))}.</p>` : ''}<p class="form-hint" style="margin-top:0">${esc(room ? c.spaceWhy : c.gearWhy)}</p>
-    ${kinds.map(([k, n]) => `<div class="kind-row"><b>${esc(k)}</b><div class="stepper"><button type="button" class="mini" data-act="less:${kind}:${esc(k)}" aria-label="Menos ${esc(k)}">−</button><b>${n}</b><button type="button" class="mini" data-act="more:${kind}:${esc(k)}" aria-label="Mais ${esc(k)}">+</button></div><button type="button" class="mini" data-act="delkind:${kind}:${esc(k)}" aria-label="Remover ${esc(k)}">× Remover</button></div>`).join('')}
+    ${kinds.map(([k, n]) => `<div class="kind-row"><b>${esc(k)}</b><div class="stepper"><button type="button" class="mini" data-act="less:${kind}:${esc(k)}" aria-label="Menos ${esc(k)}">−</button><b>${n}</b><button type="button" class="mini" data-act="more:${kind}:${esc(k)}" aria-label="Mais ${esc(k)}">+</button></div><button type="button" class="mini" data-act="delkind:${kind}:${esc(k)}" aria-label="Remover ${esc(k)}">× Remover</button></div><p class="form-hint" style="margin:.125rem 0">${esc(pool.filter((v) => kindOf(v) === k).join(', '))}</p>`).join('')}${kinds.length ? `<p class="form-hint">${room ? (s.space ? 'Cada serviço usa estes espaços; na tela de serviços você tira de onde não se aplica.' : 'Todos os serviços usam estes espaços por padrão; na tela de serviços você tira de onde não se aplica.') : 'Na tela de serviços você marca quais serviços usam cada equipamento.'}</p>` : ''}
     ${free.length ? `<p class="form-label">Exemplos de ${esc(c.label.toLowerCase())}: toque no que você tem</p><div class="chips">${free.map((v) => pill('+ ' + esc(v), `addkind:${kind}:${esc(v)}`, false)).join('')}</div>` : ''}
     <div class="flow"><input class="form-input" data-in="${room ? 'addRoom' : 'addEquip'}" value="${esc(room ? s.addRoom : s.addEquip)}" placeholder="Ou digite outro. Ex: ${esc(sug[1] || sug[0] || (room ? 'Sala' : 'Equipamento'))}" aria-label="${room ? 'Nome do espaço' : 'Nome do equipamento'}">${btn('Adicionar', 'addkind:' + kind)}</div>${msgOf(room ? 'rooms' : 'equip')}${kinds.length ? '<p class="form-hint">Cada unidade vira um recurso, que você pode renomear depois em Recursos.</p>' : ''}</div>`;
 }
 function pageWho() {
   const solo = !s.team && !s.space;
-  const roster = `<div class="reveal"><label class="form-label">Quem vai receber agendamentos?</label><div class="member-list">${s.roster.map(memberRow).join('')}</div>${msgOf('team')}<div class="invite-box"><label class="form-label" for="inv-first">Convidar alguém da equipe</label><p class="form-hint" style="margin-top:0">Informe nome, sobrenome e e-mail. A pessoa recebe o convite agora, entra no painel com a conta Google e já aparece na lista como profissional. Permissões e reenvio ficam em <a href="${TEAM_PAGE}" target="_blank" rel="noopener">Equipe</a>.</p><div class="invite-row"><input class="form-input${invalid('invite')}" id="inv-first" data-in="invFirst" value="${esc(ui.inv.first)}" placeholder="Nome" autocomplete="off" aria-label="Nome de quem será convidado"><input class="form-input${invalid('invite')}" id="inv-last" data-in="invLast" value="${esc(ui.inv.last)}" placeholder="Sobrenome" autocomplete="off" aria-label="Sobrenome de quem será convidado"><input class="form-input invite-email${invalid('invite')}" id="inv-email" data-in="invEmail" type="email" value="${esc(ui.inv.email)}" placeholder="E-mail" autocomplete="off" aria-label="E-mail de quem será convidado"><button type="button" class="btn-primary invite-btn" data-act="invite">Convidar e adicionar</button></div>${msgOf('invite')}</div>${profs().length < 2 ? '<p class="form-hint">Só uma pessoa marcada: cada serviço atende um cliente por vez, até a equipe aparecer aqui.</p>' : ''}</div>`;
+  const roster = `<div class="reveal"><label class="form-label">Quem vai receber agendamentos?</label><div class="member-list">${s.roster.map(memberRow).join('')}</div>${msgOf('team')}<div class="invite-box"><label class="form-label" for="inv-first">Convidar alguém da equipe</label><p class="form-hint" style="margin-top:0">Informe nome, sobrenome e e-mail. A pessoa recebe o convite agora, entra no painel com a conta Google e já aparece na lista como profissional. Permissões e reenvio ficam em <a href="${TEAM_PAGE}" target="_blank" rel="noopener">Equipe</a>.</p><div class="invite-row"><input class="form-input${invalid('invite')}" id="inv-first" data-in="invFirst" value="${esc(ui.inv.first)}" placeholder="Nome" autocomplete="off" aria-label="Nome de quem será convidado"><input class="form-input${invalid('invite')}" id="inv-last" data-in="invLast" value="${esc(ui.inv.last)}" placeholder="Sobrenome" autocomplete="off" aria-label="Sobrenome de quem será convidado"><input class="form-input invite-email${invalid('invite')}" id="inv-email" data-in="invEmail" type="email" value="${esc(ui.inv.email)}" placeholder="E-mail" autocomplete="off" aria-label="E-mail de quem será convidado"><button type="button" class="btn-primary invite-btn" data-act="invite">Convidar e adicionar</button></div>${msgOf('invite')}</div>${profs().length < 2 ? '<p class="form-hint">Só uma pessoa marcada: cada serviço atende um cliente por vez. Convide ou marque quem mais atende.</p>' : ''}</div>`;
   return `<p class="coach-intro">Vamos preparar os serviços de <b>${esc(s.name)}</b>. ${esc(cat().label)} é o ponto de partida.</p><div class="model-picker model-picker-3">${choice('Só eu', 'Você atende os clientes sozinho(a)', 'who:solo', solo)}${choice('Uma equipe', 'Mais de uma pessoa recebe agendamentos', 'who:team', s.team)}${choice('Só o espaço ou equipamento', 'O cliente reserva uma quadra, sala ou equipamento, sem escolher um profissional', 'who:space', s.space)}</div>
     ${s.team ? roster : s.space ? '<p class="form-hint">Na próxima tela você diz qual espaço o cliente reserva e quantos você tem.</p>' : '<p class="form-hint">Você atende um cliente por vez. Se mais gente passar a atender, mude para “Uma equipe”.</p>'}`;
 }
 function pageLimits() {
   const [tone, example] = LIM[s.cat] || LIM.other, c = cat();
   const open = s.space || s.limAsk === 'yes' || s.rooms.length > 0 || s.equip.length > 0;
-  const intro = s.space ? 'O cliente escolhe um espaço e um horário, sem escolher um profissional. O que ele pode reservar, e quantos você tem?' : 'Para atender dois clientes ao mesmo tempo, falta alguma coisa além de gente?';
+  const intro = s.space ? 'O cliente escolhe um espaço e um horário, sem escolher um profissional. O que ele pode reservar, e quantos você tem?' : 'Se dois clientes chegarem juntos, além do profissional, precisa de mais alguma coisa livre?';
   const help = s.space ? '<p class="form-hint" style="margin-top:0">Cada unidade vira uma opção na agenda: se você tem 2 quadras, o cliente pode reservar as duas no mesmo horário.</p>' : '<p class="form-hint" style="margin-top:0">Pense em salas, boxes, cadeiras, máquinas ou aparelhos que só um cliente usa por vez.</p>';
-  const ask = s.space ? '' : `<div class="model-picker model-picker-center">${choice('Não, só quem está livre importa', 'Dá para adicionar depois em Recursos.', 'lim:no', !open && s.limAsk === 'no')}${choice('Sim, salas e/ou equipamentos podem limitar a minha agenda', 'Vamos listar o que você tem.', 'lim:yes', open)}</div>${msgOf('limits')}`;
+  const ask = s.space ? '' : `<div class="model-picker model-picker-center">${choice('Não, só de profissionais', 'Se há um profissional livre, dá para atender. Dá para adicionar depois em Recursos.', 'lim:no', !open && s.limAsk === 'no')}${choice('Sim, de sala ou equipamento', 'Vamos listar o que você tem.', 'lim:yes', open)}</div>${msgOf('limits')}`;
   return `<p class="coach-intro">${intro}</p>${help}
-    <div class="summary limit-note"><span class="tag-def">${s.space ? 'Só espaço' : esc(tone)}</span> <b>Exemplo em ${esc(c.label.toLowerCase())}:</b> ${esc(s.space ? SPACE_EX[s.cat] || SPACE_EX.other : example)}</div>
-    ${ask}${open ? `${poolSection('room')}${poolSection('equip')}${divider('Quantos clientes ao mesmo tempo')}<div class="summary capacity" id="meter">${meterHtml()}</div>` : ''}`;
+    <div class="summary limit-note"><b>Exemplo em ${esc(c.label.toLowerCase())}:</b> ${esc(s.space ? SPACE_EX[s.cat] || SPACE_EX.other : example)}</div>
+    ${ask}${open ? `${poolSection('room')}${poolSection('equip')}` : ''}`;
 }
 function serviceRow(x, idx) {
   const nm = x.name || 'novo serviço';
   const duration = x.split ? `<div class="input-suffix-group"><input class="form-input input-with-suffix" id="svc-${x.id}-min" value="${dur(x)}" readonly aria-readonly="true" aria-label="Duração de ${esc(nm)}, calculada pelas etapas" style="background:var(--ba-secondary)"><span class="input-suffix">min</span></div>` : withSuffix(`svc.${x.id}.min`, x.min, 'min', 'dur.' + x.id, `Duração de ${nm}`, `svc-${x.id}-min`);
-  const changed = [x.split && `${x.parts.length} etapas`, s.team && !sameSet(x.staff, profs().map((m) => m.id)) && 'quem faz escolhido', s.useRoom && x.needs.room === false && 'sem espaço', s.useEquip && x.needs.equip && 'usa equipamento'].filter(Boolean);
+  const has = (k) => x[k].length > 0 || x.parts.some((p) => p[k].length > 0), usesBits = [s.team && (x.needs.staff !== false || x.parts.some((p) => p.needs.staff)) && 'profissional', has('room') && 'espaço', has('equip') && 'equipamento'].filter(Boolean), changed = usesBits;
   const bad = ['staff', 'room', 'equip', 'parts'].some((k) => ui.fields[k + '.' + x.id]) || x.parts.some((p) => ui.fields['stage.' + p.id]);
   return `<div class="svc-block${x.on ? '' : ' off'}"><div class="svc-head"><b>${esc(x.name || 'Novo serviço')}</b><button type="button" class="mini" data-act="delsvc:${x.id}" aria-label="Remover serviço ${esc(x.name || 'Novo serviço')}">× Remover</button></div>
     ${x.on ? `<div class="form-group"><label class="form-label" for="svc-${x.id}-name">Nome do serviço *</label>${input(`svc.${x.id}.name`, x.name, `id="svc-${x.id}-name" aria-label="Nome do serviço ${idx + 1}"`)}</div>
     <div class="form-row"><div class="form-group" style="margin-bottom:0"><label class="form-label" for="svc-${x.id}-price">Preço *</label>${withPrefix(`svc.${x.id}.price`, x.price, 'price.' + x.id, `Preço de ${nm}`, `svc-${x.id}-price`)}${msgOf('price.' + x.id)}</div><div class="form-group" style="margin-bottom:0"><label class="form-label" for="svc-${x.id}-min">Duração *</label>${duration}${x.split ? '<p class="form-hint">Calculada a partir das etapas.</p>' : ''}${msgOf('dur.' + x.id)}</div></div>
-    <details class="coach svc-more" data-options="${x.id}" ${bad || x.split ? 'open' : ''}><summary>Mais opções${changed.length ? ' · ' + esc(changed.join(' · ')) : ''}</summary><p class="form-hint" style="margin-top:0">${s.team ? 'Quem faz, ' : ''}${s.useRoom || s.useEquip ? 'o que este serviço usa e ' : ''}etapas. Tudo já vem preenchido; mude só o que for diferente neste serviço.</p>${eligible(x)}${stageAsk(x)}${x.split ? legs(x) : ''}</details>${msgOf('parts.' + x.id)}` : ''}</div>`;
+    <details class="coach svc-more" data-options="${x.id}" ${bad || x.split ? 'open' : ''}><summary>Mais opções${changed.length ? ' · usa ' + esc(changed.join(', ')) : ''}</summary>${stageAsk(x)}${x.split ? legs(x) : eligible(x)}</details>${msgOf('parts.' + x.id)}` : ''}</div>`;
 }
 function pageServices() {
-  return `<p class="coach-intro">Mantenha só o que você oferece e confira preço e duração. Se um serviço tem etapas, usa um equipamento ou é feito só por algumas pessoas, abra “Mais opções” dele.</p>
+  return `<p class="coach-intro">${s.space ? 'Cada serviço é uma reserva: dê o nome, o preço e a duração (por exemplo, 1 hora de quadra). Em “Mais opções” você diz qual espaço e qual equipamento ele usa.' : s.team ? 'Mantenha só o que você oferece e confira preço e duração. Em “Mais opções” você diz quem faz cada serviço, que espaço e equipamento ele usa e se tem etapas.' : 'Mantenha só o que você oferece e confira preço e duração. Se um serviço tem etapas, abra “Mais opções” dele.'}</p>
     ${msgOf('services')}${s.services.map(serviceRow).join('')}${btn('+ Adicionar serviço', 'addSvc', 'text')}
     ${divider('Quantos clientes ao mesmo tempo')}<div class="summary capacity" id="meter">${meterHtml()}</div>`;
 }
@@ -1044,6 +1052,7 @@ function resultHtml() {
   return `<div class="fb fb-error" role="alert"><span>${esc(ui.error)}</span></div>`;
 }
 function render() {
+  syncNeeds();
   const expanded = [...document.querySelectorAll('details[data-options][open]')].map(d=>d.dataset.options);
   syncTexts();
   const shell = el('manager-shell'), root = el('root');
@@ -1055,7 +1064,7 @@ function render() {
   const sl = root.querySelector('.sidebar-tenant-slug'); if (sl) sl.textContent = '@' + slug();
   for (const a of root.querySelectorAll('.sidebar-nav-item')) a.classList.toggle('active', a.href.includes('configuracoes'));
   const showInsp = s.step === 5, mobile = matchMedia('(max-width:1023px)').matches;
-  const SUBT = { who: 'Quem atende os clientes?', limits: s.space ? 'O que o cliente reserva?' : 'O que mais limita a sua agenda?', services: 'Quais serviços você oferece?' };
+  const SUBT = { who: 'Como funciona o seu atendimento?', limits: s.space ? 'O que o cliente reserva?' : 'Você precisa de salas ou equipamentos?', services: 'Quais serviços você oferece?' };
   const sub2 = s.step === 2 ? curSub() : '';
   const title = s.step === 2 && !s.published ? SUBT[sub2] : s.step === 0 ? `Vamos colocar o ${esc(s.name)} no ar?` : s.published && s.step === 6 ? 'Seu link está no ar' : s.published ? 'Configuração guiada concluída' : TITLES[s.step];
   const sub = s.step > 0 ? `Etapa ${Math.min(s.step, 6)} de 6 · ${STEPS[s.step - 1][1]}${s.step === 2 && !s.published ? ` · parte ${subsOf().indexOf(sub2) + 1} de ${subsOf().length}` : ''}` : '';
@@ -1102,7 +1111,7 @@ function restore() {
 }
 addEventListener('pagehide', () => save(true));
 function focusTitle() { window.scrollTo(0, 0); document.querySelector('.page-title')?.focus({ preventScroll: true }); }
-function go(n) { ui.undo = null; if (n === 2) s.sub = n > s.step ? 'who' : 'services'; if (s.step === 4 && n > 4 && hasContact() && !s.contactTouched && !s.contactSkipped) s.modules.contact = true; s.step = n; ui.error = ''; ui.fields = {}; ui.note = ''; save(); render(); focusTitle(); }
+function go(n) { ui.undo = null; if (n === 2) s.sub = n > s.step ? 'who' : subsOf().at(-1); if (s.step === 4 && n > 4 && hasContact() && !s.contactTouched && !s.contactSkipped) s.modules.contact = true; s.step = n; ui.error = ''; ui.fields = {}; ui.note = ''; save(); render(); focusTitle(); }
 function next() { const v = validate(); if (v.msg) { ui.error = v.msg; ui.fields = v.f; render(); const bad = document.querySelector('[aria-invalid="true"]') || document.querySelector('.fb-field-msg'); bad?.scrollIntoView({ block: 'center' }); if (bad && bad.focus && bad.tagName !== 'P') bad.focus({ preventScroll: true }); return; } if (s.step === 4) s.contactSkipped = false;
   if (s.step === 2) { const sub = curSub(), seq = subsOf(); const i = seq.indexOf(sub); if (i < seq.length - 1) return setSub(seq[i + 1]); }
   go(s.step + 1); }
@@ -1115,6 +1124,7 @@ function setTeam(yes) {
 /* who: solo | team | space. "space" is resource-only: no professional is required, the customer reserves a space (and maybe equipment) */
 function setWho(w) {
   s.limAsk = null;
+  eachHolder((h) => { h.modeRoom = w === 'space' ? 'CUSTOMER' : 'AUTO'; });
   s.space = w === 'space';
   setTeam(w === 'team');
   if (s.space) { s.useRoom = true; s.useEquip = false; s.rooms = []; s.equip = []; eachHolder((h) => { h.room = []; h.equip = []; }); }
@@ -1169,23 +1179,22 @@ function act(a) {
   else if (n === 'goto') return go(Number(r[0]));
   else if (n === 'who') { const cur = s.space ? 'space' : s.team ? 'team' : 'solo'; if (r[0] === cur) return; const b = before(), custom = s.rooms.length || s.equip.length; setWho(r[0]); if (custom) ui.undo = { label: 'Mudamos quem atende. Espaços, equipamentos e quem atende cada serviço foram refeitos.', json: b }; }
   else if (n === 'lim') { if (r[0] === 'yes') s.limAsk = 'yes'; else { const had = s.rooms.length || s.equip.length, bf = before(); s.limAsk = 'no'; s.rooms = []; s.equip = []; eachHolder((h) => { h.room = []; h.equip = []; }); syncUse(); if (had) ui.undo = { label: 'Tiramos os espaços e equipamentos da lista.', json: bf }; } }
-  else if (n === 'addkind') { const k = r[0], pool = k === 'room' ? s.rooms : s.equip, typed = (k === 'room' ? s.addRoom : s.addEquip).trim(), name = (r.slice(1).join(':') || typed).trim(); if (name && !kindsOf(pool).some(([v]) => v.toLowerCase() === name.toLowerCase())) { const u = nextUnit(name, pool); pool.push(u); eachHolder((h) => h[k].push(u)); } if (k === 'room') s.addRoom = ''; else s.addEquip = ''; syncUse(); }
-  else if (n === 'more') { const k = r[0], kind = r.slice(1).join(':'), pool = k === 'room' ? s.rooms : s.equip, u = nextUnit(kind, pool); pool.push(u); eachHolder((h) => h[k].push(u)); syncUse(); }
+  else if (n === 'addkind') { const k = r[0], pool = k === 'room' ? s.rooms : s.equip, typed = (k === 'room' ? s.addRoom : s.addEquip).trim(), name = (r.slice(1).join(':') || typed).trim(); if (name && !kindsOf(pool).some(([v]) => v.toLowerCase() === name.toLowerCase())) { const u = nextUnit(name, pool); pool.push(u); if (k === 'room') eachHolder((h) => h.room.push(u)); } if (k === 'room') s.addRoom = ''; else s.addEquip = ''; syncUse(); }
+  else if (n === 'more') { const k = r[0], kind = r.slice(1).join(':'), pool = k === 'room' ? s.rooms : s.equip, u = nextUnit(kind, pool); pool.push(u); eachHolder((h) => { if (h[k].some((v) => kindOf(v) === kind)) h[k].push(u); }); syncUse(); }
+  else if (n === 'usek') { const [k, sid, pid, ...kn] = r, kind = kn.join(':'), pool = k === 'room' ? s.rooms : s.equip, svc_ = s.services.find((v) => v.id == sid); let h = svc_; if (pid !== '0') { const p = svc_.parts.find((v) => v.id == pid); if (!p.own) adjustPart(svc_, p); h = p; } const units = pool.filter((v) => kindOf(v) === kind); if (h[k].some((v) => kindOf(v) === kind)) h[k] = h[k].filter((v) => kindOf(v) !== kind); else h[k].push(...units); }
   else if (n === 'less') { const k = r[0], kind = r.slice(1).join(':'), pool = k === 'room' ? s.rooms : s.equip, units = pool.filter((v) => kindOf(v) === kind); if (units.length > 1) { const u = units.at(-1); pool.splice(pool.indexOf(u), 1); eachHolder((h) => (h[k] = h[k].filter((v) => v !== u))); } syncUse(); }
   else if (n === 'delkind') { const k = r[0], kind = r.slice(1).join(':'), keep = (v) => kindOf(v) !== kind; if (k === 'room') s.rooms = s.rooms.filter(keep); else s.equip = s.equip.filter(keep); eachHolder((h) => (h[k] = h[k].filter(keep))); syncUse(); }
   else if (n === 'buf') { s.buffer = Number(r[0]); document.querySelector('[data-in=buffer]').value=s.buffer; touch(); refreshLive(); return; }
   else if (n === 'delsvc') s.services = s.services.filter((x) => x.id != r[0]);
   else if (n === 'unstaff') svc(r[0]).staff = svc(r[0]).staff.filter((v) => v !== r[1]);
   else if (n === 'unres') svc(r[0])[r[1]] = svc(r[0])[r[1]].filter((v) => v !== r.slice(2).join(':'));
-  else if (n === 'mode') svc(r[0]).mode = r[1];
+  else if (n === 'mode') svc(r[0])[r[1]] = r[2];
   else if (n === 'pick') ui.pick[r[0] + ':' + r[1]] = true;
   else if (n === 'pickall') { const key = r[1], pool = key === 'staff' ? profs().map((m) => m.id) : key === 'room' ? s.rooms : s.equip; svc(r[0])[key] = [...pool]; delete ui.pick[r[0] + ':' + key]; }
-  else if (n === 'split') { const x = svc(r[0]); if (!x.split) { x.split = true; x.mode = 'AUTO'; const a_ = Math.ceil(x.min / 2); x.parts = [newPart('Primeira parte', a_, 0), newPart('Segunda parte', x.min - a_ || 15, 0)]; } }
+  else if (n === 'split') { const x = svc(r[0]); if (!x.split) { x.split = true; x.mode = 'AUTO'; x.modeRoom = 'AUTO'; x.modeEquip = 'AUTO'; const a_ = Math.ceil(x.min / 2); x.parts = [newPart('Primeira parte', a_, 0), newPart('Segunda parte', x.min - a_ || 15, 0)]; } }
   else if (n === 'single') { const x = svc(r[0]); if (x.split) { const b = before(); x.min = dur(x); x.split = false; x.parts = []; ui.undo = { label: `${x.name || 'O serviço'} voltou a ter uma etapa só. As etapas foram descartadas.`, json: b }; } }
   else if (n === 'addpart') { if (svc(r[0]).parts.length < 20) svc(r[0]).parts.push(newPart('Nova etapa', 15, 0)); }
   else if (n === 'delpart') svc(r[0]).parts.splice(Number(r[1]), 1);
-  else if (n === 'adjust') { const p = holder(r[0]); adjustPart(s.services.find((v) => v.parts.includes(p)), p); }
-  else if (n === 'inherit') holder(r[0]).own = false;
   else if (n === 'preset') { const P = [[[1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'], [[1, 1, 1, 1, 1, 1, 0], '08:00', '18:00'], [[1, 1, 1, 1, 1, 1, 1], '09:00', '20:00']][r[0]]; s.hours = weekDays(P[0], P[1], P[2]); }
   else if (n === 'auto') { s.auto = r[0] === 'yes'; syncTexts(true); }
   else if (n === 'sec') { ui.sel = r[0] === 'none' ? null : r[0]; updateSite(); if (ui.sel && matchMedia('(max-width:1023px)').matches) el('inspector')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
@@ -1221,10 +1230,12 @@ function onInput(e) {
   refreshLive();
 }
 function onCheck(t) {
-  const [n, a, b] = t.dataset.chk.split(':');
+  const [n, a, b, c] = t.dataset.chk.split(':');
   if (n === 'person') { const m = s.roster.find((v) => v.id === a); m.on = t.checked; eachHolder((h) => { if (m.on) h.staff.push(m.id); else h.staff = h.staff.filter((v) => v !== m.id); }); }
   else if (n === 'svcon') s.services.find((x) => x.id == a).on = t.checked;
   else if (n === 'need') holder(a).needs[b] = t.checked;
+  else if (n === 'usek') { const h = holder(b), pool = a === 'room' ? s.rooms : s.equip, units = pool.filter((v) => kindOf(v) === c); h[a] = t.checked ? [...new Set([...h[a], ...units])] : h[a].filter((v) => kindOf(v) !== c); }
+  else if (n === 'uses') { const h = holder(b); h[a] = t.checked ? [...(a === 'room' ? s.rooms : s.equip)] : []; }
   else if (n === 'closed') s.hours[Number(a)].on = !t.checked;
   touch();
   render();
@@ -1252,12 +1263,12 @@ matchMedia('(max-width:1023px)').addEventListener('change', render);
     setCategory(cp); const want = q.get('who') || (q.get('team') === 'yes' ? 'team' : s.space ? 'space' : 'solo'); if (want === 'space') setWho('space');
     if (want === 'team') { s.space = false; s.roster[1].on = true; setTeam(true); s.roster[1].on = true; s.services.forEach((x) => (x.staff = profs().map((m) => m.id))); }
     if (q.get('rooms') === 'yes') { s.useRoom = true; s.rooms = unitNames(cat().spaces[0] || 'Sala', 2); eachHolder((h) => (h.room = [...s.rooms])); }
-    if (q.get('equipment') === 'yes') { s.useEquip = true; s.equip = unitNames(cat().gear[0] || 'Equipamento', 1); eachHolder((h) => (h.equip = [...s.equip])); }
+    if (q.get('equipment') === 'yes') { s.useEquip = true; s.equip = unitNames(cat().gear[0] || 'Equipamento', 1); if (s.services[0]) s.services[0].equip = [...s.equip]; }
     const step = Math.min(6, Math.max(1, Number(q.get('step')) || 1));
     if (step > 2) s.services.forEach((x, i) => (x.price = String(40 + i * 30)));
     if (q.get('desc')) s.desc = q.get('desc');
     if (s.space && step > 2 && !s.rooms.length) { s.rooms = unitNames(cat().spaces[0] || 'Sala', 2); eachHolder((h) => (h.room = [...s.rooms])); }
-    if (q.get('split') === 'yes' && s.services[0]) { const x = s.services[0]; x.split = true; x.parts = [newPart('Primeira parte', 30, 5), newPart('Segunda parte', 60, 10)]; if (q.get('adjust') === 'yes') { adjustPart(x, x.parts[1]); x.parts[1].needs.equip = false; } }
+    if (q.get('split') === 'yes' && s.services[0]) { const x = s.services[0]; x.split = true; x.parts = [newPart('Primeira parte', 30, 5), newPart('Segunda parte', 60, 10)]; if (q.get('adjust') === 'yes') { adjustPart(x, x.parts[1]); x.parts[1].equip = []; } }
     s.step = step; s.published = step === 6 && q.get('published') === 'yes';
     s.sub = ['who', 'limits', 'services'].includes(q.get('sub')) ? q.get('sub') : 'services';
   }

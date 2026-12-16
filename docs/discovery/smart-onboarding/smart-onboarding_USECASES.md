@@ -63,7 +63,7 @@ Items marked "recommended" are the main agent's recommendations after an externa
   2. Preview the suggestions and select a type or Outro. The category's examples for the generic space and equipment questions come with it.
   3. Store the **resolved** suggestions (service names, minutes, copy) and the catalogue version in the draft, so a later package release never changes an existing draft (D18, recommended). Retain compatible confirmed answers.
 - **Alternative Flows:**
-  - **A1:** A search with no match offers “Usar Outro” and counts the unmatched search (CAND-22). Switching categories asks for confirmation before clearing incompatible values. Choosing the already selected category changes nothing.
+  - **A1:** A search with no match offers “Usar Outro” and counts the unmatched search (CAND-22). Switching categories clears incompatible values at once and offers "Desfazer" (no dialog). Choosing the already selected category changes nothing.
   - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
 - **Postconditions:** An editable starting point exists with all new prices blank.
@@ -93,7 +93,7 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Preconditions:** Manager has a draft.
 - **Trigger:** Manager selects suggested or custom appointments in the Serviços step.
 - **Main Flow:**
-  1. Answer the first question, "Quem atende?" (**owner decision D1**): *Só eu*, *Uma equipe* or *Só o espaço ou equipamento* ("O cliente reserva um espaço ou equipamento, sem escolher um profissional"). The categories "Aluguel de espaço ou quadra" and "Coworking e salas" preselect the third option. Any category may pick it.
+  1. Answer the first question, "Como funciona o seu atendimento?" (**owner decision D1**): *Só eu*, *Uma equipe* or *Só o espaço ou equipamento* ("O cliente reserva um espaço ou equipamento, sem escolher um profissional"). The categories "Aluguel de espaço ou quadra" and "Coworking e salas" preselect the third option. Any category may pick it.
   2. Choose services from the catalogue entry's suggestions or add custom ones. Enter name, price (BRL, greater than zero) and duration (a positive whole number of minutes, no maximum: an all-day rental needs 1440). Loyalty points default to 0 (recommended).
   3. For each service say who or what it uses (CAND-05) and whether it has stages (CAND-06). A staged service shows its total duration computed from its stages, never typed.
   4. Preview service cards and save incomplete work.
@@ -134,7 +134,7 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Main Flow:**
   1. Answer *Não, uma etapa só* (default) or *Sim, tem etapas*. The help text gives one example for the category.
   2. For a staged service define at least 2 stages (`Service.setLegs` throws below 2), each with a name, a duration and the transition to the next. Total duration is the sum of stages and transitions, computed.
-  3. **Each stage starts as a copy of the service's who/what** ("Mesmos do serviço"). The manager touches a stage only where it differs with "Ajustar esta etapa", which shows the toggles *Profissional / Espaço / Equipamento* ("usa nesta etapa") and the eligible chips for each, the same control as at service level.
+  3. **Every stage has its own who/what**, always shown (no inheritance; pre-filled once from the service). Each stage shows the toggles *Profissional / Espaço / Equipamento* ("usa nesta etapa") and the eligible chips for each, the same control as at service level.
   4. Review the span and check selections against active resources. The capacity meter honours the tightest stage.
 - **Alternative Flows:**
   - **A1:** Zero eligible people never becomes an unrestricted pool. A stage carries at most one requirement per resource type (a duplicate type is rejected). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is **not** in the wizard.

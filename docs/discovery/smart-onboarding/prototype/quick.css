@@ -183,3 +183,7 @@ span.mod-name { cursor: default; font-weight: 400; opacity: 0.8; }
 .model-picker-center .model-card .title, .model-picker-center .model-card .sub { text-align: center; }
 
 .svc-more { margin: .5rem 0 0; }
+
+.usage { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; margin: .25rem 0 .75rem; }
+
+.kind-pick { margin: .25rem 0 .5rem 1.5rem; }

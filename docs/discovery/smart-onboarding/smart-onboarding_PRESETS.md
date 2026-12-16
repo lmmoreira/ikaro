@@ -93,7 +93,7 @@ Verify at story discovery (Wave 0 spike): a booking of a service with no STAFF r
 
 Rules that apply to every staged service:
 - At least 2 stages (`Service.setLegs` throws below 2); the total duration is computed (stages plus transitions), never typed.
-- Each stage starts as a copy of the service's who and what ("Mesmos do serviço") and is changed only where it differs ("Ajustar esta etapa").
+- Every stage has its own Profissional, Espaço and Equipamento (nothing is inherited at run time). A stage is pre-filled from the service once, when it is created, as a starting point.
 - At most one requirement per resource type per stage. Staged services are system-assigned. Stage continuity (the same therapist throughout) and larger pools are handled in Serviços → Recursos.
 
 Illustrative content (durations and needs are examples to confirm with real managers; "Prof." = professional, "Esp." = space, "Equip." = equipment):

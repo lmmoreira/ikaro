@@ -28,7 +28,7 @@ Related: [data model](smart-onboarding_DATA_MODEL.md) (the single home of the dr
 | # | Decision | Consequence |
 | - | -------- | ----------- |
 | D1 | **Resource-only businesses are supported in the first release.** | The Serviços step asks "Quem atende?" with three options: *Só eu*, *Uma equipe*, *Só o espaço ou equipamento*. See [Resource-only apply](#resource-only-and-staged-services). |
-| D2 | **Multi-stage services, the simple way.** | One plain question per service, stages inherit the service's who and what, a per-stage adjustment only where it differs. See [Staged services](#resource-only-and-staged-services). |
+| D2 | **Multi-stage services, the simple way.** | One plain question per service, each stage has its own who and what (pre-filled once from the service, always editable). See [Staged services](#resource-only-and-staged-services). |
 | D3 | **No reconfiguration through the wizard.** | CAND-14 and API A10 are out of scope for this milestone. The draft `mode` column is dropped. After FINISHED the wizard never reopens, and the manager changes anything in the existing screens. A later "Guided Reconfiguration" would be its own discovery. |
 
 ### Recommended, not yet decided (confirm at story discovery)
@@ -136,7 +136,7 @@ Both come from the owner decisions D1 and D2. Domain facts were read in `service
 Rules for a staged service:
 
 - **One requirement per resource type per stage.** A stage may carry at most one requirement per type (`duplicate-type` is rejected). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is not in the wizard.
-- **Each stage starts as a copy of the service's who and what** ("Mesmos do serviço"). "Ajustar esta etapa" shows the Profissional, Espaço and Equipamento toggles and the eligible chips, the same control used at service level.
+- **Every stage owns its who and what.** Each stage always shows the Profissional, Espaço and Equipamento switches and the eligible chips, the same control used at service level. A new stage is pre-filled from the service once; there is no "same as the service" mode, because stages typically use different rooms and equipment.
 - **Handed off to Serviços, then Recursos.** Continuity ("the same therapist follows the guest"), customer choice per stage and pools beyond the toggles are not set by the wizard. The UI copy says so.
 - **Requirements and legs are separate calls today.** The Booking apply does both in one transaction.
 - **Executable acceptance.** The Casa Íris spa scenario in [the scenarios](smart-onboarding_SCENARIOS.md) becomes an acceptance test: Preparação (assistente + sala), Tratamento (terapeuta + sala), Descanso (sala), Finalização (terapeuta + sala).
