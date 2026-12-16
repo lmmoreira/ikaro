@@ -500,7 +500,7 @@ graph TD
 
 ---
 
-### M27-S04 — Participant kit (shared eraser, handler base, completion publishing)
+### M27-S04 — Participant kit (shared eraser, handler base, completion publishing) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
