@@ -25,7 +25,7 @@ import type {
   TenantPurgeWorkPhase,
   TenantPurgeWorkRecord,
 } from './tenant-purge-work.types';
-import { assertBoundedObject } from './tenant-purge-work.values';
+import { toBoundedStored } from './tenant-purge-work.values';
 
 export type ClaimOutcome =
   { kind: 'CLAIMED'; record: TenantPurgeWorkRecord } | { kind: 'BUSY' } | { kind: 'REPLAYED' };
@@ -77,23 +77,28 @@ export class TenantPurgeWorkTransitions {
     correlationId: string,
     final: TenantPurgeWorkFinal & { readonly resolvedOutcomes: readonly string[] },
   ): Promise<void> {
-    if (final.metadata !== undefined) {
-      assertBoundedObject('metadata', final.metadata, PURGE_RESULT_MAX_BYTES);
-    }
+    const metadata =
+      final.metadata === undefined
+        ? undefined
+        : toBoundedStored('metadata', final.metadata, PURGE_RESULT_MAX_BYTES);
     return this.txManager.run(async () => {
       const row = await this.lockOwned(key, generation);
       const unresolved = Object.keys(row.unknownOutcomes).filter(
         (outcome) => !final.resolvedOutcomes.includes(outcome),
       );
       if (unresolved.length > 0) throw new TenantPurgeUnresolvedOutcomesError(unresolved);
-      if (final.resolvedOutcomes.length > 0 && final.metadata === undefined) {
+      if (final.resolvedOutcomes.length > 0 && metadata === undefined) {
         throw new TenantPurgeInvalidWorkValueError(
           'Resolved unknown outcomes must be reported in the metadata',
         );
       }
       const now = this.clock.now();
       row.unknownOutcomes = {};
-      row.result = { counts: row.counts, metadata: final.metadata ?? null };
+      row.result = toBoundedStored(
+        'result',
+        { counts: row.counts, metadata: metadata ?? null },
+        PURGE_RESULT_MAX_BYTES,
+      );
       row.completedAt = now;
       row.checkpoint = {};
       row.leaseExpiresAt = null;
@@ -138,7 +143,7 @@ export class TenantPurgeWorkTransitions {
     generation: number,
   ): Promise<TenantPurgeWorkRecord> {
     const row = await this.repo.findForUpdate(key);
-    if (!row || row.completedAt !== null || row.leaseGeneration !== generation) {
+    if (row?.completedAt !== null || row.leaseGeneration !== generation) {
       throw new TenantPurgeLeaseLostError();
     }
     return row;

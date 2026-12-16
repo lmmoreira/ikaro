@@ -3,7 +3,7 @@ import { TenantPurgeWorkEntity } from '../../../shared/infrastructure/purge/tena
 import type { PurgeParticipant } from '../../../shared/purge/purge-participants';
 
 export class TenantPurgeWorkEntityBuilder {
-  private tenantId = uuidv7();
+  private tenantId = '10000000-0000-4000-8000-000000000001';
   private jobId = uuidv7();
   private participant: PurgeParticipant = 'BOOKING';
   private counts: Record<string, number> = {};

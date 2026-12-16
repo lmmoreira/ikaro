@@ -8,7 +8,7 @@ import type {
 
 /** A `shared.tenant_purge_work` row. Dates default relative to `Date.now()`, never a calendar date. */
 export class TenantPurgeWorkRecordBuilder {
-  private tenantId = uuidv7();
+  private tenantId = '10000000-0000-4000-8000-000000000001';
   private jobId = uuidv7();
   private participant: PurgeParticipant = 'BOOKING';
   private counts: TenantPurgeCounts = {};

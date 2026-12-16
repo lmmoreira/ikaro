@@ -212,16 +212,16 @@ describe('TenantPurgeWorkService (integration)', () => {
     };
 
     // The continuation's outbox insert succeeds, then the transaction fails: the new checkpoint,
-    // the lease release and the outbox row all roll back; the lease is still held.
+    // the lease release and the outbox row all roll back, and the kit frees the lease so the
+    // redelivery is not turned away.
     world.outbox.failNextPublishAfterInsert();
     await expect(run(key, yieldWith)).rejects.toThrow('failed after the outbox insert');
-    const held = await world.workRow(key);
-    expect(held?.checkpoint).toEqual({ cursor: 'committed' });
-    expect(held?.lease_expires_at).not.toBeNull();
+    const failed = await world.workRow(key);
+    expect(failed?.checkpoint).toEqual({ cursor: 'committed' });
+    expect(failed?.lease_expires_at).toBeNull();
     expect(await continuations(key)).toHaveLength(0);
 
-    // The redelivery after the lease expired takes over and stores both together.
-    world.clock.advanceBy(10 * 60_000);
+    // The redelivery stores the checkpoint and the continuation together.
     await expect(run(key, yieldWith)).resolves.toEqual({ status: 'CONTINUED' });
     expect((await world.workRow(key))?.checkpoint).toEqual({ cursor: 'next' });
     expect(await continuations(key)).toHaveLength(1);

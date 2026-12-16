@@ -4,7 +4,7 @@ import {
   ITenantPurgeJobRepository,
   TENANT_PURGE_JOB_REPOSITORY,
 } from '../../contexts/billing/application/ports/tenant-purge-job-repository.port';
-import { TenantPurgeJob } from '../../contexts/billing/domain/tenant-purge-job.aggregate';
+import { TenantPurgeJobBuilder } from '../builders/billing/tenant-purge-job.builder';
 import { uuidv7 } from '../../shared/domain/uuid-v7';
 import { getActiveEntityManager } from '../../shared/infrastructure/transaction-context';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
@@ -134,11 +134,7 @@ export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld
     async seedJob(participant = 'BOOKING') {
       const tenantId = uuidv7();
       tenants.push(tenantId);
-      const job = TenantPurgeJob.create({
-        tenantId,
-        reason: 'OPERATOR_REQUEST',
-        now: new Date(Date.now() - 60_000),
-      });
+      const job = new TenantPurgeJobBuilder().withTenantId(tenantId).buildNew();
       await jobRepo.save(job);
       return { tenantId, jobId: job.id, participant };
     },

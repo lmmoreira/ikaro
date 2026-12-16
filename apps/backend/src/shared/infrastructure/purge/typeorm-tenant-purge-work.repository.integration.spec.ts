@@ -105,8 +105,11 @@ describe('TypeOrmTenantPurgeWorkRepository (integration)', () => {
       /CHK_shared_tenant_purge_work_checkpoint_size/,
     );
     await expect(
-      save((row) => (row.result = { counts: { t: 1 }, metadata: { blob: 'x'.repeat(17_000) } })),
-    ).rejects.toThrow(/CHK_shared_tenant_purge_work_result/);
+      save((row) => {
+        row.result = { counts: { t: 1 }, metadata: { blob: 'x'.repeat(17_000) } };
+        row.completedAt = now;
+      }),
+    ).rejects.toThrow(/CHK_shared_tenant_purge_work_result_size/);
     await expect(save((row) => (row.completedAt = now))).rejects.toThrow(
       /CHK_shared_tenant_purge_work_result_pair/,
     );

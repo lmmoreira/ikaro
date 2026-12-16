@@ -80,7 +80,7 @@ export class TenantPurgeWorkService {
     try {
       const final = await input.work(session);
       await this.transitions.finalize(key, claimed.leaseGeneration, input.correlationId, {
-        ...(final ?? {}),
+        metadata: final?.metadata,
         resolvedOutcomes: session.resolvedOutcomes,
       });
       return { status: 'COMPLETED' };
@@ -108,6 +108,7 @@ export class TenantPurgeWorkService {
         return { status: 'CONTINUED' };
       } catch (continuationError) {
         if (continuationError instanceof TenantPurgeLeaseLostError) return { status: 'LEASE_LOST' };
+        await this.releaseBestEffort(key, generation, input.correlationId);
         throw continuationError;
       }
     }

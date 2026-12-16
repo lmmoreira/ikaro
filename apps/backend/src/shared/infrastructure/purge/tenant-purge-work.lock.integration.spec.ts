@@ -34,39 +34,41 @@ describe('tenant purge work row (integration): lock P-K1', () => {
       work,
     });
 
+  // A promise whose resolution the test controls: the specs coordinate on these, never on time.
   const gate = () => {
-    let release!: () => void;
-    const opened = new Promise<void>((resolve) => (release = resolve));
-    return { release, opened };
+    let open!: () => void;
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    return { open, opened };
   };
+
+  const completionsFor = (key: TenantPurgeWorkKey) =>
+    world.outboxRows(key.tenantId, TenantPurgeContextCompleted.name);
 
   it('concurrent_first_deliveries_create_one_row_and_hold_one_lease', async () => {
     const key = await world.seedJob();
     const held = gate();
+    const duplicatesTurnedAway = gate();
     let works = 0;
-    const work = async () => {
-      works += 1;
-      await held.opened;
-    };
+    let settled = 0;
 
-    // Whichever delivery wins the row lock is the holder; the other two must be turned away
-    // while it is still working, so wait for exactly two to settle before releasing it.
-    const settled: string[] = [];
+    // Whichever delivery wins the row lock is the holder; the other two are turned away while it
+    // is still working, so it is released only once exactly two have settled.
     const deliveries = [1, 2, 3].map((n) =>
-      run(key, work).then((result) => {
-        settled.push(`${n}:${result.status}`);
-        return result;
+      run(key, async () => {
+        works += 1;
+        await held.opened;
+      }).then((result) => {
+        settled += 1;
+        if (settled === 2) duplicatesTurnedAway.open();
+        return { n, result };
       }),
     );
-    for (let attempt = 0; attempt < 250 && settled.length < 2; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    expect(settled.map((entry) => entry.split(':')[1])).toEqual(['BUSY', 'BUSY']);
-    held.release();
+    await duplicatesTurnedAway.opened;
+    expect(works).toBe(1);
+    held.open();
     const results = await Promise.all(deliveries);
 
-    expect(works).toBe(1);
-    expect(results.map((r) => r.status).sort()).toEqual(['BUSY', 'BUSY', 'COMPLETED']);
+    expect(results.map((r) => r.result.status).sort()).toEqual(['BUSY', 'BUSY', 'COMPLETED']);
     const rows = (await world.ds.query(
       `SELECT "lease_generation" FROM "shared"."tenant_purge_work" WHERE "tenant_id" = $1`,
       [key.tenantId],
@@ -75,18 +77,53 @@ describe('tenant purge work row (integration): lock P-K1', () => {
     expect(rows[0]?.lease_generation).toBe('1');
   });
 
+  it('concurrent_deliveries_on_an_existing_row_serialize_on_the_row_lock', async () => {
+    const key = await world.seedJob();
+    // A first delivery fails and frees its lease: the row now exists, so the creation INSERT no
+    // longer orders the next deliveries and only the row lock can.
+    await expect(
+      run(key, async () => {
+        throw new Error('first delivery failed');
+      }),
+    ).rejects.toThrow('first delivery failed');
+
+    const held = gate();
+    const duplicatesTurnedAway = gate();
+    let works = 0;
+    let settled = 0;
+    const deliveries = [1, 2, 3].map(() =>
+      run(key, async () => {
+        works += 1;
+        await held.opened;
+      }).then((result) => {
+        settled += 1;
+        if (settled === 2) duplicatesTurnedAway.open();
+        return result;
+      }),
+    );
+    await duplicatesTurnedAway.opened;
+    expect(works).toBe(1);
+    held.open();
+    const results = await Promise.all(deliveries);
+
+    expect(results.map((r) => r.status).sort()).toEqual(['BUSY', 'BUSY', 'COMPLETED']);
+    expect((await world.workRow(key))?.lease_generation).toBe('2');
+  });
+
   it('parallel_duplicates_cannot_hold_two_leases: a busy duplicate never runs the work or publishes', async () => {
     const key = await world.seedJob();
+    const started = gate();
     const held = gate();
     const first = run(key, async () => {
+      started.open();
       await held.opened;
     });
-    await waitUntilLeased(key);
+    await started.opened;
 
     const duplicate = await run(key, async () => {
       throw new Error('a second holder must not run');
     });
-    held.release();
+    held.open();
     await first;
 
     expect(duplicate).toEqual({ status: 'BUSY' });
@@ -95,56 +132,49 @@ describe('tenant purge work row (integration): lock P-K1', () => {
 
   it('an_incomplete_claim_never_becomes_success: a holder that never finishes leaves duplicates BUSY and no completion', async () => {
     const key = await world.seedJob();
+    const started = gate();
     const held = gate();
     const stuck = run(key, async () => {
+      started.open();
       await held.opened;
     });
-    await waitUntilLeased(key);
+    await started.opened;
 
     await expect(run(key, async () => undefined)).resolves.toEqual({ status: 'BUSY' });
     expect(await completionsFor(key)).toHaveLength(0);
     expect((await world.workRow(key))?.completed_at).toBeNull();
-    held.release();
+    held.open();
     await stuck;
   });
 
   it('an_expired_lease_is_taken_over_and_the_stale_generation_is_rejected', async () => {
     const key = await world.seedJob();
-    const staleGate = gate();
-    const takeoverGate = gate();
+    const staleStarted = gate();
+    const staleResume = gate();
+    const freshSaved = gate();
+    const freshResume = gate();
     const stale = run(key, async (session) => {
-      await staleGate.opened;
-      // The stale holder's next durable step runs while the new holder still owns the lease.
+      staleStarted.open();
+      await staleResume.opened;
+      // The stale holder's next durable step runs while the new holder owns the lease.
       await session.saveCheckpoint({ cursor: 'stale' });
     });
-    await waitUntilLeased(key, 1);
+    await staleStarted.opened;
 
     world.clock.advanceBy(PURGE_LEASE_TTL_MS + 1000);
     const takeover = run(key, async (session) => {
       await session.saveCheckpoint({ cursor: 'fresh' });
-      await takeoverGate.opened;
+      freshSaved.open();
+      await freshResume.opened;
     });
-    await waitUntilLeased(key, 2);
-    staleGate.release();
+    await freshSaved.opened;
+    staleResume.open();
 
     await expect(stale).resolves.toEqual({ status: 'LEASE_LOST' });
     expect((await world.workRow(key))?.checkpoint).toEqual({ cursor: 'fresh' });
-    takeoverGate.release();
+    freshResume.open();
     await expect(takeover).resolves.toEqual({ status: 'COMPLETED' });
     expect((await world.workRow(key))?.lease_generation).toBe('2');
     expect(await completionsFor(key)).toHaveLength(1);
   });
-
-  async function waitUntilLeased(key: TenantPurgeWorkKey, generation = 1): Promise<void> {
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const row = await world.workRow(key);
-      if (row && Number(row['lease_generation']) >= generation) return;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error('the first holder never took its lease');
-  }
-
-  function completionsFor(key: TenantPurgeWorkKey) {
-    return world.outboxRows(key.tenantId, TenantPurgeContextCompleted.name);
-  }
 });

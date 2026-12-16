@@ -19,7 +19,7 @@ import type {
   TenantPurgeWorkRecord,
   TenantPurgeWorkSession,
 } from './tenant-purge-work.types';
-import { addCounts, assertBoundedObject } from './tenant-purge-work.values';
+import { addCounts, toBoundedStored } from './tenant-purge-work.values';
 
 export interface TenantPurgeSessionDeps {
   txManager: ITransactionManager;
@@ -83,22 +83,30 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
   }
 
   continueWith(checkpoint: Record<string, unknown>): never {
-    assertBoundedObject('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES);
-    throw new TenantPurgeTimeBudgetExhaustedError(checkpoint);
+    throw new TenantPurgeTimeBudgetExhaustedError(
+      toBoundedStored('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES),
+    );
   }
 
   async saveCheckpoint(checkpoint: Record<string, unknown>): Promise<void> {
-    assertBoundedObject('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES);
+    const stored = toBoundedStored('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES);
     await this.mutate((row) => {
-      row.checkpoint = checkpoint;
+      row.checkpoint = stored;
     });
   }
 
   async recordUnknownOutcome(key: string, detail: Record<string, unknown>): Promise<void> {
+    const storedDetail = toBoundedStored(
+      'unknownOutcome',
+      detail,
+      PURGE_UNKNOWN_OUTCOMES_MAX_BYTES,
+    );
     await this.mutate((row) => {
-      const next = { ...row.unknownOutcomes, [key]: detail };
-      assertBoundedObject('unknownOutcomes', next, PURGE_UNKNOWN_OUTCOMES_MAX_BYTES);
-      row.unknownOutcomes = next;
+      row.unknownOutcomes = toBoundedStored(
+        'unknownOutcomes',
+        { ...row.unknownOutcomes, [key]: storedDetail },
+        PURGE_UNKNOWN_OUTCOMES_MAX_BYTES,
+      );
     });
   }
 
@@ -127,9 +135,11 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
       }
       row.counts = addCounts(row.counts, table, deleted);
       if (nextCheckpoint) {
-        const checkpoint = nextCheckpoint(deleted);
-        assertBoundedObject('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES);
-        row.checkpoint = checkpoint;
+        row.checkpoint = toBoundedStored(
+          'checkpoint',
+          nextCheckpoint(deleted),
+          PURGE_CHECKPOINT_MAX_BYTES,
+        );
       }
       return deleted;
     });
@@ -138,11 +148,7 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
   private async mutate<T>(change: (row: TenantPurgeWorkRecord) => Promise<T> | T): Promise<T> {
     const { result, row } = await this.deps.txManager.run(async () => {
       const locked = await this.deps.repo.findForUpdate(this.key);
-      if (
-        !locked ||
-        locked.completedAt !== null ||
-        locked.leaseGeneration !== this.record.leaseGeneration
-      ) {
+      if (locked?.completedAt !== null || locked.leaseGeneration !== this.record.leaseGeneration) {
         throw new TenantPurgeLeaseLostError();
       }
       const changed = await change(locked);

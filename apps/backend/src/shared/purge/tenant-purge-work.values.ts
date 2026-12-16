@@ -20,18 +20,47 @@ export function assertCounts(counts: unknown): asserts counts is TenantPurgeCoun
   }
 }
 
-/** A plain JSON object no larger than `maxBytes` once serialized (the table's CHECK is the backstop). */
+/**
+ * The text PostgreSQL renders for a `jsonb` value (`"k": 1, "j": [1, 2]`): the table's size CHECKs
+ * measure this, not the compact `JSON.stringify` form, so a value must be measured the same way.
+ */
+function toJsonbText(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(toJsonbText).join(', ')}]`;
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value).map(
+      ([k, v]) => `${JSON.stringify(k)}: ${toJsonbText(v)}`,
+    );
+    return `{${entries.join(', ')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * A plain JSON object whose stored form is no larger than `maxBytes`, returned as that stored form:
+ * the JSON round trip drops what serialization drops (`undefined`, a `toJSON` that returns
+ * nothing), so the caller keeps exactly what the database will hold, never a live reference.
+ */
+export function toBoundedStored<T extends object>(name: string, value: T, maxBytes: number): T {
+  if (!isPlainObject(value)) {
+    throw new TenantPurgeInvalidWorkValueError(`${name} must be a plain object`);
+  }
+  const text = JSON.stringify(value) as string | undefined;
+  if (text === undefined) {
+    throw new TenantPurgeInvalidWorkValueError(`${name} must be JSON-serializable`);
+  }
+  const stored = JSON.parse(text) as T;
+  if (Buffer.byteLength(toJsonbText(stored), 'utf8') > maxBytes) {
+    throw new TenantPurgeInvalidWorkValueError(`${name} exceeds ${maxBytes} bytes`);
+  }
+  return stored;
+}
+
 export function assertBoundedObject(
   name: string,
   value: unknown,
   maxBytes: number,
 ): asserts value is TenantPurgeMetadata {
-  if (!isPlainObject(value)) {
-    throw new TenantPurgeInvalidWorkValueError(`${name} must be a plain object`);
-  }
-  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > maxBytes) {
-    throw new TenantPurgeInvalidWorkValueError(`${name} exceeds ${maxBytes} bytes`);
-  }
+  toBoundedStored(name, value as object, maxBytes);
 }
 
 export function addCounts(
@@ -39,5 +68,6 @@ export function addCounts(
   table: string,
   deleted: number,
 ): TenantPurgeCounts {
-  return { ...base, [table]: (base[table] ?? 0) + deleted };
+  const previous = Object.hasOwn(base, table) ? base[table] : 0;
+  return { ...base, [table]: previous + deleted };
 }

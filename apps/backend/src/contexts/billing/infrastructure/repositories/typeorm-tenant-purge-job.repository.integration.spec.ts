@@ -18,6 +18,7 @@ import {
   TENANT_PURGE_JOB_REPOSITORY,
 } from '../../application/ports/tenant-purge-job-repository.port';
 import { PurgeInProgressError } from '../../domain/errors/purge.errors';
+import { TenantPurgeJobBuilder } from '../../../../test/builders/billing/tenant-purge-job.builder';
 import { TenantPurgeJob } from '../../domain/tenant-purge-job.aggregate';
 import { PURGE_JOB_STATUSES } from '../../domain/tenant-purge-job.types';
 import { TenantPurgeJobEntity } from '../entities/tenant-purge-job.entity';
@@ -39,7 +40,7 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
     return tenantId;
   };
   const newJob = (tenantId: string, now = T0): TenantPurgeJob =>
-    TenantPurgeJob.create({ tenantId, reason: 'OPERATOR_REQUEST', now });
+    new TenantPurgeJobBuilder().withTenantId(tenantId).withRequestedAt(now).buildNew();
 
   // TypeORM cannot type the free-form JSONB `metadata` in `insert()`; the same cast the repository uses.
   const insertStep = (step: TenantPurgeStepEntity) =>
@@ -433,8 +434,8 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
       const first = newJob(tenantId);
       await repo.save(first);
       await ds.query(
-        `UPDATE "billing"."tenant_purge_jobs" SET "status" = 'COMPLETED', "completed_at" = $2 WHERE "id" = $1`,
-        [first.id, T0],
+        `UPDATE "billing"."tenant_purge_jobs" SET "status" = 'COMPLETED', "completed_at" = $3 WHERE "tenant_id" = $1 AND "id" = $2`,
+        [tenantId, first.id, T0],
       );
       const second = newJob(tenantId, new Date(T0.getTime() + 60_000));
       await repo.save(second);

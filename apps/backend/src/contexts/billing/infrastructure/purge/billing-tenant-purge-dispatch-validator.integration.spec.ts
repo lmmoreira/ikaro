@@ -6,12 +6,13 @@ import {
   TENANT_PURGE_DISPATCH_VALIDATOR,
 } from '../../../../shared/ports/tenant-purge-dispatch-validator.port';
 import { NON_ROOT_PURGE_PARTICIPANTS } from '../../../../shared/purge/purge-participants';
+import type { TenantPurgeJob } from '../../domain/tenant-purge-job.aggregate';
+import { TenantPurgeJobBuilder } from '../../../../test/builders/billing/tenant-purge-job.builder';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import {
   ITenantPurgeJobRepository,
   TENANT_PURGE_JOB_REPOSITORY,
 } from '../../application/ports/tenant-purge-job-repository.port';
-import { TenantPurgeJob } from '../../domain/tenant-purge-job.aggregate';
 
 describe('BillingTenantPurgeDispatchValidator (integration)', () => {
   let app: INestApplication;
@@ -24,7 +25,7 @@ describe('BillingTenantPurgeDispatchValidator (integration)', () => {
   const newJob = async (): Promise<TenantPurgeJob> => {
     const tenantId = uuidv7();
     tenants.push(tenantId);
-    const job = TenantPurgeJob.create({ tenantId, reason: 'OPERATOR_REQUEST', now });
+    const job = new TenantPurgeJobBuilder().withTenantId(tenantId).withRequestedAt(now).buildNew();
     await jobs.save(job);
     return job;
   };
@@ -63,10 +64,10 @@ describe('BillingTenantPurgeDispatchValidator (integration)', () => {
     });
 
     for (const status of ['FAILED', 'COMPLETED']) {
-      await ds.query(`UPDATE "billing"."tenant_purge_jobs" SET "status" = $2 WHERE "id" = $1`, [
-        job.id,
-        status,
-      ]);
+      await ds.query(
+        `UPDATE "billing"."tenant_purge_jobs" SET "status" = $3 WHERE "tenant_id" = $1 AND "id" = $2`,
+        [job.tenantId, job.id, status],
+      );
       await expect(ask(job.tenantId, job.id)).resolves.toEqual({
         admitted: false,
         reason: 'JOB_NOT_ACTIVE',
