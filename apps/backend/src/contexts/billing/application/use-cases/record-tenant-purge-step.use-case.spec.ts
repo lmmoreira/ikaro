@@ -205,6 +205,23 @@ describe('RecordTenantPurgeStepUseCase', () => {
     await expect(record(job, 'BOOKING')).rejects.toBeInstanceOf(PurgeJobInvariantError);
   });
 
+  it('rethrows an event naming no known participant before any lookup, even for an unknown or a terminal job', async () => {
+    const terminal = new TenantPurgeJobBuilder().withStatus('COMPLETED').build();
+    jobs.saved.push(terminal);
+
+    await expect(record(terminal, 'BOGUS' as PurgeParticipant)).rejects.toBeInstanceOf(
+      PurgeJobInvariantError,
+    );
+    await expect(
+      useCase.execute({
+        tenantId: terminal.tenantId,
+        jobId: 'unknown-job',
+        participant: 'BOGUS' as PurgeParticipant,
+        correlationId: CORRELATION,
+      }),
+    ).rejects.toBeInstanceOf(PurgeJobInvariantError);
+  });
+
   it('logs tenant_purge_completed once after the job completes, with the counts and no personal data, and never again', async () => {
     const job = seedJob(NON_ROOT_PURGE_PARTICIPANTS);
     seedWork(job, 'PLATFORM', { tenants: 1 });

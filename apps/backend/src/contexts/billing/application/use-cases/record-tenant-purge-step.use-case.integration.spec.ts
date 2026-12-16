@@ -17,6 +17,7 @@ import {
 import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
 import { FailingOnceOutboxPublisher } from '../../../../test/infrastructure/failing-once-outbox-publisher';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
+import { createRealOutbox } from '../../../../test/utils/real-outbox';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import { TenantPurgeJobEntity } from '../../infrastructure/entities/tenant-purge-job.entity';
 import { TenantPurgeStepEntity } from '../../infrastructure/entities/tenant-purge-step.entity';
@@ -38,7 +39,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
   let jobs: ITenantPurgeJobRepository;
   let work: ITenantPurgeWorkRepository;
   const outbox = new FailingOnceOutboxPublisher();
-  const events: Array<{ eventName: string; tenantId: string; data: unknown }> = [];
+  let realOutbox: ReturnType<typeof createRealOutbox>;
   const tenants: string[] = [];
 
   /** An IN_PROGRESS job whose first `recorded` participants already have their step. */
@@ -78,18 +79,16 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     ({ app, ds } = await createBillingIntegrationApp({
       overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
     }));
-    outbox.delegate = { publish: async (event) => void events.push(event) };
+    realOutbox = createRealOutbox(ds);
+    outbox.delegate = realOutbox.publisher;
     useCase = app.get(RecordTenantPurgeStepUseCase);
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     jobs = app.get<ITenantPurgeJobRepository>(TENANT_PURGE_JOB_REPOSITORY);
     work = app.get<ITenantPurgeWorkRepository>(TENANT_PURGE_WORK_REPOSITORY);
   });
 
-  beforeEach(() => {
-    events.length = 0;
-  });
-
   afterAll(async () => {
+    await realOutbox.cleanup(tenants);
     await ds.query(`DELETE FROM "shared"."tenant_purge_work" WHERE "tenant_id" = ANY($1)`, [
       tenants,
     ]);
@@ -115,7 +114,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
       }),
     ]);
     expect(await statusOf(key.jobId)).toBe('IN_PROGRESS');
-    expect(events).toHaveLength(0);
+    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(0);
   });
 
   it('parks behind a recorder holding the job row, then counts its committed step, so its own is the 8th and the root request is enqueued once (B-J1)', async () => {
@@ -151,8 +150,12 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     // Without the row lock the parked recorder reads six steps, records a 7th and enqueues nothing.
     await expect(parked).resolves.toMatchObject({ recorded: true, rootRequested: true });
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(events.filter((e) => e.eventName === 'TenantPurgeRootRequested')).toEqual([
-      expect.objectContaining({ tenantId: key.tenantId, data: { purgeJobId: key.jobId } }),
+    expect(await realOutbox.rowsOf([key.tenantId])).toEqual([
+      expect.objectContaining({
+        eventName: 'TenantPurgeRootRequested',
+        tenantId: key.tenantId,
+        data: { purgeJobId: key.jobId },
+      }),
     ]);
   });
 
@@ -165,7 +168,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     await expect(record(key, eighth)).resolves.toMatchObject({ recorded: false });
 
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(events.filter((e) => e.eventName === 'TenantPurgeRootRequested')).toHaveLength(1);
+    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(1);
   });
 
   it('the root step completes the job and persists completed_at', async () => {
@@ -186,18 +189,19 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     const key = await seedJob(NON_ROOT_PURGE_PARTICIPANTS.slice(0, 7));
     const eighth = NON_ROOT_PURGE_PARTICIPANTS[7];
     await seedWork(key, eighth, { d: 4 });
-    outbox.failNextPublish();
+    // The outbox row is inserted, then the publish fails: neither it nor the step may survive.
+    outbox.failNextPublishAfterInsert();
 
-    await expect(record(key, eighth)).rejects.toThrow('outbox unavailable');
+    await expect(record(key, eighth)).rejects.toThrow('failed after the outbox insert');
     expect(await stepsOf(key.jobId)).toHaveLength(7);
-    expect(events).toHaveLength(0);
+    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(0);
 
     await expect(record(key, eighth)).resolves.toMatchObject({
       recorded: true,
       rootRequested: true,
     });
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(events).toHaveLength(1);
+    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(1);
   });
 
   it("acknowledges an unknown job, ignores a participant with no finished work, and never touches another tenant's job", async () => {

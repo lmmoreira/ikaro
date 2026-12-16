@@ -10,8 +10,12 @@ import {
   TRANSACTION_MANAGER,
 } from '../../../../shared/ports/transaction-manager.port';
 import { TenantPurgeRootRequested } from '../../../../shared/purge/events/tenant-purge-root-requested.event';
-import type { PurgeParticipant } from '../../../../shared/purge/purge-participants';
+import {
+  isPurgeParticipant,
+  type PurgeParticipant,
+} from '../../../../shared/purge/purge-participants';
 import type { PurgeReason } from '../../../../shared/purge/purge-reason';
+import { PurgeJobInvariantError } from '../../domain/errors/purge.errors';
 import type { TenantPurgeJob } from '../../domain/tenant-purge-job.aggregate';
 import {
   ITenantPurgeJobRepository,
@@ -76,6 +80,11 @@ export class RecordTenantPurgeStepUseCase {
   async execute(
     input: RecordTenantPurgeStepUseCaseInput,
   ): Promise<RecordTenantPurgeStepUseCaseResult> {
+    // A malformed event is rethrown (nack) before any lookup, whatever the job or its work looks
+    // like; only a valid participant with no finished work is acknowledged.
+    if (!isPurgeParticipant(input.participant)) {
+      throw new PurgeJobInvariantError(`unknown purge participant "${String(input.participant)}"`);
+    }
     const { result, completion } = await this.txManager.run<Locked>(async () => {
       const job = await this.jobs.findByIdForUpdate(input.tenantId, input.jobId);
       if (!job) return ignored('JOB_NOT_FOUND');

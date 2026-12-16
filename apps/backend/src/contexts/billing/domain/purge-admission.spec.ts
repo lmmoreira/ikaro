@@ -60,6 +60,15 @@ describe('purge admission rules (UC-132 step 1)', () => {
     },
   );
 
+  it.each(['toString', 'constructor', 'hasOwnProperty', '__proto__'])(
+    'refuses the inherited name %s as a reason instead of calling the inherited function',
+    (name) => {
+      expect(() => assertPurgeReasonAdmissible(name as never, suspendedFor(100), NOW)).toThrow(
+        PurgeNotAllowedError,
+      );
+    },
+  );
+
   it('throws for a reason missing from the table instead of admitting it', () => {
     expect(() =>
       assertPurgeReasonAdmissible('OPERATOR_REQUEST', suspendedFor(100), NOW, {}),

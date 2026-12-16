@@ -9,6 +9,7 @@ import {
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { FailingOnceOutboxPublisher } from '../../../../test/infrastructure/failing-once-outbox-publisher';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
+import { createRealOutbox } from '../../../../test/utils/real-outbox';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import { PurgeInProgressError, PurgeNotAllowedError } from '../../domain/errors/purge.errors';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
@@ -31,7 +32,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
   let txManager: ITransactionManager;
   let subscriptions: ISubscriptionRepository;
   const outbox = new FailingOnceOutboxPublisher();
-  const events: Array<{ eventName: string; tenantId: string; data: unknown }> = [];
+  let realOutbox: ReturnType<typeof createRealOutbox>;
   const tenants: string[] = [];
 
   const seed = async (suspendedHoursAgo = 48): Promise<string> => {
@@ -55,17 +56,15 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     ({ app, ds } = await createBillingIntegrationApp({
       overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
     }));
-    outbox.delegate = { publish: async (event) => void events.push(event) };
+    realOutbox = createRealOutbox(ds);
+    outbox.delegate = realOutbox.publisher;
     useCase = app.get(RequestTenantPurgeUseCase);
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     subscriptions = app.get<ISubscriptionRepository>(SUBSCRIPTION_REPOSITORY);
   });
 
-  beforeEach(() => {
-    events.length = 0;
-  });
-
   afterAll(async () => {
+    await realOutbox.cleanup(tenants);
     await ds.query(`DELETE FROM "billing"."tenant_purge_steps" WHERE "tenant_id" = ANY($1)`, [
       tenants,
     ]);
@@ -90,7 +89,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
       expect.objectContaining({ id: purgeJobId, status: 'REQUESTED', reason: 'OPERATOR_REQUEST' }),
     ]);
     expect(await purgeRequestedAt(tenantId)).not.toBeNull();
-    expect(events).toEqual([
+    expect(await realOutbox.rowsOf([tenantId])).toEqual([
       expect.objectContaining({
         eventName: 'TenantPurgeRequested',
         tenantId,
@@ -104,16 +103,18 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
 
   it('rolls the job and purge_requested_at back when the outbox write fails, and a retry then succeeds from a fresh read', async () => {
     const tenantId = await seed();
-    outbox.failNextPublish();
+    // The outbox row is inserted, then the publish fails: the row must not survive the rollback.
+    outbox.failNextPublishAfterInsert();
 
-    await expect(request(tenantId)).rejects.toThrow('outbox unavailable');
+    await expect(request(tenantId)).rejects.toThrow('failed after the outbox insert');
 
     expect(await jobsOf(tenantId)).toHaveLength(0);
     expect(await purgeRequestedAt(tenantId)).toBeNull();
-    expect(events).toHaveLength(0);
+    expect(await realOutbox.rowsOf([tenantId])).toHaveLength(0);
 
     await expect(request(tenantId)).resolves.toMatchObject({ status: 'REQUESTED' });
     expect(await jobsOf(tenantId)).toHaveLength(1);
+    expect(await realOutbox.rowsOf([tenantId])).toHaveLength(1);
     expect(await purgeRequestedAt(tenantId)).not.toBeNull();
   });
 
@@ -128,7 +129,9 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect(rejected).toHaveLength(1);
     expect(rejected[0].reason).toBeInstanceOf(PurgeInProgressError);
     expect(await jobsOf(tenantId)).toHaveLength(1);
-    expect(events.filter((e) => e.eventName === 'TenantPurgeRequested')).toHaveLength(1);
+    expect(
+      (await realOutbox.rowsOf([tenantId])).filter((r) => r.eventName === 'TenantPurgeRequested'),
+    ).toHaveLength(1);
   });
 
   it('parks behind a transaction holding the subscription row and decides on its committed state (made exempt, so refused)', async () => {
@@ -161,7 +164,9 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect(await jobsOf(tenantId)).toHaveLength(0);
     expect(await purgeRequestedAt(tenantId)).toBeNull();
     // Only the holder's own reactivation event exists: the refused request published nothing.
-    expect(events.map((e) => e.eventName)).not.toContain('TenantPurgeRequested');
+    expect((await realOutbox.rowsOf([tenantId])).map((r) => r.eventName)).not.toContain(
+      'TenantPurgeRequested',
+    );
   });
 
   it('refuses a tenant suspended less than 24 h with the date it becomes available, and leaves no row behind', async () => {

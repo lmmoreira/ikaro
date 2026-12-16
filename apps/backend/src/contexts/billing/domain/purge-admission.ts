@@ -61,7 +61,8 @@ export function assertPurgeReasonAdmissible(
   now: Date,
   rules: Readonly<Record<string, PurgeAdmissionRule | undefined>> = PURGE_ADMISSION_RULES,
 ): void {
-  const rule = rules[reason];
+  // An own-property lookup: `rules['toString']` would otherwise find the inherited function.
+  const rule = Object.hasOwn(rules, reason) ? rules[reason] : undefined;
   if (typeof rule !== 'function') {
     throw new PurgeNotAllowedError(`No admission rule is registered for "${reason}"`);
   }
