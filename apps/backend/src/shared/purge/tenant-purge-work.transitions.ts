@@ -74,16 +74,19 @@ export class TenantPurgeWorkTransitions {
     key: TenantPurgeWorkKey,
     generation: number,
     correlationId: string,
-    final: TenantPurgeWorkFinal,
+    final: TenantPurgeWorkFinal & { readonly resolvedOutcomes: readonly string[] },
   ): Promise<void> {
     if (final.metadata !== undefined) {
       assertBoundedObject('metadata', final.metadata, PURGE_RESULT_MAX_BYTES);
     }
     return this.txManager.run(async () => {
       const row = await this.lockOwned(key, generation);
-      const unresolved = Object.keys(row.unknownOutcomes);
+      const unresolved = Object.keys(row.unknownOutcomes).filter(
+        (outcome) => !final.resolvedOutcomes.includes(outcome),
+      );
       if (unresolved.length > 0) throw new TenantPurgeUnresolvedOutcomesError(unresolved);
       const now = this.clock.now();
+      row.unknownOutcomes = {};
       row.result = { counts: row.counts, metadata: final.metadata ?? null };
       row.completedAt = now;
       row.checkpoint = {};

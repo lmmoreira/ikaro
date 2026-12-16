@@ -79,12 +79,10 @@ export class TenantPurgeWorkService {
     );
     try {
       const final = await input.work(session);
-      await this.transitions.finalize(
-        key,
-        claimed.leaseGeneration,
-        input.correlationId,
-        final ?? {},
-      );
+      await this.transitions.finalize(key, claimed.leaseGeneration, input.correlationId, {
+        ...(final ?? {}),
+        resolvedOutcomes: session.resolvedOutcomes,
+      });
       return { status: 'COMPLETED' };
     } catch (error) {
       return this.settle(error, input, key, claimed.leaseGeneration);

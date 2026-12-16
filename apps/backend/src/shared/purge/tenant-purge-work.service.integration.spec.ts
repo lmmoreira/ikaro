@@ -131,7 +131,7 @@ describe('TenantPurgeWorkService (integration)', () => {
     await run(key, async (session) => {
       await eraseProbe(key, 10)(session);
       await session.recordUnknownOutcome('charge-9', { attempts: 5 });
-      await session.resolveUnknownOutcome('charge-9');
+      session.resolveUnknownOutcome('charge-9');
       return { metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds: ['charge-9'] } };
     });
     await expect(
@@ -146,6 +146,30 @@ describe('TenantPurgeWorkService (integration)', () => {
       counts: { probe: 3 },
       metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds: ['charge-9'] },
     });
+  });
+
+  it('a_crash_after_resolving_an_outcome_keeps_it_recorded_so_the_redelivery_still_warns', async () => {
+    const key = await world.seedJob('PROVIDER');
+    await expect(
+      run(key, async (session) => {
+        await session.recordUnknownOutcome('charge-7', { attempts: 5 });
+        session.resolveUnknownOutcome('charge-7');
+        throw new Error('process died before finalize');
+      }),
+    ).rejects.toThrow('process died before finalize');
+    expect((await world.workRow(key))?.unknown_outcomes).toEqual({ 'charge-7': { attempts: 5 } });
+
+    await run(key, async (session) => {
+      expect(Object.keys(session.unknownOutcomes)).toEqual(['charge-7']);
+      session.resolveUnknownOutcome('charge-7');
+      return { metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds: ['charge-7'] } };
+    });
+    const row = await world.workRow(key);
+    expect(row?.unknown_outcomes).toEqual({});
+    expect(row?.result).toMatchObject({
+      metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds: ['charge-7'] },
+    });
+    expect(completions()).toHaveLength(1);
   });
 
   it('at_the_time_budget_it_checkpoints_and_enqueues_one_continuation; checkpoint_and_continuation_outbox_roll_back_together', async () => {

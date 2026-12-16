@@ -83,7 +83,14 @@ export interface TenantPurgeWorkSession {
   eraseTable(table: string, deleteBatch: (limit: number) => Promise<number>): Promise<number>;
   saveCheckpoint(checkpoint: Record<string, unknown>): Promise<void>;
   recordUnknownOutcome(key: string, detail: Record<string, unknown>): Promise<void>;
-  resolveUnknownOutcome(key: string): Promise<void>;
+  /** The unknown outcomes as last committed; a redelivery reads them to resolve what a crash left. */
+  readonly unknownOutcomes: Readonly<Record<string, unknown>>;
+  /**
+   * Marks a recorded outcome as resolved into the final `metadata`. The row keeps it until
+   * finalize clears it in the same transaction that stores the metadata, so a crash in between
+   * leaves it recorded for the redelivery instead of losing the warning.
+   */
+  resolveUnknownOutcome(key: string): void;
   /** Extends the lease during a long external call. */
   renewLease(): Promise<void>;
 }

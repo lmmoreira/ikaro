@@ -9,6 +9,7 @@ import {
 } from './tenant-purge-kit.constants';
 import {
   TenantPurgeInvalidBatchResultError,
+  TenantPurgeInvalidWorkValueError,
   TenantPurgeLeaseLostError,
   TenantPurgeTimeBudgetExhaustedError,
 } from './tenant-purge-work.errors';
@@ -35,6 +36,7 @@ export interface TenantPurgeSessionDeps {
  */
 export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
   private record: TenantPurgeWorkRecord;
+  private readonly resolved = new Set<string>();
 
   constructor(
     private readonly deps: TenantPurgeSessionDeps,
@@ -47,6 +49,15 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
 
   get checkpoint(): Readonly<Record<string, unknown>> {
     return this.record.checkpoint;
+  }
+
+  get unknownOutcomes(): Readonly<Record<string, unknown>> {
+    return this.record.unknownOutcomes;
+  }
+
+  /** The recorded outcomes this delivery resolved; finalize clears exactly these. */
+  get resolvedOutcomes(): readonly string[] {
+    return [...this.resolved];
   }
 
   get counts(): Readonly<TenantPurgeCounts> {
@@ -80,12 +91,11 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
     });
   }
 
-  async resolveUnknownOutcome(key: string): Promise<void> {
-    await this.mutate((row) => {
-      const remaining = { ...row.unknownOutcomes };
-      delete remaining[key];
-      row.unknownOutcomes = remaining;
-    });
+  resolveUnknownOutcome(key: string): void {
+    if (!(key in this.record.unknownOutcomes)) {
+      throw new TenantPurgeInvalidWorkValueError(`No unknown outcome recorded for ${key}`);
+    }
+    this.resolved.add(key);
   }
 
   async renewLease(): Promise<void> {

@@ -160,7 +160,7 @@ describe('TenantPurgeWorkService', () => {
     const result = await service.execute(
       input(async (session) => {
         expect(Object.keys(repo.get(key)?.unknownOutcomes ?? {})).toEqual(['charge-1']);
-        await session.resolveUnknownOutcome('charge-1');
+        session.resolveUnknownOutcome('charge-1');
         return { metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds: ['charge-1'] } };
       }),
     );
