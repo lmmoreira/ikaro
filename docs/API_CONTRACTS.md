@@ -1775,6 +1775,8 @@ Body: { "tenantId" | "chargeId": "…",
         "failure"?: "PROVIDER_5XX" | "LINK_EXPIRED" | "INVALID_LOCATION" }
 ```
 
+*Access-cache eviction (M27-S21).* `POST /internal/dev/billing/tenants/{tenantId}/evict-access` drops that tenant's cached subscription (the answer behind the tenant-access read, up to 300 s for an operational one) and answers `200 { tenantId }`. It exists for E2E tooling that edits the subscription rows with SQL, which no `save()` sees, while a consumer of `TenantProvisioned` may already have read and cached the full plan. Same two operator keys and the same registration as `simulate` (`local` and `staging` only, `404` in production); a tenant id that is not a UUID is `400`; a tenant with nothing cached is still `200`.
+
 ### Provider port (Ikaro's terms)
 
 `BillingProviderPort` is defined in Ikaro's terms and never leaks a provider type beyond the adapter. Adapters: `AsaasBillingProvider` (BRL), `StripeBillingProvider` (USD, slice E) and the non-production `FakeBillingProvider`; one contract suite runs against the fake on every PR and against the Asaas sandbox weekly (Stripe test mode joins with slice E, M28). The merchant-profile-key rule is enforced on lookup in the registry and never at startup: `docs/ENGINEERING_RULES_INFRA.md` § Billing configuration (partly built). Built so far (M25-S14): the port, the fake for `BRL_FAKE`, the registry and the contract suite; the Asaas and Stripe adapters are M26 and M28.

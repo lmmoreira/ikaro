@@ -198,6 +198,32 @@ describe('CachingSubscriptionRepository', () => {
     });
   });
 
+  describe('evict', () => {
+    it('drops the cached subscription at once, so the next read sees the rows as they are', async () => {
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await inner.save(subscription);
+      await repo.findByTenantId(subscription.tenantId);
+      expect(cache.has(keyOf(subscription.tenantId))).toBe(true);
+
+      await repo.evict(subscription.tenantId);
+
+      expect(cache.has(keyOf(subscription.tenantId))).toBe(false);
+    });
+
+    it("leaves another tenant's cached subscription alone", async () => {
+      const first = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      const second = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await inner.save(first);
+      await inner.save(second);
+      await repo.findByTenantId(first.tenantId);
+      await repo.findByTenantId(second.tenantId);
+
+      await repo.evict(first.tenantId);
+
+      expect(cache.has(keyOf(second.tenantId))).toBe(true);
+    });
+  });
+
   describe('save', () => {
     it('evicts the cached subscription only after the transaction commits', async () => {
       const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();

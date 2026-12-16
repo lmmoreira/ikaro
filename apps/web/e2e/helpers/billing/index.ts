@@ -96,6 +96,7 @@ export type { SignupIdentity } from './signup-data';
 export type { ProvisionedTenant, ProvisionOptions } from './provisioning';
 export {
   expectAccess,
+  evictTenantAccessCache,
   expectFeatures,
   operatorSuspend,
   operatorUnsuspend,

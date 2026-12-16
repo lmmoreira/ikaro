@@ -334,6 +334,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     BILLING_PLATFORM_PORT,
     CHARGE_REPOSITORY,
     FakeBillingProvider,
+    CachingSubscriptionRepository,
   ],
 })
 export class BillingModule {}
