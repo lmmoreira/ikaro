@@ -11,6 +11,13 @@ export interface ITenantPurgeWorkRepository {
   /** `INSERT … ON CONFLICT DO NOTHING`: a row lock cannot serialize the creation of an absent row. */
   createIfAbsent(key: TenantPurgeWorkKey, now: Date): Promise<void>;
 
+  /**
+   * The row as last committed, with no lock (M27-S13: the coordinator checks a participant's durable
+   * result under the job lock B-J1, and taking P-K1 there would be a new lock order). `null` when no
+   * row exists for the key; the key carries the tenant, so another tenant's key answers `null`.
+   */
+  find(key: TenantPurgeWorkKey): Promise<TenantPurgeWorkRecord | null>;
+
   /** `FOR UPDATE`; throws outside a transaction. `null` when no row exists for the key. */
   findForUpdate(key: TenantPurgeWorkKey): Promise<TenantPurgeWorkRecord | null>;
 

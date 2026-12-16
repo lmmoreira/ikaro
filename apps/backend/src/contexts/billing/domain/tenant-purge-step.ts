@@ -1,12 +1,7 @@
 import { isPurgeParticipant } from '../../../shared/purge/purge-participants';
+import { isPlainObject } from '../../../shared/purge/tenant-purge-work.values';
 import { PurgeJobInvariantError } from './errors/purge.errors';
 import type { TenantPurgeStepProps } from './tenant-purge-job.types';
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
 
 function assertCounts(counts: unknown): asserts counts is Record<string, number> {
   if (!isPlainObject(counts)) throw new PurgeJobInvariantError('counts must be a plain object');

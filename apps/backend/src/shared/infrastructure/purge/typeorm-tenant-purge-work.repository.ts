@@ -44,6 +44,14 @@ export class TypeOrmTenantPurgeWorkRepository implements ITenantPurgeWorkReposit
     await manager.query(CREATE_IF_ABSENT_SQL, [key.tenantId, key.jobId, key.participant, now]);
   }
 
+  async find(key: TenantPurgeWorkKey): Promise<TenantPurgeWorkRecord | null> {
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    const entity = await manager.findOne(TenantPurgeWorkEntity, {
+      where: { tenantId: key.tenantId, jobId: key.jobId, participant: key.participant },
+    });
+    return entity ? toRecord(entity) : null;
+  }
+
   async findForUpdate(key: TenantPurgeWorkKey): Promise<TenantPurgeWorkRecord | null> {
     const manager = getActiveEntityManager();
     if (!manager) {

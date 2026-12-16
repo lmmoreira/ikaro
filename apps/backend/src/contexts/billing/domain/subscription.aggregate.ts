@@ -11,6 +11,7 @@ import {
   localDateStartUTC,
   utcDateToLocalDate,
 } from '../../../shared/utils/calendar-date';
+import type { PurgeReason } from '../../../shared/purge/purge-reason';
 import { PLAN_CONFIRM_FALLBACK_DAYS } from './billing-constants';
 import {
   ExemptProtectedError,
@@ -25,12 +26,14 @@ import {
   CancelNotAllowedError,
   ReactivateNotAllowedError,
 } from './errors/subscription-lifecycle.errors';
+import { PurgeInProgressError, PurgeProtectedError } from './errors/purge.errors';
 import { PlanChanged } from './events/plan-changed.event';
 import { SubscriptionPriceChangeAnnounced } from './events/subscription-price-change-announced.event';
 import { SubscriptionCancelled } from './events/subscription-cancelled.event';
 import { SubscriptionPastDue } from './events/subscription-past-due.event';
 import { SubscriptionReactivated } from './events/subscription-reactivated.event';
 import { SubscriptionSuspended } from './events/subscription-suspended.event';
+import { assertPurgeReasonAdmissible } from './purge-admission';
 import { defaultSelection, type SelectionEntry, validateSelection } from './plan-selection';
 import {
   previewPriceChange as buildPriceChangePreview,
@@ -620,9 +623,29 @@ export class Subscription extends AggregateRoot {
   }
 
   /**
+   * Whether a purge may be requested now for `reason` (UC-132, UC-147): throws and changes nothing
+   * when it may not. The owner flag is resolved by the caller (the aggregate never reads
+   * configuration, like `clearExempt`). The order is the answer's priority: Ikaro's own tenant
+   * (`PurgeProtectedError`), then a purge already requested, whatever became of its job
+   * (`PurgeInProgressError`), then the reason's own rule (`PurgeNotAllowedError`, with the instant
+   * it becomes eligible when a suspension is merely too young). The coordinator calls it on the
+   * subscription it locked under B-R1, before `requestPurge`.
+   */
+  assertPurgeAdmissible(reason: PurgeReason, now: Date, isPlatformOwner: boolean): void {
+    if (isPlatformOwner) throw new PurgeProtectedError();
+    if (this._purgeRequestedAt !== null) throw new PurgeInProgressError();
+    assertPurgeReasonAdmissible(
+      reason,
+      { status: this._status, suspendedAt: this._suspendedAt, exempt: this._exempt },
+      now,
+    );
+  }
+
+  /**
    * Marks the subscription as the subject of a purge (M27). State only: it checks no status and
-   * raises no event, because the eligibility rules and the job insert belong to the coordinator
-   * that calls it under B-R1. Set once and never cleared; a second call keeps the first instant.
+   * raises no event, and the job insert belongs to the coordinator. The caller has to run
+   * `assertPurgeAdmissible` first on the instance it locked under B-R1; this method does not
+   * repeat it. Set once and never cleared; a second call keeps the first instant.
    */
   requestPurge(now: Date): void {
     if (this._purgeRequestedAt !== null) return;

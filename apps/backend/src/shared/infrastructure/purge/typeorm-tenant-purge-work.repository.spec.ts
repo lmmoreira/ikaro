@@ -43,6 +43,32 @@ describe('TypeOrmTenantPurgeWorkRepository', () => {
     });
   });
 
+  it('find reads without a lock, on the ambient manager when there is one and the pooled one otherwise', async () => {
+    const entity = new TenantPurgeWorkEntityBuilder()
+      .withTenantId(key.tenantId)
+      .withJobId(key.jobId)
+      .withParticipant(key.participant)
+      .withLeaseGeneration(3)
+      .build();
+    const findOne = jest.fn().mockResolvedValue(entity);
+    // One-method stubs cast once, the repo-wide boundary for an adapter unit spec; the behaviour is
+    // proven against real Postgres by the adapter's integration spec.
+    const manager = { findOne } as unknown as EntityManager;
+    const pooledRepo = new TypeOrmTenantPurgeWorkRepository({
+      manager,
+    } as unknown as Repository<TenantPurgeWorkEntity>);
+
+    // Outside a transaction there is no ambient manager and it still works (findForUpdate throws).
+    await expect(pooledRepo.find(key)).resolves.toMatchObject({ ...key, leaseGeneration: 3 });
+    expect(findOne).toHaveBeenCalledWith(TenantPurgeWorkEntity, {
+      where: { tenantId: 'tenant-1', jobId: 'job-1', participant: 'BOOKING' },
+    });
+    expect(findOne.mock.calls[0][1]).not.toHaveProperty('lock');
+
+    findOne.mockResolvedValue(null);
+    await expect(pooledRepo.find(key)).resolves.toBeNull();
+  });
+
   it('findForUpdate answers null when the row is absent', async () => {
     const manager = { findOne: jest.fn().mockResolvedValue(null) } as unknown as EntityManager;
     await expect(runWithEntityManager(manager, () => repo.findForUpdate(key))).resolves.toBeNull();

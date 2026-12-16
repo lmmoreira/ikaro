@@ -73,6 +73,29 @@ describe('TypeOrmTenantPurgeWorkRepository (integration)', () => {
     await expect(world.workRepo.findForUpdate(key)).rejects.toThrow(/active transaction/);
   });
 
+  it('find_reads_the_committed_row_without_waiting_for_a_lock_holder_and_answers_null_for_another_tenants_key', async () => {
+    const key = await world.seedJob('BOOKING');
+    await world.workRepo.createIfAbsent(key, now);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+    const holder = world.txManager.run(async () => {
+      await world.workRepo.findForUpdate(key);
+      locked();
+      await held;
+    });
+    await lockTaken;
+    try {
+      // The row is locked by the holder; a locking read would wait out the 2 s lock timeout and fail.
+      await expect(world.workRepo.find(key)).resolves.toMatchObject({ ...key, completedAt: null });
+      await expect(world.workRepo.find({ ...key, tenantId: uuidv7() })).resolves.toBeNull();
+    } finally {
+      release();
+      await holder;
+    }
+  });
+
   it('work_for_a_job_of_another_tenant_is_rejected_by_the_composite_fk', async () => {
     const key = await world.seedJob();
     await expect(

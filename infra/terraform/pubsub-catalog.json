@@ -304,7 +304,8 @@
   {
     "event": "TenantPurgeContextCompleted",
     "consumers": [
-      "audit-log"
+      "audit-log",
+      "billing-tenant-purge-step-recorder"
     ]
   },
   {

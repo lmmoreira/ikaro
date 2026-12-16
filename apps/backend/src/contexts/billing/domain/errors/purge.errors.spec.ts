@@ -27,6 +27,13 @@ describe('purge errors (M27-S01)', () => {
     expect(new PurgeProtectedError('owner tenant').message).toBe('owner tenant');
   });
 
+  it('PurgeNotAllowedError carries the instant the tenant becomes eligible, or null', () => {
+    const at = new Date('2026-12-11T12:00:00.000Z');
+    expect(new PurgeNotAllowedError('too young', at).availableAt).toEqual(at);
+    expect(new PurgeNotAllowedError('suspend it first').availableAt).toBeNull();
+    expect(new PurgeNotAllowedError().availableAt).toBeNull();
+  });
+
   it('IllegalPurgeJobTransitionError answers the concurrent-modification code and names the state', () => {
     const err = new IllegalPurgeJobTransitionError('COMPLETED', 'retry');
 

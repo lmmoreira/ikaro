@@ -214,6 +214,19 @@ describe('mapBillingError', () => {
     expect(thrown.getResponse()).toMatchObject({ code });
   });
 
+  it('maps a not-yet-eligible PurgeNotAllowedError to a 409 that carries the instant it becomes available (UC-147 A3)', () => {
+    const availableAt = new Date('2026-12-11T12:00:00.000Z');
+    const thrown = call(new PurgeNotAllowedError('too young', availableAt)) as HttpException;
+    expect(thrown.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(thrown.getResponse()).toMatchObject({
+      code: BillingErrorCode.PURGE_NOT_ALLOWED,
+      params: { availableAt: '2026-12-11T12:00:00.000Z' },
+    });
+    // No date to give: no `params` at all.
+    const plain = call(new PurgeNotAllowedError()) as HttpException;
+    expect(plain.getResponse()).not.toHaveProperty('params');
+  });
+
   it('maps SubscriptionConcurrentModificationError to a retryable 409 BILLING_CONCURRENT_MODIFICATION', () => {
     const thrown = call(new SubscriptionConcurrentModificationError()) as HttpException;
     expect(thrown.getStatus()).toBe(HttpStatus.CONFLICT);
