@@ -1,22 +1,20 @@
-# Dev Notes — Manager, sample customer and operator: Smart onboarding
+# Dev Notes — Manager and sample customer: Smart onboarding
 
 ## Overview
 
-Open [index.html](index.html) from this checkout. Each example uses one local HTML shell to carry a fictional business through both perspectives. The catalog is an operator exercise. No HTTP server, external API, build or real authentication is needed. No canonical story has been assigned.
+Open [index.html](index.html) from this checkout. Each example uses one local HTML shell to carry a fictional business through both perspectives. The 34-screen renderer (`manager-01-setup.html`) is the **earlier deep path, superseded by the golden path on 2026-12-16**: its operator catalogue screens (28–34), rehearsal screens (16–21) and invite screen (5b) describe dropped scope and are kept only as reference. No HTTP server, external API, build or real authentication is needed. No canonical story has been assigned.
 
 ## File map
 
 | File                                                       | Status    | Action                                                                                                                     |
 | ---------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
 | index.html                                                 | Discovery | Select a profile, deep link or failure state                                                                               |
-| manager-01-setup.html                                      | Discovery | Shared screen renderer keyed by page, case and state. Keep rehearsal in this shell to avoid engaging the real booking form |
+| manager-01-setup.html                                      | Discovery | Shared screen renderer keyed by page, case and state. Superseded deep path (reference only) |
 | manager-02-quick-start.html, quick.css | Discovery | Golden path (see below) |
 | manager-03-how-to.html, howto.css | Discovery | “Como fazer” menu page and lesson player over real screens (see below) |
 | setup.css                                                  | Discovery | Imports [shared tokens](../../../../journeys/shared/tokens.css) and adapts the guided layout                               |
 | apps/web/app/dashboard/onboarding/page.tsx                 | GAP       | Proposed manager entry. Keep route thin                                                                                    |
-| apps/web/app/dashboard/platform/onboarding/page.tsx        | GAP       | Proposed operator entry under owner guard                                                                                  |
-| apps/web/features/booking/components/dashboard/onboarding/ | GAP       | Scheduling questions and review controls                                                                                   |
-| apps/web/features/platform/components/onboarding/          | GAP       | Proposed cross-screen composition, appearance and operator controls. Validate slice boundaries at promotion                |
+| apps/web/features/platform/components/onboarding/          | GAP       | The wizard, in the Platform slice (see the implementation design). Validate slice boundaries at promotion                |
 
 ## Screen patterns and deliberate differences
 
@@ -25,9 +23,9 @@ The navigation hub uses index.css and the [settings hub](../../../../journeys/ma
 | Context                                               | Approved reference                                                                              | Reused behavior                                                                                                                                                                         |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Manager questions, review, return and simulated inbox | [Settings](../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html)         | Cloned topbar, sidebar, tenant identity, bottom navigation and Mais sheet. Configuration entry stays under Settings.                                                                    |
-| Manager and operator forms                            | [Action pane](../../../../journeys/manager/prototypes/feedback-pane/01-servico-politicas.html)  | Shared feedback-pane.css, aligned sticky desktop controls and feedback below actions. Fixed mobile bar above navigation with feedback first.                                            |
-| Operator                                              | [Prices](../../../../journeys/platform/prototypes/prices/01-prices-list.html)                   | Owner shell and Somente Ikaro navigation. Segment list has in-card chips, initials, badges, text actions, pagination, topbar create and mobile plus.                                    |
-| Rehearsal                                             | [Guest booking](../../../../journeys/guest/prototypes/book-a-service/01-service-selection.html) | Brand and identity bar, step container, service selection and price summary. A single radio choice narrows the rehearsal to one service. The test identity stays inside the simulation. |
+| Manager forms (the operator forms are dropped)                            | [Action pane](../../../../journeys/manager/prototypes/feedback-pane/01-servico-politicas.html)  | Shared feedback-pane.css, aligned sticky desktop controls and feedback below actions. Fixed mobile bar above navigation with feedback first.                                            |
+| Operator (dropped 2026-12-16)                                              | [Prices](../../../../journeys/platform/prototypes/prices/01-prices-list.html)                   | Owner shell and Somente Ikaro navigation. Segment list has in-card chips, initials, badges, text actions, pagination, topbar create and mobile plus.                                    |
+| Rehearsal (dropped 2026-12-16)                                             | [Guest booking](../../../../journeys/guest/prototypes/book-a-service/01-service-selection.html) | Brand and identity bar, step container, service selection and price summary. A single radio choice narrows the rehearsal to one service. The test identity stays inside the simulation. |
 
 The guided content adds an optional preview below desktop controls or below the form on mobile. The footer state selector and return-to-index links are reviewer tools only. Copied shell links open the existing journey examples and do not switch real sessions.
 
@@ -43,11 +41,11 @@ For initial solo setup choose BeloAuto, continue through category, select “Con
 
 Standalone page, `quick.css` on top of `setup.css`. The dashboard shell is cloned from the `manager-shell` template of `manager-01-setup.html`, so topbar, dark sidebar (Configurações active), bottom navigation and the "Mais" sheet are identical to every manager prototype. It does not use the 34-screen renderer, so both paths can be compared. Answers are autosaved at every step change and when the page closes, and restored on return (“Continuamos de onde você parou: etapa N de 6”, shown in the action pane). The prototype uses `sessionStorage` (key `ikaro-quickstart-draft-v2`) as a stand-in; in production the source of truth is the server draft. A deep link with `?category=` or `?fresh=yes` neither restores nor saves; “Reiniciar” in the footer clears the draft. There is no manual “Salvar e sair”. The welcome says 4 minutes is for a solo business and every step shows “faltam cerca de N min”, computed from the answers (team, space, equipment, split services add time).
 
-**Category step (built in the prototype).** A search box (`type=search`, `data-in=find`) filters the cards by name and the operator synonyms of `SYN`, accent-insensitive, no model call (“manicure” finds Unhas e sobrancelha, “tatuador” finds Tatuagem e piercing, “coworking” finds Coworking e salas). Known limit: a coworking's open desks serve several people at once (a room's `maxCapacity`), which the one-client-at-a-time question and the capacity box cannot represent, so desks are offered here as half-day bookings of one station. The list holds 13 types plus Outro, each carrying only operator-style content: example services and durations (never prices), space and equipment examples, a buffer, a stage example and website copy. A term with no match shows “Não encontramos …” with “Usar Outro” and says the search is recorded without the manager's identity. `.model-card.soon` (dashed, full width) is the only new class, for the no-match card, which is not selectable as a whole.
+**Category step (built in the prototype).** A search box (`type=search`, `data-in=find`) filters the cards by name and the catalogue synonyms of `SYN`, accent-insensitive, no model call (“manicure” finds Unhas e sobrancelha, “tatuador” finds Tatuagem e piercing, “coworking” finds Coworking e salas). Known limit: a coworking's open desks serve several people at once (a room's `maxCapacity`), which the one-client-at-a-time question and the capacity box cannot represent, so desks are offered here as half-day bookings of one station. The list holds 13 types plus Outro, each carrying only catalogue-style content: example services and durations (never prices), space and equipment examples, a buffer, a stage example and website copy. A term with no match shows “Não encontramos …” with “Usar Outro” and says the search is recorded without the manager's identity. `.model-card.soon` (dashed, full width) is the only new class, for the no-match card, which is not selectable as a whole.
 
 **Deep links.** `?category=<wash|salon|pet|clinic|spa|law|nails|tattoo|photo|rental|garage|vet|cowork|other>&step=<1-6>` (`?step=` alone also works: it keeps the saved draft’s category, or uses Lava-rápido when there is none), optional `fresh=yes` (ignore the saved draft), optional `team=yes`, `rooms=yes`, `equipment=yes`, `split=yes`, `desc=`, `published=yes`, `state=aiDown`.
 
-**Layout.** Steps are tabs (the `f-tabs` pattern of the service and hotsite editors; completed tabs are clickable). Content sits on the page background like the service and resource create forms, with the `fb-layout` action pane on the right (primary, secondary, hint) and no side preview in any step except the site canvas of step 5 (the review and the published screen use text and links, “Ver como cliente” opens the real site): a half-built site beside a services form read as part of the form. Step 4 copies the real visual editor (`VisualHotsiteEditorView`, `VisualModuleInspector`): the site is the canvas (`HotsitePreviewCanvas` model), a click or Enter on a section selects it, the status line reads “Rascunho — selecione uma seção da prévia” or “Rascunho — selecionado: Hero”, and the inspector card under the action pane shows “Estrutura da página” (Hero, Lista de serviços, Sobre, Bloco de conteúdo, Galeria, Depoimentos, Contato, Formulário de leads, with switches; Chamada para agendamento and Rodapé always included) or the selected section's core fields (Hero: Título, Subtítulo; Sobre: Texto; Bloco de conteúdo: Etapas; Contato: only points to step 4). Everything beyond these core fields (layout, buttons, images, advanced branding, sharing) stays in the Hotsite editor via a link. On mobile the inspector sits below the site and a tap on a section scrolls to it. Below 1024 px the preview moves under the form and the buttons move to the `fb-mobile-bar`. “Fazer depois”, “Salvar sem publicar” and “Começar a usar o Ikaro” (a secondary button after going live) are links (there is no “Salvar e sair” in the steps) to `journeys/staff/prototypes/agenda/00-agenda.html`, the dashboard's first page. Validation shows one summary in the pane (`.fb-error`, `role="alert"`) and a field message without a role under each field.
+**Layout.** Steps are tabs (the `f-tabs` pattern of the service and hotsite editors; completed tabs are clickable). Content sits on the page background like the service and resource create forms, with the `fb-layout` action pane on the right (primary, secondary, hint) and no side preview in any step except the site canvas of step 5 (the review and the published screen use text and links, “Ver como cliente” opens the real site): a half-built site beside a services form read as part of the form. Step 5 copies the real visual editor (`VisualHotsiteEditorView`, `VisualModuleInspector`): the site is the canvas (`HotsitePreviewCanvas` model), a click or Enter on a section selects it, the status line reads “Rascunho — selecione uma seção da prévia” or “Rascunho — selecionado: Hero”, and the inspector card under the action pane shows “Estrutura da página” (Hero, Lista de serviços, Sobre, Bloco de conteúdo, Galeria, Depoimentos, Contato, Formulário de leads, with switches; Chamada para agendamento and Rodapé always included) or the selected section's core fields (Hero: Título, Subtítulo; Sobre: Texto; Bloco de conteúdo: Etapas; Contato: only points to step 4). Everything beyond these core fields (layout, buttons, images, advanced branding, sharing) stays in the Hotsite editor via a link. On mobile the inspector sits below the site and a tap on a section scrolls to it. Below 1024 px the preview moves under the form and the buttons move to the `fb-mobile-bar`. “Fazer depois”, “Salvar sem publicar” and “Começar a usar o Ikaro” (a secondary button after going live) are links (there is no “Salvar e sair” in the steps) to `journeys/staff/prototypes/agenda/00-agenda.html`, the dashboard's first page. Validation shows one summary in the pane (`.fb-error`, `role="alert"`) and a field message without a role under each field.
 
 **Follow-up questions are inline.** Nothing about people, spaces or stages is a "later" step. The answer that needs it reveals it inside the same step (`.reveal`):
 - “Quem atende?” → *Uma equipe* reveals the member list of people who already exist (the manager and any registered staff, including someone invited who has not logged in yet). **The wizard never invites** (changed 2026-12-16): a note under the list says that anyone missing must be invited in Equipe, that the person gets an e-mail invitation and needs it to log in, and links to the Equipe prototype. The published screen repeats it as a “Convidar a sua equipe” card.
@@ -61,13 +59,13 @@ Standalone page, `quick.css` on top of `setup.css`. The dashboard shell is clone
 | ---- | ------------------------ | --------------------- | ------------ |
 | Welcome | First-run entry after login | [AccountCreatedPage](../../../../apps/web/features/billing/components/public/AccountCreatedPage.tsx) | GAP. Resolve first-run state after tenant and role |
 | 1 Negócio | Settings → Geral (name, read-only slug) | `journeys/manager/prototypes/configuracoes/01-settings-form.html` | GAP. Category catalogue shipped as a versioned package (decision 2026-12-16) |
-| 2 Serviços | `ServiceCreatePage` + `ServiceFormFields` + `ServicePriceDurationFields`, Recursos tab (`ServiceResourceRequirementsPanel`, `EligiblePoolPicker`, `ServiceLegsPanel`), `ResourceCreateForm`, team invite | `journeys/staff/prototypes/servicos/02-service-create.html`, `03-service-edit.html` (Recursos), `journeys/manager/prototypes/resources/02-criar-recurso.html`, `journeys/manager/prototypes/equipe/02-invite-form.html` | GAP. One orchestrated apply over Booking (services, resources, requirements, legs) and the existing staff invite |
+| 2 Serviços | `ServiceCreatePage` + `ServiceFormFields` + `ServicePriceDurationFields`, Recursos tab (`ServiceResourceRequirementsPanel`, `EligiblePoolPicker`, `ServiceLegsPanel`), `ResourceCreateForm`, team list (read only; invitations stay in Equipe) | `journeys/staff/prototypes/servicos/02-service-create.html`, `03-service-edit.html` (Recursos), `journeys/manager/prototypes/resources/02-criar-recurso.html`, `journeys/manager/prototypes/equipe/02-invite-form.html` | GAP. One orchestrated apply over Booking (services, resources, requirements, legs) and the Equipe team list (no invitation in the wizard) |
 | 3 Horários | Settings → Horário de funcionamento, Agendamento (Aprovação automática, Buffer); per-person schedules are deferred to Recursos | `configuracoes/01-settings-form.html` | GAP. Tenant settings (Platform). The free-slot line is an illustrative projection of the availability read |
 | 4 Contato | Settings → Contato (telefone, WhatsApp, endereço estruturado com busca de CEP, Instagram, Facebook), all optional | `journeys/manager/prototypes/configuracoes/01-settings-form.html` | EXISTS in Configurações (ViaCEP lookup, social links). Onboarding writes the same tenant fields. The CEP lookup is simulated with one fictional address |
 | 5 Site | Hotsite module list, [HotsiteEditor](../../../../apps/web/features/platform/components/hotsite/HotsiteEditor.tsx) as handoff | `journeys/manager/prototypes/hotsite/01-hotsite-editor.html` | GAP. Text drafting behind the Platform LLM port with preset copy as fallback |
 | 6 No ar | One explicit action applies the setup and publishes the Hotsite; “Salvar sem publicar” defers publication to the Hotsite page; share | n/a | GAP. Existing publish operation after the one-time apply |
 
-**Contact step (added 2026-12-16).** After Horários and before Site, with the same fields as Configurações → Contato: Telefone, WhatsApp, CEP with “Buscar CEP” (simulated, fills Rua, Bairro, Cidade), Número, Instagram and Facebook. Everything is optional; an empty field does not appear on the site. Invalid phone, WhatsApp, CEP or Instagram handle blocks the step with one summary. Entering any contact data switches the Contato section of the site on (unless the manager already toggled it); the Contato inspector points back to this step, and the review lists the contact line. WhatsApp is also the number the share message and the future site button use.
+**Contact step (added 2026-12-16).** After Horários and before Site, with the same fields as Configurações → Contato: Telefone, E-mail (also the Reply-To of every tenant e-mail), WhatsApp, CEP with “Buscar CEP” (simulated, fills Rua, Bairro, Cidade and Estado), Número, Complemento, Estado (required when there is an address, 2 letters), Instagram and Facebook. Everything is optional; an empty field does not appear on the site. Invalid phone, WhatsApp, CEP or Instagram handle blocks the step with one summary. Entering any contact data switches the Contato section of the site on (unless the manager already toggled it); the Contato inspector points back to this step, and the review lists the contact line. WhatsApp is also the number the share message and the future site button use.
 
 **Site step: templates, logo and color (added 2026-12-16).** Order: the description and “Escrever os textos para mim” first (the manager's own words are the input to everything else), then the “Ponto de partida (opcional)” strip, “Logo e cor” and the preview canvas. Choosing a template after text was written replaces it and, when a description exists, offers “Escrever de novo para este modelo” (a manager action, never an automatic second model call). The strip holds “Sem modelo” (selected by default) and the six real templates as small cards; the one suggested for the category (`TPL_FOR`) carries a “Combina com …” badge and is never preselected. The text under the title says the models are only a starting point, that there are six, what a template replaces (texts, photos, colors, fonts) and what stays the manager's (name, logo, services, prices, contact), and that it can be undone. Choosing one tints the preview (Casa47 is dark), shows “Desfazer”, and for templates with sample testimonials shows an error-style notice (“depoimentos de exemplo”), a placeholder in the preview and another warning in the final review. Logo is a simulated upload (the real one is the Branding editor's `LogoUpload`); the logo does not change with the template. Six swatches set the main color; choosing a template again resets color and text, as in the product. Known limits: the template previews are color studies, not the real renderer (so the preview text does not change per template), and the product does not remember which template was applied after a reload.
 
@@ -88,9 +86,9 @@ Standalone page, `quick.css` on top of `setup.css`. The dashboard shell is clone
 
 **Behavior fixed on 2026-12-16 after the review.** The saved-draft key is `ikaro-quickstart-draft-v2` and a restored draft is rejected unless it has `v: 2`, a step 1–6, a known category and a services list; `undo` is never restored. Re-clicking the selected category does nothing. Choosing “Sem modelo” after a sample-testimonial template switches the Depoimentos module off again. “Usar o texto padrão da categoria” stays on the Site step and asks first when the manager edited a text. Contato is enabled on the site when the manager leaves step 4 with any contact data, from Continue or from a tab (`contactTouched` stops it once the manager decided). Form groups link label and input (`for`/`id`, `aria-invalid`, `aria-describedby`) and keyboard focus survives a re-render. Step functions and `STEPS` keys are English (`stepBusiness`, `stepServices`, `stepHours`, `stepContact`, `stepLive`).
 
-**Still not demonstrated.** A conflict between two managers editing one draft (the prototype keeps the draft per browser tab), an apply failure with partial state and a retry button, the “this does not fit the guided setup” message for unsupported shapes, template-apply failure, the E-mail, Complemento and Estado fields of Configurações → Contato (the real form has them; the prototype keeps six fields), and a full keyboard/focus audit of the canvas sections.
+**Still not demonstrated.** A conflict between two managers editing one draft (the prototype keeps the draft per browser tab), an apply failure with partial state and a retry button, the “this does not fit the guided setup” message for unsupported shapes, template-apply failure, the E-mail, Complemento and Estado fields of Configurações → Contato (the real form and the prototype both have E-mail, Complemento and Estado; the prototype now has all twelve (telefone, e-mail, WhatsApp, CEP, rua, número, complemento, bairro, cidade, estado, Instagram, Facebook)), and a full keyboard/focus audit of the canvas sections.
 
-**Customer-side links (step 6, after going live).** “Ver como cliente” opens the logged-out site (`journeys/customer/prototypes/login/00-hotsite.html`, built `/{tenantSlug}`). “Entrar como cliente” opens the real customer login (`.../login/00-login.html`, built `/{tenantSlug}/login`, UC-021) that leads to Minha conta. No impersonation exists or is proposed: it is the ordinary Google login, so the same person gets a Customer row in their own tenant next to their staff identity. Open spike: whether a customer login replaces the manager's session cookie in the same browser. The card advises a private window until that is verified.
+**Customer-side links (step 6, after going live).** “Ver como cliente” opens the logged-out site (`journeys/customer/prototypes/login/00-hotsite.html`, built `/{tenantSlug}`). The golden path's published screen does not link to the customer login. “Entrar como cliente” (`.../login/00-login.html`, built `/{tenantSlug}/login`, UC-021) is a card of the Como fazer menu. No impersonation exists or is proposed: it is the ordinary Google login, so the same person gets a Customer row in their own tenant next to their staff identity. Open spike: whether a customer login replaces the manager's session cookie in the same browser.
 
 **Deliberate limits.** Generated text is canned and deterministic (name, description, service names): it demonstrates the contract, not model quality. Photos and testimonials are placeholders. There is no QR code in the prototype (it cluttered the screen); “Enviar no WhatsApp” and “Copiar link” live in the action pane. The link domain is non-routable and the WhatsApp button only opens a prefilled message link. No invitation is sent.
 
@@ -102,7 +100,7 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 **Deep links.** `manager-03-how-to.html` (index), `?lesson=today` (opens the lesson), `&step=<1-13>`, `?category=<wash|salon|pet|clinic|spa|law|nails|tattoo|photo|rental|garage|vet|cowork>` (the example service named in the wording, e.g. “Corte”; the steps are the same for every business), `?done=today` (marks the lesson as done).
 
-**The lesson shows the real screens, unchanged.** Each step is one real prototype page in a frame, with one highlighted area and a short tag pointing at what to look at, plus a helper card above it (part, step count, title, text, points, dots, Voltar / Próximo / Sair da aula, arrow keys). The frame is not interactive: the lesson only observes. On mobile the frame shows the real mobile layout without highlights, and the buttons move to the bottom bar.
+**The lesson shows the real screens, unchanged.** Each step is one real prototype page in a frame, with one highlighted area and a short tag pointing at what to look at, plus a helper card above it (part, step count, title, text, points, dots, Voltar / Próximo / Sair da lição, arrow keys). The frame is not interactive: the lesson only observes. On mobile the frame shows the real mobile layout without highlights, and the buttons move to the bottom bar.
 
 | Step | Real screen shown | Pointed at |
 | ---- | ----------------- | ---------- |
@@ -214,7 +212,7 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 | Field or transition | Rule                                                                     | Error message                         |
 | ------------------- | ------------------------------------------------------------------------ | ------------------------------------- |
-| team                | Existing active staff for application. Unlinked names can only be drafts | Selecione pelo menos um profissional. |
+| team                | Existing active staff for application. Only existing people are referenced; an unlinked name is not accepted (superseded: the wizard never invites) | Selecione pelo menos um profissional. |
 
 **States:** load → ready / empty / denied / retry → validate → submitting → acknowledged / failed / stale → reconcile or resume.
 
@@ -239,6 +237,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 **Mobile notes:** Wrap status chips and actions below identity. Keep filters within the list card and actions above the manager navigation.
 
 ## Screen 5b — Convidar membro (`invite`)
+
+> **Dropped on 2026-12-16 — reference only:** the wizard never invites; the manager invites in Equipe, by e-mail. Do not build from this screen.
 
 [Open invite](manager-01-setup.html?case=salon&page=invite) · [Approved form](../../../../journeys/manager/prototypes/equipe/02-invite-form.html) · [Error reference](../../../../journeys/manager/prototypes/equipe/02b-invite-error.html)
 
@@ -445,6 +445,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 ## Screen 16 — Agora é sua vez de ser cliente (`try`)
 
+> **Dropped on 2026-12-16 — reference only:** the rehearsal is dropped; Como fazer teaches the real booking flow. Do not build from this screen.
+
 [Open screen](manager-01-setup.html?case=spa&page=try) · [Failure example](manager-01-setup.html?case=spa&page=try&state=failure)
 
 **File:** GAP for guided screen. EXISTS [BookingForm](../../../../apps/web/features/booking/components/public/BookingForm.tsx) as reference.
@@ -462,6 +464,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 **Mobile notes:** Stack the preview below the active question. Keep the preview jump link and explicit action buttons accessible.
 
 ## Screen 17 — Escolha um serviço (`shop`)
+
+> **Dropped on 2026-12-16 — reference only:** the rehearsal is dropped; Como fazer teaches the real booking flow. Do not build from this screen.
 
 [Open screen](manager-01-setup.html?case=spa&page=shop) · [Failure example](manager-01-setup.html?case=spa&page=shop&state=failure)
 
@@ -481,6 +485,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 ## Screen 18 — Escolha um horário (`slot`)
 
+> **Dropped on 2026-12-16 — reference only:** the rehearsal is dropped; Como fazer teaches the real booking flow. Do not build from this screen.
+
 [Open screen](manager-01-setup.html?case=spa&page=slot) · [Failure example](manager-01-setup.html?case=spa&page=slot&state=failure)
 
 **File:** GAP for guided screen. EXISTS [SlotPicker](../../../../apps/web/features/booking/components/public/SlotPicker.tsx) as reference.
@@ -498,6 +504,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 **Mobile notes:** Stack the preview below the active question. Keep the preview jump link and explicit action buttons accessible.
 
 ## Screen 19 — Revisar pedido (`confirm`)
+
+> **Dropped on 2026-12-16 — reference only:** the rehearsal is dropped; Como fazer teaches the real booking flow. Do not build from this screen.
 
 [Open screen](manager-01-setup.html?case=spa&page=confirm) · [Failure example](manager-01-setup.html?case=spa&page=confirm&state=failure)
 
@@ -517,6 +525,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 ## Screen 20 — Visão do cliente (`receipt`)
 
+> **Dropped on 2026-12-16 — reference only:** the rehearsal is dropped; Como fazer teaches the real booking flow. Do not build from this screen.
+
 [Open screen](manager-01-setup.html?case=spa&page=receipt) · [Failure example](manager-01-setup.html?case=spa&page=receipt&state=failure)
 
 **File:** GAP for guided screen. EXISTS [BookingSubmittedDetails](../../../../apps/web/features/booking/components/public/BookingSubmittedDetails.tsx) as reference.
@@ -534,6 +544,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 **Mobile notes:** Stack the preview below the active question. Keep the preview jump link and explicit action buttons accessible.
 
 ## Screen 21 — Visão do gerente (`inbox`)
+
+> **Dropped on 2026-12-16 — reference only:** the rehearsal is dropped; Como fazer teaches the real booking flow. Do not build from this screen.
 
 [Open screen](manager-01-setup.html?case=spa&page=inbox) · [Failure example](manager-01-setup.html?case=spa&page=inbox&state=failure)
 
@@ -661,6 +673,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 ## Screen 28 — Segmentos de negócio (`catalog`)
 
+> **Dropped on 2026-12-16 — reference only:** the catalogue is a package, so there is no operator surface. Do not build from this screen.
+
 [Open screen](manager-01-setup.html?case=spa&page=catalog) · [Failure example](manager-01-setup.html?case=spa&page=catalog&state=failure)
 
 **File:** GAP for guided screen. EXISTS [PlatformPricesPage](../../../../apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx) as reference.
@@ -678,6 +692,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 **Mobile notes:** Stack draft controls above the preview. Preserve owner context and version visibility.
 
 ## Screen 29 — Editar segmento (`edit`)
+
+> **Dropped on 2026-12-16 — reference only:** the catalogue is a package, so there is no operator surface. Do not build from this screen.
 
 [Open screen](manager-01-setup.html?case=spa&page=edit) · [Failure example](manager-01-setup.html?case=spa&page=edit&state=failure)
 
@@ -697,6 +713,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 ## Screen 30 — Sugestões de serviços (`suggest`)
 
+> **Dropped on 2026-12-16 — reference only:** the catalogue is a package, so there is no operator surface. Do not build from this screen.
+
 [Open screen](manager-01-setup.html?case=spa&page=suggest) · [Failure example](manager-01-setup.html?case=spa&page=suggest&state=failure)
 
 **File:** GAP for guided screen. EXISTS [PriceCreateForm](../../../../apps/web/features/billing/components/operator/prices/PriceCreateForm.tsx) as reference.
@@ -714,6 +732,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 **Mobile notes:** Stack draft controls above the preview. Preserve owner context and version visibility.
 
 ## Screen 31 — Montar jornada (`blocks`)
+
+> **Dropped on 2026-12-16 — reference only:** the catalogue is a package, so there is no operator surface. Do not build from this screen.
 
 [Open screen](manager-01-setup.html?case=spa&page=blocks) · [Failure example](manager-01-setup.html?case=spa&page=blocks&state=failure)
 
@@ -733,6 +753,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 ## Screen 32 — Testar modelo (`preview`)
 
+> **Dropped on 2026-12-16 — reference only:** the catalogue is a package, so there is no operator surface. Do not build from this screen.
+
 [Open screen](manager-01-setup.html?case=spa&page=preview) · [Failure example](manager-01-setup.html?case=spa&page=preview&state=failure)
 
 **File:** GAP for guided screen. EXISTS [ChoiceCard](../../../../apps/web/shared/components/ui/choice-card.tsx) as reference.
@@ -751,6 +773,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 
 ## Screen 33 — Publicar versão (`publish`)
 
+> **Dropped on 2026-12-16 — reference only:** the catalogue is a package, so there is no operator surface. Do not build from this screen.
+
 [Open screen](manager-01-setup.html?case=spa&page=publish) · [Failure example](manager-01-setup.html?case=spa&page=publish&state=failure)
 
 **File:** GAP for guided screen. EXISTS [PlatformPricesPage](../../../../apps/web/features/billing/components/operator/prices/PlatformPricesPage.tsx) as reference.
@@ -768,6 +792,8 @@ A menu item for every role (sidebar and the mobile “Mais” sheet), not only t
 **Mobile notes:** Stack draft controls above the preview. Preserve owner context and version visibility.
 
 ## Screen 34 — Histórico de versões (`history`)
+
+> **Dropped on 2026-12-16 — reference only:** the catalogue is a package, so there is no operator surface. Do not build from this screen.
 
 [Open screen](manager-01-setup.html?case=spa&page=history) · [Failure example](manager-01-setup.html?case=spa&page=history&state=failure)
 

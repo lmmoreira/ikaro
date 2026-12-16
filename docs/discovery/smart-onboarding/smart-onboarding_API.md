@@ -58,7 +58,7 @@ A06 response excerpt after that save. Keep issues attached to stable item IDs ac
 }
 ```
 
-Other block variants include team references, typed space/equipment units, ordered stages with resource requirements, weekly hours, confirmation policy and template ID. Use allowlisted keys, typed discriminators, limits from existing schemas and validation in both boundaries. Recheck all referenced entities in the current tenant.
+Other block variants include team references, typed space/equipment units, ordered stages with resource requirements, the website description and the template key. Hours, confirmation policy and contact are not draft blocks: they go to the settings update. Use allowlisted keys, typed discriminators, limits from existing schemas and validation in both boundaries. Recheck all referenced entities in the current tenant.
 
 ## Website text drafting (A12)
 
@@ -74,7 +74,7 @@ Supports CAND-19 and the website step of CAND-18.
 ## Applying a reviewed plan
 
 1. Load a current tenant-scoped draft. Validate revision, permissions, pinned schema and current business state. Never trust a client-provided graph or an earlier review as authorization.
-2. Resolve the selected preset into the planned UC-075 typed minimum answers or an explicitly revised contract. A manager-configurable catalog cannot give arbitrary new preset IDs meaning in Booking. Map category IDs to supported operational capabilities. Replace or extend the planned fixed A/B/C/G union once.
+2. Resolve the selected catalogue key into the Booking plan. There is no preset type in the apply: the 13 catalogue keys only supply suggestions, and the plan carries explicit services, resources and requirements. Replace the planned fixed A/B/C/G union once (see the table of what UC-075 and M24-S21/S05/S22 become).
 3. Carry a stable request ID and a canonical input digest. The same request must return the original outcome after a lost response. Reusing it with different input conflicts. If already configured, enter comparison rather than calling bootstrap again.
 4. For initial scheduling see [transaction boundary](smart-onboarding_DATA_MODEL.md). For edits reuse existing commands and show partial completion per area. Require a new review for conflicting live versions. Do not silently resubmit unrelated updates.
 5. After commit refresh actual availability and return remaining tasks. If the manager disconnects, recover using the receipt and read current status before offering another apply.
@@ -111,7 +111,7 @@ All non-success responses use RFC 9457 per [API standards](../../API_CONTRACTS.m
 | 422 invalid application                                       | Show all actionable field errors, link to the first invalid section and preserve other valid answers. |
 | 503 transient lock or service failure                         | Show retry. After ambiguous write outcomes reconcile request ID before repeating.                     |
 
-Contract tests cover two simultaneous managers, stale browser tabs, revoked access, wrong tenant references, archived definitions, repeated submits, disconnect after commit, and absence of write calls in rehearsal.
+Contract tests cover two simultaneous managers, stale browser tabs, revoked access, wrong tenant references, an unknown catalogue key, repeated submits and disconnect after commit.
 
 ## Staff invitation handoff for CAND-05
 

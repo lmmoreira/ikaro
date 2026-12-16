@@ -119,7 +119,7 @@
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
 - **Postconditions:** Scheduling assumptions are visible and the business settings hold them.
 - **Events Triggered:** None.
-- **Contract reference:** A05/A06/H03
+- **Contract reference:** H03 (A06 only reads the plan)
 
 ### **CAND-08: Save, defer and resume**
 
@@ -168,7 +168,7 @@
   - **A1:** No slots offers another date. A failed read is unknown, never ready. Recheck after another manager edits the service.
   - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
   - **A3:** On read failure show retry without generating an outcome.
-- **Postconditions:** Booking, website and simulation status are independently visible.
+- **Postconditions:** Booking and website status are independently visible.
 - **Events Triggered:** None.
 - **Contract reference:** A08
 
@@ -304,8 +304,8 @@ See CAND-15.
 - **Preconditions:** The manager finished the hours step. Settings are editable (`HOTSITE`).
 - **Trigger:** The Contato step of the golden path.
 - **Main Flow:**
-  1. Show the same fields as Configurações → Contato: phone, WhatsApp, CEP with the existing lookup that fills street, district and city, number, Instagram and Facebook. Everything is optional.
-  2. Validate the filled fields (phone and WhatsApp with area code, a CEP of 8 digits, an Instagram handle).
+  1. Show the same fields as Configurações → Contato: phone, e-mail (also the Reply-To of every tenant e-mail), WhatsApp, CEP with the existing lookup that fills street, district, city and estado, number, complemento, Instagram and Facebook. Everything is optional, but a filled address needs its estado (the backend requires it).
+  2. Validate the filled fields (phone and WhatsApp with area code, a valid e-mail, a CEP of 8 digits, an estado with any address, an Instagram handle).
   3. Save through the settings update (H03) when the step is finished. The site's Contato module reads these values and is enabled when any exists, unless the manager already decided about it.
 - **Alternative Flows:**
   - **A1:** An empty step is valid and the site shows no contact line.

@@ -4,7 +4,7 @@
 
 ## Revised 2026-12-16
 
-Superseded by the decisions in the [discovery](smart-onboarding.md) and the [implementation design](smart-onboarding_IMPLEMENTATION.md): the catalogue is a package (group A loses operator authoring and distribution), the rehearsal is dropped (group C loses its rehearsal stories), hours and contact are saved per step, the wizard never invites, and CAND-21/22 (contact, demand) are added. The implementation design carries a current story cut of about 22–26 stories plus about 8 for Como fazer. The table below is the earlier estimate, kept for comparison, and is not updated.
+Superseded by the decisions in the [discovery](smart-onboarding.md) and the [implementation design](smart-onboarding_IMPLEMENTATION.md): the catalogue is a package (group A loses operator authoring and distribution), the rehearsal is dropped (group C loses its rehearsal stories), hours and contact are saved per step, the wizard never invites, and CAND-21/22 (contact, demand) are added. The implementation design carries a current story cut of about 22–26 stories plus about 8 for Como fazer. **Everything below this line is the earlier plan**, kept for comparison and not updated: its operator-catalogue wave, rehearsal group, "What could change the estimate" rows and pilot text predate the decisions above.
 
 ## Recommendation (earlier)
 

@@ -544,7 +544,7 @@ function fresh() {
     services: [],
     hours: weekDays([1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'), auto: false, buffer: 0,
     modules: { about: true, how: true, gallery: false, testimonials: false, contact: false, lead: false },
-    whatsapp: '', phone: '', cep: '', street: '', num: '', district: '', city: '', uf: '', insta: '', fb: '', contactTouched: false, template: null, sampleTestimonials: false, brandColor: null, logo: false, undo: null, desc: '',
+    whatsapp: '', phone: '', email: '', compl: '', cep: '', street: '', num: '', district: '', city: '', uf: '', insta: '', fb: '', contactTouched: false, template: null, sampleTestimonials: false, brandColor: null, logo: false, undo: null, desc: '',
     texts: { h1: { v: '', st: 'def', i: 0 }, sub: { v: '', st: 'def', i: 0 }, about: { v: '', st: 'def', i: 0 }, how: { v: '', st: 'def', i: 0 } },
     generated: false, published: false,
   };
@@ -667,7 +667,9 @@ function validate() {
     const digits = (v) => String(v).replace(/\D/g, '');
     if (s.phone.trim() && ![10, 11].includes(digits(s.phone).length)) fail('phone', 'Informe o telefone com DDD, por exemplo (31) 3333-4444.');
     if (s.whatsapp.trim() && ![10, 11].includes(digits(s.whatsapp).length)) fail('whatsapp', 'Informe o WhatsApp com DDD, por exemplo (31) 99999-9999.');
+    if (s.email.trim() && !/^\S+@\S+\.\S+$/.test(s.email.trim())) fail('email', 'Informe um e-mail válido, por exemplo contato@seunegocio.com.br.');
     if (s.cep.trim() && digits(s.cep).length !== 8) fail('cep', 'O CEP tem 8 números.');
+    if ((s.street.trim() || s.city.trim() || s.cep.trim()) && !/^[A-Za-z]{2}$/.test(s.uf.trim())) fail('uf', 'Informe o estado com 2 letras, por exemplo MG.');
     if (s.insta.trim() && !/^@?[A-Za-z0-9._]{1,30}$/.test(s.insta.trim())) fail('insta', 'Use só o nome de usuário, por exemplo @beloauto.');
   }
   return { f, msg };
@@ -794,19 +796,21 @@ function textField(f, label, rows) {
 }
 /* Contact step: the same fields as Configurações → Contato (phone, WhatsApp, structured address with CEP lookup, Instagram, Facebook).
    All optional. The CEP lookup is simulated here with one fictional address; the product uses the existing ViaCEP lookup. */
-const hasContact = () => [s.phone, s.whatsapp, s.street, s.city, s.insta, s.fb].some((v) => String(v).trim());
+const hasContact = () => [s.phone, s.email, s.whatsapp, s.street, s.city, s.insta, s.fb].some((v) => String(v).trim());
 const addressLine = () => [[s.street, s.num].filter((v) => String(v).trim()).join(', '), s.district, [s.city, s.uf].filter((v) => String(v).trim()).join(' - ')].filter((v) => String(v).trim()).join(' · ');
 function stepContact() {
   const row2 = (a, b) => `<div class="form-row">${a}${b}</div>`;
   return `<p class="form-hint" style="margin:0 0 1rem">Como seus clientes encontram e falam com você. Tudo é opcional: o que ficar vazio não aparece no site, e você muda depois em Configurações.</p>
     ${row2(group('Telefone', input('phone', s.phone, 'type="tel" inputmode="tel" placeholder="(31) 3333-4444" autocomplete="tel"', 'phone'), '', 'phone'), group('WhatsApp', input('whatsapp', s.whatsapp, 'type="tel" inputmode="tel" placeholder="(31) 99999-9999"', 'whatsapp'), 'Também usado para enviar o seu link.', 'whatsapp'))}
+    ${group('E-mail', input('email', s.email, 'type="email" inputmode="email" placeholder="contato@seunegocio.com.br" autocapitalize="none"', 'email'), 'Aparece no site e é o endereço de resposta (Reply-To) dos e-mails que o seu negócio envia.', 'email')}
     ${divider('Endereço')}
     ${group('CEP', `<div class="flow">${input('cep', s.cep, 'inputmode="numeric" placeholder="00000-000" autocomplete="postal-code" style="max-width:11rem"', 'cep')}${btn('Buscar CEP', 'cep', 'btn-secondary')}</div>`, 'Preenchemos rua, bairro e cidade. Exemplo: 30130-010.', 'cep')}
     ${row2(group('Rua', input('street', s.street, 'autocomplete="address-line1"')), group('Número', input('num', s.num, 'inputmode="numeric"')))}
-    ${row2(group('Bairro', input('district', s.district)), group('Cidade', input('city', s.city)))}
+    ${row2(group('Complemento', input('compl', s.compl, 'placeholder="Sala 12, andar 3"')), group('Bairro', input('district', s.district)))}
+    ${row2(group('Cidade', input('city', s.city)), group('Estado', input('uf', s.uf, 'maxlength="2" placeholder="MG" autocapitalize="characters"', 'uf'), 'Preenchido pelo CEP. Obrigatório quando há endereço.', 'uf'))}
     ${divider('Redes sociais')}
     ${row2(group('Instagram', input('insta', s.insta, 'placeholder="@seunegocio" autocapitalize="none"', 'insta'), '', 'insta'), group('Facebook', input('fb', s.fb, 'placeholder="facebook.com/seunegocio" autocapitalize="none"')))}
-    ${hasContact() ? `<div class="summary">Vai aparecer na seção <b>Contato</b> do seu site: ${[s.phone && 'telefone', s.whatsapp && 'WhatsApp', addressLine() && 'endereço', s.insta && 'Instagram', s.fb && 'Facebook'].filter(Boolean).join(', ')}.</div>` : ''}`;
+    ${hasContact() ? `<div class="summary">Vai aparecer na seção <b>Contato</b> do seu site: ${[s.phone && 'telefone', s.email && 'e-mail', s.whatsapp && 'WhatsApp', addressLine() && 'endereço', s.insta && 'Instagram', s.fb && 'Facebook'].filter(Boolean).join(', ')}.</div>` : ''}`;
 }
 const tint = () => s.brandColor || TPL.find((x) => x.id === s.template)?.tint || cat().tint;
 function templateStrip() {
@@ -1047,7 +1051,7 @@ function generate() {
 function onInput(e) {
   const t = e.target, k = t.dataset.in, p = k.split('.');
   if (k === 'find') { ui.find = t.value; el('cat-results').innerHTML = catResults(); return; }
-  if (['name', 'whatsapp', 'phone', 'cep', 'street', 'num', 'district', 'city', 'uf', 'insta', 'fb', 'desc', 'addRoom', 'addEquip'].includes(k)) { s[k] = t.value; if (k === 'name') syncTexts(true); }
+  if (['name', 'whatsapp', 'phone', 'email', 'compl', 'cep', 'street', 'num', 'district', 'city', 'uf', 'insta', 'fb', 'desc', 'addRoom', 'addEquip'].includes(k)) { s[k] = t.value; if (k === 'name') syncTexts(true); }
   else if (k === 'buffer') s.buffer = t.value;
   else if (p[0] === 'svc') { const x = s.services.find((v) => v.id == p[1]); x[p[2]] = t.value; }
   else if (p[0] === 'part') { const x = s.services.find((v) => v.id == p[1]); x.parts[Number(p[2])][Number(p[3])] = t.value; }

@@ -21,7 +21,7 @@
 
 ## Resolve the journey
 
-Resolve visible blocks from the published preset, current answers and backend-authorized features. Use stable IDs for questions and repeated items. A chapter can contain multiple blocks. Use the same answer model on desktop and mobile.
+Resolve visible blocks from the catalogue entry, current answers and backend-authorized features. Use stable IDs for questions and repeated items. A chapter can contain multiple blocks. Use the same answer model on desktop and mobile.
 
 When “solo” becomes “team”, expose professional eligibility. When the answer reverses, exclude hidden answers from application and show consequential removals before saving. Revalidate on the server. A missing eligibility list can mean all active resources of a type in [existing booking logic](../../../apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts). Never translate “nobody selected” into unrestricted eligibility by accident.
 
@@ -33,7 +33,7 @@ Website text is the one place a model is used (decision revised on 2026-12-14). 
 
 ## Question model and capacity derivation
 
-The questions that shape capacity are one generic block pair (a space that serves one client at a time, equipment that serves one client at a time), not per-category fields. A category supplies only content for them: the unit kinds it suggests, the example and the “why” sentence, a stage example and a buffer example. The registry owns the question meaning and its validation; the operator catalog owns the content. A category with no suggestions (Outro) still gets the same questions.
+The questions that shape capacity are one generic block pair (a space that serves one client at a time, equipment that serves one client at a time), not per-category fields. A category supplies only content for them: the unit kinds it suggests, the example and the “why” sentence, a stage example and a buffer example. The registry owns the question meaning and its validation; the catalogue package owns the content. A category with no suggestions (Outro) still gets the same questions.
 
 Answers map onto existing primitives: a Sim creates Sala resources (rooms) or Equipamento resources (equipment) named “<kind> <n>”, each service lists eligible professionals, rooms and equipment, and an empty list is rejected rather than read as unrestricted. The capacity shown is derived from those answers (the smallest of eligible professionals, rooms in use and equipment in use) and is labeled illustrative; the booking engine's `resource_occupancy` exclusivity remains the authority. Hidden answers (solo, or Não) are excluded from application, like any hidden block.
 
