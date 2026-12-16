@@ -569,7 +569,7 @@ Use `shared.tenant_purge_work` (S04 migration, `docs/DATABASE_SCHEMA.md`) throug
 
 ---
 
-### M27-S21 — Late-event hardening: handlers that run for a denied tenant must not recreate erased data
+### M27-S21 — Late-event hardening: handlers that run for a denied tenant must not recreate erased data ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** L
