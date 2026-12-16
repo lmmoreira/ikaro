@@ -1,7 +1,14 @@
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
+import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
+import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
 import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  IOutboxRepository,
+  OUTBOX_REPOSITORY,
+} from '../../../../shared/ports/outbox-repository.port';
 import {
   ITenantPurgeWorkRepository,
   TENANT_PURGE_WORK_REPOSITORY,
@@ -17,7 +24,6 @@ import {
 import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
 import { FailingOnceOutboxPublisher } from '../../../../test/infrastructure/failing-once-outbox-publisher';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
-import { createRealOutbox } from '../../../../test/utils/real-outbox';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import { TenantPurgeJobEntity } from '../../infrastructure/entities/tenant-purge-job.entity';
 import { TenantPurgeStepEntity } from '../../infrastructure/entities/tenant-purge-step.entity';
@@ -31,6 +37,12 @@ import { RecordTenantPurgeStepUseCase } from './record-tenant-purge-step.use-cas
 // transaction that records the eighth non-root step is the only one that enqueues the root request.
 // The step is built from the participant's stored work result, which this suite seeds with the real
 // work repository (it never takes P-K1 under B-J1).
+interface OutboxRow {
+  readonly event_name: string;
+  readonly tenant_id: string;
+  readonly payload: { readonly data: unknown };
+}
+
 describe('RecordTenantPurgeStepUseCase (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
@@ -39,7 +51,6 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
   let jobs: ITenantPurgeJobRepository;
   let work: ITenantPurgeWorkRepository;
   const outbox = new FailingOnceOutboxPublisher();
-  let realOutbox: ReturnType<typeof createRealOutbox>;
   const tenants: string[] = [];
 
   /** An IN_PROGRESS job whose first `recorded` participants already have their step. */
@@ -71,6 +82,11 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     participant: PurgeParticipant,
     correlationId = 'corr-step',
   ) => useCase.execute({ ...key, participant, correlationId });
+  const outboxRows = (tenantId: string): Promise<OutboxRow[]> =>
+    ds.query(
+      `SELECT "event_name", "tenant_id", "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1 ORDER BY "created_at", "id"`,
+      [tenantId],
+    );
   const stepsOf = (jobId: string) => ds.getRepository(TenantPurgeStepEntity).findBy({ jobId });
   const statusOf = async (jobId: string) =>
     (await ds.getRepository(TenantPurgeJobEntity).findOneByOrFail({ id: jobId })).status;
@@ -79,8 +95,13 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     ({ app, ds } = await createBillingIntegrationApp({
       overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
     }));
-    realOutbox = createRealOutbox(ds);
-    outbox.delegate = realOutbox.publisher;
+    // The app's own repository, relay and config, so the row is written in the caller's
+    // transaction exactly as in production; only the failure injection wraps it.
+    outbox.delegate = new OutboxPublisher(
+      app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false }),
+      app.get(OutboxRelayService, { strict: false }),
+      app.get(ConfigService),
+    );
     useCase = app.get(RecordTenantPurgeStepUseCase);
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     jobs = app.get<ITenantPurgeJobRepository>(TENANT_PURGE_JOB_REPOSITORY);
@@ -88,7 +109,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
   });
 
   afterAll(async () => {
-    await realOutbox.cleanup(tenants);
+    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [tenants]);
     await ds.query(`DELETE FROM "shared"."tenant_purge_work" WHERE "tenant_id" = ANY($1)`, [
       tenants,
     ]);
@@ -114,7 +135,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
       }),
     ]);
     expect(await statusOf(key.jobId)).toBe('IN_PROGRESS');
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(0);
+    expect(await outboxRows(key.tenantId)).toHaveLength(0);
   });
 
   it('parks behind a recorder holding the job row, then counts its committed step, so its own is the 8th and the root request is enqueued once (B-J1)', async () => {
@@ -150,11 +171,11 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     // Without the row lock the parked recorder reads six steps, records a 7th and enqueues nothing.
     await expect(parked).resolves.toMatchObject({ recorded: true, rootRequested: true });
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(await realOutbox.rowsOf([key.tenantId])).toEqual([
+    expect(await outboxRows(key.tenantId)).toEqual([
       expect.objectContaining({
-        eventName: 'TenantPurgeRootRequested',
-        tenantId: key.tenantId,
-        data: { purgeJobId: key.jobId },
+        event_name: 'TenantPurgeRootRequested',
+        tenant_id: key.tenantId,
+        payload: expect.objectContaining({ data: { purgeJobId: key.jobId } }),
       }),
     ]);
   });
@@ -168,7 +189,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     await expect(record(key, eighth)).resolves.toMatchObject({ recorded: false });
 
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(1);
+    expect(await outboxRows(key.tenantId)).toHaveLength(1);
   });
 
   it('the root step completes the job and persists completed_at', async () => {
@@ -194,14 +215,14 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
 
     await expect(record(key, eighth)).rejects.toThrow('failed after the outbox insert');
     expect(await stepsOf(key.jobId)).toHaveLength(7);
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(0);
+    expect(await outboxRows(key.tenantId)).toHaveLength(0);
 
     await expect(record(key, eighth)).resolves.toMatchObject({
       recorded: true,
       rootRequested: true,
     });
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(1);
+    expect(await outboxRows(key.tenantId)).toHaveLength(1);
   });
 
   it("acknowledges an unknown job, ignores a participant with no finished work, and never touches another tenant's job", async () => {
