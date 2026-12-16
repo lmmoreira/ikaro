@@ -4,7 +4,7 @@
 
 - **Type**: Technical Debt / Domain model gap (multivertical scheduling)
 - **Priority**: High (a whole class of services cannot be configured: any service needing two different pieces of the same resource type, e.g. a photo studio's lighting kit and studio camera, both `EQUIPMENT`).
-- **Context**: Booking bounded context (backend), BFF `features/booking`, `packages/validation`, `packages/types`, `packages/i18n`, web dashboard service form, guest/customer/staff booking flows, booking detail, recurring schedules, prototypes and journeys.
+- **Context**: Booking bounded context (backend), Notification context (the REASSIGN email), BFF `features/booking`, `packages/validation`, `packages/types`, `packages/i18n`, web dashboard service form, guest/customer/staff booking flows, booking detail, recurring schedules, prototypes and journeys.
 - **Created**: 2026-12-16
 - **Discovered**: Product review of the service CRUD resource section: a photo studio service needs "1 lighting kit and 1 camera", and Ikaro can only model "1 equipment among these".
 - **Prototypes**: drawn 2026-12-16 for Stories 2, 5, 6 and 7 (photo studio example, "Lume Studio"), referenced in each story and awaiting the owner's review; they are marked GAP in their journeys until built.
@@ -41,6 +41,8 @@ Ikaro positions itself as a dynamic, multivertical scheduling platform. A photo 
 - **Rejected alternative: resource categories** (give each `Resource` a kind such as camera or lighting kit and key the requirement by it). It is tidier for reporting but forces every resource to be categorized and changes the resource CRUD; it can be layered later if the BI side needs it.
 - **Rejected alternative: drop the unique constraints and add an index suffix.** Every place that matches by type (picks, assignments, recurring, reassign, detail) would need a new safeguard; this is the accumulating-machinery pattern CLAUDE.md §7 says to avoid.
 - **Rollout principle: the last backend story turns the feature on.** Duplicates cannot be created until Story 4 drops the unique constraints, so every consumer (booking, reschedule, reassign, recurring) is ready before any tenant can configure the new shape.
+
+**Notifications:** only one email names a resource, the customer email after a REASSIGN (`BookingResourceReassigned`); it is covered in Story 2. No other notification (booking request, approval, cancellation, reschedule, recurring, availability alert) carries a resource, and `ResourceDeactivationImpactRaised` (to the manager) has no requirement concept, so none of them changes.
 
 **Out of scope (follow-ups, not part of this TD):** `ClassResourceSlot` for `SESSION` services (a separate, type-keyed pool model, and `ClassResourceSlotDuplicateTypeError` stays); a `preferredRequirementId` on availability alerts (the alert's single `preferredResourceId` keeps meaning "may fill any matching requirement", to be documented); staff roles/labels; journey-wide resource continuity; resource categories.
 
@@ -98,6 +100,7 @@ Scope:
 - `apps/bff/src/features/booking/services.mapper.ts`, `services.types.ts`, `services.schemas.ts`
 - Test builders under `apps/backend/src/test/builders/booking/` for the requirement entities and `apps/bff/src/test/builders/hotsite-service.builder.ts`
 - `docs/DOMAIN_MODEL.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md` (additive fields)
+- `apps/backend/http/booking/services.http` and `apps/bff/http/services/services.http` (the resource-requirements and legs examples show the optional `id` and the `label`)
 
 **Acceptance criteria — product:**
 - [ ] Editing a service (for example renaming it or changing a pool) does not change the id of any requirement or leg that was not removed.
@@ -160,7 +163,7 @@ Scope:
 - `packages/validation/src/booking.ts`, `packages/types/src/booking.dto.ts`, `packages/types/src/hotsite.ts`, `packages/types/src/error-codes.ts`
 - `packages/i18n/locales/pt-BR/errors.json`, `packages/i18n/locales/en/errors.json`
 - `apps/bff/src/features/booking/bookings.schemas.ts`, `bookings.types.ts`, `bookings.mapper.ts`, `schedule-availability.schemas.ts`, `schedule-availability-summary.schemas.ts`
-- Backend `.http` files for the changed routes under `apps/backend/http/booking/` and `apps/bff/http/booking/`
+- `apps/backend/http/booking/bookings.http`, `availability.http`, `availability-alerts.http`; `apps/bff/http/bookings/bookings.http`, `availability-alerts.http`, `apps/bff/http/schedule/schedule-availability.http` (the pick shape and the availability query grammar change)
 - `docs/API_CONTRACTS.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/DATABASE_SCHEMA.md`, `docs/LOCK_CATALOG.md`
 
 **Acceptance criteria — product:**
@@ -197,33 +200,47 @@ Scope:
 **Pattern:** Lookup by identity with a documented legacy fallback (type) for rows that predate the snapshot.
 
 **Description:**
-Every place that asks "which requirement did this assignment fill?" answers it by type today (`findRequirementForAssignment`, first same-type match). Re-key them on the requirement id from the assignment snapshot (Story 1), falling back to type only when `requirement_id` is `NULL` and the service has exactly one requirement of that type.
+Every place that asks "which requirement did this assignment fill?" answers it by type today (`findRequirementForAssignment`, first same-type match). Re-key them on the requirement id from the assignment snapshot (Story 1), falling back to type only when `requirement_id` is `NULL` and the service has exactly one requirement of that type. The customer email sent after a REASSIGN is part of this story, because it names the new resource and is ambiguous once a booking holds two same-type resources.
 
 1. `booking-detail-resources.helpers.ts`: group per requirement (today `${lineId}:${resourceType}` merges two same-type requirements), expose `requirementId` and `requirementLabel`, order by position, not `resourceType.localeCompare`.
 2. `future-commitment-alternatives.helpers.ts` and `booking-reschedule-options.helpers.ts`: `findRequirementForAssignment` by id; reschedule options emit `{ requirementId, resourceId }` picks and `keptPicks` carrying the requirement label.
 3. `resource-reassignment.helpers.ts`: a source resource sits on one specific requirement, so the candidate pool is **that requirement's** pool; a candidate is excluded when it already fills another requirement of the booking (`alreadyOnBooking`); `toMovedCandidate` preserves `requirementId`; explicit-target validation checks the requirement's pool.
 4. `RescheduleBookingUseCase`/`RescheduleBookingAsCustomerUseCase`: kept picks are replayed by requirement id.
 5. Response DTOs: `BookingLineResourceEntry`, `BookingRescheduleKeptPick` and the assigned-resources payload gain `requirementId` and `requirementLabel`; `resourceType` stays for icons and ordering.
+6. **Customer notification after a REASSIGN (the only email that names a resource).** Today `BookingResourceReassigned` carries a single `newResourceName` and the email shows "Novo recurso: <name>" (`newResourceLabel` in `email-tables.json`), or only "another resource now serves your booking" when the moved requirement does not disclose the resource. With a kit and a camera on one booking, "Kit LED painel" alone does not say which item changed. Changes:
+   - `BookingResourceReassigned` data gains an optional `requirementLabel: string | null` (additive; `eventVersion` stays 1, existing consumers ignore it). `future-commitment-reassign.helpers.ts` sets it from the moved requirement; `Booking.recordResourceReassigned()` carries it.
+   - The disclosure rule is evaluated for **the requirement that was moved**, not for "every affected line": the name is included only when that requirement is `CUSTOMER_CHOICE` or `AUTO_ANY` (`AUTO_FUNGIBLE_POOL` and `NONE` give `null`, as today), and the label is included only together with the name.
+   - The handler passes `requirementLabel` into `SendBookingResourceReassignedNotificationUseCase`, whose `newResourceLine` reads "<rótulo>: <recurso>" when a label exists and keeps today's "<recurso>" otherwise (the exact wording is chosen at discovery and written in both locales).
+   - The manager's reason still never reaches the customer. No other notification names a resource: the booking request, approval, cancellation and reschedule emails, the recurring emails and the availability-alert emails carry no resource, and `ResourceDeactivationImpactRaised` (to the manager) carries only `resourceName` and `affectedCount`, so none of them changes.
 
-**Backend use case steps:** `GetBookingDetailUseCase` resources block; `GetBookingRescheduleOptionsUseCase`; `RescheduleBookingUseCase`; the bulk REASSIGN and future-commitment resolution use cases.
+**Backend use case steps:** `GetBookingDetailUseCase` resources block; `GetBookingRescheduleOptionsUseCase`; `RescheduleBookingUseCase`; the bulk REASSIGN and future-commitment resolution use cases (`ResolveFutureCommitmentExceptionsUseCase` and `future-commitment-reassign.helpers.ts`); `SendBookingResourceReassignedNotificationUseCase` in the Notification context.
 **Backend HTTP surface:** reuses the booking detail, reschedule-options and future-commitment endpoints; response shapes extend, no new route.
 **BFF endpoint spec:** the same BFF routes; `bookings.mapper.ts` passes the new fields.
-**New migration / i18n keys / env vars / feature flags:** none.
+**New migration / i18n keys / env vars / feature flags:** no migration; the REASSIGN email wording changes in both locales (`packages/i18n/locales/pt-BR/email-tables.json` and `.../en/email-tables.json`, and `notifications.json` if the template text changes); no env vars; no flags.
 **Prototype references:** `journeys/staff/prototypes/agenda/03m-reassign-two-equipment.html` (Reatribuir offers only the pool of the requirement the source resource filled); the rest of this story has no screen of its own (the labelled rows are Story 7). Open at discovery: with several open future-commitment entries on one booking the decision-panel button reads "Reatribuir {resource}", which two same-type resources may not tell apart.
 
 **Files to create/modify:**
 - `apps/backend/src/contexts/booking/application/use-cases/booking-detail-resources.helpers.ts`, `future-commitment-alternatives.helpers.ts`, `booking-reschedule-options.helpers.ts`, `resource-reassignment.helpers.ts`
 - The reschedule use cases under `apps/backend/src/contexts/booking/application/use-cases/` (locate `RescheduleBooking*` at discovery)
 - `apps/backend/src/contexts/booking/application/ports/resource-occupancy-repository.port.ts`, `booking-repository.port.ts`
+- `apps/backend/src/contexts/booking/application/use-cases/future-commitment-reassign.helpers.ts`, `resolve-future-commitment-exceptions.use-case.ts`
+- `apps/backend/src/contexts/booking/domain/booking.aggregate.ts` (`recordResourceReassigned`), `apps/backend/src/contexts/booking/domain/events/booking-resource-reassigned.event.ts`
+- `apps/backend/src/contexts/notification/infrastructure/events/booking-resource-reassigned.handler.ts`, `apps/backend/src/contexts/notification/application/use-cases/send-booking-resource-reassigned-notification/send-booking-resource-reassigned-notification.use-case.ts`
+- `packages/i18n/locales/pt-BR/email-tables.json`, `packages/i18n/locales/en/email-tables.json`, `packages/i18n/locales/pt-BR/notifications.json`, `packages/i18n/locales/en/notifications.json`
+- `apps/backend/src/test/builders/booking/booking-resource-reassigned-event.builder.ts` (the builder's default carries the new field)
+- `apps/backend/http/booking/scheduling-exceptions.http`, `bookings.http`; `apps/bff/http/bookings/scheduling-exceptions.http`, `bookings.http` (reschedule options and REASSIGN examples)
+- Checked and unaffected: `notification-template-key.mapping.ts` (the label is folded into the existing `newResourceLine` variable, so no new template variable) and the local dev seed (`apps/backend/src/shared/database/seed.ts` seeds only `LOCATION` resources and no requirements).
 - `packages/types/src/booking.dto.ts`
 - `apps/bff/src/features/booking/bookings.mapper.ts`, `bookings.types.ts`
-- `docs/API_CONTRACTS.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/USE_CASES.md` (UC-069, UC-072, UC-073 wording)
+- `docs/API_CONTRACTS.md`, `docs/BUSINESS_LOGIC_REFERENCE.md` (REASSIGN disclosure rule, per requirement), `docs/USE_CASES.md` (UC-069, UC-072, UC-073 wording), `docs/DOMAIN_EVENTS.md` (`BookingResourceReassigned` payload), `docs/BOUNDED_CONTEXTS.md` if its event table lists the payload
 
 **Acceptance criteria — product:**
 - [ ] A booking that filled two same-type requirements shows two separate rows, each with its label.
 - [ ] Reschedule keeps each requirement's pick separately and shows its label in "kept picks".
 - [ ] Bulk REASSIGN of a resource moves the booking to a resource from **the requirement the source filled**, never one already on the booking.
 - [ ] Bookings made before this change (no `requirement_id`) still render and reschedule as before.
+- [ ] After a REASSIGN on a booking with two same-type resources, the customer's email says which item changed ("Kit de iluminação: Kit LED painel"), in both locales; when the moved requirement does not disclose the resource, the email names neither the resource nor the label, as today.
+- [ ] The manager's reason is never part of the customer email.
 
 **Acceptance criteria — technical:**
 - Unit:
@@ -231,9 +248,13 @@ Every place that asks "which requirement did this assignment fill?" answers it b
   - [ ] `findRequirementForAssignment` by id; type fallback only when unambiguous; ambiguous legacy row → documented, tested behaviour.
   - [ ] REASSIGN picks from the source requirement's pool and excludes resources already on the booking.
   - [ ] Reschedule options and kept picks round-trip `requirementId`.
+  - [ ] `recordResourceReassigned` puts `requirementLabel` in the event only together with a disclosed `newResourceName`; `AUTO_FUNGIBLE_POOL` and `NONE` give `null` for both.
+  - [ ] The handler maps `requirementLabel` into the notification input; `buildVariables` renders "<rótulo>: <recurso>" with a label, the plain name without one, and an empty line when nothing is disclosed (both locales).
+  - [ ] Negative guarantee: the rendered email never contains the manager's reason; a consumer that ignores the new field still works (event version 1).
 - Integration:
   - [ ] REASSIGN across a two-requirement booking keeps the other requirement's resource untouched and records one `BookingResourceReassigned`.
   - [ ] Reschedule of a two-requirement booking replays both picks (real Postgres).
+  - [ ] REASSIGN of one of two same-type resources publishes `BookingResourceReassigned` with that requirement's label, and the notification consumer sends one email (real Postgres plus the emulator consumer path used by the existing handler tests).
 - Tenant isolation:
   - [ ] Detail, reschedule options and REASSIGN never expose or accept another tenant's requirement or resource.
 - E2E: none — covered by integration; UI coverage in Story 7.
@@ -269,7 +290,8 @@ Every place that asks "which requirement did this assignment fill?" answers it b
 - New backfill migration under `apps/backend/src/contexts/booking/infrastructure/migrations/`
 - `packages/validation/src/booking.ts`, `packages/types/src/recurring-booking-schedule.dto.ts`
 - `apps/bff/src/features/booking/bookings.schemas.ts`, `bookings.mapper.ts`, `bookings.types.ts` (recurring parts)
-- `docs/USE_CASES.md` (UC-070 precondition "a flat service has at most one requirement per type" removed; UC-071, UC-073), `docs/API_CONTRACTS.md` (the "consumed in requirement order when two requirements share a type" text), `docs/DATABASE_SCHEMA.md`
+- `docs/USE_CASES.md` (UC-070 precondition "a flat service has at most one requirement per type" removed; UC-071, UC-073)
+- `apps/backend/http/booking/recurring-booking-schedules.http`, `apps/bff/http/bookings/recurring-booking-schedules.http`, `docs/API_CONTRACTS.md` (the "consumed in requirement order when two requirements share a type" text), `docs/DATABASE_SCHEMA.md`
 
 **Acceptance criteria — product:**
 - [ ] A recurring request for a service with two same-type `CUSTOMER_CHOICE` requirements stores one pick per requirement, regardless of the order the client sends them.
@@ -324,7 +346,7 @@ This is the story that turns the capability on. After Stories 0–3, every consu
 - `packages/i18n/locales/pt-BR/errors.json`, `packages/i18n/locales/en/errors.json`
 - `apps/bff/src/features/booking/services.schemas.ts`, `services.controller.ts`
 - `docs/DOMAIN_MODEL.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md`, `docs/USE_CASES.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` (dated reversal note on item 19)
-- Backend and BFF `.http` request blocks for the changed service routes
+- `apps/backend/http/booking/services.http` and `apps/bff/http/services/services.http` (the new 422 reasons and a two-same-type-requirement request example)
 
 **Acceptance criteria — product:**
 - [ ] A manager can save a service (flat or per leg) with two `EQUIPMENT` requirements, each with its own label and pool, and the service is bookable end to end (verified in Story 7's E2E).
