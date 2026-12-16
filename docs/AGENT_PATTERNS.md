@@ -1118,6 +1118,36 @@ private async publishNotices(input: Input, cursor: string | null = null, sofar =
 
 Canonical files: `apps/backend/src/shared/utils/publish-to-outbox-in-chunks.ts`, `apps/backend/src/contexts/booking/application/use-cases/raise-tenant-unavailable-notices.use-case.ts`, `apps/backend/src/contexts/booking/infrastructure/events/subscription-suspended-tenant-unavailable.handler.ts`, `apps/backend/src/contexts/notification/infrastructure/events/tenant-unavailable-notice.handler.ts`. Rule: `docs/ENGINEERING_RULES_BACKEND.md` § Transactions.
 
+
+### 28. Tenant purge participant — a thin handler and a use case that runs its erasure through the kit
+
+Each bounded context erases its own tenant data when a purge phase event arrives. The shared kit (`apps/backend/src/shared/purge/`) owns the claim, lease, resume and completion; the context owns only what to delete. Two classes per context, and a use case never reimplements the kit.
+
+```ts
+// 1. The handler: extends TenantPurgeParticipantHandler, calls exactly one use case.
+//    It spells out its own literal subscribe() so the Pub/Sub catalog generator and the
+//    suspension detector see it; the base class never subscribes.
+onModuleInit(): void {
+  this.eventBus.subscribe(TenantPurgeRequested.name, (e) => this.handle(e), CONSUMER_NAME,
+    { skipWhenSuspended: false });
+}
+// 2. The use case: one call to the kit, the context's repository code inside the callback.
+return this.workService.execute({ tenantId, jobId, participant: 'LOYALTY', correlationId, phase,
+  work: async (session) => {
+    await session.eraseTable('loyalty_entries', (limit) => this.repo.deleteBatch(tenantId, limit));
+  } });
+```
+
+- **`deleteBatch` joins the kit's transaction** (one transaction per batch, opened by the kit, which commits the rows, the counts and the checkpoint together) and never calls `txManager.run()`. A cursor that must commit with its rows is the optional `nextCheckpoint(deleted)` argument of `eraseTable`, computed inside that transaction.
+- **No network call inside a transaction.** An external call runs between two batch transactions under the lease. The kit counts only what `eraseTable` deleted; a count for an external operation is the participant's own replay-safe record of that operation (the kit has no way to add one after the call, because it cannot be both crash-safe and replay-safe without evidence of the operation itself).
+- **Stored values are plain objects with integer numbers only** (checkpoint, unknown outcomes, metadata) and fit their size caps as PostgreSQL stores them; a fraction travels as a string.
+- **An unknown outcome blocks completion until resolved.** `recordUnknownOutcome` keeps it on the row; `resolveUnknownOutcome` marks it resolved, and the participant must then report it in the final `metadata`. The row clears it in the transaction that stores the result, so a crash before then leaves it recorded for the redelivery.
+- **Time budget:** `ensureTimeLeft()` between external calls and `continueWith(checkpoint)` when work remains. The kit republishes the participant's own phase event (`TenantPurgeRootRequested` for PLATFORM) as the continuation.
+- **The handler class name is unique across the codebase**, passes `event.correlationId` into the use case and rethrows with the `[PARTICIPANT]` prefix (the base class does it).
+- **Use it when** the context holds tenant data to erase. Admission (is the job active) is the kit's, through the dispatch validator port Billing implements; a participant never reads the Billing job.
+
+Canonical files: `apps/backend/src/shared/purge/{tenant-purge-participant.handler,tenant-purge-work.service,tenant-purge-work.types}.ts`; the test doubles `InMemoryTenantPurgeParticipant` and `tenant-purge-work-world.ts` under `apps/backend/src/test/`; the lock `P-K1` in `docs/LOCK_CATALOG.md`.
+
 ---
 
 ## Web Patterns
