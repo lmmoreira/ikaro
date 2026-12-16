@@ -1,6 +1,6 @@
 # Guided setup contracts for review
 
-[Discovery](smart-onboarding.md) · All routes under onboarding below are proposals unless marked planned. Updated 2026-12-16: the catalogue is a package (no operator routes), rehearsal is dropped (no A09), hours and contact use the existing settings update. Paths omit transport prefixes. Resolve exact DTOs and policies before canonical promotion.
+[Discovery](smart-onboarding.md) · **What this answers:** the operations the wizard calls, their authority and failure behavior. **When to read it:** before a BFF or backend story. All routes under onboarding below are proposals unless marked planned. Updated 2026-12-16 (second batch): the catalogue is a package (no operator routes), rehearsal is dropped (no A09), reconfiguration is out of scope (A10 dropped, owner decision D3), hours and contact use the existing settings update, and the draft gains an APPLYING state, a receipt lookup and a rename operation. "Recommended" marks the main agent's recommendations to confirm at story discovery. Paths omit transport prefixes. Resolve exact DTOs and policies before canonical promotion.
 
 ## Transport and authority
 
@@ -12,18 +12,21 @@ There are no operator operations: the catalogue ships in a package. No public se
 
 | ID  | Proposed method and route                     | Input and successful result                                                                                                                                                          |
 | --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A01 | GET /onboarding                               | 200 eligibility under the [first-run rule](smart-onboarding_IMPLEMENTATION.md#first-run-entry) (landing only, no service, no non-location resource, unpublished site, no deferred or finished draft), current draft summary, resume step, locked steps and safe return route. A BFF composition of existing reads |
+| A01 | GET /onboarding                               | 200 eligibility under the [first-run rule](smart-onboarding_IMPLEMENTATION.md#first-run-entry) (landing only, no service, no non-location resource, unpublished site, no deferred or finished draft, **or** an APPLIED/APPLYING draft exists; plus a rollout marker so older empty tenants get a "Configuração guiada" card instead, D17), current draft summary, resume step, locked steps and safe return route. A BFF composition of existing reads |
 | A02 | GET /onboarding/catalog                       | Locale. 200 the whole catalogue (13 types plus Outro), translated names, synonyms, suggestions, per-category question content, recommended template key and default copy, with the package version. Search runs in the browser. No hidden drafts. |
-| A03 | POST /onboarding/drafts                       | mode initial or reconfigure, optional selected area. 201 new shared draft or 200 existing active draft (idempotent). Snapshot existing configuration for edits. Dismissing the wizard sets the draft to DEFERRED. |
+| A03 | POST /onboarding/drafts                       | No body (the former `mode` initial or reconfigure and selected area are **superseded**, D3). 201 new shared draft or 200 existing current draft (idempotent, EDITING, DEFERRED, APPLYING or APPLIED). Dismissing the wizard sets the draft to DEFERRED (per tenant). |
 | A04 | GET /onboarding/drafts/:id                    | 200 authorized answers, stable item IDs, pinned version, revision, server validation, editor display label and permitted next steps                                                  |
-| A05 | PATCH /onboarding/drafts/:id                  | Expected revision, block ID, typed block value, intent save or defer. Called on every step change and, with `keepalive`, when the page closes. 200 revised draft summary, invalidated sections, next visible block. A stale revision is 409 and a close-time save that conflicts is dropped. Persist incomplete values only as drafts. Hours and contact are **not** blocks of the draft. |
-| A06 | POST /onboarding/drafts/:id/review            | Draft revision. 200 normalized plan, source versions, unresolved references, proposed creates and updates, warnings and blockers. No writes.                                         |
-| A07 | POST /onboarding/bootstrap                    | Planned UC-075 initial apply of the **Booking graph only**. Draft ID, expected revision and request ID. The BFF reads the draft and sends the plan, the backend re-validates everything. 201 created IDs, review and receipt. Replay returns the original IDs. Already configured is a conflict. |
-| A08 | GET /onboarding/drafts/:id/readiness          | 200 independent checks for scheduling, availability, website state and next actions. A fully booked week is distinct from invalid setup.                                             |
-| A10 | POST /onboarding/drafts/:id/changes           | Expected revision, source versions, accepted change IDs and request ID. 200 applied areas, conflicts, pending work and refreshed state. Reuses update rules.                         |
+| A05 | PATCH /onboarding/drafts/:id                  | Expected revision, block ID, typed block value, intent save or defer. See [Autosave behavior](#autosave-and-conflicts-a05). 200 revised draft summary, invalidated sections, next visible block. A stale revision is 409. Rejected with 409 while the draft is APPLYING or later. Persist incomplete values only as drafts. Hours and contact are **not** blocks of the draft (live settings). |
+| A06 | POST /onboarding/drafts/:id/review            | Draft revision. 200 the review plan: normalized plan (including resource-only services with ROOM/EQUIPMENT requirements and no STAFF requirement, and staged services with their legs), source versions, unresolved references, proposed creates, warnings and blockers (including enabled sample testimonials, D9) and a **plan digest bound to the draft revision** (D5). No writes. |
+| A07 | POST /onboarding/bootstrap                    | Planned UC-075 initial apply of the **Booking graph only**. Draft ID, expected revision, request ID and plan digest. See [Apply handoff](#apply-handoff-and-receipt-lookup-recommended-d5). 201 created IDs, review and receipt. Replay returns the original IDs. Already configured is a conflict. |
+| A07b | GET /onboarding/drafts/:id/receipt (proposal) | Lookup of the apply receipt after a lost connection. 200 `{ status: APPLYING \| APPLIED, draftRevision, result }` with the original created IDs, or 404 when nothing was applied. Read-only. |
+| A08 | GET /onboarding/drafts/:id/readiness          | 200 the readiness result with one of the [seven outcome states](#readiness-a08-recommended-d11), the first available slot from the real availability engine, the website state and next actions. |
+| ~~A10~~ | ~~POST /onboarding/drafts/:id/changes~~   | **Dropped, out of scope (owner decision D3).** History: expected revision, source versions, accepted change IDs and request ID for a reconfiguration. A future Guided Reconfiguration discovery would reintroduce it. |
 | A11 | POST /onboarding/drafts/:id/finish            | Revision and optional deferred sections. 200 final checklist and remaining tasks. Completion never implies site publication.                                                         |
 | A12 | POST /onboarding/drafts/:id/website-text      | Revision, description (required, written first), optional chosen template key and optional field to regenerate. 200 text per field with source auto. 200 unavailable with the category's default copy on provider failure. No write. Always started by a manager click, including “Escrever de novo para este modelo”. |
-| A13 | POST /onboarding/category-demand              | Normalized search term with no match. 204. Its own command because a read never writes. Rate limited per tenant. No user id is stored |
+| A13 | POST /onboarding/category-demand              | Matched-or-unmatched flag only (recommended, D18): counts searches, stores **no free-text term** until a review process and a retention policy exist. 204. Its own command because a read never writes. Rate limited per tenant. No user id is stored |
+
+**Existing operations used by the wizard (identifiers H01 to H05):** H01 save the site (`PATCH /tenants/hotsite`), H02 publish (`POST /tenants/hotsite/publish`), H03 update tenant settings (`PATCH /tenants/settings`), H04 stage a logo (`POST /tenants/hotsite/images/signed-url`), **H05 rename the business (`PATCH /tenants`**, BFF [tenant.controller.ts](../../../apps/bff/src/features/platform/tenant.controller.ts) `rename`, backend `RenameTenantUseCase`, recommended D8). The slug is read from the tenant, shown read-only and never recomputed in the browser.
 
 Prefer composing existing reads over adding redundant endpoints. A01/A08 may be two projections of the same query. Never expose the prototype state selector in production.
 
@@ -60,6 +63,61 @@ A06 response excerpt after that save. Keep issues attached to stable item IDs ac
 
 Other block variants include team references, typed space/equipment units, ordered stages with resource requirements, the website description and the template key. Hours, confirmation policy and contact are not draft blocks: they go to the settings update. Use allowlisted keys, typed discriminators, limits from existing schemas and validation in both boundaries. Recheck all referenced entities in the current tenant.
 
+## Autosave and conflicts (A05)
+
+Recommended (D12), to confirm at story discovery.
+
+| Moment | Behavior |
+| ------ | -------- |
+| After the last edit | Debounced save about one second later at the expected revision |
+| Step change | Immediate save |
+| Indicator | *Salvando…* · *Rascunho salvo* · *Não salvamos. Tentar de novo* |
+| Page close | A `keepalive` save, **best effort, not a guarantee**. A conflicting close-time save gets 409 and is dropped, never applied silently |
+| 409 stale revision | The client refetches the latest draft, shows what changed and **keeps the unsent edits** on screen for comparison. It never drops them and never retries over the newer revision |
+| Lost | Only when the browser dies and the network fails together |
+
+## Apply handoff and receipt lookup (recommended, D5)
+
+The applied plan must equal the reviewed revision. Recommended direction, to confirm in a Wave 0 spike:
+
+| Step | Operation | Result |
+| ---- | --------- | ------ |
+| 1 | Platform moves the draft EDITING to **APPLYING** with a compare-and-set on `revision` (the begin-apply transition). Edits are rejected with 409 while APPLYING | The reviewed revision is frozen |
+| 2 | The BFF sends the plan, `draftId`, `draftRevision` and the plan digest (A06) to the Booking apply (A07). The receipt is unique on `(tenant_id, draft_id, draft_revision)` | Resources, services, requirements and legs are created in one transaction, with the receipt |
+| 3 | Platform moves the draft APPLYING to **APPLIED** | Progress recorded |
+
+A crash after step 1 or 2 leaves APPLYING. It resumes safely because the Booking apply is idempotent by receipt. After a lost connection the client reads the receipt through **A07b** before repeating. Alternative to evaluate in the spike: a Booking use case that reads the draft through a Platform port. The BFF read-then-write relay has no exact precedent; the nearest is [signup.service.ts](../../../apps/bff/src/features/platform/signup.service.ts), and [BFF architecture](../../BFF_ARCHITECTURE.md) neither blesses nor forbids it.
+
+Hours and contact are written live through H03 and are not part of this handoff (D7): last writer wins on the sections a step owns, because a first-run tenant has no resources and the apply validates resource hours against tenant hours.
+
+## Readiness (A08, recommended, D11)
+
+Uses the real availability engine ([schedule availability](../../../apps/backend/src/contexts/booking/infrastructure/controllers/schedule-availability.controller.ts)) after the apply and returns the first available slot. Before the apply any time shown is labelled "estimativa".
+
+| State | Meaning | Next action |
+| ----- | ------- | ----------- |
+| `AVAILABLE` | Configuration valid and available | Show first slot |
+| `FULLY_BOOKED` | Valid but no free slot | Offer another date |
+| `INVALID_CONFIGURATION` | Setup invalid | Name the problem and link its screen |
+| `AVAILABILITY_UNAVAILABLE` | Availability read failed (503) | Retry, never report ready |
+| `PUBLICATION_FAILED` | Scheduling applied, website not published | Retry only the website |
+| `VERIFICATION_FAILED` | Website published, verification failed | Explain and retry verification |
+| `SAVED_UNPUBLISHED` | Saved without publishing | How to publish later |
+
+## Entitlement and role matrix (recommended, D19)
+
+| Operation | Role | Feature | Notes |
+| --------- | ---- | ------- | ----- |
+| A01–A06, A08, A11, A13 (BFF composition and draft) | Manager | None of its own | Locked steps come from the feature of the step they lead to |
+| A07 Booking apply, A07b receipt | Manager only (`@Roles('MANAGER')`) | `BOOKING` | Like `POST /resources` |
+| H03 settings | Manager | `HOTSITE` | Step shown locked on a plan without it |
+| H01, H02, H04 site | Manager | `HOTSITE` | Same |
+| A12 website text | Manager | `HOTSITE` | Same |
+| `GET /staff` roster | Manager | `HOTSITE` (the staff controller carries `@RequiresFeature('HOTSITE')`, [staff.controller.ts](../../../apps/backend/src/contexts/staff/infrastructure/controllers/staff.controller.ts)) | On a plan without it the call returns 403 and the team step explains it |
+| H05 rename | Manager | Verify at story discovery | |
+
+New web routes need entries in `apps/web/shared/lib/billing/feature-registry.ts` (its spec `feature-registry.spec.ts` fails on an unmapped `page.tsx`), and a nav item needs `apps/web/shells/dashboard/model/dashboard-nav.ts`.
+
 ## Website text drafting (A12)
 
 Supports CAND-19 and the website step of CAND-18.
@@ -67,17 +125,17 @@ Supports CAND-19 and the website step of CAND-18.
 - **Input.** Category key, business name, service names, selected sections and the manager's description. Bound the description length. No customer data, contacts, prices or other drafts are sent. Never log the description.
 - **Output.** A text per supported field, each tagged auto. The response is a suggestion: A12 never writes the website. The manager's accepted text is saved through A05 and H01.
 - **Provider.** Reuse the Platform model-provider port and its registry ([port](../../../apps/backend/src/contexts/platform/application/ports/llm-provider.port.ts)). The port is chat-shaped and its accounting is the public chatbot's, so a spike must confirm a single-turn drafting call, a tenant budget separate from the chatbot's, and a per-attempt timeout below the BFF's. Follow the retry and provider-selection rules in the backend engineering rules.
-- **Failure is non-blocking.** Timeout, provider error or exhausted budget returns 200 with an unavailable marker and the preset default copy, or 503 when even that cannot be loaded. The setup flow never stops on drafting. Repeated calls are rate limited per tenant.
+- **Failure is non-blocking.** Timeout, provider error or exhausted budget returns 200 with an unavailable marker and the category's default copy, or 503 when even that cannot be loaded. The setup flow never stops on drafting. Repeated calls are rate limited per tenant.
 - **Not an authority.** The model never decides defaults, availability, prices or policies. It cannot invent facts: prompts forbid it and the manager reviews every field before publication.
 - **Access.** Same manager session, tenant and suspension rules as the other onboarding reads. Each call is a fresh suggestion and is not cached, so a retry after a lost response may return different text.
 
 ## Applying a reviewed plan
 
 1. Load a current tenant-scoped draft. Validate revision, permissions, pinned schema and current business state. Never trust a client-provided graph or an earlier review as authorization.
-2. Resolve the selected catalogue key into the Booking plan. There is no preset type in the apply: the 13 catalogue keys only supply suggestions, and the plan carries explicit services, resources and requirements. Replace the planned fixed A/B/C/G union once (see the table of what UC-075 and M24-S21/S05/S22 become).
+2. Resolve the selected catalogue key into the Booking plan. There is no preset type in the apply (the word survives here only as the old UC-075 type): the 13 catalogue keys only supply suggestions, and the plan carries explicit services, resources and requirements. Replace the planned fixed A/B/C/G union once (see the table of what UC-075 and M24-S21/S05/S22 become).
 3. Carry a stable request ID and a canonical input digest. The same request must return the original outcome after a lost response. Reusing it with different input conflicts. If already configured, enter comparison rather than calling bootstrap again.
-4. For initial scheduling see [transaction boundary](smart-onboarding_DATA_MODEL.md). For edits reuse existing commands and show partial completion per area. Require a new review for conflicting live versions. Do not silently resubmit unrelated updates.
-5. After commit refresh actual availability and return remaining tasks. If the manager disconnects, recover using the receipt and read current status before offering another apply.
+4. For initial scheduling see [transaction boundary](smart-onboarding_DATA_MODEL.md#atomicity-decided-2026-12-16) and [Apply handoff](#apply-handoff-and-receipt-lookup-recommended-d5). Editing an operating business is out of scope (D3): after the draft is FINISHED the manager uses the existing screens.
+5. After commit refresh actual availability (A08) and return remaining tasks. If the manager disconnects, recover using the receipt lookup (A07b) and read current status before offering another apply.
 
 ## Como fazer
 
@@ -85,7 +143,7 @@ No operation is proposed. Lessons are content in the web app and the actions a l
 
 ## Existing operations to reuse
 
-The identifiers H01 to H04 used by the use cases are: H01 save the site (PATCH /tenants/hotsite) with the template list and apply, H02 explicit publication, H03 update tenant settings (PATCH /tenants/settings: hours, approval, buffer, contact), H04 stage a logo upload (POST /tenants/hotsite/images/signed-url).
+The identifiers H01 to H05 used by the use cases are defined above (H05 is the rename, `PATCH /tenants`). H03 covers hours, approval, buffer and contact.
 
 | Surface                                             | Existing implementation                                                                                                            | Boundary                                                                                  |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -107,9 +165,14 @@ All non-success responses use RFC 9457 per [API standards](../../API_CONTRACTS.m
 | 401 expired session                                           | Return through sign-in and verify the same tenant before resuming.                                    |
 | 403 revoked manager, feature or suspension                    | Refetch access. Do not continue a stale privileged action.                                            |
 | 404 missing or invisible object                               | Leave the stale view without revealing object ownership. Follow owner-route concealment policy.       |
-| 409 stale revision, duplicate configuration, resource changed | Fetch latest, compare changes and request explicit reconciliation. Never overwrite by retry.          |
+| 409 stale revision, duplicate configuration, resource changed | Fetch latest, compare changes and request explicit reconciliation. Never overwrite by retry. Keep unsent edits. |
+| 409 draft is APPLYING or later (edit rejected)                 | Read the receipt (A07b) and resume at the step the draft state implies.                               |
+| 403 on `GET /staff` (plan without `HOTSITE`)                   | Explain that the team list is part of another plan feature. The step stays usable without the roster. |
+| 200 AI unavailable (A12)                                      | Keep the category default copy. Never blocks.                                                         |
 | 422 invalid application                                       | Show all actionable field errors, link to the first invalid section and preserve other valid answers. |
-| 503 transient lock or service failure                         | Show retry. After ambiguous write outcomes reconcile request ID before repeating.                     |
+| 503 transient lock or service failure                         | Show retry. After ambiguous write outcomes reconcile request ID or the receipt (A07b) before repeating. |
+| Apply failed, nothing created (rolled back)                   | Draft returns to EDITING at the same revision (recommended). Answers kept, retry.                    |
+| Apply succeeded, website save or publish failed               | Draft is APPLIED. Retry only the website (readiness state `PUBLICATION_FAILED`).                      |
 
 Contract tests cover two simultaneous managers, stale browser tabs, revoked access, wrong tenant references, an unknown catalogue key, repeated submits and disconnect after commit.
 

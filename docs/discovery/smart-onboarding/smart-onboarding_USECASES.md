@@ -1,6 +1,39 @@
 # Candidate use cases
 
-[Discovery](smart-onboarding.md) · Review identifiers only, updated 2026-12-16. Map existing UC-075 and UC-129 before allocating canonical numbers. [API references](smart-onboarding_API.md) define H01 (save the site and templates), H02 (publish), H03 (update tenant settings) and H04 (stage a logo). CAND-18, CAND-19, CAND-21 and CAND-22 are presentation and drafting layers over the same shared draft, not a second setup model. **CAND-20 (Como fazer) is a separate feature with no draft.** CAND-12 (rehearsal) and CAND-15/16/17 (operator catalogue) are dropped, see [the decisions](smart-onboarding.md).
+[Discovery](smart-onboarding.md) · Review identifiers only, updated 2026-12-16 (second batch). **What this answers:** which use cases the guided setup needs, their flows and acceptance criteria. **When to read it:** before writing or promoting a story; the contracts are in [API](smart-onboarding_API.md) and the storage in [Data model](smart-onboarding_DATA_MODEL.md). Map existing UC-075 and UC-129 before allocating canonical numbers. API references H01 (save the site and templates), H02 (publish), H03 (update tenant settings), H04 (stage a logo) and H05 (rename the business) are existing operations. CAND-18, CAND-19, CAND-21 and CAND-22 are presentation and drafting layers over the same shared draft, not a second setup model. **CAND-20 (Como fazer) is a separate feature with no draft.**
+
+Items marked "recommended" are the main agent's recommendations after an external review (confirm at story discovery). Items marked "owner decision" were decided by the owner.
+
+## Status of every candidate
+
+| ID | Title | Status |
+| -- | ----- | ------ |
+| CAND-01 | Enter guided setup | Active (first-run rule extended, see CAND-28) |
+| CAND-02 | Choose a starting point | Active |
+| CAND-03 | Resolve relevant questions | Active (three-option who question, see CAND-04/05) |
+| CAND-04 | Build a service catalog | Active (rewritten) |
+| CAND-05 | Resolve people and facilities | Active (rewritten, resource-only added) |
+| CAND-06 | Configure compatibility and stages | Active (rewritten, staged services with inheritance) |
+| CAND-07 | Set hours and booking policies | Active |
+| CAND-08 | Save, defer and resume | Active (autosave honesty) |
+| CAND-09 | Review and apply initial scheduling | Active |
+| CAND-10 | Check readiness | Active (seven outcome states) |
+| CAND-11 | Create an optional website draft | Active |
+| CAND-12 | Rehearse as customer and manager | Dropped |
+| CAND-13 | Publish and finish | Active |
+| CAND-14 | Reconfigure an operating business | **Out of scope** (future Guided Reconfiguration discovery) |
+| CAND-15 to CAND-17 | Operator catalogue authoring | Dropped |
+| CAND-18 | Run the golden path | Active (includes readiness) |
+| CAND-19 | Draft website text from a description | Active |
+| CAND-20 | Learn by doing in Como fazer | Active, separate feature |
+| CAND-21 | Share contact details | Active |
+| CAND-22 | Record a category search with no match | Active (counts only, recommended) |
+| CAND-23 | Resume an applied draft after a failed publication | Active (new, recommended) |
+| CAND-24 | Hand off to Equipe for team invitations | Active (new, recommended) |
+| CAND-25 | Rename the business in step 1 | Active (new, recommended) |
+| CAND-26 | Publish a default site without a template | Active (new, recommended) |
+| CAND-27 | Block publishing sample testimonials | Active (new, recommended) |
+| CAND-28 | First-run eligibility, rollout marker and dismissal | Active (new, recommended) |
 
 ### **CAND-01: Enter guided setup**
 
@@ -8,7 +41,7 @@
 - **Preconditions:** New business has an eligible authenticated manager.
 - **Trigger:** First dashboard entry.
 - **Main Flow:**
-  1. Check role, tenant access, onboarding status and existing configuration.
+  1. Check role, tenant access, onboarding status and existing configuration under the first-run rule of CAND-28.
   2. Offer a personalized start, skip or resume action.
   3. Create or reuse the shared draft on start.
 - **Alternative Flows:**
@@ -18,6 +51,7 @@
 - **Postconditions:** Manager reaches the appropriate entry without repeating signup.
 - **Events Triggered:** None.
 - **Contract reference:** A01/A03
+- **Acceptance criteria:** the welcome promises the outcome (services and prices, hours, a site with its own link), never a number of minutes (recommended). "Você pode parar e continuar depois." is shown. The returning welcome reads "Você já configurou N de 6 etapas. Seus serviços e horários estão salvos." with a Continuar button.
 
 ### **CAND-02: Choose a starting point**
 
@@ -27,9 +61,9 @@
 - **Main Flow:**
   1. Search the 13 catalogue types by name and synonym in the browser (accent-insensitive, no model call). One category only.
   2. Preview the suggestions and select a type or Outro. The category's examples for the generic space and equipment questions come with it.
-  3. Pin the catalogue version in the draft and retain compatible confirmed answers.
+  3. Store the **resolved** suggestions (service names, minutes, copy) and the catalogue version in the draft, so a later package release never changes an existing draft (D18, recommended). Retain compatible confirmed answers.
 - **Alternative Flows:**
-  - **A1:** A search with no match offers “Usar Outro” and sends the normalized term to the demand command (CAND-22). Switching categories asks for confirmation before clearing incompatible values. Choosing the already selected category changes nothing.
+  - **A1:** A search with no match offers “Usar Outro” and counts the unmatched search (CAND-22). Switching categories asks for confirmation before clearing incompatible values. Choosing the already selected category changes nothing.
   - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
 - **Postconditions:** An editable starting point exists with all new prices blank.
@@ -42,7 +76,7 @@
 - **Preconditions:** Category or generic entry selected.
 - **Trigger:** Manager describes capacity, people, equipment and stages.
 - **Main Flow:**
-  1. Ask what limits concurrent work.
+  1. Ask who serves the client: *Só eu*, *Uma equipe* or *Só o espaço ou equipamento* (owner decision, see CAND-04). Then ask what limits concurrent work.
   2. Resolve the next blocks from actual answers and entitled capabilities.
   3. Explain defaults and show exceptions.
 - **Alternative Flows:**
@@ -57,18 +91,20 @@
 
 - **Actor:** Manager
 - **Preconditions:** Manager has a draft.
-- **Trigger:** Manager selects suggested or custom appointments.
+- **Trigger:** Manager selects suggested or custom appointments in the Serviços step.
 - **Main Flow:**
-  1. Choose services.
-  2. Enter name, positive price and duration or derive duration from stages.
-  3. Preview service cards and save incomplete work.
+  1. Answer the first question, "Quem atende?" (**owner decision D1**): *Só eu*, *Uma equipe* or *Só o espaço ou equipamento* ("O cliente reserva um espaço ou equipamento, sem escolher um profissional"). The categories "Aluguel de espaço ou quadra" and "Coworking e salas" preselect the third option. Any category may pick it.
+  2. Choose services from the catalogue entry's suggestions or add custom ones. Enter name, price (BRL, greater than zero) and duration (a positive whole number of minutes, no maximum: an all-day rental needs 1440). Loyalty points default to 0 (recommended).
+  3. For each service say who or what it uses (CAND-05) and whether it has stages (CAND-06). A staged service shows its total duration computed from its stages, never typed.
+  4. Preview service cards and save incomplete work.
 - **Alternative Flows:**
   - **A1:** No selection blocks apply. Reject invalid prices, duration or missing service names. Changing a referenced service marks its assignments for review.
-  - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
+  - **A2:** Lost manager access stops the operation. Never load another tenant's draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
-- **Postconditions:** Selected services have stable draft identifiers.
+- **Postconditions:** Selected services have stable draft identifiers. The answers document holds `who` (`solo`, `team` or `space`) and the resolved suggestions (see the [data model](smart-onboarding_DATA_MODEL.md#what-the-draft-holds-and-what-it-does-not)).
 - **Events Triggered:** None.
 - **Contract reference:** A05
+- **Acceptance criteria:** every input has an associated label and repeated inputs name their service (D23, recommended). Validation moves focus to the first invalid field. Scenarios: solo car wash, barbershop, unknown category through Outro, court rental ([scenarios](smart-onboarding_SCENARIOS.md), D25 recommended).
 
 ### **CAND-05: Resolve people and facilities**
 
@@ -77,32 +113,39 @@
 - **Trigger:** Manager opens the relevant resource blocks.
 - **Main Flow:**
   1. Read existing same-tenant resources and active staff.
-  2. Reuse existing wrappers or link eligible staff and define rooms and devices.
-  3. Review shared hours and exceptions.
+  2. By the `who` answer. *Só eu*: the manager is the only professional. *Uma equipe*: select existing members. *Só o espaço ou equipamento* (**owner decision D1**): at least one space unit is required, equipment is optional, and each service picks which spaces (and equipment) it uses.
+  3. For a space-only business ask "Quem escolhe o espaço?": the customer chooses, or the system assigns. Apply writes only ROOM (and optional EQUIPMENT) requirements and **no STAFF requirement**. Capacity is the number of eligible space units. Tenant hours apply.
+  4. Show how many clients can be served at once and what limits it. Review shared hours and exceptions.
 - **Alternative Flows:**
-  - **A1:** No active match keeps the draft incomplete. Offer existing member selection and tell the manager that anyone missing is invited in Equipe (an e-mail invitation the person needs in order to log in). The wizard never sends an invitation, so no invitation race exists in it. A person invited but not yet logged in is already selectable. Concurrent deactivation or duplicate wrapping forces a refresh.
-  - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
+  - **A1:** No active match keeps the draft incomplete. Offer existing member selection and tell the manager that anyone missing is invited in Equipe (see CAND-24). The wizard never sends an invitation, so no invitation race exists in it. A person invited but not yet logged in is already selectable. Concurrent deactivation or duplicate wrapping forces a refresh.
+  - **A2:** Lost manager access stops the operation. Never load another tenant's draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
+  - **A4:** Space-only with no space unit blocks the step. Out of scope: open desks serving several people at once (`maxCapacity`).
 - **Postconditions:** Each applied staff reference resolves once. No invitation is sent by onboarding.
 - **Events Triggered:** None. Invitations are Equipe's.
-- **Contract reference:** A04/A05
+- **Contract reference:** A04/A05/A06
+- **Acceptance criteria:** the court-rental scenario completes with no professional (D25). A booking of a service with no STAFF requirement completes end to end: **verify in the Wave 0 spike** (the only evidence so far is that `assertResourceRequirementsAvailable` does not require a STAFF type).
 
 ### **CAND-06: Configure compatibility and stages**
 
 - **Actor:** Manager
 - **Preconditions:** A service and eligible resources exist.
-- **Trigger:** Manager specifies specialist or stage requirements.
+- **Trigger:** The per-service question "Esse serviço tem etapas, como <example for the category>?" (**owner decision D2**).
 - **Main Flow:**
-  1. Apply common eligibility and individual exceptions.
-  2. Define ordered durations, gaps and per-stage requirements.
-  3. Review span and check selections against active resources.
+  1. Answer *Não, uma etapa só* (default) or *Sim, tem etapas*. The help text gives one example for the category.
+  2. For a staged service define at least 2 stages (`Service.setLegs` throws below 2), each with a name, a duration and the transition to the next. Total duration is the sum of stages and transitions, computed.
+  3. **Each stage starts as a copy of the service's who/what** ("Mesmos do serviço"). The manager touches a stage only where it differs with "Ajustar esta etapa", which shows the toggles *Profissional / Espaço / Equipamento* ("usa nesta etapa") and the eligible chips for each, the same control as at service level.
+  4. Review the span and check selections against active resources. The capacity meter honours the tightest stage.
 - **Alternative Flows:**
-  - **A1:** Zero eligible people never becomes an unrestricted pool. Reject invalid leg count or custom duration conflicts. Preserve an unsupported continuity requirement as a blocker.
-  - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
-  - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
-- **Postconditions:** A reviewable service plan describes valid allocations or identifies missing support.
+  - **A1:** Zero eligible people never becomes an unrestricted pool. A stage carries at most one requirement per resource type (a duplicate type is rejected). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is **not** in the wizard.
+  - **A2:** A staged service has no service-level buffer (stages' transitions replace it) and cannot use the customer-selected duration policy (onboarding uses fixed duration only).
+  - **A3:** A staged service is assigned by the system (AUTO). Continuity ("the same therapist follows the guest"), customer choice per stage and pools beyond the toggles are handed off to Serviços → Recursos, and the UI copy says so.
+  - **A4:** Lost manager access stops the operation. Never load another tenant's draft.
+  - **A5:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
+- **Postconditions:** A reviewable service plan describes valid allocations or identifies missing support. Apply writes stages through the existing legs operation (`PUT` legs) and flat services through the existing requirements operation, both in one Booking transaction.
 - **Events Triggered:** None.
 - **Contract reference:** A05/A06
+- **Acceptance criteria:** the spa scenario is an executable acceptance test: Preparação (assistente + sala), Tratamento (terapeuta + sala), Descanso (sala), Finalização (terapeuta + sala) ([scenarios](smart-onboarding_SCENARIOS.md)). Tabs and advanced sections are keyboard operable (D23).
 
 ### **CAND-07: Set hours and booking policies**
 
@@ -111,7 +154,7 @@
 - **Trigger:** Manager sets the working week.
 - **Main Flow:**
   1. Copy common hours to selected days.
-  2. Review overrides, preparation time, advance rules and confirmation.
+  2. Review overrides, preparation time, advance rules and confirmation. The buffer is explained with a timeline example and quick options 0, 5, 10, 15 and Outro. Approval mode is two choices from the customer's perspective: *Confirmar automaticamente* (o cliente escolhe um horário livre e recebe a confirmação na hora) and *Analisar cada pedido* (você recebe o pedido e decide) (D14, recommended).
   3. Save hours, approval mode and buffer through the settings update (H03) when the step is finished, before any resource is created. Check resource hours within tenant hours and show a labeled example. The buffer starts from the category's suggestion because a new tenant's default is 60 minutes.
 - **Alternative Flows:**
   - **A1:** No valid interval blocks apply. Conflicting existing commitments route to impact review. A concurrent settings edit requires comparison.
@@ -120,6 +163,7 @@
 - **Postconditions:** Scheduling assumptions are visible and the business settings hold them.
 - **Events Triggered:** None.
 - **Contract reference:** H03 (A06 only reads the plan)
+- **Open item:** the tenant hours hold one open/close pair per weekday, so a lunch break is not representable. The step says so honestly. Where a manager sets a break is open. Individual staff hours are not in the wizard.
 
 ### **CAND-08: Save, defer and resume**
 
@@ -127,16 +171,17 @@
 - **Preconditions:** An authorized manager belongs to the business.
 - **Trigger:** Manager finishes a step, closes the page, skips or opens the dashboard checklist.
 - **Main Flow:**
-  1. Save typed answers at the expected revision on every step change and, with a keep-alive request, when the page closes.
+  1. Autosave about one second after the last edit (debounced) and immediately on every step change, at the expected revision, with a visible indicator (*Salvando…*, *Rascunho salvo*, *Não salvamos. Tentar de novo*). A keep-alive save on page close is best effort, not a guarantee (D12, recommended).
   2. Show acknowledgment and the next relevant section. On return, resume at the saved step with a note (“Continuamos de onde você parou”).
   3. Allow any active manager of this tenant to resume on another device.
 - **Alternative Flows:**
-  - **A1:** No draft offers start. A stale save shows differences and preserves unsent edits. A close-time save that conflicts is dropped, never applied silently. A removed manager loses access.
+  - **A1:** No draft offers start. A stale save shows differences and preserves unsent edits. A save that conflicts keeps the unsent edits on screen for comparison, and a close-time save that conflicts is dropped, never applied silently. What can still be lost: the browser dying and the network failing together. A removed manager loses access.
   - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
   - **A3:** A failed save says so, keeps the answers on screen and retries on the next step. It never reports a save that did not happen.
 - **Postconditions:** A single current draft is recoverable without overwriting a colleague. Skipping stores a deferred draft so the wizard is not offered at every login.
 - **Events Triggered:** None.
 - **Contract reference:** A03–A05
+- **Open item for the owner:** no "Salvar e sair" action (the owner's earlier decision stands). An external reviewer disagreed.
 
 ### **CAND-09: Review and apply initial scheduling**
 
@@ -159,14 +204,26 @@
 
 - **Actor:** Manager
 - **Preconditions:** Scheduling has been applied.
-- **Trigger:** Manager requests verification.
+- **Trigger:** Manager requests "Verificar agenda".
 - **Main Flow:**
-  1. Read real service availability and website state.
+  1. Read real service availability through the availability engine (A08) and the website state. Return the first available slot. Before the apply any time shown is labelled "estimativa".
   2. Separate invalid configuration from occupied or out-of-window dates.
   3. Link each blocker to its owning screen.
+- **Outcome states (D11, recommended):**
+
+| # | State | What the manager sees |
+| - | ----- | --------------------- |
+| 1 | Configuration valid and available | First available slot |
+| 2 | Valid but fully booked | Offer another date |
+| 3 | Invalid configuration | Name the problem and link the screen |
+| 4 | Availability temporarily unavailable | Retry (never reported as ready) |
+| 5 | Scheduling applied but publication failed | Retry only the website |
+| 6 | Website published but verification failed | Explain, retry verification |
+| 7 | Saved without publishing | How to publish later |
+
 - **Alternative Flows:**
-  - **A1:** No slots offers another date. A failed read is unknown, never ready. Recheck after another manager edits the service.
-  - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
+  - **A1:** A failed read is unknown, never ready. Recheck after another manager edits the service.
+  - **A2:** Lost manager access stops the operation. Never load another tenant's draft.
   - **A3:** On read failure show retry without generating an outcome.
 - **Postconditions:** Booking and website status are independently visible.
 - **Events Triggered:** None.
@@ -183,7 +240,7 @@
   3. Choose logo (staged upload) and color, then inspect the preview with the real services.
   4. Persist the reviewed draft with the existing save. Publication stays explicit (CAND-13).
 - **Alternative Flows:**
-  - **A1:** A template with sample testimonials flags them here and again in the final review, because publishing them is a defect. Choosing “Sem modelo” afterwards turns the module off again. A failed image upload preserves previous content. Concurrent edits block replacement. Skip keeps the scheduling setup and the default layout.
+  - **A1:** A template with sample testimonials turns the Depoimentos module off by default and flags it here and in the final review, because publishing them is a defect (CAND-27). Choosing “Sem modelo” afterwards turns the module off again. A failed image upload preserves previous content. Concurrent edits block replacement. Skip keeps the scheduling setup and builds the default "Sem modelo" layout (CAND-26).
   - **A2:** Lost manager access stops the operation. Never load another tenant’s draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. A failed template apply offers retry.
 - **Postconditions:** An unpublished preview or unchanged existing website remains. A new tenant's layout starts empty, so a layout is always saved before publishing.
@@ -200,7 +257,7 @@ Dropped on 2026-12-16. Teaching the booking flow is the job of Como fazer (CAND-
 - **Preconditions:** Manager reviewed the draft or skipped the site.
 - **Trigger:** Manager chooses whether to publish.
 - **Main Flow:**
-  1. Check permissions, sample content and current website revision.
+  1. Check permissions, sample testimonials (a blocker, CAND-27) and current website revision.
   2. Publish only on explicit confirmation and expose the verified link.
   3. Finish with optional tasks and the dashboard.
 - **Alternative Flows:**
@@ -211,7 +268,11 @@ Dropped on 2026-12-16. Teaching the booking flow is the job of Como fazer (CAND-
 - **Events Triggered:** Only those of explicitly invoked existing domain operations. No new onboarding event.
 - **Contract reference:** H02/A11
 
-### **CAND-14: Reconfigure an operating business**
+### **CAND-14: Reconfigure an operating business** — out of scope
+
+**Out of scope — future Guided Reconfiguration discovery (owner decision D3).** After the draft is FINISHED the wizard is never reopened. The manager changes anything later in the existing screens (Serviços, Recursos, Horários/Configurações, Hotsite). The draft `mode` column and API A10 are dropped. In the prototype, going back to an earlier step after publishing shows "Configuração guiada concluída" with links to the real screens. A later Guided Reconfiguration would be its own discovery. The text below is kept as history only.
+
+<details><summary>History (superseded)</summary>
 
 - **Actor:** Manager
 - **Preconditions:** Active configuration exists.
@@ -228,6 +289,8 @@ Dropped on 2026-12-16. Teaching the booking flow is the job of Como fazer (CAND-
 - **Events Triggered:** Only those of explicitly invoked existing domain operations. No new onboarding event.
 - **Contract reference:** A03/A06/A10
 
+</details>
+
 ### **CAND-15: Operator catalogue authoring** — dropped
 
 Dropped on 2026-12-16 with the decision to ship the catalogue as a versioned package. Adding, editing or retiring a business type is a reviewed change plus a deploy. P01–P07 are removed.
@@ -243,22 +306,24 @@ See CAND-15.
 ### **CAND-18: Run the golden path**
 
 - **Actor:** Manager
-- **Preconditions:** CAND-01 resolved a new business under the first-run rule. [Golden-path prototype](prototype/manager-02-quick-start.html) is the reference.
-- **Trigger:** First dashboard landing after login, choosing "Vamos começar".
+- **Preconditions:** CAND-28 resolved a new business (or an APPLIED/APPLYING draft) under the first-run rule. [Golden-path prototype](prototype/manager-02-quick-start.html) is the reference.
+- **Trigger:** First dashboard landing after login, choosing "Vamos começar" (or Continuar on the returning welcome).
 - **Main Flow:**
-  1. Show six steps inside the dashboard shell: business, services, hours, contact, website, live. Services and the website answers are saved to the shared draft (A05) on every step change. Hours, approval mode and buffer, and the contact fields, are saved to the business settings (H03) when their step is finished, hours first.
-  2. In services, reveal follow-up questions in the same step only when an answer needs them: team, then two generic questions (a space and equipment that serve one client at a time), eligible professionals, who is chosen, and stages. The team list shows people who already exist and says that anyone missing is invited in Equipe, by e-mail, and needs the invitation to log in. Show how many clients can be served at once and what limits it.
-  3. Compute a first free slot and a preview from the answers so far. Mark both as illustrative.
-  4. At the last step review the plan (A06). One explicit “Colocar no ar” applies the Booking graph once (A07), saves the site and publishes it (H01, H02), so services, hours and rules are active, the site is public and customers can book. “Salvar sem publicar” applies the Booking graph and leaves publication for the Hotsite page.
+  1. Show six steps inside the dashboard: business (with the rename of CAND-25), services, hours, contact, website, live. Services and the website answers are saved to the shared draft (A05) by autosave and on every step change (CAND-08). Hours, approval mode and buffer, and the contact fields, are **live settings**, saved to the business settings (H03) when their step is finished, hours first. They are not draft data.
+  2. In services, ask who serves (three options, CAND-04), then reveal follow-ups in the same step only when an answer needs them: team or spaces (CAND-05), eligible resources, who is chosen and per-service stages (CAND-06). The team list shows people who already exist and links to Equipe for the rest (CAND-24).
+  3. Compute a first free slot and a preview from the answers so far. Mark both as "estimativa".
+  4. At the last step review the plan (A06) and **verify readiness (CAND-10)**. One explicit "Colocar no ar" applies the Booking graph once (A07), saves the site and publishes it (H01, H02), then "Verificar agenda" returns one of the seven outcome states. "Salvar sem publicar" applies the Booking graph and leaves publication for the Hotsite page.
 - **Alternative Flows:**
-  - **A1:** Missing price, duration (whole minutes, 1 to 720), eligible resource or stage name, a buffer outside 0 to 120, or an invalid phone, WhatsApp, CEP or Instagram handle blocks the step with one summary and field messages. An empty eligible list never means unrestricted.
-  - **A2:** An apply failure keeps every answer and offers retry. A publish failure after a successful apply keeps the applied setup and offers retry or leaving the site unpublished.
-  - **A3:** Existing configuration or a business shape the golden path cannot represent opens the normal dashboard or the full journey, never a silent simplification. A step whose feature the plan lacks is shown as locked.
+  - **A1:** Missing price, duration (a positive whole number of minutes, no maximum), eligible resource or stage name, a buffer outside 0 to 120, or an invalid phone, WhatsApp, CEP or Instagram handle blocks the step with one summary and field messages. An empty eligible list never means unrestricted.
+  - **A2:** An apply failure keeps every answer and offers retry. A publish failure after a successful apply keeps the applied setup and offers retry of the website only, or leaving the site unpublished (resume: CAND-23).
+  - **A3:** Existing configuration or a business shape the golden path cannot represent opens the normal dashboard and the existing editors, never a silent simplification. A step whose feature the plan lacks is shown as locked.
   - **A4:** Lost manager access stops the operation. Never load another tenant's draft.
   - **A5:** A failed autosave, a CEP that is not found and a conflict with another manager each have their own message and keep what the manager typed.
+  - **A6:** After publishing, going back to an earlier step shows "Configuração guiada concluída" with links to Serviços, Recursos, Horários, Configurações and Hotsite (CAND-14 is out of scope).
 - **Postconditions:** A bookable service exists. The link is shared only after publication. The last screen offers the first Como fazer lesson and the Equipe invitation reminder.
 - **Events Triggered:** Only those of the invoked existing domain operations. No new onboarding event.
-- **Contract reference:** A01/A03/A05/A06/A07/H01–H03
+- **Contract reference:** A01/A03/A05/A06/A07/A08/H01–H03/H05
+- **Acceptance criteria:** the representative scenarios run as end-to-end acceptance tests (D25, recommended): solo car wash; car wash with two bays and three workers; barbershop with several professionals; newly created team with no invited workers; spa with stages; court rental (resource-only); clinic with rooms and specialties; unknown category through Outro; tenant with partial configuration; two managers at once; AI unavailable; website publication failure after apply. On mobile the action bar never hides an invalid field (D23). Analytics (D24, recommended, no personal data, service names, prices or contact data): welcome accepted, step completed, time to first service, time to first verified availability, time to publication, link copied or shared, first real booking, return after "Fazer depois".
 
 ### **CAND-19: Draft website text from a description**
 
@@ -268,12 +333,12 @@ See CAND-15.
 - **Main Flow:**
   1. Send the category, name, service names, selected sections and the manager's description to the drafting operation (A12).
   2. Return one text per supported field (hero, about, how it works), each marked as an automatic suggestion.
-  3. Show the text in the preview. The manager edits, regenerates or resets a field to the preset's default copy. Edited fields are marked as the manager's own.
+  3. Show the text in the preview. The manager edits, regenerates or resets a field to the category's default copy. Edited fields are marked as the manager's own.
   4. Persist only accepted text into the draft and the website draft. Nothing is published by this use case. Applying a template afterwards replaces the text, so the manager is asked first, and “Escrever de novo para este modelo” is a manager click, never an automatic second call.
 - **Alternative Flows:**
-  - **A1:** Provider failure, timeout or budget exhaustion returns a non-blocking "unavailable" result and the preset default copy stays. Setup continues.
+  - **A1:** Provider failure, timeout or budget exhaustion returns a non-blocking "unavailable" result and the category default copy stays. Setup continues.
   - **A2:** Text containing prices, addresses, years, certifications or other facts not in the manager's input is a defect of the draft. The manager reviews every field before publication.
-  - **A3:** No description entered keeps the preset default copy and does not call the provider.
+  - **A3:** No description entered keeps the category default copy and does not call the provider.
   - **A4:** Lost manager access stops the operation. Never load another tenant's draft.
 - **Postconditions:** Website draft holds default, suggested or edited text. Provenance of each field is visible to the manager.
 - **Events Triggered:** Only a usage record for the existing model-use accounting. No onboarding event.
@@ -322,11 +387,104 @@ See CAND-15.
 - **Trigger:** A category search matches nothing and the manager continues with Outro.
 - **Main Flow:**
   1. Normalize the term (lower case, accents folded, bounded length).
-  2. Send it to the demand command, which counts it per tenant with no user identity.
+  2. Send it to the demand command, which only counts matched versus unmatched searches with no user identity (recommended, D18). No free-text term is stored until a review process and a retention policy exist.
   3. Continue with Outro and no suggestions.
 - **Alternative Flows:**
   - **A1:** A failed or rate-limited call is ignored. It never blocks the step.
-  - **A2:** Open: whether the term is stored in a table or only counted as a metric, and who reviews it.
+  - **A2:** Open: if free-text terms are ever stored, who reviews them and for how long.
 - **Postconditions:** Demand for a missing business type is measurable. Nothing identifies the manager.
 - **Events Triggered:** None.
 - **Contract reference:** A13
+
+### **CAND-23: Resume an applied draft after a failed publication** (recommended, D4)
+
+- **Actor:** Manager
+- **Preconditions:** A draft is APPLIED (or APPLYING after a crash): the Booking graph exists but the website was not published or the flow was interrupted.
+- **Trigger:** Next dashboard landing after login.
+- **Main Flow:**
+  1. The first-run rule includes "an APPLIED/APPLYING draft exists" even though the tenant already has services (CAND-28).
+  2. Resume at step 6 (No ar). The website part is derived from the hotsite's `isPublished`, not from an extra status.
+  3. Offer "Publicar site" (retry only the website) or "Deixar sem publicar". The Booking apply is never replayed: a retry reads the receipt.
+  4. After publication the draft becomes FINISHED.
+- **Alternative Flows:**
+  - **A1:** An APPLYING draft (a crash between the compare-and-set and the receipt) resumes safely because the Booking apply is idempotent by receipt (D5).
+  - **A2:** The manager deleted a created service meanwhile: readiness reports an invalid configuration (CAND-10).
+- **Postconditions:** No duplicate services or resources. The draft ends FINISHED.
+- **Events Triggered:** None new.
+- **Contract reference:** A01/A07/A08/A11/H02
+
+### **CAND-24: Hand off to Equipe for team invitations** (recommended, D16)
+
+- **Actor:** Manager
+- **Preconditions:** The Serviços step with *Uma equipe*.
+- **Trigger:** The manager needs someone who does not exist yet.
+- **Main Flow:**
+  1. A "Convidar equipe" link opens the existing Equipe screen in a new tab. The draft is already saved (autosave).
+  2. The wizard never invites.
+  3. When the manager returns to the tab the roster is refetched (focus event) and the new person is selectable. A person invited but not yet logged in is already selectable.
+- **Alternative Flows:**
+  - **A1:** "Uma equipe" chosen and only the manager exists: say what that means for capacity (one worker at a time) and let the manager continue.
+  - **A2:** The plan lacks `HOTSITE`: the staff list endpoint requires it (D19), so the roster read returns 403 and the step explains it instead of failing.
+- **Postconditions:** No invitation is sent by onboarding.
+- **Events Triggered:** None (invitations are Equipe's).
+- **Contract reference:** `GET /staff` (existing)
+
+### **CAND-25: Rename the business in step 1** (recommended, D8)
+
+- **Actor:** Manager
+- **Preconditions:** Step 1 of the wizard.
+- **Trigger:** The manager edits the business name.
+- **Main Flow:**
+  1. Save through the existing rename (`PATCH /tenants`, H05).
+  2. The slug is read from the tenant, shown read-only and never recomputed in the browser. The shared link uses the real slug.
+- **Alternative Flows:**
+  - **A1:** An invalid or duplicate name returns the existing validation message.
+  - **A2:** A plan or role that cannot rename: verify at story discovery (D19).
+- **Postconditions:** Name changed, slug unchanged.
+- **Events Triggered:** Only those of the existing rename operation.
+- **Contract reference:** H05
+
+### **CAND-26: Publish a default site without a template** (recommended, D10)
+
+- **Actor:** Manager
+- **Preconditions:** `HOTSITE` available. "Sem modelo" is the default.
+- **Trigger:** "Colocar no ar" with no template and possibly no AI answer.
+- **Main Flow:**
+  1. Build the layout from the category's default copy with Sobre, Como funciona, Serviços (from the saved services), Contato (only when any contact field is filled) and the booking action.
+  2. No Depoimentos, Galeria or contact form by default. A missing optional field omits its section.
+  3. Save the layout before publishing: a new tenant's layout is `[]` and publishing fails (`HotsiteNoEnabledModulesError`) until a module is enabled.
+- **Alternative Flows:**
+  - **A1:** AI unavailable: publishing still succeeds with the category default copy.
+- **Postconditions:** A published site with real content only.
+- **Events Triggered:** Those of H01/H02.
+- **Contract reference:** H01/H02
+
+### **CAND-27: Block publishing sample testimonials** (recommended, D9)
+
+- **Actor:** Manager
+- **Preconditions:** A template with sample testimonials was applied.
+- **Trigger:** Template apply, review or publish.
+- **Main Flow:**
+  1. Applying a template with sample content turns the Depoimentos module off by default.
+  2. The review plan (A06) and the publish action treat "sample testimonials enabled" as a blocker until the manager replaces them or switches the module off.
+- **Alternative Flows:**
+  - **A1:** The rule is enforced in the BFF/Platform draft validation, not only in the UI. The hotsite domain behavior is unchanged.
+- **Postconditions:** No sample testimonial is ever published by the wizard.
+- **Events Triggered:** None.
+- **Contract reference:** A06/H01/H02
+
+### **CAND-28: First-run eligibility, rollout marker and dismissal** (recommended, D17, D4)
+
+- **Actor:** Manager
+- **Preconditions:** Authenticated manager.
+- **Trigger:** Dashboard landing after login.
+- **Main Flow:**
+  1. The wizard is offered when: landing is the dashboard, there is no active service, no non-LOCATION resource, the site is unpublished and no DEFERRED or FINISHED draft exists, **or** an APPLIED/APPLYING draft exists (CAND-23).
+  2. A rollout marker keeps older empty tenants from being enrolled automatically. They get a "Configuração guiada" card instead.
+  3. "Fazer depois" stores a DEFERRED draft. It is **per tenant** (one draft per tenant), so it hides the welcome for every manager of that tenant. The welcome says so.
+- **Alternative Flows:**
+  - **A1:** Tenants that already have a service never see the welcome (except the APPLIED/APPLYING clause).
+  - **A2:** The marker's storage and the ordering of reads are decided at story discovery (Wave 0 spike).
+- **Postconditions:** One consistent decision per login.
+- **Events Triggered:** None.
+- **Contract reference:** A01/A03

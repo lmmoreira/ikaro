@@ -1,6 +1,8 @@
 # Smart onboarding architecture
 
-[Smart onboarding](smart-onboarding.md) · Design options, updated 2026-12-16 · see [Implementation design](smart-onboarding_IMPLEMENTATION.md)
+[Smart onboarding](smart-onboarding.md) · Design options, updated 2026-12-16 (second decision batch) · see [Implementation design](smart-onboarding_IMPLEMENTATION.md)
+
+**What this answers.** Which layer owns each piece of information, how a journey is resolved, how a draft is persisted and how the first setup is applied. **When to read it.** Before arguing about ownership or a transaction boundary. Decisions D1 to D3 are the owner's; D4 onward are recommendations in the implementation design, to confirm at story discovery. Reconfiguration is out of scope (D3).
 
 ## Where changes live
 
@@ -12,6 +14,7 @@
 | Catalogue copy                                                          | Package copy files, pt-BR and en         | Build-time key parity check                   |
 | Answers, resume position and progress                                   | Tenant-scoped server draft               | Save through authenticated manager operations |
 | Applied schedules, resources, services and website                      | Existing owning domains                  | Authorized domain use cases                   |
+| Apply receipt and draft status (`APPLYING`, `APPLIED`)                  | Booking receipt, Platform draft          | Recovery without replay, see below            |
 | Suggested website text                                                  | Platform model-provider port, per call   | Manager accepts or edits before it is saved   |
 | Hours, approval mode, buffer, contact data                              | Existing tenant settings                 | Saved when each step is finished              |
 | Lesson definitions (steps, screens, anchors, copy)                      | Version-controlled content in the web app | Reviewed deployment, both locales together    |
@@ -23,19 +26,21 @@
 
 Resolve visible blocks from the catalogue entry, current answers and backend-authorized features. Use stable IDs for questions and repeated items. A chapter can contain multiple blocks. Use the same answer model on desktop and mobile.
 
-When “solo” becomes “team”, expose professional eligibility. When the answer reverses, exclude hidden answers from application and show consequential removals before saving. Revalidate on the server. A missing eligibility list can mean all active resources of a type in [existing booking logic](../../../apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts). Never translate “nobody selected” into unrestricted eligibility by accident.
+The first question of the Serviços step has three answers: only me, a team, or only the space or equipment (resource-only, owner decision D1). When “solo” becomes “team”, expose professional eligibility. When the answer reverses, exclude hidden answers from application and show consequential removals before saving. Revalidate on the server. A missing eligibility list can mean all active resources of a type in [existing booking logic](../../../apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts). Never translate “nobody selected” into unrestricted eligibility by accident.
 
 ## Golden path and website text drafting
 
-The [golden path](prototype/manager-02-quick-start.html) is a presentation of the same blocks and shared draft, not a second setup model: six steps (business, services, hours, contact, site, live) over the resolved journey, follow-up questions revealed in place by the answer that needs them. A manager who needs a deeper shape reaches the full journey from the same draft.
+The [golden path](prototype/manager-02-quick-start.html) is a presentation of the same blocks and shared draft, not a second setup model: six steps (business, services, hours, contact, site, live) over the resolved journey, follow-up questions revealed in place by the answer that needs them. A manager who needs a deeper shape reaches the existing editors.
 
-Website text is the one place a model is used (decision revised on 2026-12-14). Keep it behind the existing Platform model-provider port and out of every decision: it drafts copy for hero, about and how-it-works from the manager's own description. A failure, timeout or exhausted budget falls back to the preset's default copy and never blocks setup. Nothing a model returns is saved or published without the manager's review. Open spikes: whether the chat-shaped provider port and the chatbot's accounting fit a single-turn drafting call, and where the per-tenant budget lives so drafting cannot consume the public chatbot's.
+Website text is the one place a model is used (decision revised on 2026-12-14). Keep it behind the existing Platform model-provider port and out of every decision: it drafts copy for hero, about and how-it-works from the manager's own description. A failure, timeout or exhausted budget falls back to the category's default copy and never blocks setup. Nothing a model returns is saved or published without the manager's review. Open spikes: whether the chat-shaped provider port and the chatbot's accounting fit a single-turn drafting call, and where the per-tenant budget lives so drafting cannot consume the public chatbot's.
 
 ## Question model and capacity derivation
 
 The questions that shape capacity are one generic block pair (a space that serves one client at a time, equipment that serves one client at a time), not per-category fields. A category supplies only content for them: the unit kinds it suggests, the example and the “why” sentence, a stage example and a buffer example. The registry owns the question meaning and its validation; the catalogue package owns the content. A category with no suggestions (Outro) still gets the same questions.
 
-Answers map onto existing primitives: a Sim creates Sala resources (rooms) or Equipamento resources (equipment) named “<kind> <n>”, each service lists eligible professionals, rooms and equipment, and an empty list is rejected rather than read as unrestricted. The capacity shown is derived from those answers (the smallest of eligible professionals, rooms in use and equipment in use) and is labeled illustrative; the booking engine's `resource_occupancy` exclusivity remains the authority. Hidden answers (solo, or Não) are excluded from application, like any hidden block.
+Answers map onto existing primitives: a Sim creates Sala resources (rooms) or Equipamento resources (equipment) named “<kind> <n>”, each service lists eligible professionals, rooms and equipment, and an empty list is rejected rather than read as unrestricted. In resource-only mode no staff resource and no STAFF requirement is written, and at least one space unit is required.
+
+**Stages (owner decision D2).** A service with stages is written through the legs operation, not flat requirements. Each stage starts as a copy of the service's who and what, and a stage carries at most one requirement per resource type. Setting legs clears the service's flat requirements and its service-level buffer. Continuity, customer choice per stage and richer pools are handed off to Serviços, then Recursos. The capacity shown is derived from those answers (the smallest of eligible professionals, rooms in use and equipment in use) and is labeled illustrative; the booking engine's `resource_occupancy` exclusivity remains the authority. Hidden answers (solo, or Não) are excluded from application, like any hidden block.
 
 ## Como fazer: lesson layer
 
@@ -44,23 +49,26 @@ Lessons are content plus a presentation layer over the live screens, not a secon
 ## Persistence and access
 
 - The catalogue is a package, so it needs no tenant isolation and no distribution. A draft stores the category key and the catalogue version it started from.
-- A draft has a tenant ID, draft ID, creating manager, stable step ID, revision, status, timestamps and schema-validated answers. Hours and contact are not stored in it: they go to tenant settings when their step is finished. Keep temporary answers out of permanent tenant settings.
+- A draft has a tenant ID, draft ID, creating manager, stable step ID, revision, status, timestamps and schema-validated answers. The column list and the status transition table live in [the data model](smart-onboarding_DATA_MODEL.md). The draft stores the resolved catalogue suggestions at category choice, so a later package release never changes it. Hours and contact are not stored in it: they go to tenant settings when their step is finished. Keep temporary answers out of permanent tenant settings.
 - Any current manager of the same tenant may resume the shared draft. Check manager access and tenant scope on every read and write. Use tenant-first indexes and composite references within the tenant. Keep personal data out of analytics.
 - Save acknowledged changes server-side so the manager can switch devices, at every step change and on page close with the expected revision. Reject stale revisions and let the manager compare changes. Never report a failed save as complete.
+- Statuses (recommended): `EDITING`, `DEFERRED`, `APPLYING`, `APPLIED`, `FINISHED`. The current-draft lookup counts the first four. An `APPLIED` draft resumes at the No ar step, and the website part is derived from the hotsite's `isPublished`. Edits are rejected while `APPLYING`.
 - Keep an in-progress definition stable across releases. Revalidate current permissions and domain constraints before apply. Explain incompatible answers and reopen only affected steps.
 
-## First setup versus reopening
+## First setup (reconfiguration is out of scope)
 
-[UC-075](../../USE_CASES.md) and [M24-S21/S22](../../../plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md) describe planned initial bootstrap. Before promotion reconcile their minimum-answer contract, post-creation review and already-configured rejection with the richer journey.
+[UC-075](../../USE_CASES.md) and [M24-S21/S22](../../../plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md) describe planned initial bootstrap. Before promotion reconcile their minimum-answer contract, post-creation review and already-configured rejection with the richer journey. The wizard never reopens after the draft is `FINISHED` (owner decision D3): later changes are made in the existing Serviços, Recursos, Horários or Configurações, and Hotsite screens. A future guided reconfiguration is its own discovery.
 
 1. **Propose.** Derive an editable plan without live changes. Validate each category's answers explicitly. Resolve existing staff identities before creating anything.
-2. **Save the business settings.** Hours and contact are saved through the existing settings update when their steps are finished, hours before any resource is created.
-3. **Apply the Booking graph.** One transaction creates resources, services, requirements, legs, policy and the replay receipt. Define retry identity and conflict handling for simultaneous submissions and re-read current state before applying. Network work runs after commit.
+2. **Save the business settings.** Hours and contact are live settings saved through the existing settings update when their steps are finished, hours before any resource is created. Last writer wins on the sections a step owns (recommended D7).
+3. **Hand off and apply the Booking graph.** Recommended direction, decided in a Wave 0 spike: Platform moves the draft to `APPLYING` with a compare-and-set on `revision`, the BFF sends the plan with `draftId` and `draftRevision`, Booking applies and writes a receipt unique on `(tenant_id, draft_id, draft_revision)`, and Platform moves the draft to `APPLIED`. The alternative is a Booking use case reading the draft through a Platform port. The nearest BFF precedent is `signup.service.ts` (an orchestration with compensation); the BFF docs neither bless nor forbid a read-then-write relay. One transaction creates resources, services, requirements or legs, policy and the receipt. Network work runs after commit. Locks reuse the staff key in one sorted batched call; see the [lock design](smart-onboarding_IMPLEMENTATION.md#locks-and-concurrent-writers).
 4. **Site and publication.** Saving and publishing the site use the existing operations and stay explicit. If the site step fails after scheduling succeeded, resume that step and show what was saved.
-5. **Reopen from Settings.** Read current business data and propose only selected differences. Preserve manual edits and existing bookings. Use update operations and existing future-commitment checks. Never replay initial creation against a live tenant.
+5. **Recover.** A crash leaves `APPLYING` (safe to resume, the apply is idempotent by receipt) or `APPLIED` (resume at No ar). The Booking apply is never replayed against a live tenant.
+
+**Handoff boundary.** The wizard sets up who and what. Continuity across stages, customer choice per stage, pools beyond the toggles, individual staff hours, lunch breaks and invitations are handed to the existing screens, and the UI copy says so.
 
 The [resource form](../../../apps/web/features/booking/components/dashboard/resources/ResourceCreateForm.tsx) requires a staff reference for a staff resource. Active managers and staff are eligible before first login, so the wizard lists people who already exist and sends the manager to Equipe to invite the rest. No supported path for creating a name-only professional without invitation was found, and the wizard does not create one. A draft name alone cannot authorize access.
 
 ## Evidence before promotion
 
-Test stale drafts, repeated apply, an unknown category key, access changes, tenant isolation, autosave conflicts and interrupted website setup. Resolve ownership and transaction boundaries before proposing migrations or endpoints.
+Test stale drafts, repeated apply, a crash while `APPLYING`, resource-only and staged applies, an unknown category key, access changes, tenant isolation, autosave conflicts and interrupted website setup. The scenario list is in the [implementation design](smart-onboarding_IMPLEMENTATION.md#representative-scenarios-acceptance-test-seed-d25). Resolve ownership and transaction boundaries before proposing migrations or endpoints.

@@ -4,7 +4,10 @@
 
 ## Revised 2026-12-16
 
-Superseded by the decisions in the [discovery](smart-onboarding.md) and the [implementation design](smart-onboarding_IMPLEMENTATION.md): the catalogue is a package (group A loses operator authoring and distribution), the rehearsal is dropped (group C loses its rehearsal stories), hours and contact are saved per step, the wizard never invites, and CAND-21/22 (contact, demand) are added. The implementation design carries a current story cut of about 22–26 stories plus about 8 for Como fazer. **Everything below this line is the earlier plan**, kept for comparison and not updated: its operator-catalogue wave, rehearsal group, "What could change the estimate" rows and pilot text predate the decisions above.
+Superseded by the decisions in the [discovery](smart-onboarding.md) and the [implementation design](smart-onboarding_IMPLEMENTATION.md): the catalogue is a package (group A loses operator authoring and distribution), the rehearsal is dropped (group C loses its rehearsal stories), hours and contact are saved per step, the wizard never invites, and CAND-21/22 (contact, demand) are added. The same day, the owner added three decisions: resource-only businesses are supported, multi-stage services are asked with one plain question and stages inherit the service, and the wizard never reconfigures a live business (group E and CAND-14 leave this milestone). An external review then re-cut the work into waves; the implementation design carries the current cut of about 34 to 42 stories plus about 8 for Como fazer (it replaces the earlier 22–26 and will be fixed after the Wave 0 spikes). The [promotion readiness table](smart-onboarding_GAP_ANALYSIS.md) lists each blocker with its status and the section that holds it. **Everything below this line is the earlier plan**, kept for comparison and not updated: its operator-catalogue wave, rehearsal group, "What could change the estimate" rows and pilot text predate the decisions above.
+
+<details>
+<summary>Earlier plan (superseded, kept for comparison; its story counts, operator catalogue, rehearsal and reconfiguration groups no longer apply)</summary>
 
 ## Recommendation (earlier)
 
@@ -71,3 +74,5 @@ Two additions after the estimate are **not counted**: the adaptive capacity ques
 ## Promotion checklist
 
 Review the [gap experiments](smart-onboarding_GAP_ANALYSIS.md), reconcile UC-075 and UC-129 once, confirm the ownership and migration strategy, then run the repository promotion process. Move only approved prototype material into canonical journeys under that process. Existing M24 references stay untouched during discovery.
+
+</details>
