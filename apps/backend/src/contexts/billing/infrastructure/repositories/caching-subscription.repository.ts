@@ -127,6 +127,10 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
     return this.repo.listSuspendedTenantIds();
   }
 
+  listPurgingTenantIds(): Promise<string[]> {
+    return this.repo.listPurgingTenantIds();
+  }
+
   findDueForIssueForJob(
     dueOnOrBefore: string,
     limit: number,
@@ -209,6 +213,14 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
     } catch (err: unknown) {
       this.logger.warn(`Cache write failed for ${key}: ${describe(err)}`);
     }
+  }
+
+  /**
+   * Drops one tenant's cached subscription. `save()` already does this after a commit; this is
+   * for a caller that changed the rows another way (the dev-only eviction route, after a SQL edit).
+   */
+  evict(tenantId: string): Promise<void> {
+    return this.invalidate(tenantId);
   }
 
   private async invalidate(tenantId: string): Promise<void> {

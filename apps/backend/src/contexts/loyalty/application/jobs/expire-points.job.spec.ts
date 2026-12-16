@@ -9,6 +9,8 @@ import { LOYALTY_ENTRY_REPOSITORY } from '../ports/loyalty-entry-repository.port
 import { InMemoryExpirySweepStateRepository } from '../../../../test/repositories/loyalty/in-memory-expiry-sweep-state.repository';
 import { InMemoryLoyaltyBalanceRepository } from '../../../../test/repositories/loyalty/in-memory-loyalty-balance.repository';
 import { InMemoryLoyaltyEntryRepository } from '../../../../test/repositories/loyalty/in-memory-loyalty-entry.repository';
+import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import {
   LoyaltyBalanceBuilder,
@@ -29,6 +31,7 @@ describe('ExpirePointsJob', () => {
   let sweepState: InMemoryExpirySweepStateRepository;
   let txManager: InMemoryTransactionManager;
   let job: ExpirePointsJob;
+  let tenantAccess: InMemoryTenantAccessPort;
 
   beforeEach(() => {
     entryRepo = new InMemoryLoyaltyEntryRepository();
@@ -37,7 +40,15 @@ describe('ExpirePointsJob', () => {
     sweepState = new InMemoryExpirySweepStateRepository();
     txManager = new InMemoryTransactionManager();
     entryRepo.linkExpiryLog(expiryLogRepo);
-    job = new ExpirePointsJob(entryRepo, balanceRepo, expiryLogRepo, sweepState, txManager);
+    tenantAccess = new InMemoryTenantAccessPort();
+    job = new ExpirePointsJob(
+      entryRepo,
+      balanceRepo,
+      expiryLogRepo,
+      sweepState,
+      txManager,
+      tenantAccess,
+    );
   });
 
   it('returns zero counts when no entries have expired', async () => {
@@ -314,12 +325,13 @@ describe('ExpirePointsJob', () => {
     });
   });
 
-  // M25-S27 (UC-121 O-L1): points keep expiring while a tenant is suspended. The sweep is
-  // system-wide and never asks who is suspended, which holds by construction: it depends on no
-  // tenant-access or tenant-directory port. Resolving it from a module that provides none of those
-  // fails the day someone injects one (the test then fails to compile the module).
+  // M25-S27 (UC-121 O-L1): points keep expiring while a tenant is suspended. The job reads only the
+  // purge-marked list (M27-S21), never the suspended set, so a suspended tenant that is not being
+  // purged still expires. Pinned through the real DI resolution so a later change that starts asking
+  // "who is suspended" fails here.
   describe('suspended tenants (M25-S27 regression pin)', () => {
-    it('resolves with only its own ports, so it can never skip a suspended tenant', async () => {
+    it('still expires a suspended tenant that has no purge requested', async () => {
+      tenantAccess.seedSuspended(TENANT_ID);
       const moduleRef = await Test.createTestingModule({
         providers: [
           ExpirePointsJob,
@@ -328,6 +340,7 @@ describe('ExpirePointsJob', () => {
           { provide: BALANCE_EXPIRY_LOG_REPOSITORY, useValue: expiryLogRepo },
           { provide: EXPIRY_SWEEP_STATE_REPOSITORY, useValue: sweepState },
           { provide: TRANSACTION_MANAGER, useValue: txManager },
+          { provide: TENANT_ACCESS_PORT, useValue: tenantAccess },
         ],
       }).compile();
       const entry = new LoyaltyEntryBuilder()
@@ -349,6 +362,87 @@ describe('ExpirePointsJob', () => {
 
       expect((await balanceRepo.findByCustomer(TENANT_ID, CUSTOMER_ID))?.currentPoints).toBe(30);
       expect(expiryLogRepo.isProcessed(entry.id)).toBe(true);
+      expect(tenantAccess.listSuspendedCalls).toBe(0);
+    });
+  });
+
+  describe('a tenant with a purge requested (M27-S21)', () => {
+    const OTHER_TENANT = '20000000-0000-7000-8000-000000000020';
+    const OTHER_CUSTOMER = 'bbbbbbbb-0000-7000-8000-000000000020';
+
+    async function seedDueEntry(tenantId: string, customerId: string) {
+      const entry = new LoyaltyEntryBuilder()
+        .withTenantId(tenantId)
+        .withCustomerId(customerId)
+        .withPoints(20)
+        .withExpiresAt(PAST)
+        .build();
+      await entryRepo.save(entry);
+      await balanceRepo.upsert(
+        new LoyaltyBalanceBuilder()
+          .withTenantId(tenantId)
+          .withCustomerId(customerId)
+          .withCurrentPoints(50)
+          .build(),
+      );
+      return entry;
+    }
+
+    it('skips its due entries (no balance write, no expiry log) and still expires every other tenant', async () => {
+      const purgedEntry = await seedDueEntry(TENANT_ID, CUSTOMER_ID);
+      const otherEntry = await seedDueEntry(OTHER_TENANT, OTHER_CUSTOMER);
+      tenantAccess.seedPurging(TENANT_ID);
+
+      const result = await job.run();
+
+      expect((await balanceRepo.findByCustomer(TENANT_ID, CUSTOMER_ID))?.currentPoints).toBe(50);
+      expect(expiryLogRepo.isProcessed(purgedEntry.id)).toBe(false);
+      expect((await balanceRepo.findByCustomer(OTHER_TENANT, OTHER_CUSTOMER))?.currentPoints).toBe(
+        30,
+      );
+      expect(expiryLogRepo.isProcessed(otherEntry.id)).toBe(true);
+      expect(result.affectedCustomers).toBe(1);
+    });
+
+    it('logs one job_skipped_purge line per skipped tenant with no personal data', async () => {
+      await seedDueEntry(TENANT_ID, CUSTOMER_ID);
+      await seedDueEntry(TENANT_ID, OTHER_CUSTOMER);
+      tenantAccess.seedPurging(TENANT_ID);
+      const logSpy = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
+
+      await job.run();
+
+      const skipped = logSpy.mock.calls.filter(
+        ([message]) => message === 'Points expiry skipped: a purge is requested for the tenant',
+      );
+      expect(skipped).toEqual([
+        [
+          'Points expiry skipped: a purge is requested for the tenant',
+          { event: 'job_skipped_purge', job: 'ExpirePointsJob', tenantId: TENANT_ID },
+        ],
+      ]);
+      logSpy.mockRestore();
+    });
+
+    it('advances the watermark past a skipped purging tenant (its entries are erased, never expired)', async () => {
+      await seedDueEntry(TENANT_ID, CUSTOMER_ID);
+      tenantAccess.seedPurging(TENANT_ID);
+      const now = new Date();
+
+      await job.run(now);
+
+      expect(await sweepState.getProcessedThrough()).toEqual(now);
+    });
+
+    it('fails the run before any read or write when the purge list cannot be read', async () => {
+      const entry = await seedDueEntry(TENANT_ID, CUSTOMER_ID);
+      tenantAccess.batchReadError = new Error('billing unreachable');
+
+      await expect(job.run()).rejects.toThrow('billing unreachable');
+
+      expect(entryRepo.dueBetweenCalls).toEqual([]);
+      expect(expiryLogRepo.isProcessed(entry.id)).toBe(false);
+      expect(await sweepState.getProcessedThrough()).toBeNull();
     });
   });
 

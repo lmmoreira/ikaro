@@ -174,6 +174,62 @@ describe('TypeOrmSubscriptionRepository access batch reads (integration)', () =>
     });
   });
 
+  describe('listPurgingTenantIds (M27-S21)', () => {
+    it('lists every purge-marked tenant whatever its status, an exempt one too, and never a plain SUSPENDED or unmarked one', async () => {
+      const marked = {
+        active: newTenant(),
+        exempt: newTenant(),
+        trialing: newTenant(),
+        pastDue: newTenant(),
+        suspended: newTenant(),
+      };
+      const plainSuspended = newTenant();
+      const unmarked = newTenant();
+      await seed(marked.active, 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.exempt, 'ACTIVE', ['HOTSITE'], { purgeRequested: true, exempt: true });
+      await seed(marked.trialing, 'TRIALING', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.pastDue, 'PAST_DUE', ['HOTSITE'], { purgeRequested: true });
+      await seed(marked.suspended, 'SUSPENDED', ['HOTSITE'], { purgeRequested: true });
+      await seed(plainSuspended, 'SUSPENDED');
+      await seed(unmarked, 'ACTIVE');
+
+      const ids = await repo.listPurgingTenantIds();
+
+      expect(ids).toEqual(expect.arrayContaining(Object.values(marked)));
+      expect(ids).not.toContain(plainSuspended);
+      expect(ids).not.toContain(unmarked);
+      expect(ids.filter((id) => id === marked.suspended)).toHaveLength(1);
+    });
+
+    it("leaves tenant B out when only tenant A's purge was requested (ids only, never another tenant's state)", async () => {
+      const purged = newTenant();
+      const other = newTenant();
+      await seed(purged, 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
+      await seed(other, 'ACTIVE');
+
+      const ids = await repo.listPurgingTenantIds();
+
+      expect(ids).toContain(purged);
+      expect(ids).not.toContain(other);
+    });
+
+    it('reads no sequential scan: the partial index on purge_requested_at serves it', async () => {
+      await seed(newTenant(), 'ACTIVE', ['HOTSITE'], { purgeRequested: true });
+
+      const plan = await explain(repo.buildPurgingIdsQuery(), {
+        onlyIndex: {
+          table: 'billing.subscriptions',
+          keep: ['IDX_billing_subscriptions_purge_requested_at'],
+        },
+      });
+
+      expect(plan).toUseIndex('IDX_billing_subscriptions_purge_requested_at', {
+        relation: 'subscriptions',
+      });
+      expect(plan).toHaveNoSeqScan({ relation: 'subscriptions' });
+    });
+  });
+
   describe('findTenantIdsNotEntitledTo', () => {
     it('lists an ACTIVE tenant without the item, and not one with it, a TRIALING one or a SUSPENDED one', async () => {
       const without = newTenant();

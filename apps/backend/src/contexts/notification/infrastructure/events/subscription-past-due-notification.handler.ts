@@ -21,7 +21,7 @@ export class SubscriptionPastDueNotificationHandler implements OnModuleInit {
       SubscriptionPastDue.name,
       (event) => this.handle(event),
       SubscriptionPastDueNotificationHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

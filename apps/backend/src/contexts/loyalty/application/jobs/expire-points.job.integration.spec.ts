@@ -1,3 +1,4 @@
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { AppLogger } from '../../../../shared/observability/app-logger';
@@ -40,6 +41,7 @@ describe('ExpirePointsJob (integration, TD60-S01)', () => {
   let balanceRepo: FailingForTenantBalanceRepository;
   let sweepState: InMemoryExpirySweepStateRepository;
   let job: ExpirePointsJob;
+  let tenantAccess: InMemoryTenantAccessPort;
   let tenantIds: string[];
   const now = new Date();
 
@@ -58,12 +60,14 @@ describe('ExpirePointsJob (integration, TD60-S01)', () => {
     tenantIds = [];
     sweepState = new InMemoryExpirySweepStateRepository();
     balanceRepo.failingTenantId = null;
+    tenantAccess = new InMemoryTenantAccessPort();
     job = new ExpirePointsJob(
       entryRepo,
       balanceRepo,
       expiryLogRepo,
       sweepState,
       new TypeOrmTransactionManager(ds),
+      tenantAccess,
     );
   });
 
@@ -183,6 +187,94 @@ describe('ExpirePointsJob (integration, TD60-S01)', () => {
     expect(await pointsOf(healthyTenant, customerId)).toBe(40);
     expect(await processedAmong([failingEntry.id])).toEqual([failingEntry.id]);
     expect(sweepState.advanceCalls).toEqual([now]);
+  });
+
+  // M27-S21: the purge list is read before anything else, so a tenant with a purge requested is
+  // skipped for real: its balance and entries stay as they are and no expiry log row is written,
+  // while another tenant expires and the watermark advances past the skipped entries.
+  it('skips a tenant with a purge requested, expires another tenant, and advances the watermark (M27-S21)', async () => {
+    const purgingTenant = newTenant();
+    const otherTenant = newTenant();
+    const customerId = uuidv7();
+    const purgedEntry = await seedEntry(
+      purgingTenant,
+      customerId,
+      10,
+      new Date(now.getTime() - HOUR_MS),
+    );
+    const otherEntry = await seedEntry(
+      otherTenant,
+      customerId,
+      20,
+      new Date(now.getTime() - HOUR_MS),
+    );
+    await seedBalance(purgingTenant, customerId, 50);
+    await seedBalance(otherTenant, customerId, 60);
+    tenantAccess.seedPurging(purgingTenant);
+
+    await job.run(now);
+
+    expect(await pointsOf(purgingTenant, customerId)).toBe(50);
+    expect(await processedAmong([purgedEntry.id])).toEqual([]);
+    expect(await pointsOf(otherTenant, customerId)).toBe(40);
+    expect(await processedAmong([otherEntry.id])).toEqual([otherEntry.id]);
+    expect(await sweepState.getProcessedThrough()).toEqual(now);
+  });
+
+  it('still expires a suspended tenant that has no purge requested (O-L1 kept, M27-S21)', async () => {
+    const tenantId = newTenant();
+    const customerId = uuidv7();
+    await seedEntry(tenantId, customerId, 20, new Date(now.getTime() - HOUR_MS));
+    await seedBalance(tenantId, customerId, 100);
+    tenantAccess.seedSuspended(tenantId);
+
+    await job.run(now);
+
+    expect(await pointsOf(tenantId, customerId)).toBe(80);
+  });
+
+  it('writes nothing and leaves the watermark alone when the purge list cannot be read (M27-S21 fail closed)', async () => {
+    const tenantId = newTenant();
+    const customerId = uuidv7();
+    const entry = await seedEntry(tenantId, customerId, 20, new Date(now.getTime() - HOUR_MS));
+    await seedBalance(tenantId, customerId, 100);
+    tenantAccess.batchReadError = new Error('billing unreachable');
+
+    await expect(job.run(now)).rejects.toThrow('billing unreachable');
+
+    expect(await pointsOf(tenantId, customerId)).toBe(100);
+    expect(await processedAmong([entry.id])).toEqual([]);
+    expect(sweepState.advanceCalls).toEqual([]);
+  });
+
+  // The accepted residual: the purge list is a once-per-run snapshot, so a purge requested after it
+  // is read can erase entries the run already holds. The expiry log references loyalty_entries, so
+  // the group fails on that reference instead of writing, the run fails (the trigger redelivers),
+  // and the retry finds nothing. Nothing of the erased tenant is recreated.
+  it('fails the run on the entry reference when the entries were erased after the read, and the retry recreates nothing (M27-S21)', async () => {
+    jest.spyOn(AppLogger.prototype, 'error').mockImplementation();
+    const tenantId = newTenant();
+    const customerId = uuidv7();
+    const entry = await seedEntry(tenantId, customerId, 20, new Date(now.getTime() - HOUR_MS));
+    await seedBalance(tenantId, customerId, 100);
+    const read = entryRepo.findUnprocessedDueBetween.bind(entryRepo);
+    jest.spyOn(entryRepo, 'findUnprocessedDueBetween').mockImplementationOnce(async (from, to) => {
+      const found = await read(from, to);
+      await ds.query(`DELETE FROM "loyalty"."loyalty_entries" WHERE tenant_id = $1`, [tenantId]);
+      await ds.query(`DELETE FROM "loyalty"."loyalty_balances" WHERE tenant_id = $1`, [tenantId]);
+      return found;
+    });
+
+    await expect(job.run(now)).rejects.toThrow('ExpirePointsJob failed for 1 customer group(s)');
+
+    expect(await pointsOf(tenantId, customerId)).toBeUndefined();
+    expect(await processedAmong([entry.id])).toEqual([]);
+    expect(sweepState.advanceCalls).toEqual([]);
+
+    await expect(job.run(now)).resolves.toBeDefined();
+
+    expect(await pointsOf(tenantId, customerId)).toBeUndefined();
+    expect(await processedAmong([entry.id])).toEqual([]);
   });
 
   it('reads only the slice after the watermark: an unprocessed entry older than the window is left alone', async () => {

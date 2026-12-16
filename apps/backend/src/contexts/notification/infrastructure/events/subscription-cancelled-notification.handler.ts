@@ -21,7 +21,7 @@ export class SubscriptionCancelledNotificationHandler implements OnModuleInit {
       SubscriptionCancelled.name,
       (event) => this.handle(event),
       SubscriptionCancelledNotificationHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

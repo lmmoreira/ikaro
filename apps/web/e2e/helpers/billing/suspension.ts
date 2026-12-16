@@ -33,6 +33,13 @@ export async function operatorUnsuspend(tenantId: string): Promise<void> {
   });
 }
 
+// Drops the backend's cached access answer for one tenant (dev-only route, `local` and `staging`).
+// A SQL edit of the subscription rows never evicts it, and a consumer of an event (the provisioning
+// handlers) may have read and cached the access answer before the edit.
+export async function evictTenantAccessCache(tenantId: string): Promise<void> {
+  await backendCall('POST', `/internal/dev/billing/tenants/${tenantId}/evict-access`, 'operator');
+}
+
 export function readTenantAccess(tenantId: string): Promise<TenantAccessAnswer> {
   return backendCall<TenantAccessAnswer>(
     'GET',

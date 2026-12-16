@@ -21,7 +21,7 @@ export class PriceChangeAnnouncedNotificationHandler implements OnModuleInit {
       SubscriptionPriceChangeAnnounced.name,
       (event) => this.handle(event),
       PriceChangeAnnouncedNotificationHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

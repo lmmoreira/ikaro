@@ -15,11 +15,13 @@ const ALL_FEATURES: TenantAccess['features'] = [
 export class InMemoryTenantAccessPort implements TenantAccessPort {
   private readonly byTenant = new Map<string, TenantAccess>();
   private readonly suspendedIds: string[] = [];
+  private readonly purgingIds: string[] = [];
   private readonly notEntitledIds = new Map<FeatureKey, string[]>();
   // State-based replacement for a jest.fn() call-count assertion.
   readonly getAccessCalls: string[] = [];
   readonly getBookableUntilCalls: string[] = [];
   listSuspendedCalls = 0;
+  listPurgingCalls = 0;
   readonly notEntitledCalls: FeatureKey[] = [];
   // Set to make both batch reads throw, like a Billing read that fails.
   batchReadError: Error | null = null;
@@ -51,6 +53,7 @@ export class InMemoryTenantAccessPort implements TenantAccessPort {
       purging: true,
     });
     this.suspendedIds.push(tenantId);
+    this.purgingIds.push(tenantId);
   }
 
   // A suspended tenant coming back: operational again, with every feature (the default).
@@ -58,6 +61,8 @@ export class InMemoryTenantAccessPort implements TenantAccessPort {
     this.byTenant.delete(tenantId);
     const index = this.suspendedIds.indexOf(tenantId);
     if (index >= 0) this.suspendedIds.splice(index, 1);
+    const purgingIndex = this.purgingIds.indexOf(tenantId);
+    if (purgingIndex >= 0) this.purgingIds.splice(purgingIndex, 1);
   }
 
   seedNotEntitledTo(feature: FeatureKey, tenantIds: string[]): void {
@@ -88,6 +93,12 @@ export class InMemoryTenantAccessPort implements TenantAccessPort {
     this.listSuspendedCalls += 1;
     if (this.batchReadError) throw this.batchReadError;
     return [...this.suspendedIds];
+  }
+
+  async listPurgingTenantIds(): Promise<string[]> {
+    this.listPurgingCalls += 1;
+    if (this.batchReadError) throw this.batchReadError;
+    return [...this.purgingIds];
   }
 
   async findTenantIdsNotEntitledTo(feature: FeatureKey): Promise<string[]> {

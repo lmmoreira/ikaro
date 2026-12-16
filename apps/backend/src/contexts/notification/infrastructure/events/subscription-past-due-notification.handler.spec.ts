@@ -54,7 +54,7 @@ describe('SubscriptionPastDueNotificationHandler', () => {
       expect.objectContaining({
         eventName: 'SubscriptionPastDue',
         consumerName: 'send-subscription-past-due-notification',
-        options: { skipWhenSuspended: false },
+        options: { skipWhenSuspended: false, skipWhenPurging: true },
       }),
     ]);
   });

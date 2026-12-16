@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';
+import type { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { ResourceEntityBuilder } from '../../../../test/builders/booking/index';
 import { StaffEntityBuilder } from '../../../../test/builders/staff';
 import { TenantEntityBuilder } from '../../../../test/builders/platform/tenant-entity.builder';
@@ -24,12 +26,14 @@ describe('StaffDeactivatedHandler (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
   let deactivateStaff: DeactivateStaffUseCase;
+  let access: InMemoryTenantAccessPort;
 
   beforeAll(async () => {
     const created = await createBookingIntegrationApp();
     app = created.app;
     ds = created.ds;
     deactivateStaff = created.moduleRef.get(DeactivateStaffUseCase, { strict: false });
+    access = created.moduleRef.get<InMemoryTenantAccessPort>(TENANT_ACCESS_PORT);
   });
 
   afterAll(async () => {
@@ -66,6 +70,45 @@ describe('StaffDeactivatedHandler (integration)', () => {
 
     const found = await ds.getRepository(ResourceEntity).findOne({ where: { id: resource.id } });
     expect(found!.isActive).toBe(false);
+  });
+
+  // M27-S21: the real gate drops a StaffDeactivated of a tenant whose purge was requested, so the
+  // Resource wrapping the member is left alone (the purge erases it). A tenant that is not purging
+  // is still cascaded by the first test of this file.
+  it('leaves the Resource untouched when the tenant has a purge requested (M27-S21)', async () => {
+    const PURGING_TENANT = '10000000-0000-4000-8000-000000000502';
+    const staff = new StaffEntityBuilder()
+      .withTenantId(PURGING_TENANT)
+      .withEmail('purged@lavacar.com.br')
+      .withRole('STAFF')
+      .withIsActive(true)
+      .build();
+    try {
+      await ds.getRepository(StaffEntity).save(staff);
+      const resource = await ds
+        .getRepository(ResourceEntity)
+        .save(
+          new ResourceEntityBuilder()
+            .withTenantId(PURGING_TENANT)
+            .withType(ResourceType.STAFF)
+            .withRefId(staff.id)
+            .build(),
+        );
+      access.seedPurging(PURGING_TENANT);
+      await deactivateStaff.execute({
+        staffId: staff.id,
+        tenantId: PURGING_TENANT,
+        deactivatedBy: MANAGER_ID,
+        correlationId: 'staff-deactivated-purging-test',
+      });
+
+      const found = await ds.getRepository(ResourceEntity).findOne({ where: { id: resource.id } });
+      expect(found!.isActive).toBe(true);
+    } finally {
+      access.reactivate(PURGING_TENANT);
+      await ds.getRepository(ResourceEntity).delete({ tenantId: PURGING_TENANT });
+      await ds.getRepository(StaffEntity).delete({ tenantId: PURGING_TENANT });
+    }
   });
 
   it('no-ops when no Resource wraps the deactivated staff member', async () => {

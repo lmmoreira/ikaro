@@ -116,3 +116,8 @@ X-Platform-Admin-Key: {{platformKey}}
 Content-Type: application/json
 
 { "tenantId": "{{tenantId}}", "chargeId": "{{chargeId}}", "event": "PAID_PIX" }
+
+### Evict one tenant's cached access answer (after editing its subscription rows with SQL)
+POST {{baseUrl}}/internal/dev/billing/tenants/{{tenantId}}/evict-access
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}

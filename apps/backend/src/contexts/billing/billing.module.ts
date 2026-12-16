@@ -55,6 +55,7 @@ import { BILLING_BOOKING_PORT } from './application/ports/billing-booking.port';
 import { BILLING_PLATFORM_PORT } from './application/ports/billing-platform.port';
 import { GetBookableUntilUseCase } from './application/use-cases/get-bookable-until.use-case';
 import { GetTenantAccessUseCase } from './application/use-cases/get-tenant-access.use-case';
+import { ListPurgingTenantIdsUseCase } from './application/use-cases/list-purging-tenant-ids.use-case';
 import { ListSuspendedTenantIdsUseCase } from './application/use-cases/list-suspended-tenant-ids.use-case';
 import { ListTenantIdsNotEntitledToUseCase } from './application/use-cases/list-tenant-ids-not-entitled-to.use-case';
 import { TenantAccessAdapter } from './infrastructure/adapters/tenant-access.adapter';
@@ -216,6 +217,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     GetTenantAccessUseCase,
     GetBookableUntilUseCase,
     ListSuspendedTenantIdsUseCase,
+    ListPurgingTenantIdsUseCase,
     ListTenantIdsNotEntitledToUseCase,
     { provide: TENANT_ACCESS_PORT, useClass: TenantAccessAdapter },
     CreateTrialSubscriptionUseCase,
@@ -332,6 +334,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     BILLING_PLATFORM_PORT,
     CHARGE_REPOSITORY,
     FakeBillingProvider,
+    CachingSubscriptionRepository,
   ],
 })
 export class BillingModule {}

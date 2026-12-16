@@ -198,6 +198,32 @@ describe('CachingSubscriptionRepository', () => {
     });
   });
 
+  describe('evict', () => {
+    it('drops the cached subscription at once, so the next read sees the rows as they are', async () => {
+      const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await inner.save(subscription);
+      await repo.findByTenantId(subscription.tenantId);
+      expect(cache.has(keyOf(subscription.tenantId))).toBe(true);
+
+      await repo.evict(subscription.tenantId);
+
+      expect(cache.has(keyOf(subscription.tenantId))).toBe(false);
+    });
+
+    it("leaves another tenant's cached subscription alone", async () => {
+      const first = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      const second = new SubscriptionBuilder().withStatus('ACTIVE').build();
+      await inner.save(first);
+      await inner.save(second);
+      await repo.findByTenantId(first.tenantId);
+      await repo.findByTenantId(second.tenantId);
+
+      await repo.evict(first.tenantId);
+
+      expect(cache.has(keyOf(second.tenantId))).toBe(true);
+    });
+  });
+
   describe('save', () => {
     it('evicts the cached subscription only after the transaction commits', async () => {
       const subscription = new SubscriptionBuilder().withStatus('ACTIVE').build();
@@ -252,6 +278,15 @@ describe('CachingSubscriptionRepository', () => {
       await expect(repo.findTenantIdsNotEntitledTo('LEAD_FORM', NOW)).resolves.toEqual([
         lacking.tenantId,
       ]);
+      expect(cache.getCalls).toHaveLength(0);
+    });
+
+    it('forwards the purge-marked ids read (M27-S21) to the repository, uncached', async () => {
+      const marked = new SubscriptionBuilder().withPurgeRequestedAt(NOW).build();
+      await inner.save(marked);
+      await inner.save(new SubscriptionBuilder().withStatus('ACTIVE').build());
+
+      await expect(repo.listPurgingTenantIds()).resolves.toEqual([marked.tenantId]);
       expect(cache.getCalls).toHaveLength(0);
     });
 

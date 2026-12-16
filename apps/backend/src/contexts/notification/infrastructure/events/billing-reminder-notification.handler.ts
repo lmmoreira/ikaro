@@ -21,7 +21,7 @@ export class BillingReminderNotificationHandler implements OnModuleInit {
       BillingReminderDue.name,
       (event) => this.handle(event),
       BillingReminderNotificationHandler.CONSUMER_NAME,
-      { skipWhenSuspended: false },
+      { skipWhenSuspended: false, skipWhenPurging: true },
     );
   }
 

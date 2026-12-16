@@ -1,3 +1,4 @@
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { DataSource } from 'typeorm';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -54,6 +55,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
       makeRealOutboxPublisher(outboxRepo, eventBus),
       new InMemoryLoyaltyPlatformPort(),
       txManager,
+      new InMemoryTenantAccessPort(),
     );
 
     const now = new Date();
@@ -113,6 +115,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
       makeRealOutboxPublisher(outboxRepo, eventBus),
       settingsPort,
       txManager,
+      new InMemoryTenantAccessPort(),
     );
     const now = new Date();
     const rowsOf = (tenantId: string) =>
@@ -130,10 +133,47 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
       makeRealOutboxPublisher(outboxRepo, eventBus),
       new InMemoryLoyaltyPlatformPort(),
       txManager,
+      new InMemoryTenantAccessPort(),
     );
     await recovered.run(now);
 
     expect(await rowsOf(healthyTenantId)).toHaveLength(1);
     expect(await rowsOf(failingTenantId)).toHaveLength(1);
+  });
+
+  // M27-S21: the real outbox gets no PointsExpiringSoon row for a tenant with a purge requested,
+  // while another tenant's row is written as before.
+  it('writes no outbox row for a tenant with a purge requested and one for another tenant (M27-S21)', async () => {
+    const purgingTenantId = uuidv7();
+    const otherTenantId = uuidv7();
+    const entryRepo = new InMemoryLoyaltyEntryRepository();
+    for (const tenantId of [purgingTenantId, otherTenantId]) {
+      await entryRepo.save(
+        new LoyaltyEntryBuilder()
+          .withTenantId(tenantId)
+          .withCustomerId(uuidv7())
+          .withPoints(10)
+          .withExpiresAt(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000))
+          .build(),
+      );
+    }
+    const tenantAccess = new InMemoryTenantAccessPort();
+    tenantAccess.seedPurging(purgingTenantId);
+    const job = new NotifyExpiringPointsJob(
+      entryRepo,
+      makeRealOutboxPublisher(outboxRepo, eventBus),
+      new InMemoryLoyaltyPlatformPort(),
+      txManager,
+      tenantAccess,
+    );
+    const rowsOf = (tenantId: string) =>
+      ds
+        .getRepository(OutboxEventEntity)
+        .find({ where: { eventName: 'PointsExpiringSoon', tenantId } });
+
+    await job.run(new Date());
+
+    expect(await rowsOf(purgingTenantId)).toHaveLength(0);
+    expect(await rowsOf(otherTenantId)).toHaveLength(1);
   });
 });

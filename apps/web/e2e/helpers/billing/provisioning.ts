@@ -3,6 +3,7 @@ import type { FeatureKey } from '@ikaro/types';
 import { withClient } from '../db/e2e-db';
 import { backendCall } from './backend';
 import { assertCleanClockNow } from './billing-clock';
+import { evictTenantAccessCache } from './suspension';
 
 // A tenant a spec owns. The seeded tenants are shared by dozens of specs (run in parallel locally),
 // and suspension, the access cache and the feature rows are all keyed by tenant, so a scenario
@@ -106,10 +107,10 @@ async function waitForSubscription(tenantId: string, exempt: boolean): Promise<v
 
 // Removes features from an exempt tenant's plan. Nothing in M25 removes a feature, so this is a
 // DELETE of the feature's rows (the table's GIST exclusion constraint and its starts/ends check
-// make closing a row with a past `ends_at` unsafe). It must run BEFORE the tenant's first access
-// read: the backend caches an operational answer for up to 300 s and a SQL write does not evict
-// it. A missing subscription is never cached, and `provisionTenant` returns the moment the rows
-// exist, so the caller removes features straight away and the first read sees the final plan.
+// make closing a row with a past `ends_at` unsafe). The backend caches an operational answer for up
+// to 300 s and a SQL write does not evict it, and the consumers of `TenantProvisioned` read that
+// answer as soon as the subscription exists, so the cache may already hold the full plan: the
+// helper evicts it through the dev route after the delete.
 export async function removeFeatures(
   tenantId: string,
   features: readonly FeatureKey[],
@@ -124,4 +125,5 @@ export async function removeFeatures(
       [tenantId, features],
     );
   });
+  await evictTenantAccessCache(tenantId);
 }

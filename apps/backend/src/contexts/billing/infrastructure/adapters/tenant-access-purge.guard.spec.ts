@@ -11,6 +11,7 @@ import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-
 import { InMemorySubscriptionRepository } from '../../../../test/repositories/billing/in-memory-subscription.repository';
 import { GetBookableUntilUseCase } from '../../application/use-cases/get-bookable-until.use-case';
 import { GetTenantAccessUseCase } from '../../application/use-cases/get-tenant-access.use-case';
+import { ListPurgingTenantIdsUseCase } from '../../application/use-cases/list-purging-tenant-ids.use-case';
 import { ListSuspendedTenantIdsUseCase } from '../../application/use-cases/list-suspended-tenant-ids.use-case';
 import { ListTenantIdsNotEntitledToUseCase } from '../../application/use-cases/list-tenant-ids-not-entitled-to.use-case';
 import { TenantAccessAdapter } from './tenant-access.adapter';
@@ -58,6 +59,7 @@ describe('TenantAccessGuard over a tenant with a purge requested', () => {
       new GetBookableUntilUseCase(subscriptions, clock),
       new ListSuspendedTenantIdsUseCase(subscriptions),
       new ListTenantIdsNotEntitledToUseCase(subscriptions, clock),
+      new ListPurgingTenantIdsUseCase(subscriptions),
     );
     guard = new TenantAccessGuard(new Reflector(), adapter);
   });

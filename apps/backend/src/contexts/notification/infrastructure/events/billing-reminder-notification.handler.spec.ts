@@ -59,7 +59,7 @@ describe('BillingReminderNotificationHandler', () => {
       expect.objectContaining({
         eventName: 'BillingReminderDue',
         consumerName: 'send-billing-reminder-notification',
-        options: { skipWhenSuspended: false },
+        options: { skipWhenSuspended: false, skipWhenPurging: true },
       }),
     ]);
   });

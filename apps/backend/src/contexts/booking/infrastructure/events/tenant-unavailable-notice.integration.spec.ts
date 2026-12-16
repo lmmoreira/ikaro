@@ -237,4 +237,21 @@ describe('Tenant unavailable notice, end to end (M25-S28)', () => {
     expect(await commandKeys()).toHaveLength(2);
     expect(recipients()).toEqual(['dois@example.com', 'um@example.com']);
   });
+
+  // M27-S21: the fan-out declares skipWhenPurging. Once a purge is requested the tenant's customers
+  // are being erased, so a late SubscriptionSuspended writes no outbox command and sends no notice;
+  // another tenant's fan-out is untouched.
+  it('writes no command and sends no notice for a tenant with a purge requested, and still notifies another tenant (M27-S21)', async () => {
+    access.seedPurging(TENANT);
+    try {
+      await bus.publish(suspensionEvent());
+      await bus.publish(new SubscriptionSuspendedEventBuilder().withTenantId(OTHER_TENANT).build());
+    } finally {
+      access.reactivate(TENANT);
+      access.seedSuspended(TENANT);
+    }
+
+    expect(await commandKeys()).toEqual([]);
+    expect(recipients()).toEqual(['outro@example.com']);
+  });
 });

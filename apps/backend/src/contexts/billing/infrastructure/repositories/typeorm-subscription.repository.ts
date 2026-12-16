@@ -104,6 +104,13 @@ export class TypeOrmSubscriptionRepository
     return rows.map((row) => row.tenantId);
   }
 
+  // Cross-tenant system read (M27-S21): the partial index on `purge_requested_at WHERE NOT NULL`
+  // serves both the filter and the order. Ids only.
+  async listPurgingTenantIds(): Promise<string[]> {
+    const rows = await this.buildPurgingIdsQuery().getRawMany<{ tenantId: string }>();
+    return rows.map((row) => row.tenantId);
+  }
+
   // Cross-tenant system read: operational, non-trial subscriptions with no item for the feature
   // active at `now` (same window as `SubscriptionItem.isActiveAt`). The anti-join probes
   // `IDX_billing_subscription_items_subscription (tenant_id, subscription_id)` per subscription.
@@ -171,6 +178,14 @@ export class TypeOrmSubscriptionRepository
       .select('s.tenantId', 'tenantId')
       .where('(s.status = :status OR s.purgeRequestedAt IS NOT NULL)', { status: 'SUSPENDED' })
       .orderBy('s.suspendedAt', 'ASC');
+  }
+
+  buildPurgingIdsQuery(): SelectQueryBuilder<SubscriptionEntity> {
+    return this.repo
+      .createQueryBuilder('s')
+      .select('s.tenantId', 'tenantId')
+      .where('s.purgeRequestedAt IS NOT NULL')
+      .orderBy('s.purgeRequestedAt', 'ASC');
   }
 
   buildDueForIssueQuery(

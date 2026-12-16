@@ -54,7 +54,7 @@ describe('SubscriptionReactivatedNotificationHandler', () => {
       expect.objectContaining({
         eventName: 'SubscriptionReactivated',
         consumerName: 'send-subscription-reactivated-notification',
-        options: { skipWhenSuspended: false },
+        options: { skipWhenSuspended: false, skipWhenPurging: true },
       }),
     ]);
   });

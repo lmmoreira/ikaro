@@ -17,10 +17,17 @@ export const EVENT_BUS_TRANSPORT = Symbol('IEventBusTransport');
  * options, or only `skipWhenSuspended: false`, always runs. `skipWhenSuspended` skips (and logs)
  * the event while the event's tenant is not operational; `requires` skips it while the tenant is
  * not entitled to that feature. A skipped event is acknowledged and dropped, never replayed.
+ *
+ * `skipWhenPurging` (M27-S21) is for a handler declared `skipWhenSuspended: false` that writes
+ * tenant data or sends e-mail: a late event for a tenant with a purge requested is acknowledged and
+ * dropped, so it cannot recreate what the purge erased. It is the one option that fails CLOSED: a
+ * lookup that throws or answers `degraded` makes the delivery throw, so the transport nacks and
+ * redelivers once the access read recovers. Opt-in only; a purge participant never sets it.
  */
 export interface SubscribeOptions {
   skipWhenSuspended?: boolean;
   requires?: FeatureKey;
+  skipWhenPurging?: boolean;
 }
 
 // Typed against Envelope (not DomainEvent) — publish()/subscribe() carry both DomainEvent (a

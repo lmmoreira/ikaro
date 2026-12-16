@@ -3,7 +3,9 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { EVENT_BUS_TRANSPORT } from '../../../../shared/ports/event-bus.port';
+import { TENANT_ACCESS_PORT } from '../../../../shared/ports/tenant-access.port';
 import { TENANT_SETTINGS_PORT } from '../../../../shared/ports/tenant-settings.port';
+import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryNotificationDispatcher } from '../../../../test/infrastructure/in-memory-notification-dispatcher';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
 import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
@@ -172,7 +174,7 @@ describe('Story: booking completion with a loyalty points discount (integration)
     customerId: string;
     serviceId: string;
     scheduledAt: string;
-    discountByPoints: { pointsUsed: number; amountDeducted: number };
+    discountByPoints?: { pointsUsed: number; amountDeducted: number };
   }) {
     const { tenantId, staffId, customerId, serviceId, scheduledAt, discountByPoints } = params;
 
@@ -318,6 +320,80 @@ describe('Story: booking completion with a loyalty points discount (integration)
       where: { tenantId, customerId },
     });
     expect(entries).toHaveLength(1);
+  });
+
+  // M27-S21: a BookingCompleted delivered after the tenant's purge was requested is dropped by the
+  // real gate (GatedEventBus over the routing transport), so no entry, balance or redemption is
+  // created behind the erasure. A fresh envelope is used on purpose: replaying the same eventId
+  // would be dropped by the inbox and prove nothing.
+  it('drops a BookingCompleted for a tenant with a purge requested, and still earns points for another tenant (M27-S21)', async () => {
+    const tenantA = await provisionTenantWithDiscountRate(10);
+    await ds
+      .getRepository(LoyaltyBalanceEntity)
+      .save(
+        new LoyaltyBalanceEntityBuilder()
+          .withTenantId(tenantA.tenantId)
+          .withCustomerId(tenantA.customerId)
+          .withCurrentPoints(500)
+          .build(),
+      );
+    await completeWithDiscount({
+      ...tenantA,
+      scheduledAt: openSlotAt(8, 10),
+      discountByPoints: { pointsUsed: 200, amountDeducted: 20 },
+    });
+    const completed = eventBus.published
+      .filter((e) => e.eventName === 'BookingCompleted')
+      .at(-1) as BookingCompleted;
+    const before = {
+      entries: await ds
+        .getRepository(LoyaltyEntryEntity)
+        .count({ where: { tenantId: tenantA.tenantId } }),
+      redemptions: await ds
+        .getRepository(LoyaltyRedemptionEntity)
+        .count({ where: { tenantId: tenantA.tenantId } }),
+      balance: (
+        await ds
+          .getRepository(LoyaltyBalanceEntity)
+          .findOne({ where: { tenantId: tenantA.tenantId, customerId: tenantA.customerId } })
+      )?.currentPoints,
+    };
+    const tenantAccess = app.get<InMemoryTenantAccessPort>(TENANT_ACCESS_PORT, { strict: false });
+    tenantAccess.seedPurging(tenantA.tenantId);
+
+    await eventBus.publish(
+      new BookingCompleted(tenantA.tenantId, completed.correlationId, {
+        ...completed.data,
+        bookingId: uuidv7(),
+        lines: completed.data.lines.map((line) => ({ ...line, lineId: uuidv7() })),
+      }),
+    );
+
+    expect(
+      await ds.getRepository(LoyaltyEntryEntity).count({ where: { tenantId: tenantA.tenantId } }),
+    ).toBe(before.entries);
+    expect(
+      await ds
+        .getRepository(LoyaltyRedemptionEntity)
+        .count({ where: { tenantId: tenantA.tenantId } }),
+    ).toBe(before.redemptions);
+    expect(
+      (
+        await ds
+          .getRepository(LoyaltyBalanceEntity)
+          .findOne({ where: { tenantId: tenantA.tenantId, customerId: tenantA.customerId } })
+      )?.currentPoints,
+    ).toBe(before.balance);
+
+    // Tenant B is untouched by tenant A's purge: its completion still earns points.
+    const tenantB = await provisionTenantWithDiscountRate(10);
+    await completeWithDiscount({
+      ...tenantB,
+      scheduledAt: openSlotAt(9, 10),
+    });
+    expect(
+      await ds.getRepository(LoyaltyEntryEntity).count({ where: { tenantId: tenantB.tenantId } }),
+    ).toBe(1);
   });
 
   it('tenant isolation: completing tenant A booking with a discount does not touch tenant B loyalty data', async () => {

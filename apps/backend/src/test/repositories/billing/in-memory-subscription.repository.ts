@@ -55,6 +55,14 @@ export class InMemorySubscriptionRepository implements ISubscriptionRepository {
       .map((subscription) => subscription.tenantId);
   }
 
+  async listPurgingTenantIds(): Promise<string[]> {
+    // Oldest request first, like the production query's `ORDER BY purge_requested_at`.
+    return this.saved
+      .filter((subscription) => subscription.purgeRequestedAt !== null)
+      .sort((a, b) => (a.purgeRequestedAt?.getTime() ?? 0) - (b.purgeRequestedAt?.getTime() ?? 0))
+      .map((subscription) => subscription.tenantId);
+  }
+
   // The TRIALING / ACTIVE, non-exempt subscriptions due on or before the date, in the production
   // order (due date, then tenant), one page after the given row.
   async findDueForIssueForJob(
