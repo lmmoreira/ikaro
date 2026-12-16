@@ -217,6 +217,22 @@ describe('Billing emails to the manager (integration)', () => {
     },
   );
 
+  // The contrast case: skipWhenPurging must not turn into "drop while suspended". Every Billing
+  // e-mail still reaches a tenant that is only suspended (skipWhenSuspended: false).
+  it.each(cases)(
+    '%s for a tenant that is only suspended still sends and writes one SENT row (M27-S21)',
+    async (_name, build, key) => {
+      access.seedSuspended(tenantA.tenantId);
+      const event = build(tenantA.tenantId);
+
+      await eventBus.publish(event);
+
+      const rows = await logsFor(tenantA.tenantId, event.eventId);
+      expect(rows.map((r) => [r.notificationType, r.status])).toEqual([[key, 'SENT']]);
+      expect(dispatcher.dispatched.map((m) => m.to)).toEqual([tenantA.managerEmail]);
+    },
+  );
+
   it('a purge on tenant A does not stop the same event for tenant B (tenant isolation, M27-S21)', async () => {
     access.seedPurging(tenantA.tenantId);
     const event = new ChargePaidEventBuilder()
