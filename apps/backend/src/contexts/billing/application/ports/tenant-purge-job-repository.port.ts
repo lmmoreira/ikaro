@@ -5,8 +5,9 @@ export const TENANT_PURGE_JOB_REPOSITORY = Symbol('ITenantPurgeJobRepository');
 /**
  * The durable record of a tenant erasure. Every read filters `tenant_id`. A tenant can have
  * several jobs over time (a re-purge after a restore adds one once the earlier one is
- * `COMPLETED`); at most one is in flight (B-Q1). The rows are kept after `COMPLETED`: the
- * retention period of the erasure evidence is not decided (S13 carries the open item).
+ * `COMPLETED`); at most one is in flight (B-Q1). The rows are kept after `COMPLETED` and no job
+ * deletes them: the retention period of the erasure evidence is not decided (an owner decision,
+ * recorded in `docs/DATA_RETENTION_AND_PRIVACY.md`).
  */
 export interface ITenantPurgeJobRepository {
   /** The tenant's newest job by `(requested_at, id)`, with its steps, or `null` when it never had one. */

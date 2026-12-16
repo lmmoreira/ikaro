@@ -3,6 +3,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BillingModule } from '../../../contexts/billing/billing.module';
+import { TenantPurgeKitModule } from '../purge/tenant-purge-kit.module';
+import { TenantPurgeWorkEntity } from '../purge/tenant-purge-work.entity';
 import { DevClockModule } from '../../../contexts/billing/infrastructure/dev-clock.module';
 import { BillingAccountEntity } from '../../../contexts/billing/infrastructure/entities/billing-account.entity';
 import { FeaturePriceVersionEntity } from '../../../contexts/billing/infrastructure/entities/feature-price-version.entity';
@@ -72,6 +74,7 @@ describe('EventBusModule wiring (real module graph)', () => {
             BillingAccountEntity,
             SignupRegistrationEntity,
             OperatorAuditEntity,
+            TenantPurgeWorkEntity,
             InboxRecordEntity,
             OutboxEventEntity,
             TenantEntity,
@@ -86,6 +89,7 @@ describe('EventBusModule wiring (real module graph)', () => {
         ClockModule.register('local'),
         DevClockModule.register('local'),
         BillingModule,
+        TenantPurgeKitModule,
       ],
     }).compile();
   });

@@ -32,6 +32,11 @@ export class InMemoryTenantPurgeWorkRepository implements ITenantPurgeWorkReposi
     });
   }
 
+  async find(key: TenantPurgeWorkKey): Promise<TenantPurgeWorkRecord | null> {
+    const row = this.rows.get(keyOf(key));
+    return row ? clone(row) : null;
+  }
+
   async findForUpdate(key: TenantPurgeWorkKey): Promise<TenantPurgeWorkRecord | null> {
     const row = this.rows.get(keyOf(key));
     return row ? clone(row) : null;

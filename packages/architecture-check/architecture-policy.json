@@ -1022,6 +1022,7 @@
         "ProviderHealthEntity",
         "TenantPurgeJobEntity",
         "TenantPurgeStepEntity",
+        "TenantPurgeWorkEntity",
         "InboxRecordEntity",
         "TenantEntity",
         "HotsiteConfigEntity",
@@ -1032,7 +1033,7 @@
         "ChatbotMessageEntity",
         "ChatbotProviderBalanceEntity"
       ],
-      "rationale": "Integration app for the suspended-experience golden path (M25-S26): it boots the real BillingModule and PlatformModule together, with the real GatedEventBus over an in-process transport, so one spec can drive an operator suspension through the access answer, a gated route, a gated event delivery and the effective-unpublished hotsite. It carries exactly the entities those two modules' repositories read."
+      "rationale": "Integration app for the suspended-experience golden path (M25-S26): it boots the real BillingModule and PlatformModule together, with the real GatedEventBus over an in-process transport, so one spec can drive an operator suspension through the access answer, a gated route, a gated event delivery and the effective-unpublished hotsite. It carries exactly the entities those two modules' repositories read, plus the purge work table the globally imported TenantPurgeKitModule's repository reads (M27-S13: the Billing coordinator injects it)."
     },
     {
       "file": "apps/backend/src/test/utils/booking-integration-app.ts",

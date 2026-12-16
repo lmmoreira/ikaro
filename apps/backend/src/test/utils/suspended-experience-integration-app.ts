@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BillingModule } from '../../contexts/billing/billing.module';
+import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-purge-kit.module';
+import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
 import { DevClockModule } from '../../contexts/billing/infrastructure/dev-clock.module';
 import { BillingAccountEntity } from '../../contexts/billing/infrastructure/entities/billing-account.entity';
 import { FeaturePriceVersionEntity } from '../../contexts/billing/infrastructure/entities/feature-price-version.entity';
@@ -89,6 +91,7 @@ export async function createSuspendedExperienceApp(
           ProviderHealthEntity,
           TenantPurgeJobEntity,
           TenantPurgeStepEntity,
+          TenantPurgeWorkEntity,
           InboxRecordEntity,
           TenantEntity,
           HotsiteConfigEntity,
@@ -109,6 +112,7 @@ export async function createSuspendedExperienceApp(
       ClockModule.register(appEnv),
       DevClockModule.register(appEnv),
       BillingModule,
+      TenantPurgeKitModule,
       PlatformModule,
     ],
     providers: [{ provide: APP_INTERCEPTOR, useClass: RequestInterceptor }, ...extraProviders],

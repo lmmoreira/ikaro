@@ -20,7 +20,14 @@ export class PurgeInProgressError extends BillingDomainError implements DomainEr
 export class PurgeNotAllowedError extends BillingDomainError implements DomainErrorShape {
   readonly code = BillingErrorCode.PURGE_NOT_ALLOWED;
 
-  constructor(message = 'The tenant cannot be purged or deactivated in its current state') {
+  /**
+   * @param availableAt when the tenant becomes eligible (a suspension younger than the minimum age),
+   *   or `null` when waiting does not help (an exempt or active tenant, a reason no rule admits yet).
+   */
+  constructor(
+    message = 'The tenant cannot be purged or deactivated in its current state',
+    readonly availableAt: Date | null = null,
+  ) {
     super(message);
     this.name = 'PurgeNotAllowedError';
   }

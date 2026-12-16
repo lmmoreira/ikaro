@@ -116,3 +116,10 @@ export const AMBIGUOUS_CREATION_WAIT_CAP_HOURS = 24;
 
 /** TD64: how long the self-heal step keeps starting provider lookups (a run must end inside the 60 s ack deadline). */
 export const AMBIGUOUS_CREATION_RUN_BUDGET_MS = 15_000;
+
+/**
+ * A tenant must have been `SUSPENDED` this long before a purge is requested (UC-132, UC-147): every write, signed
+ * upload and copy that began before the suspension has finished, so no write fence is needed
+ * (plan/M27-TENANT-PURGE.md § Re-plan 2026-12-15). A code constant, not a tenant setting.
+ */
+export const PURGE_MIN_SUSPENSION_HOURS = 24;

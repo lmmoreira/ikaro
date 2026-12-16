@@ -2,6 +2,9 @@ import { Provider, Type } from '@nestjs/common';
 import { TENANT_PURGE_DISPATCH_VALIDATOR } from '../../shared/ports/tenant-purge-dispatch-validator.port';
 import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-repository.port';
 import { TENANT_PURGE_JOB_REPOSITORY } from './application/ports/tenant-purge-job-repository.port';
+import { RecordTenantPurgeStepUseCase } from './application/use-cases/record-tenant-purge-step.use-case';
+import { RequestTenantPurgeUseCase } from './application/use-cases/request-tenant-purge.use-case';
+import { TenantPurgeContextCompletedHandler } from './infrastructure/events/tenant-purge-context-completed.handler';
 import { OperatorAuditEntity } from './infrastructure/entities/operator-audit.entity';
 import { TenantPurgeJobEntity } from './infrastructure/entities/tenant-purge-job.entity';
 import { TenantPurgeStepEntity } from './infrastructure/entities/tenant-purge-step.entity';
@@ -24,6 +27,10 @@ const providers: Provider[] = [
   { provide: TENANT_PURGE_JOB_REPOSITORY, useClass: TypeOrmTenantPurgeJobRepository },
   // Admission of every purge participant's delivery (M27-S04); the kit itself lives in shared/.
   { provide: TENANT_PURGE_DISPATCH_VALIDATOR, useClass: BillingTenantPurgeDispatchValidator },
+  // The purge coordinator (M27-S13): admission and step recording. No route calls the first yet.
+  RequestTenantPurgeUseCase,
+  RecordTenantPurgeStepUseCase,
+  TenantPurgeContextCompletedHandler,
 ];
 
 // What `BillingModule` exports of this persistence to the rest of the app (the purge kit reads the

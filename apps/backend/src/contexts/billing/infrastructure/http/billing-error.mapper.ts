@@ -183,6 +183,16 @@ function mapPurgeRefusal(err: unknown): void {
   if (err instanceof PurgeProtectedError) {
     throw throwProblemDetail(HttpStatus.FORBIDDEN, err.code, err.message);
   }
+  // A suspension that is merely too young also tells the operator when the tenant becomes eligible.
+  if (err instanceof PurgeNotAllowedError && err.availableAt !== null) {
+    throw new HttpException(
+      {
+        ...buildProblemDetail(HttpStatus.CONFLICT, err.code, err.message),
+        params: { availableAt: err.availableAt.toISOString() },
+      },
+      HttpStatus.CONFLICT,
+    );
+  }
   if (err instanceof PurgeInProgressError || err instanceof PurgeNotAllowedError) {
     throw throwProblemDetail(HttpStatus.CONFLICT, err.code, err.message);
   }
