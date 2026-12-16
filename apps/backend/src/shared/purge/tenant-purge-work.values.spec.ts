@@ -36,13 +36,16 @@ describe('tenant purge work values', () => {
       expect(() => toBoundedStored('v', value, 27)).toThrow(/exceeds 27 bytes/);
     });
 
-    it('measures a number in exponent form as the decimal jsonb stores', () => {
-      // `{"n": 0.0000001}` is 16 bytes stored; JSON.stringify writes `1e-7`, which is 9 compact.
-      expect(toBoundedStored('v', { n: 1e-7 }, 16)).toEqual({ n: 1e-7 });
-      expect(() => toBoundedStored('v', { n: 1e-7 }, 15)).toThrow(/exceeds 15 bytes/);
-      // `{"n": 1000000000000000000000}` is 29 bytes stored.
-      expect(toBoundedStored('v', { n: 1e21 }, 29)).toEqual({ n: 1e21 });
-      expect(() => toBoundedStored('v', { n: 1e21 }, 28)).toThrow(/exceeds 28 bytes/);
+    it('accepts integers and rejects any other number, wherever it is nested', () => {
+      expect(toBoundedStored('v', { n: 7, deep: [{ m: -3 }] }, 100)).toEqual({
+        n: 7,
+        deep: [{ m: -3 }],
+      });
+      for (const bad of [0.5, 1e-7, 1e-21, 1e21, 2 ** 60]) {
+        expect(() => toBoundedStored('v', { deep: [{ n: bad }] }, 1000)).toThrow(
+          /integer numbers only/,
+        );
+      }
     });
 
     it('returns an independent copy, so a later change to the caller object is not stored', () => {

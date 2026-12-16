@@ -32,16 +32,21 @@ function toJsonbText(value: unknown): string {
     );
     return `{${entries.join(', ')}}`;
   }
-  if (typeof value === 'number') return toJsonbNumber(value);
   return JSON.stringify(value);
 }
 
-/** `jsonb` stores a number as a decimal: `1e-7` is `0.0000001` and `1e21` is its 22 digits. */
-function toJsonbNumber(value: number): string {
-  const compact = JSON.stringify(value);
-  if (!compact.includes('e')) return compact;
-  if (Number.isInteger(value)) return BigInt(value).toString();
-  return value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
+/**
+ * Numbers are safe integers only. `jsonb` renders a number as a plain decimal while
+ * `JSON.stringify` uses exponent form for the very small and very large, so a fractional or huge
+ * number could not be measured the way the size CHECKs see it. A fraction travels as a string.
+ */
+function assertSafeIntegers(name: string, value: unknown): void {
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) {
+    throw new TenantPurgeInvalidWorkValueError(`${name} may hold integer numbers only`);
+  }
+  if (typeof value === 'object' && value !== null) {
+    for (const child of Object.values(value)) assertSafeIntegers(name, child);
+  }
 }
 
 /**
@@ -58,6 +63,7 @@ export function toBoundedStored<T extends object>(name: string, value: T, maxByt
     throw new TenantPurgeInvalidWorkValueError(`${name} must be JSON-serializable`);
   }
   const stored = JSON.parse(text) as T;
+  assertSafeIntegers(name, stored);
   if (Buffer.byteLength(toJsonbText(stored), 'utf8') > maxBytes) {
     throw new TenantPurgeInvalidWorkValueError(`${name} exceeds ${maxBytes} bytes`);
   }

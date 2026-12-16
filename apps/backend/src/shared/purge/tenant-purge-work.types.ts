@@ -101,6 +101,13 @@ export interface TenantPurgeWorkSession {
    * leaves it recorded for the redelivery instead of losing the warning.
    */
   resolveUnknownOutcome(key: string): void;
+  /**
+   * Adds `deleted` to `table`'s confirmed count in one short lease-checked transaction. For work
+   * the kit cannot batch (an external removal confirmed after its network call): call it once the
+   * outcome is verified, never inside a transaction around the call itself. A crash before it
+   * leaves the count unchanged, and the redelivery counts it after verifying again.
+   */
+  recordConfirmed(table: string, deleted: number): Promise<void>;
   /** Extends the lease during a long external call. */
   renewLease(): Promise<void>;
 }

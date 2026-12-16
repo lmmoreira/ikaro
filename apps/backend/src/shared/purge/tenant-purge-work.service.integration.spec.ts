@@ -151,6 +151,22 @@ describe('TenantPurgeWorkService (integration)', () => {
     });
   });
 
+  it('a_confirmed_external_removal_is_counted_durably_and_a_crash_before_it_leaves_the_count_unchanged', async () => {
+    const key = await world.seedJob('PROVIDER');
+    await expect(
+      run(key, async () => {
+        throw new Error('crashed after the external call, before recording it');
+      }),
+    ).rejects.toThrow('crashed after');
+    expect((await world.workRow(key))?.counts).toEqual({});
+
+    await run(key, async (session) => {
+      await session.recordConfirmed('gcs_objects', 4);
+      await session.recordConfirmed('gcs_objects', 3);
+    });
+    expect((await world.workRow(key))?.result).toMatchObject({ counts: { gcs_objects: 7 } });
+  });
+
   it('a_crash_after_resolving_an_outcome_keeps_it_recorded_so_the_redelivery_still_warns', async () => {
     const key = await world.seedJob('PROVIDER');
     await expect(

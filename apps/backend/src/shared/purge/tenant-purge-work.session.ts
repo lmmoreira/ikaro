@@ -117,6 +117,15 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
     this.resolved.add(key);
   }
 
+  async recordConfirmed(table: string, deleted: number): Promise<void> {
+    if (!Number.isInteger(deleted) || deleted < 0) {
+      throw new TenantPurgeInvalidBatchResultError(deleted);
+    }
+    await this.mutate((row) => {
+      row.counts = addCounts(row.counts, table, deleted);
+    });
+  }
+
   async renewLease(): Promise<void> {
     await this.mutate(() => undefined);
   }
