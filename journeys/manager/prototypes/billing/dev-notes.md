@@ -422,10 +422,10 @@ Mobile: single column, card stacks icon above text.
 |---|---|---|---|
 | `idle` | typed text ≠ slug | `idle` (button blocked) | `10`, `10c` |
 | `idle` | typed text = slug, click | `submitting` | `10b` |
-| `submitting` | `202 { purgeJobId }` | `discarding` (the next request already finds the tenant denied) | `10f` |
+| `submitting` | `200 { purgeAt }` | `discarding` (the next request already finds the tenant denied) | `10f` |
 | `submitting` | `400` | `idle` + field message | `10c` |
 | `submitting` | `409 BILLING_DISCARD_NOT_ALLOWED` | `refused` (form replaced, "Cancelar assinatura" offered) | `10d` |
 | `submitting` | `409 BILLING_PURGE_IN_PROGRESS` / network / `5xx` | `error` (pane message, form stays filled) | `10e` |
 
 
-`POST /v1/billing/discard { confirmSlug }` → `202 { purgeJobId }`; the route keeps the `MANAGER_BILLING` suspension policy so it stays reachable while suspended; `canDiscard` (summary) is `true` only while `FEATURE_FLAG_TENANT_PURGE` is on. Rules: `docs/USE_CASES.md` UC-141 and `docs/API_CONTRACTS.md` § Billing — Manager API.
+`POST /v1/billing/discard { confirmSlug }` → `200 { purgeAt }` (`purgeAt = suspended_at + 24 h`; a never-paid tenant already suspended keeps its old `suspended_at`); the route keeps the `MANAGER_BILLING` suspension policy so it stays reachable while suspended; `canDiscard` (summary) is `true` only while `FEATURE_FLAG_TENANT_PURGE` is on. Rules: `docs/USE_CASES.md` UC-141 and `docs/API_CONTRACTS.md` § Billing — Manager API.

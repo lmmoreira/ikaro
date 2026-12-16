@@ -256,7 +256,7 @@ describe('ProviderChargeCreationService (integration): racers settle on the olde
 });
 
 // A purge requested around the provider call. The pre-check refuses a purge already visible; a purge
-// committed after it is not fenced (no purge participant starts for at least the erasure start delay,
+// committed after it is not fenced (a purge request needs the tenant suspended for at least 24 hours,
 // and the PROVIDER step cancels every open charge), so the ordinary READY write is what is pinned.
 describe('ProviderChargeCreationService (integration): a purge requested around the provider call', () => {
   let world: SweepWorld;

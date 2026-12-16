@@ -94,8 +94,8 @@ export class GetOrRegenerateChargePaymentLinkUseCase {
   ): Promise<GetOrRegenerateChargePaymentLinkUseCaseResult> {
     // UC-134 A1: a tenant with a purge requested is refused before any charge is read, so no early
     // return below (paid, usable link) can hand it a link. The fresh read bypasses the access cache.
-    // A purge requested while the provider call is in flight is not fenced: no purge participant starts
-    // for at least the erasure start delay, and the BILLING step scrubs payment links.
+    // A purge requested while the provider call is in flight is not fenced: a purge request needs the
+    // tenant suspended for at least 24 hours, and the BILLING step scrubs payment links.
     await assertNotPurging(
       await this.subscriptions.findFreshByTenantId(input.tenantId),
       this.purgeJobs,

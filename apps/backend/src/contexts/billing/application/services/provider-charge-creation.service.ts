@@ -100,8 +100,8 @@ export class ProviderChargeCreationService {
     // Free access and a deactivated tenant are never invoiced, whichever path inserted the charge.
     if (subscription.exempt) return 'EXEMPT';
     // A tenant being erased is never invoiced either. A purge committed after this read is not
-    // fenced: no participant starts for at least the erasure start delay, and the PROVIDER purge
-    // step cancels every open charge at the provider.
+    // fenced: a purge request needs the tenant suspended for at least 24 hours, and the PROVIDER
+    // purge step cancels every open charge at the provider.
     if (subscription.purgeRequestedAt !== null) {
       this.logger.log('billing_charge_creation_purging: skipped', { tenantId, chargeId });
       return 'PURGING';
