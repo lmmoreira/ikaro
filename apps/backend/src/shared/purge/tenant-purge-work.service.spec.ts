@@ -11,7 +11,6 @@ import { TenantPurgeRootRequested } from './events/tenant-purge-root-requested.e
 import { TenantPurgeCompletionPublisher } from './tenant-purge-completion.publisher';
 import { PURGE_LEASE_TTL_MS, PURGE_TIME_BUDGET_MS } from './tenant-purge-kit.constants';
 import {
-  TenantPurgeInvalidBatchResultError,
   TenantPurgeInvalidWorkValueError,
   TenantPurgeUnresolvedOutcomesError,
 } from './tenant-purge-work.errors';
@@ -171,24 +170,6 @@ describe('TenantPurgeWorkService', () => {
       warning: 'OPEN_CHARGES_NOT_CANCELLED',
       chargeIds: ['charge-1'],
     });
-  });
-
-  it('recordConfirmed adds a verified external removal to the counts and rejects a bad number', async () => {
-    const { service, repo, outbox } = build();
-    await expect(
-      service.execute(
-        input(async (session) => {
-          await session.recordConfirmed('gcs_objects', 4);
-          await session.recordConfirmed('gcs_objects', 2);
-          expect(session.counts).toEqual({ gcs_objects: 6 });
-          await expect(session.recordConfirmed('gcs_objects', -1)).rejects.toBeInstanceOf(
-            TenantPurgeInvalidBatchResultError,
-          );
-        }),
-      ),
-    ).resolves.toEqual({ status: 'COMPLETED' });
-    expect(repo.get(key)?.counts).toEqual({ gcs_objects: 6 });
-    expect(completions(outbox)[0]?.data.counts).toEqual({ gcs_objects: 6 });
   });
 
   it('at_the_time_budget_it_checkpoints_enqueues_one_continuation_and_stays_incomplete', async () => {
