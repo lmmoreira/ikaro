@@ -1,45 +1,52 @@
-# Operator-managed onboarding presets
+# Onboarding category catalogue
 
-[Smart onboarding](smart-onboarding.md) · Working proposal · 2026-12-14
+[Smart onboarding](smart-onboarding.md) · Working proposal · updated 2026-12-16
 
-An Ikaro operator should be able to add a law firm or pet shop using existing interactions without deploying software. A tenant manager should be able to ignore every suggestion that does not fit their business.
+**Revised 2026-12-16.** The catalogue ships as a versioned package, not as an operator-edited database. The earlier operator workflow (draft, preview, publish, retire) is dropped. Adding a business type is a reviewed change plus a deploy. A Platform port hides the source, so a database-backed catalogue stays possible later without changing consumers.
+
+## What the catalogue holds
+
+One definition per business type, in the shape of `packages/hotsite-templates` (a definition file plus `copy/pt-BR` and `copy/en`, with a build-time check that both locales carry the same keys). It has no images, so there is no asset sync.
+
+| Field | Content |
+| ----- | ------- |
+| Stable key | `wash`, `salon`, `pet`, `clinic`, `spa`, `law`, `nails`, `tattoo`, `photo`, `rental`, `garage`, `vet`, `cowork` and `other` |
+| Names and synonyms | Localized label and search words (accent-insensitive, no model call): “manicure” finds nails and eyebrows, “tatuador” finds tattoo and piercing, “quadra” finds space rental |
+| Icon | An allowlisted key |
+| Suggested services | Stable ids, localized names and positive durations. **No price** |
+| Per-category question content | Space and equipment kinds, the example and “why” sentences under each question, a stage example, a buffer example and the suggested buffer. Empty for Outro, which still gets the same generic questions |
+| Recommended template | A key of the six real hotsite templates, shown only as a badge, never preselected |
+| Default site copy | Hero, about and how-it-works text used when drafting is skipped or fails |
+
+Forbidden in a definition: executable code, arbitrary API paths, cycles, a price, a reference to classes or sessions (not in scope until M24 ships them).
 
 ## Editing boundaries
 
-| Owner          | Can change                                                                                                                 | Example                                                            |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Ikaro operator | Category, localized names and synonyms, suggested services and durations, supported question groups, recommended templates | Duplicate a professional-services preset and adapt it to law firms |
-| Tenant manager | Actual services, prices, schedules, eligible people and spaces, presentation and publishing                                | Offer consultations only on Wednesdays                             |
-| Developer      | New field types, answer semantics, scheduling rules, validation, permissions and operations                                | Add a new resource allocation capability                           |
+| Owner | Can change | Example |
+| ----- | ---------- | ------- |
+| Developer, through a reviewed change | The catalogue entries, copy and synonyms; new field types, answer meanings, scheduling rules and operations | Add “Advocacia” as two files and a test |
+| Tenant manager | Actual services, prices, schedules, eligible people and spaces, presentation and publishing | Offer consultations only on Wednesdays |
 
-Per-category question content is catalog content, so an operator edits it without a deployment: the space and equipment kinds the category suggests, the example sentence and the “why” sentence under each question, a stage example, a buffer example and the default buffer. A category may leave them empty (Outro), in which case the questions stay generic with no suggestions. The questions themselves, their meaning and their validation stay with developers. Content must read as an example, never as an assumption that the business has it.
+Separate industry, operations and appearance. A solo lawyer and a large practice share a service catalogue while seeing different staffing questions. A visual style never changes availability.
 
-Separate industry, operations and appearance. A solo lawyer and a large practice can share a service catalog while seeing different staffing questions. A visual style never changes availability.
+## Business types to test
 
-## Proposed operator workflow
+| Category | Starting suggestions | Branch that changes the journey |
+| -------- | -------------------- | ------------------------------- |
+| Lava-rápido (wash) | Simple wash, detailed wash | A bay or equipment may limit concurrent work |
+| Salão ou barbearia | Haircut, beard, coloring | With a team, a chair or washbasin only as examples under the generic questions |
+| Pet shop | Bath, grooming, combined appointment | A specialized station may limit concurrent bookings |
+| Clínica | Consultation, return visit, procedure | Rooms and professionals together |
+| Estética e spa | Massage, facial, multi-stage treatment | Ask which stages need a therapist, room or device |
+| Advocacia | Initial consultation, contract review | A meeting room may be shared by several lawyers |
+| Unhas e sobrancelha, Tatuagem e piercing, Fotografia, Oficina e auto center, Veterinária | Services of the type | Space or equipment as generic examples |
+| Aluguel de espaço ou quadra, Coworking e salas | Hourly or daily use | A space-only booking with no invented professional. Open desks that serve several people at once are not covered (a room's `maxCapacity`) |
+| Outro | A blank service card | Ask what limits concurrent appointments. No suggestions. A search with no match offers Outro and is counted as demand |
 
-Use the existing [owner-only platform area](../../../apps/web/app/dashboard/platform/layout.tsx) as the entry point. Enforce ownership in the backend.
-
-1. Create or duplicate a draft. Choose a stable identifier, labels and search synonyms in pt-BR and English. Select an existing icon.
-2. Add editable examples. Supply editable durations. Leave every new price blank and require the manager to enter a positive value before application.
-3. Select supported blocks and allowed conditions. Preview a solo route, a team route and the generic fallback. Show why a question appears.
-4. Check missing translations, invalid references, duplicate IDs, unreachable required answers, dependency cycles and unavailable templates. Reject publication with a link to the offending block.
-5. Publish a version. New setups use it. Existing businesses retain their configuration. Archive old versions for new selection while preserving active drafts.
-
-## Example configurations to test
-
-| Category | Starting suggestions                         | Branch that changes the journey                     |
-| -------- | -------------------------------------------- | --------------------------------------------------- |
-| Law firm | Initial consultation, contract review        | A meeting room may be shared by several lawyers     |
-| Pet shop | Bath, grooming, combined appointment         | A specialized station may limit concurrent bookings |
-| Spa      | Massage, facial, multi-stage treatment       | Ask which stages need a therapist, room or device   |
-| Other    | Blank service card and manual category label | Ask what limits concurrent appointments             |
-| Barbershop or salon | Haircut, beard, coloring            | With a team, ask about a chair or washbasin only as examples under the generic space and equipment questions |
-
-The [original presets](../multivertical-booking/multivertical-booking_ONBOARDING_PRESETS.md) are starting examples. Keep appointment presets A/B/C/G traceable. Do not expose class or session options D/E/F in this scope.
+One category only. A second or combined category was tried and removed. Classes and groups are not mentioned in onboarding. The [original presets](../multivertical-booking/multivertical-booking_ONBOARDING_PRESETS.md) are starting examples. Keep appointment presets A/B/C/G traceable and do not expose D/E/F here.
 
 ## Extension test
 
-Ask an operator to create “Advocacia”, preview both staffing paths and publish. Then change the suggested consultation duration. Verify a new manager gets the new suggestion, an in-progress manager retains confirmed answers and a live tenant keeps its own duration. No catalog operation may edit a tenant's business data.
+A developer adds three types that do not exist yet (for example manicure, photographer, personal trainer) as two files each, runs the package tests and previews solo and team routes. It should take about 15 minutes. A type that needs more means the catalogue shape is missing something. Then change the suggested consultation duration and verify that a new manager gets the new suggestion, an in-progress manager keeps confirmed answers and a live tenant keeps its own duration. No catalogue release edits a tenant's business data.
 
-Open decisions include who reviews translations, which question wording can be customized, and how to retire a template while a manager is editing it. Exclude arbitrary scripts and a general workflow designer.
+Open: who reviews translations, and what happens when a recommended template is retired while a manager is editing.

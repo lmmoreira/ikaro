@@ -447,18 +447,84 @@ const CATS = {
     h1: ['Agende sua conversa com o escritório', 'Atendimento com hora marcada', 'Orientação com clareza'],
     example: 'Ex.: Atendimento jurídico presencial e por vídeo, com hora marcada.',
   },
+  nails: { label: 'Unhas e sobrancelha', emoji: '💅', art: 'um estúdio de unhas', tint: '#59396f', style: 'Elegante', buffer: 10, spaces: ['Bancada', 'Cabine de sobrancelha'], gear: ['Cabine de luz UV', 'Cadeira de pedicure'], spaceWhy: 'Se duas profissionais dividem a mesma bancada, só uma atende por vez.', gearWhy: 'Se só há uma cabine de luz UV, a cliente seguinte espera.', stageEx: 'esmaltação e depois secagem', bufferEx: 'higienizar a bancada e os instrumentos',
+    services: [['Manicure', 45], ['Pedicure', 60], ['Design de sobrancelha', 30]],
+    h1: ['Seu horário de beleza, sem espera', 'Agende sua manicure em poucos cliques', 'Cuidado com as suas mãos e pés'],
+    example: 'Ex.: Manicure, pedicure e design de sobrancelha, com hora marcada.',
+  },
+  tattoo: { label: 'Tatuagem e piercing', emoji: '🖋️', art: 'um estúdio de tatuagem', tint: '#2455b4', style: 'Moderno', buffer: 20, spaces: ['Cabine de tatuagem', 'Maca'], gear: [], spaceWhy: 'Se há uma só cabine, uma sessão acontece por vez.', gearWhy: 'Só vale se apenas um atendimento pode usá-lo por vez.', stageEx: 'desenho e depois aplicação', bufferEx: 'higienizar a maca e trocar os materiais',
+    services: [['Tatuagem pequena', 60], ['Sessão de tatuagem', 180], ['Piercing', 30]],
+    h1: ['Marque a sua sessão', 'Sua próxima tattoo, com hora marcada', 'Arte na pele, no seu tempo'],
+    example: 'Ex.: Tatuagens por sessão e piercing, com hora marcada.',
+  },
+  photo: { label: 'Fotografia', emoji: '📷', art: 'um estúdio de fotografia', tint: '#2455b4', style: 'Moderno', buffer: 15, spaces: ['Estúdio', 'Fundo infinito'], gear: ['Kit de iluminação', 'Câmera do estúdio'], spaceWhy: 'Se há um só estúdio, uma sessão acontece por vez.', gearWhy: 'Se só há um kit de iluminação, a sessão seguinte espera.', stageEx: 'fotos e depois seleção das imagens', bufferEx: 'reorganizar o cenário e a iluminação',
+    services: [['Ensaio', 90], ['Fotos para documento', 15], ['Sessão de produto', 120]],
+    h1: ['Reserve a sua sessão de fotos', 'Agende o seu ensaio', 'Boas imagens, com hora marcada'],
+    example: 'Ex.: Ensaios, fotos para documento e sessões de produto, com hora marcada.',
+  },
+  cowork: { label: 'Coworking e salas', emoji: '🏢', art: 'um coworking', tint: '#2455b4', style: 'Moderno', buffer: 10, spaces: ['Sala de reunião', 'Cabine de chamadas', 'Sala de treinamento'], gear: ['Projetor', 'Lousa digital'], spaceWhy: 'Uma sala de reunião só pode ser usada por um grupo por vez.', gearWhy: 'Se há um só projetor, ele atende uma reserva por vez.', stageEx: 'reunião e depois organização da sala', bufferEx: 'arrumar a sala para a próxima reserva',
+    services: [['Sala de reunião (1 hora)', 60], ['Cabine de chamadas (30 min)', 30], ['Estação de trabalho (meio período)', 240]],
+    h1: ['Reserve a sua sala ou estação', 'Espaço de trabalho com hora marcada', 'Trabalhe onde fizer sentido'],
+    example: 'Ex.: Salas de reunião, cabines de chamada e estações de trabalho, reservadas por horário.',
+  },
+  rental: { label: 'Aluguel de espaço ou quadra', emoji: '🏟️', art: 'um espaço para locação', tint: '#106858', style: 'Natural', buffer: 15, spaces: ['Quadra', 'Sala de reunião', 'Salão de festas'], gear: ['Churrasqueira', 'Projetor'], spaceWhy: 'Cada quadra ou sala só pode ser usada por um grupo por vez.', gearWhy: 'Se há uma só churrasqueira, ela atende uma reserva por vez.', stageEx: 'uso do espaço e depois limpeza', bufferEx: 'limpar o espaço para o próximo grupo',
+    services: [['Reserva de 1 hora', 60], ['Reserva de 2 horas', 120]],
+    h1: ['Reserve o seu horário no espaço', 'Escolha o dia e o horário', 'Espaço pronto para o seu grupo'],
+    example: 'Ex.: Quadras, salas de reunião e salões, reservados por horário.',
+  },
+  garage: { label: 'Oficina e auto center', emoji: '🔧', art: 'uma oficina', tint: '#2455b4', style: 'Moderno', buffer: 15, spaces: ['Elevador', 'Box de serviço'], gear: ['Alinhador', 'Scanner de diagnóstico'], spaceWhy: 'Se há um só elevador, um carro é atendido por vez.', gearWhy: 'Se só há um alinhador, o carro seguinte espera.', stageEx: 'diagnóstico e depois reparo', bufferEx: 'liberar o box e preparar o próximo carro',
+    services: [['Revisão', 120], ['Troca de óleo', 45], ['Alinhamento e balanceamento', 60]],
+    h1: ['Agende a revisão do seu carro', 'Seu carro, com hora marcada', 'Menos espera na oficina'],
+    example: 'Ex.: Revisão, troca de óleo e alinhamento, com hora marcada.',
+  },
+  vet: { label: 'Veterinária', emoji: '🐾', art: 'uma clínica veterinária', tint: '#106858', style: 'Natural', buffer: 10, spaces: ['Consultório', 'Sala de procedimentos'], gear: ['Aparelho de ultrassom', 'Raio-X'], spaceWhy: 'Um consultório atende um animal por vez.', gearWhy: 'Se só há um aparelho de ultrassom, o exame seguinte espera.', stageEx: 'consulta e depois exame', bufferEx: 'higienizar a mesa e o consultório',
+    services: [['Consulta', 30], ['Vacina', 15], ['Exame', 45]],
+    h1: ['Agende a consulta do seu pet', 'Cuidado com quem você ama', 'Atendimento veterinário com hora marcada'],
+    example: 'Ex.: Consultas, vacinas e exames, com hora marcada.',
+  },
   other: { label: 'Outro', emoji: '✨', art: 'um negócio', tint: '#2455b4', style: 'Moderno', buffer: 0, spaces: [], gear: [], spaceWhy: 'Pense em algo que dois clientes não podem usar ao mesmo tempo.', gearWhy: 'Só vale se apenas um atendimento pode usá-lo por vez.', stageEx: 'uma parte e depois outra', bufferEx: 'limpar ou arrumar o espaço',
     services: [['Atendimento', 60]],
     h1: ['Agende seu horário online', 'Escolha o melhor horário para você', 'Atendimento com hora marcada'],
     example: 'Ex.: Descreva o que você faz, para quem e como atende.',
   },
 };
+/* operator-published synonyms (catalog content, pt-BR); matched without accents, no model call */
+const SYN = {
+  wash: ['lava jato', 'lavagem', 'estetica automotiva', 'detalhamento', 'polimento', 'carro', 'moto', 'higienizacao'],
+  salon: ['cabeleireiro', 'cabeleireira', 'barbeiro', 'barbearia', 'maquiagem', 'salao'],
+  nails: ['manicure', 'pedicure', 'unha', 'unhas', 'nail', 'esmalteria', 'sobrancelha', 'design de sobrancelha', 'cilios'],
+  tattoo: ['tatuador', 'tatuadora', 'tatuagem', 'tattoo', 'piercing'],
+  photo: ['fotografo', 'fotografa', 'fotografia', 'estudio', 'ensaio', 'foto'],
+  rental: ['aluguel', 'locacao', 'quadra', 'salao de festas', 'espaco', 'chacara'],
+  cowork: ['coworking', 'cowork', 'sala de reuniao', 'sala de reunioes', 'estacao de trabalho', 'escritorio compartilhado', 'sala comercial', 'cabine'],
+  garage: ['oficina', 'mecanico', 'mecanica', 'auto center', 'revisao', 'troca de oleo'],
+  vet: ['veterinario', 'veterinaria', 'vet', 'clinica veterinaria'],
+  pet: ['pet', 'banho e tosa', 'tosa', 'cachorro', 'gato'],
+  clinic: ['dentista', 'odontologia', 'fisioterapia', 'psicologia', 'psicologo', 'nutricao', 'nutricionista', 'consultorio', 'medico'],
+  spa: ['massagem', 'massoterapia', 'estetica', 'depilacao', 'spa', 'limpeza de pele', 'bem-estar'],
+  law: ['advogado', 'advogada', 'advocacia', 'consultoria', 'contabilidade', 'contador', 'coach', 'mentoria'],
+};
+const norm = (v) => String(v).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+/* the real catalogue holds six templates (TD56); a template is only a starting point, so "Sem modelo" is a normal choice.
+   Applying one replaces layout, copy, section images, palette and fonts; the name, logo, services, prices and contact data stay the manager's. */
+const TPL = [
+  { id: 'beloauto', name: 'BeloAuto', desc: 'Campanha em tela cheia, serviços em cartões, galeria', tint: '#2455b4', sample: false },
+  { id: 'casa47', name: 'Casa47', desc: 'Editorial escuro e sofisticado, menu de preços numerado', tint: '#c9a96a', dark: true, sample: true },
+  { id: 'mimo-pet', name: 'Mimo Pet', desc: 'Álbum divertido e acolhedor, faixas de cor', tint: '#106858', sample: true },
+  { id: 'origem', name: 'Origem', desc: 'Calmo, só tipografia, leitura longa', tint: '#59396f', sample: true },
+  { id: 'clinica-lume', name: 'Clínica Lume', desc: 'Duas colunas, especialidades e etapas da primeira consulta', tint: '#1b6f9a', sample: true },
+  { id: 'lume-studio', name: 'Lume Studio', desc: 'Portfólio imersivo, projetos e galeria assimétrica', tint: '#374151', sample: true },
+];
+/* operator catalog content: which template suits a category best (a suggestion, never preselected) */
+const TPL_FOR = { wash: 'beloauto', garage: 'beloauto', rental: 'beloauto', pet: 'mimo-pet', vet: 'mimo-pet', spa: 'origem', nails: 'origem', clinic: 'clinica-lume', law: 'clinica-lume', cowork: 'clinica-lume', salon: 'casa47', tattoo: 'casa47', photo: 'lume-studio' };
+const COLORS = ['#2455b4', '#106858', '#59396f', '#b4452a', '#c9a96a', '#374151'];
 const WEEK = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const DAY_LONG = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
-const STEPS = [['negocio', 'Negócio'], ['servicos', 'Serviços'], ['horarios', 'Horários'], ['site', 'Site'], ['no-ar', 'No ar']];
+const STEPS = [['business', 'Negócio'], ['services', 'Serviços'], ['hours', 'Horários'], ['contact', 'Contato'], ['site', 'Site'], ['live', 'No ar']];
 const OPTIONAL_MODULES = [['about', 'Sobre nós'], ['how', 'Como funciona'], ['gallery', 'Fotos'], ['testimonials', 'Depoimentos'], ['contact', 'Contato'], ['lead', 'Formulário de contato']];
 const BASE = new Date(2026, 11, 14); // fictional "today": Monday 14 Dec 2026
 const DASHBOARD_HOME = '../../../../journeys/staff/prototypes/agenda/00-agenda.html';
+const TEAM_PAGE = '../../../../journeys/manager/prototypes/equipe/01-team-list.html';
 const HOTSITE_EDITOR = '../../../../journeys/manager/prototypes/hotsite/01-hotsite-editor.html';
 
 /* ---------- state ---------- */
@@ -467,25 +533,24 @@ let uid = 10;
 function weekDays(on, open, close) { return WEEK.map((_, i) => ({ on: !!on[i], open, close })); }
 function fresh() {
   return {
-    step: 0, name: 'Studio Bella', cat: null,
+    v: 2, step: 0, name: 'Studio Bella', cat: null,
     team: false,
     roster: [
       { id: 'owner', name: 'Ana Pereira', email: 'ana@example.com', role: 'Gerente', on: true },
       { id: 'bia', name: 'Bia Lima', email: 'bia@example.com', role: 'Equipe', on: false },
       { id: 'jo', name: 'Joana Santos', email: 'joana@example.com', role: 'Equipe', pending: true, on: false },
     ],
-    invite: null,
     useRoom: false, useEquip: false, rooms: [], equip: [], addRoom: '', addEquip: '',
     services: [],
     hours: weekDays([1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'), auto: false, buffer: 0,
     modules: { about: true, how: true, gallery: false, testimonials: false, contact: false, lead: false },
-    whatsapp: '', desc: '',
+    whatsapp: '', phone: '', cep: '', street: '', num: '', district: '', city: '', uf: '', insta: '', fb: '', contactTouched: false, template: null, sampleTestimonials: false, brandColor: null, logo: false, undo: null, desc: '',
     texts: { h1: { v: '', st: 'def', i: 0 }, sub: { v: '', st: 'def', i: 0 }, about: { v: '', st: 'def', i: 0 }, how: { v: '', st: 'def', i: 0 } },
     generated: false, published: false,
   };
 }
 let s = fresh();
-const tools = { aiDown: false, failPublish: false };
+const tools = { aiDown: false, failPublish: false, failSave: false, cepNotFound: false };
 let ui = { generating: false, error: '', fields: {}, ai: false, note: '' };
 
 const el = (id) => document.getElementById(id);
@@ -585,7 +650,7 @@ function validate() {
     if (!on().length) fail('services', 'Adicione pelo menos um serviço.');
     for (const x of on()) {
       if (!priced(x)) fail('price.' + x.id, 'O preço deve ser maior que zero.', 'Informe o preço de cada serviço marcado.');
-      if (!(dur(x) > 0)) fail('dur.' + x.id, 'A duração deve ser maior que zero.');
+      if (!(dur(x) > 0) || dur(x) > 720 || !Number.isInteger(dur(x))) fail('dur.' + x.id, 'Informe a duração em minutos inteiros, de 1 a 720.');
       if (x.split && x.parts.some((p) => !p[0].trim() || !(num(p[1]) > 0) || num(p[2]) < 0)) fail('parts.' + x.id, 'Dê um nome a cada etapa e confira os minutos.');
       if (s.team && !x.staff.length) fail('staff.' + x.id, `Escolha quem faz ${x.name}.`);
       if (s.useRoom && x.needs.room && !x.room.length) fail('room.' + x.id, 'Escolha um espaço elegível ou desmarque.');
@@ -595,8 +660,15 @@ function validate() {
   if (s.step === 3) {
     if (!s.hours.some((h) => h.on)) fail('hours', 'Abra pelo menos um dia.');
     s.hours.forEach((h, i) => { if (h.on && mins(h.close) <= mins(h.open)) fail('hour.' + i, 'O fechamento deve ser depois da abertura.', 'Revise os horários de funcionamento.'); });
-    if (!Number.isInteger(Number(s.buffer)) || Number(s.buffer)<0) fail('buffer', 'Informe minutos inteiros a partir de zero.');
+    if (!Number.isInteger(Number(s.buffer)) || Number(s.buffer)<0 || Number(s.buffer)>120) fail('buffer', 'Informe de 0 a 120 minutos.');
     if (!msg && on().every(x=>!nextSlots(1,x).length)) fail('hours','Nenhum serviço cabe no expediente. Amplie o horário ou ajuste a duração e o intervalo.');
+  }
+  if (s.step === 4) {
+    const digits = (v) => String(v).replace(/\D/g, '');
+    if (s.phone.trim() && ![10, 11].includes(digits(s.phone).length)) fail('phone', 'Informe o telefone com DDD, por exemplo (31) 3333-4444.');
+    if (s.whatsapp.trim() && ![10, 11].includes(digits(s.whatsapp).length)) fail('whatsapp', 'Informe o WhatsApp com DDD, por exemplo (31) 99999-9999.');
+    if (s.cep.trim() && digits(s.cep).length !== 8) fail('cep', 'O CEP tem 8 números.');
+    if (s.insta.trim() && !/^@?[A-Za-z0-9._]{1,30}$/.test(s.insta.trim())) fail('insta', 'Use só o nome de usuário, por exemplo @beloauto.');
   }
   return { f, msg };
 }
@@ -606,7 +678,13 @@ const home = (label, cls = 'btn-secondary') => `<a class="${cls}" href="${DASHBO
 const btn = (label, act, cls = 'btn-secondary') => `<button type="button" class="${cls}" data-act="${act}">${label}</button>`;
 const invalid = (k) => (ui.fields[k] ? ' fb-field-invalid' : '');
 const msgOf = (k) => (ui.fields[k] ? `<p class="fb-field-msg" id="msg-${k}">${esc(ui.fields[k])}</p>` : '');
-const group = (label, control, hint = '', k = '') => `<div class="form-group"><label class="form-label">${label}</label>${control}${hint ? `<p class="form-hint">${hint}</p>` : ''}${msgOf(k)}</div>`;
+let gid = 0;
+const group = (label, control, hint = '', k = '') => {
+  const id = 'f' + (++gid), bad = ui.fields[k] ? ` aria-invalid="true" aria-describedby="msg-${k}"` : '';
+  let ok = false; const c = control.replace(/<(input|select|textarea)\b(?![^>]*\bid=)/, (m) => { ok = true; return `${m} id="${id}"${bad}`; });
+  return groupHtml(ok ? `<label class="form-label" for="${id}">${label}</label>` : `<label class="form-label">${label}</label>`, c, hint, k);
+};
+const groupHtml = (lab, control, hint, k) => `<div class="form-group">${lab}${control}${hint ? `<p class="form-hint">${hint}</p>` : ''}${msgOf(k)}</div>`;
 const input = (path, v, extra = '', k = '') => `<input class="form-input${invalid(k)}" data-in="${path}" value="${esc(v)}" ${extra}>`;
 const withPrefix = (path, v, k) => `<div class="input-prefix-group"><span class="input-prefix">R$</span><input class="form-input input-with-prefix${invalid(k)}" data-in="${path}" inputmode="decimal" placeholder="0,00" value="${esc(v)}"></div>`;
 const withSuffix = (path, v, suf, k) => `<div class="input-suffix-group"><input class="form-input input-with-suffix${invalid(k)}" data-in="${path}" inputmode="numeric" value="${esc(v)}"><span class="input-suffix">${suf}</span></div>`;
@@ -619,19 +697,28 @@ const addSelect = (id, options, placeholder) => `<select class="form-input" data
 const initials = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 /* ---------- steps ---------- */
-function stepNegocio() {
-  return group('O que você faz? *', `<div class="pick-grid">${Object.entries(CATS).map(([k, c]) => `<button type="button" class="card model-card${s.cat === k ? ' selected' : ''}" data-act="cat:${k}" aria-pressed="${s.cat === k}"><p class="title">${c.emoji} ${c.label}</p></button>`).join('')}</div>`, 'Isso só prepara sugestões. Você pode mudar tudo depois.', 'cat')
+/* category search: operator-defined name + synonyms, accent-insensitive, no model call */
+function matches() {
+  const w = norm(ui.find || '');
+  if (!w) return { list: Object.keys(CATS) };
+  const list = Object.entries(CATS).filter(([k, c]) => k !== 'other' && (norm(c.label).includes(w) || (SYN[k] || []).some((v) => v.includes(w) || w.includes(v)))).map(([k]) => k);
+  return { list };
+}
+function catResults() {
+  const w = (ui.find || '').trim(), m = matches();
+  const cards = m.list.map((k) => { const c = CATS[k]; return `<button type="button" class="card model-card${s.cat === k ? ' selected' : ''}" data-act="cat:${k}" aria-pressed="${s.cat === k}"><p class="title">${c.emoji} ${c.label}</p></button>`; }).join('');
+  const none = w && !m.list.length ? `<div class="card model-card soon"><p class="title">Não encontramos “${esc(w)}”</p><p class="sub">Use “Outro”: as perguntas são as mesmas, só sem sugestões do seu tipo de negócio. A busca é registrada, sem o seu nome, para o Ikaro criar esse tipo.</p><div class="flow" style="margin-top:.5rem">${btn('Usar Outro', 'cat:other', 'btn-secondary')}</div></div>` : '';
+  return `<div class="pick-grid">${cards}${none}</div>`;
+}
+function stepBusiness() {
+  const chosen = s.cat ? `Escolhido: ${cat().emoji} ${cat().label}. ` : '';
+  const search = `<input class="form-input" type="search" data-in="find" value="${esc(ui.find || '')}" placeholder="Buscar: manicure, dentista, lava-jato…" aria-label="Buscar tipo de negócio" autocomplete="off" style="margin-bottom:.75rem">`;
+  return group('O que você faz? *', `${search}<div id="cat-results">${catResults()}</div>`, `${chosen}Isso só prepara sugestões. Você pode mudar tudo depois.`, 'cat')
     + group('Nome do estabelecimento *', input('name', s.name, 'autocomplete="organization"', 'name'), '', 'name')
     + group('Slug (endereço do site)', `<input class="form-input" value="${esc(slug())}" readonly aria-readonly="true" style="background:var(--ba-secondary)">`, 'O slug não pode ser alterado depois da criação do estabelecimento.');
 }
 function memberRow(m, i) {
   return `<label class="member-row"><input type="checkbox" data-chk="person:${m.id}" ${m.on ? 'checked' : ''} aria-label="${esc(m.name)} recebe agendamentos"><div class="list-avatar list-avatar-${(i % 5) + 1}">${initials(m.name)}</div><div class="member-info"><div class="member-name">${esc(m.name)}${m.id === 'owner' ? ' (você)' : ''}</div><div class="member-meta">${esc(m.email)}</div></div><div class="member-right">${m.pending ? '<span class="badge-trial">Convite pendente</span>' : `<span class="badge-exempt">${m.role}</span>`}</div></label>`;
-}
-function inviteForm() {
-  const v = s.invite;
-  return `<div class="card invite-card"><div class="form-row"><div class="form-group"><label class="form-label">Nome *</label><input class="form-input${v.err.first ? ' fb-field-invalid' : ''}" data-in="invite.first" value="${esc(v.first)}">${v.err.first ? `<p class="fb-field-msg">${v.err.first}</p>` : ''}</div><div class="form-group"><label class="form-label">Sobrenome *</label><input class="form-input${v.err.last ? ' fb-field-invalid' : ''}" data-in="invite.last" value="${esc(v.last)}">${v.err.last ? `<p class="fb-field-msg">${v.err.last}</p>` : ''}</div></div>
-    <div class="form-group"><label class="form-label">E-mail *</label><input class="form-input${v.err.email ? ' fb-field-invalid' : ''}" data-in="invite.email" type="email" value="${esc(v.email)}">${v.err.email ? `<p class="fb-field-msg">${v.err.email}</p>` : '<p class="form-hint">O convite é enviado para este e-mail. A pessoa precisa entrar com uma conta Google que use o mesmo endereço. O convite expira em 7 dias.</p>'}</div>
-    <div class="flow">${btn('Enviar convite', 'sendInvite', 'btn-primary')}${btn('Cancelar', 'cancelInvite')}</div><p class="form-hint">Neste protótipo nenhum e-mail é enviado. A pessoa já pode receber agendamentos enquanto o convite está pendente.</p></div>`;
 }
 function eligible(x) {
   let h = '';
@@ -672,13 +759,13 @@ function askPool(kind) {
       ${free.length ? `<div class="chips">${free.map((v) => pill('+ ' + esc(v), `addkind:${kind}:${esc(v)}`, false)).join('')}</div>` : ''}
       <div class="flow"><input class="form-input" data-in="${room ? 'addRoom' : 'addEquip'}" value="${esc(room ? s.addRoom : s.addEquip)}" placeholder="Ex: ${esc(sug[1] || sug[0] || (room ? 'Sala' : 'Equipamento'))}" aria-label="${room ? 'Nome do espaço' : 'Nome do equipamento'}">${btn('Adicionar', 'addkind:' + kind)}</div>${msgOf(room ? 'rooms' : 'equip')}<p class="form-hint">Cada unidade vira um recurso, que você pode renomear depois em Recursos.</p></div>` : ''}`;
 }
-function stepServicos() {
+function stepServices() {
   return `<p class="coach-intro">Vamos preparar os serviços de <b>${esc(s.name)}</b>. ${esc(cat().label)} é o ponto de partida. Mantenha só o que você oferece.</p>${divider('Quem atende?')}<div class="model-picker">${choice('Só eu', 'Você atende os clientes sozinho(a)', 'team:no', !s.team)}${choice('Uma equipe', 'Mais de uma pessoa recebe agendamentos', 'team:yes', s.team)}</div>
-    ${s.team ? `<div class="reveal"><label class="form-label">Quem vai receber agendamentos?</label><div class="member-list">${s.roster.map(memberRow).join('')}</div>${msgOf('team')}${s.invite ? inviteForm() : btn('+ Convidar profissional', 'openInvite', 'text')}<p class="form-hint">Quem ainda não fez o primeiro acesso já pode receber agendamentos. Remover alguém daqui não remove o acesso ao painel.</p></div>${askPool('room')}${askPool('equip')}` : '<p class="form-hint">Sem equipe, espaço e equipamento não limitam a sua agenda: você atende um cliente por vez. Se isso mudar, adicione depois em Recursos.</p>'}
+    ${s.team ? `<div class="reveal"><label class="form-label">Quem vai receber agendamentos?</label><div class="member-list">${s.roster.map(memberRow).join('')}</div>${msgOf('team')}<div class="fb" style="margin-top:.75rem"><span><b>Falta alguém na lista?</b> Aqui aparecem só as pessoas que já têm convite ou acesso. Para convidar um profissional, abra <a href="${TEAM_PAGE}" target="_blank" rel="noopener">Equipe</a>: a pessoa recebe o convite por e-mail e precisa dele para entrar no painel. Depois volte e marque quem recebe agendamentos. Quem foi convidado e ainda não entrou já pode receber agendamentos.</span></div></div>${askPool('room')}${askPool('equip')}` : '<p class="form-hint">Sem equipe, espaço e equipamento não limitam a sua agenda: você atende um cliente por vez. Se isso mudar, adicione depois em Recursos.</p>'}
     ${divider('Quantos clientes ao mesmo tempo')}<div class="summary capacity" id="meter">${meterHtml()}</div>
     ${divider('Serviços')}${msgOf('services')}${s.services.map(serviceBlock).join('')}${btn('+ Adicionar serviço', 'addSvc', 'text')}`;
 }
-function stepHorarios() {
+function stepHours() {
   const presets = [['Seg a Sex, 9h às 18h', [1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'], ['Seg a Sáb, 8h às 18h', [1, 1, 1, 1, 1, 1, 0], '08:00', '18:00'], ['Todos os dias, 9h às 20h', [1, 1, 1, 1, 1, 1, 1], '09:00', '20:00']];
   const same = (p) => s.hours.every((h, i) => !!h.on === !!p[1][i] && (!h.on || (h.open === p[2] && h.close === p[3])));
   return `${divider('Horário de funcionamento')}<p class="form-hint" style="margin-top:0">Estes são os horários do seu estabelecimento.${s.team ? ' Se alguém da equipe trabalha em outros dias ou horas, ajuste o horário de cada pessoa depois, em Recursos.' : ''}</p><div class="chips">${presets.map((p, i) => pill(p[0], 'preset:' + i, same(p))).join('')}</div>
@@ -705,15 +792,46 @@ function textField(f, label, rows) {
   const t = s.texts[f], tag = t.st === 'sug' ? '<span class="tag-ai">Sugestão automática</span>' : t.st === 'edit' ? '<span class="tag-edit">Editado por você</span>' : '<span class="tag-def">Texto padrão do modelo</span>';
   return `<div class="form-group"><div class="field-head"><label class="form-label" for="t-${f}">${label}</label>${tag}</div><textarea id="t-${f}" class="form-textarea" rows="${rows}" data-in="text.${f}">${esc(t.v)}</textarea><div><button type="button" class="mini" data-act="regen:${f}" ${ui.generating ? 'disabled' : ''}>↻ Gerar outra opção</button> <button type="button" class="mini" data-act="reset:${f}">Voltar ao texto padrão</button></div></div>`;
 }
+/* Contact step: the same fields as Configurações → Contato (phone, WhatsApp, structured address with CEP lookup, Instagram, Facebook).
+   All optional. The CEP lookup is simulated here with one fictional address; the product uses the existing ViaCEP lookup. */
+const hasContact = () => [s.phone, s.whatsapp, s.street, s.city, s.insta, s.fb].some((v) => String(v).trim());
+const addressLine = () => [[s.street, s.num].filter((v) => String(v).trim()).join(', '), s.district, [s.city, s.uf].filter((v) => String(v).trim()).join(' - ')].filter((v) => String(v).trim()).join(' · ');
+function stepContact() {
+  const row2 = (a, b) => `<div class="form-row">${a}${b}</div>`;
+  return `<p class="form-hint" style="margin:0 0 1rem">Como seus clientes encontram e falam com você. Tudo é opcional: o que ficar vazio não aparece no site, e você muda depois em Configurações.</p>
+    ${row2(group('Telefone', input('phone', s.phone, 'type="tel" inputmode="tel" placeholder="(31) 3333-4444" autocomplete="tel"', 'phone'), '', 'phone'), group('WhatsApp', input('whatsapp', s.whatsapp, 'type="tel" inputmode="tel" placeholder="(31) 99999-9999"', 'whatsapp'), 'Também usado para enviar o seu link.', 'whatsapp'))}
+    ${divider('Endereço')}
+    ${group('CEP', `<div class="flow">${input('cep', s.cep, 'inputmode="numeric" placeholder="00000-000" autocomplete="postal-code" style="max-width:11rem"', 'cep')}${btn('Buscar CEP', 'cep', 'btn-secondary')}</div>`, 'Preenchemos rua, bairro e cidade. Exemplo: 30130-010.', 'cep')}
+    ${row2(group('Rua', input('street', s.street, 'autocomplete="address-line1"')), group('Número', input('num', s.num, 'inputmode="numeric"')))}
+    ${row2(group('Bairro', input('district', s.district)), group('Cidade', input('city', s.city)))}
+    ${divider('Redes sociais')}
+    ${row2(group('Instagram', input('insta', s.insta, 'placeholder="@seunegocio" autocapitalize="none"', 'insta'), '', 'insta'), group('Facebook', input('fb', s.fb, 'placeholder="facebook.com/seunegocio" autocapitalize="none"')))}
+    ${hasContact() ? `<div class="summary">Vai aparecer na seção <b>Contato</b> do seu site: ${[s.phone && 'telefone', s.whatsapp && 'WhatsApp', addressLine() && 'endereço', s.insta && 'Instagram', s.fb && 'Facebook'].filter(Boolean).join(', ')}.</div>` : ''}`;
+}
+const tint = () => s.brandColor || TPL.find((x) => x.id === s.template)?.tint || cat().tint;
+function templateStrip() {
+  const rec = TPL_FOR[s.cat], tpl = TPL.find((x) => x.id === s.template);
+  const card = (id, name, desc, c, sel, badge, dark) => `<button type="button" class="tpl${sel ? ' selected' : ''}" data-act="tpl:${id}" aria-pressed="${sel}"><span class="tpl-thumb" style="--c:${c}${dark ? ';background:#1a1a1f' : ''}"></span><b>${name}</b><small>${desc}</small>${badge ? `<span class="badge-trial">${badge}</span>` : ''}</button>`;
+  const cards = card('none', 'Sem modelo', 'Começar do zero, com o layout padrão', '#e5e7eb', !s.template, '') + TPL.map((x) => card(x.id, x.name, x.desc, x.tint, s.template === x.id, x.id === rec ? 'Combina com ' + esc(cat().label.toLowerCase()) : '', x.dark)).join('');
+  return `${divider('Ponto de partida (opcional)')}<p class="form-hint" style="margin-top:0">Os modelos são só um ponto de partida, para dar ideias. Hoje temos <b>seis</b>, e você pode não usar nenhum. Ao escolher um, os <b>textos, imagens das seções, cores e fontes</b> do site passam a ser os do modelo. O <b>nome, o logo, os serviços, os preços, o contato e as fotos da galeria, depoimentos e formulário que você já adicionou continuam seus</b>. Depois você muda o que quiser, e é possível desfazer.</p>
+    <div class="tpl-row" role="group" aria-label="Modelos de site">${cards}</div>
+    ${s.undo ? `<div class="fb fb-success" role="status" style="margin-top:.5rem"><span>${tpl ? `Modelo ${esc(tpl.name)} aplicado. Os textos do site mudaram para os do modelo.` : 'Modelo removido. Os textos voltaram aos da sua categoria.'}</span> ${s.desc.trim() ? btn('Escrever de novo para este modelo', 'generate', 'text') : ''} ${btn('Desfazer', 'undoTpl', 'text')}</div>` : ''}
+    ${s.sampleTestimonials && s.modules.testimonials ? '<div class="fb fb-error" role="status" style="margin-top:.5rem"><span>Este modelo traz <b>depoimentos de exemplo</b>. Edite ou remova antes de publicar: não mostramos opiniões que não são dos seus clientes.</span></div>' : ''}
+    ${divider('Logo e cor')}
+    <div class="flow" style="align-items:center">${btn(s.logo ? '✓ Logo enviado (exemplo)' : 'Enviar logo', 'logo', 'btn-secondary')}<span class="form-hint" style="margin:0">${s.logo ? 'O logo é seu e não muda com o modelo.' : 'Sem logo, usamos a inicial do nome por enquanto.'}</span></div>
+    <div class="swatches" role="group" aria-label="Cor principal" style="margin-top:.625rem"><span class="form-hint" style="margin:0 .5rem 0 0">Cor principal</span>${COLORS.map((c) => `<button type="button" class="swatch${s.brandColor === c ? ' on' : ''}" style="background:${c}" data-act="color:${c}" aria-pressed="${s.brandColor === c}" aria-label="Cor ${c}"></button>`).join('')}${s.brandColor ? btn('Voltar à cor do modelo', 'color:', 'text') : ''}</div>
+    <p class="form-hint">Trocar o modelo de novo volta as cores e os textos para os do modelo escolhido.</p>`;
+}
 function stepSite() {
   const c = cat(), down = ui.ai;
   return `${divider('Conte sobre seu negócio, com suas palavras')}<textarea class="form-textarea" data-in="desc" rows="3" placeholder="${esc(c.example)}" aria-label="Descrição do negócio">${esc(s.desc)}</textarea>
     <div class="flow" style="margin-top:.75rem"><button type="button" class="btn-primary" data-act="generate" id="gen-btn" ${ui.generating || !s.desc.trim() ? 'disabled' : ''}>${ui.generating ? 'Escrevendo…' : s.generated ? '↻ Escrever de novo' : '✨ Escrever os textos para mim'}</button><span class="form-hint" style="align-self:center">${s.desc.trim() ? 'Usamos só o que você escreveu e os dados já informados.' : 'Escreva uma ou duas frases para liberar.'}</span></div>
     ${down ? '<div class="fb fb-error" role="status" style="margin-top:.75rem"><span>As sugestões automáticas não estão disponíveis agora. Mantivemos o texto padrão do seu segmento. Você pode editar e tentar de novo mais tarde.</span></div>' : ''}
     ${s.generated && !down ? '<div class="fb fb-success" role="status" style="margin-top:.75rem"><span>Textos sugeridos. Confira no site e ajuste o que quiser antes de publicar. Não incluímos prêmios, anos de experiência ou depoimentos que você não escreveu.</span></div>' : ''}
+    <p class="form-hint">Sem tempo agora? ${btn('Usar o texto padrão da categoria', 'skipText', 'text')}</p>
+    ${templateStrip()}
     ${divider('Seu Hotsite · prévia do rascunho')}<output id="site-status" class="form-hint" style="display:block;margin:0 0 .5rem">${siteStatus()}</output><div id="canvas">${site(true)}</div>
-    <p class="form-hint">Estilo recomendado para ${esc(c.label.toLowerCase())}: <b>${c.style}</b>. Para comparar estilos, trocar logo e cores, use o <a href="${HOTSITE_EDITOR}">editor do Hotsite</a> depois de publicar.</p>
-    <p class="form-hint">Sem tempo agora? ${btn('Usar o texto padrão e continuar', 'skipText', 'text')}</p>`;
+    <p class="form-hint">Prévia ilustrativa: a página real tem mais opções de layout, botões e imagens no <a href="${HOTSITE_EDITOR}">editor do Hotsite</a>, que você abre depois de publicar.</p>`;
 }
 /* The Site step copies the real visual editor (VisualHotsiteEditorView): the site is the canvas, a click selects a
    section, the inspector on the right lists the page structure or the fields of the selected section. */
@@ -732,7 +850,7 @@ function inspector() {
   if (k === 'hero') f = textField('h1', 'Título *', 2) + textField('sub', 'Subtítulo (opcional)', 3) + more;
   else if (k === 'about') f = textField('about', 'Texto *', 5) + more;
   else if (k === 'how') f = textField('how', 'Etapas (uma por linha)', 5) + more;
-  else if (k === 'contact') f = group('WhatsApp', input('whatsapp', s.whatsapp, 'type="tel" placeholder="(31) 99999-9999"'), 'Telefone, endereço e redes ficam em Configurações.') + more;
+  else if (k === 'contact') f = `<p class="form-hint" style="margin-top:0">Telefone, WhatsApp, endereço e redes vêm da etapa Contato. O que ficar vazio não aparece.</p><div class="flow">${btn('Ir para Contato', 'goto:4')}</div>` + more;
   else if (k === 'services') f = `<p class="form-hint" style="margin-top:0">Os serviços e preços vêm da etapa Serviços.</p><div class="flow">${btn('Ir para Serviços', 'goto:2')}</div>`;
   else f = `<p class="form-hint" style="margin-top:0">${k === 'gallery' ? 'As fotos' : k === 'testimonials' ? 'Os depoimentos' : 'O formulário'} são adicionados no <a href="${HOTSITE_EDITOR}">editor do Hotsite</a>.${k === 'testimonials' ? ' Não inventamos depoimentos.' : ''}</p>`;
   return `<button type="button" class="mini" data-act="sec:none">← Voltar para organizar módulos</button><h3 class="insp-title">${SEC[k]}</h3>${f}`;
@@ -742,17 +860,18 @@ function updateSite() {
   const st = el('site-status'); if (st) st.textContent = siteStatus();
   const ins = el('inspector'); if (ins) ins.innerHTML = inspector();
 }
-function stepNoAr() {
+function stepLive() {
   const sl = nextSlots();
   if (!s.published) {
     const row = (t, sub, to) => `<div class="summary-row"><div><b>${t}</b><small>${sub}</small></div>${btn('Editar', 'goto:' + to, 'text')}</div>`;
-    return `${row(esc(s.name), esc(cat().label), 1)}${row(on().map((x) => `${esc(x.name)} · ${dur(x)} min · ${money(x.price)}`).join('<br>'), (s.team ? 'Equipe: ' + list(names(profs().map((m) => m.id))) : 'Só você') + (s.useRoom ? ' · ' + list(kindsOf(s.rooms).map(([k, n]) => `${k} (${n})`)) : '') + (s.useEquip ? ' · ' + list(kindsOf(s.equip).map(([k, n]) => `${k} (${n})`)) : ''), 2)}${row(WEEK.filter((_, i) => s.hours[i].on).map((d) => d.slice(0, 3)).join(', '), `${s.auto ? 'Aprovação automática' : 'Você aprova cada pedido'} · buffer ${s.buffer || 0} min`, 3)}${row(`Site com ${4 + Object.values(s.modules).filter(Boolean).length} seções`, s.generated ? 'Textos sugeridos, revisados por você' : 'Textos padrão do segmento', 4)}
+    return `${row(esc(s.name), esc(cat().label), 1)}${row(on().map((x) => `${esc(x.name)} · ${dur(x)} min · ${money(x.price)}`).join('<br>'), (s.team ? 'Equipe: ' + list(names(profs().map((m) => m.id))) : 'Só você') + (s.useRoom ? ' · ' + list(kindsOf(s.rooms).map(([k, n]) => `${k} (${n})`)) : '') + (s.useEquip ? ' · ' + list(kindsOf(s.equip).map(([k, n]) => `${k} (${n})`)) : ''), 2)}${row(WEEK.filter((_, i) => s.hours[i].on).map((d) => d.slice(0, 3)).join(', '), `${s.auto ? 'Aprovação automática' : 'Você aprova cada pedido'} · buffer ${s.buffer || 0} min`, 3)}${row(hasContact() ? 'Contato' : 'Contato não informado', hasContact() ? [s.phone, s.whatsapp && 'WhatsApp ' + s.whatsapp, addressLine(), s.insta].filter(Boolean).map(esc).join(' · ') : 'Você pode adicionar depois em Configurações', 4)}${row(`Site com ${4 + Object.values(s.modules).filter(Boolean).length} seções`, s.generated ? 'Textos sugeridos, revisados por você' : 'Textos padrão do segmento', 5)}
+      ${s.sampleTestimonials && s.modules.testimonials ? `<div class="fb fb-error" role="status"><span>Seu site ainda mostra depoimentos de exemplo do modelo. ${btn('Revisar no site', 'goto:5', 'text')}</span></div>` : ''}
       ${sl.length ? `<div class="summary">✅ Um cliente já conseguiria agendar <b>${esc(sl[0].svc)}</b> em <b>${esc(sl[0].long)}</b>.</div>` : ''}<div class="summary"><b>Ao colocar no ar:</b><br>✓ Seus serviços, horários e regras ficam ativos<br>✓ O site é publicado<br>✓ Seus clientes já podem agendar</div><p class="form-hint">Prefere revisar antes? Use “Salvar sem publicar” e publique depois na página do Hotsite. Você pode alterar tudo depois em Serviços, Recursos, Equipe, Horários e Configurações.</p>`;
   }
   const link = shareLink();
   return `<div class="summary"><b>Seu link está no ar.</b> Seus clientes já podem agendar. Compartilhe e veja o primeiro pedido chegar.</div>
     <p class="linkbox" style="margin:.75rem 0 0">🔗 ${esc(link)}</p><p class="form-hint">Endereço de exemplo. Nada foi publicado de verdade. Dica: coloque o link na bio do Instagram.</p>
-    ${divider('Próximos passos')}<a class="card step-link" href="${HOTSITE_EDITOR}"><b>🎨 Personalizar o site no editor</b><br><small>Estilos, logo, cores e fotos. Abre o editor do Hotsite.</small></a><a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-hotsite.html" target="_blank" rel="noopener"><b>👀 Ver como cliente</b><br><small>Abre o seu site como um cliente que ainda não entrou.</small></a><a class="card step-link" href="manager-03-how-to.html?lesson=today"><b>📅 Aprender fazendo: receber e decidir pedidos</b><br><small>Uma aula de 3 minutos, nas telas reais do seu painel, com o seu próprio negócio.</small></a><p class="form-hint"><a class="text" href="manager-03-how-to.html">Ver todos os passos em Como fazer →</a></p>`;
+    ${divider('Próximos passos')}<a class="card step-link" href="${HOTSITE_EDITOR}"><b>🎨 Personalizar o site no editor</b><br><small>Layout, fotos e módulos em detalhe. Abre o editor do Hotsite.</small></a><a class="card step-link" href="${TEAM_PAGE}"><b>👥 Convidar a sua equipe</b><br><small>Quem atende com você precisa de um convite por e-mail para entrar no painel. Faça em Equipe.</small></a><a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-hotsite.html" target="_blank" rel="noopener"><b>👀 Ver como cliente</b><br><small>Abre o seu site como um cliente que ainda não entrou.</small></a><a class="card step-link" href="manager-03-how-to.html?lesson=today"><b>📅 Aprender fazendo: receber e decidir pedidos</b><br><small>Uma lição de 3 minutos, nas telas reais do seu painel, com o seu próprio negócio.</small></a><p class="form-hint"><a class="text" href="manager-03-how-to.html">Ver todos os passos em Como fazer →</a></p>`;
 }
 
 /* ---------- website preview (tenant branded; reuses .frame / .hero / .inside) ---------- */
@@ -761,39 +880,47 @@ function site(edit) {
   const w = (k, cls, html) => edit
     ? `<div class="${cls} sec${ui.sel === k ? ' is-selected' : ''}" role="button" tabindex="0" data-act="sec:${k}" aria-pressed="${ui.sel === k}" aria-label="Selecionar seção: ${SEC[k]}">${ui.sel === k ? '<span class="sel-badge">Selecionado</span>' : ''}${html}</div>`
     : `<div class="${cls}">${html}</div>`;
-  return `<div class="frame" style="--tint:${c.tint}">${edit ? '' : `<div class="state ${s.published ? 'live' : 'draft'}">${s.published ? 'Publicado (exemplo)' : 'Rascunho: ainda não publicado'}</div>`}<header>${esc(s.name || 'Seu negócio')}</header>
+  const tp = TPL.find((x) => x.id === s.template);
+  return `<div class="frame${tp?.dark ? ' frame-dark' : ''}" style="--tint:${tint()}">${edit ? '' : `<div class="state ${s.published ? 'live' : 'draft'}">${s.published ? 'Publicado (exemplo)' : 'Rascunho: ainda não publicado'}</div>`}<header>${s.logo ? '<span class="logo-mark">LOGO</span> ' : ''}${esc(s.name || 'Seu negócio')}</header>
     ${w('hero', 'hero', `<small>${s.cat ? esc(c.label) : 'Seu segmento'}</small><h2>${esc(s.texts.h1.v || gen('h1', 0, true))}</h2><p>${esc(s.texts.sub.v || gen('sub', 0, true))}</p><span class="cta">Agendar horário</span>`)}
     ${w('services', 'inside', `<h6>Serviços</h6>${a.length ? a.map((x) => `<div class="line"><div>${esc(x.name)}<small>${dur(x)} min${s.team && x.staff.length ? ' · com ' + esc(list(names(x.staff))) : ''}</small></div><b>${x.price === '' ? 'R$ —' : money(x.price)}</b></div>`).join('') : '<div class="ph">Seus serviços aparecem aqui</div>'}`)}
     ${s.modules.about ? w('about', 'inside', `<h6>Sobre nós</h6><p>${esc(s.texts.about.v)}</p>`) : ''}
     ${s.modules.how ? w('how', 'inside', `<h6>Como funciona</h6><ol>${how.map((h) => `<li>${esc(h)}</li>`).join('')}</ol>`) : ''}
     ${s.modules.gallery ? w('gallery', 'inside', '<h6>Fotos</h6><div class="grid3"><div class="ph">Foto</div><div class="ph">Foto</div><div class="ph">Foto</div></div>') : ''}
-    ${s.modules.testimonials ? w('testimonials', 'inside', '<h6>Depoimentos</h6><div class="ph">Os depoimentos dos seus clientes aparecerão aqui.</div>') : ''}
-    ${s.modules.contact ? w('contact', 'inside', `<h6>Contato</h6>${s.whatsapp ? 'WhatsApp: ' + esc(s.whatsapp) : '<div class="ph">Adicione seu WhatsApp</div>'}`) : ''}
+    ${s.modules.testimonials ? w('testimonials', 'inside', `<h6>Depoimentos</h6><div class="ph">${s.sampleTestimonials ? 'Depoimento de exemplo do modelo: edite ou remova antes de publicar.' : 'Os depoimentos dos seus clientes aparecerão aqui.'}</div>`) : ''}
+    ${s.modules.contact ? w('contact', 'inside', `<h6>Contato</h6>${hasContact() ? [addressLine() && '📍 ' + esc(addressLine()), s.phone && '📞 ' + esc(s.phone), s.whatsapp && 'WhatsApp: ' + esc(s.whatsapp), s.insta && esc(s.insta.startsWith('@') ? s.insta : '@' + s.insta), s.fb && esc(s.fb)].filter(Boolean).join('<br>') : '<div class="ph">Adicione seu contato na etapa Contato</div>'}`) : ''}
     ${s.modules.lead ? w('lead', 'inside', '<h6>Fale com a gente</h6><div class="ph">Formulário de contato</div>') : ''}
     <div class="inside" style="text-align:center;font-size:.6875rem;opacity:.6">${esc(s.name)} · feito com Ikaro</div></div>`;
 }
 /* ---------- page assembly: dashboard shell + tabs + form + action pane (fb-layout) ---------- */
-const HINTS = ['Leva cerca de 3 minutos.', 'Tudo isso pode ser alterado depois em Configurações.', 'Equipe, salas, equipamentos e etapas podem ser ajustados depois em Equipe, Recursos e Serviços. A duração só afeta novos agendamentos.', 'Confira o exemplo no fim da página. Os horários só entram em vigor quando você salva a configuração.', 'Os textos são rascunho. O site só fica público quando você publicar.', 'Colocar no ar ativa seus serviços e publica o site de uma vez. Para só salvar, use “Salvar sem publicar” e publique depois no Hotsite.'];
-const TITLES = ['Boas-vindas', 'Negócio', 'Serviços', 'Horários', 'Site', 'No ar'];
+const HINTS = ['Cerca de 4 minutos para quem atende sozinho. Seu rascunho é salvo a cada etapa.', 'Tudo isso pode ser alterado depois em Configurações.', 'Equipe, salas, equipamentos e etapas podem ser ajustados depois em Equipe, Recursos e Serviços. A duração só afeta novos agendamentos.', 'Confira o exemplo no fim da página. Os horários só entram em vigor quando você salva a configuração.', 'Tudo é opcional e aparece na seção Contato do seu site. Os mesmos campos estão em Configurações → Contato.', 'Os textos são rascunho. O site só fica público quando você publicar.', 'Colocar no ar ativa seus serviços e publica o site de uma vez. Para só salvar, use “Salvar sem publicar” e publique depois no Hotsite.'];
+const TITLES = ['Boas-vindas', 'Negócio', 'Serviços', 'Horários', 'Contato', 'Site', 'No ar'];
+/* remaining time, from the answers so far: solo is about 3 minutes in total; a team, a space, equipment and each split service add time */
+function minsLeft() {
+  const extra = (s.team ? 2 : 0) + (s.useRoom ? 1 : 0) + (s.useEquip ? 1 : 0) + s.services.filter((x) => x.on && x.split).length;
+  const per = [0.5, 0.75 + extra, 0.75, 1, 0.75, 0.25];
+  return Math.max(1, Math.round(per.slice(Math.max(s.step - 1, 0)).reduce((a, b) => a + b, 0)));
+}
 function body() {
   switch (s.step) {
-    case 0: return `<p class="form-hint" style="font-size:.9375rem;opacity:.8;margin:0 0 1rem">Em cerca de 3 minutos você terá um link para seus clientes agendarem. Depois você ajusta tudo em Serviços, Equipe, Horários e Configurações.</p><ol class="welcome"><li><b>O que você faz</b> e como atende</li><li><b>Serviços</b> e preços</li><li><b>Horários</b> de atendimento</li><li><b>Seu site</b>, com textos sugeridos</li><li><b>Link no ar</b>, pronto para compartilhar no WhatsApp</li></ol>`;
-    case 1: return stepNegocio();
-    case 2: return stepServicos();
-    case 3: return stepHorarios();
-    case 4: return stepSite();
-    default: return stepNoAr();
+    case 0: return `<p class="form-hint" style="font-size:.9375rem;opacity:.8;margin:0 0 1rem">Para quem atende sozinho, leva cerca de 4 minutos até ter um link para seus clientes agendarem. Com equipe, salas ou etapas, um pouco mais: o tempo restante aparece a cada etapa. Suas respostas são salvas a cada etapa. Depois você ajusta tudo em Serviços, Equipe, Horários e Configurações.</p><ol class="welcome"><li><b>O que você faz</b> e como atende</li><li><b>Serviços</b> e preços</li><li><b>Horários</b> de atendimento</li><li><b>Contato</b>: telefone, endereço e redes (opcional)</li><li><b>Seu site</b>, com textos sugeridos</li><li><b>Link no ar</b>, pronto para compartilhar no WhatsApp</li></ol>`;
+    case 1: return stepBusiness();
+    case 2: return stepServices();
+    case 3: return stepHours();
+    case 4: return stepContact();
+    case 5: return stepSite();
+    default: return stepLive();
   }
 }
 function tabs() {
   if (s.step === 0) return '';
-  return `<div class="f-tabs" role="tablist" aria-label="Etapas">${STEPS.map(([k, l], i) => { const n = i + 1, done = n < s.step || (n === 5 && s.published); return `<button type="button" role="tab" class="f-tab${n === s.step ? ' active' : ''}" aria-selected="${n === s.step}" data-act="goto:${n}" ${n > s.step && !done ? 'disabled' : ''}>${done && n !== s.step ? '✓ ' : ''}${l}</button>`; }).join('')}</div>`;
+  return `<div class="f-tabs" role="tablist" aria-label="Etapas">${STEPS.map(([k, l], i) => { const n = i + 1, done = n < s.step || (n === 6 && s.published); return `<button type="button" role="tab" class="f-tab${n === s.step ? ' active' : ''}" aria-selected="${n === s.step}" data-act="goto:${n}" ${n > s.step && !done ? 'disabled' : ''}>${done && n !== s.step ? '✓ ' : ''}${l}</button>`; }).join('')}</div>`;
 }
 const shareLink = () => `ikaro.invalid/${slug()}`;
 const whatsappHref = () => `https://wa.me/?text=${encodeURIComponent(`Agora você pode agendar na ${s.name} online: https://${shareLink()}`)}`;
 function controls() {
   if (s.step === 0) return btn('Vamos começar', 'start', 'btn-primary') + home('Fazer depois');
-  if (s.step === 5) return s.published ? `<a class="btn-primary" href="${whatsappHref()}" target="_blank" rel="noopener">Enviar no WhatsApp</a>` + btn('Copiar link', 'copy') + home('Começar a usar o Ikaro', 'btn-secondary') : btn('Colocar no ar', 'publish', 'btn-primary') + btn('Voltar', 'back') + home('Salvar sem publicar', 'text');
+  if (s.step === 6) return s.published ? `<a class="btn-primary" href="${whatsappHref()}" target="_blank" rel="noopener">Enviar no WhatsApp</a>` + btn('Copiar link', 'copy') + home('Começar a usar o Ikaro', 'btn-secondary') : btn('Colocar no ar', 'publish', 'btn-primary') + btn('Voltar', 'back') + home('Salvar sem publicar', 'text');
   return btn('Continuar', 'next', 'btn-primary') + btn('Voltar', 'back');
 }
 function resultHtml() {
@@ -804,23 +931,25 @@ function render() {
   const expanded = [...document.querySelectorAll('details[data-options][open]')].map(d=>d.dataset.options);
   syncTexts();
   const shell = el('manager-shell'), root = el('root');
+  const ae = document.activeElement, fk = ae && (ae.dataset?.in ? `[data-in="${ae.dataset.in}"]` : ae.dataset?.chk ? `[data-chk="${ae.dataset.chk}"]` : ae.dataset?.act ? `[data-act="${ae.dataset.act}"]` : '');
   root.replaceChildren(shell.content.cloneNode(true));
   root.querySelector('.topbar-page-title').textContent = 'Configuração guiada';
   for (const n of root.querySelectorAll('.sidebar-tenant-name,.topbar-tenant-name')) n.textContent = s.name;
   for (const n of root.querySelectorAll('.sidebar-logo,.topbar-logo-mark')) n.textContent = (s.name || 'I')[0];
   const sl = root.querySelector('.sidebar-tenant-slug'); if (sl) sl.textContent = '@' + slug();
   for (const a of root.querySelectorAll('.sidebar-nav-item')) a.classList.toggle('active', a.href.includes('configuracoes'));
-  const showInsp = s.step === 4, mobile = matchMedia('(max-width:1023px)').matches;
-  const title = s.step === 0 ? `Vamos colocar o ${esc(s.name)} no ar?` : s.published && s.step === 5 ? 'Seu link está no ar' : TITLES[s.step];
-  const sub = s.step > 0 ? `Etapa ${Math.min(s.step, 5)} de 5 · ${STEPS[s.step - 1][1]}` : '';
-  root.querySelector('.dashboard-body').innerHTML = `<div class="fb-layout"><div class="form-col">${tabs()}<h2 class="page-title" tabindex="-1">${title}</h2>${sub ? `<p class="form-hint" style="margin:0 0 1rem">${sub}</p>` : ''}<fieldset>${body()}</fieldset>${mobile && showInsp ? `<div id="inspector" class="card insp">${inspector()}</div>` : ''}<footer class="tools"><a href="index.html">Índice do protótipo</a><label><input type="checkbox" data-tool="aiDown" ${tools.aiDown ? 'checked' : ''}> Simular: sugestão automática indisponível</label><label><input type="checkbox" data-tool="failPublish" ${tools.failPublish ? 'checked' : ''}> Simular: falha ao publicar</label>${btn('Reiniciar', 'restart', 'text')}<small>Dados fictícios · nada é salvo, publicado ou enviado</small></footer></div>
-    <aside class="fb-pane" aria-label="Ações"><div class="card"><div class="fb-buttons" id="desktop-controls"></div><hr><p class="pane-hint">${s.step === 5 && s.published ? 'Seu site está publicado. Para editar ou despublicar, use a página do Hotsite.' : HINTS[s.step]}</p></div><div id="desktop-result"></div>${!mobile && showInsp ? `<div id="inspector" class="card insp">${inspector()}</div>` : ''}</aside></div>`;
+  const showInsp = s.step === 5, mobile = matchMedia('(max-width:1023px)').matches;
+  const title = s.step === 0 ? `Vamos colocar o ${esc(s.name)} no ar?` : s.published && s.step === 6 ? 'Seu link está no ar' : TITLES[s.step];
+  const sub = s.step > 0 ? `Etapa ${Math.min(s.step, 6)} de 6 · ${STEPS[s.step - 1][1]}${s.step < 6 ? ` · faltam cerca de ${minsLeft()} min` : ''}` : '';
+  root.querySelector('.dashboard-body').innerHTML = `<div class="fb-layout"><div class="form-col">${tabs()}<h2 class="page-title" tabindex="-1">${title}</h2>${sub ? `<p class="form-hint" style="margin:0 0 1rem">${sub}</p>` : ''}<fieldset>${body()}</fieldset>${mobile && showInsp ? `<div id="inspector" class="card insp">${inspector()}</div>` : ''}<footer class="tools"><a href="index.html">Índice do protótipo</a><label><input type="checkbox" data-tool="aiDown" ${tools.aiDown ? 'checked' : ''}> Simular: sugestão automática indisponível</label><label><input type="checkbox" data-tool="failPublish" ${tools.failPublish ? 'checked' : ''}> Simular: falha ao publicar</label><label><input type="checkbox" data-tool="failSave" ${tools.failSave ? 'checked' : ''}> Simular: falha ao salvar o rascunho</label><label><input type="checkbox" data-tool="cepNotFound" ${tools.cepNotFound ? 'checked' : ''}> Simular: CEP não encontrado</label>${btn('Reiniciar', 'restart', 'text')}<small>Dados fictícios · o rascunho fica só nesta aba do navegador; nada é publicado ou enviado</small></footer></div>
+    <aside class="fb-pane" aria-label="Ações"><div class="card"><div class="fb-buttons" id="desktop-controls"></div><hr><p class="pane-hint">${s.step === 6 && s.published ? 'Seu site está publicado. Para editar ou despublicar, use a página do Hotsite.' : HINTS[s.step]}</p></div><div id="desktop-result"></div>${!mobile && showInsp ? `<div id="inspector" class="card insp">${inspector()}</div>` : ''}</aside></div>`;
   root.insertAdjacentHTML('beforeend', '<div class="fb-mobile-bar"><div id="mobile-result"></div><div id="mobile-controls" class="fb-buttons"></div></div>');
   el(mobile ? 'mobile-controls' : 'desktop-controls').innerHTML = controls();
   el(mobile ? 'mobile-result' : 'desktop-result').innerHTML = resultHtml();
   if (mobile) { const c = el('mobile-controls'); const sec = c.querySelector('.btn-secondary'); if (sec) c.prepend(sec); }
   for (const d of document.querySelectorAll('details[data-options]')) if (expanded.includes(d.dataset.options)) d.open=true;
   document.title = TITLES[s.step] + ' · Ikaro';
+  if (fk) { try { const n = document.querySelector(fk); if (n) n.focus({ preventScroll: true }); } catch (e) { /* selector not valid */ } }
 }
 function refreshLive() {
   syncTexts();
@@ -830,8 +959,22 @@ function refreshLive() {
   document.querySelectorAll('[data-act^="buf:"]').forEach((b) => { const on_ = Number(s.buffer) === Number(b.dataset.act.split(':')[1]); b.classList.toggle('active', on_); b.setAttribute('aria-pressed', on_); });
 }
 /* ---------- behavior ---------- */
+/* autosave: the draft is saved at every step change and restored on return. sessionStorage stands in for the server draft (CAND-18, A05) */
+const DRAFT_KEY = 'ikaro-quickstart-draft-v2';
+const persist = !q.get('category') && !q.get('fresh');
+function save() { if (tools.failSave) { ui.error = 'Não conseguimos salvar o rascunho agora. Suas respostas continuam nesta tela e tentaremos de novo na próxima etapa.'; return; } if (persist) try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable: the prototype still works */ } }
+function restore() {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+    if (!d || d.v !== 2 || !(d.step > 0 && d.step <= 6) || !CATS[d.cat] || !Array.isArray(d.services)) return;
+    s = Object.assign(fresh(), d, { undo: null });
+    uid = Math.max(uid, ...s.services.map((x) => x.id), 0) + 10;
+    ui.note = s.published ? '' : `Continuamos de onde você parou: etapa ${s.step} de 6.`;
+  } catch (e) { /* ignore a corrupt draft */ }
+}
+addEventListener('pagehide', save);
 function focusTitle() { window.scrollTo(0, 0); document.querySelector('.page-title')?.focus({ preventScroll: true }); }
-function go(n) { s.step = n; ui.error = ''; ui.fields = {}; ui.note = ''; render(); focusTitle(); }
+function go(n) { if (s.step === 4 && n > 4 && hasContact() && !s.contactTouched) s.modules.contact = true; s.step = n; ui.error = ''; ui.fields = {}; ui.note = ''; save(); render(); focusTitle(); }
 function next() { const v = validate(); if (v.msg) { ui.error = v.msg; ui.fields = v.f; render(); return; } go(s.step + 1); }
 function toggleSelect(list_, v) { const i = list_.indexOf(v); if (i >= 0) list_.splice(i, 1); else list_.push(v); }
 function setTeam(yes) {
@@ -839,30 +982,33 @@ function setTeam(yes) {
   for (const x of s.services) x.staff = yes ? profs().map((m) => m.id) : [];
   if (!yes) { s.useRoom = false; s.useEquip = false; s.rooms = []; s.equip = []; for (const x of s.services) { x.room = []; x.equip = []; } }
 }
-function sendInvite() {
-  const v = s.invite; v.err = {};
-  if (!v.first.trim()) v.err.first = 'Informe o nome.'; if (!v.last.trim()) v.err.last = 'Informe o sobrenome.';
-  if (!/^\S+@\S+\.\S+$/.test(v.email)) v.err.email = 'E-mail inválido.';
-  if (Object.keys(v.err).length) { render(); return; }
-  const id = 'inv' + ++uid; s.roster.push({ id, name: `${v.first.trim()} ${v.last.trim()}`, email: v.email.trim(), role: 'Equipe', pending: true, on: true });
-  for (const x of s.services) x.staff.push(id);
-  s.invite = null; render();
-}
 const acts = {
   start: () => go(1), next, back: () => go(Math.max(s.step - 1, 0)),
-  restart: () => { s = fresh(); ui = { generating: false, error: '', fields: {}, ai: false, note: '' }; render(); },
+  restart: () => { sessionStorage.removeItem(DRAFT_KEY); s = fresh(); ui = { generating: false, error: '', fields: {}, ai: false, note: '' }; render(); },
   addSvc: () => { s.services.push(newService('Novo serviço', 30)); render(); },
-  openInvite: () => { s.invite = { first: '', last: '', email: '', err: {} }; render(); }, cancelInvite: () => { s.invite = null; render(); }, sendInvite,
   copy: () => { ui.note = 'Link copiado (exemplo).'; render(); setTimeout(() => { ui.note = ''; render(); }, 1800); },
-  skipText: () => { syncTexts(false, true); s.generated = false; go(5); },
-  publish: () => { if (tools.failPublish) { ui.error = 'Não foi possível publicar agora. Suas respostas continuam salvas. Tente novamente.'; render(); return; } s.published = true; ui.error = ''; render(); focusTitle(); },
+  skipText: () => { if (Object.values(s.texts).some((v) => v.st === 'edit') && !confirm('Isso troca também os textos que você editou. Continuar?')) return; syncTexts(false, true); s.generated = false; ui.note = 'Usamos o texto padrão da sua categoria.'; render(); },
+  publish: () => { if (tools.failPublish) { ui.error = 'Não foi possível publicar agora. Suas respostas continuam salvas. Tente novamente.'; render(); return; } s.published = true; ui.error = ''; save(); render(); focusTitle(); },
   generate: () => generate(),
+  undoTpl: () => { const u = s.undo; if (!u) return; Object.assign(s, { template: u.template, texts: u.texts, generated: u.generated, brandColor: u.brandColor, sampleTestimonials: u.sampleTestimonials, modules: u.modules, undo: null }); render(); },
+  logo: () => { s.logo = !s.logo; render(); },
+  cep: () => { if (tools.cepNotFound) { ui.error = 'Não encontramos este CEP. Confira os números ou preencha o endereço à mão.'; ui.fields = { cep: 'CEP não encontrado.' }; render(); return; } const d = s.cep.replace(/\D/g, ''); if (d.length !== 8) { ui.error = 'Informe um CEP com 8 números.'; ui.fields = { cep: 'O CEP tem 8 números.' }; render(); return; } Object.assign(s, { street: 'Avenida Afonso Pena', district: 'Centro', city: 'Belo Horizonte', uf: 'MG' }); ui.error = ''; ui.fields = {}; ui.note = 'Endereço preenchido (exemplo). Confira o número.'; render(); },
 };
 function act(a) {
   const [n, ...r] = a.split(':');
   if (acts[n]) return acts[n]();
   const svc = (id) => s.services.find((x) => x.id == id);
-  if (n === 'cat') { setCategory(r[0]); ui.error = ''; ui.fields = {}; s.useRoom = false; s.useEquip = false; s.rooms = []; s.equip = []; s.services.forEach((x) => { x.room = [...s.rooms]; x.equip = [...s.equip]; x.staff = profs().map((m) => m.id); }); }
+  if (n === 'cat') { if (r[0] === s.cat) return; if (s.cat && !confirm('Trocar o tipo de negócio refaz a lista de serviços e os textos sugeridos. Continuar?')) return; setCategory(r[0]); ui.error = ''; ui.fields = {}; s.useRoom = false; s.useEquip = false; s.rooms = []; s.equip = []; s.services.forEach((x) => { x.room = [...s.rooms]; x.equip = [...s.equip]; x.staff = profs().map((m) => m.id); }); }
+  else if (n === 'tpl') {
+    const id = r[0] === 'none' ? null : r[0];
+    if (id !== s.template) {
+      if (Object.values(s.texts).some((v) => v.st === 'edit' || v.st === 'sug') && !confirm('Aplicar este modelo troca os textos do site, inclusive os que você escreveu ou aceitou. Dá para desfazer logo depois. Continuar?')) return;
+      s.undo = JSON.parse(JSON.stringify({ template: s.template, texts: s.texts, generated: s.generated, brandColor: s.brandColor, sampleTestimonials: s.sampleTestimonials, modules: s.modules }));
+      s.template = id; s.brandColor = null; s.generated = false; syncTexts(true, true);
+      const x = TPL.find((v) => v.id === id); if (!x?.sample && s.sampleTestimonials) s.modules.testimonials = false; s.sampleTestimonials = !!x?.sample; if (x?.sample) s.modules.testimonials = true;
+    }
+  }
+  else if (n === 'color') s.brandColor = r[0] || null;
   else if (n === 'goto') return go(Number(r[0]));
   else if (n === 'team') setTeam(r[0] === 'yes');
   else if (n === 'room') { s.useRoom = r[0] === 'yes';  s.services.forEach((x) => (x.room = [...s.rooms])); }
@@ -883,7 +1029,7 @@ function act(a) {
   else if (n === 'preset') { const P = [[[1, 1, 1, 1, 1, 0, 0], '09:00', '18:00'], [[1, 1, 1, 1, 1, 1, 0], '08:00', '18:00'], [[1, 1, 1, 1, 1, 1, 1], '09:00', '20:00']][r[0]]; s.hours = weekDays(P[0], P[1], P[2]); }
   else if (n === 'auto') { s.auto = r[0] === 'yes'; syncTexts(true); }
   else if (n === 'sec') { ui.sel = r[0] === 'none' ? null : r[0]; updateSite(); if (ui.sel && matchMedia('(max-width:1023px)').matches) el('inspector')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
-  else if (n === 'mod') { s.modules[r[0]] = !s.modules[r[0]]; if (ui.sel === r[0]) ui.sel = null; return updateSite(); }
+  else if (n === 'mod') { s.modules[r[0]] = !s.modules[r[0]]; if (r[0] === 'contact') s.contactTouched = true; if (ui.sel === r[0]) ui.sel = null; return updateSite(); }
   else if (n === 'regen') { const t = s.texts[r[0]]; t.i += 1; t.v = gen(r[0], t.i); t.st = tools.aiDown ? 'def' : 'sug'; ui.ai = tools.aiDown; if (tools.aiDown) t.v = gen(r[0], 0, true); }
   else if (n === 'reset') s.texts[r[0]] = { v: gen(r[0], 0, true), st: 'def', i: 0 };
   render();
@@ -900,9 +1046,9 @@ function generate() {
 }
 function onInput(e) {
   const t = e.target, k = t.dataset.in, p = k.split('.');
-  if (['name', 'whatsapp', 'desc', 'addRoom', 'addEquip'].includes(k)) { s[k] = t.value; if (k === 'name') syncTexts(true); }
+  if (k === 'find') { ui.find = t.value; el('cat-results').innerHTML = catResults(); return; }
+  if (['name', 'whatsapp', 'phone', 'cep', 'street', 'num', 'district', 'city', 'uf', 'insta', 'fb', 'desc', 'addRoom', 'addEquip'].includes(k)) { s[k] = t.value; if (k === 'name') syncTexts(true); }
   else if (k === 'buffer') s.buffer = t.value;
-  else if (p[0] === 'invite') s.invite[p[1]] = t.value;
   else if (p[0] === 'svc') { const x = s.services.find((v) => v.id == p[1]); x[p[2]] = t.value; }
   else if (p[0] === 'part') { const x = s.services.find((v) => v.id == p[1]); x.parts[Number(p[2])][Number(p[3])] = t.value; }
   else if (p[0] === 'hour') s.hours[Number(p[1])][p[2]] = t.value;
@@ -935,16 +1081,19 @@ matchMedia('(max-width:1023px)').addEventListener('change', render);
 
 /* ---------- boot: ?category=spa&step=3 (+ team=yes rooms=yes equipment=yes desc= published=yes state=aiDown) ---------- */
 (function boot() {
-  if (q.get('category') && CATS[q.get('category')]) {
-    setCategory(q.get('category'));
+  if (persist) restore();
+  const cp = CATS[q.get('category')] ? q.get('category') : (q.get('step') && !s.cat ? 'wash' : null);
+  if (!cp && q.get('step') && s.cat) { s.step = Math.min(6, Math.max(1, Number(q.get('step')) || 1)); s.published = s.step === 6 && q.get('published') === 'yes'; }
+  if (cp) {
+    setCategory(cp);
     if (q.get('team') === 'yes') { s.roster[1].on = true; setTeam(true); s.roster[1].on = true; s.services.forEach((x) => (x.staff = profs().map((m) => m.id))); }
     if (q.get('rooms') === 'yes') { s.useRoom = true; s.rooms = unitNames(cat().spaces[0] || 'Sala', 2); s.services.forEach((x) => (x.room = [...s.rooms])); }
     if (q.get('equipment') === 'yes') { s.useEquip = true; s.equip = unitNames(cat().gear[0] || 'Equipamento', 1); s.services.forEach((x) => (x.equip = [...s.equip])); }
-    const step = Math.min(5, Math.max(1, Number(q.get('step')) || 1));
+    const step = Math.min(6, Math.max(1, Number(q.get('step')) || 1));
     if (step > 2) s.services.forEach((x, i) => (x.price = String(40 + i * 30)));
     if (q.get('desc')) s.desc = q.get('desc');
     if (q.get('split') === 'yes' && s.services[0]) { const x = s.services[0]; x.split = true; x.parts = [['Primeira parte', 30, 5], ['Segunda parte', 60, 10]]; }
-    s.step = step; s.published = step === 5 && q.get('published') === 'yes';
+    s.step = step; s.published = step === 6 && q.get('published') === 'yes';
   }
   if (q.get('state') === 'aiDown') tools.aiDown = true;
   render();

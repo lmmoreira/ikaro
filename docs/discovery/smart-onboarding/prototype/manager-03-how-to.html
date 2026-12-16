@@ -427,11 +427,11 @@ const AGENDA = PROTO + 'staff/prototypes/agenda/';
 /* A lesson = ordered steps. Each step shows one REAL screen (page) unchanged and one highlighted area (rect, in the
    1280px desktop layout of that page; crop hides the prototype banners of the real files). */
 const LESSONS = [{
-  id: 'today', icon: '📅', title: 'Receber e decidir pedidos', sub: 'Seu “para hoje”: do pedido do cliente até a sua decisão.', min: 3, who: 'Todos',
+  id: 'today', icon: '📅', title: 'Do pedido ao atendimento', sub: 'Um agendamento do começo ao fim: o pedido do cliente, a sua decisão, o atendimento e os pontos.', min: 5, who: 'Todos',
   steps: [
-    { part: 'Como cliente', title: 'Comece como um cliente', page: BOOK + '01-service-selection.html', crop: 0, cropM: 0, h: 560, hm: 640, rect: [320, 188, 640, 284], tag: 'Escolha um serviço',
+    { part: 'Como cliente', title: 'Comece como um cliente: peça {svc}', page: BOOK + '01-service-selection.html', crop: 0, cropM: 0, h: 560, hm: 640, rect: [320, 188, 640, 284], tag: 'Escolha um serviço',
       text: 'Para ter o que decidir, o primeiro passo é fazer um pedido no seu próprio site. Veja o que o cliente enxerga e faça o mesmo.',
-      note: 'É um pedido de verdade: ele ocupa o horário e você recebe os e-mails. No fim da aula você pode cancelar.',
+      note: 'É um pedido de verdade: ele ocupa o horário e você recebe os e-mails. No fim da lição você pode cancelar.',
       open: { label: 'Abrir meu site', href: CUSTOMER_SITE } },
     { part: 'Como cliente', title: 'Escolha o dia e o horário', page: BOOK + '02-calendar-slot.html', crop: 0, cropM: 0, h: 560, hm: 640, rect: [320, 188, 620, 222], tag: 'Dia e horário',
       text: 'Os horários livres vêm das regras que você configurou: horário de funcionamento, duração do serviço e intervalo entre clientes.' },
@@ -448,18 +448,31 @@ const LESSONS = [{
     { part: 'Do seu lado', title: 'Veja o que será reservado', page: AGENDA + '01-booking-detail.html', crop: 69, cropM: 153, h: 780, hm: 780, rect: [256, 438, 632, 390], tag: 'O que será usado',
       text: 'O serviço, com preço e duração, e os recursos reservados para este atendimento.',
       points: ['Sala, equipamento e profissional: escolhidos pelo cliente ou atribuídos pelo sistema.', '“Do conjunto” quer dizer que só a quantidade é reservada.'] },
-    { part: 'Do seu lado', title: 'Decida', page: AGENDA + '01-booking-detail.html', crop: 69, cropM: 153, h: 780, hm: 780, rect: [896, 140, 368, 322], tag: 'Sua decisão', next: 'Aprovar o pedido',
-      text: 'Estas são as três respostas possíveis:',
+    { part: 'Do seu lado', title: 'Decida', page: AGENDA + '01-booking-detail.html', crop: 69, cropM: 153, h: 780, hm: 780, rect: [896, 140, 368, 322], tag: 'Sua decisão', next: 'Já aprovei',
+      act: 'Clique em “Aprovar agendamento”', target: [925, 203, 310, 52],
+      text: 'Estas são as três respostas possíveis para o pedido de {svc}:',
       points: ['<b>Aprovar agendamento:</b> quando você consegue atender. O sistema confere se o horário ainda está livre e o cliente recebe a confirmação por e-mail.', '<b>Rejeitar:</b> quando você não consegue atender.', '<b>Pedir mais informações:</b> quando falta algo para decidir.'] },
     { part: 'Do seu lado', title: 'Pronto: o cliente foi avisado', page: AGENDA + '02-approve-success.html', crop: 33, cropM: 52, h: 700, hm: 700, rect: [256, 104, 632, 140], tag: 'Aprovado',
       text: 'O horário ficou reservado no calendário e o cliente recebeu a confirmação por e-mail.' },
-    { part: 'Do seu lado', title: 'Era só para aprender? Cancele', page: AGENDA + '03-booking-detail-approved.html', crop: 69, cropM: 172, h: 780, hm: 780, rect: [916, 372, 328, 58], tag: 'Cancelar o teste', next: 'Concluir aula',
-      text: 'Se este pedido foi só um teste, cancele agora para liberar o horário. Se for um pedido real, siga com o atendimento.',
-      points: ['<b>Marcar concluído:</b> quando o atendimento terminar.', '<b>Cancelar agendamento:</b> o cliente é avisado por e-mail.'] },
+    { part: 'Como cliente de novo', title: 'O cliente vê o resultado', page: PROTO + 'customer/prototypes/minha-conta/02-agendamento-detail.html', crop: 36, cropM: 0, h: 560, hm: 640, rect: [1115, 42, 115, 49], tag: 'Aprovado',
+      text: 'Em Minha conta, o cliente vê o pedido como Aprovado, com data, hora e o que foi reservado. Ali ele também pode reagendar ou cancelar.',
+      points: ['Se você rejeitasse, ele veria o pedido como recusado.', 'Se você pedisse mais informações, ele poderia responder ali mesmo.'] },
+    { part: 'Do seu lado', title: 'Era só um teste? Cancele', page: AGENDA + '03-booking-detail-approved.html', crop: 69, cropM: 172, h: 780, hm: 780, rect: [916, 372, 328, 58], tag: 'Cancelar o teste', next: 'É um pedido real, seguir',
+      text: 'Se este pedido foi só um teste, cancele agora para liberar o horário. O cliente é avisado por e-mail. Se for um pedido real, siga para o atendimento.' },
+    { part: 'Depois do atendimento', title: 'Marque como concluído', page: AGENDA + '03-booking-detail-approved.html', crop: 69, cropM: 172, h: 780, hm: 780, rect: [915, 195, 330, 68], tag: 'Marcar concluído', next: 'Já marquei',
+      act: 'Clique em “Marcar concluído”', target: [925, 203, 310, 52],
+      text: 'Quando o atendimento terminar, marque como concluído. Só um agendamento aprovado pode ser concluído.',
+      points: ['Se o cliente não apareceu, o caminho é “Não compareceu”, disponível só depois do horário de término.'] },
+    { part: 'Depois do atendimento', title: 'Concluído: o cliente ganha pontos', page: AGENDA + '03h-booking-detail-completed.html', crop: 69, cropM: 172, h: 780, hm: 780, rect: [280, 188, 586, 42], tag: 'Pontos concedidos', next: 'Concluir aula',
+      text: 'O agendamento fica Concluído, somente para leitura, e a fidelidade do cliente é atualizada. Esse é o ciclo completo de um agendamento.' },
   ],
 }];
 
 const q = new URLSearchParams(location.search);
+/* the lesson steps are the same for every business; only the example wording comes from the category (operator catalog content) */
+const SVC = { wash: 'Lavagem completa', salon: 'Corte', pet: 'Banho e tosa', clinic: 'Consulta', spa: 'Massagem', law: 'Consulta inicial', nails: 'Manicure', tattoo: 'Sessão de tatuagem', photo: 'Ensaio', rental: 'Reserva de 1 hora', garage: 'Revisão', vet: 'Consulta', cowork: 'Sala de reunião (1 hora)' };
+const svcName = SVC[q.get('category')] || 'um serviço seu';
+const T = (v) => String(v ?? '').replaceAll('{svc}', svcName);
 const el = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const isMobile = () => matchMedia('(max-width:1023px)').matches;
@@ -470,31 +483,33 @@ const lessonOf = (id) => LESSONS.find((l) => l.id === id);
 function indexHtml() {
   const lessons = LESSONS.map((l) => `<button type="button" class="card step-link lesson-card" data-act="open:${l.id}"><span class="lesson-card-head"><b>${l.icon} ${esc(l.title)}</b><span class="role-badge">${esc(l.who)}</span>${done.has(l.id) ? '<span class="badge-done">Feito ✓</span>' : ''}</span><br><small>${esc(l.sub)} ${l.min} min · telas reais do seu painel.</small></button>`).join('');
   return `<div class="form-col howto-index">${banner ? `<div class="fb fb-success" role="status"><span>${esc(banner)}</span></div>` : ''}<h2 class="page-title" tabindex="-1">Como fazer</h2>
-    <p class="form-hint" style="margin:0 0 1rem">Aprenda fazendo, no seu próprio negócio. As aulas mostram as telas reais do painel e apontam onde olhar.</p>
-    <p class="section-divider">Aulas guiadas</p>${lessons}
+    <p class="form-hint" style="margin:0 0 1rem">Aprenda fazendo, no seu próprio negócio. As lições ficam sobre as telas reais do painel, apontam onde olhar e avançam quando você faz a ação.</p>
+    <p class="section-divider">Lições guiadas</p>${lessons}
     <p class="section-divider">Próximos passos</p>
     ${CARDS}</div>`;
 }
-const CARDS = `<a class="card step-link" href="${HOTSITE_EDITOR}"><b>🎨 Personalizar o site no editor</b><br><small>Estilos, logo, cores e fotos. Abre o editor do Hotsite.</small></a>
+const CARDS = `<a class="card step-link" href="${HOTSITE_EDITOR}"><b>🎨 Personalizar o site no editor</b><br><small>Layout, fotos e módulos em detalhe. Abre o editor do Hotsite.</small></a>
     <a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-hotsite.html" target="_blank" rel="noopener"><b>👀 Ver como cliente</b><br><small>Abre o seu site como um cliente que ainda não entrou.</small></a>
     <a class="card step-link" href="../../../../journeys/customer/prototypes/login/00-login.html" target="_blank" rel="noopener"><b>🔑 Entrar como cliente</b><br><small>Entre com o Google na área do cliente (Minha conta) do seu site. Use uma janela anônima para manter o painel aberto.</small></a>
-    <a class="card step-link" href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"><b>⚙️ Completar contato e endereço</b><br><small>Telefone, endereço e redes sociais em Configurações.</small></a>`;
+    <a class="card step-link" href="../../../../journeys/manager/prototypes/configuracoes/01-settings-form.html"><b>⚙️ Atualizar contato e endereço</b><br><small>Telefone, endereço e redes sociais em Configurações.</small></a>`;
 
 function lessonHtml() {
   const L = lessonOf(lessonId), S = L.steps[idx], n = L.steps.length, mobile = isMobile();
   const sw = mobile ? 390 : 1280, crop = mobile ? S.cropM : S.crop, h = mobile ? S.hm : S.h, [x, y, w, hh] = S.rect;
   const ty = y - crop, below = ty < 36;
-  const hl = mobile ? '' : `<div class="hl" style="left:${x}px;top:${ty}px;width:${w}px;height:${hh}px"><span class="hl-tag" style="${below ? `top:${hh + 8}px` : 'top:-34px'}">${esc(S.tag)}</span></div>`;
+  const hot = !mobile && S.target ? `<button type="button" class="hot" data-act="next" aria-label="${esc(S.act)}" style="left:${S.target[0]}px;top:${S.target[1] - crop}px;width:${S.target[2]}px;height:${S.target[3]}px"></button>` : '';
+  const hl = mobile ? '' : `<div class="hl" style="left:${x}px;top:${ty}px;width:${w}px;height:${hh}px"><span class="hl-tag" style="${below ? `top:${hh + 8}px` : 'top:-34px'}">${esc(T(S.tag))}</span></div>${hot}`;
   const dots = L.steps.map((s, i) => `<button type="button" class="dot${i === idx ? ' on' : i < idx ? ' past' : ''}${i && s.part !== L.steps[i - 1].part ? ' gap' : ''}" data-act="goto:${i}" aria-label="Passo ${i + 1}: ${esc(s.title)}" aria-current="${i === idx}"></button>`).join('');
-  const actions = (idx ? `<button type="button" class="btn-secondary" data-act="back">Voltar</button>` : '') + `<button type="button" class="btn-primary" data-act="next">${esc(S.next || 'Próximo')}</button>`;
+  const actions = (idx ? `<button type="button" class="btn-secondary" data-act="back">Voltar</button>` : '') + `<button type="button" class="${S.act ? 'btn-secondary' : 'btn-primary'}" data-act="next">${esc(S.next || 'Próximo')}</button>`;
   return `<div class="lesson-bar card"><div class="lesson-meta"><span class="lesson-part">${esc(S.part)}</span><span class="lesson-count">Passo ${idx + 1} de ${n} · ${esc(L.title)}</span></div>
-      <h2 class="page-title" tabindex="-1">${esc(S.title)}</h2><p class="lesson-text">${esc(S.text)}</p>
-      ${S.points ? `<ul class="lesson-points">${S.points.map((p) => `<li>${p}</li>`).join('')}</ul>` : ''}
+      <h2 class="page-title" tabindex="-1">${esc(T(S.title))}</h2><p class="lesson-text">${esc(T(S.text))}</p>
+      ${S.act ? `<p class="lesson-do"><b>Sua vez:</b> ${esc(S.act)}</p>` : ''}
+      ${S.points ? `<ul class="lesson-points">${S.points.map((p) => `<li>${T(p)}</li>`).join('')}</ul>` : ''}
       ${S.note ? `<div class="summary lesson-note">${esc(S.note)}</div>` : ''}
       ${S.open ? `<p style="margin:.5rem 0 0"><a class="btn-secondary" href="${S.open.href}" target="_blank" rel="noopener">${esc(S.open.label)}</a></p>` : ''}
-      <div class="lesson-foot"><div class="dots" role="group" aria-label="Passos da aula">${dots}</div>${mobile ? '' : `<div class="lesson-actions">${actions}<button type="button" class="text" data-act="exit">Sair da aula</button></div>`}</div></div>
+      <div class="lesson-foot"><div class="dots" role="group" aria-label="Passos da lição">${dots}</div>${mobile ? '' : `<div class="lesson-actions">${actions}<button type="button" class="text" data-act="exit">Sair da lição</button></div>`}</div></div>
     <div class="howto-wrap"><div class="howto-stage" data-w="${sw}" data-h="${h}" style="width:${sw}px;height:${h}px"><iframe src="${S.page}" title="Tela real: ${esc(S.title)}" tabindex="-1" style="top:${-crop}px;width:${sw}px;height:${h + crop}px"></iframe>${hl}</div></div>
-    <p class="form-hint">Esta é a tela real, sem alterações. ${mobile ? '' : 'A área em destaque é onde olhar. '}Nesta aula você só observa.${mobile ? '' : ' Use as setas do teclado para avançar.'}</p>`;
+    <p class="form-hint">Esta é a tela real, sem alterações. ${mobile ? '' : 'A área em destaque é onde olhar. '}${S.act ? 'No painel de verdade, o guia avança quando você faz a ação. Aqui, clique na área destacada para simular.' : 'Neste passo você só observa.'}${mobile ? '' : ' Use as setas do teclado para avançar.'}</p>`;
 }
 function fit() {
   const wrap = document.querySelector('.howto-wrap'); if (!wrap) return;
@@ -516,7 +531,7 @@ function render() {
 }
 function openLesson(id, step = 0) { view = 'lesson'; lessonId = id; idx = step; banner = ''; render(); window.scrollTo(0, 0); document.querySelector('.page-title')?.focus({ preventScroll: true }); }
 function leave(msg = '') { view = 'index'; banner = msg; render(); window.scrollTo(0, 0); }
-function next() { const n = lessonOf(lessonId).steps.length; if (idx < n - 1) { idx++; render(); document.querySelector('.page-title')?.focus({ preventScroll: true }); } else { done.add(lessonId); leave('Aula concluída: ' + lessonOf(lessonId).title + '. Você pode refazê-la quando quiser.'); } }
+function next() { const n = lessonOf(lessonId).steps.length; if (idx < n - 1) { idx++; render(); document.querySelector('.page-title')?.focus({ preventScroll: true }); } else { done.add(lessonId); leave('Lição concluída: ' + lessonOf(lessonId).title + '. Você pode refazê-la quando quiser.'); } }
 function back() { if (idx > 0) { idx--; render(); document.querySelector('.page-title')?.focus({ preventScroll: true }); } }
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return;

@@ -1,23 +1,23 @@
 # Smart onboarding architecture
 
-[Smart onboarding](smart-onboarding.md) · Design options to validate · 2026-12-14
+[Smart onboarding](smart-onboarding.md) · Design options, updated 2026-12-16 · see [Implementation design](smart-onboarding_IMPLEMENTATION.md)
 
 ## Where changes live
 
 | Information                                                             | Proposed home                            | Change mechanism                              |
 | ----------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
 | Available question types, meanings, dependencies and allowed conditions | Version-controlled typed registry        | Reviewed deployment                           |
-| Categories, suggestions, ordering and composition of existing blocks    | Versioned operator catalog in PostgreSQL | Operator preview and publish                  |
+| Categories, synonyms, suggestions and per-category question content     | Versioned package read through a Platform port (decision 2026-12-16) | Reviewed change and deploy                    |
 | Shared interface labels                                                 | Existing i18n packages                   | Ship both locales together                    |
-| Editable catalog content                                                | Localized catalog values                 | Validate pt-BR and English before publishing  |
+| Catalogue copy                                                          | Package copy files, pt-BR and en         | Build-time key parity check                   |
 | Answers, resume position and progress                                   | Tenant-scoped server draft               | Save through authenticated manager operations |
 | Applied schedules, resources, services and website                      | Existing owning domains                  | Authorized domain use cases                   |
 | Suggested website text                                                  | Platform model-provider port, per call   | Manager accepts or edits before it is saved   |
-| Per-category question content: space and equipment kinds, why-text, stage and buffer examples | Operator catalog, with the category suggestions | Operator preview and publish                  |
+| Hours, approval mode, buffer, contact data                              | Existing tenant settings                 | Saved when each step is finished              |
 | Lesson definitions (steps, screens, anchors, copy)                      | Version-controlled content in the web app | Reviewed deployment, both locales together    |
 | A user's finished lessons                                               | Open: per user, not in the tenant draft  | See the data model note                       |
 
-**Extension example.** An operator can add an existing equipment question to a pet shop journey. A developer adding a new answer that changes availability must define its meaning, validation, domain mapping, localized control and tests. Reordering a supported block should require no deployment when its prerequisites remain satisfied.
+**Extension example.** A developer can add an existing equipment question to a pet shop entry by editing its definition and copy files. A developer adding a new answer that changes availability must also define its meaning, validation, domain mapping, localized control and tests.
 
 ## Resolve the journey
 
@@ -27,7 +27,7 @@ When “solo” becomes “team”, expose professional eligibility. When the an
 
 ## Golden path and website text drafting
 
-The [golden path](prototype/manager-02-quick-start.html) is a presentation of the same blocks and shared draft, not a second setup model: five steps over the resolved journey, follow-up questions revealed in place by the answer that needs them. A manager who needs a deeper shape reaches the full journey from the same draft.
+The [golden path](prototype/manager-02-quick-start.html) is a presentation of the same blocks and shared draft, not a second setup model: six steps (business, services, hours, contact, site, live) over the resolved journey, follow-up questions revealed in place by the answer that needs them. A manager who needs a deeper shape reaches the full journey from the same draft.
 
 Website text is the one place a model is used (decision revised on 2026-12-14). Keep it behind the existing Platform model-provider port and out of every decision: it drafts copy for hero, about and how-it-works from the manager's own description. A failure, timeout or exhausted budget falls back to the preset's default copy and never blocks setup. Nothing a model returns is saved or published without the manager's review. Open spikes: whether the chat-shaped provider port and the chatbot's accounting fit a single-turn drafting call, and where the per-tenant budget lives so drafting cannot consume the public chatbot's.
 
@@ -43,27 +43,24 @@ Lessons are content plus a presentation layer over the live screens, not a secon
 
 ## Persistence and access
 
-- Investigate an operator-owned catalog under the platform owner's tenant with an explicit published projection for consuming tenants. Resolve how distribution works within tenant isolation before selecting storage. No unscoped tenant reads or manager access to operator drafts.
-- Model a draft with tenant ID, draft ID, creating manager, definition version, stable step ID, revision, status, timestamps and schema-validated answers. Compare versioned JSONB sections with normalized repeated items. Keep temporary answers outside permanent tenant settings.
+- The catalogue is a package, so it needs no tenant isolation and no distribution. A draft stores the category key and the catalogue version it started from.
+- A draft has a tenant ID, draft ID, creating manager, stable step ID, revision, status, timestamps and schema-validated answers. Hours and contact are not stored in it: they go to tenant settings when their step is finished. Keep temporary answers out of permanent tenant settings.
 - Any current manager of the same tenant may resume the shared draft. Check manager access and tenant scope on every read and write. Use tenant-first indexes and composite references within the tenant. Keep personal data out of analytics.
-- Save acknowledged changes server-side so the manager can switch devices. Reject stale revisions and let the manager compare changes. Never report a failed save as complete. Decide retention for abandoned drafts.
-- Keep an in-progress definition stable across releases. Revalidate current permissions and domain constraints before apply. Explain incompatible answers and reopen only affected steps. A catalog rollback must leave applied tenant data intact.
+- Save acknowledged changes server-side so the manager can switch devices, at every step change and on page close with the expected revision. Reject stale revisions and let the manager compare changes. Never report a failed save as complete.
+- Keep an in-progress definition stable across releases. Revalidate current permissions and domain constraints before apply. Explain incompatible answers and reopen only affected steps.
 
 ## First setup versus reopening
 
 [UC-075](../../USE_CASES.md) and [M24-S21/S22](../../../plan/M24-MULTIVERTICAL-CLASSES-SESSIONS.md) describe planned initial bootstrap. Before promotion reconcile their minimum-answer contract, post-creation review and already-configured rejection with the richer journey.
 
-1. **Propose.** Derive an editable plan without live changes. Validate each preset's answers explicitly. Resolve existing location and staff identities before creating anything.
-2. **Apply scheduling.** Preserve atomicity for the Booking graph. Define retry identity and conflict handling for simultaneous submissions. Re-read current state before applying. Publish committed events through existing mechanisms.
-3. **Coordinate other domains.** Determine ownership of hours, professional registration and website edits. Keep remote calls outside database transactions. If the site step fails after scheduling succeeds, resume the failed step and show what was saved. Publication remains explicit.
-4. **Reopen from Settings.** Read current business data and propose only selected differences. Preserve manual edits and existing bookings. Use update operations and existing future-commitment checks. Never replay initial creation against a live tenant.
+1. **Propose.** Derive an editable plan without live changes. Validate each category's answers explicitly. Resolve existing staff identities before creating anything.
+2. **Save the business settings.** Hours and contact are saved through the existing settings update when their steps are finished, hours before any resource is created.
+3. **Apply the Booking graph.** One transaction creates resources, services, requirements, legs, policy and the replay receipt. Define retry identity and conflict handling for simultaneous submissions and re-read current state before applying. Network work runs after commit.
+4. **Site and publication.** Saving and publishing the site use the existing operations and stay explicit. If the site step fails after scheduling succeeded, resume that step and show what was saved.
+5. **Reopen from Settings.** Read current business data and propose only selected differences. Preserve manual edits and existing bookings. Use update operations and existing future-commitment checks. Never replay initial creation against a live tenant.
 
-The [resource form](../../../apps/web/features/booking/components/dashboard/resources/ResourceCreateForm.tsx) requires a staff reference for a staff resource. Active managers and staff are eligible before first login. No supported path for creating a name-only professional without invitation was found. A draft name alone cannot authorize access.
-
-## Rehearsal boundary
-
-First investigate an authenticated preview using the existing [availability read](../../../apps/backend/src/contexts/booking/application/use-cases/get-availability.use-case.ts) after setup, with a transient example confirmation and manager view. No booking command, reservation, approval mutation, event or notification. An illustrative state must never promise a successful future write. Compare the preview with real booking behavior in isolated tests.
+The [resource form](../../../apps/web/features/booking/components/dashboard/resources/ResourceCreateForm.tsx) requires a staff reference for a staff resource. Active managers and staff are eligible before first login, so the wizard lists people who already exist and sends the manager to Equipe to invite the rest. No supported path for creating a name-only professional without invitation was found, and the wizard does not create one. A draft name alone cannot authorize access.
 
 ## Evidence before promotion
 
-Test stale drafts, repeated apply, invalid catalog references, access changes, tenant isolation and interrupted website setup. Verify a trial rehearsal leaves bookings, occupancy, messages, loyalty and production business metrics unchanged. Resolve ownership and transaction boundaries before proposing migrations or endpoints.
+Test stale drafts, repeated apply, an unknown category key, access changes, tenant isolation, autosave conflicts and interrupted website setup. Resolve ownership and transaction boundaries before proposing migrations or endpoints.

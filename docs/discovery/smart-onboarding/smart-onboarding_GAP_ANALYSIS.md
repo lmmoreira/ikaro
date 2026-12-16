@@ -22,11 +22,11 @@
 
 ## Pre-promotion experiments
 
-1. **Atomic setup.** Trace tenant hours, services, requirements, locks and event emission through a failed third service. Prove rollback or agree on a canonical change. A sequence of BFF writes cannot deliver rollback.
-2. **Team without a login.** Inspect identity lookup, invitation delivery and deactivation. The current supported path covers existing active records only. Estimate a distinct scheduling-only professional lifecycle separately if required. Never use a fake address or mislabel a person as equipment.
+1. **Atomic setup (narrowed 2026-12-16).** Only the Booking graph is atomic: hours and contact are saved per step. Trace resources, services, requirements, legs, the batched staff lock and the receipt through a failed third service, and prove rollback. A sequence of BFF writes cannot deliver it, so a new Booking use case is needed. Verified: service creation and requirement setting are separate calls today and requirements need existing resources.
+2. **Team without a login.** Settled for this scope on 2026-12-16: the wizard references only people who already exist (a pending invitation counts, verified in `BookingStaffAdapter`) and sends the manager to Equipe to invite the rest. A scheduling-only professional lifecycle stays out. Never use a fake address or mislabel a person as equipment.
 3. **Spa feasibility.** Request a continuous therapist across nonadjacent stages and a held room over a gap. Validate with the scheduling engine. If unsupported, explain before review and capture separate scope.
-4. **Catalog distribution.** Prove a regular tenant can read only published content through the approved tenant-scoped read path. No cross-tenant draft lookup or direct cross-context joins.
-5. **Simulation parity.** Compare the rehearsal result and real submission in isolated tests for manual and automatic decisions, intake requirements, expired slots and ineligible services. Show uncertainty where submission-time checks cannot run.
+4. **Catalog distribution.** Closed on 2026-12-16: the catalogue is a package, so there is nothing to distribute. What remains is the package build check (both locales share the same keys) and a port that keeps a database possible later.
+5. **Simulation parity.** Closed on 2026-12-16: the rehearsal is dropped, so no parity test is needed.
 
 ## Como fazer and capacity questions
 

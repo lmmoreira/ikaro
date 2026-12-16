@@ -1,8 +1,12 @@
 # Delivery options and sizing
 
-[Discovery](smart-onboarding.md) · Planning hypothesis · 2026-12-14 · No assigned milestone numbers
+[Discovery](smart-onboarding.md) · Planning hypothesis, revised 2026-12-16 · No assigned milestone numbers (M28–M30 are reserved)
 
-## Recommendation
+## Revised 2026-12-16
+
+Superseded by the decisions in the [discovery](smart-onboarding.md) and the [implementation design](smart-onboarding_IMPLEMENTATION.md): the catalogue is a package (group A loses operator authoring and distribution), the rehearsal is dropped (group C loses its rehearsal stories), hours and contact are saved per step, the wizard never invites, and CAND-21/22 (contact, demand) are added. The implementation design carries a current story cut of about 22–26 stories plus about 8 for Como fazer. The table below is the earlier estimate, kept for comparison, and is not updated.
+
+## Recommendation (earlier)
 
 Deliver an appointment pilot end to end before expanding complexity. A solo operator should be able to get from the first manager login to a bookable service, optionally personalize a site and rehearse the customer flow. Ship a small editable catalog with that path to prove that operator changes work without deployment. Then extend the same blocks to teams, complex assignments and live changes. Keep M26 launch requirements independent.
 
@@ -60,7 +64,7 @@ Two additions after the estimate are **not counted**: the adaptive capacity ques
 
 1. Walk through [prototype](prototype/index.html) on phone and desktop with a new manager. Observe unprompted completion, unnecessary questions, price mistakes, preview comprehension and exit/resume.
 2. Test empty hours, simultaneous edits, denied access, missing templates, unavailable slots, changes after review and disconnect between commit and receipt.
-3. Record entry, deferral, first preview, valid plan, verified availability, first rehearsal and actual publication as distinct observations. Record the first real booking from the real booking stream only. Do not log names, draft answers, contacts or entered prices.
+3. Record entry, deferral, each step reached, valid plan, apply, publication and the start of the first Como fazer lesson as distinct observations. Record the first real booking from the real booking stream only. Do not log names, draft answers, contacts or entered prices.
 4. Stage rollout by supported business shape. Keep the dashboard available if guided setup is disabled. Preserve draft reads and existing applied data on rollback. Verify M27 retention and purge coverage before storing customer drafts.
 5. Compare completion and support interventions against assisted manual setup. No measured conversion or time saving is claimed yet.
 

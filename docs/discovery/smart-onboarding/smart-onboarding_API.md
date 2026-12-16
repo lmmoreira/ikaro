@@ -1,38 +1,31 @@
 # Guided setup contracts for review
 
-[Discovery](smart-onboarding.md) · All routes under onboarding below are proposals unless marked planned. Paths omit transport prefixes. Resolve exact DTOs and policies before canonical promotion.
+[Discovery](smart-onboarding.md) · All routes under onboarding below are proposals unless marked planned. Updated 2026-12-16: the catalogue is a package (no operator routes), rehearsal is dropped (no A09), hours and contact use the existing settings update. Paths omit transport prefixes. Resolve exact DTOs and policies before canonical promotion.
 
 ## Transport and authority
 
 Manager operations use the authenticated dashboard session. Resolve tenant, actor, role, locale and features on the server. No client tenant override. Use existing BFF session handling and actor forwarding, typed DTOs, per-route access declarations and existing web transport helpers. Never duplicate entitlement logic in the BFF. A different tenant's draft is inaccessible even when the same human belongs to both.
 
-Operator operations follow the M26-S42 platform owner guard. Managers see only their published catalog projection. No public setup endpoint. Simulated customer screens retain the manager session. Never grant a new route around suspended-tenant enforcement.
+There are no operator operations: the catalogue ships in a package. No public setup endpoint. Every new backend route declares its feature requirement and suspension policy (the `tenant-access-route-metadata` detector). A step whose feature the plan lacks (settings and site need `HOTSITE`, the Booking apply needs `BOOKING`) is shown as locked, never as a failure at the end. Never grant a new route around suspended-tenant enforcement.
 
 ## Screen reads and commands
 
 | ID  | Proposed method and route                     | Input and successful result                                                                                                                                                          |
 | --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A01 | GET /onboarding                               | 200 eligibility, current draft summary, next visible block, completed sections, available actions, existing setup indicator and safe return route                                    |
-| A02 | GET /onboarding/catalog                       | Locale and optional search. 200 available categories and current versions, translated suggestions, supported blocks and fallback. No hidden drafts.                                  |
-| A03 | POST /onboarding/drafts                       | mode initial or reconfigure, optional selected area. 201 new shared draft or 200 existing active draft. Snapshot existing configuration for edits.                                   |
+| A01 | GET /onboarding                               | 200 eligibility under the [first-run rule](smart-onboarding_IMPLEMENTATION.md#first-run-entry) (landing only, no service, no non-location resource, unpublished site, no deferred or finished draft), current draft summary, resume step, locked steps and safe return route. A BFF composition of existing reads |
+| A02 | GET /onboarding/catalog                       | Locale. 200 the whole catalogue (13 types plus Outro), translated names, synonyms, suggestions, per-category question content, recommended template key and default copy, with the package version. Search runs in the browser. No hidden drafts. |
+| A03 | POST /onboarding/drafts                       | mode initial or reconfigure, optional selected area. 201 new shared draft or 200 existing active draft (idempotent). Snapshot existing configuration for edits. Dismissing the wizard sets the draft to DEFERRED. |
 | A04 | GET /onboarding/drafts/:id                    | 200 authorized answers, stable item IDs, pinned version, revision, server validation, editor display label and permitted next steps                                                  |
-| A05 | PATCH /onboarding/drafts/:id                  | Expected revision, block ID, typed block value, intent save or defer. 200 revised draft summary, invalidated sections, next visible block. Persist incomplete values only as drafts. |
+| A05 | PATCH /onboarding/drafts/:id                  | Expected revision, block ID, typed block value, intent save or defer. Called on every step change and, with `keepalive`, when the page closes. 200 revised draft summary, invalidated sections, next visible block. A stale revision is 409 and a close-time save that conflicts is dropped. Persist incomplete values only as drafts. Hours and contact are **not** blocks of the draft. |
 | A06 | POST /onboarding/drafts/:id/review            | Draft revision. 200 normalized plan, source versions, unresolved references, proposed creates and updates, warnings and blockers. No writes.                                         |
-| A07 | POST /onboarding/bootstrap                    | Planned UC-075 initial apply. Existing proposal accepts presetId plus answers. Reconcile a revision-bound, idempotent submission below. 201 created IDs, review and receipt.         |
+| A07 | POST /onboarding/bootstrap                    | Planned UC-075 initial apply of the **Booking graph only**. Draft ID, expected revision and request ID. The BFF reads the draft and sends the plan, the backend re-validates everything. 201 created IDs, review and receipt. Replay returns the original IDs. Already configured is a conflict. |
 | A08 | GET /onboarding/drafts/:id/readiness          | 200 independent checks for scheduling, availability, website state and next actions. A fully booked week is distinct from invalid setup.                                             |
-| A09 | POST /onboarding/drafts/:id/rehearsal         | Service, date, permitted selections and optional slot. 200 transient summary, expected policy outcome and limitations. No reservation or notification.                               |
 | A10 | POST /onboarding/drafts/:id/changes           | Expected revision, source versions, accepted change IDs and request ID. 200 applied areas, conflicts, pending work and refreshed state. Reuses update rules.                         |
 | A11 | POST /onboarding/drafts/:id/finish            | Revision and optional deferred sections. 200 final checklist and remaining tasks. Completion never implies site publication.                                                         |
-| A12 | POST /onboarding/drafts/:id/website-text      | Revision, selected sections, description and optional field to regenerate. 200 text per field with source auto. 200 unavailable with preset default copy on provider failure. No write.  |
-| P01 | GET /platform/onboarding/presets              | Owner list with state, locale coverage, draft and active versions                                                                                                                    |
-| P02 | POST /platform/onboarding/presets             | Stable key and optional source version for duplication. 201 editable version                                                                                                         |
-| P03 | GET /platform/onboarding/presets/:id          | Draft, supported block dependencies, templates and version history                                                                                                                   |
-| P04 | PUT /platform/onboarding/presets/:id/draft    | Expected revision and complete typed definition. 200 saved revision, missing translations and invalid references                                                                     |
-| P05 | POST /platform/onboarding/presets/:id/preview | Revision and example answers. 200 resolved journey and validation diagnostics without creating a tenant draft                                                                        |
-| P06 | POST /platform/onboarding/presets/:id/publish | Expected revision and request ID. 200 immutable release number, effective status and distribution status where applicable                                                            |
-| P07 | POST /platform/onboarding/presets/:id/retire  | Version, reason and expected revision. 200 unavailable for new starts. A replacement is a fresh reviewed release.                                                                    |
+| A12 | POST /onboarding/drafts/:id/website-text      | Revision, description (required, written first), optional chosen template key and optional field to regenerate. 200 text per field with source auto. 200 unavailable with the category's default copy on provider failure. No write. Always started by a manager click, including “Escrever de novo para este modelo”. |
+| A13 | POST /onboarding/category-demand              | Normalized search term with no match. 204. Its own command because a read never writes. Rate limited per tenant. No user id is stored |
 
-Prefer composing existing reads over adding redundant endpoints. A01/A08 may be two projections of the same query. A09 can be a BFF composition if all authoritative rules are already exposed. Never expose the prototype state selector in production.
+Prefer composing existing reads over adding redundant endpoints. A01/A08 may be two projections of the same query. Never expose the prototype state selector in production.
 
 ## Example answer and review
 
@@ -92,9 +85,12 @@ No operation is proposed. Lessons are content in the web app and the actions a l
 
 ## Existing operations to reuse
 
+The identifiers H01 to H04 used by the use cases are: H01 save the site (PATCH /tenants/hotsite) with the template list and apply, H02 explicit publication, H03 update tenant settings (PATCH /tenants/settings: hours, approval, buffer, contact), H04 stage a logo upload (POST /tenants/hotsite/images/signed-url).
+
 | Surface                                             | Existing implementation                                                                                                            | Boundary                                                                                  |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| People                                              | [InviteStaffUseCase](../../../apps/backend/src/contexts/staff/application/use-cases/invite-staff.use-case.ts)                      | Explicit confirmation and email. Do not use as an autosave.                               |
+| Tenant settings (hours, approval, buffer, contact)  | PATCH /tenants/settings, manager only, per section and per key | Needs the `HOTSITE` feature. The timezone is read-only. Cache invalidation after commit. Save hours before creating resources with working hours. |
+| People                                              | [InviteStaffUseCase](../../../apps/backend/src/contexts/staff/application/use-cases/invite-staff.use-case.ts)                      | Not called by onboarding. Equipe owns it. Explicit confirmation and email.                               |
 | Service details, requirements, legs, policy, intake | [Service controller](../../../apps/backend/src/contexts/booking/infrastructure/controllers/service.controller.ts)                  | Reuse domain validation. Independent HTTP creates cannot guarantee atomic initialization. |
 | Staff/room/equipment allocation                     | [Resource controller](../../../apps/backend/src/contexts/booking/infrastructure/controllers/resource.controller.ts)                | Verify reference, hours, eligibility, role and future commitments.                        |
 | Template list and application                       | GET /tenants/hotsite/templates and POST /tenants/hotsite/templates/:templateId/apply                                               | Return draft content and sample warnings.                                                 |
@@ -119,6 +115,5 @@ Contract tests cover two simultaneous managers, stale browser tabs, revoked acce
 
 ## Staff invitation handoff for CAND-05
 
-The existing [StaffController](../../../apps/bff/src/features/staff/staff.controller.ts) exposes manager-only GET /staff and POST /staff/invite. The latter returns 201 with staffId, email, role and isActive. A null Google ID produces PENDING in the [list mapper](../../../apps/bff/src/features/staff/staff.mapper.ts). Booking checks isActive independently. Use the returned ID to select the person and then resolve or create the Booking resource through the reviewed scheduling plan.
+**Revised 2026-12-16: the wizard never invites.** It reads the existing [StaffController](../../../apps/bff/src/features/staff/staff.controller.ts) list (GET /staff) and shows people who already exist, including those whose invitation is still pending (a null Google ID is PENDING in the list mapper, and Booking checks `isActive` independently, so they can already receive appointments). A person who is missing is invited in Equipe, and the Serviços step and the published screen say so: the invitation is an e-mail, and the person needs it to log in. The race on a create-only invitation (an unlinked address can be re-invited) is therefore not an onboarding concern, and saving the shared draft never causes an invite as a side effect.
 
-Important distinction for retries. [InviteStaffUseCase](../../../apps/backend/src/contexts/staff/application/use-cases/invite-staff.use-case.ts) rejects a linked address but can re-invite an unlinked one, updating role and name. A list precheck alone cannot prevent a race. Before promotion decide how to protect create-only intent under concurrent invitations. Require an explicit resend operation for pending members. Never replay a possibly successful invite as a side effect of saving the shared draft.

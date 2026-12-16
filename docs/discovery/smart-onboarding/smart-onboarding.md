@@ -1,6 +1,6 @@
 # Smart onboarding — Discovery
 
-**Status** · Active discovery · 2026-12-14 · Pre-canonical · [Discovery priorities](../proprity.md)
+**Status** · Active discovery · updated 2026-12-16 · Pre-canonical · [Discovery priorities](../proprity.md)
 
 **Review first** · [Golden path prototype](prototype/manager-02-quick-start.html) · [Full-journey prototype](prototype/index.html) · [Delivery estimate](smart-onboarding_PROMOTION_SKETCH.md) · [Engineering gaps](smart-onboarding_GAP_ANALYSIS.md)
 
@@ -18,21 +18,38 @@ A manager can turn the way they describe their business into a working appointme
 - 2026-12-14 — How do managers enter? Open automatically on the first manager login for a new business. Allow skipping, resuming from the dashboard and reopening guided setup from Settings. Reopening starts from current business data.
 - 2026-12-14 — How deep should setup go? Aim for an operational business with few follow-up edits. Ask about exceptions progressively and hand off unusual cases to specialized editors. Keep optional enhancements skippable.
 - 2026-12-14 — Which experience? Combine short questions, live previews and a resumable checklist in one responsive journey. Give mobile and desktop equal priority.
-- 2026-12-14 — Who controls presets? Option B. Ikaro's operator can publish combinations of supported capabilities without a deployment. Managers customize their own businesses. Developers own new interactions and business behavior.
+- 2026-12-14 — Who controls presets? Option B. Ikaro's operator can publish combinations of supported capabilities without a deployment. **Superseded 2026-12-16:** the catalogue ships as a versioned package, so adding a business type is a reviewed change plus a deploy (see the decision below). Managers customize their own businesses. Developers own new interactions and business behavior.
 - 2026-12-14 — Who can resume? Any active manager of the same business. Protect acknowledged changes with revision checks and show conflicts.
 - 2026-12-14 — Should presets suggest prices? No. Prices start blank and the manager supplies them. Reopening existing services preserves their actual values.
 - 2026-12-14 — Can a professional be scheduled without an invitation? Prefer separation where supported. Existing active records including managers may be scheduled before first sign-in. A new appointment-only identity without an invitation requires a separate domain decision.
-- 2026-12-14 — How do we teach booking? Offer a customer rehearsal followed by a simulated manager view. Keep real bookings, messages and occupancy untouched.
+- 2026-12-14 — How do we teach booking? Offer a customer rehearsal followed by a simulated manager view. Keep real bookings, messages and occupancy untouched. **Superseded 2026-12-16:** the rehearsal is dropped. Como fazer teaches the real booking flow on the real screens.
 
-- 2026-12-14 — Where do people enter the flow? At “Quem atende?”, select existing members or explicitly invite a new member. The invite is a real access decision in the product and simulated only in discovery. Allow assigning services while first login is pending.
+- 2026-12-14 — Where do people enter the flow? At “Quem atende?”, select existing members or explicitly invite a new member. **Revised 2026-12-16:** the wizard only lists people who already exist and tells the manager to invite the rest in Equipe. The invite is a real access decision in the product and simulated only in discovery. Allow assigning services while first login is pending.
 
-- 2026-12-14 — Is the full chapter journey the default? No. A short golden path is the default: category, services with prices, hours, website, link live. Team, rooms, equipment and stages are asked inside the services step, only when the manager's answer needs them. Editor personalization and rehearsal become next steps after the link works. The full journey stays as the deep path for complex businesses. Presets remain operator-managed (Option B); this changes only what a first-time manager sees first.
+- 2026-12-14 — Is the full chapter journey the default? No. A short golden path is the default: category, services with prices, hours, contact details (optional), website, link live. Team, rooms, equipment and stages are asked inside the services step, only when the manager's answer needs them. Editor personalization and rehearsal become next steps after the link works. The full journey stays as the deep path for complex businesses. Presets remain operator-managed (Option B); this changes only what a first-time manager sees first.
 - 2026-12-15 — How does the manager tell us about the business? With rules, not free text. A manager does not know what to type, so the product asks short questions about constraints, in business language, and only where the answer can limit capacity. Questions stay generic and presume nothing about the business (not every barbershop has a washbasin); the examples shown come from the chosen business type, to help the manager think. Details in [the question model](smart-onboarding_UX.md#ask-about-constraints-not-about-equipment).
 - 2026-12-15 — Is team, room and equipment configuration a fixed set of fields? No. Two generic questions (a space that serves one client at a time, equipment that serves one client at a time), asked only when there is a team, with a live “how many clients at once” box that names what limits the agenda and what one more unit would change. A solo manager sees none of it. The box is a teaching aid, not the booking engine.
 - 2026-12-15 — Business hours or each person's hours? The golden path configures only the business hours and says so. Each team member's own schedule is edited later in Recursos. There is no “same hours for everyone” question.
 - 2026-12-15 — What does the published screen offer? “Enviar no WhatsApp” and “Copiar link” in the action pane, then “Começar a usar o Ikaro” (opens the agenda). No QR code. Three next steps remain and the rest live in “Como fazer”.
 - 2026-12-15 — Where do practical tutorials live? A “Como fazer” menu item for every role, not only managers. Lessons run on the real screens with a helper that points at what to look at, using the manager's own business, never a temporary tenant. A lesson that needs data starts by creating it (booking goes first). See [Como fazer](smart-onboarding_UX.md#como-fazer-lessons-on-the-real-screens).
 - 2026-12-14 — Does onboarding rebuild specialist editors? No. It prepares data, previews it and hands off to the existing editor with a return path (website editor, service stages, team). A static prototype cannot reproduce the visual hotsite editor; embedding it in the wizard needs a spike (dashboard topbar and leave-guard dependencies, locked-module provider, no stored template marker).
+
+- 2026-12-16 — Are onboarding and Como fazer the same thing? No. **Onboarding** is the setup forms that take a business from signup to a live link; it never uses an overlay. **Como fazer** is the lessons over the live screens; it is never part of setup. The last onboarding screen only offers to start the first lesson. Each has its own scope, estimate and promotion path.
+- 2026-12-16 — What format are the Como fazer lessons? A spotlight and coach card over the live screens, on the manager's own data, not images or video (they go stale, need two locales and show someone else's business). A step advances when the manager really does the action, not only on “Próximo”. The first lesson is the booking lifecycle. See [the mission](smart-onboarding_UX.md#first-mission-from-request-to-completed-appointment).
+- 2026-12-16 — Do we import business data from Google Business? Not at this moment. Out of scope until revisited; the category, hours and services are entered by the manager.
+- 2026-12-16 — How is the category chosen? A searchable list with operator-defined synonyms (no AI), one category (a mixed business picks the closest one or “Outro” and edits the services in the next step). A search that matches nothing offers “Outro” and is recorded, without the manager's identity, as demand for the operator. See [Choosing the category](smart-onboarding_UX.md#choosing-the-category).
+- 2026-12-16 — How easy must adding a business type be? A developer adds a catalogue entry (name, synonyms, services without prices, examples for the generic questions, buffer, recommended template) as two reviewed files and a deploy, since 2026-12-16. Lesson wording is web content, not catalogue content. Only a new kind of constraint needs new code beyond that. See the extension test under [open questions](#open-questions-and-evidence).
+
+- 2026-12-16 — How do templates appear in onboarding? As an optional starting point, never a requirement. The real catalogue has **six** templates (BeloAuto, Casa47, Mimo Pet, Origem, Clínica Lume, Lume Studio), so the screen says so, offers “Sem modelo” as a normal choice (selected by default) and says a template is only a starting point to spark ideas. A suggested template per category is shown as a badge, never preselected. Applying one replaces the site's layout, copy, section images, palette and fonts; the name, logo, tagline, SEO, services, prices, contact data, existing gallery photos and testimonials, chatbot and lead-form settings stay the manager's. A template with sample testimonials warns the manager and the final review warns again; we never publish opinions that are not the manager's customers'. Order inside the Site step: the manager's own description first (it is the input to everything else), then the template, then logo and color, then the preview. Because applying a template replaces the text, a manager who already wrote a description gets a one-tap “Escrever de novo para este modelo” that reuses it; the model is never called again automatically. Undo exists.
+- 2026-12-16 — Where is contact data collected? In its own step after Horários, with the same fields as Configurações → Contato (phone, WhatsApp, address with CEP lookup, Instagram, Facebook), all optional. Not a hotsite concept: the site's Contato module only reads it.
+
+- 2026-12-16 — Where does the category catalogue live? In a **versioned package** modelled on `packages/hotsite-templates` (definition file plus pt-BR and en copy, build-time key parity), behind a Platform port. Chosen over an operator-edited database to avoid new tables, per-tenant distribution and operator screens. Operator authoring (CAND-15/16/17, P01–P07) is dropped. A port keeps a database possible later.
+- 2026-12-16 — How is the setup applied? Hours and contact are saved step by step through the existing settings update. Only the Booking graph (services, resources, requirements, legs) is applied atomically, once, at go-live, with a replay receipt. UC-075's "roll back the whole configuration" is narrowed to that graph.
+- 2026-12-16 — Does the wizard invite team members? No. It lists people who already exist (the manager, active staff, staff with a pending invitation) and says explicitly that the manager invites the rest in Equipe, where each person gets an e-mail invitation they need in order to log in. The published screen repeats it.
+- 2026-12-16 — Who sees the wizard and when? Only on the post-login dashboard landing, for a tenant with no active service, no non-location resource, an unpublished site and no deferred or finished draft. Never on a deep link. Dismissing it keeps a deferred draft, so it does not return on every login.
+- 2026-12-16 — Is there a rehearsal? No. Dropped (CAND-12, A09). Como fazer teaches booking with the real flow.
+- 2026-12-16 — Is a new domain event needed? No. `TenantSchedulingBootstrapped` is unbuilt and has no consumer. State is derived from data. UC-075 is reworded at promotion.
+- 2026-12-16 — Milestone number and ownership. Not chosen. M28–M30 are reserved for billing. The onboarding takes M24-S21 and M24-S22 for the appointment presets and M24 keeps S05 for sessions, reconciled once with UC-129.
 
 ## Design principles
 
@@ -55,7 +72,7 @@ Reference rules for making Ikaro easy for a first-time manager. Use them to judg
 
 Original decision: no model calls. Revised: a model may draft website copy from the manager's own description. The rest of onboarding remains deterministic.
 
-- **Flow.** Manager ticks modules (about, how it works, photos, testimonials, contact, contact form), writes a free-text description, then receives draft text for hero title and subtitle, about and how-it-works. Each text is editable, regenerable and labeled “Sugestão automática” until edited. Photos and testimonials stay placeholders. Nothing is published automatically.
+- **Flow.** Manager writes a free-text description first, then receives draft text for hero title and subtitle, about and how-it-works. Each text is editable, regenerable and labeled “Sugestão automática” until edited. Photos and testimonials stay placeholders. Nothing is published automatically.
 - **Output contract.** Structured fields validated against the module schemas, never raw markup.
 - **No invented claims.** The prompt and output check allow only content traceable to the description and entered services. Evidence to collect: how often managers accept, edit or discard drafts.
 - **Fallback.** If the provider is unavailable, the budget is exhausted or the manager skips, the category preset's default copy is used and setup continues. The prototype demonstrates this state.
@@ -68,8 +85,9 @@ Original decision: no model calls. Revised: a model may draft website copy from 
 | What can an operator change without deploying?          | [Presets and catalog](smart-onboarding_PRESETS.md)         |
 | Does the journey fit a solo owner and a complex spa?    | [Business scenarios](smart-onboarding_SCENARIOS.md)        |
 | Where do definitions, answers and applied changes live? | [Architecture proposals](smart-onboarding_ARCHITECTURE.md) |
-| What does the manager see and do?                       | [Experience and rehearsal](smart-onboarding_UX.md)         |
-| Which operations belong to each actor?                  | [20 candidate use cases](smart-onboarding_USECASES.md)     |
+| What does the manager see and do?                       | [Experience](smart-onboarding_UX.md)                       |
+| Where does each piece live and how is it built?         | [Implementation design](smart-onboarding_IMPLEMENTATION.md) |
+| Which operations belong to each actor?                  | [Candidate use cases](smart-onboarding_USECASES.md)     |
 | What can be reused and what blocks delivery?            | [Gap analysis](smart-onboarding_GAP_ANALYSIS.md)           |
 | Which data is durable and how do retries work?          | [Data model](smart-onboarding_DATA_MODEL.md)               |
 | Which reads and commands are required?                  | [Contract sketch](smart-onboarding_API.md)                 |
@@ -92,7 +110,7 @@ Start with the [original presets and bootstrap](../multivertical-booking/multive
 3. Confirm services, prices, durations, who can perform them and any required spaces or equipment. Mark examples clearly. Review hours, exceptions and booking rules in everyday language.
 4. Show an editable summary before applying. Respect UC-075's atomic setup and existing configuration. A return or retry should preserve work without duplicating resources.
 5. Populate the [template gallery](../../../apps/web/features/platform/components/hotsite/HotsiteTemplateGallery.tsx) previews with real tenant content. Pick a style, logo, colors and images. Preserve manual edits, distinguish samples and keep publication explicit.
-6. Offer a test booking as a customer followed by a simulated manager review, without reserving capacity or sending notifications. Show the first blocking issue and a direct route to fix it. Offer publication and sharing when eligible.
+6. Offer publication and sharing when eligible, then offer the first Como fazer lesson. Show the first blocking issue and a direct route to fix it. No simulated booking: the lesson uses the real flow.
 
 ## First workshop
 
@@ -113,14 +131,37 @@ For each scenario map answers to existing primitives, infer only safe defaults a
 - Which steps depend on the plan, trial state or manager permissions? What happens when access changes mid-flow?
 - Can the current preview and availability paths support a safe simulation? Define exactly what the simulation proves.
 - Como fazer: does a lesson built on a real booking by the manager's own Google account work in practice (does a customer login replace the manager's session in the same browser)? Is a practice flag worth the cost across booking, notifications, loyalty and reporting, or is starting the lesson at the first real booking enough? See the [gap analysis](smart-onboarding_GAP_ANALYSIS.md#como-fazer-and-capacity-questions).
+- Extension test: ask an operator to create three presets that do not exist yet (for example manicure, photographer, personal trainer) and preview solo and team routes. Record time and where they get stuck. A preset that takes more than about 15 minutes, or needs a developer, means the catalog model needs work.
+- Constraints the engine cannot ask about yet: price by size or variant (car, pet, hair length), home visits with travel time, in-person versus online. Record a search that matches nothing as demand. Not verified against the backend; check whether service variants exist before promising anything.
 - Observe owners working unaided. Record time to first valid slot, preview and shared link, skipped steps, corrections and requests for help. A fully occupied week alone should never imply broken setup.
+
+### Open items, grouped (2026-12-16)
+
+Still open. "Blocks" means it must be answered before a milestone is drafted.
+
+| Group | Item | Blocks promotion |
+| ----- | ---- | ---------------- |
+| Product | Draft retention: proposal is answers deleted 30 days after finishing and 90 days after abandonment | Yes, owner to confirm |
+| Product | Which steps depend on plan, trial or permissions (settings need `HOTSITE`, the apply needs `BOOKING`) and what a locked step shows | Yes |
+| Product | Reconciling UC-075, UC-129 and M24-S21/S22/S05 as one wizard | Yes |
+| Product | Whether a search with no match is stored (a table) or only counted as a metric, and who reads it | Yes |
+| Product | Lesson storage (device, per user, per tenant and user), practice flag versus a real booking, same-browser customer and manager sessions, completing a booking before its time | Only for Como fazer |
+| Technical | Atomic Booking apply with a batched staff lock and a new lock-catalogue entry (spike) | Yes |
+| Technical | Single-turn drafting through the model port: per-call timeout and tokens, own per-tenant counter | Yes |
+| Technical | First-run composition in the BFF and where the dismissed state lives (a deferred draft is proposed) | Yes |
+| Technical | The items under [Verify at story discovery](smart-onboarding_IMPLEMENTATION.md#verify-at-story-discovery) | No, each is a story-level check |
+| Technical | Stable `data-tour` anchors and a lesson player | Only for Como fazer |
+| Data | Draft size and save frequency (40 services by 15 people) | No |
+| Data | Purge participant and retention job index for the draft table | Yes |
+| Data | Constraints the engine cannot ask about (price by size, home visits, online versus in person) | No |
+| Data | A coworking's open desks serve several people at once (a room's `maxCapacity`), which the one-client-at-a-time questions do not cover | No, record it in the pilot |
 
 Possible delivery slices are setup and validation, adaptive questions, then website and activation. Test the whole journey before choosing milestone boundaries.
 
 ## Non-Goals / Out of scope
 
-No AI in questions, presets or scheduling decisions (website text drafting is the only model use, see above), arbitrary executable workflow editor, class booking, real booking created by rehearsal, automatic website publication or bulk replacement of a live business. Do not change the signup identity process, add staff access silently, or require finishing every optional setting before opening the dashboard.
+No AI in questions, presets or scheduling decisions (website text drafting is the only model use, see above), arbitrary executable workflow editor, class booking, a rehearsal or simulated booking, automatic website publication or bulk replacement of a live business. Do not change the signup identity process, add staff access silently, or require finishing every optional setting before opening the dashboard.
 
 ## Promotion readiness
 
-The discovery is ready for product and engineering review. It is not approved for promotion. Validate the two extremes with owners, prove the atomic setup boundary and published-catalog read path, confirm the professional lifecycle, test multi-stage occupancy, agree on draft retention and review the M24 ownership split. See the delivery sketch for the estimate and exclusions. No canonical files or existing journey screens have moved.
+The discovery is ready for product and engineering review. It is not approved for promotion. Validate the two extremes with owners, prove the atomic Booking apply boundary, confirm the first-run rule, close the open items marked as blocking above, test multi-stage occupancy, agree on draft retention and review the M24 ownership split. See the delivery sketch for the estimate and exclusions. No canonical files or existing journey screens have moved.

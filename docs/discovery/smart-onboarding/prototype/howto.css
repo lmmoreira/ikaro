@@ -26,3 +26,9 @@
 @keyframes hl-pulse { 50% { border-color: #fbbf24; } }
 @media (prefers-reduced-motion: reduce) { .hl { animation: none; } }
 @media (max-width: 1023px) { .lesson-bar { padding: 0.875rem 1rem; } body { padding-bottom: 5rem; } }
+
+/* an action step: the highlighted control is clickable (in the product the guide detects the real action instead) */
+.lesson-do { margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-left: 3px solid #f59e0b; background: #fffbeb; font-size: 0.9375rem; }
+.hot { position: absolute; padding: 0; background: transparent; border: 0; border-radius: 10px; cursor: pointer; z-index: 2; }
+.hot:hover { background: rgba(245, 158, 11, 0.18); }
+.hot:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
