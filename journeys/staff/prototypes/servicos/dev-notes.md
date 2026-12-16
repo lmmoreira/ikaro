@@ -424,3 +424,30 @@ When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/services/
 `app/dashboard/services/layout.tsx` also owns the topbar of this journey: a **"+ Criar serviço" action** (`createAction`, only on `/dashboard/services`). The service's **status chip** in the topbar is drawn by the pages themselves (`ServiceTopbarBadge`, through the shell's `TopbarStatusBadge`; "Ativo" on `/dashboard/services/new`), so it follows the page, not the layout. The action is skipped while the route is locked.
 
 **Prototype note (`01-servicos-list.html`):** the "Todos / Ativos / Inativos" filter chips are `href="#"` with no handler on purpose — a static prototype cannot filter. The shipped `ServiceListPage` filters client-side over the already-loaded list (`ServiceListPage.tsx:38-41`); no extra request, no separate route.
+
+---
+
+## TD72 — several requirements of the same resource type (`03k`–`03o`) — GAP, not built
+
+Fronts `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` **Story 5**. Today a service can have at most one requirement per type; TD72 gives each requirement an id and a tenant-entered label. These screens draw the Recursos tab for that.
+
+| File | Screen | Real component (`apps/web/features/booking/components/dashboard/services/`) | Status |
+|---|---|---|---|
+| `03k-service-edit-two-equipment.html` | Flat service, Equipamento twice (Kit de iluminação, Câmera do estúdio) | `ServiceResourceRequirementsPanel` → `ServiceFlatRequirementsCard` → `ServiceResourceTypeFields` + `EligiblePoolPicker` | GAP — TD72 Story 5 |
+| `03l-service-edit-legs-two-equipment.html` | "Jornada": step 2 with two equipamentos | `ServiceLegsPanel` (one `ServiceResourceTypeFields` per type per leg) | GAP — TD72 Story 5 |
+| `03m-service-edit-requirement-label-errors.html` | Duplicate / empty rótulo | `FieldFeedback` inside `ServiceResourceTypeFields` | GAP — TD72 Story 5 |
+| `03n-service-edit-requirement-combined-demand.html` | Pools overlap and cannot satisfy both items | same, quantity/pool feedback | GAP — TD72 Story 5 |
+| `03o-service-edit-requirement-limit.html` | 4 items = the per-type limit, add disabled | same | GAP — TD72 Story 5 |
+
+**Pattern source (Step 1 of `/prototype`):** the shell, tabs, action pane, model picker, type card (`resource-check-row`), quantity, eligible chips (`eligible-chip`) and mode radios are copied from `03-service-edit.html` / `03d-service-edit-policy-error.html`; the only new classes are `requirement-block`, `requirement-block-head`, `requirement-block-title`, `add-requirement` (a bordered block per requirement and the add row) and `form-warn`.
+
+**Design.** The type card (checkbox) stays. A type with ONE requirement is drawn exactly as today (no label field, no block chrome). When a type has two or more, each requirement is a bordered block with its "Rótulo", quantity, eligible pool and "Como é escolhido dentro do grupo elegível?" radios, plus "Remover"; "+ Adicionar outro <tipo>" appends one. `LOCATION` is never offered. Proposed rules (confirmed at TD72 Story 5 / 4 discovery): the label is required once a type repeats and unique within the type for the service or step, at most 4 per type and 8 per service/step, and one resource only fills one requirement of a booking even when pools overlap.
+
+**Code vs. prototype differences found (code wins).**
+- `03-service-edit.html` draws two "Como é escolhido" radios; the built component draws three: "Não se aplica (padrão)", "Cliente escolhe entre os elegíveis", "Sistema atribui automaticamente" (`dashboard.servicesPage.resourceSelectionMode*`). The new files draw all three. `03-service-edit.html` itself is left as is and can be reconciled when TD72 Story 5 lands.
+- The built select placeholder is "+ Adicionar elegível…" (the old prototype says "+ Adicionar profissional elegível…" per type); the new files use the built copy.
+- The quantity input shows the unit `unid.` inside the field (TD51-S3), as drawn.
+
+**Example data:** the new files use a photo studio ("Ensaio Fotográfico", "Lume Studio") to show the case that motivated TD72; the rest of this journey uses Vitta Studio's "Massagem Relaxante". Only text and mock data differ; tokens and shell are the same.
+
+**Known limitations of these screens.** Like `03d`, the other tabs link back to `03-service-edit.html`. On mobile the action pane is hidden and the bottom bar shows Cancelar / Salvar recursos; the error summary of `03m` and `03n` is drawn in the desktop action pane only, as in `03d`.

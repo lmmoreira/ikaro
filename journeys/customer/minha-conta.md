@@ -36,6 +36,8 @@ flowchart TD
 
     Detail["/{slug}/my-account/bookings/[id]<br/>Detalhe do Agendamento<br/>GET /v1/bookings/:id"] -->|"APPROVED · PENDING · INFO_REQUESTED<br/>→ botão Cancelar"| CancelPage
 
+    Detail -.->|"GAP TD72-S7: dois requisitos do mesmo tipo"| DetailT["Detalhe (02i)<br/>uma linha por requisito, pelo rótulo"]:::gap
+
     Detail -->|"INFO_REQUESTED<br/>→ mostra mensagem do admin + form UC-005 A2"| InfoSubmit(("PATCH /v1/bookings/:id/submit-info"))
     InfoSubmit -->|"200 → status volta a PENDING"| Detail
 
@@ -115,6 +117,7 @@ Folder: `customer/prototypes/minha-conta/`
 | `01-minha-conta.html` | Minha Conta — booking list + entries to the recurring and alerts lists (the loyalty strip was removed 2026-10-09: points live on Início and Fidelidade) | UC-006 | M13-S27 | ✅ Criado |
 | `01b-minha-conta-empty.html` | Minha Conta — estado vazio (nenhum agendamento) | UC-006 A1 | M13-S27 | ✅ Criado |
 | `02-agendamento-detail.html` | Detalhe do Agendamento (APPROVED/PENDING). **Redesenhado 2026-10-15**: cartões novos (recursos, trajeto, participantes, suas respostas, endereço, origem) por `?forma=simples\|recurso\|pacote\|trajeto\|formulario\|retirada\|recorrente\|equipe\|completo` — os cartões novos estão ✅ entregues (M23-S47, ver "Detalhe completo" abaixo); `02b`, `02c`, `02f`, `02g` e `02h` têm os mesmos cartões | UC-006 step 5 | M13-S28 | ✅ Criado (M23-S47) |
+| `02i-booking-detail-two-equipment.html` | Detalhe do Agendamento — cartão "Recursos reservados" com duas linhas de equipamento do mesmo serviço, cada uma pelo rótulo ("Equipamento · Kit de iluminação", "Equipamento · Câmera do estúdio") | UC-006 step 5 | TD72 Story 7 | ❓ GAP — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7 (hoje a linha é só o tipo) |
 | `02b-agendamento-info-requested.html` | Detalhe — INFO_REQUESTED + form de resposta | UC-005 A2 | M13-S28 | ✅ Criado |
 | `02c-agendamento-historico.html` | Detalhe — COMPLETED (read-only, sem ações) | UC-006 step 5 | M13-S28 | ✅ Criado |
 | `02f-agendamento-nao-compareceu.html` | Detalhe — NO_SHOW (read-only, sem ações; sem motivo interno; orienta a contatar o estabelecimento) | UC-006 step 5 · UC-074 | M23-S09 (status display) · M23-S27 | ✅ Criado |
@@ -136,6 +139,7 @@ Folder: `customer/prototypes/minha-conta/`
 | `06h-recorrencia-encerrada.html` | Reserva recorrente encerrada ou cancelada — detalhe somente leitura; painel com "Renovar" (encerrada, ✅ M23-S22) e "Nova reserva recorrente" (desenhado; ❓ não construído — `RecurringScheduleDetail` não tem esse link num estado terminal, só o CTA da lista vazia) | UC-070 A2 | M23-S12 | ✅ Criado (M23-S12) |
 | `15-reagendar.html` | Reagendar: escolher o novo horário (data e hora; duração e escolhas mantidas) | UC-069 | M23-S30 | ✅ Criado |
 | `15b-reagendar-escolhas-mantidas.html` | Reagendar: pacote / jornada / profissional escolhido (escolhas mostradas só para leitura) | UC-069 A2 | M23-S30 | ✅ Criado |
+| `15l-reschedule-kept-picks-two-equipment.html` | Reagendar: escolhas mantidas listadas pelo rótulo do requisito (profissional + dois equipamentos; a sala automática não é uma escolha mantida) | UC-069 A2 | TD72 Story 7 | ❓ GAP — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7 (hoje a linha e a chave React são só o tipo) |
 | `15c-carregando-horarios.html` | Carregando horários | UC-069 | M23-S30 | ✅ Criado |
 | `15d-sem-horarios.html` | Sem horários disponíveis | UC-069 | M23-S30 | ✅ Criado |
 | `15e-erro-horarios.html` | Erro ao carregar horários | UC-069 | M23-S30 | ✅ Criado |
@@ -159,6 +163,8 @@ Folder: `customer/prototypes/minha-conta/`
 | `13-nova-recorrencia.html` | Nova reserva recorrente — padrão (serviço, recurso, dias, horário, período) | UC-070 | M23-S17 | ✅ Criado (M23-S17) |
 | `13b-nova-recorrencia-revisar.html` | Nova reserva recorrente — revisar e confirmar (`#pacote`: variante com uma linha por recurso) | UC-070 | M23-S17 / TD49-S02 | ✅ Criado (M23-S17); variante de pacote ✅ Criado (TD49-S02) |
 | `13h-nova-recorrencia-pacote.html` | Nova reserva recorrente — serviço com mais de um recurso (profissional + sala): um grupo de escolha por requisito de escolha do cliente e uma linha informativa por automático; cobre todas as composições aceitas pelo servidor (A/A2, C falta escolher, D tudo automático, E conjunto de unidades, F local + profissional, G três requisitos, H carregando/erro/sem opções) | UC-070 | TD49-S02 | ✅ Criado (TD49-S02) |
+| `13i-new-recurrence-two-equipment.html` | Nova reserva recorrente — serviço com dois requisitos do mesmo tipo (profissional + sala automática + dois equipamentos): um grupo por requisito de escolha, titulado pelo rótulo; estado C (falta escolher um equipamento) | UC-070 | TD72 Story 7 | ❓ GAP — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7 |
+| `13j-new-recurrence-review-two-equipment.html` | Revisar a recorrência (passo 2) de dois equipamentos: uma linha por requisito, pelo rótulo; desenhada como o código a desenha (`<dl>`, título sob o passo, painel só com botões) | UC-070 | TD72 Story 7 | ❓ GAP — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7 |
 | `13c-nova-recorrencia-sucesso.html` | Recorrência criada (ACTIVE) | UC-070 | M23-S17 | ✅ Criado (M23-S17) |
 | `13d-nova-recorrencia-limite.html` | Erro — limite de recorrências ativas (409 A4) | UC-070 A4 | M23-S17 | ✅ Criado (M23-S17) |
 | `13f-renovar-recorrencia.html` | Renovar — formulário pré-preenchido (A) e aviso de reserva não encontrada sobre o formulário em branco (B, não é uma tela) | UC-070 | M23-S22 | ✅ Criado (M23-S22) |
@@ -189,6 +195,7 @@ flowchart TD
     Detail["Detalhe do agendamento (02)<br/>APPROVED + dentro do prazo"] -->|"Reagendar"| Page
     Occ["Reserva recorrente (06)<br/>ocorrência = reserva comum"] -->|"Reagendar esta ocorrência"| Page
     Page["Reagendar (15 / 15b)<br/>só data e horário"] --> Load{"horários"}
+    Page -.->|"GAP TD72-S7: dois requisitos do mesmo tipo"| PageT["Reagendar (15l)<br/>escolhas mantidas pelo rótulo"]:::gap
     Load -->|"carregando"| L["15c"]
     Load -->|"vazio"| E["15d"]
     Load -->|"erro"| F["15e"]
@@ -323,6 +330,7 @@ flowchart TD
     Gerenciar -->|"'Reagendar esta ocorrência'"| ReagOcc["Reagendar a reserva da ocorrência<br/>(15-reagendar, M23-S30; recusa = 06f)"]
 
     Padrao -->|"'Revisar' (um pacote pede uma escolha por requisito: 13h)"| Revisar["mesma rota, passo 2<br/>Revisar (13b-nova-recorrencia-revisar; pacote: 13b#pacote)"]
+    Padrao -.->|"GAP TD72-S7: dois requisitos do mesmo tipo (13i)"| RevisarT["mesma rota, passo 2<br/>Revisar (13j-new-recurrence-review-two-equipment)"]:::gap
     Padrao -->|"validação 400"| ErroForm["mesma rota, erro<br/>(13e-nova-recorrencia-erro)"]
     Revisar -->|"'Confirmar recorrência'"| Envio(("POST /recurring-booking-schedules"))
 

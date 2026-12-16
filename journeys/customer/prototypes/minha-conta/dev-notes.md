@@ -472,3 +472,47 @@ The pattern step (service, resources, weekdays, time, dates) moves to the shared
 - The time field is drawn as a native time input; the code uses the shared `TimePicker`. The date fields are drawn as native date inputs; the code uses the `Popover` + `Calendar` pair.
 - The weekday chips are drawn as checkboxes; the code uses the `PillMultiSelect` toggle buttons.
 - `13e` shows every state on one page for review; in the app only one message is on screen at a time.
+
+---
+
+## ❓ GAP — TD72: several requirements of the same type (screens `02i`, `13i`, `13j`, `15l`; `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7)
+
+**Status:** GAP — nothing here is built. The screens draw how the four customer surfaces that show a requirement's resource look once a service may hold several requirements of one type, each with a tenant-entered **label**. Example data on all of them: tenant "Lume Studio", service "Ensaio Fotográfico" (R$ 350,00, 60 min) with Profissional "Fotógrafo" = Rafael Lima (customer's choice), a Sala (automatic, resolved to "Estúdio de fotografia"), Equipamento "Kit de iluminação" = Kit Softbox (choice) and Equipamento "Câmera do estúdio" = Câmera full frame A (choice). Every title reads "{tipo} · {rótulo}" (i18n key for "{type} ({label})" rows, Story 7).
+
+### File map
+
+| Screen | Real component (`apps/web/features/...`) | Status | Sibling it is based on |
+|---|---|---|---|
+| `02i-booking-detail-two-equipment.html` | `customer/components/my-account/BookingDetailMain` + `CustomerBookingExtras` → `booking/components/booking-detail/BookingResourcesCard` (+ `BookingDetailSection`/`BookingDetailRow`) | EXISTS (one row per type) · GAP — TD72 Story 7 (rows by label, key = requirement id) | `02-agendamento-detail.html?forma=pacote` |
+| `13i-new-recurrence-two-equipment.html` | `customer/components/my-account/NewRecurringScheduleForm` → `booking/components/recurring/NewRecurringScheduleResources` (`ResourceFields`, `ResourceField` = `PillSelect`, `AutoResourceLine`), `booking/model/recurring-requirements.ts`, `use-requirement-text.ts` | EXISTS (one group per type) · GAP — TD72 Story 7 (group = requirement id, title by label, body `{ requirementId, resourceId }`) | `13h-nova-recorrencia-pacote.html` |
+| `13j-new-recurrence-review-two-equipment.html` | `customer/components/my-account/NewRecurringScheduleReview` fed by `booking/components/recurring/resource-recap.ts` (`buildResourceRecap`) | EXISTS (keys `choice-${type}` / `auto-${type}` collide for two equipment) · GAP — TD72 Story 7 | `13b-nova-recorrencia-revisar.html#pacote` |
+| `15l-reschedule-kept-picks-two-equipment.html` | `customer/components/my-account/CustomerReschedulePage` → `RescheduleKeptPicks` | EXISTS (key and title by `resourceType`) · GAP — TD72 Story 7 | `15b-reagendar-escolhas-mantidas.html` |
+
+### What each screen shows
+
+- **`02i`:** the "Recursos reservados" section: four rows, each with the origin badge ("escolhido pelo cliente" / "atribuído pelo sistema") — `Profissional · Fotógrafo`, `Sala` (automatic, no label drawn), `Equipamento · Kit de iluminação`, `Equipamento · Câmera do estúdio` — and the card's note below. `BookingLineResourceEntry` gains `requirementId` and `requirementLabel`.
+- **`13i`:** one `PillSelect` group per `CUSTOMER_CHOICE` requirement in the service's order (3 groups) and the automatic Sala as a read-only line; the bundle hint after the groups. State C (`#sem-escolha` inside the file) shows the required error under the one equipment group that has no pick, the other group unaffected.
+- **`13j`:** the step-2 recap, one fact per requirement (4 resource lines) between "Serviço" and "Padrão". Drawn as the code draws it, which differs from `13b` (see below), so it is a separate file instead of a `#` variant.
+- **`15l`:** the "Mantido no novo horário" card lists the three customer-choice picks by label: "Profissional · Fotógrafo — Rafael Lima", "Equipamento · Kit de iluminação — Kit Softbox", "Equipamento · Câmera do estúdio — Câmera full frame A". The automatic room is not a kept pick. `reschedule.keptPicks` entries gain `requirementId` and `requirementLabel`.
+
+### States
+
+| State | Screen |
+|---|---|
+| Happy path, two same-type requirements | `02i`, `13i`, `13j`, `15l` |
+| A group without a pick (required error under that requirement only) | `13i#sem-escolha` |
+| Loading / load error / no options per group | as `13h#opcoes` (unchanged; each group fails alone) |
+| Reschedule loading, empty, error, sending, done, conflicts, deadline, send error | `15c`–`15k` (unchanged) |
+
+### Open questions for the TD72 Story 7 discovery
+
+1. Every row uses "{tipo} · {rótulo}" when a requirement has a label (`02i`, `13i`, `13j`, `15l` — made uniform on 2026-12-16); a requirement without a label shows only the type, as today. Open for TD72 Story 7 discovery: whether the type prefix shows only when a type repeats.
+2. The built kept-pick title is "{service or leg name} · {type}" (`keptPickLabel`); `15l` drops the service-name prefix because the example is a single service. Whether a bundle or journey keeps a leg/service prefix before the label is open.
+3. The Sala row has no label drawn (a requirement without a distinctive label falls back to the type); whether a label is required on every requirement is TD72's open decision 1.
+
+### Prototype vs current code — found while drawing these screens (corrected only in the new files)
+
+- **`02` / `02b`–`02h` resources card:** the code draws it as a labelled section (uppercase label above a card, `LabeledSection` + `BookingDetailSection`) titled "Recursos reservados" with the note "Os recursos que o agendamento tem…", and **every row carries the origin badge**. `02` draws a card titled "Recursos", no badge, a different note ("O que você escolheu e o que o estabelecimento atribuiu…"), and a "Cadeiras · Do conjunto" pool row without the "unidade reservada" hint the code gives a pool.
+- **`13h` pick groups:** the code renders each group as a `PillSelect` (rounded-full buttons, the picked one filled blue) with one hint, "Este é o recurso que ficará reservado toda semana."; `13h` draws radio cards and a hint per type ("Este profissional fica reservado toda semana.", "Esta sala fica reservada toda semana."). `13h` also still shows a caption in the action pane; the code's pane holds only buttons and results.
+- **`13b` review:** the code (`NewRecurringScheduleReview`) draws the title with the "Passo 2 de 2 · Revisar" line **above** it (`PageHeader` eyebrow), a `<dl>` of facts (small uppercase label + value, side by side from 640 px, the label column is `w-28`, so a long label such as "Equipamento · Câmera do estúdio" wraps to three lines — Story 7 should widen or stack it), a white "Antes de confirmar" card, and a pane with the two buttons only. `13b` draws "label … value" rows, title above step, a yellow notice box, a caption in the pane and a `detail-layout` instead of the `fb-layout` pane.
+- **`15b`:** unchanged otherwise; checked against `RescheduleKeptPicks` — the card, the note and the data-testid match the code.

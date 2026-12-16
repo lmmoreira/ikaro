@@ -254,6 +254,10 @@ Every component for the guest path already exists (M12-S07, extended by M23-S11a
 | `05-staff-picker.html` | Resource picker (one section per `CUSTOMER_CHOICE` requirement) | UC-061 (UC-066: the picked staff's slots follow) | M23-S11a |
 | `05b`…`05e` | Picker states: nothing picked · loading · fetch error · 422 selection invalid | UC-061 | M23-S11a |
 | `05f-picker-varias-secoes.html` | Picker for a flat service with three choices (staff + room + equipment); fewer sections when some are automatic | UC-061 / UC-064 | M23-S11a |
+| `05i-picker-two-equipment-sections.html` | **GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6.** Picker with four sections: Profissional "Fotógrafo", Equipamento "Kit de iluminação", Equipamento "Câmera do estúdio" (+ the automatic room as an info line, a proposal): the section title is the requirement label, the type a small caption | UC-061 / UC-064 | TD72 |
+| `05j-picker-resource-taken.html` | **GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6.** Two same-type sections sharing one pool: the resource picked in one is disabled in the other ("Já escolhida em Câmera principal") | UC-061 | TD72 |
+| `04k-success-two-equipment-details.html` | **GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6.** Success box with labelled resource lines ("Equipamento · Kit de iluminação: Kit Softbox") | UC-061 / UC-065 | TD72 |
+| `04l-confirmation-two-equipment.html` | **GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6.** Review step whose own-pick lines carry the requirement label ("Kit de iluminação: com Kit Softbox (sua escolha)") | UC-061 | TD72 |
 | `05g-picker-etapa-massagem.html` / `05h-picker-etapa-relaxamento.html` | Legged journey: one picker step per leg that has a choice (leg 2 asks for staff + room, leg 3 for equipment; leg 1 has none and no step) | UC-065 | M23-S11a |
 | `13-intake-answers.html` / `13b` / `13c` | Intake step · client field errors · server-only rejection (summary banner) | UC-068 | M23-S11a |
 | `04d-success.html` | Success box = a summary of the booking; the resource line varies (none · chosen staff · auto-assigned staff), shown in a prototype-only "Variantes" panel | UC-061 / UC-062 / UC-063 / all | M23-S11a |
@@ -282,6 +286,7 @@ Every component for the guest path already exists (M12-S07, extended by M23-S11a
 | `apps/web/features/booking/components/public/IntakeAnswersStep.tsx` + `IntakeQuestionField.tsx` + `IntakeAttendeesList.tsx` (`13`/`13b`/`13c`) | ✅ Built (S11a) |
 | `apps/web/features/booking/components/public/ServiceCard.tsx` (`01c`/`01g`) | ✅ Built (S11a) |
 | `apps/web/features/booking/components/public/BookingSubmittedDetails.tsx` (`04d`; `04f`/`04h` journey timeline, S11b) | ✅ Built (S11a), extended (S11b) |
+| `ResourcePicker.tsx` (`05i`/`05j`), `BookingSubmittedDetails.tsx` (`04k`), `BasketLines.tsx` + `ConfirmationStep.tsx` (`04l`), `model/resource-picker-copy.ts`, `model/resource-picks.ts` — all EXIST, but only for one requirement per type; the keyed-by-requirement sections, labels and the "already taken" state in `05i`/`05j`/`04k`/`04l` | **GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6** |
 | `apps/web/features/booking/components/public/LegItineraryStep.tsx` (`10`: the journey timeline inside a basket row) | ✅ Built (S11b) |
 | `apps/web/features/booking/components/public/VariableDurationStep.tsx` (`12`…`12d`) | ✅ Built (S11b) |
 | `apps/web/features/booking/model/basket-lines.ts` (the one row composition behind `03e`/`04g`/`10c`/`04h`/`04i`), `duration-options.ts`, `hooks/useServiceQuote.ts`, `components/public/BasketLines.tsx` | ✅ Built (S11b) |
@@ -420,6 +425,26 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 
 Destination pages (`04`, `04e`–`04i`, the saved/success views) are page content and are unchanged. **Not drawn separately:** the out-of-range notice (`AvailabilityCalendar`, `calendar-out-of-range-message`) is the same branded error as `02d`; `AvailabilityCarousel`'s `variant="dashboard"` (used by the staff New-booking flow) renders the SaaS `FeedbackMessage`, drawn in `manager/prototypes/feedback-pane/`.
 
+
+## TD72 — several requirements of the same type (GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6)
+
+Screens `05i`, `05j`, `04k`, `04l` (tenant "Lume Studio", service "Ensaio Fotográfico") draw what the picker, the review and the success box will look like when a service has two requirements of the same type, each with a tenant-entered label. Nothing of this is built.
+
+| Screen | Real component (today) | Pattern source | What is new |
+|---|---|---|---|
+| `05i` | `ResourcePicker.tsx` | `05f` | One fieldset per requirement; legend = label, type caption above it; unique radio group per requirement; a 4-section unit uses the multi heading/hint (`headingMulti`, `pickHintMulti`) |
+| `05j` | `ResourcePicker.tsx` | `05i`, error idea from `05e` | A resource picked in one section is disabled in the other sections that share its pool, with the hint "Já escolhida em <rótulo>"; no error box (the UI prevents duplicates) |
+| `04k` | `BookingSubmittedDetails.tsx` | `04f` (re-drawn from the code) | Resource line = "<Tipo> · <rótulo>: <recurso>"; an unlabelled requirement keeps "<Tipo>: <recurso>" |
+| `04l` | `ConfirmationStep.tsx` + `BasketLines.tsx` (`OwnPicks`) | `04` | Own-pick line = "<rótulo>: com <recurso> (sua escolha)", because "com Kit Softbox" alone cannot tell two equipment requirements apart. `04e` needs no variant: it is the intake path and lists no resources |
+
+Heading rule: `describePickerUnit` uses the single-type wording ("Escolha o equipamento") only when the unit has exactly ONE requirement; two same-type sections therefore fall in the multi wording ("Faça suas escolhas" / "Escolha uma opção em cada seção para continuar."), which reads correctly.
+
+**Where the prototypes differ from the built code (found while drawing these; the old files are untouched):**
+- `05e`/`05f` draw a visible native radio and a visually hidden legend (`05e`); the code hides the radio (`sr-only`, the primary border marks the choice) and always shows the legend.
+- `05f`/`05g` colour avatars per option (violet, grey for non-staff); the code paints every avatar `--ba-primary`.
+- `04f`/`04h` draw the success box as a flex-row card with a "Passo n de n" indicator; the code is a bordered `<section>` with an `<h3>`, the name in bold, the price/duration line in the primary colour, "Rótulo: nome" lines and a "Total: …" line, and the success view has no step indicator.
+- `04f` writes the date as "seg, 18 de agosto de 2026" (and 18 Aug 2026 is a Tuesday); `formatCalendarDateLong` gives "Terça-feira, 18 de agosto" (no year, capitalised).
+- `04`/`04e` draw one `<ul>` of services and "Total: R$ — 30 min"; the code renders `BasketLines` (name + price/duration per row, own picks beneath) and "Total: R$ · 30 min"; `formatDuration` yields "1h", "1h 30min", "45 min" — not "60 min".
 
 ## Branded field edge (TD51-S06)
 

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agendamento — dois equipamentos — Lume Studio</title>
+  <link rel="stylesheet" href="../../../shared/customer-shell.css">
+  <link rel="stylesheet" href="../../../shared/feedback-pane.css">
+  <style>
+    .detail-row {
+      display: flex; align-items: flex-start; gap: 0.75rem;
+      padding: 0.75rem 0; border-bottom: 1px solid var(--ik-soft);
+    }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-row-icon {
+      width: 1.75rem; height: 1.75rem; background: var(--ik-soft);
+      border-radius: var(--ik-radius); display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; margin-top: 0.0625rem;
+    }
+    .detail-row-label { font-size: 0.75rem; opacity: 0.5; color: var(--ik-text); margin-bottom: 0.125rem; }
+    .detail-row-value { font-size: 0.9375rem; font-weight: 600; color: var(--ik-text); }
+    .detail-row-sub   { font-size: 0.8125rem; opacity: 0.6; color: var(--ik-text); margin-top: 0.125rem; }
+    .service-line {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      padding: 0.75rem 0; border-bottom: 1px solid var(--ik-soft);
+    }
+    .service-line:last-of-type { border-bottom: none; }
+    .service-name { font-size: 0.9375rem; font-weight: 600; color: var(--ik-text); }
+    .service-duration { font-size: 0.8125rem; opacity: 0.5; color: var(--ik-text); margin-top: 0.125rem; }
+    .service-price { font-size: 0.9375rem; font-weight: 700; color: var(--ik-text); flex-shrink: 0; }
+    .total-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 0.75rem; border-top: 2px solid var(--ik-soft);
+    }
+    .section-label {
+      font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.07em;
+      text-transform: uppercase; color: rgba(17,24,39,0.4); margin: 0 0 0.625rem;
+    }
+    .photos-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .photo-thumb {
+      width: 70px; height: 70px; border-radius: var(--ik-radius);
+      background: var(--ik-soft); display: flex; align-items: center;
+      justify-content: center; font-size: 1.25rem;
+    }
+
+    /* Two-column layout on desktop */
+    .detail-layout { display: block; }
+    .detail-aside  { display: none; }
+    @media (min-width: 1024px) {
+      .detail-layout { display: grid; grid-template-columns: 1fr 22rem; gap: 1.5rem; align-items: start; }
+      .detail-aside  { display: block; position: sticky; top: 1.5rem; }
+      .mobile-actions { display: none !important; }
+    }
+  
+    /* Full booking detail (redraw 2026-10-15) — shape variants switched by ?forma= */
+    [hidden] { display: none !important; }
+    .fx-kv { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ik-soft); font-size: 0.9375rem; color: var(--ik-text); }
+    .fx-kv:last-child { border-bottom: none; }
+    .fx-kv > span:first-child { opacity: 0.6; flex-shrink: 0; }
+    .fx-kv > span:last-child { font-weight: 600; text-align: right; }
+    .fx-kv small { display: block; font-weight: 400; font-size: 0.75rem; opacity: 0.6; margin-top: 0.125rem; }
+    .fx-tag { display: inline-block; font-size: 0.6875rem; font-weight: 600; padding: 0.0625rem 0.4375rem; border-radius: 9999px; background: var(--ik-soft); color: var(--ik-text); margin-left: 0.375rem; vertical-align: middle; }
+    .fx-note { font-size: 0.75rem; opacity: 0.55; color: var(--ik-text); margin: -0.75rem 0 1.25rem; line-height: 1.5; }
+    .fx-bar { font-size: 0.75rem; padding: 0.375rem 1rem; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; color: #334155; text-align: center; line-height: 1.9; }
+    .fx-bar a { color: #1d4ed8; font-weight: 600; text-decoration: none; margin: 0 0.25rem; }
+    .fx-bar a.on { text-decoration: underline; }
+    .fx-step { display: flex; gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ik-soft); color: var(--ik-text); }
+    .fx-step:last-child { border-bottom: none; }
+    .fx-step b { width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: var(--ik-primary); color: #fff; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    /* two-line rows on mobile: the badge never wraps inside itself, the label may shrink */
+    .fx-kv > span:first-child { flex-shrink: 1; }
+    .fx-kv > span:last-child { min-width: 0; }
+    .fx-tag { white-space: nowrap; }
+    .card-title { font-size: 0.875rem; font-weight: 600; color: var(--ik-text); padding: 0.875rem 0 0.25rem; }
+    .fb-mobile-only { display: block; }
+    @media (min-width: 1024px) { .fb-mobile-only { display: none; } }
+    .fb-pane .card > p { margin: 0 0 0.75rem; }
+    .fb-deadline { font-size: .8125rem; opacity: .6; color: var(--ik-text); text-align: center; margin: .625rem 0 0; }
+    .fb-link { display: block; text-align: center; font-size: 0.875rem; font-weight: 500; color: var(--ik-primary); text-decoration: none; padding: 0.375rem; }
+  </style>
+</head>
+<body>
+
+  <!--
+    GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (the labelled rows are not built yet; 02-agendamento-detail?forma=pacote is the built look with one row per type).
+    COMPONENT: BookingDetailMain + CustomerBookingExtras  apps/web/features/customer/components/my-account/{BookingDetailMain,CustomerBookingExtras}.tsx  (EXISTS)
+               -> BookingResourcesCard  apps/web/features/booking/components/booking-detail/BookingResourcesCard.tsx  (EXISTS — changes in TD72 Story 7)
+    PAGE:       apps/web/app/[slug]/my-account/bookings/[id]/page.tsx  (EXISTS) · UC-006 step 5 · status APPROVED
+    DATA:       GET /v1/bookings/:id -> `resources: BookingLineResourceEntry[]` (one entry per assignment). TD72 adds `requirementId` and `requirementLabel` to each entry.
+    WHAT CHANGES (TD72): a service may have SEVERAL requirements of one type, each with a tenant-entered label. The row title was `resourceType.<TYPE>` ("Equipamento")
+                and the React key `${lineId}-${resourceType}-${index}`; two equipment rows would both read "Equipamento". The title becomes "{tipo} · {rótulo}"
+                (i18n key for "{type} ({label})" rows, TD72 Story 7), the key the requirement id.
+    EXAMPLE:    tenant "Lume Studio", service "Ensaio Fotográfico" (R$ 350, 60 min): Profissional "Fotógrafo" = Rafael Lima (escolhido pelo cliente) · Sala = Estúdio de fotografia
+                (atribuída pelo sistema) · Equipamento "Kit de iluminação" = Kit Softbox · Equipamento "Câmera do estúdio" = Câmera full frame A (os dois escolhidos pelo cliente).
+    CODE vs 02 (corrected here only): the built card is a labelled section (uppercase label ABOVE the card, `LabeledSection` + `BookingDetailSection`), titled "Recursos reservados",
+                each row carries the origin badge ("escolhido pelo cliente" / "atribuído pelo sistema") and the note "Os recursos que o agendamento tem..." sits under the card.
+                02 draws a card titled "Recursos" with no badge and a different note. Only the cards with data render, so notes/photos are not drawn here.
+  -->
+
+  <div class="dashboard-topbar">
+    <a href="01-minha-conta.html"
+       style="display:flex;align-items:center;gap:0.375rem;text-decoration:none;
+              color:var(--ik-text);font-size:0.9375rem;font-weight:600;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      Agendamentos
+    </a>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:0.75rem;">
+      <span class="status-badge status-approved">Aprovado</span>
+      <div class="list-avatar" style="width:2rem;height:2rem;font-size:0.8125rem;">JS</div>
+    </div>
+  </div>
+
+  <div class="dashboard-layout">
+    <main class="main-content">
+      <div class="dashboard-body">
+        <div class="fb-layout">
+          <div style="min-width:0;">
+
+            <div class="card" style="padding:0 1rem;margin-bottom:1.25rem;"><div class="card-title">Data e horário</div>
+              <div class="detail-row">
+                <div class="detail-row-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ik-primary)"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="detail-row-label">Data</div>
+                  <div class="detail-row-value">Sábado, 20 de junho de 2026</div>
+                </div>
+              </div>
+              <div class="detail-row">
+                <div class="detail-row-icon" style="background:#eef2ff;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ik-primary)"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="detail-row-label">Horário</div>
+                  <div class="detail-row-value">10h00 — duração estimada 60 min</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:0 1rem;margin-bottom:1.25rem;"><div class="card-title">Serviços</div>
+              <div class="service-line">
+                <div>
+                  <div class="service-name">Ensaio Fotográfico</div>
+                  <div class="service-duration">60 min</div>
+                </div>
+                <span class="service-price">R$ 350,00</span>
+              </div>
+              <div class="total-row">
+                <span style="font-size:0.875rem;font-weight:700;opacity:0.6;color:var(--ik-text);">Total</span>
+                <span style="font-size:1rem;font-weight:800;color:var(--ik-text);">R$ 350,00</span>
+              </div>
+            </div>
+
+            <section data-testid="booking-resources-card" style="margin-bottom:1.25rem;">
+              <p class="section-label" style="margin:0 0 0.5rem;">Recursos reservados</p>
+              <div class="card" style="padding:0 1rem;">
+                <div class="fx-kv" data-testid="booking-resource-row"><span>Profissional · Fotógrafo</span><span>Rafael Lima<span class="fx-tag">escolhido pelo cliente</span></span></div>
+                <div class="fx-kv" data-testid="booking-resource-row"><span>Sala</span><span>Estúdio de fotografia<span class="fx-tag">atribuído pelo sistema</span></span></div>
+                <div class="fx-kv" data-testid="booking-resource-row"><span>Equipamento · Kit de iluminação</span><span>Kit Softbox<span class="fx-tag">escolhido pelo cliente</span></span></div>
+                <div class="fx-kv" data-testid="booking-resource-row"><span>Equipamento · Câmera do estúdio</span><span>Câmera full frame A<span class="fx-tag">escolhido pelo cliente</span></span></div>
+              </div>
+              <p class="fx-note" style="margin:0.375rem 0 0;">Os recursos que o agendamento tem (ou tinha ao ser encerrado). Um conjunto sem item específico mostra só a quantidade reservada.</p>
+            </section>
+
+            <!-- Mobile-only actions -->
+            <div class="card fb-mobile-only" style="padding:1rem;margin-bottom:1.25rem;"><p class="fb-deadline" style="margin:0;">Cancelamento gratuito até <strong>18 jun 2026 às 10h00</strong></p></div>
+            <div class="fb-mobile-clearance"></div>
+          </div>
+
+          <aside class="fb-pane" aria-label="Ações do agendamento" data-testid="action-pane-desktop">
+            <div class="card">
+              <p style="font-size:.875rem;opacity:.6;color:var(--ik-text);line-height:1.5;">Cancelamento gratuito até<br>
+                <strong style="color:var(--ik-text);opacity:1;">18 jun 2026 às 10h00</strong></p>
+              <div class="fb-buttons">
+                <a href="15-reagendar.html" class="btn-secondary"
+                 data-testid="reschedule-button">
+                Reagendar
+              </a>
+                <a href="03-cancel-confirm.html" class="btn-danger"
+                >
+                Cancelar agendamento
+              </a>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+  <div class="fb-mobile-bar" data-testid="action-pane-mobile">
+    <div class="fb-buttons">
+      <a href="15-reagendar.html" class="btn-secondary"
+                 data-testid="reschedule-button">
+                Reagendar
+              </a>
+      <a href="03-cancel-confirm.html" class="btn-danger"
+                >
+                Cancelar agendamento
+              </a>
+    </div>
+  </div>
+</body>
+</html>

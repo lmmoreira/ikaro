@@ -44,6 +44,9 @@ flowchart TD
 | Step 2 | `AvailabilityCarousel` + `SlotPicker` | M12-S07 | ✅ Existing |
 | Step 3 | `PersonalInfoStep` + `PhotoUpload` | M12-S07 | ✅ Existing |
 | Step 4 | `ConfirmationStep` | M12-S07 | ✅ Existing |
+| Step 2 — picker, several requirements of one type (`05i`, `05j`) | `ResourcePicker` (per-requirement sections, labels, "already taken" state) | TD72 Story 6 (`td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md`) | GAP — component exists for one requirement per type only |
+| Final step — labelled own picks (`04l`) | `ConfirmationStep` + `BasketLines` | TD72 Story 6 | GAP |
+| Success — labelled resource lines (`04k`) | `BookingSubmittedDetails` | TD72 Story 6 | GAP |
 
 ## Open questions / gaps
 
@@ -65,6 +68,10 @@ flowchart TD
     HasChoice -- "yes (repeats for each leg that has a choice)" --> Picker["✅ resource picker — one section per choice<br/>(05, 05b–05h; one step per unit — each leg that has a choice)<br/>GET /public/services/:id/resource-options"]
     HasChoice -- "no (auto staff / pool / auto room: nothing shown)" --> HasDuration
     Picker -->|"next leg that has a choice"| Picker
+    Picker -.->|"TD72: several requirements of one type (labelled sections; a taken resource is disabled elsewhere)"| PickerTd72["05i, 05j — resource picker with two same-type sections"]
+    Confirm -.->|"TD72: own picks carry the requirement label"| ConfirmTd72["04l — review with labelled picks"]
+    Done -.->|"TD72: success lines are labelled"| DoneTd72["04k — success with two equipment lines"]
+    class PickerTd72,ConfirmTd72,DoneTd72 gap
     Picker --> HasDuration{"durationPolicy =<br/>CUSTOMER_SELECTED?"}
     HasDuration -- "yes" --> Duration["✅ duration + Total<br/>(12, 12b–12d)<br/>GET /public/services/:id/quote"]
     HasDuration -- "no" --> Availability

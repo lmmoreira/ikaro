@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reagendar — escolhas mantidas por rótulo — Lume Studio</title>
+  <link rel="stylesheet" href="../../../shared/customer-shell.css">
+  <link rel="stylesheet" href="../../../shared/reschedule-picker.css">
+  <link rel="stylesheet" href="../../../shared/feedback-pane.css">
+  <style>
+    .section-label { font-size:0.6875rem; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:rgba(17,24,39,0.4); margin:0 0 0.625rem; }
+    .error-box { background:#fef2f2; border:2px solid #fca5a5; border-radius:var(--ik-radius); padding:1.125rem 1rem; margin-bottom:1.25rem; }
+    .ok-box { background:#f0fdf4; border:2px solid #86efac; border-radius:var(--ik-radius); padding:1.125rem 1rem; margin-bottom:1.25rem; }
+    .help-box { background:var(--ik-soft); border-radius:var(--ik-radius); padding:0.875rem 1rem; margin-bottom:1.25rem; font-size:0.875rem; color:var(--ik-text); line-height:1.6; }
+    .kv { display:flex; justify-content:space-between; gap:1rem; padding:0.5rem 0; font-size:0.9375rem; color:var(--ik-text); border-bottom:1px solid var(--ik-soft); }
+    .kv:last-child { border-bottom:none; }
+    .kv .k { opacity:0.6; }
+    .skeleton { background:linear-gradient(90deg,#e5e7eb,#f3f4f6,#e5e7eb); border-radius:var(--ik-radius); height:2.75rem; }
+    .btn-disabled { opacity:0.5; cursor:not-allowed; pointer-events:none; }
+    .detail-layout { display:block; }
+    .detail-aside { display:none; }
+    @media (min-width:1024px) {
+      .detail-layout { display:grid; grid-template-columns:1fr 22rem; gap:1.5rem; align-items:start; }
+      .detail-aside { display:block; position:sticky; top:1.5rem; }
+      .mobile-actions { display:none !important; }
+    }
+    .card-title { font-size: 0.875rem; font-weight: 600; color: var(--ik-text); padding: 0.875rem 0 0.25rem; }
+    .card > .f-h2 { font-size: 1rem; font-weight: 700; color: var(--ik-text); margin: 0; padding: 1rem 0 0.125rem; }
+    .card-sub { font-size: 0.75rem; opacity: 0.55; color: var(--ik-text); padding: 0 0 0.25rem; }
+    .fb-mobile-only { display: block; }
+    @media (min-width: 1024px) { .fb-mobile-only { display: none; } }
+    .fb-pane .card > p { margin: 0 0 0.75rem; }
+    .fb-deadline { font-size: .8125rem; opacity: .6; color: var(--ik-text); text-align: center; margin: .625rem 0 0; }
+  </style>
+</head>
+<body>
+
+  <!--
+    GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (nothing of this screen is built yet; 15b is the built look with one pick per type).
+    COMPONENT: CustomerReschedulePage  apps/web/features/customer/components/my-account/CustomerReschedulePage.tsx  (EXISTS)
+               + RescheduleKeptPicks      apps/web/features/customer/components/my-account/RescheduleKeptPicks.tsx  (EXISTS — changes in TD72 Story 7)
+    PAGE:       apps/web/app/[slug]/my-account/bookings/[id]/reschedule/page.tsx  (EXISTS) — inside CustomerShell (SaaS design system, no --ba-*).
+    BASE:       15b-reagendar-escolhas-mantidas.html — same screen, same slots, same action pane. Only the "Mantido no novo horário" card changes.
+    WHAT CHANGES (TD72): a service may now have SEVERAL requirements of one type, each with a tenant-entered LABEL. Today RescheduleKeptPicks keys each row by
+                `${serviceName}-${legIndex}-${resourceType}-${resourceName}` and titles it with the type only (`resourcePicker.sectionTitle.<TYPE>`), so two
+                EQUIPMENT picks would read "Equipamento" twice. Each kept pick is now keyed by its requirement id and titled by its label.
+    DATA:       the booking read's `reschedule.keptPicks` entries gain `requirementId` and `requirementLabel` (TD72); the rest of the block is unchanged.
+    EXAMPLE:    tenant "Lume Studio", service "Ensaio Fotográfico" (R$ 350, 60 min) with four requirements:
+                Profissional "Fotógrafo" = Rafael Lima (CUSTOMER_CHOICE) · Sala = Estúdio de fotografia (automática, sem escolha do cliente) ·
+                Equipamento "Kit de iluminação" = Kit Softbox (CUSTOMER_CHOICE) · Equipamento "Câmera do estúdio" = Câmera full frame A (CUSTOMER_CHOICE).
+                Only the three CUSTOMER_CHOICE picks are listed; the automatic room is re-resolved for the new window (so it may change) and is not a kept pick.
+    OPEN QUESTION (for TD72 Story 7 discovery): the built row title is "{service or leg name} · {type}". This screen draws the label as the row title
+                ("Profissional · Fotógrafo", "Equipamento · Kit de iluminação", "Equipamento · Câmera do estúdio"); whether the type prefix shows only when a type repeats, and what
+                happens to the service-name prefix, is decided there.
+    Everything else (endpoint PATCH /bookings/:id/reschedule with { scheduledAt } only, the slot query pinned by the kept picks, the window, the states 15c–15k)
+    is exactly as in 15b.
+  -->
+
+  <div class="dashboard-topbar">
+    <a href="02-agendamento-detail.html" style="display:flex;align-items:center;gap:0.375rem;text-decoration:none;color:var(--ik-text);font-size:0.9375rem;font-weight:600;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      Agendamento
+    </a>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:0.75rem;">
+      <span class="status-badge status-approved">Aprovado</span>
+      <div class="list-avatar" style="width:2rem;height:2rem;font-size:0.8125rem;">JS</div>
+    </div>
+  </div>
+
+  <div class="dashboard-layout">
+    <main class="main-content">
+      <div class="dashboard-body">
+        <div class="fb-layout">
+          <div style="min-width:0;">
+            <div class="card" style="padding:0 1rem;margin-bottom:1.25rem;"><h2 class="f-h2">Reagendar agendamento</h2><div class="card-sub">Agendamento atual</div>
+              <div class="kv"><span class="k">Serviço</span><span>Ensaio Fotográfico</span></div>
+              <div class="kv"><span class="k">Data e horário</span><span>Terça, 18 ago 2026 · 13h00–14h00</span></div>
+              <div class="kv"><span class="k">Duração · valor</span><span>60 min · R$ 350,00</span></div>
+            </div>
+            <div class="card" style="padding:0 1rem;margin-bottom:1.25rem;" data-testid="reschedule-kept-picks"><div class="card-title">Mantido no novo horário</div>
+              <div class="kv" data-requirement-label="Fotógrafo"><span class="k">Profissional · Fotógrafo</span><span>Rafael Lima</span></div>
+              <div class="kv" data-requirement-label="Kit de iluminação"><span class="k">Equipamento · Kit de iluminação</span><span>Kit Softbox</span></div>
+              <div class="kv" data-requirement-label="Câmera do estúdio"><span class="k">Equipamento · Câmera do estúdio</span><span>Câmera full frame A</span></div>
+              <p style="font-size:.8125rem;opacity:.6;color:var(--ik-text);padding:0 0 .75rem;">Para trocar de profissional ou equipamento, cancele este agendamento e faça uma nova reserva. Salas atribuídas automaticamente podem mudar.</p>
+            </div>
+            <div class="card" style="padding:0 1rem 1rem;margin-bottom:1.25rem;"><div class="card-title">Escolha a nova data</div>
+              <div class="avc-row" data-testid="reschedule-days"><button type="button" class="avc-chev" aria-label="Dias anteriores"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="avc-scroll"><span class="month-marker" aria-hidden="true">ago.</span><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-14" aria-pressed="false"><span class="wd">Hoje</span><span class="dn">14</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-15" aria-pressed="false" disabled><span class="wd">Sáb</span><span class="dn">15</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-16" aria-pressed="false" disabled><span class="wd">Dom</span><span class="dn">16</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-17" aria-pressed="false"><span class="wd">Seg</span><span class="dn">17</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-18" aria-pressed="false"><span class="wd">Ter</span><span class="dn">18</span></button><button type="button" class="avc-day selected" data-testid="day-option" data-date="2026-08-19" aria-pressed="true"><span class="wd">Qua</span><span class="dn">19</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-20" aria-pressed="false"><span class="wd">Qui</span><span class="dn">20</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-21" aria-pressed="false"><span class="wd">Sex</span><span class="dn">21</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-22" aria-pressed="false"><span class="wd">Sáb</span><span class="dn">22</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-23" aria-pressed="false"><span class="wd">Dom</span><span class="dn">23</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-24" aria-pressed="false"><span class="wd">Seg</span><span class="dn">24</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-25" aria-pressed="false"><span class="wd">Ter</span><span class="dn">25</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-26" aria-pressed="false"><span class="wd">Qua</span><span class="dn">26</span></button><button type="button" class="avc-day" data-testid="day-option" data-date="2026-08-27" aria-pressed="false"><span class="wd">Qui</span><span class="dn">27</span></button></div><button type="button" class="avc-chev" aria-label="Próximos dias"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+            </div>
+            <div class="card" style="padding:0 1rem 1rem;margin-bottom:1.25rem;"><div class="card-title">Horários disponíveis — Quarta-feira, 19 de agosto</div>
+              <div class="slotp-grid" data-testid="reschedule-slots"><button type="button" class="slotp" data-testid="time-slot" aria-pressed="false">09:00–10:00</button><button type="button" class="slotp" data-testid="time-slot" aria-pressed="false">11:00–12:00</button><button type="button" class="slotp selected" data-testid="time-slot" aria-pressed="true">13:00–14:00</button><button type="button" class="slotp" data-testid="time-slot" aria-pressed="false">15:00–16:00</button></div>
+            <p class="help-box" style="margin-top:0;">Seu serviço continua com a mesma duração e o mesmo valor.</p>
+            </div>
+            <div class="card fb-mobile-only" style="padding:1rem;margin-bottom:1.25rem;"><div class="help-box" style="margin-bottom:0;" data-testid="reschedule-change-summary"><strong style="display:block;margin-bottom:.25rem;">O que vai mudar</strong>De: Terça, 18 ago 2026 · 13h00–14h00<br>Para: <strong>Quarta, 19 ago 2026 · 13h00–14h00</strong></div>
+<p class="fb-deadline" style="font-size:.8125rem;opacity:.6;color:var(--ik-text);text-align:center;margin-top:.625rem;">Você pode reagendar até <strong>16 ago 2026 às 13h00</strong></p></div>
+            <div class="fb-mobile-clearance"></div>
+          </div>
+
+          <aside class="fb-pane" aria-label="Ações do reagendamento" data-testid="action-pane-desktop">
+            <div class="card">
+              <p style="font-size:.875rem;opacity:.6;color:var(--ik-text);margin-bottom:1rem;line-height:1.5;">Escolha o novo horário. O agendamento continua aprovado e você receberá a confirmação por email.</p>
+              <div class="help-box" style="margin-bottom:.75rem;" data-testid="reschedule-change-summary"><strong style="display:block;margin-bottom:.25rem;">O que vai mudar</strong>De: Terça, 18 ago 2026 · 13h00–14h00<br>Para: <strong>Quarta, 19 ago 2026 · 13h00–14h00</strong></div>
+              <div class="fb-buttons">
+                <a href="15g-reagendado.html" class="btn-primary">Confirmar novo horário</a>
+                <a href="02-agendamento-detail.html" class="btn-secondary">Voltar ao agendamento</a>
+              </div>
+              <p class="fb-deadline" style="font-size:.8125rem;opacity:.6;color:var(--ik-text);text-align:center;margin-top:.625rem;">Você pode reagendar até <strong>16 ago 2026 às 13h00</strong></p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="fb-mobile-bar" data-testid="action-pane-mobile">
+    <div class="fb-buttons">
+      <a href="02-agendamento-detail.html" class="btn-secondary">Voltar ao agendamento</a>
+      <a href="15g-reagendado.html" class="btn-primary">Confirmar novo horário</a>
+    </div>
+  </div>
+</body>
+</html>

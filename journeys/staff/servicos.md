@@ -55,6 +55,12 @@ flowchart TD
     PublicLive --> ViewLink(("Ver página pública ↗<br/>abre em nova aba do navegador"))
     PublicTab -- "STAFF" --> StaffLocked["Imagens bloqueadas, chave e textos editáveis (03i)"]
 
+    %% TD72 — several requirements of one resource type (Recursos tab) — GAP until TD72 Story 5
+    EditForm --> ResTab["Aba 'Recursos' (03)<br/>um cartão por tipo; um tipo com 1 item = hoje"]
+    ResTab --> SameType["GAP — '+ Adicionar outro equipamento' (03k, 03l)<br/>rótulo por item · limite 4 por tipo, 8 no total (03o)"]
+    SameType --> SameTypeErr["GAP — rótulo repetido/vazio (03m) · demanda combinada (03n)"]
+    SameType --> EditSuccess
+
     CreateSuccess --> EditForm
     EditSuccess --> EditForm
     DeactivateSuccess --> List
@@ -63,6 +69,7 @@ flowchart TD
     class List,EditForm,DeactivateConfirm,EditSuccess,DeactivateSuccess,InactiveEdit,ActivateSuccess existing
     class PublicTab,PublicLive,Unpublished,StaffLocked existing
     class NameError gap
+    class SameType,SameTypeErr gap
 ```
 
 ## Pages referenced
@@ -104,6 +111,11 @@ Folder: `staff/prototypes/servicos/`
 | `03j-deactivate-error.html` | Deactivation failure — the error under the buttons in the action pane | UC-013 A1 | ✅ Criado (TD57-S13) |
 | `03c-service-edit-inactive.html` | Edit form, inactive-service variant — same 4 tabs as `03`, "Ativar" action instead of Salvar+danger-zone on Detalhes (reactivation, shipped 2026-07-31; rebuilt with tabs 2026-09-17) | UC-013 A4 | ✅ Criado |
 | `03d-service-edit-policy-error.html` | Error — variable duration without pricing policy (Políticas de reserva tab) | UC-055 A2 | ✅ Criado — shipped (M22-S04) |
+| `03k-service-edit-two-equipment.html` | Recursos tab, flat service: Equipamento appears twice (Kit de iluminação + Câmera do estúdio), each block with its own rótulo, quantity, eligible pool and "Como é escolhido"; "+ Adicionar outro equipamento" | UC-050, 051 (TD72) | ❓ GAP — drawn, not built (`td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 5) |
+| `03l-service-edit-legs-two-equipment.html` | Recursos tab, "Jornada com múltiplas etapas": step 2 needs two equipamentos (same type, same step) | UC-052 (TD72) | ❓ GAP — drawn, not built (TD72 Story 5) |
+| `03m-service-edit-requirement-label-errors.html` | Error — duplicate rótulo within the type and empty rótulo when the type repeats (field errors inline, summary in the action pane) | UC-050 (TD72) | ❓ GAP — drawn, not built (TD72 Story 5) |
+| `03n-service-edit-requirement-combined-demand.html` | Error — two same-type items whose pools overlap and cannot satisfy both at once (+ the amber overlap note) | UC-050, 051 (TD72) | ❓ GAP — drawn, not built (TD72 Story 5) |
+| `03o-service-edit-requirement-limit.html` | State — the per-type limit (4) reached, "+ Adicionar outro equipamento" disabled with a hint | UC-050 (TD72) | ❓ GAP — drawn, not built (TD72 Story 5) |
 | `03e-service-edit-intake-error.html` | Error — booking-intake form with 0 questions and no consent text (Formulário de reserva tab) | UC-054 | ✅ Criado — shipped (M22-S04) |
 | `03f-service-edit-recurrence-hint.html` | Políticas de reserva tab — advisory hint under "Permitir recorrência" when the saved service cannot recur (never blocks saving) | UC-055 step 3 | ✅ Criado (TD49-S03) |
 | `03g-service-edit-public-page.html` | New 5th tab "Página pública" — MANAGER view, page published (switch on) | UC-013 A5 | ✅ Built — TD56-S03 |
@@ -124,5 +136,6 @@ Note: the booking-model picker for UC-056 (Agendamento/Turma, at creation time) 
 - [x] **UX decision, 2026-09-17 (user-proposed):** `POST /services` success now redirects straight to the edit page (Detalhes tab, inline banner, all 4 tabs unlocked) instead of back to the list — see `02c-service-create-success.html`'s own header comment. This also produced the first prototype screens showing Recursos/Políticas de reserva/Formulário de reserva in their **empty/default state** (no resource requirements, policy fields inheriting tenant defaults, no intake schema published) — `03-service-edit.html` only ever modeled the fully-configured case.
 - [x] **Field-completeness audit, 2026-09-17:** `03-service-edit.html`'s Recursos and Políticas de reserva tabs were checked field-by-field against the real Zod contracts (`ResourceRequirementSchema`, `UpdateServiceBookingPolicySchema` in `packages/validation/src/booking.ts`) and were missing real, independently-submittable fields — fixed: `requiredQuantity` per resource type (Recursos), and on Políticas de reserva: `minBookingAdvanceHoursOverride`/`maxBookingAdvanceDaysOverride` ("Janela de reserva" card) plus the full duration-policy (`durationMinMinutes`/`Max`/`IncrementMinutes`) and pricing-policy (`pricingIncrementMinutes`/`pricePerIncrementAmount`/`minimumChargeAmount`) detail fields, previously collapsed into one disabled `<select>` showing a single pre-baked string. Also made `fieldKey` (Formulário de reserva) visible as an auto-derived, read-only value instead of a silently-omitted required field.
 - [x] **Legged services can't be customer-duration, 2026-10-02 (M23-S29):** the Duração card's "Cliente escolhe" option is disabled, with a hint, for a service that has legs (a legged service's length is the sum of its legs — UC-052 A2 / UC-055 A4, enforced by the aggregate and surfaced as 409 `BOOKING_SERVICE_LEGS_CUSTOM_DURATION_CONFLICT`). The prototypes (`03-service-edit.html`, `02c-service-create-success.html`, `03c-service-edit-inactive.html`) draw this variant: switching the resource mode to legs disables the option and shows the hint; see `prototypes/servicos/dev-notes.md`.
+- [ ] **TD72 (2026-12-16) — several requirements of one type.** Drawn in `03k`–`03o`: the type card stays, a type with one requirement looks exactly as today, and a type with two or more shows a bordered block per requirement with a "Rótulo". Pending: the user's review of these screens, then `/story-discovery` of TD72 Story 5 (label rules, caps 4/8, default label for existing rows). Note: the older `03-service-edit.html` draws only two "Como é escolhido" options and no "Não se aplica (padrão)"; the built component and the new files draw all three.
 - [x] **Field-completeness audit correction, 2026-09-30 (M23-S16):** the 2026-09-17 audit above declared the Políticas de reserva tab complete against `UpdateServiceBookingPolicySchema`, but `recurringHorizonDays` (the recurring-schedule maximum term, added to the schema by M23-S04) was never in it. Added to `03`, `03c`, `03d` and `02c` as a number input under the recurrence checkbox (disabled while recurrence is off, 1–180 days, blank = 90-day default). `dev-notes.md`'s field list is now 17.
 - [x] **UX heuristic review, 2026-09-17 (round 2):** full pass across every file, checked against usability heuristics (not just docs/contracts). Found and fixed 2 critical issues — no per-tab dirty-state visibility combined with every "Salvar" navigating to the list (would have forced a manager to re-open the service after every single tab, defeating the point of tabs) and no unsaved-changes warning on navigating away — plus `02b`'s missing booking-model picker, `03c`'s complete lack of the 4-tab structure, a missing "Turma" badge + a wrong link on the list page, a missing intake-schema error state, an incorrect "disabled/inherited" treatment on the buffer field, and 3 smaller polish items (merged Duração/Preço cards, ARIA roles, mobile tab labels). Full detail in `dev-notes.md`'s own "UX review fixes, round 2" section.

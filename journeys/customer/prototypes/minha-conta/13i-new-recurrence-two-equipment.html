@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nova reserva recorrente (dois equipamentos) — Lume Studio</title>
+  <link rel="stylesheet" href="../../../shared/customer-shell.css">
+  <link rel="stylesheet" href="../../../shared/feedback-pane.css">
+  <style>
+    details summary { list-style: none; }
+    details summary::-webkit-details-marker { display: none; }
+
+
+    .section-label {
+      font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.07em;
+      text-transform: uppercase; color: rgba(17,24,39,0.4); margin: 0 0 0.625rem;
+    }
+    .page-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .page-title { font-size: 1.125rem; font-weight: 700; color: var(--ik-text); margin: 0; }
+
+    .rec-card {
+      background: white; border: 1px solid var(--ik-soft);
+      border-radius: var(--ik-radius); margin-bottom: 0.75rem;
+      box-shadow: var(--ik-shadow); overflow: hidden;
+      text-decoration: none; display: block; color: var(--ik-text);
+    }
+    .rec-card-header { display: flex; align-items: flex-start; gap: 0.875rem; padding: 1rem 1rem 0.75rem; }
+    .rec-accent { width: 0.25rem; border-radius: 4px; flex-shrink: 0; align-self: stretch; }
+    .rec-body { flex: 1; min-width: 0; }
+    .rec-name { font-weight: 700; font-size: 0.9375rem; color: var(--ik-text); }
+    .rec-meta { font-size: 0.8125rem; opacity: 0.55; color: var(--ik-text); margin-top: 0.1875rem; }
+    .rec-footer {
+      border-top: 1px solid var(--ik-soft); padding: 0.625rem 1rem;
+      display: flex; align-items: center; justify-content: space-between; background: #fafafa;
+    }
+    .rec-footer-label { font-size: 0.8125rem; color: var(--ik-text); font-weight: 500; }
+    .rec-footer-value { font-size: 0.8125rem; color: var(--ik-primary); font-weight: 600; }
+
+    .badge { display: inline-flex; align-items: center; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.03em; padding: 0.1875rem 0.5rem; border-radius: 4px; margin-left: 0.5rem; }
+    .badge-ativa   { background: #f0fdf4; color: #15803d; }
+    .badge-analise { background: #fef3c7; color: #92400e; }
+    .badge-pausada { background: #f1f5f9; color: #475569; }
+
+    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--ik-text); }
+    .empty-state p { font-size: 0.9375rem; margin: 0.5rem 0 1.25rem; opacity: 0.55; }
+
+    .field { margin-bottom: 1.125rem; }
+    .field-hint { font-size: 0.8125rem; opacity: 0.6; margin-top: 0.25rem; }
+    .field-error { font-size: 0.8125rem; color: #dc2626; margin-top: 0.25rem; }
+    .form-input.invalid { border-color: #dc2626; }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .chip { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.4375rem 0.75rem; border: 1px solid var(--ik-soft); border-radius: 999px; font-size: 0.875rem; background: white; cursor: pointer; }
+    .chip.on { border-color: var(--ik-primary); background: #eff6ff; }
+    .choice { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 0.875rem; border: 1px solid var(--ik-soft); border-radius: var(--ik-radius); background: white; margin-bottom: 0.5rem; cursor: pointer; }
+    .choice.on { border-color: var(--ik-primary); background: #eff6ff; }
+    .readonly-value { padding: 0.625rem 0.75rem; border: 1px dashed var(--ik-soft); border-radius: var(--ik-radius); background: #fafafa; font-size: 0.875rem; }
+
+    .row { padding: 1rem 0; border-bottom: 1px solid var(--ik-soft); }
+    .row:last-child { border: 0; }
+    .meta { font-size: 0.8125rem; opacity: 0.7; margin-top: 0.25rem; }
+    .notice { background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--ik-radius); padding: 1rem; margin-top: 1rem; }
+    .notice-error { background: #fef2f2; border-color: #fca5a5; }
+    .notice-ok { background: #f0fdf4; border-color: #86efac; }
+    .panel { display: none; margin-top: 1rem; }
+    .panel:target { display: block; }
+    .summary-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--ik-soft); font-size: 0.875rem; }
+    .summary-row:last-child { border: 0; }
+    .summary-row span:first-child { opacity: 0.6; }
+    .proto-only { margin-top: 1.5rem; padding: 0.875rem; border: 1px dashed #9ca3af; border-radius: var(--ik-radius); font-size: 0.8125rem; color: #4b5563; }
+    .proto-only a { margin-right: 0.75rem; }
+    .tag-proposal { display: inline-block; font-size: 0.6875rem; font-weight: 700; background: #ede9fe; color: #5b21b6; padding: 0.1875rem 0.5rem; border-radius: 4px; margin-bottom: 0.75rem; }
+    /* PillSelect as built (apps/web/shared/components/ui/pill-select.tsx): rounded-full buttons, selected = filled primary */
+    .pill-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .pill { border: 1px solid #e5e7eb; background: #fff; color: var(--ik-text); border-radius: 9999px; padding: 0.5rem 0.875rem; font-size: 0.875rem; font-weight: 600; font-family: inherit; }
+    .pill.on { background: var(--ik-primary); border-color: var(--ik-primary); color: #fff; }
+    .pill.invalid { border-color: #dc2626; background: rgba(254,242,242,0.4); }
+    .group-title { display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 600; color: var(--ik-text); }
+    .bundle-hint { font-size: 0.75rem; color: #6b7280; margin: -0.5rem 0 1.125rem; }
+    .step-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.5; margin-bottom: 0.25rem; }
+
+    @media (min-width: 1024px) {
+      .topbar-brand { display: flex !important; }
+      .desktop-only { display: inline-flex !important; }
+      .mobile-only  { display: none !important; }
+      .topbar-user-name { display: inline !important; }
+    }
+  
+    /* Two-column layout on desktop (central content + action pane) */
+    .detail-layout { display: block; }
+    .detail-aside  { display: none; }
+    @media (min-width: 1024px) {
+      .detail-layout { display: grid; grid-template-columns: 1fr 22rem; gap: 1.5rem; align-items: start; }
+      .detail-aside  { display: block; position: sticky; top: 1.5rem; }
+      .mobile-actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!--
+    GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (the two same-type groups are not built yet; 13h is the built look, one group per type).
+    COMPONENT: NewRecurringScheduleForm — variante de PACOTE com DOIS requisitos do MESMO tipo
+               apps/web/features/customer/components/my-account/NewRecurringScheduleForm.tsx -> booking/components/recurring/NewRecurringScheduleResources.tsx (ResourceFields,
+               ResourceField = PillSelect, AutoResourceLine) · model/recurring-requirements.ts · use-requirement-text.ts  (EXISTS — change in TD72 Story 7)
+    PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/new/page.tsx  (EXISTS) · UC-070
+    BASE:       13h-nova-recorrencia-pacote.html. Dias, horário, duração e período são idênticos.
+    WHAT CHANGES (TD72): hoje o título de cada grupo é o do TIPO (`booking.resourcePicker.sectionTitle.<TYPE>`), a chave React é `choice-${type}` e o corpo do pedido é
+               `{ resourceType, resourceId }` — dois EQUIPMENT colidiriam. Com TD72 cada requisito de escolha do cliente é um grupo, na ordem do serviço, titulado
+               "{tipo} · {rótulo}" e identificado pelo id do requisito; o corpo envia `{ requirementId, resourceId }`. O requisito automático continua só uma linha informativa.
+    EXAMPLE:   tenant "Lume Studio", serviço "Ensaio Fotográfico" (1 hora · R$ 350,00): Profissional "Fotógrafo" (escolha) · Sala (automática) ·
+               Equipamento "Kit de iluminação" (escolha) · Equipamento "Câmera do estúdio" (escolha) -> 3 grupos de escolha + 1 linha informativa.
+    DATA:      GET /public/services/:id/resource-options -> um item por requisito CUSTOMER_CHOICE (TD72: com requirementId e label); POST /recurring-booking-schedules.
+    CODE vs 13h (corrigido só aqui): o código desenha cada grupo como PillSelect (botões arredondados, o escolhido preenchido de azul) — 13h desenha cartões de rádio; a dica de cada
+               grupo é "Este é o recurso que ficará reservado toda semana." (13h escreve uma frase por tipo); a dica do pacote ("Se algum dos recursos não estiver livre...") vem
+               depois dos grupos; o painel de ações não tem legenda (só botões, regra "o painel tem botões e resultados").
+  -->
+
+  <!-- TOP BAR — drill-down pattern: back link replaces the brand slot (CustomerTopbar backHrefOverride), no tab nav / bottom nav -->
+  <div class="dashboard-topbar">
+    <a href="14-recorrentes-lista.html" style="display:flex;align-items:center;gap:0.375rem;text-decoration:none;color:var(--ik-text);font-size:0.9375rem;font-weight:600;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      Reservas recorrentes
+    </a>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:0.75rem;">
+      <div class="list-avatar" style="width:2rem;height:2rem;font-size:0.8125rem;">MF</div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="dashboard-layout">
+    <main class="main-content">
+      <div class="dashboard-body">
+        <div class="fb-layout">
+
+          <!-- MAIN CONTENT -->
+          <div style="min-width:0;">
+
+
+        <div class="card">
+          <p class="step-label">Passo 1 de 2 · Padrão</p>
+          <h1 class="page-title" style="margin-bottom:1rem;">Nova reserva recorrente</h1>
+          <div class="field">
+            <label class="form-label" for="service">Serviço</label>
+            <select class="form-input" id="service">
+              <option>Ensaio Fotográfico — 1 hora · R$ 350,00</option>
+              <option>Aula de fotografia — 1 hora · R$ 150,00</option>
+            </select>
+            <p class="field-hint">Só aparecem serviços que permitem reserva recorrente.</p>
+          </div>
+
+          <!-- Um grupo por requisito de escolha do cliente, na ordem do serviço; o automático é só uma linha -->
+          <div class="field" data-testid="new-schedule-resource" data-index="0">
+            <span class="group-title">Profissional · Fotógrafo</span>
+            <div class="pill-group" role="radiogroup" aria-label="Profissional · Fotógrafo">
+              <button type="button" class="pill on" role="radio" aria-checked="true" data-testid="new-schedule-resource-option">Rafael Lima</button>
+              <button type="button" class="pill" role="radio" aria-checked="false" data-testid="new-schedule-resource-option">Camila Torres</button>
+            </div>
+            <p class="field-hint">Este é o recurso que ficará reservado toda semana.</p>
+          </div>
+
+          <div class="field" data-testid="new-schedule-resource-auto">
+            <span class="group-title">Sala</span>
+            <div class="readonly-value">Escolhida automaticamente a cada semana, entre as salas livres</div>
+          </div>
+
+          <div class="field" data-testid="new-schedule-resource" data-index="1">
+            <span class="group-title">Equipamento · Kit de iluminação</span>
+            <div class="pill-group" role="radiogroup" aria-label="Equipamento · Kit de iluminação">
+              <button type="button" class="pill on" role="radio" aria-checked="true" data-testid="new-schedule-resource-option">Kit Softbox</button>
+              <button type="button" class="pill" role="radio" aria-checked="false" data-testid="new-schedule-resource-option">Kit Ring Light</button>
+            </div>
+            <p class="field-hint">Este é o recurso que ficará reservado toda semana.</p>
+          </div>
+
+          <div class="field" data-testid="new-schedule-resource" data-index="2">
+            <span class="group-title">Equipamento · Câmera do estúdio</span>
+            <div class="pill-group" role="radiogroup" aria-label="Equipamento · Câmera do estúdio">
+              <button type="button" class="pill on" role="radio" aria-checked="true" data-testid="new-schedule-resource-option">Câmera full frame A</button>
+              <button type="button" class="pill" role="radio" aria-checked="false" data-testid="new-schedule-resource-option">Câmera full frame B</button>
+            </div>
+            <p class="field-hint">Este é o recurso que ficará reservado toda semana.</p>
+          </div>
+          <p class="bundle-hint">Se algum dos recursos não estiver livre em alguma data, a recorrência inteira não é criada.</p>
+
+          <div class="field">
+            <span class="form-label">Dias da semana</span>
+            <div class="chips">
+              <label class="chip"><input type="checkbox"> Seg</label>
+              <label class="chip on"><input type="checkbox" checked> Ter</label>
+              <label class="chip"><input type="checkbox"> Qua</label>
+              <label class="chip"><input type="checkbox"> Qui</label>
+              <label class="chip"><input type="checkbox"> Sex</label>
+              <label class="chip"><input type="checkbox"> Sáb</label>
+              <label class="chip"><input type="checkbox"> Dom</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="start-time">Horário de início</label>
+            <input class="form-input" id="start-time" type="time" value="10:00">
+          </div>
+
+          <div class="field">
+            <span class="form-label">Duração</span>
+            <div class="readonly-value">1 hora — definida pelo serviço</div>
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="starts-on">Começa em</label>
+            <input class="form-input" id="starts-on" type="date" value="2026-08-18">
+          </div>
+
+          <div class="field" style="margin-bottom:0;">
+            <label class="form-label" for="ends-on">Termina em</label>
+            <input class="form-input" id="ends-on" type="date" value="2026-11-10" min="2026-08-18" max="2026-11-16" required>
+            <p class="field-hint">Escolha até quando a reserva se repete — no máximo 90 dias, até 16 nov. Depois disso você pode renovar.</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:1.25rem;">
+          <strong>Como funciona</strong>
+          <p class="meta">Todas as reservas do período são verificadas e criadas de uma vez, com todos os recursos do serviço, e o horário fica garantido até a data final. Você pode pular, reagendar ou encerrar a recorrência quando quiser.</p>
+        </div>
+
+        <div class="panel" id="sem-escolha">
+          <span class="tag-proposal">Estado C · falta escolher em um dos dois equipamentos</span>
+          <div class="card">
+            <div class="field" style="margin-bottom:0;">
+              <span class="group-title">Equipamento · Câmera do estúdio</span>
+              <div class="pill-group" role="radiogroup" aria-label="Equipamento · Câmera do estúdio" aria-invalid="true" aria-describedby="c-camera-error">
+                <button type="button" class="pill invalid" role="radio" aria-checked="false">Câmera full frame A</button>
+                <button type="button" class="pill invalid" role="radio" aria-checked="false">Câmera full frame B</button>
+              </div>
+              <p class="fb-field-msg" id="c-camera-error">Escolha o equipamento.</p>
+            </div>
+          </div>
+          <p class="meta">O erro aparece sob o grupo sem escolha, identificado pelo requisito (não pelo tipo): o outro equipamento, já escolhido, não é afetado. O texto exato da mensagem por rótulo é decidido na TD72 Story 7 (hoje: <code>booking.resourcePicker.headingSingle.&lt;TIPO&gt;</code>).</p>
+        </div>
+
+        <div class="proto-only">
+          <strong>Variantes (só no protótipo):</strong><br>
+          <a href="#sem-escolha">C · falta escolher um equipamento</a>
+          <a href="13j-new-recurrence-review-two-equipment.html">Revisar (dois equipamentos)</a>
+          <a href="13h-nova-recorrencia-pacote.html">13h — pacote com um grupo por tipo (construído)</a>
+        </div>
+
+            <div class="fb-mobile-clearance"></div>
+          </div>
+
+          <!-- ACTION PANE (SaaS skin, TD57): buttons card + a second card only while there is a message -->
+          <aside class="fb-pane" aria-label="Ações" data-testid="action-pane-desktop">
+            <div class="card">
+              <div class="fb-buttons">
+                <a class="btn-primary" href="13j-new-recurrence-review-two-equipment.html">Revisar</a>
+                <a class="btn-secondary" href="14-recorrentes-lista.html">Cancelar</a>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="fb-mobile-bar" data-testid="action-pane-mobile">
+    <div class="fb-buttons">
+      <a class="btn-secondary" href="14-recorrentes-lista.html">Cancelar</a>
+      <a class="btn-primary" href="13j-new-recurrence-review-two-equipment.html">Revisar</a>
+    </div>
+  </div>
+
+</body>
+</html>

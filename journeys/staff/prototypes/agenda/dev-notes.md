@@ -612,3 +612,42 @@ Differences from the code: the prototype draws native date and time inputs and c
 ## Locked-feature gate (billing, UC-125 — built, `M25-S29`) — not drawn in this journey
 
 When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/bookings/**` do not render the screens above: `FeatureGate` renders `LockedFeaturePage` instead (`features/billing/components/FeatureGate.tsx`), the sidebar/bottom-nav item shows `NavLockMark`, and a layout that would read a record for its topbar skips that read (`isShellRouteLocked`, `shells/dashboard/model/dashboard-shell-context.ts:96`). The route-to-feature registry is `shared/lib/billing/feature-registry.ts` (`ROUTE_FEATURES`); the backend (`@RequiresFeature`) is the real enforcement. The locked screens are drawn in `manager/prototypes/billing/` (`03`, `03b`), not here.
+
+---
+
+## TD72 — two requirements of the same type (GAP — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7)
+
+Prototypes drawn 2026-12-16 for a photo studio ("Lume Studio", service "Ensaio Fotográfico", R$ 350, 60 min). The service has four requirements: Profissional "Fotógrafo" = Rafael Lima (customer's choice), Sala "Estúdio de fotografia" (automatic), Equipamento "Kit de iluminação" = Kit Softbox and Equipamento "Câmera do estúdio" = Câmera full frame A (both customer's choice, each with its own pool). The row/group label everywhere is **"{type} · {label}"**, the i18n shape Story 7 names; a requirement that has no label of its own shows the bare type (`Sala`). Open: whether the label is required for a type that never repeats and what a migrated row's default label is (TD72 "Open decisions" 1).
+
+### File map
+
+| Prototype | Real component (`apps/web/...`) | Status |
+|---|---|---|
+| `03l-booking-detail-two-equipment.html` | `features/booking/components/booking-detail/BookingResourcesCard.tsx` (via `dashboard/bookings/detail/StaffBookingExtras.tsx` ← `BookingDetailMain.tsx`); the shared frame is `BookingDetailSection`/`BookingDetailRow`; `dashboard/schedule/BookingResourceSummaryLine.tsx` (timeline block, not drawn) | EXISTS for one row per type; GAP — TD72 Story 7 for the labelled rows |
+| `03m-reassign-two-equipment.html` | `features/booking/components/dashboard/bookings/detail/BookingDecisionPanel.tsx` + `dashboard/scheduling-exceptions/ReassignSheet.tsx` (`buildReassignChoices` in `model/scheduling-exception-view.ts`) | EXISTS (sheet unchanged); GAP — TD72 Story 2 (candidates per requirement, backend `resource-reassignment.helpers.ts`) + Story 7 |
+| `08c-recurring-approval-two-equipment.html` | `features/booking/components/dashboard/bookings/recurring/RecurringScheduleApprovalDetail.tsx` + `RecurringScheduleRequestSummary.tsx`; `model/recurring-approval.ts` (`buildResourceRows`) | EXISTS for one row per requirement keyed by type; GAP — TD72 Story 7 |
+| `09d-new-recurrence-two-equipment.html` | `features/booking/components/dashboard/bookings/recurring/NewRecurringScheduleForStaff.tsx` → `recurring/RecurringScheduleFields.tsx` → `recurring/NewRecurringScheduleResources.tsx` (`ResourceFields`), `NewRecurringScheduleServiceFields.tsx` (`ResourceField`, `AutoResourceLine`), `recurring/resource-recap.ts`, `use-requirement-text.ts`; `model/recurring-requirements.ts` | EXISTS for one group per type; GAP — TD72 Story 7 |
+
+### Screens, states and what changes from today
+
+| Screen | States drawn | What changes from today |
+|---|---|---|
+| `03l` | approved booking, four resource rows | Rows labelled "{type} · {label}"; the two `EQUIPMENT` rows no longer both read "Equipamento". The origin badge wording is the built one ("escolhido pelo cliente" / "atribuído pelo sistema", not gendered). The row key (`lineId-resourceType-index`) stays unique through the index today; Story 7 keys it by requirement id. |
+| `03m` | the decision panel with the sheet open, one candidate | The sheet is drawn exactly as built; only the candidates change: the pool of the requirement the deactivated resource filled (Kit LED painel), excluding anything already on the booking and never the other equipment requirement's pool. A prototype-only note (dashed box) explains it; it is not UI. |
+| `08c` | pending request, four resource rows | One row per requirement under its label, built from the schedule's `resourceAssignments` by requirement id (today `buildResourceRows` consumes the picks per type in requirement order, which only works while a type is unique). The automatic requirement keeps "Resolvido a cada ocorrência". |
+| `09d` | `#two-equipment` (default), `#missing-pick` (error under the second equipment group, submit blocked), `#empty-pool` (that group says nobody is available, the other groups stay, submit blocked) | Group title "{type} · {label}"; each group has its own pool (today `optionsForChoice` finds the options entry by type, so both groups would show the first pool); the React keys `auto-${type}`/`choice-${type}` in `ResourceFields` and `buildResourceRecap` collide for the two equipment lines; the body sends `{ requirementId, resourceId }`. |
+
+Not drawn (no built screen of its own): the staff `RecurringScheduleRequestSummary` result page `NewRecurringScheduleForStaffResult` (`09c`) recap rows follow the same label rule and are not redrawn; the customer-side screens are in `journeys/customer/prototypes/minha-conta/`.
+
+### Pattern source of each screen (`/prototype` Step 1)
+
+`03l` ← `03-booking-detail-approved.html`; `03m` ← `03j-booking-detail-precisa-decisao.html` + the sheet of `manager/prototypes/scheduling-exceptions/01c-reatribuir.html`; `08c` ← `08-recurring-schedule-approval.html` (`#pacote`); `09d` ← `09b-nova-recorrencia-padrao.html` (`#pacote-duas`).
+
+### Prototype vs shipped code — differences found while drawing these (corrected in the new files only; the older siblings still carry them)
+
+- `09b` draws each resource group as full-width radio rows (`.choice`); the code draws a `PillSelect` (rounded pills, the selected one filled) per group, a `PillMultiSelect` for the weekdays, a `Select` for the service, the shared `TimePicker` and the `Popover` + `Calendar` date fields. `09d` draws pills; the native date/time inputs stay (the known difference listed above).
+- `09b` writes the customer line "…em nome dela" and the "Como funciona" bundle sentence; the code says "…em nome do cliente" (`customerNote`) and `howBody` ("A recorrência fica na conta do cliente, que poderá pular, reagendar ou encerrar, e ele recebe um e-mail quando ela ficar ativa."), plus `howApproval`. The bundle sentence ("Se algum dos recursos não estiver livre…") is `bundleHint`, under the groups, and each group carries `resourceHint` ("Este é o recurso que ficará reservado toda semana."). `09b` omits `resourceHint` and draws "Os dois ficam reservados toda semana.".
+- `09b` `#pacote` draws the automatic room as "Sala — escolhida automaticamente a cada ocorrência"; the code (`autoAnyLine`) says "Escolhida automaticamente a cada semana, entre as salas livres" under the title "Sala".
+- `08` says "cliente autenticada"; the code (`customerAuthenticated`) says "{email} · cliente com conta".
+- `03`'s "Recursos reservados" note ("Uma linha por requisito do serviço, com o tipo do recurso…") and the gendered badges ("escolhida pelo cliente") are not the shipped copy: the code's note is "Os recursos que o agendamento tem (ou tinha ao ser encerrado). Um conjunto sem item específico mostra só a quantidade reservada." and the badge is always "escolhido pelo cliente" / "atribuído pelo sistema". A pool row shows "Do conjunto" plus "{count} unidade(s) reservada(s)" (`poolQuantity`), not "Conjunto sem item específico — só a quantidade é reservada". `03` also draws the origin as one "Origem" row with free text; the code draws "Reserva recorrente" with a "Ver recorrência" link.
+- The decision panel's button for several open entries reads "Reatribuir {resource}" (`decisionPanelReassignNamed`); `03j` only draws the single-entry "Reatribuir".

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editar Serviço — limite de itens — Ensaio Fotográfico — Lume Studio</title>
+  <link rel="stylesheet" href="../../../shared/tokens.css">
+  <style>
+    .form-group { margin-bottom: 1.25rem; }
+    .form-label { display: block; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: rgba(17,24,39,0.45); margin-bottom: 0.375rem; }
+    .form-input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--ba-secondary); border-radius: var(--ba-radius); padding: 0.6875rem 0.875rem; font-size: 0.9375rem; font-family: inherit; color: var(--ba-text); background: white; }
+    .form-hint { font-size: 0.8125rem; opacity: 0.5; color: var(--ba-text); margin-top: 0.375rem; }
+    .input-suffix-group { position: relative; }
+    .input-suffix { position: absolute; right: 0.875rem; top: 50%; transform: translateY(-50%); font-size: 0.8125rem; color: rgba(17,24,39,0.45); pointer-events: none; }
+    .input-with-suffix { padding-right: 3.5rem !important; }
+    .form-error { font-size: 0.8125rem; color: #dc2626; margin-top: 0.375rem; display: flex; align-items: center; gap: 0.25rem; }
+    .form-input.error { border-color: #ef4444; background: #fef2f2; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; margin-bottom: 0.5rem; }
+    @media (max-width: 640px) { .form-row-3 { grid-template-columns: 1fr; } }
+    .form-actions { display: flex; gap: 0.75rem; margin-top: 2rem; }
+    .form-actions .btn-primary  { flex: 1; text-align: center; padding: 0.875rem; }
+    .form-actions .btn-secondary { flex: 0 0 auto; padding: 0.875rem 1.25rem; }
+    .detail-layout { display: block; }
+    .detail-aside  { display: none; }
+    @media (min-width: 1024px) {
+      .detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1.5rem; align-items: start; }
+      .detail-aside  { display: block; position: sticky; top: 1.5rem; }
+      .form-actions  { display: none !important; }
+    }
+    .editor-tabs { display: flex; gap: 0.25rem; padding: 0 0 1rem; border-bottom: 1px solid var(--ba-secondary); margin-bottom: 1.25rem; overflow-x: auto; }
+    .editor-tab { padding: 0.625rem 1rem; border-radius: var(--ba-radius) var(--ba-radius) 0 0; font-size: 0.9375rem; font-weight: 600; border: none; background: none; color: var(--ba-text); opacity: 0.5; cursor: pointer; white-space: nowrap; }
+    .editor-tab.active { opacity: 1; color: var(--ba-primary); border-bottom: 2px solid var(--ba-primary); margin-bottom: -1px; }
+    .editor-panel { display: none; }
+    .editor-panel.active { display: block; }
+    .tab-label-short { display: none; }
+    @media (max-width: 480px) { .tab-label-full { display: none; } .tab-label-short { display: inline; } }
+    .input-prefix-group { position: relative; }
+    .input-prefix { position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%); font-size: 0.9375rem; font-weight: 600; color: rgba(17,24,39,0.45); pointer-events: none; }
+    .input-with-prefix { padding-left: 2.25rem !important; }
+  
+    .model-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .model-card { padding: 1rem; cursor: pointer; }
+    .model-card p.title { font-weight: 700; color: var(--ba-text); margin-bottom: 0.25rem; }
+    .model-card p.sub { font-size: 0.8125rem; opacity: 0.6; }
+    .resource-check-row { border: 1.5px solid var(--ba-secondary); border-radius: var(--ba-radius); padding: 0.75rem; margin-bottom: 0.625rem; }
+    .resource-check-row.checked { border-color: #2563eb; border-width: 2px; } /* fixed platform blue, not --ba-primary */
+    .radio-row-title { font-weight: 600; font-size: 0.9375rem; color: var(--ba-text); }
+    .nested-selmode { margin: 0.625rem 0 0.125rem 1.875rem; padding-top: 0.625rem; border-top: 1px solid var(--ba-secondary); display: flex; flex-direction: column; gap: 0.5rem; }
+    .nested-selmode label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--ba-text); cursor: pointer; }
+    .eligible-count { font-size: 0.8125rem; font-weight: 600; color: var(--ba-text); margin-bottom: 0.5rem; }
+    .eligible-chip-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .eligible-chip { display: inline-flex; align-items: center; gap: 0.375rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 0.3125rem 0.5rem 0.3125rem 0.75rem; font-size: 0.8125rem; font-weight: 600; }
+    .chip-remove { background: none; border: none; color: #1d4ed8; opacity: 0.6; cursor: pointer; font-size: 0.9375rem; line-height: 1; padding: 0.125rem; }
+    .chip-remove:hover { opacity: 1; }
+    .eligible-add-select { margin-top: 0.625rem; }
+    .leg-card { border: 1.5px solid var(--ba-secondary); border-radius: var(--ba-radius); padding: 1rem; margin-bottom: 0.75rem; }
+    .leg-order-badge { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #2563eb; color: white; font-size: 0.75rem; font-weight: 700; }
+
+    /* TD72 — several requirements of one type: a bordered block per requirement inside the type card */
+    .requirement-block { margin: 0.875rem 0 0 1.875rem; padding: 0.75rem; border: 1.5px solid var(--ba-secondary); border-radius: var(--ba-radius); }
+    .requirement-block .nested-selmode { margin-left: 0; }
+    .requirement-block-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.625rem; }
+    .requirement-block-title { font-size: 0.8125rem; font-weight: 700; color: var(--ba-text); }
+    .add-requirement { margin: 0.875rem 0 0 1.875rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .add-requirement button[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .form-warn { font-size: 0.8125rem; color: #b45309; margin-top: 0.375rem; display: flex; align-items: center; gap: 0.25rem; }
+
+  </style>
+</head>
+<body>
+
+  <!--
+    TD72 — a service may have SEVERAL requirements of the same resource type (td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md).
+    Sibling of 03-service-edit.html (Recursos tab); lands with that tab active. Real component: ServiceResourceRequirementsPanel ->
+    ServiceFlatRequirementsCard / ServiceLegsPanel -> ServiceResourceTypeFields + EligiblePoolPicker (apps/web/features/booking/components/dashboard/services/).
+    Design: the type card (checkbox) stays. A type with ONE requirement renders exactly as today. When a type has 2+ requirements each one is a
+    bordered block with a Rótulo (label), its own quantity, eligible pool and "Como é escolhido" radio, plus "Remover"; "+ Adicionar outro <tipo>"
+    appends a block. LOCATION is never offered (single implicit requirement). Labels: required once a type repeats, unique per type within the
+    service/step. Cap: 4 per type, 8 per service/step. One resource only ever fills ONE requirement of a booking, even when pools overlap.
+    The three "Como é escolhido" radios and every string below are the BUILT copy (packages/i18n pt-BR dashboard.servicesPage.*); the older
+    03-service-edit.html draws only two radios and no "Não se aplica (padrão)" — the code wins.
+    State: 4 equipment requirements = the per-type cap; the add button is disabled with a hint (not an error). The cap is also enforced server-side (422 reason too-many-requirements).
+  -->
+
+  <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
+    Protótipo — TD72 (Story 5, ainda não construído) — limite de 4 itens do mesmo tipo atingido
+  </div>
+
+  <div class="dashboard-topbar">
+    <a href="01-servicos-list.html" style="display:flex;align-items:center;gap:0.375rem;color:var(--ba-text);text-decoration:none;font-size:0.9375rem;font-weight:500;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      <span class="topbar-brand" style="font-weight:600;">Serviços</span>
+    </a>
+    <h1 class="topbar-page-title">Editar serviço — Ensaio Fotográfico</h1>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:0.75rem;">
+      <span class="status-badge" style="background:#dcfce7;color:#166534;font-size:0.75rem;">Ativo</span>
+      <a href="../../../shared/staff-login.html" class="topbar-avatar" title="Sair">AP</a>
+      <span class="topbar-date">Hoje, 16 de dezembro de 2026</span>
+    </div>
+  </div>
+
+  <main class="main-content">
+    <div class="dashboard-body">
+      <div class="detail-layout"><div>
+
+      <div class="editor-tabs" role="tablist"><button class="editor-tab" role="tab" aria-selected="false" onclick="location.href='03-service-edit.html'"><span class="tab-label-full">Detalhes</span><span class="tab-label-short">Detalhes</span></button><button class="editor-tab active" role="tab" aria-selected="true" aria-controls="panel-recursos"><span class="tab-label-full">Recursos</span><span class="tab-label-short">Recursos</span></button><button class="editor-tab" role="tab" aria-selected="false" onclick="location.href='03-service-edit.html'"><span class="tab-label-full">Políticas de reserva</span><span class="tab-label-short">Políticas</span></button><button class="editor-tab" role="tab" aria-selected="false" onclick="location.href='03-service-edit.html'"><span class="tab-label-full">Formulário de reserva</span><span class="tab-label-short">Formulário</span></button><button class="editor-tab" role="tab" aria-selected="false" onclick="location.href='03g-service-edit-public-page.html'"><span class="tab-label-full">Página pública</span><span class="tab-label-short">Página</span></button></div>
+
+      <div class="editor-panel active" id="panel-recursos" role="tabpanel">
+          <label class="form-label">Como este serviço usa recursos?</label>
+          <div class="model-picker">
+            <div class="card model-card selected"><p class="title">Recurso único ou pacote</p><p class="sub">Um ou mais recursos, todos livres na mesma janela</p></div>
+            <div class="card model-card"><p class="title">Jornada com múltiplas etapas</p><p class="sub">Etapas ordenadas, cada uma com seu próprio recurso</p></div>
+          </div>
+          <div style="margin-top:1.25rem;">
+            <label class="form-label">Quais recursos este serviço precisa? (marque todos que se aplicam)</label>
+            <div class="resource-check-row checked">
+              <label style="display:flex;align-items:flex-start;gap:0.75rem;cursor:pointer;">
+                <input type="checkbox" checked style="margin-top:0.1875rem;">
+                <div style="flex:1;"><div class="radio-row-title">Equipamento</div><div style="font-size:0.8125rem;opacity:0.55;margin-top:0.125rem;">Um equipamento específico é reservado</div></div>
+              </label>
+              <div class="requirement-block" role="group" aria-label="Equipamento 1">
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 1</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 1">Remover</button></div>
+              <div class="form-group" style="margin:0 0 0.25rem;">
+                  <label class="form-label" for="eq1-label">Rótulo</label>
+                  <input id="eq1-label" class="form-input" maxlength="40" value="Kit de iluminação">
+                  <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
+                </div>
+              <div class="nested-selmode">
+                  <label for="eq1-qty" style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Quantidade necessária</label>
+                  <div class="input-suffix-group" style="max-width:7rem;"><input id="eq1-qty" type="number" class="form-input input-with-suffix" min="1" value="1" style="padding-right:4rem;"><span class="input-suffix">unid.</span></div>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <p class="eligible-count">Elegíveis (1)</p>
+                  <div class="eligible-chip-row"><span class="eligible-chip">Kit Softbox <button type="button" class="chip-remove" aria-label="Remover Kit Softbox">×</button></span></div>
+                  <select id="eq1-add" class="form-input eligible-add-select" aria-label="Adicionar elegível"><option value="">+ Adicionar elegível…</option></select>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <label style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Como é escolhido dentro do grupo elegível?</label>
+                  <label><input type="radio" name="selmode-eq1"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq1"> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq1" checked> Sistema atribui automaticamente</label>
+                </div>
+            </div><div class="requirement-block" role="group" aria-label="Equipamento 2">
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 2</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 2">Remover</button></div>
+              <div class="form-group" style="margin:0 0 0.25rem;">
+                  <label class="form-label" for="eq2-label">Rótulo</label>
+                  <input id="eq2-label" class="form-input" maxlength="40" value="Câmera do estúdio">
+                  <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
+                </div>
+              <div class="nested-selmode">
+                  <label for="eq2-qty" style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Quantidade necessária</label>
+                  <div class="input-suffix-group" style="max-width:7rem;"><input id="eq2-qty" type="number" class="form-input input-with-suffix" min="1" value="1" style="padding-right:4rem;"><span class="input-suffix">unid.</span></div>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <p class="eligible-count">Elegíveis (1)</p>
+                  <div class="eligible-chip-row"><span class="eligible-chip">Câmera full frame A <button type="button" class="chip-remove" aria-label="Remover Câmera full frame A">×</button></span></div>
+                  <select id="eq2-add" class="form-input eligible-add-select" aria-label="Adicionar elegível"><option value="">+ Adicionar elegível…</option></select>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <label style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Como é escolhido dentro do grupo elegível?</label>
+                  <label><input type="radio" name="selmode-eq2"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq2"> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq2" checked> Sistema atribui automaticamente</label>
+                </div>
+            </div><div class="requirement-block" role="group" aria-label="Equipamento 3">
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 3</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 3">Remover</button></div>
+              <div class="form-group" style="margin:0 0 0.25rem;">
+                  <label class="form-label" for="eq3-label">Rótulo</label>
+                  <input id="eq3-label" class="form-input" maxlength="40" value="Fundo infinito">
+                  <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
+                </div>
+              <div class="nested-selmode">
+                  <label for="eq3-qty" style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Quantidade necessária</label>
+                  <div class="input-suffix-group" style="max-width:7rem;"><input id="eq3-qty" type="number" class="form-input input-with-suffix" min="1" value="1" style="padding-right:4rem;"><span class="input-suffix">unid.</span></div>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <p class="eligible-count">Elegíveis (1)</p>
+                  <div class="eligible-chip-row"><span class="eligible-chip">Fundo branco <button type="button" class="chip-remove" aria-label="Remover Fundo branco">×</button></span></div>
+                  <select id="eq3-add" class="form-input eligible-add-select" aria-label="Adicionar elegível"><option value="">+ Adicionar elegível…</option></select>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <label style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Como é escolhido dentro do grupo elegível?</label>
+                  <label><input type="radio" name="selmode-eq3"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq3"> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq3" checked> Sistema atribui automaticamente</label>
+                </div>
+            </div><div class="requirement-block" role="group" aria-label="Equipamento 4">
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 4</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 4">Remover</button></div>
+              <div class="form-group" style="margin:0 0 0.25rem;">
+                  <label class="form-label" for="eq4-label">Rótulo</label>
+                  <input id="eq4-label" class="form-input" maxlength="40" value="Refletor">
+                  <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
+                </div>
+              <div class="nested-selmode">
+                  <label for="eq4-qty" style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Quantidade necessária</label>
+                  <div class="input-suffix-group" style="max-width:7rem;"><input id="eq4-qty" type="number" class="form-input input-with-suffix" min="1" value="1" style="padding-right:4rem;"><span class="input-suffix">unid.</span></div>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <p class="eligible-count">Elegíveis (1)</p>
+                  <div class="eligible-chip-row"><span class="eligible-chip">Refletor 80 cm <button type="button" class="chip-remove" aria-label="Remover Refletor 80 cm">×</button></span></div>
+                  <select id="eq4-add" class="form-input eligible-add-select" aria-label="Adicionar elegível"><option value="">+ Adicionar elegível…</option></select>
+                  
+                </div>
+              <div class="nested-selmode" style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--ba-secondary);">
+                  <label style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Como é escolhido dentro do grupo elegível?</label>
+                  <label><input type="radio" name="selmode-eq4"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq4"> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq4" checked> Sistema atribui automaticamente</label>
+                </div>
+            </div><div class="add-requirement"><button type="button" class="btn-secondary" style="padding:0.375rem 0.875rem;font-size:0.875rem;" disabled aria-describedby="add-limit-hint">+ Adicionar outro equipamento</button><span class="form-hint" id="add-limit-hint" style="margin:0;">Limite de 4 equipamentos por serviço atingido. Remova um item para adicionar outro.</span></div>
+            </div>
+          </div>
+        <div class="form-actions">
+          <a href="01-servicos-list.html" class="btn-secondary">Cancelar</a>
+          <button class="btn-primary" type="button">Salvar recursos</button>
+        </div>
+      </div><!-- /panel-recursos -->
+
+      </div>
+      <aside class="detail-aside" aria-label="Ações">
+        <div class="card" style="padding:1.25rem;">
+          
+          <button class="btn-primary" style="display:block;width:100%;text-align:center;padding:.75rem;margin-bottom:.625rem;">Salvar recursos</button>
+          <a class="btn-secondary" href="01-servicos-list.html" style="display:block;text-align:center;padding:.75rem">Cancelar</a>
+        </div>
+      </aside>
+      </div><!-- /detail-layout -->
+    </div>
+  </main>
+
+</body>
+</html>
