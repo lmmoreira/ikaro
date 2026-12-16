@@ -1,0 +1,512 @@
+# TD72 — Multiple Resource Requirements of the Same Type
+
+## Status
+
+- **Type**: Technical Debt / Domain model gap (multivertical scheduling)
+- **Priority**: High (a whole class of services cannot be configured: any service needing two different pieces of the same resource type, e.g. a photo studio's lighting kit and studio camera, both `EQUIPMENT`).
+- **Context**: Booking bounded context (backend), BFF `features/booking`, `packages/validation`, `packages/types`, `packages/i18n`, web dashboard service form, guest/customer/staff booking flows, booking detail, recurring schedules, prototypes and journeys.
+- **Created**: 2026-12-16
+- **Discovered**: Product review of the service CRUD resource section: a photo studio service needs "1 lighting kit and 1 camera", and Ikaro can only model "1 equipment among these".
+- **Decision status**: Ready for story discovery in the dependency order below. Each story still begins with `/story-discovery`; the open decisions listed at the end are resolved there, not here.
+- **Related**: `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` § 6. Historical audit trail, item 19 (the decision this TD reverses), `docs/DOMAIN_MODEL.md` (`ResourceRequirement`, `ServiceLeg`), `docs/BUSINESS_LOGIC_REFERENCE.md` § selectionMode resolution algorithm, `docs/LOCK_CATALOG.md`, `docs/DATABASE_SCHEMA.md` (booking schema requirement, assignment and occupancy tables), `docs/API_CONTRACTS.md` (services, resource-options, bookings, recurring), `docs/USE_CASES.md` UC-050, UC-051, UC-052, UC-056, UC-061, UC-064, UC-065, UC-069, UC-070, UC-071.
+
+## Problem
+
+A `Service` declares the resources a booking needs as a list of `ResourceRequirement`s: `{ type, selectionMode, resourcePoolIds, requiredQuantity }`, where `type` is one of `LOCATION | STAFF | ROOM | EQUIPMENT`. **The `type` is the requirement's identity.** `UNIQUE(tenant_id, service_id, resource_type)` on `service_resource_requirements` and `UNIQUE(tenant_id, leg_id, resource_type)` on `service_leg_resource_requirements` enforce it, and `assertResourceRequirementsAvailable()` (`domain/resource-requirement-availability.ts`) rejects a repeat with `ResourceRequirementInvalidError('duplicate-type')`.
+
+Consequences, verified against the code:
+
+- A service (or a leg) cannot need two different pieces of equipment at once. "1 lighting kit **and** 1 camera" is impossible. `requiredQuantity = 2` on one `EQUIPMENT` requirement does not model it either: it means "any 2 distinct resources of the pool", so with a larger pool it can pick two cameras and no kit.
+- Same-kind units already work (`requiredQuantity` over a pool), and rooms are normally solved by a multi-leg service (one room per leg). Staff has no roles today, so every professional is the same kind. **Equipment is where the gap bites first**, because a service naturally needs several different pieces at the same time, in one flat service or inside one leg. The same limit applies per leg.
+- The decision was deliberate. Item 19 of `multivertical-booking_DATA_MODEL.md` (its "6. Historical audit trail" list, 2026-08-05) removed `requirement_index`: "no worked example ever needs two requirements of the same type in one bundle", and it named the exception that would justify bringing it back, adding that doing so "is a simple additive migration". **That migration is not simple.** The investigation behind this TD found:
+
+  1. **A requirement has no stable id.** `ResourceRequirement` is a value object with no id. `toRequirementRow` (`typeorm-service-child-entities.mapper.ts`) mints a fresh `uuidv7()` on every save, and `typeorm-service.repository.ts` replaces the requirement (and leg) rows wholesale on every save. Nothing can point at a requirement across a service edit.
+  2. **Stored picks and assignments are keyed by type.** `booking_line_resource_assignments` and `resource_occupancy` carry `resource_type`, `leg_index` and `quantity_position`, never a requirement id. `recurring_booking_schedule_resource_assignments.requirement_id` exists but is always written as `null`. The identity of a pick is `(serviceId, legIndex | null, resourceType)` (`selectionKey()` in `resource-resolution-context.helpers.ts`).
+  3. **The wire contract is keyed by type.** `ResourceSelectionItem` is `{ serviceId, legIndex?, resourceType, resourceId }` on POST /bookings, both reschedule bodies and `BookingRescheduleOptions`; the availability query string is `<serviceId>:<legIndex|->:<resourceType>:<resourceId>`; recurring picks are `{ resourceType, resourceId }`.
+  4. **The invariant "one resource never fills two requirements of a booking" holds today only by accident**: a resource has one type, so requirements of different types can never share it. With same-type requirements it needs an explicit mechanism.
+  5. **Several places would fail silently, not loudly**: `DISTINCT ON (booking_line_id, resource_type, leg_index, quantity_position)` in `typeorm-booking-resource-assignments.helpers.ts` would drop one of two same-type assignments; `booking-detail-resources.helpers.ts` groups by `${lineId}:${resourceType}` and would merge two equipment requirements into one row; `findRequirementForAssignment` returns the first same-type match; the BFF mapper copies fields one by one, so a forgotten `id`/`label` is dropped without an error; React keys and radio group names built from the type collide; `resource-picker-copy` derives "single" vs "multi" from the number of types.
+
+### Why this matters
+
+Ikaro positions itself as a dynamic, multivertical scheduling platform. A photo studio (lighting kit + camera), a dental clinic (chair + scanner), or any service with a bundle of different equipment is a normal case, not an edge case. Today it forces tenants to model it wrongly (one `EQUIPMENT` row for both, or a quantity of 2) with silent over-booking or wrong-resource assignment, or not to offer the service at all.
+
+## Chosen approach (decided in this session, 2026-12-16)
+
+**Give each requirement its own stable identity (`id`) and a tenant-entered `label`; the type stops being the key and only says which resources can fill the requirement.**
+
+- The rule applies to **every** resource type, flat services and legs alike. A per-type exception ("equipment may repeat, the others may not") was rejected: it would be a special case to maintain in the aggregate, the constraint, the form and the docs, and it breaks the first time two different rooms or two staff roles are needed in one step. Equipment is simply where it matters first.
+- `requiredQuantity` keeps its meaning: N interchangeable units of one requirement. A second requirement of the same type is for a *different* thing (kit vs. camera).
+- A pick becomes `{ requirementId, resourceId }`; `serviceId` and `legIndex` are derivable because a requirement id belongs to exactly one service or leg.
+- **Rejected alternative: resource categories** (give each `Resource` a kind such as camera or lighting kit and key the requirement by it). It is tidier for reporting but forces every resource to be categorized and changes the resource CRUD; it can be layered later if the BI side needs it.
+- **Rejected alternative: drop the unique constraints and add an index suffix.** Every place that matches by type (picks, assignments, recurring, reassign, detail) would need a new safeguard; this is the accumulating-machinery pattern CLAUDE.md §7 says to avoid.
+- **Rollout principle: the last backend story turns the feature on.** Duplicates cannot be created until Story 4 drops the unique constraints, so every consumer (booking, reschedule, reassign, recurring) is ready before any tenant can configure the new shape.
+
+**Out of scope (follow-ups, not part of this TD):** `ClassResourceSlot` for `SESSION` services (a separate, type-keyed pool model, and `ClassResourceSlotDuplicateTypeError` stays); a `preferredRequirementId` on availability alerts (the alert's single `preferredResourceId` keeps meaning "may fill any matching requirement", to be documented); staff roles/labels; journey-wide resource continuity; resource categories.
+
+### Dependency graph
+
+```mermaid
+graph TD
+  S0["Story 0: requirement identity foundation"] --> S1["Story 1: one-off booking + availability keyed by requirement"]
+  S0 --> S3["Story 3: recurring schedules"]
+  S1 --> S2["Story 2: booking read side + operations"]
+  S1 --> S3
+  S1 --> S4["Story 4: enable same-type requirements (backend)"]
+  S2 --> S4
+  S3 --> S4
+  S4 --> S5["Story 5: web service form"]
+  S4 --> S6["Story 6: web booking pickers"]
+  S5 --> S7["Story 7: web detail/reschedule/recurring + docs + E2E"]
+  S6 --> S7
+  S2 --> S7
+  S3 --> S7
+```
+
+### Story 0 — Requirement identity foundation (additive)
+
+**Agent:** backend-ts
+**Complexity:** L
+**Docs to load:** `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects (`Service`, `ResourceRequirement`, `ServiceLeg`); `docs/DATABASE_SCHEMA.md` § Global Standards + the booking schema's requirement and assignment tables; `docs/ENGINEERING_RULES_BACKEND.md` § Transactions and § Migration backfills; `docs/ENGINEERING_RULES_SHARED.md`; `docs/CODE_STANDARDS.md`; `docs/ANTI_PATTERNS.md` (CHECK/ALTER rules); `docs/LOCK_CATALOG.md` § The order locks are taken in.
+**Dependencies:** none
+**Pattern:** Entity identity via aggregate-owned ids with diff-based child persistence (replacing wholesale delete+insert); expand step of an expand/contract migration.
+
+**Description:**
+A requirement has no stable identity: the value object has no id and every save regenerates the row ids. Nothing in the later stories can work until a requirement keeps the same `id` across service edits. This story introduces the identity and the label **without changing any behaviour**: the two type-unique constraints stay in place, so a service still cannot hold two requirements of one type, and the old pick contract is untouched.
+
+Scope:
+1. `ResourceRequirement` (and the leg's nested requirements) gain `id` (uuid, domain-generated when absent, kept when supplied) and `label` (tenant-entered text). Equality and `toJSON`/`reconstitute` carry both. `Service.setResourceRequirements()` and `setLegs()` keep the ids of requirements that survive an edit.
+2. Persistence stops regenerating ids: `toRequirementRow` writes the requirement's own id, and `typeorm-service.repository.ts` persists requirement and leg-requirement rows by **diffing on id** (insert new, update changed, delete removed) instead of delete-all + insert-all. Legs keep a stable id the same way, because leg requirements hang off the leg row. The wholesale-replace dirty-flag rule (`docs/ENGINEERING_RULES_BACKEND.md` § A wholesale-replaced child collection) must still hold.
+3. Migration: add `label` and `position` to `service_resource_requirements` and `service_leg_resource_requirements`; `label` is added nullable, backfilled for existing rows, then `SET NOT NULL` (two statements, per the CHECK/ALTER lock rule). `position` gives a deterministic, persisted order (replay on approval/reschedule depends on requirement order, and the loader currently relies on insertion order). Existing rows keep their current `id` (already a UUID PK), so the backfill is lossless: each `(service, type)` was unique.
+4. Migration: add a nullable `requirement_id UUID` snapshot to `booking_line_resource_assignments` (the audit record of what a booking line filled). Whether `resource_occupancy` also carries it is decided at discovery. Historical rows stay `NULL` and keep resolving by type (a backfill by type is only safe against the *current* requirement set, and a booking may reference a requirement edited since). No FK is added to the requirement tables here: requirements are edited and deleted, and old assignments must keep rendering (decided at discovery whether a plain denormalised column is enough).
+5. Additive contract: `ResourceRequirementItem`/`ResourceRequirementRequestItem` (and the leg variants) in `@ikaro/types` and `@ikaro/validation` gain `id` (optional on write, returned on read) and `label`. The BFF mapper (`services.mapper.ts`) copies both. Reads return them; writes accept them; nothing requires them.
+6. `caching-service.repository.ts`: the cached record shape changes, so the cache key version is bumped (v6) in the same change.
+
+**Backend use case steps:** `UpdateServiceResourceRequirementsUseCase` and `UpdateServiceLegsUseCase` preserve ids and persist the label; `CreateServiceUseCase` and `UpdateServiceUseCase` mint ids for new requirements; `ServiceResultMapper` returns `id` and `label`.
+**Backend HTTP surface:** Reuses `PATCH /services/:id/resource-requirements` and `PUT /services/:id/legs` (and the service read endpoints); request and response gain optional `id` and `label`; no new route.
+**BFF endpoint spec:** Reuses the service endpoints in `apps/bff/src/features/booking/services.controller.ts`; request/response pass `id`/`label` through `services.mapper.ts` and `services.schemas.ts`.
+**New migration / i18n keys / env vars / feature flags:** one migration (label, position, `booking_line_resource_assignments.requirement_id`); no i18n keys (the label is tenant-entered text); no env vars; no flags.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/booking/domain/resource-requirement.ts`, `service-leg.ts`, `service.aggregate.ts`, `service.types.ts`
+- `apps/backend/src/contexts/booking/application/dtos/resource-requirement.dto.ts`, `update-service-resource-requirements.dto.ts`
+- `apps/backend/src/contexts/booking/application/use-cases/update-service-resource-requirements.use-case.ts`, `update-service-legs.use-case.ts`, `service-result.mapper.ts`
+- `apps/backend/src/contexts/booking/infrastructure/entities/service-resource-requirement.entity.ts`, `service-leg.entity.ts`, `booking-line-resource-assignment.entity.ts`
+- `apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-service.repository.ts`, `typeorm-service.mapper.ts`, `typeorm-service-child-entities.mapper.ts`, `typeorm-service-child-loader.ts`, `caching-service.repository.ts`
+- New migration under `apps/backend/src/contexts/booking/infrastructure/migrations/` (timestamp after the latest on `main`; migration timestamps are global)
+- `packages/types/src/service.dto.ts`, `packages/validation/src/booking.ts`
+- `apps/bff/src/features/booking/services.mapper.ts`, `services.types.ts`, `services.schemas.ts`
+- Test builders under `apps/backend/src/test/builders/booking/` for the requirement entities and `apps/bff/src/test/builders/hotsite-service.builder.ts`
+- `docs/DOMAIN_MODEL.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md` (additive fields)
+
+**Acceptance criteria — product:**
+- [ ] Editing a service (for example renaming it or changing a pool) does not change the id of any requirement or leg that was not removed.
+- [ ] Every existing requirement shows a label after the migration; existing services behave exactly as before (same booking, same availability, same picks).
+- [ ] Requirements keep a deterministic order across saves and reads.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] `Service.setResourceRequirements()` and `setLegs()` keep the id of an unchanged or edited requirement and mint one for a new requirement.
+  - [ ] A requirement removed and re-added gets a new id; an edit that only changes the pool keeps the id.
+  - [ ] `toRequirementRow` writes the requirement's own id; the mapper round-trips `id`, `label` and `position`.
+  - [ ] Negative guarantee: an untouched `save()` does not delete and re-insert the requirement rows (dirty-flag/diff test).
+  - [ ] `ServiceResultMapper` and the BFF `services.mapper` return `id` and `label` (fails if a field is forgotten).
+  - [ ] The cache record round-trips the new fields under key version v6; a v5 entry is not read.
+- Integration:
+  - [ ] Save the same service twice: requirement and leg ids are identical after both saves (real Postgres).
+  - [ ] The migration backfills `label` and `position`, leaves ids unchanged, and `label` is `NOT NULL` afterwards.
+  - [ ] A booking made before and read after an unrelated service edit still resolves its assignment (no behavioural change).
+- Tenant isolation:
+  - [ ] A requirement id from tenant A is never returned or accepted for tenant B.
+- E2E: none — covered by unit/integration; no user-visible change.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 1 — One-off booking and availability keyed by requirement
+
+**Agent:** backend-ts + bff-ts
+**Complexity:** L
+**Docs to load:** `docs/BUSINESS_LOGIC_REFERENCE.md` § selectionMode resolution algorithm, § Availability computation algorithm and the resource-occupancy sections; `docs/LOCK_CATALOG.md` § The order locks are taken in; `docs/DATABASE_SCHEMA.md` (`booking_line_resource_assignments`, `resource_occupancy`); `docs/API_CONTRACTS.md` § Base Standards + bookings, availability and resource-options sections; `docs/ENGINEERING_RULES_BACKEND.md` § Choosing a race-condition primitive, § A lock only orders callers, § Backend read use cases for cross-context access; `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer.
+**Dependencies:** Story 0
+**Pattern:** Replace a composite natural key `(serviceId, legIndex, type)` with the requirement's identity; a per-booking exclusion set (Specification-style "taken resources") threaded through resolution; expand/contract for the wire contract (dual-accept window).
+
+**Description:**
+Move every one-off booking and availability path from "type is the key" to "requirement id is the key", still without allowing duplicates to be configured (Story 4 enables that). After this story the engine is correct for same-type requirements, and that is covered by tests that build such a service directly.
+
+Scope:
+1. `selectionKey()` and the selection/pin plumbing (`resource-resolution-context.helpers.ts`, `resource-occupancy.helpers.ts`, `resource-occupancy-candidate-builders.helpers.ts`, `availability-lines.helpers.ts`, `availability-window-resolution.helpers.ts`, `resource-occupancy.types.ts`) key on the requirement id. `findPinnableRequirement` becomes a lookup by id; an unknown id is a typed 422 (today an extraneous pick is ignored on POST /bookings but rejected on the availability read path; the new behaviour is chosen at discovery).
+2. **Same-booking exclusion.** Resolution carries a per-booking, per-window set of resource ids already claimed by earlier requirements, so one resource never fills two requirements of the same booking. Order: pinned `CUSTOMER_CHOICE` picks first, then automatic requirements (`AUTO_ANY`, `AUTO_FUNGIBLE_POOL`, `NONE`), excluding the taken ids. The exclusion is computed **after** the resource locks are acquired (`lockCandidateResources()`; a lock only orders callers who both take it). The same resource in two different legs is legitimate (different windows) and stays allowed. The GIST exclusion constraint and `UQ_booking_bkg_line_res_assign_null_safe` remain as backstops, never the primary check.
+3. Occupancy and assignment writes store `requirement_id` on `booking_line_resource_assignments` (Story 0's column). `typeorm-booking-resource-assignments.helpers.ts`'s `SELECT DISTINCT ON (booking_line_id, resource_type, leg_index, quantity_position)` is re-keyed on the requirement id (with a type fallback for rows whose `requirement_id` is `NULL`), because it would otherwise silently drop one of two same-type assignments. The replay query (`queryAssignmentsByBookingLines`) returns `requirement_id`.
+4. `distinctRequirements` in `resource-candidate-locking.helpers.ts` dedupes by type plus pool; it is verified to be safe as a lock-set builder only (the lock set is the union of resource ids, taken in one sorted `lockResources` call, so lock order is unchanged) and must not be reused for anything identity-sensitive.
+5. Fungible-pool capacity accounting for two same-type requirements with different pools is per requirement; confirm in `availability-query.service.ts`, `booking-slot-conflict.service.ts` and `resource-scoped-availability.helpers.ts` (not fully read during the TD investigation).
+6. **Wire contract.** `ResourceSelectionItem` becomes `{ requirementId, resourceId }` in `@ikaro/types`/`@ikaro/validation` (POST /bookings guest and authenticated, both reschedule bodies, `BookingRescheduleOptions.resourceSelections`). The availability query grammar becomes `<serviceId>:<requirementId>:<resourceId>`. For one release the backend and BFF also accept the legacy shape (`resourceType` form) **only when it resolves to exactly one requirement**; an ambiguous legacy pick is a 422. `GET /public/services/:id/resource-options` returns `requirementId` and `label` per requirement entry. Saved availability-alert and deep links keep parsing under the legacy grammar during the window.
+7. Error payloads: `BookingResourceSelectionRequiredError` and `BookingServiceResourceTypeUnavailableError` carry the requirement label; a new error code for "unknown requirement in selection" is added to `@ikaro/types` with a translation entry in **both** `packages/i18n/locales/pt-BR/errors.json` and `.../en/errors.json`.
+
+**Backend use case steps:**
+1. `RequestBookingUseCase` / `RequestAuthenticatedBookingUseCase`: map picks to requirement ids; resolve pinned picks, then automatic requirements with the taken set, under the resource locks.
+2. `GetAvailabilityUseCase` / availability summary: pinned requirements narrow by id; unpinned keep the union; the exclusion applies per window.
+3. `ListServiceResourceOptionsUseCase`: one entry per requirement with `requirementId` and `label`.
+
+**Backend HTTP surface:** extends POST /bookings (guest and authenticated), the availability and availability-summary GETs, and the resource-options GET; no new route.
+**BFF endpoint spec:** the same BFF routes, with `bookings.schemas.ts`, `schedule-availability.schemas.ts` and `schedule-availability-summary.schemas.ts` accepting the new shape and (for one release) the unambiguous legacy shape; mapper tests assert the new fields.
+**New migration / i18n keys / env vars / feature flags:** possibly one migration if `resource_occupancy.requirement_id` is added (decided at discovery); one new error code with both locale entries; no env vars; no flags.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/booking/application/use-cases/resource-resolution-context.helpers.ts`, `resource-occupancy.helpers.ts`, `resource-occupancy-candidate-builders.helpers.ts`, `resource-occupancy.types.ts`, `availability-lines.helpers.ts`, `availability-window-resolution.helpers.ts`, `availability-window-candidates.helpers.ts`, `resource-requirement-resolution.helpers.ts`, `resource-candidate-locking.helpers.ts`, `booking-request.mapper.ts`, `list-service-resource-options.use-case.ts`
+- `apps/backend/src/contexts/booking/application/services/availability-query.service.ts`, `booking-slot-conflict.service.ts`
+- `apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-booking-resource-assignments.helpers.ts`, `typeorm-resource-occupancy.write-queries.ts`, `typeorm-resource-occupancy.read-queries.ts`
+- `apps/backend/src/contexts/booking/infrastructure/entities/resource-occupancy.entity.ts`, `booking-line-resource-assignment.entity.ts`
+- `apps/backend/src/contexts/booking/domain/errors/booking-service.error.ts`, `infrastructure/http/booking-error.mapper.ts`
+- `packages/validation/src/booking.ts`, `packages/types/src/booking.dto.ts`, `packages/types/src/hotsite.ts`, `packages/types/src/error-codes.ts`
+- `packages/i18n/locales/pt-BR/errors.json`, `packages/i18n/locales/en/errors.json`
+- `apps/bff/src/features/booking/bookings.schemas.ts`, `bookings.types.ts`, `bookings.mapper.ts`, `schedule-availability.schemas.ts`, `schedule-availability-summary.schemas.ts`
+- Backend `.http` files for the changed routes under `apps/backend/http/booking/` and `apps/bff/http/booking/`
+- `docs/API_CONTRACTS.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/DATABASE_SCHEMA.md`, `docs/LOCK_CATALOG.md`
+
+**Acceptance criteria — product:**
+- [ ] A service built with two same-type requirements (test fixture, not yet configurable in the UI) produces availability that needs **both** requirements free, and a booking fills one resource per requirement.
+- [ ] A resource that fills one requirement of a booking is never given to another requirement of the same booking, including `AUTO_ANY` and `AUTO_FUNGIBLE_POOL` against an overlapping pool.
+- [ ] Services with one requirement per type behave exactly as before (including old links and old clients during the dual-accept window).
+- [ ] An unambiguous legacy pick is accepted for one release; an ambiguous one is refused with a clear error.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] Two same-type requirements, pools overlapping: resolution never assigns one resource twice (pinned vs. automatic, automatic vs. automatic, fungible vs. any).
+  - [ ] Two same-type requirements with different pools: each fills from its own pool.
+  - [ ] The same resource in two different legs is allowed (different windows).
+  - [ ] `selectionKey`/pin lookup by requirement id; unknown id → typed error; legacy `resourceType` pick resolves only when unambiguous.
+  - [ ] Negative guarantee: the `DISTINCT ON` replacement returns both same-type assignments (fails if one is dropped).
+  - [ ] Query grammar parse/serialise for the new and the legacy forms; a malformed or mixed list is rejected.
+  - [ ] BFF mapper/schema tests for `requirementId` and `label` pass-through.
+- Integration:
+  - [ ] Two concurrent requests on a service with two same-type requirements and a shared pool: exactly one wins the last pair; the other gets the conflict error, not a double assignment (real Postgres, locks).
+  - [ ] Approval and reschedule replay reproduce the same picks through `queryAssignmentsByBookingLines`.
+  - [ ] Occupancy/assignment rows carry `requirement_id`; a booking made before this story (NULL) still replays by type.
+- Tenant isolation:
+  - [ ] A requirement id from another tenant in a pick is rejected as unknown.
+- E2E: none for this story — the configurable UI arrives in Stories 5–6; an API-level scenario is covered by integration.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 2 — Booking read side and operations keyed by requirement
+
+**Agent:** backend-ts + bff-ts
+**Complexity:** M
+**Docs to load:** `docs/BUSINESS_LOGIC_REFERENCE.md` § reschedule, REASSIGN and future-commitment sections; `docs/API_CONTRACTS.md` (booking detail resources, reschedule options, future-commitment worklist); `docs/USE_CASES.md` UC-069, UC-072, UC-073 (and the booking-detail UCs); `docs/ENGINEERING_RULES_BACKEND.md` § Backend read use cases for cross-context access.
+**Dependencies:** Story 1
+**Pattern:** Lookup by identity with a documented legacy fallback (type) for rows that predate the snapshot.
+
+**Description:**
+Every place that asks "which requirement did this assignment fill?" answers it by type today (`findRequirementForAssignment`, first same-type match). Re-key them on the requirement id from the assignment snapshot (Story 1), falling back to type only when `requirement_id` is `NULL` and the service has exactly one requirement of that type.
+
+1. `booking-detail-resources.helpers.ts`: group per requirement (today `${lineId}:${resourceType}` merges two same-type requirements), expose `requirementId` and `requirementLabel`, order by position, not `resourceType.localeCompare`.
+2. `future-commitment-alternatives.helpers.ts` and `booking-reschedule-options.helpers.ts`: `findRequirementForAssignment` by id; reschedule options emit `{ requirementId, resourceId }` picks and `keptPicks` carrying the requirement label.
+3. `resource-reassignment.helpers.ts`: a source resource sits on one specific requirement, so the candidate pool is **that requirement's** pool; a candidate is excluded when it already fills another requirement of the booking (`alreadyOnBooking`); `toMovedCandidate` preserves `requirementId`; explicit-target validation checks the requirement's pool.
+4. `RescheduleBookingUseCase`/`RescheduleBookingAsCustomerUseCase`: kept picks are replayed by requirement id.
+5. Response DTOs: `BookingLineResourceEntry`, `BookingRescheduleKeptPick` and the assigned-resources payload gain `requirementId` and `requirementLabel`; `resourceType` stays for icons and ordering.
+
+**Backend use case steps:** `GetBookingDetailUseCase` resources block; `GetBookingRescheduleOptionsUseCase`; `RescheduleBookingUseCase`; the bulk REASSIGN and future-commitment resolution use cases.
+**Backend HTTP surface:** reuses the booking detail, reschedule-options and future-commitment endpoints; response shapes extend, no new route.
+**BFF endpoint spec:** the same BFF routes; `bookings.mapper.ts` passes the new fields.
+**New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/booking/application/use-cases/booking-detail-resources.helpers.ts`, `future-commitment-alternatives.helpers.ts`, `booking-reschedule-options.helpers.ts`, `resource-reassignment.helpers.ts`
+- The reschedule use cases under `apps/backend/src/contexts/booking/application/use-cases/` (locate `RescheduleBooking*` at discovery)
+- `apps/backend/src/contexts/booking/application/ports/resource-occupancy-repository.port.ts`, `booking-repository.port.ts`
+- `packages/types/src/booking.dto.ts`
+- `apps/bff/src/features/booking/bookings.mapper.ts`, `bookings.types.ts`
+- `docs/API_CONTRACTS.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/USE_CASES.md` (UC-069, UC-072, UC-073 wording)
+
+**Acceptance criteria — product:**
+- [ ] A booking that filled two same-type requirements shows two separate rows, each with its label.
+- [ ] Reschedule keeps each requirement's pick separately and shows its label in "kept picks".
+- [ ] Bulk REASSIGN of a resource moves the booking to a resource from **the requirement the source filled**, never one already on the booking.
+- [ ] Bookings made before this change (no `requirement_id`) still render and reschedule as before.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] Detail grouping with two same-type requirements (including two `AUTO_FUNGIBLE_POOL`) returns two entries in position order.
+  - [ ] `findRequirementForAssignment` by id; type fallback only when unambiguous; ambiguous legacy row → documented, tested behaviour.
+  - [ ] REASSIGN picks from the source requirement's pool and excludes resources already on the booking.
+  - [ ] Reschedule options and kept picks round-trip `requirementId`.
+- Integration:
+  - [ ] REASSIGN across a two-requirement booking keeps the other requirement's resource untouched and records one `BookingResourceReassigned`.
+  - [ ] Reschedule of a two-requirement booking replays both picks (real Postgres).
+- Tenant isolation:
+  - [ ] Detail, reschedule options and REASSIGN never expose or accept another tenant's requirement or resource.
+- E2E: none — covered by integration; UI coverage in Story 7.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 3 — Recurring schedules keyed by requirement
+
+**Agent:** backend-ts + bff-ts
+**Complexity:** M
+**Docs to load:** `docs/BUSINESS_LOGIC_REFERENCE.md` § recurring reservations; `docs/USE_CASES.md` UC-070, UC-071, UC-073; `docs/DATABASE_SCHEMA.md` (`recurring_booking_schedule_resource_assignments`); `docs/API_CONTRACTS.md` (recurring schedule request/approve); `docs/ENGINEERING_RULES_BACKEND.md` § Migration backfills.
+**Dependencies:** Story 0, Story 1
+**Pattern:** Replace queue-by-type consumption with an explicit requirement-id keyed pick; backfill-then-use of an existing nullable column.
+
+**Description:**
+`pickCustomerChoices` (`recurring-service-requirement.helpers.ts`) consumes picks with a per-type queue (`shift()`), which is order-fragile once two same-type `CUSTOMER_CHOICE` requirements exist. `recurring_booking_schedule_resource_assignments.requirement_id` exists, with a composite FK to `service_resource_requirements(tenant_id, id)`, but is always written as `null` because requirement rows were replaced on every save. With stable ids (Story 0) it can finally be used.
+
+1. The request body picks become `{ requirementId, resourceId }` (`packages/validation/src/booking.ts`, the recurring selection array); the legacy `{ resourceType, resourceId }` is accepted for one release only when unambiguous.
+2. `pickCustomerChoices`, `buildResourceAssignments` (`recurring-booking-schedule-eligibility.helpers.ts`), the request and approve use cases and `materialize-recurring-schedule-occurrences.helpers.ts` use the requirement id; `requirementId` is persisted instead of `null`; `resource_type` stays as the denormalised value for the composite FK to `resources`.
+3. Backfill existing assignment rows' `requirement_id` by `(service_id, resource_type)`. That is unambiguous today because the type-unique still holds; **run it before Story 4 drops the constraint**. Rows that cannot be matched (a requirement edited away since) keep `NULL` and are read by type.
+4. The eligibility check keeps its rules (flat service, `requiredQuantity = 1`, no legs; a bundle is allowed), now counting requirements, not types. The same-resource-in-two-requirements exclusion (`taken` set) stays and covers same-type requirements.
+5. Schedule reads list `resourceAssignments` with `requirementId` and `requirementLabel`; an `AUTO_*` requirement still has no schedule-level resource.
+
+**Backend use case steps:** `RequestRecurringBookingScheduleUseCase`, `ApproveRecurringBookingScheduleUseCase`, occurrence materialisation, schedule result mapping, bulk REASSIGN's schedule-assignment update (UC-073).
+**Backend HTTP surface:** extends the recurring request, approve and read endpoints; no new route.
+**BFF endpoint spec:** the same BFF routes and schemas; mapper tests for the new fields.
+**New migration / i18n keys / env vars / feature flags:** one data backfill migration for `requirement_id` (no schema change if the column and FK already exist); possibly an error-code entry in both locale files; no env vars; no flags.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/booking/application/use-cases/recurring-service-requirement.helpers.ts`, `recurring-booking-schedule-eligibility.helpers.ts`, `recurring-considered-resources.helpers.ts`, `recurring-occurrence-resource-plan.helpers.ts`, `recurring-booking-schedule-result.helpers.ts`, `materialize-recurring-schedule-occurrences.helpers.ts`, `request-recurring-booking-schedule.use-case.ts`, `approve-recurring-booking-schedule.use-case.ts`
+- `apps/backend/src/contexts/booking/domain/recurring-booking-schedule.types.ts`
+- `apps/backend/src/contexts/booking/infrastructure/entities/recurring-booking-schedule-resource-assignment.entity.ts`, `repositories/typeorm-recurring-booking-schedule.mapper.ts`
+- New backfill migration under `apps/backend/src/contexts/booking/infrastructure/migrations/`
+- `packages/validation/src/booking.ts`, `packages/types/src/recurring-booking-schedule.dto.ts`
+- `apps/bff/src/features/booking/bookings.schemas.ts`, `bookings.mapper.ts`, `bookings.types.ts` (recurring parts)
+- `docs/USE_CASES.md` (UC-070 precondition "a flat service has at most one requirement per type" removed; UC-071, UC-073), `docs/API_CONTRACTS.md` (the "consumed in requirement order when two requirements share a type" text), `docs/DATABASE_SCHEMA.md`
+
+**Acceptance criteria — product:**
+- [ ] A recurring request for a service with two same-type `CUSTOMER_CHOICE` requirements stores one pick per requirement, regardless of the order the client sends them.
+- [ ] Approving the schedule reproduces the same picks; an edit to the service while the request waited refuses it as before.
+- [ ] A bulk REASSIGN of a schedule's pick follows the requirement it fills.
+- [ ] Existing schedules keep working after the backfill.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] `pickCustomerChoices` keyed by requirement id: reversed input order gives the same assignment; a missing pick for a requirement is a typed error.
+  - [ ] The `taken` set prevents one resource in two requirements of an occurrence, including same-type ones.
+  - [ ] Legacy `{ resourceType }` pick accepted only when unambiguous.
+  - [ ] `buildResourceAssignments` writes the real `requirementId`.
+- Integration:
+  - [ ] Request → approve → materialise for a two-same-type-requirement bundle (real Postgres); cancelling one occurrence releases every occupancy row of that occurrence.
+  - [ ] The backfill migration fills `requirement_id` for existing rows and leaves unmatched rows `NULL` (recorded real-data check).
+- Tenant isolation:
+  - [ ] A requirement id from another tenant is rejected in a recurring request.
+- E2E: none here — covered by integration; UI coverage in Story 7.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 4 — Enable same-type requirements (backend)
+
+**Agent:** backend-ts + bff-ts
+**Complexity:** L
+**Docs to load:** `docs/DOMAIN_MODEL.md` (`Service` invariants); `docs/DATABASE_SCHEMA.md` (requirement tables); `docs/ANTI_PATTERNS.md` (ALTER/CHECK rules); `docs/ENGINEERING_RULES_SHARED.md` § Adding a new error — checklist; `docs/ERROR_CATALOG.md` § Code Origins; `docs/API_CONTRACTS.md` services section; `docs/USE_CASES.md` UC-050, UC-051, UC-052, UC-056.
+**Dependencies:** Story 1, Story 2, Story 3
+**Pattern:** The contract step of expand/contract: the feature switch is the removal of a constraint, preceded by every consumer being ready.
+
+**Description:**
+This is the story that turns the capability on. After Stories 0–3, every consumer is keyed by requirement id, so the type-unique constraints and the `duplicate-type` rule can go.
+
+1. Migration: drop `UQ_service_resource_requirements_tenant_service_type` and `UQ_service_leg_resource_requirements_tenant_leg_type`; keep `UQ_..._tenant_id`; add non-unique supporting indexes `(tenant_id, service_id)` and `(tenant_id, leg_id)` if the loader needs them. Update the entity decorators to match.
+2. Domain: remove `duplicate-type` from `assertResourceRequirementsAvailable()`; add rules for a unique requirement `id` per service/leg, a `label` that is non-empty and unique per `(service or leg, type)` (whether a label is required for a single requirement of a type is decided at discovery), and caps (proposed: 4 per type, 8 per service/leg). Add the combined-demand check: `quantity-exceeds-candidates` currently counts candidates per requirement independently; for same-type requirements the sum of `requiredQuantity` against the union of candidates must be satisfiable, because two requirements may overlap in pool but a resource can fill only one. Replace the obsolete `ResourceRequirementInvalidError('duplicate-type')` with `duplicate-id`/`duplicate-label`/`too-many-requirements` reasons; the existing `SERVICE_RESOURCE_REQUIREMENT_INVALID` HTTP mapping carries them.
+3. `LOCATION` stays a single implicit requirement (not repeatable).
+4. `ClassResourceSlot`/`SESSION` is untouched and keeps `ClassResourceSlotDuplicateTypeError`.
+5. `UpdateServiceResourceRequirementsUseCase`, `UpdateServiceLegsUseCase` and `ActivateServiceUseCase` validate the new rules; activation re-checks them. The recurrence eligibility flags (UC-055) and the service intake/booking-policy checks that mention requirements are re-verified.
+6. Docs: `DOMAIN_MODEL.md`, `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `USE_CASES.md` UC-050/051/052/056 rewritten to say that requirements are identified by id and label, and **item 19 of the multivertical discovery data model gets a dated note that it was reversed here, with the reason**.
+
+**Backend use case steps:** `UpdateServiceResourceRequirementsUseCase`, `UpdateServiceLegsUseCase`, `ActivateServiceUseCase`, `CreateServiceUseCase`/`UpdateServiceUseCase` (validation path).
+**Backend HTTP surface:** reuses `PATCH /services/:id/resource-requirements` and `PUT /services/:id/legs`; new 422 reasons on `SERVICE_RESOURCE_REQUIREMENT_INVALID`.
+**BFF endpoint spec:** the same BFF service routes; schema updated (`services.schemas.ts` shared schema in `@ikaro/validation`) to drop the one-per-type refinement and add the id/label/cap rules.
+**New migration / i18n keys / env vars / feature flags:** one migration (drop two constraints, add supporting indexes); new error reasons with entries in both `packages/i18n/locales/pt-BR/errors.json` and `.../en/errors.json`; no env vars; no flags.
+
+**Files to create/modify:**
+- `apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts`, `service.aggregate.ts`, `service-leg.ts`, `errors/booking-service.error.ts`
+- `apps/backend/src/contexts/booking/infrastructure/entities/service-resource-requirement.entity.ts`, `service-leg.entity.ts`, `http/booking-error.mapper.ts`
+- New migration under `apps/backend/src/contexts/booking/infrastructure/migrations/`
+- `apps/backend/src/contexts/booking/application/use-cases/update-service-resource-requirements.use-case.ts`, `update-service-legs.use-case.ts`, `activate-service.use-case.ts`, `active-resource-types.util.ts`
+- `packages/validation/src/booking.ts`, `packages/types/src/error-codes.ts`, `packages/types/src/service.dto.ts`
+- `packages/i18n/locales/pt-BR/errors.json`, `packages/i18n/locales/en/errors.json`
+- `apps/bff/src/features/booking/services.schemas.ts`, `services.controller.ts`
+- `docs/DOMAIN_MODEL.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md`, `docs/USE_CASES.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` (dated reversal note on item 19)
+- Backend and BFF `.http` request blocks for the changed service routes
+
+**Acceptance criteria — product:**
+- [ ] A manager can save a service (flat or per leg) with two `EQUIPMENT` requirements, each with its own label and pool, and the service is bookable end to end (verified in Story 7's E2E).
+- [ ] Saving two requirements of the same type with the same label, with more than the cap, or with a combined demand the pools cannot satisfy is refused with a clear, localized error naming the requirement.
+- [ ] `LOCATION` cannot be repeated; `SESSION` services behave as before.
+- [ ] Existing services are unaffected.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] Two same-type requirements with distinct labels are accepted (flat and leg); duplicate label, duplicate id, too many, empty label (if required) are rejected with the right reason.
+  - [ ] Combined demand: two `EQUIPMENT` requirements of quantity 1 over a one-resource union → rejected; over a two-resource union → accepted.
+  - [ ] A second `LOCATION` requirement is rejected.
+  - [ ] Negative guarantee: a leg still needs at least one requirement; a `SESSION` service still rejects a duplicate class slot type (`ClassResourceSlotDuplicateTypeError`).
+  - [ ] Error mapper covers every new reason (architecture-check error-mapper coverage).
+- Integration:
+  - [ ] The migration applies and rolls forward on a database with existing data; both type-unique constraints are gone and the tenant-id unique remains.
+  - [ ] Save two same-type requirements (flat and leg), reload, ids and positions are stable; activate the service.
+  - [ ] End to end through the API: create service → availability → booking → detail shows both resources.
+- Tenant isolation:
+  - [ ] A pool referencing another tenant's resource is rejected.
+- E2E: none here — the configurable UI arrives in Stories 5–7.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 5 — Web: service form with repeatable requirements (flat and per leg)
+
+**Agent:** web-ts
+**Complexity:** L
+**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model and § A form's error or success message lives in the action pane; `docs/CODE_STANDARDS.md`; `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys; `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure; `journeys/README.md`.
+**Dependencies:** Story 4
+**Pattern:** Controlled list-of-rows form (add/remove) with per-row validation; plain composition — no named pattern applies beyond reuse of the existing UI primitives (`ls apps/web/shared/components/ui/` first).
+
+**Description:**
+The service edit form is built around "one card per type" (a checkbox card per type: `ServiceFlatRequirementsCard`, `ServiceLegsPanel`, `ServiceResourceTypeFields`, `ServiceResourceRequirementsPanel`, `handleToggleType`, `find(item.type === type)`). Replace it with a list of requirement rows, in both the flat resource tab and each leg.
+
+1. **Prototype first.** Run `/prototype` for the staff services journey: update `journeys/staff/prototypes/servicos/03-service-edit.html` (Resources tab and the legs variant) and the sibling screens that show the same tab (`03c`, `03f`, `03g`, `03h`, `03i`, `02c`), the journey `.md`, `dev-notes.md` and the README index, **before** any code. New states to draw: two `EQUIPMENT` rows, duplicate-label error, cap reached, empty pool / no active resource for the row's type, remove, and the legs variant.
+2. Each row: type, label (required when a type repeats), selection mode, pool, quantity, remove. "Add resource" with a type select; `LOCATION` stays a single implicit entry and is not offered. Rows are ordered by type rank (staff, room, equipment) then position; the order drives the customer picker order.
+3. Identity: the row's `id` is kept in form state and sent back on save, so an edit keeps requirement ids (Story 0). The dirty-compare in `useServiceEditSession`/`ServiceEditPage` uses the id, not the type.
+4. Pools of two same-type rows may overlap; the form explains that one resource can only fill one requirement of a booking, and shows the combined-demand error from the backend inline.
+5. Accessibility: each row is a `fieldset` with a legend carrying the label; add/remove buttons announce the row ("Remove Equipment 2"); focus moves to the new row's label input after add and to the add button after remove; errors use `aria-describedby`; the mode picker's radio `name` is unique per row id.
+6. Localization: all copy through `useTranslations()` with keys in both `packages/i18n/locales/pt-BR/web.json` and `.../en/web.json` (for example `dashboard.servicesPage.addRequirement`, `removeRequirement`, `requirementLabelField`, its placeholder and hint, `requirementLabelRequired`, `requirementLabelDuplicate`, `requirementLimitReached`, `requirementLabelDefault`).
+
+**Prototype references:** `journeys/staff/prototypes/servicos/03-service-edit.html` (+ `03c`, `03f`, `03g`, `03h`, `03i`, `02c`), `journeys/staff/servicos.md`, `journeys/staff/prototypes/servicos/dev-notes.md`.
+**BFF endpoint spec:** none new — consumes the Story 4 service endpoints through `apps/web/features/booking/api/services.ts`.
+**New migration / i18n keys / env vars / feature flags:** i18n keys listed above in both locales; no migration, env vars or flags.
+
+**Files to create/modify:**
+- `apps/web/features/booking/components/dashboard/services/ServiceFlatRequirementsCard.tsx`, `ServiceLegsPanel.tsx`, `ServiceResourceRequirementsPanel.tsx`, `ServiceResourceTypeFields.tsx`, `ServiceResourceModePicker.tsx`, `ServiceEditPage.tsx`, `ServiceEditConfigTabPanels.tsx`, `ServiceBookingPolicyPanel.tsx`, `ServiceBufferAfterMinutesField.tsx`, `resource-pool-normalization.ts`, `resource-requirement-quantity.ts`
+- `apps/web/features/booking/hooks/useServiceEditSession.ts`, `apps/web/features/booking/types/service.ts`, `apps/web/features/booking/api/services.ts`, `apps/web/features/booking/services/useServices.ts`, `staff-service.fixture.ts`, `apps/web/test-utils.tsx`
+- A `.spec.tsx` for every new or changed component under the paths above (same commit rule)
+- `apps/web/e2e/helpers/services/index.ts`, `services/service-config-api.ts`, `apps/web/e2e/` service configuration spec (`services-resource-config`)
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
+- `journeys/staff/servicos.md`, `journeys/staff/prototypes/servicos/*.html` and `dev-notes.md`, `journeys/README.md` index if screens are added
+
+**Acceptance criteria — product:**
+- [ ] A manager can add a second `EQUIPMENT` row ("Lighting kit" with its pool, "Camera" with its pool), save, reload and see both, in a flat service and inside a leg.
+- [ ] Removing, relabelling or changing a pool keeps the other rows' ids; no data is lost on save.
+- [ ] A duplicate label, the cap, an empty pool and an unsatisfiable combined demand each show an inline, localized error on the right row.
+- [ ] Existing single-requirement-per-type services open and save exactly as before.
+- [ ] The screen is keyboard-operable and announced correctly (add, remove, errors).
+
+**Acceptance criteria — technical:**
+- Unit (Vitest, jsdom):
+  - [ ] Add and remove rows (flat and leg); the id is preserved through edits and sent on save.
+  - [ ] Duplicate label, cap and `LOCATION`-not-offered states.
+  - [ ] Dirty-compare is by id (reordering or relabelling marks dirty; a no-op does not).
+  - [ ] Axe checks for a two-same-type-row form; focus management after add and remove.
+  - [ ] Both locale files contain every new key (exhaustiveness).
+- E2E:
+  - [ ] Playwright (`pnpm infra:e2e`, story worktree only): configure a service with a lighting kit and a camera, save, reload, verify.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 6 — Web: booking pickers keyed by requirement (guest, customer, staff)
+
+**Agent:** web-ts
+**Complexity:** L
+**Docs to load:** `docs/ENGINEERING_RULES_FRONTEND.md` § UI layer model, § The `--ba-*` exception; `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md` (the booking module's numbered section); `docs/API_CONTRACTS.md` (resource-options and availability); `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer; `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys; `docs/TESTING_STRATEGY.md`; `journeys/README.md`.
+**Dependencies:** Story 4
+**Pattern:** Key-by-identity UI state (picks stored by requirement id); plain composition otherwise.
+
+**Description:**
+The customer, guest and staff pickers keep a pick per `(serviceId, legIndex, resourceType)` and render one section per requirement with a type-based heading. Change them to the requirement id and the label, and make the same-resource exclusion visible.
+
+1. **Prototype first** via `/prototype`: `journeys/guest/prototypes/book-a-service/05f-picker-varias-secoes.html` (best base for two same-type sections) plus `05`, `05b`–`05e`, `05g`, `05h`; `journeys/customer/prototypes/book-a-service/04e-confirmation-with-intake.html`; the staff new-booking picker. New states: two labelled same-type sections, "nothing chosen", loading, load error, invalid selection, and the resource-already-chosen-in-a-sibling-section conflict.
+2. `model/resource-picks.ts` (`isSamePickTarget`, `findPick`, `setPick`, `toResourceSelectionItem`, `orderPicks` by `TYPE_ORDER`, `removeInvalidPicks`, `isRequirementPicked`), `model/basket-lines.ts`, `model/booking-payload.ts`, `booking-deep-link.ts`, `availability-alert-link.ts` and the booking hooks use the requirement id. `ResourcePicker` and `NewBookingResourcePickerStep` use the requirement id for the radio `groupName` and the React `key`. One section per requirement, headed by its label (fallback "Equipment 1/2"), ordered by service/leg then type rank then position.
+3. `model/resource-picker-copy.ts`: the single-vs-multi `scope` is computed from the **number of requirements**, not the set of types.
+4. `use-requirement-text.ts` and the type-keyed copy groups (`sectionTitle.*`, `headingSingle.*`, `autoAnyLine.*`, `autoChosen.*`, `resourceNoOptions.*`) get label-aware variants (`sectionTitleLabeled`, `autoAnyLabeled`, `autoChosenLabeled`, `headingMulti` fallbacks) in both locales.
+5. A resource already chosen in a sibling same-type section is disabled in the others; the backend's `resource picked twice` 422 stays the backstop.
+6. Availability query and deep links are written in the new grammar; links saved before the change keep parsing for one release.
+7. `features/platform/hotsite/api/schedule.ts` and `apps/web/e2e/helpers/booking-form/flow.ts` build the new query string; the guest hotsite and the dashboard booking flow share the model code but not branding (`--ba-*` only in the hotsite tree).
+
+**Prototype references:** `journeys/guest/prototypes/book-a-service/05*.html`, `journeys/customer/prototypes/book-a-service/04e-confirmation-with-intake.html`, `journeys/guest/book-a-service.md`, `journeys/customer/book-a-service.md`, the staff agenda new-booking screens and their `dev-notes.md`.
+**BFF endpoint spec:** none new — consumes the Story 1 routes.
+**New migration / i18n keys / env vars / feature flags:** i18n keys above in both locales; none else.
+
+**Files to create/modify:**
+- `apps/web/features/booking/model/resource-picks.ts`, `basket-lines.ts`, `booking-payload.ts`, `booking-deep-link.ts`, `availability-alert-link.ts`, `resource-picker-copy.ts`, `booking-steps.ts`
+- `apps/web/features/booking/components/public/ResourcePicker.tsx`, `ResourcePickerStep.tsx`, `BookingSummaryCard.tsx`, `BookingSubmittedDetails.tsx`, `ConfirmationStep.tsx`
+- `apps/web/features/booking/components/dashboard/bookings/new-booking/NewBookingResourcePickerStep.tsx`, `NewBookingSummaryCard.tsx`
+- `apps/web/features/booking/hooks/useBookingSelections.ts`, `useSeededResourcePick.ts`, `useBookingFormCore.ts`, `useBookingSubmission.ts`, `useStaffBookingSubmission.ts`
+- `apps/web/features/platform/hotsite/api/schedule.ts`, `apps/web/features/booking/components/recurring/use-requirement-text.ts`
+- `.spec.tsx` for every new or changed component and unit specs for the model files
+- E2E helpers `apps/web/e2e/helpers/booking-form/flow.ts`, `booking-form/seeds.ts`, `booking/create-booking-at.ts`, `booking/staff-new-booking.ts`; specs `booking-chosen-resource`, `booking-auto-journey`, `booking-journey-basket`
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
+- `journeys/guest/prototypes/book-a-service/*.html` and `dev-notes.md`, `journeys/customer/prototypes/book-a-service/*.html`, the related journey `.md` files
+
+**Acceptance criteria — product:**
+- [ ] For a service with a lighting kit and a camera, the customer sees two labelled sections (not one "Equipment" section) and must pick for each `CUSTOMER_CHOICE` one; automatic ones show "assigned automatically" under their label.
+- [ ] Choosing a resource in one section disables it in the sibling same-type section.
+- [ ] Heading and hint copy is correct for two same-type sections (not the single-type wording).
+- [ ] The dashboard booking flow behaves the same; guest, customer and staff all submit `{ requirementId, resourceId }`.
+- [ ] Old availability and deep links still open correctly for one release.
+
+**Acceptance criteria — technical:**
+- Unit (Vitest):
+  - [ ] Picks keyed by requirement id: two same-type requirements keep independent picks; `removeInvalidPicks`, `isRequirementPicked`, ordering.
+  - [ ] `resource-picker-copy` scope counts requirements; labelled fallback names.
+  - [ ] Radio group names and React keys are unique per requirement id (no collision).
+  - [ ] The new and the legacy availability query strings round-trip.
+  - [ ] Axe on a two-same-type-section picker.
+- E2E:
+  - [ ] Guest books the photo studio service choosing a kit and a camera.
+  - [ ] Staff creates the same booking from the dashboard.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+### Story 7 — Web: detail, reschedule and recurring; docs, presets and end-to-end sweep
+
+**Agent:** web-ts
+**Complexity:** L
+**Docs to load:** `docs/DASHBOARD_FRONTEND_ARCHITECTURE.md`; `docs/ENGINEERING_RULES_FRONTEND.md`; `docs/TESTING_STRATEGY.md` § Running Playwright locally; `docs/DEFINITION_OF_DONE.md` (stale-reference sweep); `journeys/README.md`; `docs/discovery/smart-onboarding/smart-onboarding_PRESETS.md`.
+**Dependencies:** Story 2, Story 3, Story 5, Story 6
+**Pattern:** Plain composition — no named pattern applies; label-aware display of server-provided requirement identity.
+
+**Description:**
+The remaining customer- and staff-facing surfaces show or replay picks by type. This story makes them label-aware, adds the end-to-end proof, and closes the documentation.
+
+1. **Prototype first** via `/prototype`: `journeys/customer/prototypes/minha-conta/15b-reagendar-escolhas-mantidas.html` (kept picks with labels), `13h-nova-recorrencia-pacote.html` (+ `13`, `13b`, `13f` where requirement lines appear), `journeys/staff/prototypes/agenda/09b-nova-recorrencia-padrao.html`, `08-recurring-schedule-approval.html`, the booking-detail screens (`01`, `03`, `03f`, `03h`, `03i`, `03j`), and the `dev-notes.md` files.
+2. Booking detail (`BookingResourcesCard`, `StaffBookingExtras`, `CustomerBookingExtras`, `BookingResourceSummaryLine`): rows read "Equipment · Lighting kit". `RescheduleKeptPicks` (React key and title were `resourceType`), `ReschedulePicker`, `CustomerReschedulePage`: key and title by requirement id and label.
+3. Recurring: `model/recurring-requirements.ts`, `recurring-schedule-form.ts`, `recurring-approval.ts`, `recurring-schedule-renewal.ts`, `recurring/resource-recap.ts` (the `auto-${type}`/`choice-${type}` keys collide), `NewRecurringScheduleResources.tsx`, `RecurringScheduleFields.tsx`, `RecurringScheduleApprovalDetail.tsx`, `RecurringScheduleRequestSummary.tsx`, `NewRecurringScheduleForStaffResult.tsx` use the requirement id; the body sends `{ requirementId, resourceId }`.
+4. `ResourceDeactivateConfirm`: still not wired to requirements today (the backend deactivation path does not check services); out of scope unless discovery finds otherwise, noted so it is not forgotten.
+5. **Docs and presets:** `docs/discovery/smart-onboarding/smart-onboarding_PRESETS.md` ("one `ROOM` requirement, optionally one `EQUIPMENT` requirement"; "at most one requirement per resource type per stage") is corrected and each preset requirement gets a label; `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md` is checked for the new column and any purge ordering; the canonical docs touched by Stories 0–4 get a final consistency pass (`/docs-audit`); the stale-reference sweep (`docs/DEFINITION_OF_DONE.md`) greps every remaining "one per type" statement (`USE_CASES.md` UC-050/051/052/056/061/064/065/069/070/071, `HOTSITE_DYNAMIC_ARCHITECTURE.md`, `VALUE_OBJECTS_REFERENCE.md`, the journeys).
+6. **End-to-end proof (the TD's acceptance test):** the photo studio journey — a manager configures "Lighting kit" and "Camera"; a guest and a customer book with picks; the staff detail shows both; the customer reschedules (kept picks), a recurring schedule is requested and approved, and a bulk REASSIGN moves one resource.
+
+**Prototype references:** the files listed in item 1 and `journeys/customer/minha-conta.md`/`journeys/staff/agenda.md` equivalents.
+**BFF endpoint spec:** none new.
+**New migration / i18n keys / env vars / feature flags:** i18n keys for "{type} ({label})" rows and the stale/unknown requirement error copy in both locales; none else.
+
+**Files to create/modify:**
+- `apps/web/features/booking/components/booking-detail/BookingResourcesCard.tsx`, `apps/web/features/customer/components/my-account/RescheduleKeptPicks.tsx`, `ReschedulePicker.tsx`, `CustomerReschedulePage.tsx`
+- `apps/web/features/booking/model/recurring-requirements.ts`, `recurring-schedule-form.ts`, `recurring-approval.ts`, `recurring-schedule-renewal.ts`, `recurrence-shape.ts`, `recurring-service-eligibility.ts`
+- `apps/web/features/booking/components/recurring/resource-recap.ts`, `NewRecurringScheduleResources.tsx`, `RecurringScheduleFields.tsx`, `use-recurring-form-feedback.ts`
+- `apps/web/features/booking/components/dashboard/bookings/recurring/RecurringScheduleApprovalDetail.tsx`, `RecurringScheduleRequestSummary.tsx`
+- `.spec.tsx` for each; E2E helpers `apps/web/e2e/helpers/recurring-schedule.ts`, `scheduling-exceptions.ts`, `booking/detail-seed.ts`; specs `my-account-recurring-schedule-bundle`, `schedule-resource-columns`, plus a new photo-studio spec
+- `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
+- `docs/discovery/smart-onboarding/smart-onboarding_PRESETS.md`, `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md`, `docs/USE_CASES.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`, `docs/VALUE_OBJECTS_REFERENCE.md`
+- `journeys/customer/prototypes/minha-conta/*.html` and `dev-notes.md`, `journeys/staff/prototypes/agenda/*.html` and `dev-notes.md`, `journeys/README.md`
+
+**Acceptance criteria — product:**
+- [ ] Two same-type resources on a booking appear as two labelled rows in the staff and customer booking detail.
+- [ ] Reschedule keeps and shows each pick under its label; recurring request, summary and approval show one labelled line per requirement.
+- [ ] The photo studio journey works end to end (configure → book as guest and customer → detail → reschedule → recurring → REASSIGN).
+- [ ] No canonical doc, journey or preset still says "at most one requirement per type".
+
+**Acceptance criteria — technical:**
+- Unit (Vitest):
+  - [ ] Detail, kept-picks and recurring recap render two same-type requirements with unique keys and labels (no React key warning).
+  - [ ] The recurring form builds and the approval matches `{ requirementId, resourceId }` per requirement.
+  - [ ] Axe on the detail card and the recurring recap.
+  - [ ] Both locale files contain every new key.
+- E2E:
+  - [ ] The photo studio journey above as one Playwright spec using helpers under `apps/web/e2e/helpers/`.
+  - [ ] Existing booking-detail, reschedule and recurring specs pass unchanged for single-requirement services.
+- [ ] `/docs-audit changed` reports a clean baseline; the stale-reference grep returns no remaining "one per type" claim.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
+
+## Open decisions (resolved at each story's `/story-discovery`, not here)
+
+1. **Label rules:** required for every requirement, or only when a type repeats; the default label for a migrated row (a neutral per-type name vs. the tenant's locale); a uniqueness scope.
+2. **Caps:** the proposed 4 per type and 8 per service or leg.
+3. **Legacy pick window:** how many releases the type-based pick and availability grammar are still accepted, and whether an ambiguous one is a 422.
+4. **Assignment snapshot:** whether `resource_occupancy` also carries `requirement_id`, and whether `booking_line_resource_assignments.requirement_id` is a plain denormalised column or has a composite FK (edited-away requirements must not break old bookings).
+5. **Unknown requirement in a pick:** reject on every path or keep ignoring an extraneous pick on POST /bookings.
+6. **Fungible-pool capacity** for two same-type requirements with different pools in `availability-query.service.ts`, `booking-slot-conflict.service.ts` and `resource-scoped-availability.helpers.ts` (not fully read during this TD's investigation).
+7. **Alerts:** confirm that `preferredResourceId` meaning "may fill any matching requirement" is acceptable and documented, or add `preferredRequirementId` as a follow-up.
