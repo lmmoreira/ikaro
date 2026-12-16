@@ -83,18 +83,18 @@ describe('StaffDeactivatedHandler (integration)', () => {
       .withRole('STAFF')
       .withIsActive(true)
       .build();
-    await ds.getRepository(StaffEntity).save(staff);
-    const resource = await ds
-      .getRepository(ResourceEntity)
-      .save(
-        new ResourceEntityBuilder()
-          .withTenantId(PURGING_TENANT)
-          .withType(ResourceType.STAFF)
-          .withRefId(staff.id)
-          .build(),
-      );
-    access.seedPurging(PURGING_TENANT);
     try {
+      await ds.getRepository(StaffEntity).save(staff);
+      const resource = await ds
+        .getRepository(ResourceEntity)
+        .save(
+          new ResourceEntityBuilder()
+            .withTenantId(PURGING_TENANT)
+            .withType(ResourceType.STAFF)
+            .withRefId(staff.id)
+            .build(),
+        );
+      access.seedPurging(PURGING_TENANT);
       await deactivateStaff.execute({
         staffId: staff.id,
         tenantId: PURGING_TENANT,

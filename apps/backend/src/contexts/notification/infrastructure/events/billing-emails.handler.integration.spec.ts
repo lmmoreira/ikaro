@@ -233,6 +233,23 @@ describe('Billing emails to the manager (integration)', () => {
     },
   );
 
+  // The event exactly as Billing publishes it for a payment that lands during a purge (flagged, no
+  // receipt, no recipient): the gate, not the payload, is what keeps the manager e-mail from going out.
+  it('ChargePaid as Billing emits it for a purging tenant writes no row and sends no e-mail (M27-S21)', async () => {
+    access.seedPurging(tenantA.tenantId);
+    const event = new ChargePaidEventBuilder()
+      .withTenantId(tenantA.tenantId)
+      .withPurging(true)
+      .withReceiptUrl(null)
+      .withRecipientEmail(null)
+      .build();
+
+    await eventBus.publish(event);
+
+    expect(await logsFor(tenantA.tenantId, event.eventId)).toEqual([]);
+    expect(dispatcher.dispatched).toEqual([]);
+  });
+
   it('a purge on tenant A does not stop the same event for tenant B (tenant isolation, M27-S21)', async () => {
     access.seedPurging(tenantA.tenantId);
     const event = new ChargePaidEventBuilder()
