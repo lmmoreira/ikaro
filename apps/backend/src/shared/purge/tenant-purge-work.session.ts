@@ -1,0 +1,131 @@
+import type { IClock } from '../ports/clock.port';
+import type { ITenantPurgeWorkRepository } from '../ports/tenant-purge-work-repository.port';
+import type { ITransactionManager } from '../ports/transaction-manager.port';
+import type { BatchEraser } from './batch-eraser';
+import {
+  PURGE_CHECKPOINT_MAX_BYTES,
+  PURGE_LEASE_TTL_MS,
+  PURGE_UNKNOWN_OUTCOMES_MAX_BYTES,
+} from './tenant-purge-kit.constants';
+import {
+  TenantPurgeInvalidBatchResultError,
+  TenantPurgeLeaseLostError,
+  TenantPurgeTimeBudgetExhaustedError,
+} from './tenant-purge-work.errors';
+import type {
+  TenantPurgeCounts,
+  TenantPurgeWorkKey,
+  TenantPurgeWorkRecord,
+  TenantPurgeWorkSession,
+} from './tenant-purge-work.types';
+import { addCounts, assertBoundedObject } from './tenant-purge-work.values';
+
+export interface TenantPurgeSessionDeps {
+  txManager: ITransactionManager;
+  repo: ITenantPurgeWorkRepository;
+  clock: IClock;
+  eraser: BatchEraser;
+}
+
+/**
+ * What a participant's work callback talks to. Every durable step is one short transaction that
+ * locks the work row (`P-K1`), proves this holder still owns the lease generation, applies the
+ * change and renews the lease. The participant's own `deleteBatch` joins that transaction, so a
+ * batch and its progress commit or roll back together.
+ */
+export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
+  private record: TenantPurgeWorkRecord;
+
+  constructor(
+    private readonly deps: TenantPurgeSessionDeps,
+    private readonly key: TenantPurgeWorkKey,
+    claimed: TenantPurgeWorkRecord,
+    private readonly deadline: Date,
+  ) {
+    this.record = claimed;
+  }
+
+  get checkpoint(): Readonly<Record<string, unknown>> {
+    return this.record.checkpoint;
+  }
+
+  get counts(): Readonly<TenantPurgeCounts> {
+    return this.record.counts;
+  }
+
+  remainingMs(): number {
+    return Math.max(0, this.deadline.getTime() - this.deps.clock.now().getTime());
+  }
+
+  ensureTimeLeft(): void {
+    if (this.remainingMs() <= 0) throw new TenantPurgeTimeBudgetExhaustedError();
+  }
+
+  eraseTable(table: string, deleteBatch: (limit: number) => Promise<number>): Promise<number> {
+    return this.deps.eraser.eraseInBatches((limit) => this.runBatch(table, deleteBatch, limit));
+  }
+
+  async saveCheckpoint(checkpoint: Record<string, unknown>): Promise<void> {
+    assertBoundedObject('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES);
+    await this.mutate((row) => {
+      row.checkpoint = checkpoint;
+    });
+  }
+
+  async recordUnknownOutcome(key: string, detail: Record<string, unknown>): Promise<void> {
+    await this.mutate((row) => {
+      const next = { ...row.unknownOutcomes, [key]: detail };
+      assertBoundedObject('unknownOutcomes', next, PURGE_UNKNOWN_OUTCOMES_MAX_BYTES);
+      row.unknownOutcomes = next;
+    });
+  }
+
+  async resolveUnknownOutcome(key: string): Promise<void> {
+    await this.mutate((row) => {
+      const remaining = { ...row.unknownOutcomes };
+      delete remaining[key];
+      row.unknownOutcomes = remaining;
+    });
+  }
+
+  async renewLease(): Promise<void> {
+    await this.mutate(() => undefined);
+  }
+
+  private async runBatch(
+    table: string,
+    deleteBatch: (limit: number) => Promise<number>,
+    limit: number,
+  ): Promise<number> {
+    this.ensureTimeLeft();
+    return this.mutate(async (row) => {
+      const deleted = await deleteBatch(limit);
+      if (!Number.isInteger(deleted) || deleted < 0) {
+        throw new TenantPurgeInvalidBatchResultError(deleted);
+      }
+      row.counts = addCounts(row.counts, table, deleted);
+      return deleted;
+    });
+  }
+
+  private async mutate<T>(change: (row: TenantPurgeWorkRecord) => Promise<T> | T): Promise<T> {
+    const { result, row } = await this.deps.txManager.run(async () => {
+      const locked = await this.deps.repo.findForUpdate(this.key);
+      if (
+        !locked ||
+        locked.completedAt !== null ||
+        locked.leaseGeneration !== this.record.leaseGeneration
+      ) {
+        throw new TenantPurgeLeaseLostError();
+      }
+      const changed = await change(locked);
+      const now = this.deps.clock.now();
+      locked.leaseExpiresAt = new Date(now.getTime() + PURGE_LEASE_TTL_MS);
+      locked.nextDueAt = locked.leaseExpiresAt;
+      await this.deps.repo.save(locked, now);
+      return { result: changed, row: locked };
+    });
+    this.record = row;
+    return result;
+  }
+}

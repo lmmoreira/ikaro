@@ -415,6 +415,35 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
     });
   });
 
+  describe('findById (no lock, M27-S04 admission)', () => {
+    it("reads the tenant's own job with its steps outside a transaction, and another tenant's id answers null", async () => {
+      const tenantId = newTenant();
+      const job = newJob(tenantId);
+      job.recordStep('BOOKING', T0, { counts: { bookings: 2 } });
+      await repo.save(job);
+
+      const found = await repo.findById(tenantId, job.id);
+      expect(found?.id).toBe(job.id);
+      expect(found?.steps.map((step) => step.participant)).toEqual(['BOOKING']);
+      expect(await repo.findById(newTenant(), job.id)).toBeNull();
+    });
+
+    it('picks the requested job, not the latest one, when the tenant has several', async () => {
+      const tenantId = newTenant();
+      const first = newJob(tenantId);
+      await repo.save(first);
+      await ds.query(
+        `UPDATE "billing"."tenant_purge_jobs" SET "status" = 'COMPLETED', "completed_at" = $2 WHERE "id" = $1`,
+        [first.id, T0],
+      );
+      const second = newJob(tenantId, new Date(T0.getTime() + 60_000));
+      await repo.save(second);
+
+      expect((await repo.findById(tenantId, first.id))?.id).toBe(first.id);
+      expect((await repo.findLatestByTenant(tenantId))?.id).toBe(second.id);
+    });
+  });
+
   describe('findByIdForUpdate (B-J1)', () => {
     it('answers null for a job that does not exist', async () => {
       const tenantId = newTenant();

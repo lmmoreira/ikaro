@@ -18,6 +18,7 @@ import { StaffModule } from './contexts/staff/staff.module';
 import { HealthController } from './health/health.controller';
 import { EventBusModule } from './shared/infrastructure/event-bus/event-bus.module';
 import { InboxModule } from './shared/infrastructure/inbox/inbox.module';
+import { TenantPurgeKitModule } from './shared/infrastructure/purge/tenant-purge-kit.module';
 import { OutboxModule } from './shared/infrastructure/outbox/outbox.module';
 import { TransactionManagerModule } from './shared/infrastructure/transaction-manager.module';
 import { InternalApiGuard } from './shared/guards/internal-api.guard';
@@ -91,6 +92,7 @@ import {
     EventBusModule,
     OutboxModule,
     InboxModule,
+    TenantPurgeKitModule,
     TransactionManagerModule,
     RequestModule,
     PlatformModule,

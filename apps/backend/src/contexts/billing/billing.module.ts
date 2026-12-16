@@ -18,10 +18,7 @@ import { BILLING_ACCOUNT_REPOSITORY } from './application/ports/billing-account-
 import { BILLING_KPI_REPOSITORY } from './application/ports/billing-kpi-repository.port';
 import { EmitBillingKpisUseCase } from './application/use-cases/emit-billing-kpis.use-case';
 import { TypeOrmBillingKpiRepository } from './infrastructure/repositories/typeorm-billing-kpi.repository';
-import {
-  billingOperatorEntities,
-  billingOperatorProviders,
-} from './billing-operator-persistence.module-providers';
+import { billingOperatorPersistence } from './billing-operator-persistence.module-providers';
 import { CHARGE_REPOSITORY } from './application/ports/charge-repository.port';
 import { PROVIDER_EVENT_REPOSITORY } from './application/ports/provider-event-repository.port';
 import { SUBSCRIPTION_REPOSITORY } from './application/ports/subscription-repository.port';
@@ -163,7 +160,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
       SubscriptionItemEntity,
       BillingAccountEntity,
       SignupRegistrationEntity,
-      ...billingOperatorEntities,
+      ...billingOperatorPersistence.entities,
       ChargeEntity,
       ChargeLineEntity,
       ProviderEventEntity,
@@ -200,7 +197,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     // written by reconcile and self-heal (M26-S07, S08).
     { provide: PROVIDER_HEALTH_REPOSITORY, useClass: TypeOrmProviderHealthRepository },
     // The operator audit trail (M25-S15b) and the tenant purge job (M27-S02).
-    ...billingOperatorProviders,
+    ...billingOperatorPersistence.providers,
     // Platform-wide read-only counts for the daily `billing_kpi_daily` line (M26-S36).
     { provide: BILLING_KPI_REPOSITORY, useClass: TypeOrmBillingKpiRepository },
     { provide: BILLING_APP_ENV, useFactory: () => resolveAppEnv(process.env) },
@@ -298,6 +295,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
   // then, not before.
   exports: [
     TENANT_ACCESS_PORT,
+    ...billingOperatorPersistence.exports,
     ReserveSignupRegistrationUseCase,
     GetSignupEligibilityUseCase,
     ReleaseSignupRegistrationUseCase,

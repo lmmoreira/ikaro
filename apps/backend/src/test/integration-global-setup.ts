@@ -142,6 +142,8 @@ import { AddNameToStaff1716600000003 } from '../contexts/staff/infrastructure/mi
 import { AddUniqueEmailPerTenant1716600000004 } from '../contexts/staff/infrastructure/migrations/1716600000004-AddUniqueEmailPerTenant';
 import { AddInvitedByDeactivatedByToStaff1748000000001 } from '../contexts/staff/infrastructure/migrations/1748000000001-AddInvitedByDeactivatedByToStaff';
 import { InboxRecordEntity } from '../shared/infrastructure/inbox/inbox-record.entity';
+import { TenantPurgeWorkEntity } from '../shared/infrastructure/purge/tenant-purge-work.entity';
+import { CreateSharedTenantPurgeWork1748500000054 } from '../shared/infrastructure/migrations/1748500000054-CreateSharedTenantPurgeWork';
 import { OutboxEventEntity } from '../shared/infrastructure/outbox/outbox-event.entity';
 import { AddSharedSchema1748400000005 } from '../shared/infrastructure/migrations/1748400000005-AddSharedSchema';
 import { CreateSharedOutbox1748400000006 } from '../shared/infrastructure/migrations/1748400000006-CreateSharedOutbox';
@@ -190,6 +192,7 @@ export default async function globalSetup(): Promise<void> {
       BalanceExpiryLogEntity,
       ExpirySweepStateEntity,
       InboxRecordEntity,
+      TenantPurgeWorkEntity,
       OutboxEventEntity,
       ChatbotSessionEntity,
       ChatbotMessageEntity,
@@ -313,6 +316,7 @@ export default async function globalSetup(): Promise<void> {
       AddAmbiguousCreationIndex1748500000051,
       AddOperatorAuditOccurredAtIndex1748500000052,
       AddPurgeRequestedAtToSubscriptions1748500000053,
+      CreateSharedTenantPurgeWork1748500000054,
     ],
     synchronize: false,
     migrationsRun: false,
