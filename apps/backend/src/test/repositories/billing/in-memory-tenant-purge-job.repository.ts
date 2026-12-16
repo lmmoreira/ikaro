@@ -18,6 +18,10 @@ export class InMemoryTenantPurgeJobRepository implements ITenantPurgeJobReposito
     return jobs[0] ?? null;
   }
 
+  async findById(tenantId: string, id: string): Promise<TenantPurgeJob | null> {
+    return this.saved.find((job) => job.tenantId === tenantId && job.id === id) ?? null;
+  }
+
   // No real row lock here, but the same contract: the tenant's own job, or null.
   async findByIdForUpdate(tenantId: string, id: string): Promise<TenantPurgeJob | null> {
     return this.saved.find((job) => job.tenantId === tenantId && job.id === id) ?? null;

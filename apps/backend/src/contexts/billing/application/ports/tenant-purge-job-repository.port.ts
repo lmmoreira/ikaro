@@ -13,6 +13,13 @@ export interface ITenantPurgeJobRepository {
   findLatestByTenant(tenantId: string): Promise<TenantPurgeJob | null>;
 
   /**
+   * The tenant's own job by id, with its steps, read without a lock (M27-S04 admission of a
+   * participant delivery, which only needs the job's status and recorded steps). `null` when the
+   * tenant has no such job (another tenant's id answers `null`).
+   */
+  findById(tenantId: string, id: string): Promise<TenantPurgeJob | null>;
+
+  /**
    * Lock B-J1 (docs/LOCK_CATALOG.md): `FOR UPDATE` on the job row, then its steps. Two participants
    * completing at the same moment serialize here, so only one sees "eight recorded". Must run
    * inside an active `ITransactionManager.run()`; throws outside one. `null` when the tenant has no

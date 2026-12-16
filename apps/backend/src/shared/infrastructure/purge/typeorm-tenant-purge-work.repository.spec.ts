@@ -1,0 +1,83 @@
+import { EntityManager, Repository } from 'typeorm';
+import {
+  TenantPurgeWorkEntityBuilder,
+  TenantPurgeWorkRecordBuilder,
+} from '../../../test/builders/shared';
+import { runWithEntityManager } from '../transaction-context';
+import { TenantPurgeWorkEntity } from './tenant-purge-work.entity';
+import { TypeOrmTenantPurgeWorkRepository } from './typeorm-tenant-purge-work.repository';
+
+describe('TypeOrmTenantPurgeWorkRepository', () => {
+  const now = new Date('2026-12-01T10:00:00.000Z');
+  const key = { tenantId: 'tenant-1', jobId: 'job-1', participant: 'BOOKING' } as const;
+  let pooled: { query: jest.Mock };
+  let repo: TypeOrmTenantPurgeWorkRepository;
+
+  beforeEach(() => {
+    pooled = { query: jest.fn().mockResolvedValue(undefined) };
+    repo = new TypeOrmTenantPurgeWorkRepository({
+      manager: pooled,
+    } as unknown as Repository<TenantPurgeWorkEntity>);
+  });
+
+  it('findForUpdate outside a transaction throws instead of taking a lock that is released at once', async () => {
+    await expect(repo.findForUpdate(key)).rejects.toThrow(/active transaction/);
+  });
+
+  it('findForUpdate locks the row on the ambient manager and maps the BIGINT generation to a number', async () => {
+    const entity = new TenantPurgeWorkEntityBuilder()
+      .withTenantId(key.tenantId)
+      .withJobId(key.jobId)
+      .withParticipant(key.participant)
+      .withCounts({ t: 2 })
+      .withLeaseGeneration(7)
+      .build();
+    const manager = { findOne: jest.fn().mockResolvedValue(entity) } as unknown as EntityManager;
+
+    const record = await runWithEntityManager(manager, () => repo.findForUpdate(key));
+
+    expect(record).toMatchObject({ ...key, counts: { t: 2 }, leaseGeneration: 7 });
+    expect(manager.findOne).toHaveBeenCalledWith(TenantPurgeWorkEntity, {
+      where: { tenantId: 'tenant-1', jobId: 'job-1', participant: 'BOOKING' },
+      lock: { mode: 'pessimistic_write' },
+    });
+  });
+
+  it('findForUpdate answers null when the row is absent', async () => {
+    const manager = { findOne: jest.fn().mockResolvedValue(null) } as unknown as EntityManager;
+    await expect(runWithEntityManager(manager, () => repo.findForUpdate(key))).resolves.toBeNull();
+  });
+
+  it('createIfAbsent uses the ambient manager when there is one and the pooled one otherwise', async () => {
+    const ambient = { query: jest.fn().mockResolvedValue(undefined) } as unknown as EntityManager;
+
+    await runWithEntityManager(ambient, () => repo.createIfAbsent(key, now));
+    expect(ambient.query).toHaveBeenCalledWith(expect.stringContaining('ON CONFLICT'), [
+      'tenant-1',
+      'job-1',
+      'BOOKING',
+      now,
+    ]);
+    expect(pooled.query).not.toHaveBeenCalled();
+
+    await repo.createIfAbsent(key, now);
+    expect(pooled.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('save writes every mutable column, JSON-encoded, keyed by the full primary key', async () => {
+    const record = new TenantPurgeWorkRecordBuilder()
+      .withCounts({ t: 3 })
+      .withLeaseGeneration(2)
+      .build();
+
+    await repo.save(record, now);
+
+    const [sql, params] = pooled.query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('WHERE "tenant_id" = $1 AND "job_id" = $2 AND "participant" = $3');
+    expect(params.slice(0, 3)).toEqual([record.tenantId, record.jobId, record.participant]);
+    expect(params[3]).toBe('{"t":3}');
+    expect(params[6]).toBe(2);
+    expect(params[9]).toBeNull();
+    expect(params[11]).toBe(now);
+  });
+});

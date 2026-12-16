@@ -27,6 +27,8 @@ import { EventBusModule } from '../../shared/infrastructure/event-bus/event-bus.
 import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
+import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-purge-kit.module';
+import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { EVENT_BUS, EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
@@ -77,6 +79,8 @@ export async function createBillingIntegrationApp(
           TenantPurgeJobEntity,
           TenantPurgeStepEntity,
           InboxRecordEntity,
+          // The purge participant kit's work row (M27-S04).
+          TenantPurgeWorkEntity,
           // BillingModule imports PlatformSettingsModule (the access resolver's tenant-info read).
           TenantEntity,
           HotsiteConfigEntity,
@@ -86,6 +90,7 @@ export async function createBillingIntegrationApp(
       EventBusModule,
       OutboxModule,
       InboxModule,
+      TenantPurgeKitModule,
       TransactionManagerModule,
       ClockModule.register(appEnv),
       DevClockModule.register(appEnv),

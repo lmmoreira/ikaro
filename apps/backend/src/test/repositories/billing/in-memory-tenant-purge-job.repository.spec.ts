@@ -12,6 +12,14 @@ describe('InMemoryTenantPurgeJobRepository', () => {
     repo = new InMemoryTenantPurgeJobRepository();
   });
 
+  it("findById returns the tenant's own job by id and null for another tenant's id", async () => {
+    const job = new TenantPurgeJobBuilder().withTenantId('t-1').build();
+    repo.saved.push(job);
+
+    expect((await repo.findById('t-1', job.id))?.id).toBe(job.id);
+    expect(await repo.findById('t-2', job.id)).toBeNull();
+  });
+
   it('rejects a second in-flight job for a tenant with PurgeInProgressError (B-Q1)', async () => {
     await repo.save(TenantPurgeJob.create({ tenantId: 't-1', reason: 'SUSPENSION_AGE', now: NOW }));
 

@@ -18,6 +18,7 @@ import {
   TENANT_PURGE_JOB_REPOSITORY,
 } from '../../application/ports/tenant-purge-job-repository.port';
 import { PurgeInProgressError } from '../../domain/errors/purge.errors';
+import { TenantPurgeJobBuilder } from '../../../../test/builders/billing/tenant-purge-job.builder';
 import { TenantPurgeJob } from '../../domain/tenant-purge-job.aggregate';
 import { PURGE_JOB_STATUSES } from '../../domain/tenant-purge-job.types';
 import { TenantPurgeJobEntity } from '../entities/tenant-purge-job.entity';
@@ -39,7 +40,7 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
     return tenantId;
   };
   const newJob = (tenantId: string, now = T0): TenantPurgeJob =>
-    TenantPurgeJob.create({ tenantId, reason: 'OPERATOR_REQUEST', now });
+    new TenantPurgeJobBuilder().withTenantId(tenantId).withRequestedAt(now).buildNew();
 
   // TypeORM cannot type the free-form JSONB `metadata` in `insert()`; the same cast the repository uses.
   const insertStep = (step: TenantPurgeStepEntity) =>
@@ -412,6 +413,35 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
         status: 'REQUESTED',
         lastError: null,
       });
+    });
+  });
+
+  describe('findById (no lock, M27-S04 admission)', () => {
+    it("reads the tenant's own job with its steps outside a transaction, and another tenant's id answers null", async () => {
+      const tenantId = newTenant();
+      const job = newJob(tenantId);
+      job.recordStep('BOOKING', T0, { counts: { bookings: 2 } });
+      await repo.save(job);
+
+      const found = await repo.findById(tenantId, job.id);
+      expect(found?.id).toBe(job.id);
+      expect(found?.steps.map((step) => step.participant)).toEqual(['BOOKING']);
+      expect(await repo.findById(newTenant(), job.id)).toBeNull();
+    });
+
+    it('picks the requested job, not the latest one, when the tenant has several', async () => {
+      const tenantId = newTenant();
+      const first = newJob(tenantId);
+      await repo.save(first);
+      await ds.query(
+        `UPDATE "billing"."tenant_purge_jobs" SET "status" = 'COMPLETED', "completed_at" = $3 WHERE "tenant_id" = $1 AND "id" = $2`,
+        [tenantId, first.id, T0],
+      );
+      const second = newJob(tenantId, new Date(T0.getTime() + 60_000));
+      await repo.save(second);
+
+      expect((await repo.findById(tenantId, first.id))?.id).toBe(first.id);
+      expect((await repo.findLatestByTenant(tenantId))?.id).toBe(second.id);
     });
   });
 

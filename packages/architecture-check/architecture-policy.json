@@ -999,6 +999,7 @@
         "TenantPurgeJobEntity",
         "TenantPurgeStepEntity",
         "InboxRecordEntity",
+        "TenantPurgeWorkEntity",
         "TenantEntity",
         "HotsiteConfigEntity"
       ],

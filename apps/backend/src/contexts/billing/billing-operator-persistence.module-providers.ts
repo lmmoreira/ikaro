@@ -1,9 +1,11 @@
 import { Provider, Type } from '@nestjs/common';
+import { TENANT_PURGE_DISPATCH_VALIDATOR } from '../../shared/ports/tenant-purge-dispatch-validator.port';
 import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-repository.port';
 import { TENANT_PURGE_JOB_REPOSITORY } from './application/ports/tenant-purge-job-repository.port';
 import { OperatorAuditEntity } from './infrastructure/entities/operator-audit.entity';
 import { TenantPurgeJobEntity } from './infrastructure/entities/tenant-purge-job.entity';
 import { TenantPurgeStepEntity } from './infrastructure/entities/tenant-purge-step.entity';
+import { BillingTenantPurgeDispatchValidator } from './infrastructure/purge/billing-tenant-purge-dispatch-validator';
 import { TypeOrmOperatorAuditRepository } from './infrastructure/repositories/typeorm-operator-audit.repository';
 import { TypeOrmTenantPurgeJobRepository } from './infrastructure/repositories/typeorm-tenant-purge-job.repository';
 
@@ -11,13 +13,21 @@ import { TypeOrmTenantPurgeJobRepository } from './infrastructure/repositories/t
 // same transaction as the change it audits) and the tenant purge job with its steps (M27-S02).
 // Split out of `billing.module.ts` to keep that file under the lint file-length cap, the way
 // Booking keeps its providers in `booking.module-providers.ts`.
-export const billingOperatorEntities: Type<unknown>[] = [
+const entities: Type<unknown>[] = [
   OperatorAuditEntity,
   TenantPurgeJobEntity,
   TenantPurgeStepEntity,
 ];
 
-export const billingOperatorProviders: Provider[] = [
+const providers: Provider[] = [
   { provide: OPERATOR_AUDIT_REPOSITORY, useClass: TypeOrmOperatorAuditRepository },
   { provide: TENANT_PURGE_JOB_REPOSITORY, useClass: TypeOrmTenantPurgeJobRepository },
+  // Admission of every purge participant's delivery (M27-S04); the kit itself lives in shared/.
+  { provide: TENANT_PURGE_DISPATCH_VALIDATOR, useClass: BillingTenantPurgeDispatchValidator },
 ];
+
+// What `BillingModule` exports of this persistence to the rest of the app (the purge kit reads the
+// dispatch validator through its token, M27-S04).
+const moduleExports: symbol[] = [TENANT_PURGE_DISPATCH_VALIDATOR];
+
+export const billingOperatorPersistence = { entities, providers, exports: moduleExports };

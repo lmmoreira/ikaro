@@ -34,6 +34,14 @@ export class TypeOrmTenantPurgeJobRepository implements ITenantPurgeJobRepositor
     return entity ? this.hydrate(manager, entity) : null;
   }
 
+  // No lock: the participant admission (M27-S04) reads status and steps and takes lock P-K1 on its
+  // own work row afterwards; the monitor's B-J1 recheck is what changes the job's status.
+  async findById(tenantId: string, id: string): Promise<TenantPurgeJob | null> {
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    const entity = await manager.findOne(TenantPurgeJobEntity, { where: { tenantId, id } });
+    return entity ? this.hydrate(manager, entity) : null;
+  }
+
   // B-J1: the job row is locked first, then its steps are read in the same transaction (safe,
   // every writer takes the row lock before it touches a step).
   async findByIdForUpdate(tenantId: string, id: string): Promise<TenantPurgeJob | null> {
