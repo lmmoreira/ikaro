@@ -41,6 +41,12 @@ export interface BillingIntegrationAppOptions {
   overrideProviders?: Array<{ provide: symbol | string; useValue: unknown }>;
   /** The `APP_ENV` the dev clock and dev billing modules are registered for (default `local`). */
   appEnv?: AppEnv;
+  /**
+   * Keep the real `GatedEventBus` as `EVENT_BUS` (over the routing transport) instead of
+   * replacing it with the raw bus, so a spec can prove a subscription's gate options through the
+   * real Billing access adapter (M27-S21).
+   */
+  gatedEventBus?: boolean;
 }
 
 /**
@@ -51,7 +57,12 @@ export interface BillingIntegrationAppOptions {
 export async function createBillingIntegrationApp(
   options: BillingIntegrationAppOptions = {},
 ): Promise<{ app: INestApplication; ds: DataSource; eventBus: RoutingInMemoryEventBus }> {
-  const { extraProviders = [], overrideProviders = [], appEnv = 'local' } = options;
+  const {
+    extraProviders = [],
+    overrideProviders = [],
+    appEnv = 'local',
+    gatedEventBus = false,
+  } = options;
 
   // The in-process bus delivers synchronously and swallows handler errors (like Pub/Sub's
   // fire-and-forget publish), so a spec that needs a handler's failure calls the handler itself.
@@ -98,9 +109,9 @@ export async function createBillingIntegrationApp(
       BillingModule,
     ],
     providers: extraProviders,
-  })
-    .overrideProvider(EVENT_BUS)
-    .useValue(routingBus)
+  });
+  if (!gatedEventBus) builder = builder.overrideProvider(EVENT_BUS).useValue(routingBus);
+  builder = builder
     .overrideProvider(EVENT_BUS_TRANSPORT)
     .useValue(routingBus)
     .overrideProvider(OUTBOX_PUBLISHER)

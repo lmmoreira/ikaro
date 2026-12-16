@@ -39,8 +39,9 @@ export class NotifyExpiringPointsJob {
     @Inject(TENANT_ACCESS_PORT) private readonly tenantAccess: TenantAccessPort,
   ) {}
 
-  // A tenant with a purge requested is skipped (M27-S21). The purge list is read once per run,
-  // before any read or write, and a failed read fails the run (the trigger is redelivered); a purge
+  // A tenant with a purge requested is skipped (M27-S21). When there are entries to warn about, the
+  // purge list is read once per run, before any write, and a failed read fails the run (the trigger
+  // is redelivered); a run with no expiring entries reads nothing and returns. A purge
   // requested mid-run is not seen until the next run (accepted residual: at most a tenant-keyed
   // outbox row, swept at 14 days, whose e-mail the gate drops).
   async run(
