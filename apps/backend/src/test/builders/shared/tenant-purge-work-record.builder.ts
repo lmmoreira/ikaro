@@ -50,8 +50,13 @@ export class TenantPurgeWorkRecordBuilder {
     return this;
   }
 
-  withLease(generation: number, expiresInMs: number): this {
+  withLeaseGeneration(generation: number): this {
     this.leaseGeneration = generation;
+    return this;
+  }
+
+  withLease(generation: number, expiresInMs: number): this {
+    this.withLeaseGeneration(generation);
     this.leaseExpiresAt = new Date(Date.now() + expiresInMs);
     this.nextDueAt = this.leaseExpiresAt;
     return this;

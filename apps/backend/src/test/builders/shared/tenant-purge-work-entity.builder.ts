@@ -30,8 +30,13 @@ export class TenantPurgeWorkEntityBuilder {
     return this;
   }
 
-  withLease(generation: number, expiresAt: Date | null): this {
+  withLeaseGeneration(generation: number): this {
     this.leaseGeneration = String(generation);
+    return this;
+  }
+
+  withLease(generation: number, expiresAt: Date | null): this {
+    this.withLeaseGeneration(generation);
     this.leaseExpiresAt = expiresAt;
     return this;
   }
