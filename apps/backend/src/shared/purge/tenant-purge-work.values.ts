@@ -32,7 +32,16 @@ function toJsonbText(value: unknown): string {
     );
     return `{${entries.join(', ')}}`;
   }
+  if (typeof value === 'number') return toJsonbNumber(value);
   return JSON.stringify(value);
+}
+
+/** `jsonb` stores a number as a decimal: `1e-7` is `0.0000001` and `1e21` is its 22 digits. */
+function toJsonbNumber(value: number): string {
+  const compact = JSON.stringify(value);
+  if (!compact.includes('e')) return compact;
+  if (Number.isInteger(value)) return BigInt(value).toString();
+  return value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 }
 
 /**

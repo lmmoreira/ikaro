@@ -36,6 +36,15 @@ describe('tenant purge work values', () => {
       expect(() => toBoundedStored('v', value, 27)).toThrow(/exceeds 27 bytes/);
     });
 
+    it('measures a number in exponent form as the decimal jsonb stores', () => {
+      // `{"n": 0.0000001}` is 16 bytes stored; JSON.stringify writes `1e-7`, which is 9 compact.
+      expect(toBoundedStored('v', { n: 1e-7 }, 16)).toEqual({ n: 1e-7 });
+      expect(() => toBoundedStored('v', { n: 1e-7 }, 15)).toThrow(/exceeds 15 bytes/);
+      // `{"n": 1000000000000000000000}` is 29 bytes stored.
+      expect(toBoundedStored('v', { n: 1e21 }, 29)).toEqual({ n: 1e21 });
+      expect(() => toBoundedStored('v', { n: 1e21 }, 28)).toThrow(/exceeds 28 bytes/);
+    });
+
     it('returns an independent copy, so a later change to the caller object is not stored', () => {
       const value = { cursor: { id: 'A' } };
       const stored = toBoundedStored('checkpoint', value, PURGE_CHECKPOINT_MAX_BYTES);
