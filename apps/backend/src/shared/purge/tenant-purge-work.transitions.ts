@@ -15,6 +15,7 @@ import {
   PURGE_RESULT_MAX_BYTES,
 } from './tenant-purge-kit.constants';
 import {
+  TenantPurgeInvalidWorkValueError,
   TenantPurgeLeaseLostError,
   TenantPurgeUnresolvedOutcomesError,
 } from './tenant-purge-work.errors';
@@ -85,6 +86,11 @@ export class TenantPurgeWorkTransitions {
         (outcome) => !final.resolvedOutcomes.includes(outcome),
       );
       if (unresolved.length > 0) throw new TenantPurgeUnresolvedOutcomesError(unresolved);
+      if (final.resolvedOutcomes.length > 0 && final.metadata === undefined) {
+        throw new TenantPurgeInvalidWorkValueError(
+          'Resolved unknown outcomes must be reported in the metadata',
+        );
+      }
       const now = this.clock.now();
       row.unknownOutcomes = {};
       row.result = { counts: row.counts, metadata: final.metadata ?? null };
@@ -103,10 +109,12 @@ export class TenantPurgeWorkTransitions {
     generation: number,
     correlationId: string,
     phase: TenantPurgeWorkPhase,
+    checkpoint?: Record<string, unknown>,
   ): Promise<void> {
     return this.txManager.run(async () => {
       const row = await this.lockOwned(key, generation);
       const now = this.clock.now();
+      if (checkpoint) row.checkpoint = checkpoint;
       row.leaseExpiresAt = null;
       row.nextDueAt = new Date(now.getTime() + PURGE_CONTINUATION_RESUME_DELAY_MS);
       await this.repo.save(row, now);

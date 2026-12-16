@@ -8,6 +8,7 @@ import { TenantPurgeJob } from '../../contexts/billing/domain/tenant-purge-job.a
 import { uuidv7 } from '../../shared/domain/uuid-v7';
 import { getActiveEntityManager } from '../../shared/infrastructure/transaction-context';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
+import { IOutboxRepository, OUTBOX_REPOSITORY } from '../../shared/ports/outbox-repository.port';
 import { AdvanceableClock } from '../../shared/infrastructure/clock/advanceable-clock.adapter';
 import { CLOCK } from '../../shared/ports/clock.port';
 import {
@@ -22,6 +23,7 @@ import { TenantPurgeWorkService } from '../../shared/purge/tenant-purge-work.ser
 import type { TenantPurgeWorkKey } from '../../shared/purge/tenant-purge-work.types';
 import { FailingOnceOutboxPublisher } from '../infrastructure/failing-once-outbox-publisher';
 import type { RoutingInMemoryEventBus } from '../infrastructure/routing-in-memory-event-bus';
+import { makeRealOutboxPublisher } from '../factories/real-outbox-publisher.factory';
 import { createBillingIntegrationApp } from './billing-integration-app';
 
 /**
@@ -42,11 +44,19 @@ export interface TenantPurgeWorkWorld {
   workRow(key: TenantPurgeWorkKey): Promise<Record<string, unknown> | undefined>;
   /** Fails the next outbox publish, to prove a failure after a write rolls the transaction back. */
   outbox: FailingOnceOutboxPublisher;
+  /** Persisted `shared.outbox` rows of one tenant, oldest first. */
+  outboxRows(tenantId: string, eventName?: string): Promise<OutboxRow[]>;
   /** The app's advanceable clock (local env), to spend a time budget or expire a lease. */
   clock: AdvanceableClock;
   /** A real table with a `tenant_id`, for erasure against Postgres. */
   probe(table: string): ProbeTable;
   cleanup(): Promise<void>;
+}
+
+export interface OutboxRow {
+  readonly id: string;
+  readonly event_name: string;
+  readonly payload: Record<string, unknown>;
 }
 
 export interface ProbeTable {
@@ -63,7 +73,12 @@ export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld
   const { app, ds, eventBus } = await createBillingIntegrationApp({
     overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
   });
-  outbox.delegate = eventBus;
+  // The real outbox adapter writes `shared.outbox` in the caller's transaction (inline dispatch
+  // off), so a spec reads persisted rows and a rollback leaves none.
+  outbox.delegate = makeRealOutboxPublisher(
+    app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false }),
+    eventBus,
+  );
   const jobRepo = app.get<ITenantPurgeJobRepository>(TENANT_PURGE_JOB_REPOSITORY);
   const tenants: string[] = [];
 
@@ -74,6 +89,12 @@ export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld
     service: app.get(TenantPurgeWorkService),
     outbox,
     clock: app.get<AdvanceableClock>(CLOCK),
+    async outboxRows(tenantId, eventName) {
+      return (await ds.query(
+        `SELECT "id", "event_name", "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1 AND ($2::text IS NULL OR "event_name" = $2) ORDER BY "created_at", "id"`,
+        [tenantId, eventName ?? null],
+      )) as OutboxRow[];
+    },
     probe: (table) => ({
       create: async () => {
         await ds.query(

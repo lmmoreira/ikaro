@@ -98,7 +98,13 @@ export class TenantPurgeWorkService {
     if (error instanceof TenantPurgeLeaseLostError) return { status: 'LEASE_LOST' };
     if (error instanceof TenantPurgeTimeBudgetExhaustedError) {
       try {
-        await this.transitions.continueLater(key, generation, input.correlationId, input.phase);
+        await this.transitions.continueLater(
+          key,
+          generation,
+          input.correlationId,
+          input.phase,
+          error.checkpoint,
+        );
         return { status: 'CONTINUED' };
       } catch (continuationError) {
         if (continuationError instanceof TenantPurgeLeaseLostError) return { status: 'LEASE_LOST' };

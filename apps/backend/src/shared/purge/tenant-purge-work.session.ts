@@ -72,8 +72,19 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
     if (this.remainingMs() <= 0) throw new TenantPurgeTimeBudgetExhaustedError();
   }
 
-  eraseTable(table: string, deleteBatch: (limit: number) => Promise<number>): Promise<number> {
-    return this.deps.eraser.eraseInBatches((limit) => this.runBatch(table, deleteBatch, limit));
+  eraseTable(
+    table: string,
+    deleteBatch: (limit: number) => Promise<number>,
+    nextCheckpoint?: (deleted: number) => Record<string, unknown>,
+  ): Promise<number> {
+    return this.deps.eraser.eraseInBatches((limit) =>
+      this.runBatch(table, deleteBatch, limit, nextCheckpoint),
+    );
+  }
+
+  continueWith(checkpoint: Record<string, unknown>): never {
+    assertBoundedObject('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES);
+    throw new TenantPurgeTimeBudgetExhaustedError(checkpoint);
   }
 
   async saveCheckpoint(checkpoint: Record<string, unknown>): Promise<void> {
@@ -106,6 +117,7 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
     table: string,
     deleteBatch: (limit: number) => Promise<number>,
     limit: number,
+    nextCheckpoint?: (deleted: number) => Record<string, unknown>,
   ): Promise<number> {
     this.ensureTimeLeft();
     return this.mutate(async (row) => {
@@ -114,6 +126,11 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
         throw new TenantPurgeInvalidBatchResultError(deleted);
       }
       row.counts = addCounts(row.counts, table, deleted);
+      if (nextCheckpoint) {
+        const checkpoint = nextCheckpoint(deleted);
+        assertBoundedObject('checkpoint', checkpoint, PURGE_CHECKPOINT_MAX_BYTES);
+        row.checkpoint = checkpoint;
+      }
       return deleted;
     });
   }

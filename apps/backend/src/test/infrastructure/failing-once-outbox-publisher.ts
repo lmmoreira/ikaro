@@ -9,17 +9,25 @@ import type { IOutboxPublisher } from '../../shared/ports/outbox-publisher.port'
 export class FailingOnceOutboxPublisher implements IOutboxPublisher {
   delegate!: IOutboxPublisher;
   private failure: Error | null = null;
+  private failAfterInsert = false;
 
+  /** The next publish throws before it reaches the delegate. */
   failNextPublish(error: Error = new Error('outbox unavailable')): void {
     this.failure = error;
+    this.failAfterInsert = false;
+  }
+
+  /** The next publish inserts its outbox row through the delegate, then throws. */
+  failNextPublishAfterInsert(error: Error = new Error('failed after the outbox insert')): void {
+    this.failure = error;
+    this.failAfterInsert = true;
   }
 
   async publish(event: Envelope): Promise<void> {
-    if (this.failure) {
-      const error = this.failure;
-      this.failure = null;
-      throw error;
-    }
+    const error = this.failure;
+    this.failure = null;
+    if (error && !this.failAfterInsert) throw error;
     await this.delegate.publish(event);
+    if (error) throw error;
   }
 }

@@ -196,6 +196,48 @@ describe('TenantPurgeWorkService', () => {
     expect(continuation.correlationId).toBe('corr-1');
   });
 
+  it('a batch checkpoint commits with its rows and continueWith stores the cursor with the continuation', async () => {
+    const { service, repo } = build();
+    const result = await service.execute(
+      input(async (session) => {
+        const batches = [3, 0];
+        await session.eraseTable(
+          'bookings',
+          async () => batches.shift() ?? 0,
+          (deleted) => ({ cursor: `after-${deleted}` }),
+        );
+        expect(session.checkpoint).toEqual({ cursor: 'after-0' });
+        session.continueWith({ cursor: 'next' });
+      }),
+    );
+    expect(result).toEqual({ status: 'CONTINUED' });
+    expect(repo.get(key)?.checkpoint).toEqual({ cursor: 'next' });
+  });
+
+  it('a_participant_that_resolves_an_outcome_must_report_it_in_the_metadata', async () => {
+    const { service, repo } = build();
+    await expect(
+      service.execute(
+        input(async (session) => {
+          await session.recordUnknownOutcome('charge-1', { attempts: 5 });
+          session.resolveUnknownOutcome('charge-1');
+        }),
+      ),
+    ).rejects.toThrow(/reported in the metadata/);
+    expect(Object.keys(repo.get(key)?.unknownOutcomes ?? {})).toEqual(['charge-1']);
+  });
+
+  it('resolving an outcome that was never recorded is refused', async () => {
+    const { service } = build();
+    await expect(
+      service.execute(
+        input(async (session) => {
+          session.resolveUnknownOutcome('nope');
+        }),
+      ),
+    ).rejects.toThrow(/No unknown outcome recorded/);
+  });
+
   it('a PLATFORM continuation republishes TenantPurgeRootRequested', async () => {
     const { service, outbox, clock } = build();
     await service.execute(

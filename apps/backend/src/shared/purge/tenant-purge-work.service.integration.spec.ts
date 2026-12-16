@@ -25,7 +25,6 @@ describe('TenantPurgeWorkService (integration)', () => {
 
   afterEach(() => {
     world.clock.reset();
-    world.eventBus.published.length = 0;
   });
 
   const run = (
@@ -49,10 +48,12 @@ describe('TenantPurgeWorkService (integration)', () => {
       );
     };
 
-  const completions = () =>
-    world.eventBus.published.filter(
-      (event): event is TenantPurgeContextCompleted => event instanceof TenantPurgeContextCompleted,
-    );
+  const completions = (key: TenantPurgeWorkKey) =>
+    world.outboxRows(key.tenantId, TenantPurgeContextCompleted.name);
+  const continuations = (key: TenantPurgeWorkKey) =>
+    world.outboxRows(key.tenantId, TenantPurgeRequested.name);
+  const dataOf = (row: { payload: Record<string, unknown> }) =>
+    row.payload['data'] as Record<string, unknown>;
 
   it('crash_after_a_committed_batch_resumes_at_the_checkpoint_without_double_counting', async () => {
     const key = await world.seedJob();
@@ -74,8 +75,9 @@ describe('TenantPurgeWorkService (integration)', () => {
     await expect(run(key, eraseProbe(key, 10))).resolves.toEqual({ status: 'COMPLETED' });
     expect(await probe().count(key.tenantId)).toBe(0);
     expect((await world.workRow(key))?.counts).toEqual({ probe: 25 });
-    expect(completions()).toHaveLength(1);
-    expect(completions()[0]?.data.counts).toEqual({ probe: 25 });
+    const [completion] = await completions(key);
+    expect(await completions(key)).toHaveLength(1);
+    expect(dataOf(completion!).counts).toEqual({ probe: 25 });
   });
 
   it('rollback_after_a_batch_leaves_counts_and_rows_unchanged', async () => {
@@ -108,19 +110,20 @@ describe('TenantPurgeWorkService (integration)', () => {
       result: { counts: {}, metadata: { note: 'ok' } },
     });
     expect(row?.completed_at).toBeInstanceOf(Date);
-    expect(completions()).toHaveLength(1);
+    expect(await completions(key)).toHaveLength(1);
   });
 
   it('completion_rollback_leaves_no_outbox_row_and_no_result', async () => {
     const key = await world.seedJob();
-    world.outbox.failNextPublish();
+    world.outbox.failNextPublishAfterInsert();
     await expect(run(key, async () => ({ metadata: { note: 'x' } }))).rejects.toThrow(
-      'outbox unavailable',
+      'failed after the outbox insert',
     );
     const row = await world.workRow(key);
     expect(row?.result).toBeNull();
     expect(row?.completed_at).toBeNull();
-    expect(completions()).toHaveLength(0);
+    // The insert had succeeded inside the transaction; the rollback removed it with the result.
+    expect(await completions(key)).toHaveLength(0);
     // The failure released the lease: the redelivery is not turned away as busy.
     await expect(run(key, async () => undefined)).resolves.toEqual({ status: 'COMPLETED' });
   });
@@ -139,10 +142,10 @@ describe('TenantPurgeWorkService (integration)', () => {
         throw new Error('must not run');
       }),
     ).resolves.toEqual({ status: 'REPLAYED' });
-    const [first, replay] = completions();
-    expect(replay?.eventId).not.toBe(first?.eventId);
-    expect(replay?.data).toEqual(first?.data);
-    expect(replay?.data).toMatchObject({
+    const [first, replay] = await completions(key);
+    expect(replay?.id).not.toBe(first?.id);
+    expect(dataOf(replay!)).toEqual(dataOf(first!));
+    expect(dataOf(replay!)).toMatchObject({
       counts: { probe: 3 },
       metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds: ['charge-9'] },
     });
@@ -169,42 +172,73 @@ describe('TenantPurgeWorkService (integration)', () => {
     expect(row?.result).toMatchObject({
       metadata: { warning: 'OPEN_CHARGES_NOT_CANCELLED', chargeIds: ['charge-7'] },
     });
-    expect(completions()).toHaveLength(1);
+    expect(await completions(key)).toHaveLength(1);
   });
 
-  it('at_the_time_budget_it_checkpoints_and_enqueues_one_continuation; checkpoint_and_continuation_outbox_roll_back_together', async () => {
+  it('at_the_time_budget_it_checkpoints_and_enqueues_one_continuation', async () => {
     const key = await world.seedJob();
     await probe().seed(key.tenantId, 4);
-    const spendBudget = async (
-      session: Parameters<ExecuteTenantPurgeWorkInput['work']>[0],
-    ): Promise<void> => {
-      await session.eraseTable('probe', async (limit) => {
-        const deleted = await probe().deleteBatch(key.tenantId, Math.min(limit, 2));
-        world.clock.advanceBy(PURGE_TIME_BUDGET_MS + 1);
-        return deleted;
-      });
-    };
+    await expect(
+      run(key, async (session) => {
+        await session.eraseTable(
+          'probe',
+          async (limit) => {
+            const deleted = await probe().deleteBatch(key.tenantId, Math.min(limit, 2));
+            world.clock.advanceBy(PURGE_TIME_BUDGET_MS + 1);
+            return deleted;
+          },
+          (deleted) => ({ lastBatch: deleted }),
+        );
+      }),
+    ).resolves.toEqual({ status: 'CONTINUED' });
 
-    // The continuation publish fails: the whole continuation transaction rolls back, the lease is
-    // not released and no envelope exists.
-    world.outbox.failNextPublish();
-    await expect(run(key, spendBudget)).rejects.toThrow('outbox unavailable');
-    expect((await world.workRow(key))?.lease_expires_at).not.toBeNull();
-    expect(world.eventBus.published).toHaveLength(0);
-
-    // A redelivery after the lease expired takes over, spends the budget again and enqueues once.
-    world.clock.advanceBy(10 * 60_000);
-    await expect(run(key, spendBudget)).resolves.toEqual({ status: 'CONTINUED' });
     const row = await world.workRow(key);
     expect(row).toMatchObject({ lease_expires_at: null, completed_at: null });
     expect(row?.next_due_at).toBeInstanceOf(Date);
-    expect(completions()).toHaveLength(0);
-    const continuations = world.eventBus.published.filter((e) => e instanceof TenantPurgeRequested);
-    expect(continuations).toHaveLength(1);
-    expect((continuations[0] as TenantPurgeRequested).data).toEqual({
-      purgeJobId: key.jobId,
-      reason: 'OPERATOR_REQUEST',
-    });
+    expect(row?.checkpoint).toEqual({ lastBatch: 2 });
+    expect(await completions(key)).toHaveLength(0);
+    const [continuation] = await continuations(key);
+    expect(await continuations(key)).toHaveLength(1);
+    expect(dataOf(continuation!)).toEqual({ purgeJobId: key.jobId, reason: 'OPERATOR_REQUEST' });
+  });
+
+  it('checkpoint_and_continuation_outbox_roll_back_together', async () => {
+    const key = await world.seedJob();
+    const yieldWith = async (
+      session: Parameters<ExecuteTenantPurgeWorkInput['work']>[0],
+    ): Promise<void> => {
+      await session.saveCheckpoint({ cursor: 'committed' });
+      session.continueWith({ cursor: 'next' });
+    };
+
+    // The continuation's outbox insert succeeds, then the transaction fails: the new checkpoint,
+    // the lease release and the outbox row all roll back; the lease is still held.
+    world.outbox.failNextPublishAfterInsert();
+    await expect(run(key, yieldWith)).rejects.toThrow('failed after the outbox insert');
+    const held = await world.workRow(key);
+    expect(held?.checkpoint).toEqual({ cursor: 'committed' });
+    expect(held?.lease_expires_at).not.toBeNull();
+    expect(await continuations(key)).toHaveLength(0);
+
+    // The redelivery after the lease expired takes over and stores both together.
+    world.clock.advanceBy(10 * 60_000);
+    await expect(run(key, yieldWith)).resolves.toEqual({ status: 'CONTINUED' });
+    expect((await world.workRow(key))?.checkpoint).toEqual({ cursor: 'next' });
+    expect(await continuations(key)).toHaveLength(1);
+  });
+
+  it('a_participant_that_resolves_an_outcome_must_report_it_in_the_metadata', async () => {
+    const key = await world.seedJob('PROVIDER');
+    await expect(
+      run(key, async (session) => {
+        await session.recordUnknownOutcome('charge-5', { attempts: 5 });
+        session.resolveUnknownOutcome('charge-5');
+      }),
+    ).rejects.toThrow(/reported in the metadata/);
+    const row = await world.workRow(key);
+    expect(row?.unknown_outcomes).toEqual({ 'charge-5': { attempts: 5 } });
+    expect(row?.completed_at).toBeNull();
+    expect(await completions(key)).toHaveLength(0);
   });
 
   it('a_duplicate_during_a_live_lease_is_acknowledged_and_next_due_at_stays_set', async () => {

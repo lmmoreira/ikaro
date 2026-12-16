@@ -80,7 +80,17 @@ export interface TenantPurgeWorkSession {
    * Deletes `table`'s rows in bounded batches until a batch returns 0. Each batch is one
    * transaction opened by the kit; `deleteBatch` joins it and must not open its own.
    */
-  eraseTable(table: string, deleteBatch: (limit: number) => Promise<number>): Promise<number>;
+  eraseTable(
+    table: string,
+    deleteBatch: (limit: number) => Promise<number>,
+    /** Computed inside the batch's transaction: the cursor commits or rolls back with the rows it covers. */
+    nextCheckpoint?: (deleted: number) => Record<string, unknown>,
+  ): Promise<number>;
+  /**
+   * Ends this delivery now: the kit stores `checkpoint` and enqueues the continuation in one
+   * transaction, and the work stays incomplete. Never returns.
+   */
+  continueWith(checkpoint: Record<string, unknown>): never;
   saveCheckpoint(checkpoint: Record<string, unknown>): Promise<void>;
   recordUnknownOutcome(key: string, detail: Record<string, unknown>): Promise<void>;
   /** The unknown outcomes as last committed; a redelivery reads them to resolve what a crash left. */

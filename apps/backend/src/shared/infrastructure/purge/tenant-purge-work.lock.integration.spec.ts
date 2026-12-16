@@ -24,7 +24,6 @@ describe('tenant purge work row (integration): lock P-K1', () => {
 
   afterEach(() => {
     world.clock.reset();
-    world.eventBus.published.length = 0;
   });
 
   const run = (key: TenantPurgeWorkKey, work: ExecuteTenantPurgeWorkInput['work']) =>
@@ -50,16 +49,22 @@ describe('tenant purge work row (integration): lock P-K1', () => {
       await held.opened;
     };
 
-    const deliveries = [run(key, work), run(key, work), run(key, work)];
-    // Every duplicate is turned away while the first holder is still working.
-    const settled = await Promise.race([
-      Promise.all(deliveries.filter((_, index) => index > 0)).then(() => 'duplicates-done'),
-      new Promise<string>((resolve) => setTimeout(() => resolve('timeout'), 5000)),
-    ]);
+    // Whichever delivery wins the row lock is the holder; the other two must be turned away
+    // while it is still working, so wait for exactly two to settle before releasing it.
+    const settled: string[] = [];
+    const deliveries = [1, 2, 3].map((n) =>
+      run(key, work).then((result) => {
+        settled.push(`${n}:${result.status}`);
+        return result;
+      }),
+    );
+    for (let attempt = 0; attempt < 250 && settled.length < 2; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(settled.map((entry) => entry.split(':')[1])).toEqual(['BUSY', 'BUSY']);
     held.release();
     const results = await Promise.all(deliveries);
 
-    expect(settled).toBe('duplicates-done');
     expect(works).toBe(1);
     expect(results.map((r) => r.status).sort()).toEqual(['BUSY', 'BUSY', 'COMPLETED']);
     const rows = (await world.ds.query(
@@ -85,7 +90,7 @@ describe('tenant purge work row (integration): lock P-K1', () => {
     await first;
 
     expect(duplicate).toEqual({ status: 'BUSY' });
-    expect(completionsFor(key)).toHaveLength(1);
+    expect(await completionsFor(key)).toHaveLength(1);
   });
 
   it('an_incomplete_claim_never_becomes_success: a holder that never finishes leaves duplicates BUSY and no completion', async () => {
@@ -97,7 +102,7 @@ describe('tenant purge work row (integration): lock P-K1', () => {
     await waitUntilLeased(key);
 
     await expect(run(key, async () => undefined)).resolves.toEqual({ status: 'BUSY' });
-    expect(completionsFor(key)).toHaveLength(0);
+    expect(await completionsFor(key)).toHaveLength(0);
     expect((await world.workRow(key))?.completed_at).toBeNull();
     held.release();
     await stuck;
@@ -127,7 +132,7 @@ describe('tenant purge work row (integration): lock P-K1', () => {
     takeoverGate.release();
     await expect(takeover).resolves.toEqual({ status: 'COMPLETED' });
     expect((await world.workRow(key))?.lease_generation).toBe('2');
-    expect(completionsFor(key)).toHaveLength(1);
+    expect(await completionsFor(key)).toHaveLength(1);
   });
 
   async function waitUntilLeased(key: TenantPurgeWorkKey, generation = 1): Promise<void> {
@@ -139,10 +144,7 @@ describe('tenant purge work row (integration): lock P-K1', () => {
     throw new Error('the first holder never took its lease');
   }
 
-  function completionsFor(key: TenantPurgeWorkKey): TenantPurgeContextCompleted[] {
-    return world.eventBus.published.filter(
-      (event): event is TenantPurgeContextCompleted =>
-        event instanceof TenantPurgeContextCompleted && event.tenantId === key.tenantId,
-    );
+  function completionsFor(key: TenantPurgeWorkKey) {
+    return world.outboxRows(key.tenantId, TenantPurgeContextCompleted.name);
   }
 });

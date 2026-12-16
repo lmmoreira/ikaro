@@ -29,7 +29,8 @@ export class TenantPurgeLeaseLostError extends Error {
 
 /** The delivery's time budget is spent: checkpoint, enqueue a continuation, stay incomplete. */
 export class TenantPurgeTimeBudgetExhaustedError extends Error {
-  constructor() {
+  /** A cursor to store in the same transaction that enqueues the continuation. */
+  constructor(readonly checkpoint?: Record<string, unknown>) {
     super('Tenant purge delivery time budget exhausted');
     this.name = 'TenantPurgeTimeBudgetExhaustedError';
     Object.setPrototypeOf(this, new.target.prototype);
