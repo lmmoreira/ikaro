@@ -75,7 +75,7 @@ describe('RecurringScheduleRenewalReminderJob (integration)', () => {
       new TenantJobRunner(directory, access),
       platform,
       repo,
-      makeRealOutboxPublisher(outboxRepo, new InMemoryEventBus()),
+      makeRealOutboxPublisher(ds, outboxRepo, new InMemoryEventBus()),
       txManager,
     );
   });

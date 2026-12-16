@@ -67,7 +67,7 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
       bookingRepo,
       customerProfilePort,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
       txManager,
     );
 
@@ -131,7 +131,7 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
 
     // Fails only the crashing tenant's publish — its whole per-tenant transaction rolls back,
     // while the healthy tenant's own (independent) transaction has already committed.
-    const realPublisher = makeRealOutboxPublisher(outboxRepo, eventBus);
+    const realPublisher = makeRealOutboxPublisher(ds, outboxRepo, eventBus);
     const crashingPublisher: IOutboxPublisher = {
       publish: (event) => {
         if (event.tenantId === crashingTenantId) {
@@ -168,7 +168,7 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
       bookingRepo,
       customerProfilePort,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
       txManager,
     );
     await retryJob.run(NOW_IN);

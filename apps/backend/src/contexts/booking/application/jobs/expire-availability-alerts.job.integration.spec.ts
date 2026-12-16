@@ -58,7 +58,7 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
     const outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
     alertRepo = new TypeOrmAvailabilityAlertRepository(
       ds.getRepository(AvailabilityAlertEntity),
-      makeRealOutboxPublisher(outboxRepo, new InMemoryEventBus()),
+      makeRealOutboxPublisher(ds, outboxRepo, new InMemoryEventBus()),
     );
     job = new ExpireAvailabilityAlertsJob(
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),

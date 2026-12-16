@@ -52,7 +52,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
 
     const job = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
       new InMemoryLoyaltyPlatformPort(),
       txManager,
       new InMemoryTenantAccessPort(),
@@ -112,7 +112,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     const settingsPort = new InMemoryLoyaltyPlatformPort().withFailureForTenant(failingTenantId);
     const job = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
       settingsPort,
       txManager,
       new InMemoryTenantAccessPort(),
@@ -130,7 +130,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
 
     const recovered = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
       new InMemoryLoyaltyPlatformPort(),
       txManager,
       new InMemoryTenantAccessPort(),
@@ -161,7 +161,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     tenantAccess.seedPurging(purgingTenantId);
     const job = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
       new InMemoryLoyaltyPlatformPort(),
       txManager,
       tenantAccess,

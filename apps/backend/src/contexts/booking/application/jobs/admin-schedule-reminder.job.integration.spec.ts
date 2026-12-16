@@ -49,7 +49,7 @@ describe('AdminScheduleReminderJob (integration, TD24-S03 cron double-send fix)'
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
       new InMemoryBookingRepository(),
       new InMemoryBookingCustomerPort(),
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
       txManager,
     );
 

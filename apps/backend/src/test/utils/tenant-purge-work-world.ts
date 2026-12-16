@@ -1,5 +1,8 @@
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { OutboxPublisher } from '../../shared/infrastructure/outbox/outbox-publisher';
+import { OutboxRelayService } from '../../shared/infrastructure/outbox/outbox-relay.service';
 import {
   ITenantPurgeJobRepository,
   TENANT_PURGE_JOB_REPOSITORY,
@@ -23,7 +26,6 @@ import { TenantPurgeWorkService } from '../../shared/purge/tenant-purge-work.ser
 import type { TenantPurgeWorkKey } from '../../shared/purge/tenant-purge-work.types';
 import { FailingOnceOutboxPublisher } from '../infrastructure/failing-once-outbox-publisher';
 import type { RoutingInMemoryEventBus } from '../infrastructure/routing-in-memory-event-bus';
-import { makeRealOutboxPublisher } from '../factories/real-outbox-publisher.factory';
 import { createBillingIntegrationApp } from './billing-integration-app';
 
 /**
@@ -73,11 +75,13 @@ export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld
   const { app, ds, eventBus } = await createBillingIntegrationApp({
     overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
   });
-  // The real outbox adapter writes `shared.outbox` in the caller's transaction (inline dispatch
-  // off), so a spec reads persisted rows and a rollback leaves none.
-  outbox.delegate = makeRealOutboxPublisher(
+  // The app's own repository, relay and config: the row is written in the caller's transaction
+  // exactly as in production (inline dispatch follows the app's config), so a spec reads persisted
+  // rows and a rollback leaves none.
+  outbox.delegate = new OutboxPublisher(
     app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false }),
-    eventBus,
+    app.get(OutboxRelayService, { strict: false }),
+    app.get(ConfigService),
   );
   const jobRepo = app.get<ITenantPurgeJobRepository>(TENANT_PURGE_JOB_REPOSITORY);
   const tenants: string[] = [];

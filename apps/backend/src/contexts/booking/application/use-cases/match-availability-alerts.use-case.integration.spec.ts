@@ -117,7 +117,7 @@ describe('MatchAvailabilityAlerts (integration)', () => {
     const outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
     alertRepo = new TypeOrmAvailabilityAlertRepository(
       ds.getRepository(AvailabilityAlertEntity),
-      makeRealOutboxPublisher(outboxRepo, new InMemoryEventBus()),
+      makeRealOutboxPublisher(ds, outboxRepo, new InMemoryEventBus()),
     );
     const serviceRepo = new TypeOrmServiceRepository(
       ds.getRepository(ServiceEntity),
