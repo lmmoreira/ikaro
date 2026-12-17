@@ -148,7 +148,7 @@ The pre-M22 tenant-wide GIST exclusion on `bookings` itself. Dropped by `1748500
 ### S01 — Concurrency (PR #479, 4 rounds)
 - Round 2 Critical: `bookingModel`/booking-history TOCTOU race → new `IServiceRepository.findByIdForUpdate()` row lock, adopted by every Service-mutating use case.
 - Round 3 Important: lock acquired but result discarded (stale snapshot still compared) → compare locked-state `bookingModel` against pre-transaction snapshot, new `BookingServiceConcurrentModificationError` (409); multi-service lock-ordering deadlock fixed by sorting service IDs before acquiring.
-- Round 4 Critical: activate/deactivate read-then-save happened **outside** the transaction, could silently clobber a concurrent resource-requirements/legs update (since `save()` wholesale-replaces child rows) → `findByIdForUpdate()`.
+- Round 4 Critical: activate/deactivate read-then-save happened **outside** the transaction, could silently clobber a concurrent resource-requirements/legs update (since `save()` wholesale-replaced child rows as shipped in M22; TD72 made requirements and legs an id-diff, and the lock is still needed because the diff runs against the state read) → `findByIdForUpdate()`.
 - Duplicate `ClassResourceSlot.type` now rejected in `Service.create()` (was silently merged on GET). `ServiceLeg.create()` now validates its own VO fields directly (was relying on Zod only).
 
 ### S02 — `autoApproveEnabled` inheritance reversal (PR #481, 4 rounds)
