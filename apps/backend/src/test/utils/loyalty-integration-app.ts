@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 import { EventBusModule } from '../../shared/infrastructure/event-bus/event-bus.module';
 import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
+import { OutboxEventEntity } from '../../shared/infrastructure/outbox/outbox-event.entity';
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
@@ -30,6 +31,7 @@ import { InMemoryLoyaltyBookingPort } from '../infrastructure/in-memory-loyalty-
 import { InMemoryStorageService } from '../infrastructure/in-memory-storage.service';
 import { InMemoryTenantSettingsPort } from '../infrastructure/in-memory-tenant-settings.port';
 import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
+import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
 import { testTenantAccessModule } from './test-tenant-access-module';
 import { testConfigModule } from './test-config-module';
@@ -43,12 +45,21 @@ export interface LoyaltyIntegrationAppResult {
 
 export interface LoyaltyIntegrationAppOptions {
   extraProviders?: Provider[];
+  /**
+   * Keep the app's real `OutboxPublisher` (rows land in `shared.outbox` in the caller's
+   * transaction; the relay delivers them to the routing bus) instead of publishing straight to the
+   * bus. Default false.
+   */
+  useRealOutbox?: boolean;
+  /** Outbox settings the real publisher and relay read (see `setOutboxEnv`). */
+  outboxConfig?: Readonly<Record<string, string | number | boolean>>;
 }
 
 export async function createLoyaltyIntegrationApp(
   options: LoyaltyIntegrationAppOptions = {},
 ): Promise<LoyaltyIntegrationAppResult> {
-  const { extraProviders = [] } = options;
+  const { extraProviders = [], useRealOutbox = false, outboxConfig = {} } = options;
+  setOutboxEnv(outboxConfig);
   const serviceCatalog = new InMemoryLoyaltyBookingPort();
   const routingBus = new RoutingInMemoryEventBus();
 
@@ -70,6 +81,7 @@ export async function createLoyaltyIntegrationApp(
           BalanceExpiryLogEntity,
           ExpirySweepStateEntity,
           InboxRecordEntity,
+          ...(useRealOutbox ? [OutboxEventEntity] : []),
         ],
         synchronize: false,
       }),
@@ -87,14 +99,14 @@ export async function createLoyaltyIntegrationApp(
   builder = builder
     .overrideProvider(EVENT_BUS_TRANSPORT)
     .useValue(routingBus)
-    .overrideProvider(OUTBOX_PUBLISHER)
-    .useValue(routingBus)
     .overrideProvider(LOYALTY_BOOKING_PORT)
     .useValue(serviceCatalog)
     .overrideProvider(STORAGE_SERVICE)
     .useValue(new InMemoryStorageService())
     .overrideProvider(TENANT_SETTINGS_PORT)
     .useValue(new InMemoryTenantSettingsPort());
+
+  if (!useRealOutbox) builder = builder.overrideProvider(OUTBOX_PUBLISHER).useValue(routingBus);
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();

@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 import { EventBusModule } from '../../shared/infrastructure/event-bus/event-bus.module';
 import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
+import { OutboxEventEntity } from '../../shared/infrastructure/outbox/outbox-event.entity';
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { EVENT_BUS, EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
@@ -29,6 +30,7 @@ import { InMemoryStorageService } from '../infrastructure/in-memory-storage.serv
 import { InMemoryFrontendRevalidationPort } from '../infrastructure/in-memory-frontend-revalidation.port';
 import { InMemoryTenantSettingsPort } from '../infrastructure/in-memory-tenant-settings.port';
 import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
+import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
 import { testConfigModule } from './test-config-module';
 import { assertRealStorageRunEnvironment } from '../integration-run-guard';
@@ -44,12 +46,27 @@ export interface PlatformIntegrationAppOptions {
    * Defaults to false (every other integration spec keeps using InMemoryStorageService).
    */
   useRealStorage?: boolean;
+  /**
+   * Keep the app's real `OutboxPublisher` (rows land in `shared.outbox` in the caller's
+   * transaction; the relay delivers them to the routing bus) instead of publishing straight to the
+   * bus. Default false.
+   */
+  useRealOutbox?: boolean;
+  /** Outbox settings the real publisher and relay read (see `setOutboxEnv`). */
+  outboxConfig?: Readonly<Record<string, string | number | boolean>>;
 }
 
 export async function createPlatformIntegrationApp(
   options: PlatformIntegrationAppOptions = {},
-): Promise<{ app: INestApplication; ds: DataSource }> {
-  const { extraProviders = [], overrideProviders = [], useRealStorage = false } = options;
+): Promise<{ app: INestApplication; ds: DataSource; eventBus: InMemoryEventBus }> {
+  const {
+    extraProviders = [],
+    overrideProviders = [],
+    useRealStorage = false,
+    useRealOutbox = false,
+    outboxConfig = {},
+  } = options;
+  setOutboxEnv(outboxConfig);
   if (useRealStorage) assertRealStorageRunEnvironment(process.env['NODE_OPTIONS']);
 
   const eventBus = new InMemoryEventBus();
@@ -69,6 +86,7 @@ export async function createPlatformIntegrationApp(
           LeadFormSubmissionEntity,
           LeadFormAnswerEntity,
           InboxRecordEntity,
+          ...(useRealOutbox ? [OutboxEventEntity] : []),
           ChatbotSessionEntity,
           ChatbotMessageEntity,
           ChatbotProviderBalanceEntity,
@@ -88,13 +106,12 @@ export async function createPlatformIntegrationApp(
     .useValue(eventBus)
     .overrideProvider(EVENT_BUS_TRANSPORT)
     .useValue(eventBus)
-    .overrideProvider(OUTBOX_PUBLISHER)
-    .useValue(eventBus)
     .overrideProvider(FRONTEND_REVALIDATION_PORT)
     .useValue(new InMemoryFrontendRevalidationPort())
     .overrideProvider(TENANT_SETTINGS_PORT)
     .useValue(new InMemoryTenantSettingsPort());
 
+  if (!useRealOutbox) builder = builder.overrideProvider(OUTBOX_PUBLISHER).useValue(eventBus);
   if (!useRealStorage) {
     builder = builder.overrideProvider(STORAGE_SERVICE).useValue(new InMemoryStorageService());
   }
@@ -107,5 +124,5 @@ export async function createPlatformIntegrationApp(
 
   const app = moduleRef.createNestApplication();
   await app.init();
-  return { app, ds: moduleRef.get(DataSource) };
+  return { app, ds: moduleRef.get(DataSource), eventBus };
 }

@@ -1,5 +1,6 @@
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { INestApplication } from '@nestjs/common';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import {
   FeatureInUseError,
   PlanChangeNotAllowedError,
@@ -43,6 +44,7 @@ const HOTSITE = { featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const };
 // the real registry; the seeded BR price list prices every feature.
 describe('SavePlanUseCase (integration, UC-136)', () => {
   let world: SweepWorld;
+  let outboxApp: INestApplication;
   let booking: InMemoryBillingBookingPort;
   let savePlan: SavePlanUseCase;
   let savePlanWithRealOutbox: SavePlanUseCase;
@@ -79,7 +81,13 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       issuer,
     );
     // The same use case over repositories that write the REAL outbox, to read `shared.outbox` itself.
-    const { publisher } = makeRealOutbox(world.ds, new InMemoryEventBus());
+    // The publisher comes from a booted app (the real `OutboxPublisher` over the real outbox
+    // repository). It writes through the ambient transaction the world's own manager opens.
+    ({ app: outboxApp } = await createBillingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
+    const publisher = outboxApp.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
     const realSubscriptions = new TypeOrmSubscriptionRepository(
       world.ds.getRepository(SubscriptionEntity),
       publisher,
@@ -117,6 +125,7 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
   });
 
   afterAll(async () => {
+    await outboxApp.close();
     await world.destroy();
   });
 

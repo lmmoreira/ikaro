@@ -1,6 +1,11 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import {
   addDaysUTC,
   localDateStartUTC,
@@ -11,10 +16,8 @@ import {
   ChargeBuilder,
   SubscriptionEntityBuilder,
 } from '../../../../test/builders/billing';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-clock';
-import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { BillingReminderDue } from '../../domain/commands/billing-reminder-due.command';
 import { BillingAccountEntity } from '../../infrastructure/entities/billing-account.entity';
 import { ChargeEntity } from '../../infrastructure/entities/charge.entity';
@@ -35,10 +38,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Postgres, composed by hand like the other Billing job suites. The clock is an advanceable one that
 // starts now, so every date is relative to today in São Paulo.
 describe('PublishBillingRemindersJob (integration, UC-139)', () => {
+  let app: INestApplication;
   let ds: DataSource;
   let clock: AdvanceableClock;
   let job: PublishBillingRemindersJob;
-  let txManager: TypeOrmTransactionManager;
+  let txManager: ITransactionManager;
   let charges: TypeOrmChargeRepository;
   const tenants: string[] = [];
   // What the in-memory bus delivered for BillingReminderDue: the relay publishes each committed
@@ -120,17 +124,20 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
     );
 
   beforeAll(async () => {
-    ds = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(ds);
-    const bus = new RoutingInMemoryEventBus();
-    bus.subscribe<BillingReminderDue>(
+    const created = await createBillingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: true },
+    });
+    ({ app, ds } = created);
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    created.eventBus.subscribe<BillingReminderDue>(
       BillingReminderDue.name,
       async (command) => {
         delivered.push(command);
       },
       'test-collector',
     );
-    const { publisher: outbox } = makeRealOutbox(ds, bus, { inlineDispatch: true });
+    const outbox = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
     clock = new AdvanceableClock(new Date());
     const subscriptions = new TypeOrmSubscriptionRepository(
       ds.getRepository(SubscriptionEntity),
@@ -170,7 +177,7 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
   });
 
   afterAll(async () => {
-    await ds.destroy();
+    await app.close();
   });
 
   it('running the job twice on one day writes each milestone once', async () => {

@@ -1,17 +1,20 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import {
   AvailabilityAlertEntityBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { AvailabilityAlert } from '../../domain/availability-alert.aggregate';
 import { BookingConcurrentModificationError } from '../../domain/errors/booking-domain.error';
 import { AvailabilityAlertEntity } from '../../infrastructure/entities/availability-alert.entity';
@@ -28,6 +31,7 @@ const HOUR_MS = 3_600_000;
 // change, each tenant's alerts stay in their tenant, the version-checked UPDATE and the outbox
 // write commit together, and the (tenant_id, status, expires_at) query is tenant-scoped.
 describe('ExpireAvailabilityAlertsJob (integration)', () => {
+  let app: INestApplication;
   let ds: DataSource;
   let job: ExpireAvailabilityAlertsJob;
   let alertRepo: TypeOrmAvailabilityAlertRepository;
@@ -36,7 +40,10 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
   const serviceIds = new Map<string, string>();
 
   beforeAll(async () => {
-    ds = await createTestDataSource();
+    ({ app, ds } = await createBookingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
     for (const tenantId of [tenantA, tenantB]) {
       const service = await ds
         .getRepository(ServiceEntity)
@@ -53,10 +60,10 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
       { id: tenantA, timezone: 'America/Sao_Paulo' },
       { id: tenantB, timezone: 'UTC' },
     ]);
-    const txManager = new TypeOrmTransactionManager(ds);
+    const txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     alertRepo = new TypeOrmAvailabilityAlertRepository(
       ds.getRepository(AvailabilityAlertEntity),
-      makeRealOutbox(ds, new InMemoryEventBus()).publisher,
+      app.get<IOutboxPublisher>(OUTBOX_PUBLISHER),
     );
     job = new ExpireAvailabilityAlertsJob(
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
@@ -71,7 +78,7 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
       await ds.getRepository(AvailabilityAlertEntity).delete({ tenantId });
       await ds.getRepository(ServiceEntity).delete({ tenantId });
     }
-    await ds.destroy();
+    await app.close();
   });
 
   const seedAlert = async (

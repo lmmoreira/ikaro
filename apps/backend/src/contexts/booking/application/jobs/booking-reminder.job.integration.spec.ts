@@ -1,12 +1,15 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
-import { IOutboxPublisher } from '../../../../shared/ports/outbox-publisher.port';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
+import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
 import { findOutboxRows } from '../../../../test/utils/outbox-rows';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
 import { InMemoryBookingCustomerPort } from '../../../../test/infrastructure/in-memory-booking-customer.port';
@@ -21,8 +24,10 @@ import { BookingReminderJob } from './booking-reminder.job';
 // overlapping/retried job runs into one delivered message.
 describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () => {
   let ds: DataSource;
-  let txManager: TypeOrmTransactionManager;
-  let eventBus: InMemoryEventBus;
+  let app: INestApplication;
+  let txManager: ITransactionManager;
+  let realPublisher: IOutboxPublisher;
+  let relay: OutboxRelayService;
   let directory: InMemoryTenantDirectoryPort;
   let bookingRepo: InMemoryBookingRepository;
   let customerProfilePort: InMemoryBookingCustomerPort;
@@ -31,16 +36,20 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
   const NOW_IN = new Date('2026-06-01T06:15:00.000Z');
 
   beforeAll(async () => {
-    ds = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(ds);
+    ({ app, ds } = await createBookingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    realPublisher = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
+    relay = app.get(OutboxRelayService, { strict: false });
   });
 
   afterAll(async () => {
-    await ds.destroy();
+    await app.close();
   });
 
   beforeEach(() => {
-    eventBus = new InMemoryEventBus();
     directory = new InMemoryTenantDirectoryPort();
     bookingRepo = new InMemoryBookingRepository();
     customerProfilePort = new InMemoryBookingCustomerPort();
@@ -57,12 +66,11 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
       .build();
     await bookingRepo.save(booking);
 
-    const outbox = makeRealOutbox(ds, eventBus);
     const job = new BookingReminderJob(
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
       bookingRepo,
       customerProfilePort,
-      outbox.publisher,
+      realPublisher,
       txManager,
     );
 
@@ -79,7 +87,7 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
 
     // Explicit row id (bypasses the sweep's grace window, which a freshly-inserted row wouldn't
     // clear yet) — this is the same call shape OutboxPublisher's own inline dispatch uses.
-    await outbox.relay.relay([rows[0].id]);
+    await relay.relay([rows[0].id]);
 
     // Row's own DB state, not this call's local eventBus mock (outbox-relay.service.integration.spec.ts's
     // "SKIP LOCKED" test documents why: the sweep scans the whole shared.outbox table with no
@@ -122,7 +130,6 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
 
     // Fails only the crashing tenant's publish — its whole per-tenant transaction rolls back,
     // while the healthy tenant's own (independent) transaction has already committed.
-    const realPublisher = makeRealOutbox(ds, eventBus).publisher;
     const crashingPublisher: IOutboxPublisher = {
       publish: (event) => {
         if (event.tenantId === crashingTenantId) {
@@ -159,7 +166,7 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
       bookingRepo,
       customerProfilePort,
-      makeRealOutbox(ds, eventBus).publisher,
+      realPublisher,
       txManager,
     );
     await retryJob.run(NOW_IN);

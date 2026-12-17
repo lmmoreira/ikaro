@@ -1,10 +1,13 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmSubscriptionRepository } from './typeorm-subscription.repository';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
@@ -13,8 +16,9 @@ import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-
 // durable on commit, neither on rollback. This runs the REAL outbox publisher (the billing
 // integration app replaces it with an in-process bus), so it reads `shared.outbox` itself.
 describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
+  let app: INestApplication;
   let dataSource: DataSource;
-  let txManager: TypeOrmTransactionManager;
+  let txManager: ITransactionManager;
   let repo: TypeOrmSubscriptionRepository;
   const tenants: string[] = [];
 
@@ -31,9 +35,12 @@ describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
   };
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(dataSource);
-    const { publisher } = makeRealOutbox(dataSource, new InMemoryEventBus());
+    ({ app, ds: dataSource } = await createBillingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    const publisher = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
     repo = new TypeOrmSubscriptionRepository(
       dataSource.getRepository(SubscriptionEntity),
       publisher,
@@ -52,7 +59,7 @@ describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    await app.close();
   });
 
   it('commits the subscription change and exactly one SubscriptionSuspended outbox row together', async () => {

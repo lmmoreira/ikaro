@@ -1,13 +1,16 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
   BookingBuilder,
   BookingLineBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
+import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
+import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
+import { EVENT_BUS_TRANSPORT } from '../../../../shared/ports/event-bus.port';
+import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
-import { createTestDataSource } from '../../../../test/test-datasource';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   deleteOutboxRows,
@@ -31,6 +34,7 @@ import { TypeOrmBookingStatusTransitionRepository } from './typeorm-booking-stat
 // this is TD08 AUD-003's executable spec for the booking cutover specifically.
 describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   let dataSource: DataSource;
+  const apps: INestApplication[] = [];
   let settingsPort: InMemoryTenantSettingsPort;
   const TENANT_ID = uuidv7();
   const SERVICE_ID = uuidv7();
@@ -38,7 +42,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   const CORRELATION_ID = uuidv7();
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
+    ({ ds: dataSource } = await bootApp());
     settingsPort = new InMemoryTenantSettingsPort();
 
     const svc = new ServiceEntityBuilder().withId(SERVICE_ID).withTenantId(TENANT_ID).build();
@@ -53,8 +57,30 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    for (const app of apps) await app.close();
   });
+
+  // The real outbox publisher and relay come from a booted app. The bus the relay publishes to is
+  // this spec's own InMemoryEventBus (an EVENT_BUS_TRANSPORT override), because the specs below
+  // need its `failNextPublish`, `publishAttempts` and `onPublish`; its `subscribe` only records, so
+  // no real handler reacts to the rows these tests publish. The inline-dispatch setting is read
+  // when the app boots, so a test that needs it on boots its own app.
+  async function bootApp(
+    eventBus: InMemoryEventBus = new InMemoryEventBus(),
+    outboxConfig: Readonly<Record<string, string | number | boolean>> = {},
+  ): Promise<{ ds: DataSource; relay: OutboxRelayService; publisher: OutboxPublisher }> {
+    const { app, ds } = await createBookingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false, ...outboxConfig },
+      overrideProviders: [{ provide: EVENT_BUS_TRANSPORT, useValue: eventBus }],
+    });
+    apps.push(app);
+    return {
+      ds,
+      relay: app.get(OutboxRelayService, { strict: false }),
+      publisher: app.get<OutboxPublisher>(OUTBOX_PUBLISHER),
+    };
+  }
 
   async function outboxRow(id: string): Promise<OutboxRowView | undefined> {
     return (await findOutboxRows(dataSource, { tenantIds: [TENANT_ID] })).find(
@@ -91,7 +117,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
 
   it('crash-between-commit-and-publish: inline dispatch disabled → row unpublished, no Pub/Sub message; relay then delivers exactly one message', async () => {
     const eventBus = new InMemoryEventBus();
-    const { relay, publisher } = makeRealOutbox(dataSource, eventBus, { inlineDispatch: false });
+    const { relay, publisher } = await bootApp(eventBus);
     const repo = makeRepo(publisher);
 
     const booking = await seedPendingBooking(repo);
@@ -114,9 +140,9 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   it('inline publish failure: booking approval still succeeds; row stays unpublished; the sweep retries and delivers', async () => {
     const eventBus = new InMemoryEventBus();
     eventBus.failNextPublish(new Error('pubsub down'));
-    const { relay, publisher } = makeRealOutbox(dataSource, eventBus, {
-      inlineDispatch: true,
-      config: { OUTBOX_SWEEP_GRACE_SECONDS: 0 },
+    const { relay, publisher } = await bootApp(eventBus, {
+      OUTBOX_INLINE_DISPATCH_ENABLED: true,
+      OUTBOX_SWEEP_GRACE_SECONDS: 0,
     });
     const repo = makeRepo(publisher);
 
@@ -155,9 +181,8 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     eventBus.onPublish = (event) => {
       publishedEventIds.push(event.eventId);
     };
-    const { relay, publisher } = makeRealOutbox(dataSource, eventBus, {
-      inlineDispatch: false,
-      config: { OUTBOX_SWEEP_GRACE_SECONDS: 0 },
+    const { relay, publisher } = await bootApp(eventBus, {
+      OUTBOX_SWEEP_GRACE_SECONDS: 0,
     });
     const repo = makeRepo(publisher);
 

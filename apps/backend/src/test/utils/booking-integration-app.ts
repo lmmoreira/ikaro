@@ -53,6 +53,7 @@ import { InMemoryStorageService } from '../infrastructure/in-memory-storage.serv
 import { InMemoryTenantSettingsPort } from '../infrastructure/in-memory-tenant-settings.port';
 import { STORAGE_SERVICE } from '../../shared/ports/storage.service.port';
 import { TENANT_SETTINGS_PORT } from '../../shared/ports/tenant-settings.port';
+import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
 import { testTenantAccessModule } from './test-tenant-access-module';
 import { testConfigModule } from './test-config-module';
@@ -70,6 +71,8 @@ export interface BookingIntegrationAppOptions {
    * Only for a spec proving the production pipeline shape; default false.
    */
   useRealOutbox?: boolean;
+  /** Outbox settings the real publisher and relay read (see `setOutboxEnv`). */
+  outboxConfig?: Readonly<Record<string, string | number | boolean>>;
 }
 
 type EntityClass = abstract new (...args: unknown[]) => unknown;
@@ -88,7 +91,9 @@ export async function createBookingIntegrationApp(
     overrideProviders = [],
     extraEntities = [],
     useRealOutbox = false,
+    outboxConfig = {},
   } = options;
+  setOutboxEnv(outboxConfig);
 
   const routingBus = new RoutingInMemoryEventBus();
 

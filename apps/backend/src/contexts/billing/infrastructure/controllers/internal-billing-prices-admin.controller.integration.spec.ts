@@ -14,9 +14,9 @@ import {
   SubscriptionEntityBuilder,
   SubscriptionItemEntityBuilder,
 } from '../../../../test/builders/billing';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
+import { createTestDataSource } from '../../../../test/test-datasource';
+import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
 import { ScopedTypeOrmOutboxRepository } from '../../../../test/infrastructure/scoped-typeorm-outbox.repository';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { BillingAccountEntity } from '../entities/billing-account.entity';
@@ -126,11 +126,29 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
   const BR_PRICES = `SELECT row_to_json(p) AS r FROM "billing"."feature_prices" p WHERE p."country_code" = 'BR'`;
 
+  let scopedDs: DataSource;
+  const ownedOutboxIds = new Set<string>();
+
   beforeAll(async () => {
     process.env['INTERNAL_API_KEY'] = INTERNAL_KEY;
     process.env['PLATFORM_ADMIN_KEY'] = PLATFORM_KEY;
+    // The app's real relay sweeps through a repository that claims only the rows this spec owns
+    // (the capacity test fills `ownedOutboxIds`): the database is shared with other specs, and an
+    // unfiltered sweep would publish the rows they left behind. It needs a repository before the
+    // app boots, hence its own DataSource.
+    scopedDs = await createTestDataSource();
     ({ app, ds } = await createBillingIntegrationApp({
       extraProviders: [{ provide: APP_GUARD, useClass: InternalApiGuard }],
+      outboxConfig: { OUTBOX_SWEEP_GRACE_SECONDS: 0, OUTBOX_SWEEP_BATCH_SIZE: 100_000 },
+      overrideProviders: [
+        {
+          provide: OUTBOX_REPOSITORY,
+          useValue: new ScopedTypeOrmOutboxRepository(
+            scopedDs.getRepository(OutboxEventEntity),
+            ownedOutboxIds,
+          ),
+        },
+      ],
     }));
   });
 
@@ -182,6 +200,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
   afterAll(async () => {
     await app.close();
+    await scopedDs.destroy();
     delete process.env['INTERNAL_API_KEY'];
     delete process.env['PLATFORM_ADMIN_KEY'];
   });
@@ -414,13 +433,8 @@ describe('InternalBillingPricesAdminController (integration)', () => {
       expect(elapsedMs).toBeLessThan(30_000);
 
       // The real sweep over this test's own rows only: the database is shared with other specs.
-      const { relay } = makeRealOutbox(ds, new InMemoryEventBus(), {
-        config: { OUTBOX_SWEEP_GRACE_SECONDS: 0, OUTBOX_SWEEP_BATCH_SIZE: 100_000 },
-        repository: new ScopedTypeOrmOutboxRepository(
-          ds.getRepository(OutboxEventEntity),
-          new Set((await findOutboxRows(ds, { tenantIds })).map((row) => row.id)),
-        ),
-      });
+      for (const row of await findOutboxRows(ds, { tenantIds })) ownedOutboxIds.add(row.id);
+      const relay = app.get(OutboxRelayService, { strict: false });
       const drainStarted = Date.now();
       await relay.relay();
       const drainMs = Date.now() - drainStarted;

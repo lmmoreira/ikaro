@@ -1,9 +1,14 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { LogDomainEventUseCase } from '../../../../shared/application/use-cases/log-domain-event.use-case';
 import { Envelope } from '../../../../shared/domain/envelope';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import {
   BillingReminderDueCommandBuilder,
   ChargeIssuedEventBuilder,
@@ -13,20 +18,18 @@ import {
   SubscriptionPastDueEventBuilder,
   SubscriptionPriceChangeAnnouncedEventBuilder,
 } from '../../../../test/builders/billing';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
-import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
-import { BillingAuditLogHandler } from './billing-audit-log.handler';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 // M26-S03: the new Billing events travel through the real outbox (committed with the business
 // write) to the audit-log consumer, and the reminder Command collapses on its business dedup key.
 describe('Billing events through the outbox (integration)', () => {
   let dataSource: DataSource;
-  let txManager: TypeOrmTransactionManager;
-  let publisher: OutboxPublisher;
-  let auditInbox: InMemoryInboxRepository;
+  let app: INestApplication;
+  let txManager: ITransactionManager;
+  let publisher: IOutboxPublisher;
+  // The real inbox the app's own `BillingAuditLogHandler` claims into (shared.inbox).
+  let auditInbox: IInboxRepository;
   const tenants: string[] = [];
 
   const newTenant = (): string => {
@@ -36,16 +39,16 @@ describe('Billing events through the outbox (integration)', () => {
   };
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(dataSource);
-    const bus = new RoutingInMemoryEventBus();
-    auditInbox = new InMemoryInboxRepository();
-    new BillingAuditLogHandler(new LogDomainEventUseCase(auditInbox), bus).onModuleInit();
-    publisher = makeRealOutbox(dataSource, bus, { inlineDispatch: true }).publisher;
+    ({ app, ds: dataSource } = await createBillingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: true },
+    }));
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    publisher = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
+    auditInbox = app.get<IInboxRepository>(INBOX_REPOSITORY, { strict: false });
   });
 
   afterEach(async () => {
-    auditInbox.clear();
     if (tenants.length > 0) {
       await deleteOutboxRows(dataSource, tenants);
       tenants.length = 0;
@@ -53,7 +56,7 @@ describe('Billing events through the outbox (integration)', () => {
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    await app.close();
   });
 
   it('publishes each new domain event after commit and the audit-log consumer claims it', async () => {

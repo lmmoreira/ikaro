@@ -1,10 +1,9 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
 import { TenantEntityBuilder } from '../../../../test/builders/platform/tenant-entity.builder';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
 import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createPlatformIntegrationApp } from '../../../../test/utils/platform-integration-app';
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import {
@@ -12,8 +11,12 @@ import {
   findOutboxRows,
   OutboxRowView,
 } from '../../../../test/utils/outbox-rows';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
-import { IEventBus } from '../../../../shared/ports/event-bus.port';
+import { EVENT_BUS_TRANSPORT } from '../../../../shared/ports/event-bus.port';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import { localDayBoundsUTC } from '../../../../shared/utils/calendar-date';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { LeadFormConfigEntityBuilder } from '../../../../test/builders/platform/lead-form-config-entity.builder';
@@ -31,9 +34,11 @@ import { TypeOrmLeadFormSubmissionRepository } from './typeorm-lead-form-submiss
 // pattern (after Booking/Staff/Tenant), mirroring
 // typeorm-booking.repository.outbox-cutover.integration.spec.ts's own cutover coverage.
 describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
+  let app: INestApplication;
   let dataSource: DataSource;
+  let publisher: IOutboxPublisher;
   let entityRepo: Repository<LeadFormSubmissionEntity>;
-  let txManager: TypeOrmTransactionManager;
+  let txManager: ITransactionManager;
   const TENANT_A = uuidv7();
   const TENANT_B = uuidv7();
   // question_id is a UUID column (matches every question's real id, client-generated via
@@ -42,9 +47,13 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   const OTHER_QUESTION_ID = uuidv7();
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
+    ({ app, ds: dataSource } = await createPlatformIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
     entityRepo = dataSource.getRepository(LeadFormSubmissionEntity);
-    txManager = new TypeOrmTransactionManager(dataSource);
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    publisher = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
 
     const tenantRepo = dataSource.getRepository(TenantEntity);
     await tenantRepo.save(
@@ -56,7 +65,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    await app.close();
   });
 
   const outboxRowOf = async (id: string): Promise<OutboxRowView | undefined> =>
@@ -75,11 +84,9 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   });
 
   function makeRepo(
-    eventBus: IEventBus,
-    inlineDispatchEnabled = false,
+    outboxPublisher: IOutboxPublisher = publisher,
   ): TypeOrmLeadFormSubmissionRepository {
-    const outbox = makeRealOutbox(dataSource, eventBus, { inlineDispatch: inlineDispatchEnabled });
-    return new TypeOrmLeadFormSubmissionRepository(entityRepo, outbox.publisher);
+    return new TypeOrmLeadFormSubmissionRepository(entityRepo, outboxPublisher);
   }
 
   function buildSubmission(tenantId: string, overrides: Partial<{ ipAddress: string }> = {}) {
@@ -104,7 +111,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   }
 
   it('creates and retrieves a submission — all fields survive the round-trip', async () => {
-    const repo = makeRepo(new InMemoryEventBus());
+    const repo = makeRepo();
     const submission = buildSubmission(TENANT_A);
 
     await txManager.run(() => repo.save(submission));
@@ -130,7 +137,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   });
 
   it('looks up submitted question IDs through the tenant-scoped reference index', async () => {
-    const repo = makeRepo(new InMemoryEventBus());
+    const repo = makeRepo();
     await txManager.run(() => repo.save(buildSubmission(TENANT_A)));
     await txManager.run(() => repo.save(buildSubmission(TENANT_B)));
 
@@ -143,8 +150,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   });
 
   it('drains the domain event into shared.outbox in the same transaction as the insert', async () => {
-    const eventBus = new InMemoryEventBus();
-    const repo = makeRepo(eventBus);
+    const repo = makeRepo();
     const submission = buildSubmission(TENANT_A);
     const pendingEventId = submission.domainEvents[0].eventId;
 
@@ -175,8 +181,15 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     const logSpy = jest.spyOn(AppLogger.prototype, 'log').mockImplementation();
 
     // Inline dispatch enabled (unlike every other test above) so save() drives the relay's
-    // publish path synchronously — no separate sweep tick needed to reach the handler.
-    const repo = makeRepo(routingBus, true);
+    // publish path synchronously — no separate sweep tick needed to reach the handler. The setting
+    // is read when an app boots, so this test boots its own, with the relay's transport swapped
+    // for the routing bus the hand-built handler subscribed to.
+    const { app: roundTripApp } = await createPlatformIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: true },
+      overrideProviders: [{ provide: EVENT_BUS_TRANSPORT, useValue: routingBus }],
+    });
+    const repo = makeRepo(roundTripApp.get<IOutboxPublisher>(OUTBOX_PUBLISHER));
     const submission = buildSubmission(TENANT_A);
     const publishedEvent = submission.domainEvents[0]; // captured before save() clears it
 
@@ -196,11 +209,11 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     // coverage in log-domain-event.use-case.spec.ts.
     await handler.handle(publishedEvent);
     expect(logSpy).toHaveBeenCalledTimes(1);
+    await roundTripApp.close();
   });
 
   it('rolls back the outbox row together with the business write when the outer transaction throws', async () => {
-    const eventBus = new InMemoryEventBus();
-    const repo = makeRepo(eventBus);
+    const repo = makeRepo();
     const submission = buildSubmission(TENANT_A);
     const pendingEventId = submission.domainEvents[0].eventId;
 
@@ -216,8 +229,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   });
 
   it('uses the ambient EntityManager to join an already-open transaction (no nested transaction)', async () => {
-    const eventBus = new InMemoryEventBus();
-    const repo = makeRepo(eventBus);
+    const repo = makeRepo();
     const submission = buildSubmission(TENANT_A);
 
     await txManager.run(async () => {
@@ -295,7 +307,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
 
   describe('countByTenantAndDate / countByTenantIpAndDate — tenant isolation (CLAUDE.md §2)', () => {
     it('Tenant B submissions never count against Tenant A cap, and vice versa', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const { start, end } = localDayBoundsUTC(new Date(), 'UTC');
       const sharedIp = '198.51.100.20';
 
@@ -315,7 +327,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('countByTenantAndDate only counts rows submitted within the given instant range', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const submission = buildSubmission(TENANT_A);
       await txManager.run(() => repo.save(submission));
 
@@ -335,7 +347,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('correctly buckets a submission near local midnight for a non-UTC tenant, against a real Postgres timestamptz column (PR #417 review finding)', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       // 2026-08-25T01:00:00Z is 2026-08-24T22:00:00 local (America/Sao_Paulo, UTC-3) — still local
       // Aug 24. A bare UTC-day window for the same instant would NOT contain it — the exact bug
       // localDayBoundsUTC()/the use case's own real-instant-boundaries fix closes.
@@ -374,7 +386,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
 
   describe('findByTenantPaginated / findById (M20-S06)', () => {
     it('paginates real rows ordered submittedAt DESC and round-trips email/phone via reconstitute', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       for (let i = 0; i < 3; i++) {
         await txManager.run(() =>
           repo.save(
@@ -400,7 +412,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('breaks a submittedAt tie deterministically by id DESC, keeping page boundaries stable across fetches (CodeRabbit review finding, PR #428)', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const tiedAt = new Date(Date.UTC(2026, 0, 1, 12, 0, 0));
       // Two submissions sharing the exact same submittedAt — plausible under concurrent traffic.
       // Without a secondary sort key, a plain ORDER BY submitted_at DESC leaves their relative
@@ -438,7 +450,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it("findByTenantPaginated never returns another tenant's rows", async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() => repo.save(buildSubmission(TENANT_A)));
       await txManager.run(() => repo.save(buildSubmission(TENANT_B)));
 
@@ -448,7 +460,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('findById returns null for an id belonging to a different tenant', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const submission = buildSubmission(TENANT_A);
       await txManager.run(() => repo.save(submission));
 
@@ -461,7 +473,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
 
   describe('lead_form_answers — persisted rows (M20-S12)', () => {
     it('gets exactly one row per selected option for MULTIPLE_CHOICE, each independently queryable', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const submission = new LeadFormSubmissionBuilder()
         .withTenantId(TENANT_A)
         .withName('Maria Silva')
@@ -491,7 +503,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('gets one row for a TEXT/SINGLE_CHOICE answer (scalar, not flattened)', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const submission = buildSubmission(TENANT_A);
 
       await txManager.run(() => repo.save(submission));
@@ -521,7 +533,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     }
 
     it('basic search matches partially/case-insensitively against name', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() => repo.save(buildSubmission(TENANT_A)));
 
       const { items } = await repo.findByTenantPaginated(TENANT_A, 1, 20, { search: 'maria' });
@@ -529,7 +541,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('basic search matches partially/case-insensitively against email', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const submission = new LeadFormSubmissionBuilder()
         .withTenantId(TENANT_A)
         .withName('Someone')
@@ -544,7 +556,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('basic search matches partially/case-insensitively against a question label', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() =>
         repo.save(buildWithAnswer(TENANT_A, 'Someone', 'Estado civil', 'Casado')),
       );
@@ -554,7 +566,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('basic search matches partially/case-insensitively against an answer value', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() =>
         repo.save(buildWithAnswer(TENANT_A, 'Someone', 'Estado civil', 'Casado')),
       );
@@ -564,7 +576,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('advanced filters with 2 entries returns only submissions matching both (excludes the false-positive one-match case)', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const matchesBoth = new LeadFormSubmissionBuilder()
         .withTenantId(TENANT_A)
         .withName('Matches Both')
@@ -604,7 +616,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('submittedFrom/submittedTo filters against real UTC instant boundaries', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const inRange = new LeadFormSubmissionBuilder()
         .withTenantId(TENANT_A)
         .withName('In Range')
@@ -627,7 +639,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('date range combines with search via AND', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const inRangeMatch = new LeadFormSubmissionBuilder()
         .withTenantId(TENANT_A)
         .withName('Carlos In Range')
@@ -651,7 +663,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('date range combines with filters via AND', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       const sameAnswer = [
         {
           questionId: QUESTION_ID,
@@ -686,7 +698,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it('zero matches returns an empty items array with total 0', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() => repo.save(buildSubmission(TENANT_A)));
 
       const { items, total } = await repo.findByTenantPaginated(TENANT_A, 1, 20, {
@@ -701,7 +713,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     // '%%%' would match every row against a real DB, silently defeating tenant-scoped result
     // sizing (Codex review finding, PR #434 round 3).
     it('a wildcard-only search term ("%%%") matches literally, not everything, against real Postgres', async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() => repo.save(buildSubmission(TENANT_A)));
 
       const { items, total } = await repo.findByTenantPaginated(TENANT_A, 1, 20, {
@@ -731,7 +743,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
           .build(),
       );
 
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() =>
         repo.save(buildWithAnswerForLabels(TENANT_A, 'Estado civil', 'Casado')),
       );
@@ -759,7 +771,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     });
 
     it("never returns another tenant's labels", async () => {
-      const repo = makeRepo(new InMemoryEventBus());
+      const repo = makeRepo();
       await txManager.run(() =>
         repo.save(buildWithAnswerForLabels(TENANT_B, 'Tenant B Only Label', 'x')),
       );

@@ -1,8 +1,12 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import {
+  TRANSACTION_MANAGER,
+  ITransactionManager,
+} from '../../../../shared/ports/transaction-manager.port';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createPlatformIntegrationApp } from '../../../../test/utils/platform-integration-app';
 import { LeadFormSubmissionBuilder, TenantBuilder } from '../../../../test/builders/platform';
 import { LeadFormSubmissionEntity } from '../../infrastructure/entities/lead-form-submission.entity';
 import { TenantEntity } from '../../infrastructure/entities/tenant.entity';
@@ -18,6 +22,7 @@ const AFTER_CUTOFF = new Date(NOW.getTime() + 60 * 60 * 1000);
 // the (tenant_id, expires_at) index and cross-tenant scan can't be exercised meaningfully by
 // the in-memory repo's unit spec alone. Mirrors chatbot-retention-purge.job.integration.spec.ts.
 describe('LeadFormRetentionPurgeJob (integration)', () => {
+  let app: INestApplication;
   let dataSource: DataSource;
   let tenantRepo: TypeOrmTenantRepository;
   let submissionRepo: TypeOrmLeadFormSubmissionRepository;
@@ -25,24 +30,29 @@ describe('LeadFormRetentionPurgeJob (integration)', () => {
   let job: LeadFormRetentionPurgeJob;
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
+    ({ app, ds: dataSource } = await createPlatformIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
     tenantRepo = new TypeOrmTenantRepository(
       dataSource.getRepository(TenantEntity),
       new InMemoryEventBus(),
     );
     entityRepo = dataSource.getRepository(LeadFormSubmissionEntity);
 
-    const outbox = makeRealOutbox(dataSource, new InMemoryEventBus());
     submissionRepo = new TypeOrmLeadFormSubmissionRepository(
       dataSource.getRepository(LeadFormSubmissionEntity),
-      outbox.publisher,
+      app.get<IOutboxPublisher>(OUTBOX_PUBLISHER),
     );
 
-    job = new LeadFormRetentionPurgeJob(submissionRepo, new TypeOrmTransactionManager(dataSource));
+    job = new LeadFormRetentionPurgeJob(
+      submissionRepo,
+      app.get<ITransactionManager>(TRANSACTION_MANAGER),
+    );
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    await app.close();
   });
 
   function buildSubmission(tenantId: string, expiresAt: Date) {

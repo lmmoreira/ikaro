@@ -1,9 +1,14 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { OUTBOX_PUBLISHER, IOutboxPublisher } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import { Money } from '../../../../shared/value-objects/money';
 import { localDateTimeToUTCIso } from '../../../../shared/utils/calendar-date';
 import {
@@ -18,11 +23,10 @@ import { BookingCancelledEventBuilder } from '../../../../test/builders/booking/
 import { BookingRejectedEventBuilder } from '../../../../test/builders/booking/booking-rejected-event.builder';
 import { BookingRescheduledEventBuilder } from '../../../../test/builders/booking/booking-rescheduled-event.builder';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
-import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { nextWeekday } from '../../../../test/utils/date-helpers';
 import { FULL_WEEK_BUSINESS_HOURS } from '../../../../test/utils/business-hours-fixtures';
 import { BookingStatus } from '../../domain/booking.aggregate';
@@ -68,6 +72,7 @@ const at = (date: string, hhmm: string): Date => new Date(localDateTimeToUTCIso(
 // transaction, a replayed event or a racing second trigger can never notify twice, and a tenant's
 // alerts are only ever matched by that tenant's events.
 describe('MatchAvailabilityAlerts (integration)', () => {
+  let app: INestApplication;
   let ds: DataSource;
   let matchingService: AvailabilityAlertMatchingService;
   let useCase: MatchAvailabilityAlertsUseCase;
@@ -84,7 +89,10 @@ describe('MatchAvailabilityAlerts (integration)', () => {
   const serviceOf = new Map<string, string>();
 
   beforeAll(async () => {
-    ds = await createTestDataSource();
+    ({ app, ds } = await createBookingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
     for (const tenantId of [tenantA, tenantB]) {
       const service = await ds
         .getRepository(ServiceEntity)
@@ -115,7 +123,7 @@ describe('MatchAvailabilityAlerts (integration)', () => {
     ]);
     alertRepo = new TypeOrmAvailabilityAlertRepository(
       ds.getRepository(AvailabilityAlertEntity),
-      makeRealOutbox(ds, new InMemoryEventBus()).publisher,
+      app.get<IOutboxPublisher>(OUTBOX_PUBLISHER),
     );
     const serviceRepo = new TypeOrmServiceRepository(
       ds.getRepository(ServiceEntity),
@@ -133,7 +141,7 @@ describe('MatchAvailabilityAlerts (integration)', () => {
     matchingService = new AvailabilityAlertMatchingService(
       alertRepo,
       platformPort,
-      new TypeOrmTransactionManager(ds),
+      app.get<ITransactionManager>(TRANSACTION_MANAGER),
       serviceRepo,
       getAvailability,
     );
@@ -171,7 +179,7 @@ describe('MatchAvailabilityAlerts (integration)', () => {
       await ds.getRepository(ResourceEntity).delete({ tenantId });
       await ds.getRepository(ServiceEntity).delete({ tenantId });
     }
-    await ds.destroy();
+    await app.close();
   });
 
   // Each test starts from no alerts / attempts / outbox rows of its own.
