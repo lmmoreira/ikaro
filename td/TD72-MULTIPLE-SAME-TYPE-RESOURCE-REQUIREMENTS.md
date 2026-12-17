@@ -65,7 +65,7 @@ graph TD
   S3 --> S7
 ```
 
-### Story 0 — Requirement identity foundation (additive)
+### Story 0 — Requirement identity foundation (additive) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** L
