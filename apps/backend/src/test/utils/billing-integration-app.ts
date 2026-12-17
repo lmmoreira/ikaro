@@ -137,15 +137,15 @@ export async function createBillingIntegrationApp(
   });
   if (!gatedEventBus) builder = builder.overrideProvider(EVENT_BUS).useValue(routingBus);
   builder = builder.overrideProvider(EVENT_BUS_TRANSPORT).useValue(routingBus);
-  builder = failableOutbox
-    ? builder.overrideProvider(OUTBOX_PUBLISHER).useFactory({
-        factory: (repo: IOutboxRepository, relay: OutboxRelayService, config: ConfigService) =>
-          new FailingOnceOutboxPublisher(new OutboxPublisher(repo, relay, config)),
-        inject: [OUTBOX_REPOSITORY, OutboxRelayService, ConfigService],
-      })
-    : useRealOutbox
-      ? builder
-      : builder.overrideProvider(OUTBOX_PUBLISHER).useValue(routingBus);
+  if (failableOutbox) {
+    builder = builder.overrideProvider(OUTBOX_PUBLISHER).useFactory({
+      factory: (repo: IOutboxRepository, relay: OutboxRelayService, config: ConfigService) =>
+        new FailingOnceOutboxPublisher(new OutboxPublisher(repo, relay, config)),
+      inject: [OUTBOX_REPOSITORY, OutboxRelayService, ConfigService],
+    });
+  } else if (!useRealOutbox) {
+    builder = builder.overrideProvider(OUTBOX_PUBLISHER).useValue(routingBus);
+  }
 
   for (const { provide, useValue } of overrideProviders) {
     builder = builder.overrideProvider(provide).useValue(useValue);
