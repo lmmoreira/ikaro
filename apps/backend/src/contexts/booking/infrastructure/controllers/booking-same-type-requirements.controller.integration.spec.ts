@@ -622,6 +622,33 @@ describe('Same-type requirements — booking and availability (integration)', ()
       expect(await occupancy(tenantAId, resourceIds, scheduledAt)).toHaveLength(8);
     });
 
+    it("keeps today's access on the availability reads: every role gets the same answer for a requirement-id pin", async () => {
+      const { serviceId, requirementIds, resourceIds } = await createSameTypeService(
+        tenantAId,
+        3,
+        'CUSTOMER_CHOICE',
+      );
+      const scheduledAt = nextSlot();
+      const pin = `${serviceId}:${requirementIds[0]}:${resourceIds[0]}`;
+      const read = (headers: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(
+            `/schedule/availability?date=${scheduledAt.slice(0, 10)}&serviceIds=${serviceId}&resourceSelections=${pin}`,
+          )
+          .set(headers);
+
+      const answers = await Promise.all(
+        [guestHeaders(tenantAId), asCustomer(), asStaff(), asManager()].map(read),
+      );
+
+      expect(answers.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+      const starts = answers.map((res) =>
+        (res.body.slots as { startsAt: string }[]).map((slot) => slot.startsAt),
+      );
+      expect(starts.every((list) => list.length > 0)).toBe(true);
+      expect(new Set(starts.map((list) => JSON.stringify(list))).size).toBe(1);
+    });
+
     it('a customer cannot reach the staff create route with a requirement-id pick', async () => {
       const { serviceId, requirementIds, resourceIds } = await createSameTypeService(
         tenantAId,

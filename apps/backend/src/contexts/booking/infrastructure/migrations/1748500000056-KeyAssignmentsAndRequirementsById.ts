@@ -17,6 +17,11 @@ const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 //    rule stays the gate until Story 4 opens the editor. (tenant_id, id) uniqueness is untouched.
 //    Each constraint's index also served the read of a service's requirements, so a plain index
 //    on (tenant_id, parent, position) takes over: the order every read uses since Story 0.
+//
+// Rollout: migrations run before the new revision deploys, and the previous revision names the old
+// five-expression index in its `ON CONFLICT`, so its assignment writes fail between the migration
+// and the deploy (and on a rollback to it). Accepted: only staging has a database, and the window
+// is a few minutes (owner's decision on TD72 Story 1's review).
 export class KeyAssignmentsAndRequirementsById1748500000056 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

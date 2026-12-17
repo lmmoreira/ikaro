@@ -31,7 +31,7 @@ describe('resolveRequirementGroup()', () => {
 
   const requirement = (
     label: string,
-    selectionMode: 'AUTO_ANY' | 'CUSTOMER_CHOICE',
+    selectionMode: 'AUTO_ANY' | 'CUSTOMER_CHOICE' | 'NONE',
     pool: Resource[] | null = null,
   ) =>
     ResourceRequirement.create({
@@ -112,6 +112,37 @@ describe('resolveRequirementGroup()', () => {
     );
 
     expect(names(result)).toEqual([['Spare'], ['Picked']]);
+  });
+
+  it('keeps a NONE requirement on its first eligible resource and refuses a group that would need it moved', async () => {
+    const first = await seedEquipment('First');
+    await seedEquipment('Second');
+    const fixed = requirement('Fixed', 'NONE', [first]);
+    const unrestricted = requirement('Unrestricted', 'NONE');
+    const narrow = requirement('Narrow', 'AUTO_ANY', [first]);
+
+    // The unrestricted NONE would take its first eligible resource, the one the narrow requirement
+    // needs: the matching must not move it to the other resource to make the group fit.
+    await expect(
+      resolveRequirementGroup(
+        [
+          { requirement: unrestricted, chosenResourceIds: [] },
+          { requirement: narrow, chosenResourceIds: [] },
+        ],
+        context(),
+        WINDOW,
+      ),
+    ).rejects.toBeInstanceOf(BookingServiceResourceTypeUnavailableError);
+
+    const kept = await resolveRequirementGroup(
+      [
+        { requirement: fixed, chosenResourceIds: [] },
+        { requirement: requirement('Other', 'AUTO_ANY', null), chosenResourceIds: [] },
+      ],
+      context(),
+      WINDOW,
+    );
+    expect(names(kept)).toEqual([['First'], ['Second']]);
   });
 
   it('leaves requirements of disjoint pools exactly as each would resolve alone', async () => {

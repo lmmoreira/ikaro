@@ -80,7 +80,7 @@ async function resolveGroupByAssignment(
   window: GroupWindow & { windowEnd: Date },
 ): Promise<Resource[][]> {
   const picked = await loadPicked(inputs, candidateIdsByRequirement, ctx);
-  // A customer's pick is fixed: one unit per picked resource, never moved to another one.
+  // A pick and a NONE requirement are fixed: one unit per resource, never moved to another one.
   const preferred = inputs.map((input, index) =>
     picked[index]
       ? picked[index].map((resource) => [resource.id])
@@ -109,7 +109,8 @@ async function resolveGroupByAssignment(
   );
 }
 
-// The resources a customer picked, per requirement (null for a requirement that is not a choice).
+// The resources fixed before matching, per requirement: a customer's pick, and a NONE requirement's
+// deterministic first-eligible resource (null for an automatic requirement, which the matching places).
 function loadPicked(
   inputs: GroupRequirementInput[],
   candidateIdsByRequirement: string[][],
@@ -117,7 +118,7 @@ function loadPicked(
 ): Promise<(Resource[] | null)[]> {
   return Promise.all(
     inputs.map(async ({ requirement }, index) =>
-      requirement.selectionMode === 'CUSTOMER_CHOICE'
+      requirement.selectionMode === 'CUSTOMER_CHOICE' || requirement.selectionMode === 'NONE'
         ? Promise.all(
             candidateIdsByRequirement[index]
               .slice(0, requirement.requiredQuantity)
