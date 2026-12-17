@@ -2,9 +2,9 @@ name: Weekly — Billing Provider Contract (Asaas sandbox)
 
 # Plays the shared billing-provider contract suite against the Asaas sandbox, so a change of the
 # Asaas contract (a field, a limit, a refusal rule) shows up here and not as a failed real charge.
-# Not a required check on `main`: a failure opens (or comments on) one issue and blocks nothing.
-# This repository and its logs are public: the log carries case names and counts only, the failure
-# issue carries failing case names and a run link only (docs/GITHUB_WORKFLOWS_GUIDELINES.md § 7).
+# Not a required check on `main`: a failure is reported by GitHub Actions and blocks nothing.
+# This repository and its logs are public: the log carries case names, counts and controlled HTTP
+# diagnostics only (docs/GITHUB_WORKFLOWS_GUIDELINES.md § 7).
 # Needs one repository secret, `ASAAS_API_KEY_SANDBOX` (the sandbox key of the Secret Manager entry
 # `asaas-api-key` in staging); the job never receives a webhook, so it holds no webhook token.
 
@@ -27,8 +27,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    outputs:
-      failed: ${{ steps.suite.outputs.failed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,57 +57,44 @@ jobs:
             exit 1
           fi
           status=0
+          # Only publish numeric failure statuses and fixed network error categories. Request URLs,
+          # headers and response bodies may contain customer data and must never be logged.
+          cat > "$RUNNER_TEMP/asaas-diagnostics.cjs" <<'NODE_SCRIPT'
+          const diagnostics = require('node:diagnostics_channel');
+          diagnostics.channel('undici:request:headers').subscribe(({ response }) => {
+            if (response.statusCode >= 400) {
+              console.error(`Asaas HTTP failure status: ${response.statusCode}`);
+            }
+          });
+          diagnostics.channel('undici:request:error').subscribe(({ error }) => {
+            const category = error.name === 'TimeoutError' || error.code === 'UND_ERR_CONNECT_TIMEOUT'
+              ? 'timeout' : 'network error';
+            console.error(`Asaas request failure category: ${category}`);
+          });
+          NODE_SCRIPT
+          export NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/asaas-diagnostics.cjs"
+          # Pace the sandbox cases, while keeping requests within each case unchanged.
+          cat > "$RUNNER_TEMP/asaas-spacing.cjs" <<'NODE_SCRIPT'
+          let first = true;
+          beforeEach(async () => {
+            if (first) { first = false; return; }
+            await new Promise((resolve) => setTimeout(resolve, 10000));
+          }, 20000);
+          NODE_SCRIPT
           # `summary` prints counts only: a failed case's received values (a hosted link, a name)
           # never reach the public log; the case names are printed below.
           pnpm --filter @ikaro/backend exec jest --selectProjects unit \
             --testPathPatterns 'asaas-billing\.provider\.contract\.spec' \
+            --runInBand --setupFilesAfterEnv="$RUNNER_TEMP/asaas-spacing.cjs" \
             --reporters=summary --json --outputFile="$RESULTS" || status=$?
           node - <<'NODE_SCRIPT'
             const fs = require("node:fs");
             const results = JSON.parse(fs.readFileSync(process.env.RESULTS, "utf8"));
             const cases = results.testResults.flatMap((suite) => suite.assertionResults);
             for (const c of cases) console.log(`${c.status.toUpperCase().padEnd(8)}${c.fullName}`);
-            const failed = cases.filter((c) => c.status === "failed").map((c) => c.fullName);
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `failed<<END_OF_CASES\n${failed.join("\n")}\nEND_OF_CASES\n`);
             if (results.numPassedTests === 0) {
               console.log("No case ran: the sandbox key did not reach the suite.");
               process.exit(1);
             }
           NODE_SCRIPT
           exit "$status"
-
-  report-failure:
-    name: Report the failure
-    needs: contract
-    if: failure()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      # One open issue at a time: a later failure comments on it instead of opening another.
-      - name: Open or update the failure issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FAILED_CASES: ${{ needs.contract.outputs.failed }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: Weekly billing contract failing
-        run: |
-          {
-            echo "The weekly Asaas sandbox contract run failed: $RUN_URL"
-            echo
-            if [ -n "$FAILED_CASES" ]; then
-              echo "Failing cases:"
-              echo
-              printf '%s\n' "$FAILED_CASES" | sed 's/^/- /'
-            else
-              echo "No case was reported: the run failed before or around the suite, see the link."
-            fi
-          } > "$RUNNER_TEMP/body.md"
-          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" \
-            --json number,title --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")"
-          if [ -z "$number" ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
-          else
-            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
-          fi
