@@ -33,6 +33,7 @@ import {
   BookingOutsideBusinessHoursError,
   BookingSlotClosedError,
 } from '../../domain/errors/booking-domain.error';
+import { selectionFor } from '../../../../test/utils/requirement-selection';
 import { createBookingAddress, persistRequestedBooking } from './booking-request.helpers';
 
 const TENANT_A = '10000000-0000-4000-8000-000000000100';
@@ -256,12 +257,7 @@ describe('persistRequestedBooking', () => {
     const booking = new BookingBuilder().withTenantId(TENANT_A).withLines([line]).build();
 
     const candidatesByLine = await run(booking, new Map([[service.id, service]]), [
-      {
-        serviceId: service.id,
-        legIndex: null,
-        resourceType: ResourceType.ROOM,
-        resourceId: staff.id,
-      },
+      selectionFor(service, ResourceType.ROOM, staff.id),
     ]);
 
     expect(candidatesByLine.get(line.lineId)!.candidates[0].resourceId).toBe(staff.id);
@@ -321,6 +317,7 @@ describe('persistRequestedBooking', () => {
         resourceId: location.id,
         resourceType: ResourceType.LOCATION,
         resourceName: location.name,
+        requirementId: null,
         legIndex: null,
         quantityPosition: null,
         selectionMode: 'NONE',

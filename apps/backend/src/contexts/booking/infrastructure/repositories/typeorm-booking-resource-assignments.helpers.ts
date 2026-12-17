@@ -58,14 +58,19 @@ export function groupResourceAssignmentsByBookingId(
   return resourceAssignmentsByBookingId;
 }
 
+// The slot a latest-assignment read picks one row of: the requirement a row filled (TD72), or its
+// resource type for a row that has no requirement (the degenerate LOCATION, and a row written
+// before requirements had ids that the migration could not attribute).
+const REQUIREMENT_SLOT = "COALESCE(blra.requirement_id::text, 'type:' || blra.resource_type)";
+
 // booking_line_resource_assignments is append-only: a reassign (or a reschedule onto another
 // resource) adds a row and keeps the old one. Keep only the latest row of each slot — line +
-// resource type + leg + quantity position (a bundled line holds one row per required type, all
-// with a null leg) — i.e. the resource a booking is on now, or was on when it ended. `id DESC`
+// requirement + leg + quantity position (a bundled line holds one row per requirement, all with a
+// null leg) — i.e. the resource a booking is on now, or was on when it ended. `id DESC`
 // breaks a tie between two rows written in the same millisecond. $1 = tenant id, $2 = booking
 // ids. Rows come back as LatestResourceAssignmentRow (the list read ignores the slot columns).
 export const LATEST_RESOURCE_ASSIGNMENTS_SQL = `
-  SELECT DISTINCT ON (blra.booking_line_id, blra.resource_type, blra.leg_index, blra.quantity_position)
+  SELECT DISTINCT ON (blra.booking_line_id, ${REQUIREMENT_SLOT}, blra.leg_index, blra.quantity_position)
          bl.booking_id AS "bookingId",
          blra.booking_line_id AS "bookingLineId",
          blra.leg_index AS "legIndex",
@@ -77,6 +82,6 @@ export const LATEST_RESOURCE_ASSIGNMENTS_SQL = `
   JOIN booking.booking_lines bl
     ON bl.line_id = blra.booking_line_id AND bl.tenant_id = blra.tenant_id
   WHERE blra.tenant_id = $1 AND bl.booking_id = ANY($2::uuid[])
-  ORDER BY blra.booking_line_id, blra.resource_type, blra.leg_index, blra.quantity_position,
+  ORDER BY blra.booking_line_id, ${REQUIREMENT_SLOT}, blra.leg_index, blra.quantity_position,
            blra.assigned_at DESC, blra.id DESC
 `;

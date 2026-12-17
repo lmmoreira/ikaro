@@ -145,6 +145,8 @@ describe('requirement lines', () => {
 
   it("reads the options entry of the requirement's resource type", () => {
     const entry = (resourceType: 'STAFF' | 'EQUIPMENT', names: string[]) => ({
+      requirementId: `requirement-${resourceType}`,
+      label: null,
       serviceId: 's',
       legIndex: null,
       resourceType,

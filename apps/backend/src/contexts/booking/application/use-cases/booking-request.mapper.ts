@@ -1,11 +1,9 @@
 import { Booking } from '../../domain/booking.aggregate';
 import { BookingLineInput } from '../../domain/booking-line.entity';
 import { BookingServiceNotInTenantError } from '../../domain/errors/booking-domain.error';
-import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import { BookingRequestResult } from './booking-request.types';
 import { LineOverride } from './booking-request.helpers';
-import { ResourceSelectionInput } from './resource-occupancy.types';
 import { ResolvedLineCandidates } from '../helpers/resolved-line-candidates.types';
 
 // Pure DTO/domain shape translation shared by RequestBookingUseCase and
@@ -60,23 +58,6 @@ function toLineIdentityFields(
     .filter((c) => c.legIndex === null && c.selectionMode === 'AUTO_ANY')
     .map((c) => c.resourceName);
   return revealedNames.length > 0 ? { assignedResourceName: revealedNames.join(', ') } : {};
-}
-
-// dto.resourceType is the Zod schema's plain string-literal union — same bridge-to-domain-enum
-// pattern as resource-requirement.dto.ts's toResourceRequirement(). legIndex defaults to null
-// (a flat, non-legged choice) when the client omits it, matching ResourceOccupancyCandidate's own
-// null-for-flat shape.
-export function toResourceSelections(
-  dtoSelections:
-    | { serviceId: string; legIndex?: number | null; resourceType: string; resourceId: string }[]
-    | undefined,
-): ResourceSelectionInput[] {
-  return (dtoSelections ?? []).map((selection) => ({
-    serviceId: selection.serviceId,
-    legIndex: selection.legIndex ?? null,
-    resourceType: selection.resourceType as ResourceType,
-    resourceId: selection.resourceId,
-  }));
 }
 
 export function toBookingResult(

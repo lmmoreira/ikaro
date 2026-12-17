@@ -26,6 +26,7 @@ export async function seedOccupancy(
         resourceId: params.resourceId ?? SEEDED_OCCUPANCY_RESOURCE_ID,
         resourceType: ResourceType.LOCATION,
         resourceName: 'Main location',
+        requirementId: null,
         legIndex: null,
         quantityPosition: null,
         selectionMode: 'NONE' as const,

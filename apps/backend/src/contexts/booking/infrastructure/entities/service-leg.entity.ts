@@ -28,7 +28,8 @@ export class ServiceLegEntity {
 }
 
 @Entity('service_leg_resource_requirements', { schema: 'booking' })
-@Index(['tenantId', 'legId', 'resourceType'], { unique: true })
+// Non-unique since TD72, like the flat requirement table: serves the read in position order.
+@Index(['tenantId', 'legId', 'position'])
 export class ServiceLegResourceRequirementEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;

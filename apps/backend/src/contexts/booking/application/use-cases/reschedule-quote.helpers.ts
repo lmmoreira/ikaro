@@ -222,14 +222,12 @@ function rescheduleLineInputs(
 async function resolveRescheduleResourceSelections(
   params: ResolveRescheduleCandidatesParams,
 ): Promise<ResourceSelectionInput[]> {
-  const { occupancyRepo, booking, tenantId, overrideSelections } = params;
-  const bookingLineIds = booking.lines.map((l) => l.lineId);
-  const lineIdToServiceId = new Map(booking.lines.map((l) => [l.lineId, l.serviceId]));
+  const { occupancyRepo, booking, tenantId, overrideSelections, serviceMap } = params;
   const replayedSelections = await deriveResourceSelectionsFromAssignments(
     occupancyRepo,
     tenantId,
-    bookingLineIds,
-    lineIdToServiceId,
+    booking.lines,
+    serviceMap,
   );
   return mergeResourceSelections(replayedSelections, overrideSelections);
 }

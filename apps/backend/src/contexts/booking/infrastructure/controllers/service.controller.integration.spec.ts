@@ -1389,6 +1389,8 @@ describe('ServiceController (integration)', () => {
       expect(body).toEqual({
         requirements: [
           {
+            requirementId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+            label: null,
             serviceId,
             legIndex: null,
             resourceType: 'ROOM',

@@ -8,7 +8,6 @@ import {
   IResourceOccupancyRepository,
 } from '../ports/resource-occupancy-repository.port';
 import { IServiceRepository } from '../ports/service-repository.port';
-import { ResourceSelectionInput } from './resource-occupancy.types';
 import { resolveEffectiveBookingWindow, TenantBookingWindow } from './booking-window.helpers';
 import { findRequirementForAssignment } from './future-commitment-alternatives.helpers';
 import { resolveEffectiveRescheduleWindowHours } from './reschedule-quote.helpers';
@@ -24,7 +23,13 @@ export interface BookingRescheduleKeptPickDetail {
 export interface BookingRescheduleOptionsDetail {
   eligibleUntil: string;
   serviceIds: string[];
-  resourceSelections: ResourceSelectionInput[];
+  // The legacy by-type shape until the web sends requirement ids (TD72 Story 6).
+  resourceSelections: {
+    serviceId: string;
+    legIndex: number | null;
+    resourceType: ResourceType;
+    resourceId: string;
+  }[];
   durationMinutes: number | null;
   window: { minAdvanceHours: number; maxAdvanceDays: number };
   keptPicks: BookingRescheduleKeptPickDetail[];

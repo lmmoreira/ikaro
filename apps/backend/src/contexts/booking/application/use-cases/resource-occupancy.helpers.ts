@@ -2,6 +2,7 @@ import { BookingLineForResolution, ResourceSelectionInput } from './resource-occ
 import { ResolvedLineCandidates } from '../helpers/resolved-line-candidates.types';
 import { BookingServiceNotInTenantError } from '../../domain/errors/booking-domain.error';
 import { AvailabilityService } from '../../domain/services/availability.service';
+import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import {
   IResourceOccupancyRepository,
@@ -19,19 +20,15 @@ import {
   loadHoursGate,
 } from './booking-hours-gate.helpers';
 import { lockCandidateResources } from './resource-candidate-locking.helpers';
-import {
-  ResolutionContext,
-  ResolutionSnapshot,
-  selectionKey,
-} from './resource-resolution-context.helpers';
+import { ResolutionContext, ResolutionSnapshot } from './resource-resolution-context.helpers';
+import { locateRequirements } from './resource-selection-resolution.helpers';
 
 function buildSelectionsByKey(selections: ResourceSelectionInput[]): Map<string, string[]> {
   const map = new Map<string, string[]>();
   for (const selection of selections) {
-    const key = selectionKey(selection.serviceId, selection.legIndex, selection.resourceType);
-    const existing = map.get(key);
+    const existing = map.get(selection.requirementId);
     if (existing) existing.push(selection.resourceId);
-    else map.set(key, [selection.resourceId]);
+    else map.set(selection.requirementId, [selection.resourceId]);
   }
   return map;
 }
@@ -68,7 +65,7 @@ export interface ResolveBookingLinesResourceCandidatesParams {
 // / resource_occupancy), one per (line, leg?, requirement, quantity unit).
 //
 // selectionMode-aware since M23-S01 (UC-061/062/063) — the actual per-requirement algorithm lives
-// in resource-requirement-resolution.helpers.ts's resolveRequirementResources(); this function is
+// in resource-requirement-resolution.helpers.ts's resolveRequirementGroup() (resource-requirement-group.helpers.ts); this function is
 // just the per-line orchestrator.
 //
 // Multiple lines are sequential and back-to-back within the booking's own combined window,
@@ -212,33 +209,50 @@ async function resolveOneLineCandidates(
 export async function deriveResourceSelectionsFromAssignments(
   occupancyRepo: IResourceOccupancyRepository,
   tenantId: string,
-  bookingLineIds: string[],
-  lineIdToServiceId: Map<string, string>,
+  lines: { lineId: string; serviceId: string }[],
+  serviceMap: Map<string, Service>,
 ): Promise<ResourceSelectionInput[]> {
-  const assignments = await occupancyRepo.findAssignmentsByBookingLines(tenantId, bookingLineIds);
-  return assignments.map((assignment) => ({
-    serviceId: lineIdToServiceId.get(assignment.bookingLineId)!,
-    legIndex: assignment.legIndex,
-    resourceType: assignment.resourceType,
-    resourceId: assignment.resourceId,
-  }));
+  const serviceIdByLineId = new Map(lines.map((line) => [line.lineId, line.serviceId]));
+  const assignments = await occupancyRepo.findAssignmentsByBookingLines(
+    tenantId,
+    lines.map((line) => line.lineId),
+  );
+  return assignments.flatMap((assignment) => {
+    // A row written before TD72 has no requirement id: while a service held at most one
+    // requirement per type, its type (and leg) named the requirement, so it still does.
+    const requirementId =
+      assignment.requirementId ??
+      legacyRequirementId(
+        serviceMap.get(serviceIdByLineId.get(assignment.bookingLineId)!),
+        assignment.legIndex,
+        assignment.resourceType,
+      );
+    return requirementId ? [{ requirementId, resourceId: assignment.resourceId }] : [];
+  });
+}
+
+function legacyRequirementId(
+  service: Service | undefined,
+  legIndex: number | null,
+  resourceType: ResourceType,
+): string | null {
+  if (!service) return null;
+  const matches = locateRequirements(service).filter(
+    (located) => located.legIndex === legIndex && located.requirement.type === resourceType,
+  );
+  return matches.length === 1 ? matches[0].requirement.id : null;
 }
 
 // M23-S03 (UC-069) — a customer reschedule's body-supplied resourceSelections overrides the
-// default replay for whichever (serviceId, legIndex, resourceType) key it names; every other key
-// keeps replaying its existing pick. Same precedence POST /bookings gives a fresh submission over
-// nothing to replay — an override entry with no matching CUSTOMER_CHOICE requirement is simply
-// unused later by resolveCandidateIds, never an error here.
+// default replay for whichever requirement it names; every other requirement keeps replaying its
+// existing pick. Same precedence POST /bookings gives a fresh submission over nothing to replay —
+// an override entry with no matching CUSTOMER_CHOICE requirement is simply unused later by
+// resolveCandidateIds, never an error here.
 export function mergeResourceSelections(
   replayed: ResourceSelectionInput[],
   overrides: ResourceSelectionInput[],
 ): ResourceSelectionInput[] {
   if (!overrides.length) return replayed;
-  const overriddenKeys = new Set(
-    overrides.map((o) => selectionKey(o.serviceId, o.legIndex, o.resourceType)),
-  );
-  const keptReplayed = replayed.filter(
-    (r) => !overriddenKeys.has(selectionKey(r.serviceId, r.legIndex, r.resourceType)),
-  );
-  return [...keptReplayed, ...overrides];
+  const overriddenIds = new Set(overrides.map((o) => o.requirementId));
+  return [...replayed.filter((r) => !overriddenIds.has(r.requirementId)), ...overrides];
 }

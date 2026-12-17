@@ -144,6 +144,7 @@ import { AddInvitedByDeactivatedByToStaff1748000000001 } from '../contexts/staff
 import { InboxRecordEntity } from '../shared/infrastructure/inbox/inbox-record.entity';
 import { TenantPurgeWorkEntity } from '../shared/infrastructure/purge/tenant-purge-work.entity';
 import { AddRequirementIdentityColumns1748500000055 } from '../contexts/booking/infrastructure/migrations/1748500000055-AddRequirementIdentityColumns';
+import { KeyAssignmentsAndRequirementsById1748500000056 } from '../contexts/booking/infrastructure/migrations/1748500000056-KeyAssignmentsAndRequirementsById';
 import { CreateSharedTenantPurgeWork1748500000054 } from '../shared/infrastructure/migrations/1748500000054-CreateSharedTenantPurgeWork';
 import { OutboxEventEntity } from '../shared/infrastructure/outbox/outbox-event.entity';
 import { AddSharedSchema1748400000005 } from '../shared/infrastructure/migrations/1748400000005-AddSharedSchema';
@@ -319,6 +320,7 @@ export default async function globalSetup(): Promise<void> {
       AddPurgeRequestedAtToSubscriptions1748500000053,
       CreateSharedTenantPurgeWork1748500000054,
       AddRequirementIdentityColumns1748500000055,
+      KeyAssignmentsAndRequirementsById1748500000056,
     ],
     synchronize: false,
     migrationsRun: false,

@@ -12,8 +12,8 @@ import { ResourceType } from '../../domain/resource.types';
 import { ServiceLeg } from '../../domain/service-leg';
 import { BookingQuoteService } from '../services/booking-quote.service';
 import { buildAvailabilityLines, toPlainAvailabilityLines } from './availability-lines.helpers';
-import { ResourceSelectionInput } from './resource-occupancy.types';
-import { selectionKey } from './resource-resolution-context.helpers';
+import { ExternalResourceSelection } from './resource-selection-resolution.helpers';
+import { requirementIdOf } from '../../../../test/utils/requirement-selection';
 
 const TENANT_A = '10000000-0000-4000-8000-0000000029d1';
 const TENANT_B = '10000000-0000-4000-8000-0000000029d2';
@@ -48,7 +48,7 @@ describe('availability-lines.helpers', () => {
     resourceId: string,
     resourceType: ResourceType = ResourceType.STAFF,
     legIndex: number | null = null,
-  ): ResourceSelectionInput => ({ serviceId, legIndex, resourceType, resourceId });
+  ): ExternalResourceSelection => ({ serviceId, legIndex, resourceType, resourceId });
 
   const build = (
     services: Parameters<typeof buildAvailabilityLines>[2],
@@ -195,7 +195,7 @@ describe('availability-lines.helpers', () => {
 
       const [line] = await build([service], { resourceSelections: [pick(service.id, ana.id)] });
 
-      const key = selectionKey(service.id, null, ResourceType.STAFF);
+      const key = requirementIdOf(service, ResourceType.STAFF);
       expect(line.pins.get(key)?.map((r) => r.id)).toEqual([ana.id]);
     });
 
@@ -223,8 +223,8 @@ describe('availability-lines.helpers', () => {
         resourceSelections: [pick(legged.id, ana.id, ResourceType.STAFF, 1)],
       });
 
-      expect(line.pins.has(selectionKey(legged.id, 1, ResourceType.STAFF))).toBe(true);
-      expect(line.pins.has(selectionKey(legged.id, 0, ResourceType.STAFF))).toBe(false);
+      expect(line.pins.has(requirementIdOf(legged, ResourceType.STAFF, 1))).toBe(true);
+      expect(line.pins.has(requirementIdOf(legged, ResourceType.STAFF, 0))).toBe(false);
     });
 
     it('keeps several distinct picks for one requirement and drops a repeated one', async () => {
@@ -243,7 +243,7 @@ describe('availability-lines.helpers', () => {
         ],
       });
 
-      const pinned = line.pins.get(selectionKey(service.id, null, ResourceType.STAFF)) ?? [];
+      const pinned = line.pins.get(requirementIdOf(service, ResourceType.STAFF)) ?? [];
       expect(pinned.map((r) => r.id)).toEqual([ana.id, bia.id]);
     });
 
@@ -281,7 +281,7 @@ describe('availability-lines.helpers', () => {
     describe('rejects with BookingServiceResourceTypeUnavailableError', () => {
       const expectRejected = async (
         services: Parameters<typeof buildAvailabilityLines>[2],
-        selections: ResourceSelectionInput[],
+        selections: ExternalResourceSelection[],
       ) => {
         await expect(build(services, { resourceSelections: selections })).rejects.toBeInstanceOf(
           BookingServiceResourceTypeUnavailableError,

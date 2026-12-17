@@ -19,6 +19,7 @@ import { ResourceType, ResourceWorkingHours } from '../../domain/resource.types'
 import { AvailabilityService } from '../../domain/services/availability.service';
 import { Service } from '../../domain/service.aggregate';
 import { ServiceLeg } from '../../domain/service-leg';
+import { selectionFor } from '../../../../test/utils/requirement-selection';
 import { resolveBookingLinesResourceCandidates } from './resource-occupancy.helpers';
 
 const TENANT_ID = '00000000-0000-7000-8000-000000000001';
@@ -94,7 +95,9 @@ describe('resolveBookingLinesResourceCandidates — working hours, closures and 
       lines,
       serviceMap,
       tenantServiceBufferMinutes: 60,
-      resourceSelections: selections.map((s) => ({ ...s, legIndex: null })),
+      resourceSelections: selections.map((s) =>
+        selectionFor(serviceMap.get(s.serviceId)!, s.resourceType, s.resourceId),
+      ),
       lockResources: (ids) => tenantLock.lockResources(TENANT_ID, ids),
       hoursSource: withHours
         ? {
@@ -301,6 +304,7 @@ describe('resolveBookingLinesResourceCandidates — working hours, closures and 
         resourceId: busy.id,
         resourceType: ResourceType.ROOM,
         resourceName: busy.name,
+        requirementId: null,
         legIndex: null,
         quantityPosition: null,
         selectionMode: 'AUTO_ANY',

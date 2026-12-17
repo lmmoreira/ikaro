@@ -19,6 +19,8 @@ const UNIT: PickerUnit = {
   legName: null,
 };
 const STAFF_REQ: HotsiteServiceResourceOptionsRequirement = {
+  requirementId: 'requirement-1',
+  label: null,
   serviceId: 'svc',
   legIndex: null,
   resourceType: 'STAFF',

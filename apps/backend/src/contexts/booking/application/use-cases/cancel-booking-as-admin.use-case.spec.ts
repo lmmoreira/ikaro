@@ -59,6 +59,7 @@ describe('CancelBookingAsAdminUseCase', () => {
       resourceId: 'resource-1',
       resourceType: ResourceType.LOCATION,
       resourceName: 'Localização Principal',
+      requirementId: null,
       legIndex: null,
       quantityPosition: null,
       selectionMode: 'NONE' as const,

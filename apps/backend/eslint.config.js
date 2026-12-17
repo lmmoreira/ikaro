@@ -111,6 +111,7 @@ const PERSISTENCE_BYPASS_IGNORES = [
   'src/contexts/booking/infrastructure/migrations/1748500000010-AddServiceResourceRequirementsAndLegs.ts',
   'src/contexts/booking/infrastructure/migrations/1748500000011-AddServiceBookingPolicyAndIntakeSchema.ts',
   'src/contexts/booking/infrastructure/migrations/1748500000055-AddRequirementIdentityColumns.ts',
+  'src/contexts/booking/infrastructure/migrations/1748500000056-KeyAssignmentsAndRequirementsById.ts',
   'src/contexts/booking/infrastructure/migrations/1748500000012-CreateResourceOccupancy.ts',
   'src/contexts/booking/infrastructure/migrations/1748500000013-BackfillResourceOccupancy.ts',
   'src/contexts/booking/infrastructure/migrations/1748500000014-DropTenantWideExclusion.ts',

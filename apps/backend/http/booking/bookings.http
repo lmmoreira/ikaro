@@ -526,8 +526,12 @@ X-Correlation-ID: test-corr-002
 
 # ─────────────────────────────────────────────────────────────────────────────
 # HAPPY PATH — guest booking with a CUSTOMER_CHOICE resource selection (M23-S01, UC-061)
-# resourceType must match the service's own resourceRequirements[].type; legIndex is set only
-# for a legged service's per-leg choice (omit/null for a flat requirement, as below).
+# TD72: a pick names its requirement by id ({ requirementId, resourceId }); the ids come from
+# GET /services/:id/resource-options. The legacy shape below ({ serviceId, legIndex, resourceType,
+# resourceId }) is accepted until TD72 Story 7 and is a 422 BOOKING_RESOURCE_REQUIREMENT_UNKNOWN
+# when the service holds two CUSTOMER_CHOICE requirements of that type. resourceType must match the
+# service's own resourceRequirements[].type; legIndex is set only for a legged service's per-leg
+# choice (omit/null for a flat requirement, as below).
 # ─────────────────────────────────────────────────────────────────────────────
 
 POST {{baseUrl}}/bookings

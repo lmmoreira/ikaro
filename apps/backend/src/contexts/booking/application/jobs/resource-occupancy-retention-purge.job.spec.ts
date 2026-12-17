@@ -18,6 +18,7 @@ function buildCandidate(endsAt: Date): ResourceOccupancyCandidate {
     resourceId: '00000000-0000-7000-8000-000000000003',
     resourceType: ResourceType.LOCATION,
     resourceName: 'Localização Principal',
+    requirementId: null,
     legIndex: null,
     quantityPosition: null,
     startsAt: new Date(endsAt.getTime() - 60 * 60 * 1000),

@@ -1020,7 +1020,7 @@ Returns:
 
 - **Actor:** Customer or Guest
 - **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`) (the existing UC-001/UC-002 endpoints; resource-scoped internally per UC-058). Staff booking on a customer's behalf uses `POST /bookings/staff` (UC-108).
-- **Preconditions:** Service has a requirement with `selectionMode: CUSTOMER_CHOICE` — typically `STAFF`, but a `ROOM` or `EQUIPMENT` requirement is chosen the same way, and a service can have one such requirement per resource type.
+- **Preconditions:** Service has a requirement with `selectionMode: CUSTOMER_CHOICE` — typically `STAFF`, but a `ROOM` or `EQUIPMENT` requirement is chosen the same way, and a service can have one such requirement per resource type in the editor (TD72: booking and availability already identify a requirement by its id, so a service whose requirements repeat a type is booked per requirement; the editor opens that in TD72 Story 4). The customer's pick names the requirement it fills (`{ requirementId, resourceId }`), and a legacy pick by type that is ambiguous between two requirements is `422 BOOKING_RESOURCE_REQUIREMENT_UNKNOWN`.
 - **Trigger:** Customer selects the service and is prompted to choose the resource(s) (a staff member, a room, equipment). The prompt is **one booking step per unit** — a flat service is one step with a section per chosen requirement; a legged service (UC-065) gets one step per leg that has a choice; a service whose requirements are all automatic has **no step**.
 - **Main Flow:**
   1. Customer sees the list of active resources of that type offering this service (names only) and picks one — nothing is pre-selected.

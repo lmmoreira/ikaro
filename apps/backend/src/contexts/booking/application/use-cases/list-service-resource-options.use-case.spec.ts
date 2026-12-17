@@ -57,6 +57,8 @@ describe('ListServiceResourceOptionsUseCase', () => {
 
     expect(result.requirements).toEqual([
       {
+        requirementId: service.resourceRequirements[0].id,
+        label: null,
         serviceId: service.id,
         legIndex: null,
         resourceType: ResourceType.STAFF,

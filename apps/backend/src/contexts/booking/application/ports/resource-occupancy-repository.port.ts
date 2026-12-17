@@ -12,6 +12,10 @@ export interface ResourceOccupancyWindow {
 }
 
 export interface ResourceOccupancyCandidate extends ResourceOccupancyWindow {
+  // The service requirement this resource fills (TD72). Null only for a service with no persisted
+  // requirements (it resolves against the tenant's LOCATION), whose synthetic requirement has no
+  // stable identity.
+  requirementId: string | null;
   resourceType: ResourceType;
   resourceName: string;
   legIndex: number | null;
@@ -192,6 +196,8 @@ export interface BookingLineOccupancyRow {
   resourceName: string;
   legIndex: number | null;
   quantityPosition: number | null;
+  // The requirement the row's assignment filled (TD72); null on a row written before it.
+  requirementId: string | null;
   startsAt: Date;
   endsAt: Date;
   lockState: ResourceOccupancyLockState;
@@ -214,4 +220,6 @@ export interface ResourceLineAssignment {
   resourceId: string;
   resourceType: ResourceType;
   legIndex: number | null;
+  // Null on a row written before TD72, and for a service with no persisted requirements.
+  requirementId: string | null;
 }

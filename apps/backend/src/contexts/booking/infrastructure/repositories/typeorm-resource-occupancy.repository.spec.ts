@@ -16,6 +16,7 @@ function buildCandidate(
     resourceId: '00000000-0000-7000-8000-000000000003',
     resourceType: ResourceType.LOCATION,
     resourceName: 'Localização Principal',
+    requirementId: null,
     legIndex: null,
     quantityPosition: null,
     startsAt: new Date('2026-06-01T10:00:00.000Z'),
@@ -167,27 +168,31 @@ describe('TypeOrmResourceOccupancyRepository', () => {
       ).rejects.toThrow('IResourceOccupancyRepository methods require an active transaction');
     });
 
-    // The assignment upsert is the first query of assign(); the occupancy insert is the second. The
+    // The legacy-row adoption is the first query of assign(), the assignment upsert the second and the occupancy insert the third. The
     // second is one INSERT ... SELECT FROM unnest(...) binding one array per column.
     function mockManager(
       assignments: { id: string; candidate: ResourceOccupancyCandidate }[],
       occupancyInsert: 'ok' | Error = 'ok',
     ): EntityManager {
-      const query = jest.fn().mockResolvedValueOnce(
-        assignments.map(({ id, candidate }) => ({
-          id,
-          resource_id: candidate.resourceId,
-          leg_index: candidate.legIndex,
-          quantity_position: candidate.quantityPosition,
-        })),
-      );
+      // The first query adopts a legacy NULL-requirement row (UPDATE, no rows read back).
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(
+          assignments.map(({ id, candidate }) => ({
+            id,
+            resource_id: candidate.resourceId,
+            leg_index: candidate.legIndex,
+            quantity_position: candidate.quantityPosition,
+          })),
+        );
       if (occupancyInsert === 'ok') query.mockResolvedValueOnce([]);
       else query.mockRejectedValueOnce(occupancyInsert);
       return { query } as unknown as EntityManager;
     }
 
     const occupancyInsertParams = (manager: EntityManager): unknown[][] =>
-      (manager.query as jest.Mock).mock.calls[1][1] as unknown[][];
+      (manager.query as jest.Mock).mock.calls[2][1] as unknown[][];
 
     it('upserts the booking_line_resource_assignments row and inserts one resource_occupancy row per candidate', async () => {
       const assignmentId = '00000000-0000-7000-8000-000000000099';
@@ -199,14 +204,14 @@ describe('TypeOrmResourceOccupancyRepository', () => {
         repo.assign(TENANT_ID, BOOKING_LINE_ID, [candidate], 'HOLD', holdExpiresAt),
       );
 
-      expect(manager.query).toHaveBeenCalledTimes(2);
+      expect(manager.query).toHaveBeenCalledTimes(3);
       expect(manager.query).toHaveBeenNthCalledWith(
-        1,
+        2,
         expect.stringContaining('INSERT INTO booking.booking_line_resource_assignments'),
         expect.arrayContaining([TENANT_ID, BOOKING_LINE_ID, [candidate.resourceId]]),
       );
       expect(manager.query).toHaveBeenNthCalledWith(
-        2,
+        3,
         expect.stringContaining('INSERT INTO booking.resource_occupancy'),
         expect.any(Array),
       );
@@ -238,7 +243,7 @@ describe('TypeOrmResourceOccupancyRepository', () => {
         repo.assign(TENANT_ID, BOOKING_LINE_ID, candidates, 'COMMITTED', null),
       );
 
-      expect(manager.query).toHaveBeenCalledTimes(2);
+      expect(manager.query).toHaveBeenCalledTimes(3);
       const params = occupancyInsertParams(manager);
       // Occupancy rows stay in candidate order regardless of the query result's own row order,
       // and each one carries the assignment id that actually matches its own tuple key.
@@ -261,7 +266,7 @@ describe('TypeOrmResourceOccupancyRepository', () => {
 
       // 5000 rows × 14 columns would be 70,000 bound parameters as a plain multi-row INSERT,
       // past PostgreSQL's 65,535 limit. Unnested, it is one statement and 14 arrays.
-      expect(manager.query).toHaveBeenCalledTimes(2);
+      expect(manager.query).toHaveBeenCalledTimes(3);
       const params = occupancyInsertParams(manager);
       expect(params).toHaveLength(16);
       expect(params.every((column) => column.length === CANDIDATE_COUNT)).toBe(true);

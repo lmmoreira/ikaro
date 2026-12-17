@@ -5,6 +5,7 @@ import {
   ListRecurringBookingSchedulesQuerySchema,
   RequestRecurringBookingScheduleBodySchema,
   ResourceRequirementSchema,
+  ResourceSelectionSchema,
   ResourceSelectionsQuerySchema,
   ResourceSelectionsQueryStringSchema,
   ScheduleClosuresRangeQuerySchema,
@@ -181,6 +182,38 @@ describe('ResourceSelectionsQuerySchema', () => {
     ]);
   });
 
+  it('parses the requirement-keyed grammar <serviceId>:<requirementId>:<resourceId> (TD72)', () => {
+    const requirementId = '0198a000-0000-7000-8000-000000000009';
+    const result = ResourceSelectionsQuerySchema.safeParse(
+      `${serviceId}:${requirementId}:${staffId},${serviceId}:${requirementId}:${roomId}`,
+    );
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual([
+      { requirementId, resourceId: staffId },
+      { requirementId, resourceId: roomId },
+    ]);
+  });
+
+  it('rejects one list that mixes the requirement-keyed and the legacy grammar', () => {
+    const requirementId = '0198a000-0000-7000-8000-000000000009';
+    expect(
+      ResourceSelectionsQuerySchema.safeParse(
+        `${serviceId}:${requirementId}:${staffId},${serviceId}:-:STAFF:${staffId}`,
+      ).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ['a non-uuid requirementId', `${serviceId}:nope:${staffId}`],
+    ['a non-uuid serviceId', `nope:0198a000-0000-7000-8000-000000000009:${staffId}`],
+    [
+      'a non-uuid resourceId in the new grammar',
+      `${serviceId}:0198a000-0000-7000-8000-000000000009:x`,
+    ],
+  ])('rejects %s', (_label, raw) => {
+    expect(ResourceSelectionsQuerySchema.safeParse(raw).success).toBe(false);
+  });
+
   it.each([
     ['too few segments', `${serviceId}:-:STAFF`],
     ['too many segments', `${serviceId}:-:STAFF:${staffId}:x`],
@@ -198,6 +231,37 @@ describe('ResourceSelectionsQuerySchema', () => {
     expect(ResourceSelectionsQuerySchema.safeParse(Array(101).fill(item).join(',')).success).toBe(
       false,
     );
+  });
+});
+
+describe('ResourceSelectionSchema', () => {
+  const ids = {
+    requirementId: '0198a000-0000-7000-8000-000000000009',
+    serviceId: '0198a000-0000-7000-8000-000000000001',
+    resourceId: '0198a000-0000-7000-8000-000000000002',
+  };
+
+  it('accepts a pick by requirement id', () => {
+    const pick = { requirementId: ids.requirementId, resourceId: ids.resourceId };
+    expect(ResourceSelectionSchema.parse(pick)).toEqual(pick);
+  });
+
+  it('still accepts the legacy pick by service, leg and type until TD72 Story 7', () => {
+    const pick = {
+      serviceId: ids.serviceId,
+      legIndex: null,
+      resourceType: 'STAFF',
+      resourceId: ids.resourceId,
+    };
+    expect(ResourceSelectionSchema.parse(pick)).toEqual(pick);
+  });
+
+  it.each([
+    ['a pick naming neither', { resourceId: ids.resourceId }],
+    ['a non-uuid requirementId', { requirementId: 'x', resourceId: ids.resourceId }],
+    ['a legacy pick without a type', { serviceId: ids.serviceId, resourceId: ids.resourceId }],
+  ])('rejects %s', (_label, pick) => {
+    expect(ResourceSelectionSchema.safeParse(pick).success).toBe(false);
   });
 });
 

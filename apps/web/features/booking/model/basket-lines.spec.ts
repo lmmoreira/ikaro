@@ -92,6 +92,8 @@ const bundle = makeHotsiteService({
 
 const requirements: HotsiteServiceResourceOptionsRequirement[] = [
   {
+    requirementId: 'requirement-1',
+    label: null,
     serviceId: JOURNEY_ID,
     legIndex: 1,
     resourceType: 'STAFF',
@@ -100,6 +102,8 @@ const requirements: HotsiteServiceResourceOptionsRequirement[] = [
     options: [{ resourceId: 'staff-renata', name: 'Renata Souza' }],
   },
   {
+    requirementId: 'requirement-2',
+    label: null,
     serviceId: JOURNEY_ID,
     legIndex: 2,
     resourceType: 'EQUIPMENT',
@@ -108,6 +112,8 @@ const requirements: HotsiteServiceResourceOptionsRequirement[] = [
     options: [{ resourceId: 'eq-1', name: 'Poltrona de relaxamento 1' }],
   },
   {
+    requirementId: 'requirement-3',
+    label: null,
     serviceId: BUNDLE_ID,
     legIndex: null,
     resourceType: 'STAFF',

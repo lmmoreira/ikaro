@@ -200,6 +200,8 @@ describe('NewBookingForStaffPage', () => {
     vi.mocked(fetchServiceResourceOptions).mockResolvedValue({
       requirements: [
         {
+          requirementId: 'requirement-1',
+          label: null,
           serviceId: 'cut',
           legIndex: null,
           resourceType: 'STAFF',

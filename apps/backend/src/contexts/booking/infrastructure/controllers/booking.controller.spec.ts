@@ -238,6 +238,7 @@ describe('BookingController', () => {
         resourceId: location.id,
         resourceType: location.type,
         resourceName: location.name,
+        requirementId: null,
         legIndex: null,
         quantityPosition: null,
         selectionMode: 'NONE' as const,

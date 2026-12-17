@@ -635,12 +635,12 @@ A versioned, service-owned definition of booking questions, consent text/version
 | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
 | resource_type | VARCHAR(20) | NOT NULL |
 | leg_index | INT | NULLABLE — null for flat (non-legged) services |
-| requirement_id | UUID | NULLABLE — snapshot of the requirement this row filled (TD72). A plain column, no FK: a requirement can be edited away and the assignment must keep rendering. NULL on every row written before TD72 and until a booking writes it |
+| requirement_id | UUID | NULLABLE — snapshot of the requirement this row filled (TD72). A plain column, no FK: a requirement can be edited away and the assignment must keep rendering. Written by every booking since TD72 Story 1 (NULL only for the degenerate LOCATION of a service with no requirement, and for a row whose requirement no longer existed when migration `1748500000056` backfilled it by service, leg and type) |
 | quantity_position | INT | NULLABLE — set only for a fungible `requiredQuantity > 1` requirement, disambiguating which unit this row fills |
 | resource_name_at_assignment | VARCHAR(255) | NOT NULL — immutable display snapshot, same discipline as `booking_lines.service_name_at_booking` |
 | assigned_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 | **UNIQUE** | (tenant_id, id) — `UQ_booking_booking_line_resource_assignments_tenant_id` | Composite FK target for `resource_occupancy` |
-| **UNIQUE** | (tenant_id, booking_line_id, resource_id, COALESCE(leg_index, -1), COALESCE(quantity_position, -1)) | Null-safe uniqueness — Postgres treats `NULL ≠ NULL` |
+| **UNIQUE** | (tenant_id, booking_line_id, resource_id, COALESCE(leg_index, -1), COALESCE(quantity_position, -1), COALESCE(requirement_id, nil uuid)) — `UQ_booking_bkg_line_res_assign_null_safe` | Null-safe uniqueness — Postgres treats `NULL ≠ NULL`. Includes the requirement (TD72 Story 1) so one resource may fill two requirements of a line. The write is one `INSERT … ON CONFLICT … DO UPDATE SET assigned_at`: re-placing the same tuple reuses the row and refreshes `assigned_at`, which therefore reads "last placed"; resource, name and requirement of a row are never rewritten |
 | **INDEX** | (tenant_id, resource_id) | Resource utilization / professional-history BI queries |
 
 `resource_occupancy` is the separate, short-lived locking mechanism — pure exclusivity lock, safely garbage-collectable after its window elapses (retention: 90 days past `ends_at`, trickle-deleted the same way `shared.outbox`/`shared.inbox` already are — see `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` §9 for the full retention rationale). It is not itself a business record.

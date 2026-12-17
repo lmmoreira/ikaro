@@ -17,6 +17,7 @@ import {
   mergeResourceSelections,
   resolveBookingLinesResourceCandidates,
 } from './resource-occupancy.helpers';
+import { selectionFor } from '../../../../test/utils/requirement-selection';
 import { ResourceSelectionInput } from './resource-occupancy.types';
 
 const TENANT_ID = '00000000-0000-7000-8000-000000000001';
@@ -38,6 +39,23 @@ function leg(
   });
 }
 
+// A pick as these tests state it — the service, leg and type of the one requirement it names.
+interface LegacyPick {
+  serviceId: string;
+  legIndex: number | null;
+  resourceType: ResourceType;
+  resourceId: string;
+}
+
+function toSelection(serviceMap: Map<string, Service>, pick: LegacyPick): ResourceSelectionInput {
+  return selectionFor(
+    serviceMap.get(pick.serviceId)!,
+    pick.resourceType,
+    pick.resourceId,
+    pick.legIndex,
+  );
+}
+
 describe('resolveBookingLinesResourceCandidates', () => {
   let resourceRepo: InMemoryResourceRepository;
   let occupancyRepo: InMemoryResourceOccupancyRepository;
@@ -54,7 +72,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
   async function resolve(
     lines: { lineId: string; serviceId: string; durationMinsAtBooking: number }[],
     serviceMap: Map<string, Service>,
-    resourceSelections: ResourceSelectionInput[] = [],
+    picks: LegacyPick[] = [],
     scheduledAt: Date = SCHEDULED_AT,
     tenantServiceBufferMinutes = 60,
   ) {
@@ -68,7 +86,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
       tenantServiceBufferMinutes,
       lines,
       serviceMap,
-      resourceSelections,
+      resourceSelections: picks.map((pick) => toSelection(serviceMap, pick)),
       lockResources: (resourceIds) => tenantLock.lockResources(TENANT_ID, resourceIds),
     });
   }
@@ -803,7 +821,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
     });
 
     // docs/API_CONTRACTS.md: "duplicates are allowed (two Basic Wash lines = two cars)" — two
-    // lines booking the SAME service share one selectionKey(), so each line must consume its own
+    // lines booking the SAME service share one requirement id, so each line must consume its own
     // batch of that key's submitted selections in order, never the same (first) batch every line.
     it('disambiguates two duplicate-service lines by resourceSelections submission order', async () => {
       const staffA = new ResourceBuilder()
@@ -871,6 +889,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
             resourceId: busy.id,
             resourceType: ResourceType.ROOM,
             resourceName: busy.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: null,
             startsAt: new Date('2026-06-01T08:00:00.000Z'),
@@ -948,6 +967,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
             resourceId: lowWorkloadButBusy.id,
             resourceType: ResourceType.ROOM,
             resourceName: lowWorkloadButBusy.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: null,
             startsAt: SCHEDULED_AT,
@@ -971,6 +991,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
             resourceId: higherWorkloadButFree.id,
             resourceType: ResourceType.ROOM,
             resourceName: higherWorkloadButFree.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: null,
             startsAt: new Date('2026-06-01T08:00:00.000Z'),
@@ -984,6 +1005,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
             resourceId: higherWorkloadButFree.id,
             resourceType: ResourceType.ROOM,
             resourceName: higherWorkloadButFree.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: null,
             startsAt: new Date('2026-06-01T08:30:00.000Z'),
@@ -1044,6 +1066,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
             resourceId: lowWorkloadButBusyDuringGap.id,
             resourceType: ResourceType.ROOM,
             resourceName: lowWorkloadButBusyDuringGap.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: null,
             startsAt: rawLineEnd,
@@ -1067,6 +1090,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
             resourceId: higherWorkloadButFullyFree.id,
             resourceType: ResourceType.ROOM,
             resourceName: higherWorkloadButFullyFree.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: null,
             startsAt: new Date('2026-06-01T08:00:00.000Z'),
@@ -1080,6 +1104,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
             resourceId: higherWorkloadButFullyFree.id,
             resourceType: ResourceType.ROOM,
             resourceName: higherWorkloadButFullyFree.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: null,
             startsAt: new Date('2026-06-01T08:30:00.000Z'),
@@ -1283,6 +1308,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
           resourceId: lowWorkloadButBusyForThisLeg.id,
           resourceType: ResourceType.ROOM,
           resourceName: lowWorkloadButBusyForThisLeg.name,
+          requirementId: null,
           legIndex: null,
           quantityPosition: null,
           startsAt: SCHEDULED_AT,
@@ -1306,6 +1332,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
           resourceId: higherWorkloadButFreeForThisLeg.id,
           resourceType: ResourceType.ROOM,
           resourceName: higherWorkloadButFreeForThisLeg.name,
+          requirementId: null,
           legIndex: null,
           quantityPosition: null,
           startsAt: new Date('2026-06-01T08:00:00.000Z'),
@@ -1319,6 +1346,7 @@ describe('resolveBookingLinesResourceCandidates', () => {
           resourceId: higherWorkloadButFreeForThisLeg.id,
           resourceType: ResourceType.ROOM,
           resourceName: higherWorkloadButFreeForThisLeg.name,
+          requirementId: null,
           legIndex: null,
           quantityPosition: null,
           startsAt: new Date('2026-06-01T08:30:00.000Z'),
@@ -1352,12 +1380,11 @@ describe('resolveBookingLinesResourceCandidates', () => {
 });
 
 // M23-S03 (UC-069) — a customer reschedule's body-supplied resourceSelections overrides the
-// default replay for whichever (serviceId, legIndex, resourceType) key it names.
+// default replay for whichever requirement it names.
 describe('mergeResourceSelections', () => {
-  const flat = (serviceId: string, resourceId: string): ResourceSelectionInput => ({
-    serviceId,
-    legIndex: null,
-    resourceType: ResourceType.STAFF,
+  // The requirement id stands in for the (serviceId, legIndex, resourceType) key.
+  const flat = (requirementId: string, resourceId: string): ResourceSelectionInput => ({
+    requirementId,
     resourceId,
   });
 

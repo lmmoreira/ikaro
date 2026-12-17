@@ -42,7 +42,7 @@ import { BookingSlotConflictService } from '../services/booking-slot-conflict.se
 import { BookableUntilGuard } from '../services/bookable-until.guard';
 import { assertBookingEndsWithinBookableUntil } from './bookable-until.helpers';
 import { toHoursSource } from './booking-hours-gate.helpers';
-import { toResourceSelections } from './booking-request.mapper';
+import { resolveWriteSelections } from './resource-selection-resolution.helpers';
 import { RescheduleBookingAsCustomerDto } from '../dtos/reschedule-booking-as-customer.dto';
 import {
   dismissStaleExceptionsAfterMove,
@@ -264,7 +264,7 @@ export class RescheduleBookingAsCustomerUseCase {
       newScheduledAt,
       timezone: input.timezone,
       tenantServiceBufferMinutes: input.tenantServiceBufferMinutes,
-      overrideSelections: toResourceSelections(input.resourceSelections),
+      overrideSelections: resolveWriteSelections(input.resourceSelections, serviceMap),
       durationChange,
       hoursSource: toHoursSource(this.closureRepo, this.openingRepo, input.businessHours),
     };

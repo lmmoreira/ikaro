@@ -435,6 +435,8 @@ describe('toPublicServiceResourceOptionsResponse() / toPublicServiceQuoteRespons
     const result = toPublicServiceResourceOptionsResponse({
       requirements: [
         {
+          requirementId: 'req-1',
+          label: 'Lighting kit',
           serviceId: 's-1',
           legIndex: null,
           resourceType: 'STAFF',
@@ -446,6 +448,25 @@ describe('toPublicServiceResourceOptionsResponse() / toPublicServiceQuoteRespons
     });
 
     expect(result.requirements[0].options).toEqual([{ resourceId: 'r-1', name: 'Ana' }]);
+  });
+
+  it('carries the requirement id and label a pick names (TD72)', () => {
+    const [requirement] = toPublicServiceResourceOptionsResponse({
+      requirements: [
+        {
+          requirementId: 'req-1',
+          label: null,
+          serviceId: 's-1',
+          legIndex: 1,
+          resourceType: 'EQUIPMENT',
+          selectionMode: 'CUSTOMER_CHOICE',
+          requiredQuantity: 2,
+          options: [],
+        },
+      ],
+    }).requirements;
+
+    expect(requirement).toMatchObject({ requirementId: 'req-1', label: null, legIndex: 1 });
   });
 
   it('maps the quote to { durationMinutes, price: { amount, currency } }', () => {

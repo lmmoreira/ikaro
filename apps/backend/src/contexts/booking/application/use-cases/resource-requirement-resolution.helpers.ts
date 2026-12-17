@@ -42,11 +42,69 @@ export async function resolveRequirementResources(
     effectiveGapMinutes,
   );
   if (candidateIds.length < requirement.requiredQuantity) {
-    throw new BookingServiceResourceTypeUnavailableError(requirement.type);
+    throw new BookingServiceResourceTypeUnavailableError(requirement.type, requirement.label);
   }
+  return Promise.all(
+    candidateIds
+      .slice(0, requirement.requiredQuantity)
+      .map((id) => lookupResource(id, requirement, ctx)),
+  );
+}
 
-  const chosenIds = candidateIds.slice(0, requirement.requiredQuantity);
-  return Promise.all(chosenIds.map((id) => lookupResource(id, requirement, ctx)));
+export interface GroupRequirementInput {
+  requirement: ResourceRequirement;
+  // The resources the customer picked for this requirement, in the order they were submitted.
+  chosenResourceIds: string[];
+}
+
+export interface GroupWindow {
+  windowStart: Date;
+  windowEnd: Date | null;
+  effectiveGapMinutes: (resource: Resource) => number;
+}
+
+export async function loadCandidateResources(
+  ids: string[],
+  ctx: ResolutionContext,
+): Promise<Resource[]> {
+  const found = await Promise.all([...new Set(ids)].map((id) => fetchResourceCached(id, ctx)));
+  return found.filter((resource): resource is Resource => resource !== null);
+}
+
+// Truly usable for the group's window: open (hours gate) and with no conflicting HOLD/COMMITTED row
+// for the candidate's own effective window (raw window plus its own trailing gap). Unlike
+// preferFreeResources there is no fallback to busy candidates: this is the edge set of the
+// assignment, not a preference.
+export async function findUsableResourceIds(
+  resources: Resource[],
+  ctx: ResolutionContext,
+  window: GroupWindow & { windowEnd: Date },
+): Promise<Set<string>> {
+  const windowOf = candidateWindow(window);
+  const open = ctx.hoursGate
+    ? resources.filter(
+        (resource) => gateVerdict(ctx.hoursGate!, resource, windowOf(resource)) === 'FREE',
+      )
+    : resources;
+  const conflicting = new Set(
+    await ctx.occupancyRepo.findConflictingResourceIds(
+      ctx.tenantId,
+      open.map((resource) => ({
+        resourceId: resource.id,
+        startsAt: window.windowStart,
+        endsAt: windowOf(resource).end,
+      })),
+      ctx.excludeBookingLineIds,
+    ),
+  );
+  return new Set(open.filter((resource) => !conflicting.has(resource.id)).map((r) => r.id));
+}
+
+function candidateWindow(window: GroupWindow & { windowEnd: Date }) {
+  return (resource: Resource): { start: Date; end: Date } => ({
+    start: window.windowStart,
+    end: new Date(window.windowEnd.getTime() + window.effectiveGapMinutes(resource) * 60_000),
+  });
 }
 
 // selectionMode-aware since M23-S01 (UC-061/062/063): CUSTOMER_CHOICE uses the caller-supplied
@@ -57,7 +115,7 @@ export async function resolveRequirementResources(
 // AUTO_FUNGIBLE_POOL (UC-062) narrows the same way but takes the free units in resourceId
 // order — a pool of interchangeable units has no workload balancing, and the customer never sees
 // which one was taken; NONE keeps the original deterministic first-eligible pick.
-async function resolveCandidateIds(
+export async function resolveCandidateIds(
   requirement: ResourceRequirement,
   ctx: ResolutionContext,
   chosenResourceIds: string[],
@@ -113,10 +171,7 @@ async function preferFreeResources(
   requiredQuantity: number,
 ): Promise<Resource[]> {
   if (windowEnd === null || resources.length <= 1) return resources;
-  const windowOf = (resource: Resource): { start: Date; end: Date } => ({
-    start: windowStart,
-    end: new Date(windowEnd.getTime() + effectiveGapMinutes(resource) * 60_000),
-  });
+  const windowOf = candidateWindow({ windowStart, windowEnd, effectiveGapMinutes });
   // A resource that is closed or outside its hours is as unavailable as a busy one. When
   // fewer than requiredQuantity are open, the unfiltered list falls through to the verification
   // that names the hours reason.
@@ -152,7 +207,7 @@ function resolveCustomerChoiceCandidateIds(
 ): string[] {
   const distinct = [...new Set(chosenResourceIds)];
   if (distinct.length < requirement.requiredQuantity) {
-    throw new BookingResourceSelectionRequiredError(requirement.type);
+    throw new BookingResourceSelectionRequiredError(requirement.type, requirement.label);
   }
   return distinct;
 }
@@ -188,7 +243,7 @@ export async function resolveEligibleResources(
     return filterByResourcePool(activeOfType, requirement.resourcePoolIds);
   }
   if (activeOfType.length === 0) {
-    throw new BookingServiceResourceTypeUnavailableError(requirement.type);
+    throw new BookingServiceResourceTypeUnavailableError(requirement.type, requirement.label);
   }
   return activeOfType;
 }
@@ -231,7 +286,7 @@ async function fetchResourceCached(id: string, ctx: ResolutionContext): Promise<
   return found;
 }
 
-async function lookupResource(
+export async function lookupResource(
   id: string,
   requirement: ResourceRequirement,
   ctx: ResolutionContext,
@@ -251,7 +306,7 @@ async function lookupResource(
     found.type !== requirement.type ||
     !isInResourcePool(requirement.resourcePoolIds, id)
   ) {
-    throw new BookingServiceResourceTypeUnavailableError(requirement.type);
+    throw new BookingServiceResourceTypeUnavailableError(requirement.type, requirement.label);
   }
   return found;
 }

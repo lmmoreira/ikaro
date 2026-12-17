@@ -214,6 +214,7 @@ export class InMemoryResourceOccupancyRepository implements IResourceOccupancyRe
         resourceName: row.resourceName,
         legIndex: row.legIndex,
         quantityPosition: row.quantityPosition,
+        requirementId: row.requirementId,
         startsAt: row.startsAt,
         endsAt: row.endsAt,
         lockState: row.lockState,
@@ -249,6 +250,7 @@ export class InMemoryResourceOccupancyRepository implements IResourceOccupancyRe
         resourceId: row.resourceId,
         resourceType: row.resourceType,
         legIndex: row.legIndex,
+        requirementId: row.requirementId,
       }));
     return Promise.resolve(assignments);
   }

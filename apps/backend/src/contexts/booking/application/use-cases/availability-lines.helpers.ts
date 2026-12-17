@@ -9,12 +9,17 @@ import { IResourceRepository } from '../ports/resource-repository.port';
 import { BookingQuoteService } from '../services/booking-quote.service';
 import { isInResourcePool } from './resource-pool.helpers';
 import { ResourceSelectionInput } from './resource-occupancy.types';
-import { selectionKey } from './resource-resolution-context.helpers';
+import {
+  ExternalResourceSelection,
+  LocatedRequirement,
+  locateRequirements,
+  resolveResourceSelections,
+} from './resource-selection-resolution.helpers';
 
 // One requested service as the availability read engine sees it: the quoted duration (equal to
 // service.durationMinutes unless the service is CUSTOMER_SELECTED) and the customer's validated
-// CUSTOMER_CHOICE picks, keyed by selectionKey(serviceId, legIndex, resourceType) — the same key
-// the booking write path groups selections by.
+// CUSTOMER_CHOICE picks, keyed by requirement id — the same key the booking write path groups
+// selections by.
 export interface AvailabilityLine {
   service: Service;
   durationMinutes: number;
@@ -22,7 +27,7 @@ export interface AvailabilityLine {
 }
 
 export interface AvailabilityLineOverrides {
-  resourceSelections?: ResourceSelectionInput[];
+  resourceSelections?: ExternalResourceSelection[];
   durationMinutes?: number;
 }
 
@@ -86,43 +91,26 @@ function resolveDurations(
   );
 }
 
-interface LocatedRequirement {
-  legIndex: number | null;
-  requirement: ResourceRequirement;
-}
-
-function locateRequirements(service: Service): LocatedRequirement[] {
-  if (service.legs) {
-    return service.legs.flatMap((leg) =>
-      leg.resourceRequirements.map((requirement) => ({ legIndex: leg.legIndex, requirement })),
-    );
-  }
-  return service.resourceRequirements.map((requirement) => ({ legIndex: null, requirement }));
-}
-
 // A pick is only meaningful against a CUSTOMER_CHOICE requirement of a requested service — the
 // read path is stricter than POST /bookings, which ignores an extraneous entry (its replay of
 // existing assignments needs that), because here a silently-ignored pick would show the customer
 // availability for a resource they never constrained.
 function findPinnableRequirement(
-  requirementsByServiceId: Map<string, LocatedRequirement[]>,
+  requirementsById: Map<string, LocatedRequirement>,
   selection: ResourceSelectionInput,
 ): ResourceRequirement {
-  const located = requirementsByServiceId
-    .get(selection.serviceId)
-    ?.find(
-      (candidate) =>
-        candidate.legIndex === selection.legIndex &&
-        candidate.requirement.type === selection.resourceType &&
-        candidate.requirement.selectionMode === 'CUSTOMER_CHOICE',
+  const located = requirementsById.get(selection.requirementId);
+  if (located?.requirement.selectionMode !== 'CUSTOMER_CHOICE') {
+    throw new BookingServiceResourceTypeUnavailableError(
+      located?.requirement.type ?? 'resource',
+      located?.requirement.label,
     );
-  if (!located) throw new BookingServiceResourceTypeUnavailableError(selection.resourceType);
+  }
   return located.requirement;
 }
 
 function assertPinnableResource(
   resource: Resource | undefined,
-  selection: ResourceSelectionInput,
   requirement: ResourceRequirement,
 ): Resource {
   if (
@@ -130,7 +118,7 @@ function assertPinnableResource(
     resource.type !== requirement.type ||
     !isInResourcePool(requirement.resourcePoolIds, resource.id)
   ) {
-    throw new BookingServiceResourceTypeUnavailableError(selection.resourceType);
+    throw new BookingServiceResourceTypeUnavailableError(requirement.type, requirement.label);
   }
   return resource;
 }
@@ -139,11 +127,19 @@ async function resolvePins(
   resourceRepo: IResourceRepository,
   tenantId: string,
   services: Service[],
-  selections: ResourceSelectionInput[],
+  externalSelections: ExternalResourceSelection[],
 ): Promise<Map<string, Map<string, Resource[]>>> {
-  const requirementsByServiceId = new Map(
-    services.map((service) => [service.id, locateRequirements(service)]),
-  );
+  const selections = resolveResourceSelections(externalSelections, services, {
+    unmatchedLegacy: 'reject',
+  });
+  const requirementsById = new Map<string, LocatedRequirement>();
+  const serviceIdByRequirementId = new Map<string, string>();
+  for (const service of services) {
+    for (const located of locateRequirements(service)) {
+      requirementsById.set(located.requirement.id, located);
+      serviceIdByRequirementId.set(located.requirement.id, service.id);
+    }
+  }
   // One concurrent round of lookups for every distinct picked resource; validation then runs
   // synchronously against the loaded rows.
   const resourceIds = [...new Set(selections.map((selection) => selection.resourceId))];
@@ -154,19 +150,15 @@ async function resolvePins(
   const pinsByServiceId = new Map<string, Map<string, Resource[]>>();
 
   for (const selection of selections) {
-    const requirement = findPinnableRequirement(requirementsByServiceId, selection);
-    const resource = assertPinnableResource(
-      resourceById.get(selection.resourceId),
-      selection,
-      requirement,
-    );
+    const requirement = findPinnableRequirement(requirementsById, selection);
+    const resource = assertPinnableResource(resourceById.get(selection.resourceId), requirement);
 
-    const pins = pinsByServiceId.get(selection.serviceId) ?? new Map<string, Resource[]>();
-    const key = selectionKey(selection.serviceId, selection.legIndex, selection.resourceType);
-    const picked = pins.get(key) ?? [];
+    const serviceId = serviceIdByRequirementId.get(selection.requirementId)!;
+    const pins = pinsByServiceId.get(serviceId) ?? new Map<string, Resource[]>();
+    const picked = pins.get(selection.requirementId) ?? [];
     if (!picked.some((existing) => existing.id === resource.id)) picked.push(resource);
-    pins.set(key, picked);
-    pinsByServiceId.set(selection.serviceId, pins);
+    pins.set(selection.requirementId, picked);
+    pinsByServiceId.set(serviceId, pins);
   }
   return pinsByServiceId;
 }

@@ -46,6 +46,7 @@ describe('resource-requirement-resolution.helpers', () => {
       endsAt: options.endsAt ?? END,
       resourceType: ResourceType.ROOM,
       resourceName: resource.name,
+      requirementId: null,
       legIndex: null,
       quantityPosition: null,
       gapMinutes: null,

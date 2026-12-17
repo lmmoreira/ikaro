@@ -12,6 +12,8 @@ import {
 const requirement = (
   overrides: Partial<HotsiteServiceResourceOptionsRequirement> = {},
 ): HotsiteServiceResourceOptionsRequirement => ({
+  requirementId: 'requirement-1',
+  label: null,
   serviceId: 's1',
   legIndex: null,
   resourceType: 'STAFF',

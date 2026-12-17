@@ -237,6 +237,8 @@ export function toPublicServiceResourceOptionsResponse(
 ): HotsiteServiceResourceOptionsResponse {
   return {
     requirements: result.requirements.map((requirement) => ({
+      requirementId: requirement.requirementId,
+      label: requirement.label,
       serviceId: requirement.serviceId,
       legIndex: requirement.legIndex,
       resourceType: requirement.resourceType as HotsiteServiceResourceRequirement['type'],

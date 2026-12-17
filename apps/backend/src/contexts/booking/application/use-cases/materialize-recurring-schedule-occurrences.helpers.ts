@@ -18,6 +18,7 @@ import {
   ResourceOccupancyCandidate,
 } from '../ports/resource-occupancy-repository.port';
 import { buildLineInputs } from './booking-request.mapper';
+import { persistedRequirementId } from './resource-occupancy-candidate-builders.helpers';
 import { effectiveRequirements } from './recurring-service-requirement.helpers';
 
 export interface MaterializeOccurrencesDeps {
@@ -134,6 +135,7 @@ function buildCandidates(
   return resources.map((resource, index) =>
     buildCandidate(availabilityService, params, occurrence, {
       resource,
+      requirementId: persistedRequirementId(requirements[index]),
       selectionMode: requirements[index].selectionMode,
       isBundleMember: requirements.length > 1,
     }),
@@ -146,6 +148,7 @@ function buildCandidate(
   occurrence: RecurrenceOccurrence,
   held: {
     resource: Resource;
+    requirementId: string | null;
     selectionMode: ResourceRequirementSelectionMode;
     isBundleMember: boolean;
   },
@@ -161,6 +164,7 @@ function buildCandidate(
   );
   return {
     resourceId: resource.id,
+    requirementId: held.requirementId,
     resourceType: resource.type,
     resourceName: resource.name,
     legIndex: null,

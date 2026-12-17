@@ -22,6 +22,7 @@ function occupancyRow(
     resourceId: uuidv7(),
     resourceType: ResourceType.STAFF,
     resourceName: 'Renata Souza',
+    requirementId: null,
     legIndex: null,
     quantityPosition: null,
     startsAt: SCHEDULED_AT,
@@ -157,6 +158,7 @@ describe('buildRescheduleOptions', () => {
         legIndex: 1,
         resourceType: ResourceType.EQUIPMENT,
         resourceName: 'Poltrona 1',
+        requirementId: null,
       }),
     ]);
 

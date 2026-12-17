@@ -23,6 +23,8 @@ function requirement(
   legIndex: number | null,
 ): HotsiteServiceResourceOptionsRequirement {
   return {
+    requirementId: 'requirement-1',
+    label: null,
     serviceId: SERVICE_ID,
     legIndex,
     resourceType,

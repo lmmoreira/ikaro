@@ -98,6 +98,8 @@ const staffService = makeHotsiteService({
 
 function staffOptions(...names: string[]): HotsiteServiceResourceOptionsRequirement {
   return {
+    requirementId: 'requirement-2',
+    label: null,
     serviceId: SVC,
     legIndex: null,
     resourceType: 'STAFF',
@@ -408,6 +410,8 @@ describe('BookingForm — journey picks and conflicts (M23)', () => {
 
   function legRequirement(legIndex: number, resourceType: 'STAFF' | 'EQUIPMENT') {
     return {
+      requirementId: `requirement-leg${legIndex}`,
+      label: null,
       serviceId: JOURNEY,
       legIndex,
       resourceType,

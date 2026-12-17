@@ -39,7 +39,7 @@ import {
 import { BookingSlotConflictService } from '../services/booking-slot-conflict.service';
 import { BookableUntilGuard } from '../services/bookable-until.guard';
 import { RescheduleBookingDto } from '../dtos/reschedule-booking.dto';
-import { toResourceSelections } from './booking-request.mapper';
+import { resolveWriteSelections } from './resource-selection-resolution.helpers';
 import { rescheduleBookingInTransaction } from './reschedule-booking-in-transaction.helpers';
 import { QuoteRevisionResult, resolveRescheduleDurationChange } from './reschedule-quote.helpers';
 
@@ -141,7 +141,7 @@ export class RescheduleBookingUseCase {
           serviceMap,
           newScheduledAt,
           durationChange,
-          overrideSelections: toResourceSelections(input.resourceSelections),
+          overrideSelections: resolveWriteSelections(input.resourceSelections, serviceMap),
           adminNotes: input.adminNotes,
           tenantId: input.tenantId,
           staffId: input.staffId,

@@ -25,7 +25,6 @@ import {
 import { IResourceRepository, RESOURCE_REPOSITORY } from '../ports/resource-repository.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
 import { BookingQuoteService } from '../services/booking-quote.service';
-import { toResourceSelections } from './booking-request.mapper';
 import { GetAvailabilitySummaryDto } from '../dtos/get-availability-summary.dto';
 import { AvailabilityLine, buildAvailabilityLines } from './availability-lines.helpers';
 import { isDegenerateService } from './availability-resource-scope.helpers';
@@ -75,7 +74,7 @@ export class GetAvailabilitySummaryUseCase {
       tenantId,
       services,
       {
-        resourceSelections: toResourceSelections(input.resourceSelections),
+        resourceSelections: input.resourceSelections,
         durationMinutes: input.durationMinutes,
       },
     );

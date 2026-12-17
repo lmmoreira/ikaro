@@ -17,6 +17,7 @@ interface AssignmentByLineRow {
   resource_id: string;
   resource_type: ResourceLineAssignment['resourceType'];
   leg_index: number | null;
+  requirement_id: string | null;
 }
 
 interface BookingImpactRow {
@@ -35,6 +36,7 @@ interface OccupancyByLineRow {
   resource_name_at_assignment: string;
   leg_index: number | null;
   quantity_position: number | null;
+  requirement_id: string | null;
   starts_at: Date;
   ends_at: Date;
   lock_state: ResourceOccupancyLockState;
@@ -90,7 +92,7 @@ export async function queryOccupancyByBookingLines(
     `
     SELECT bla.booking_line_id, ro.resource_id, ro.resource_type,
            ro.resource_name_at_assignment, ro.leg_index, bla.quantity_position,
-           ro.starts_at, ro.ends_at, ro.lock_state, ro.hold_expires_at,
+           bla.requirement_id, ro.starts_at, ro.ends_at, ro.lock_state, ro.hold_expires_at,
            ro.gap_minutes, ro.gap_source
     FROM booking.resource_occupancy ro
     JOIN booking.booking_line_resource_assignments bla
@@ -108,6 +110,7 @@ export async function queryOccupancyByBookingLines(
     resourceName: row.resource_name_at_assignment,
     legIndex: row.leg_index,
     quantityPosition: row.quantity_position,
+    requirementId: row.requirement_id,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     lockState: row.lock_state,
@@ -137,7 +140,7 @@ export async function queryAssignmentsByBookingLines(
 ): Promise<ResourceLineAssignment[]> {
   const rows: AssignmentByLineRow[] = await manager.query(
     `
-    SELECT bla.booking_line_id, ro.resource_id, ro.resource_type, ro.leg_index
+    SELECT bla.booking_line_id, ro.resource_id, ro.resource_type, ro.leg_index, bla.requirement_id
     FROM booking.resource_occupancy ro
     JOIN booking.booking_line_resource_assignments bla
       ON bla.tenant_id = ro.tenant_id AND bla.id = ro.booking_line_resource_assignment_id
@@ -151,6 +154,7 @@ export async function queryAssignmentsByBookingLines(
     resourceId: row.resource_id,
     resourceType: row.resource_type,
     legIndex: row.leg_index,
+    requirementId: row.requirement_id,
   }));
 }
 

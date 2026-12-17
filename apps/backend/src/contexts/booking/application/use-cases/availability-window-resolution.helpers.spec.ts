@@ -59,11 +59,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([service]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([service]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     expect(entries).toHaveLength(1);
     expect(entries[0].map((c) => c.resourceId)).toEqual([active.id]);
@@ -91,11 +93,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([service]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([service]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     expect(entries).toHaveLength(1);
     expect(entries[0].map((c) => c.resourceId)).toEqual([matching.id]);
@@ -117,11 +121,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([service]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([service]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     expect(entries[0]).toHaveLength(2);
     expect(entries[0].every((c) => c.requiredQuantity === 2)).toBe(true);
@@ -138,11 +144,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([service]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([service]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     expect(entries[0]).toEqual([
       {
@@ -161,11 +169,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([service]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([service]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     expect(entries).toEqual([[]]);
   });
@@ -193,11 +203,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([serviceA, serviceB]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([serviceA, serviceB]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     expect(entries).toHaveLength(2);
     expect(entries[0][0]).toMatchObject({
@@ -235,11 +247,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([serviceA, serviceB]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([serviceA, serviceB]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     // First line: no gap applied (not the last line) — ends exactly at +30min.
     expect(entries[0][0].endsAt).toEqual(new Date('2026-06-01T10:30:00.000Z'));
@@ -278,11 +292,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([legged]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([legged]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     expect(entries).toHaveLength(2);
     expect(entries[0][0]).toMatchObject({
@@ -329,11 +345,13 @@ describe('resolveAvailabilityRequirementWindows', () => {
       ])
       .build();
 
-    const entries = await resolveAvailabilityRequirementWindows(
-      CANDIDATE_START,
-      toPlainAvailabilityLines([legged]),
-      createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-    );
+    const entries = (
+      await resolveAvailabilityRequirementWindows(
+        CANDIDATE_START,
+        toPlainAvailabilityLines([legged]),
+        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+      )
+    ).flat();
 
     const [candidates] = entries;
     const lowCandidate = candidates.find((c) => c.resourceId === lowTurnover.id)!;
@@ -426,6 +444,112 @@ describe('isBookingWindowAvailable', () => {
     expect(bothFree).toBe(true);
   });
 
+  describe('an overlap group of several same-type requirements (TD72)', () => {
+    const equipment = (label: string, pool?: string[]) =>
+      ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: 'AUTO_ANY',
+        label,
+        resourcePoolIds: pool ?? null,
+      });
+
+    async function seedKit(): Promise<{
+      first: ReturnType<ResourceBuilder['build']>;
+      second: ReturnType<ResourceBuilder['build']>;
+      resourcesById: Map<string, ReturnType<ResourceBuilder['build']>>;
+    }> {
+      const first = new ResourceBuilder()
+        .withTenantId(TENANT_ID)
+        .withType(ResourceType.EQUIPMENT)
+        .build();
+      const second = new ResourceBuilder()
+        .withTenantId(TENANT_ID)
+        .withType(ResourceType.EQUIPMENT)
+        .build();
+      await resourceRepo.save(first);
+      await resourceRepo.save(second);
+      return {
+        first,
+        second,
+        resourcesById: new Map([
+          [first.id, first],
+          [second.id, second],
+        ]),
+      };
+    }
+
+    const available = (
+      requirements: ResourceRequirement[],
+      resourcesById: Map<string, ReturnType<ResourceBuilder['build']>>,
+      occupied: string[],
+    ) => {
+      const service = new ServiceBuilder()
+        .withDurationMinutes(30)
+        .withResourceRequirements(requirements)
+        .build();
+      return isBookingWindowAvailable(
+        {
+          availabilityService,
+          windowContext: createWindowResolutionContext(
+            resourceRepo,
+            availabilityService,
+            TENANT_ID,
+            0,
+          ),
+          date: '2026-06-01',
+          businessHours: OPEN_ALL_DAY_UTC,
+          loadResourceContext: (id) =>
+            Promise.resolve(contextFor(id, resourcesById, new Set(occupied))),
+        },
+        toPlainAvailabilityLines([service]),
+        CANDIDATE_START,
+        new Map(),
+      );
+    };
+
+    it('is unavailable when two requirements both need the only free resource', async () => {
+      const { second, resourcesById } = await seedKit();
+
+      const result = await available([equipment('Lighting'), equipment('Camera')], resourcesById, [
+        second.id,
+      ]);
+
+      expect(result).toBe(false);
+    });
+
+    it('is available when each requirement can have its own free resource', async () => {
+      const { resourcesById } = await seedKit();
+
+      expect(await available([equipment('Lighting'), equipment('Camera')], resourcesById, [])).toBe(
+        true,
+      );
+    });
+
+    it('re-routes the flexible requirement to the other resource when the narrow one needs this one', async () => {
+      const { first, resourcesById } = await seedKit();
+
+      const result = await available(
+        [equipment('Flexible'), equipment('Narrow', [first.id])],
+        resourcesById,
+        [],
+      );
+
+      expect(result).toBe(true);
+    });
+
+    it('is unavailable when both requirements are limited to the same single resource', async () => {
+      const { first, resourcesById } = await seedKit();
+
+      const result = await available(
+        [equipment('Lighting', [first.id]), equipment('Camera', [first.id])],
+        resourcesById,
+        [],
+      );
+
+      expect(result).toBe(false);
+    });
+  });
+
   describe('WindowResolutionContext sharing (M23-S29)', () => {
     const availabilityService = new AvailabilityService();
     const LATER_START = new Date('2026-06-01T10:00:00.000Z');
@@ -479,11 +603,13 @@ describe('isBookingWindowAvailable', () => {
         ])
         .build();
 
-      const entries = await resolveAvailabilityRequirementWindows(
-        CANDIDATE_START,
-        toPlainAvailabilityLines([roomService, equipmentService]),
-        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
-      );
+      const entries = (
+        await resolveAvailabilityRequirementWindows(
+          CANDIDATE_START,
+          toPlainAvailabilityLines([roomService, equipmentService]),
+          createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+        )
+      ).flat();
 
       expect(entries.map((entry) => entry[0].resourceId)).toEqual([room.id, equipment.id]);
       expect(entries[1][0].startsAt).toEqual(new Date(CANDIDATE_START.getTime() + 30 * 60_000));
@@ -507,11 +633,18 @@ describe('isBookingWindowAvailable', () => {
         ])
         .build();
 
-      const entries = await resolveAvailabilityRequirementWindows(
-        CANDIDATE_START,
-        toPlainAvailabilityLines([service]),
-        createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, TENANT_BUFFER),
-      );
+      const entries = (
+        await resolveAvailabilityRequirementWindows(
+          CANDIDATE_START,
+          toPlainAvailabilityLines([service]),
+          createWindowResolutionContext(
+            resourceRepo,
+            availabilityService,
+            TENANT_ID,
+            TENANT_BUFFER,
+          ),
+        )
+      ).flat();
 
       return entries[0][0].endsAt;
     }

@@ -737,6 +737,7 @@ describe('GetBookingByIdUseCase', () => {
         resourceId: STAFF_ID,
         resourceType: ResourceType.STAFF,
         resourceName: 'Renata Souza',
+        requirementId: null,
         legIndex: null,
         quantityPosition: null,
         selectionMode: 'CUSTOMER_CHOICE',

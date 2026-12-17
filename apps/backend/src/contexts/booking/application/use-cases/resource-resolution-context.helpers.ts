@@ -44,26 +44,17 @@ export interface ResolutionSnapshot {
   activeResourcesByType: Map<ResourceType, Resource[]>;
 }
 
-export function selectionKey(
-  serviceId: string,
-  legIndex: number | null,
-  resourceType: ResourceType,
-): string {
-  return `${serviceId}|${legIndex ?? -1}|${resourceType}`;
-}
-
 // Two lines booking the same service (docs/API_CONTRACTS.md's "duplicates are allowed — two
-// Basic Wash lines = two cars") share one selectionKey(), so a single selectionsByKey.get(key)
+// Basic Wash lines = two cars") share one requirement id, so a single selectionsByKey.get(key)
 // can't tell which occurrence it's for. consumeSelections() instead shifts the next `count` (=
 // requirement.requiredQuantity) ids off the front of that key's submitted-order queue and mutates
 // it in place — mirroring the same "order is preserved" guarantee the API contract already makes
 // for serviceIds, extended to resourceSelections: the Nth occurrence of a duplicated service
 // consumes the Nth batch of that key's submitted selections, in submission order, never the same
 // batch every line resolves against. Called for every requirement regardless of selectionMode —
-// harmless for AUTO_ANY/AUTO_FUNGIBLE_POOL/NONE (which never read chosenResourceIds), and a given
-// (serviceId, legIndex, resourceType) key always maps to exactly one requirement configuration, so
-// it always has exactly one selectionMode: no cross-mode contention over the same queue is
-// possible.
+// harmless for AUTO_ANY/AUTO_FUNGIBLE_POOL/NONE (which never read chosenResourceIds), and a
+// requirement id is exactly one requirement with exactly one selectionMode: no cross-mode
+// contention over the same queue is possible.
 export function consumeSelections(
   selectionsByKey: Map<string, string[]>,
   key: string,

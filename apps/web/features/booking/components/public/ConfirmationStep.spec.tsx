@@ -128,6 +128,8 @@ describe('ConfirmationStep', () => {
         picks={[{ serviceId: bundle.id, legIndex: null, resourceType: 'STAFF', resourceId: 's1' }]}
         requirements={[
           {
+            requirementId: 'requirement-1',
+            label: null,
             serviceId: bundle.id,
             legIndex: null,
             resourceType: 'STAFF',
