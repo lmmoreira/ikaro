@@ -8,6 +8,7 @@ import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/out
 import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
 import { createTestDataSource } from '../../../../test/test-datasource';
@@ -76,9 +77,10 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
     // dedup after the first run's transaction already committed).
     await Promise.all([job.run(NOW_IN), job.run(NOW_IN)]);
 
-    const rows = await ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { eventName: 'BookingReminderDue', tenantId } });
+    const rows = await findOutboxRows(ds, {
+      tenantIds: [tenantId],
+      eventName: 'BookingReminderDue',
+    });
     expect(rows).toHaveLength(1);
 
     // Explicit row id (bypasses the sweep's grace window, which a freshly-inserted row wouldn't
@@ -101,10 +103,12 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
     // even though the row genuinely got published — which is the only invariant this assertion
     // needs to prove (exactly-once delivery of the deduplicated row is covered separately by the
     // toHaveLength(1) row-count assertion above plus the SKIP LOCKED dedup test).
-    const publishedRow = await ds.getRepository(OutboxEventEntity).findOne({
-      where: { id: rows[0].id },
+    const [publishedRow] = await findOutboxRows(ds, {
+      tenantIds: [tenantId],
+      eventName: 'BookingReminderDue',
     });
-    expect(publishedRow!.publishedAt).not.toBeNull();
+    expect(publishedRow.id).toBe(rows[0].id);
+    expect(publishedRow.publishedAt).not.toBeNull();
   });
 
   it('mid-run crash on one tenant leaves the other tenant unaffected; re-run completes only the crashed tenant, no duplicate for the one that already committed', async () => {
@@ -156,7 +160,7 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
       `Booking reminder failed for tenant(s): ${crashingTenantId}`,
     );
 
-    const rowsAfterCrash = await ds.getRepository(OutboxEventEntity).find();
+    const rowsAfterCrash = await findOutboxRows(ds);
     const healthyRowsAfterCrash = rowsAfterCrash.filter((r) => r.tenantId === healthyTenantId);
     const crashingRowsAfterCrash = rowsAfterCrash.filter((r) => r.tenantId === crashingTenantId);
     expect(healthyRowsAfterCrash).toHaveLength(1);
@@ -173,7 +177,7 @@ describe('BookingReminderJob (integration, TD24-S03 cron double-send fix)', () =
     );
     await retryJob.run(NOW_IN);
 
-    const rowsAfterRetry = await ds.getRepository(OutboxEventEntity).find();
+    const rowsAfterRetry = await findOutboxRows(ds);
     const healthyRowsAfterRetry = rowsAfterRetry.filter((r) => r.tenantId === healthyTenantId);
     const crashingRowsAfterRetry = rowsAfterRetry.filter((r) => r.tenantId === crashingTenantId);
     expect(healthyRowsAfterRetry).toHaveLength(1);

@@ -19,6 +19,7 @@ import {
 import { BookingCancelledEventBuilder } from '../../../../test/builders/booking/booking-cancelled-event.builder';
 import { BookingRejectedEventBuilder } from '../../../../test/builders/booking/booking-rejected-event.builder';
 import { BookingRescheduledEventBuilder } from '../../../../test/builders/booking/booking-rescheduled-event.builder';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -161,12 +162,12 @@ describe('MatchAvailabilityAlerts (integration)', () => {
   });
 
   afterAll(async () => {
+    await deleteOutboxRows(ds, [tenantA, tenantB]);
     for (const tenantId of [tenantA, tenantB]) {
       await ds.query(
         'DELETE FROM booking.availability_alert_notification_attempts WHERE tenant_id = $1',
         [tenantId],
       );
-      await ds.getRepository(OutboxEventEntity).delete({ tenantId });
       await ds.getRepository(AvailabilityAlertEntity).delete({ tenantId });
       await ds.getRepository(BookingLineEntity).delete({ tenantId });
       await ds.getRepository(BookingEntity).delete({ tenantId });
@@ -178,12 +179,12 @@ describe('MatchAvailabilityAlerts (integration)', () => {
 
   // Each test starts from no alerts / attempts / outbox rows of its own.
   beforeEach(async () => {
+    await deleteOutboxRows(ds, [tenantA, tenantB]);
     for (const tenantId of [tenantA, tenantB]) {
       await ds.query(
         'DELETE FROM booking.availability_alert_notification_attempts WHERE tenant_id = $1',
         [tenantId],
       );
-      await ds.getRepository(OutboxEventEntity).delete({ tenantId });
       await ds.getRepository(AvailabilityAlertEntity).delete({ tenantId });
     }
   });
@@ -207,7 +208,7 @@ describe('MatchAvailabilityAlerts (integration)', () => {
     );
 
   const matchedEventsOf = async (tenantId: string) =>
-    (await ds.getRepository(OutboxEventEntity).find({ where: { tenantId } })).filter(
+    (await findOutboxRows(ds, { tenantIds: [tenantId] })).filter(
       (row) => row.eventName === 'AvailabilityAlertMatched',
     );
 

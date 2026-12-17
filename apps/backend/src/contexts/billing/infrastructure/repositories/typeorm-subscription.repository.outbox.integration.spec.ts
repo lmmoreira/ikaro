@@ -1,4 +1,4 @@
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
 import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
@@ -13,6 +13,7 @@ import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-even
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmSubscriptionRepository } from './typeorm-subscription.repository';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 // The subscription write and the events the aggregate raised leave one outcome together: both
 // durable on commit, neither on rollback. This runs the REAL outbox publisher (the billing
@@ -21,7 +22,6 @@ describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
   let dataSource: DataSource;
   let txManager: TypeOrmTransactionManager;
   let repo: TypeOrmSubscriptionRepository;
-  let outboxRows: Repository<OutboxEventEntity>;
   const tenants: string[] = [];
 
   const newTenant = (): string => {
@@ -52,14 +52,11 @@ describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
       dataSource.getRepository(SubscriptionEntity),
       new OutboxPublisher(outboxRepo, relay, config),
     );
-    outboxRows = dataSource.getRepository(OutboxEventEntity);
   });
 
   afterEach(async () => {
     if (tenants.length > 0) {
-      await dataSource.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
-        tenants,
-      ]);
+      await deleteOutboxRows(dataSource, tenants);
       await dataSource.query(
         `DELETE FROM "billing"."subscriptions" WHERE "tenant_id" = ANY($1::uuid[])`,
         [tenants],
@@ -84,7 +81,7 @@ describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
 
     const row = await dataSource.getRepository(SubscriptionEntity).findOneByOrFail({ tenantId });
     expect(row).toMatchObject({ status: 'SUSPENDED', suspensionReason: 'OPERATOR' });
-    const events = await outboxRows.find({ where: { tenantId } });
+    const events = await findOutboxRows(dataSource, { tenantIds: [tenantId] });
     expect(events.map((event) => event.eventName)).toEqual(['SubscriptionSuspended']);
     expect(events[0]?.payload).toMatchObject({ correlationId: 'corr-outbox' });
   });
@@ -104,6 +101,6 @@ describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
 
     const row = await dataSource.getRepository(SubscriptionEntity).findOneByOrFail({ tenantId });
     expect(row).toMatchObject({ status: 'ACTIVE', suspensionReason: null, version: 0 });
-    expect(await outboxRows.find({ where: { tenantId } })).toHaveLength(0);
+    expect(await findOutboxRows(dataSource, { tenantIds: [tenantId] })).toHaveLength(0);
   });
 });

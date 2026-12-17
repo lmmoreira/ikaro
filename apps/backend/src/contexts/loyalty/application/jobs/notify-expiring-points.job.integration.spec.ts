@@ -6,6 +6,7 @@ import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/out
 import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
 import { createTestDataSource } from '../../../../test/test-datasource';
@@ -63,9 +64,10 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     // awaits would only prove retry dedup, not the overlapping-run race this test is named for.
     await Promise.all([job.run(now), job.run(now)]);
 
-    const rows = await ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { eventName: 'PointsExpiringSoon', tenantId } });
+    const rows = await findOutboxRows(ds, {
+      tenantIds: [tenantId],
+      eventName: 'PointsExpiringSoon',
+    });
     expect(rows).toHaveLength(1);
 
     // Explicit row id (bypasses the sweep's grace window, which a freshly-inserted row wouldn't
@@ -86,10 +88,12 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     // between insertion and this relay.relay() call, the atomic inline claim correctly returns
     // no row and this test's own eventBus.published would be a false-negative 0,
     // even though the row genuinely got published.
-    const publishedRow = await ds.getRepository(OutboxEventEntity).findOne({
-      where: { id: rows[0].id },
+    const [publishedRow] = await findOutboxRows(ds, {
+      tenantIds: [tenantId],
+      eventName: 'PointsExpiringSoon',
     });
-    expect(publishedRow!.publishedAt).not.toBeNull();
+    expect(publishedRow.id).toBe(rows[0].id);
+    expect(publishedRow.publishedAt).not.toBeNull();
   });
 
   // TD60-S01: one tenant's failure no longer stops the tenants after it, and the retry the rethrow
@@ -119,9 +123,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     );
     const now = new Date();
     const rowsOf = (tenantId: string) =>
-      ds
-        .getRepository(OutboxEventEntity)
-        .find({ where: { eventName: 'PointsExpiringSoon', tenantId } });
+      findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'PointsExpiringSoon' });
 
     await expect(job.run(now)).rejects.toThrow(failingTenantId);
 
@@ -167,9 +169,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
       tenantAccess,
     );
     const rowsOf = (tenantId: string) =>
-      ds
-        .getRepository(OutboxEventEntity)
-        .find({ where: { eventName: 'PointsExpiringSoon', tenantId } });
+      findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'PointsExpiringSoon' });
 
     await job.run(new Date());
 

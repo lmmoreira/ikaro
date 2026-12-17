@@ -11,6 +11,11 @@ import { createTestDataSource } from '../../../../test/test-datasource';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
 import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
+import {
+  deleteOutboxRows,
+  findOutboxRows,
+  OutboxRowView,
+} from '../../../../test/utils/outbox-rows';
 import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
 import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
@@ -58,12 +63,18 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     await dataSource.getRepository(BookingStatusTransitionEntity).delete({ tenantId: TENANT_ID });
     await dataSource.getRepository(BookingLineEntity).delete({ tenantId: TENANT_ID });
     await dataSource.getRepository(BookingEntity).delete({ tenantId: TENANT_ID });
-    await outboxRepo.delete({ tenantId: TENANT_ID });
+    await deleteOutboxRows(dataSource, [TENANT_ID]);
   });
 
   afterAll(async () => {
     await dataSource.destroy();
   });
+
+  async function outboxRow(id: string): Promise<OutboxRowView | undefined> {
+    return (await findOutboxRows(dataSource, { tenantIds: [TENANT_ID] })).find(
+      (row) => row.id === id,
+    );
+  }
 
   function makeRepo(outboxPublisher: OutboxPublisher): TypeOrmBookingRepository {
     return new TypeOrmBookingRepository(
@@ -110,14 +121,14 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     const pendingEventId = booking.domainEvents[0].eventId;
     await repo.save(booking);
 
-    const rowAfterCommit = await outboxRepo.findOne({ where: { id: pendingEventId } });
-    expect(rowAfterCommit).not.toBeNull();
+    const rowAfterCommit = await outboxRow(pendingEventId);
+    expect(rowAfterCommit).toBeDefined();
     expect(rowAfterCommit!.publishedAt).toBeNull();
     expect(eventBus.publishCallCount).toBe(0);
 
     await relay.relay([pendingEventId]);
 
-    const rowAfterRelay = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const rowAfterRelay = await outboxRow(pendingEventId);
     expect(rowAfterRelay!.publishedAt).not.toBeNull();
     expect(eventBus.publishCallCount).toBe(1);
   });
@@ -147,7 +158,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     // for the use case's own txManager.run()) resolves normally despite the failed publish.
     await expect(repo.save(booking)).resolves.toBeUndefined();
 
-    const rowAfterInline = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const rowAfterInline = await outboxRow(pendingEventId);
     expect(rowAfterInline!.publishedAt).toBeNull();
     expect(eventBus.publishCallCount).toBe(1);
 
@@ -160,7 +171,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     // outbox-relay.service.integration.spec.ts's own sweep tests).
     await relay.relay();
 
-    const rowAfterRetry = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const rowAfterRetry = await outboxRow(pendingEventId);
     expect(rowAfterRetry!.publishedAt).not.toBeNull();
     const callsForThisEvent = eventBus.publishAttempts.filter(
       (event) => event.eventId === pendingEventId,
@@ -195,7 +206,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
 
     await Promise.all([relay.relay(), relay.relay()]);
 
-    const row = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const row = await outboxRow(pendingEventId);
     expect(row!.publishedAt).not.toBeNull();
     expect(publishedEventIds.filter((id) => id === pendingEventId)).toHaveLength(1);
   });

@@ -31,6 +31,7 @@ import { TypeOrmProviderHealthRepository } from '../../infrastructure/repositori
 import { TypeOrmSubscriptionRepository } from '../../infrastructure/repositories/typeorm-subscription.repository';
 import { PublishSubscriptionRemindersUseCase } from '../use-cases/publish-subscription-reminders.use-case';
 import { PublishBillingRemindersJob } from './publish-billing-reminders.job';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 const SAO_PAULO = 'America/Sao_Paulo';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -116,16 +117,12 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
   };
 
   const reminderEnvelopes = (tenantId: string) =>
-    ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { tenantId, eventName: 'BillingReminderDue' }, order: { createdAt: 'ASC' } });
+    findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'BillingReminderDue' });
 
   const reminderRows = async (tenantId: string): Promise<string[]> =>
-    (
-      await ds
-        .getRepository(OutboxEventEntity)
-        .find({ where: { tenantId, eventName: 'BillingReminderDue' }, order: { createdAt: 'ASC' } })
-    ).map((row) => row.dedupKey.split(':').slice(3).join(':'));
+    (await findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'BillingReminderDue' })).map(
+      (row) => row.dedupKey.split(':').slice(3).join(':'),
+    );
 
   beforeAll(async () => {
     ds = await createTestDataSource();
@@ -170,9 +167,7 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
   afterEach(async () => {
     delivered.length = 0;
     if (tenants.length > 0) {
-      await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
-        tenants,
-      ]);
+      await deleteOutboxRows(ds, tenants);
       for (const table of [
         'charge_lines',
         'charges',

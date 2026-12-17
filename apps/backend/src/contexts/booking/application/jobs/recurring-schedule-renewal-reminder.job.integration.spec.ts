@@ -7,6 +7,7 @@ import {
   RecurringBookingScheduleBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
@@ -81,9 +82,7 @@ describe('RecurringScheduleRenewalReminderJob (integration)', () => {
   });
 
   afterAll(async () => {
-    await ds
-      .getRepository(OutboxEventEntity)
-      .delete([{ tenantId: tenantA }, { tenantId: tenantB }]);
+    await deleteOutboxRows(ds, [tenantA, tenantB]);
     await ds
       .getRepository(RecurringBookingScheduleEntity)
       .delete([{ tenantId: tenantA }, { tenantId: tenantB }]);
@@ -92,9 +91,7 @@ describe('RecurringScheduleRenewalReminderJob (integration)', () => {
   });
 
   const outboxRows = (tenantId: string) =>
-    ds.getRepository(OutboxEventEntity).find({
-      where: { eventName: 'RecurringScheduleRenewalDue', tenantId },
-    });
+    findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'RecurringScheduleRenewalDue' });
 
   it('picks only the schedule ending in 7 days among 6, 7 and 8, and no ended, cancelled or pending one', async () => {
     const customer = uuidv7();

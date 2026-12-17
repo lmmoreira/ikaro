@@ -39,6 +39,7 @@ import { PlanChangeChargePlanner } from '../services/plan-change-charge-planner.
 import { ProviderChargeReissueService } from '../services/provider-charge-reissue.service';
 import { RecoveryChargePlanner } from '../services/recovery-charge-planner.service';
 import { SavePlanUseCase } from './save-plan.use-case';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 const ZONE = 'America/Sao_Paulo';
 const HOTSITE = { featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const };
@@ -252,16 +253,14 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       correlationId: 'corr-outbox',
     });
 
-    const rows = await world.ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { tenantId: tenant.tenantId } });
+    const rows = await findOutboxRows(world.ds, { tenantIds: [tenant.tenantId] });
     expect(rows.map((row) => row.eventName)).toEqual(['PlanChanged']);
     expect(rows[0].payload).toMatchObject({ correlationId: 'corr-outbox' });
     const items = await world.ds
       .getRepository(SubscriptionItemEntity)
       .find({ where: { tenantId: tenant.tenantId } });
     expect(items.some((item) => item.featureKey === 'BOOKING' && item.endsAt !== null)).toBe(true);
-    await world.ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = $1`, [tenant.tenantId]);
+    await deleteOutboxRows(world.ds, [tenant.tenantId]);
   });
 
   it('B-R1: a save racing the issue job on one subscription serialises: exactly one open invoice for the period, carrying the final selection', async () => {

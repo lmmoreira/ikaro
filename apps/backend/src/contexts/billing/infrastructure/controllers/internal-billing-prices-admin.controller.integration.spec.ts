@@ -25,6 +25,7 @@ import { createBillingIntegrationApp } from '../../../../test/utils/billing-inte
 import { BillingAccountEntity } from '../entities/billing-account.entity';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 const INTERNAL_KEY = 'integ-price-admin-key-integ-price-a'; // ≥32 chars
 const PLATFORM_KEY = 'integ-price-admin-platform-key-integ'; // ≥32 chars
@@ -107,14 +108,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
     return tenantId;
   };
 
-  const outboxRows = (ids: string[]) =>
-    ds.query<
-      { tenant_id: string; event_name: string; payload: { data: Record<string, unknown> } }[]
-    >(
-      `SELECT "tenant_id", "event_name", "payload" FROM "shared"."outbox"
-       WHERE "tenant_id" = ANY($1::uuid[]) ORDER BY "tenant_id"`,
-      [ids],
-    );
+  const outboxRows = (ids: string[]) => findOutboxRows(ds, { tenantIds: ids });
 
   const liveVersions = (featureKey: string, tier: string) =>
     ds.query<
@@ -170,9 +164,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
        SELECT * FROM jsonb_populate_recordset(null::"billing"."feature_price_versions", $1::jsonb)`,
       [JSON.stringify(versionSnapshot)],
     );
-    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
-      tenantIds,
-    ]);
+    await deleteOutboxRows(ds, tenantIds);
     await ds.query(`DELETE FROM "billing"."billing_accounts" WHERE "tenant_id" = ANY($1::uuid[])`, [
       tenantIds,
     ]);
@@ -254,8 +246,8 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
       expect(res.body).toMatchObject({ announced: true });
       const rows = await outboxRows([hotsite, booking, exempt, suspended, otherCountry]);
-      expect(rows.map((r) => r.tenant_id).sort()).toEqual([hotsite, booking].sort());
-      const byTenant = new Map(rows.map((r) => [r.tenant_id, r.payload.data]));
+      expect(rows.map((r) => r.tenantId).sort()).toEqual([hotsite, booking].sort());
+      const byTenant = new Map(rows.map((r) => [r.tenantId, r.payload.data]));
       expect(byTenant.get(hotsite)).toMatchObject({
         batchId: res.body.batchId,
         recipientEmail: 'billing@example.test',
@@ -374,7 +366,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
       await post(ADJUST_URL, adjustBody({ expectedPreviewHash: previewHash })).expect(201);
 
-      expect((await outboxRows([trial, pastDue])).map((r) => r.tenant_id).sort()).toEqual(
+      expect((await outboxRows([trial, pastDue])).map((r) => r.tenantId).sort()).toEqual(
         [trial, pastDue].sort(),
       );
     });
@@ -421,21 +413,14 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
       const rows = await outboxRows(tenantIds);
       expect(rows).toHaveLength(count);
-      expect(new Set(rows.map((r) => r.tenant_id)).size).toBe(count);
+      expect(new Set(rows.map((r) => r.tenantId)).size).toBe(count);
       expect(elapsedMs).toBeLessThan(30_000);
 
       // The real sweep over this test's own rows only: the database is shared with other specs.
       const relay = new OutboxRelayService(
         new ScopedTypeOrmOutboxRepository(
           ds.getRepository(OutboxEventEntity),
-          new Set(
-            (
-              await ds.query<{ id: string }[]>(
-                `SELECT "id" FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`,
-                [tenantIds],
-              )
-            ).map((row) => row.id),
-          ),
+          new Set((await findOutboxRows(ds, { tenantIds })).map((row) => row.id)),
         ),
         new InMemoryEventBus(),
         new InMemoryInboxRepository(),

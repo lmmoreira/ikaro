@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
+import { findOutboxRows, OutboxRowView } from '../../../../test/utils/outbox-rows';
 import { InMemoryNotificationDispatcher } from '../../../../test/infrastructure/in-memory-notification-dispatcher';
 import { createNotificationIntegrationApp } from '../../../../test/utils/notification-integration-app';
 import { TEST_REGISTRATION_ID } from '../../../../test/utils/test-registration-id';
@@ -73,10 +73,11 @@ describe('Story: the first manager invitation can be sent again (integration)', 
       .set('X-Correlation-ID', uuidv7())
       .send({ tenantId, email });
 
-  const invitationRows = async (tenant: ProvisionedTenant): Promise<OutboxEventEntity[]> => {
-    const rows = await ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { tenantId: tenant.tenantId, eventName: 'StaffInvited' } });
+  const invitationRows = async (tenant: ProvisionedTenant): Promise<OutboxRowView[]> => {
+    const rows = await findOutboxRows(ds, {
+      tenantIds: [tenant.tenantId],
+      eventName: 'StaffInvited',
+    });
     return rows.filter((row) => JSON.stringify(row.payload).includes(tenant.staffId));
   };
 
@@ -218,9 +219,7 @@ describe('Story: the first manager invitation can be sent again (integration)', 
 
     expect(body).toEqual({ sent: false, ready: false });
     expect(dispatcher.dispatched).toHaveLength(0);
-    expect(
-      await ds.getRepository(OutboxEventEntity).count({ where: { tenantId: unknownTenantId } }),
-    ).toBe(0);
+    expect(await findOutboxRows(ds, { tenantIds: [unknownTenantId] })).toHaveLength(0);
   });
 
   it('tenant isolation: a resend for tenant A never sends or persists anything for tenant B, which has the same pending email', async () => {

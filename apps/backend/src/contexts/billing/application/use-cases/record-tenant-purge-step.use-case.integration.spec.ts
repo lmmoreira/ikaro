@@ -24,6 +24,7 @@ import {
 import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
 import { FailingOnceOutboxPublisher } from '../../../../test/infrastructure/failing-once-outbox-publisher';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import { TenantPurgeJobEntity } from '../../infrastructure/entities/tenant-purge-job.entity';
 import { TenantPurgeStepEntity } from '../../infrastructure/entities/tenant-purge-step.entity';
@@ -37,12 +38,6 @@ import { RecordTenantPurgeStepUseCase } from './record-tenant-purge-step.use-cas
 // transaction that records the eighth non-root step is the only one that enqueues the root request.
 // The step is built from the participant's stored work result, which this suite seeds with the real
 // work repository (it never takes P-K1 under B-J1).
-interface OutboxRow {
-  readonly event_name: string;
-  readonly tenant_id: string;
-  readonly payload: { readonly data: unknown };
-}
-
 describe('RecordTenantPurgeStepUseCase (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
@@ -82,11 +77,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     participant: PurgeParticipant,
     correlationId = 'corr-step',
   ) => useCase.execute({ ...key, participant, correlationId });
-  const outboxRows = (tenantId: string): Promise<OutboxRow[]> =>
-    ds.query(
-      `SELECT "event_name", "tenant_id", "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1 ORDER BY "created_at", "id"`,
-      [tenantId],
-    );
+  const outboxRows = (tenantId: string) => findOutboxRows(ds, { tenantIds: [tenantId] });
   const stepsOf = (jobId: string) => ds.getRepository(TenantPurgeStepEntity).findBy({ jobId });
   const statusOf = async (jobId: string) =>
     (await ds.getRepository(TenantPurgeJobEntity).findOneByOrFail({ id: jobId })).status;
@@ -109,12 +100,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
   });
 
   afterAll(async () => {
-    // Inline dispatch is on, as in the app: the audit-log consumer claimed these events in the inbox.
-    await ds.query(
-      `DELETE FROM "shared"."inbox" WHERE "event_id" IN (SELECT "id" FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[]))`,
-      [tenants],
-    );
-    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [tenants]);
+    await deleteOutboxRows(ds, tenants);
     await ds.query(`DELETE FROM "shared"."tenant_purge_work" WHERE "tenant_id" = ANY($1)`, [
       tenants,
     ]);
@@ -178,8 +164,8 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     expect(await stepsOf(key.jobId)).toHaveLength(8);
     expect(await outboxRows(key.tenantId)).toEqual([
       expect.objectContaining({
-        event_name: 'TenantPurgeRootRequested',
-        tenant_id: key.tenantId,
+        eventName: 'TenantPurgeRootRequested',
+        tenantId: key.tenantId,
         payload: expect.objectContaining({ data: { purgeJobId: key.jobId } }),
       }),
     ]);

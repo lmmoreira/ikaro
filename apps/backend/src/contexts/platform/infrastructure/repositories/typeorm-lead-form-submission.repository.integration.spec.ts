@@ -7,6 +7,11 @@ import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { AppLogger } from '../../../../shared/observability/app-logger';
+import {
+  deleteOutboxRows,
+  findOutboxRows,
+  OutboxRowView,
+} from '../../../../test/utils/outbox-rows';
 import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
 import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
@@ -62,13 +67,17 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     await dataSource.destroy();
   });
 
+  const outboxRowOf = async (id: string): Promise<OutboxRowView | undefined> =>
+    (await findOutboxRows(dataSource, { tenantIds: [TENANT_A, TENANT_B] })).find(
+      (row) => row.id === id,
+    );
+
   beforeEach(async () => {
     // lead_form_answers' FK carries ON DELETE CASCADE (M20-S12) — deleting the parent
     // lead_form_submissions rows below removes the matching answer rows automatically.
     await entityRepo.delete({ tenantId: TENANT_A });
     await entityRepo.delete({ tenantId: TENANT_B });
-    await outboxRepo.delete({ tenantId: TENANT_A });
-    await outboxRepo.delete({ tenantId: TENANT_B });
+    await deleteOutboxRows(dataSource, [TENANT_A, TENANT_B]);
     await dataSource.getRepository(LeadFormConfigEntity).delete({ tenantId: TENANT_A });
     await dataSource.getRepository(LeadFormConfigEntity).delete({ tenantId: TENANT_B });
   });
@@ -157,8 +166,8 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
 
     await txManager.run(() => repo.save(submission));
 
-    const outboxRow = await outboxRepo.findOne({ where: { id: pendingEventId } });
-    expect(outboxRow).not.toBeNull();
+    const outboxRow = await outboxRowOf(pendingEventId);
+    expect(outboxRow).toBeDefined();
     expect(outboxRow!.tenantId).toBe(TENANT_A);
     expect(outboxRow!.eventName).toBe('LeadFormSubmissionReceived');
 
@@ -219,7 +228,7 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     ).rejects.toThrow('force rollback');
 
     expect(await entityRepo.findOne({ where: { id: submission.id } })).toBeNull();
-    expect(await outboxRepo.findOne({ where: { id: pendingEventId } })).toBeNull();
+    expect(await outboxRowOf(pendingEventId)).toBeUndefined();
   });
 
   it('uses the ambient EntityManager to join an already-open transaction (no nested transaction)', async () => {

@@ -9,6 +9,7 @@ import {
   AvailabilityAlertEntityBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
@@ -68,8 +69,8 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
   });
 
   afterAll(async () => {
+    await deleteOutboxRows(ds, [tenantA, tenantB]);
     for (const tenantId of [tenantA, tenantB]) {
-      await ds.getRepository(OutboxEventEntity).delete({ tenantId });
       await ds.getRepository(AvailabilityAlertEntity).delete({ tenantId });
       await ds.getRepository(ServiceEntity).delete({ tenantId });
     }
@@ -109,9 +110,7 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
     expect((await rowOf(tenantB, overdueB)).status).toBe('EXPIRED');
     expect((await rowOf(tenantA, waitingA)).status).toBe('ACTIVE');
     expect((await rowOf(tenantA, notifiedA)).status).toBe('NOTIFIED');
-    const outbox = await ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: [{ tenantId: tenantA }, { tenantId: tenantB }] });
+    const outbox = await findOutboxRows(ds, { tenantIds: [tenantA, tenantB] });
     const expiredEvents = outbox.filter((row) => row.eventName === 'AvailabilityAlertExpired');
     expect(expiredEvents.map((row) => row.tenantId).sort()).toEqual([tenantA, tenantB].sort());
   });
@@ -130,7 +129,7 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
     );
 
     expect((await rowOf(tenantB, id)).status).toBe('CANCELLED');
-    const outbox = await ds.getRepository(OutboxEventEntity).find({ where: { tenantId: tenantB } });
+    const outbox = await findOutboxRows(ds, { tenantIds: [tenantB] });
     expect(outbox.filter((row) => row.payload['alertId'] === id)).toEqual([]);
     expect((await job.run()).expired).toBe(0);
   });

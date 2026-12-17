@@ -27,6 +27,7 @@ import type { TenantPurgeWorkKey } from '../../shared/purge/tenant-purge-work.ty
 import { FailingOnceOutboxPublisher } from '../infrastructure/failing-once-outbox-publisher';
 import type { RoutingInMemoryEventBus } from '../infrastructure/routing-in-memory-event-bus';
 import { createBillingIntegrationApp } from './billing-integration-app';
+import { deleteOutboxRows, findOutboxRows, type OutboxRowView } from './outbox-rows';
 
 /**
  * The real kit against the shared Testcontainers database (M27-S04 integration and lock specs):
@@ -47,18 +48,12 @@ export interface TenantPurgeWorkWorld {
   /** Fails the next outbox publish, to prove a failure after a write rolls the transaction back. */
   outbox: FailingOnceOutboxPublisher;
   /** Persisted `shared.outbox` rows of one tenant, oldest first. */
-  outboxRows(tenantId: string, eventName?: string): Promise<OutboxRow[]>;
+  outboxRows(tenantId: string, eventName?: string): Promise<OutboxRowView[]>;
   /** The app's advanceable clock (local env), to spend a time budget or expire a lease. */
   clock: AdvanceableClock;
   /** A real table with a `tenant_id`, for erasure against Postgres. */
   probe(table: string): ProbeTable;
   cleanup(): Promise<void>;
-}
-
-export interface OutboxRow {
-  readonly id: string;
-  readonly event_name: string;
-  readonly payload: Record<string, unknown>;
 }
 
 export interface ProbeTable {
@@ -93,12 +88,7 @@ export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld
     service: app.get(TenantPurgeWorkService),
     outbox,
     clock: app.get<AdvanceableClock>(CLOCK),
-    async outboxRows(tenantId, eventName) {
-      return (await ds.query(
-        `SELECT "id", "event_name", "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1 AND ($2::text IS NULL OR "event_name" = $2) ORDER BY "created_at", "id"`,
-        [tenantId, eventName ?? null],
-      )) as OutboxRow[];
-    },
+    outboxRows: (tenantId, eventName) => findOutboxRows(ds, { tenantIds: [tenantId], eventName }),
     probe: (table) => ({
       create: async () => {
         await ds.query(
@@ -150,14 +140,7 @@ export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld
       return rows[0];
     },
     async cleanup() {
-      // Inline dispatch is on, as in the app: the audit-log consumer claimed these events in the inbox.
-      await ds.query(
-        `DELETE FROM "shared"."inbox" WHERE "event_id" IN (SELECT "id" FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[]))`,
-        [tenants],
-      );
-      await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
-        tenants,
-      ]);
+      await deleteOutboxRows(ds, tenants);
       for (const tenantId of tenants) {
         await ds.query(`DELETE FROM "shared"."tenant_purge_work" WHERE "tenant_id" = $1`, [
           tenantId,

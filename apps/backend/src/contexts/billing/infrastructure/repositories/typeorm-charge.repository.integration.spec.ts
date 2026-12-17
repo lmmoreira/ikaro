@@ -18,6 +18,7 @@ import { RecoveryChargeAlreadyOpenError } from '../../domain/errors/recovery-cha
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmChargeRepository } from './typeorm-charge.repository';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 describe('TypeOrmChargeRepository (integration)', () => {
   let dataSource: DataSource;
@@ -63,9 +64,7 @@ describe('TypeOrmChargeRepository (integration)', () => {
 
   afterEach(async () => {
     if (tenants.length > 0) {
-      await dataSource.query(`DELETE FROM shared.outbox WHERE tenant_id = ANY($1::uuid[])`, [
-        tenants,
-      ]);
+      await deleteOutboxRows(dataSource, tenants);
       for (const table of ['charge_lines', 'charges', 'subscription_items', 'subscriptions']) {
         await dataSource.query(`DELETE FROM billing.${table} WHERE tenant_id = ANY($1::uuid[])`, [
           tenants,
@@ -270,8 +269,8 @@ describe('TypeOrmChargeRepository (integration)', () => {
     // The real outbox repository: its insert refuses to run outside a transaction, so these two
     // tests fail if the drain ever moves out of the save's own transaction.
     describe('ChargePaid through the real outbox', () => {
-      const outboxRows = (tenantId: string): Promise<OutboxEventEntity[]> =>
-        dataSource.getRepository(OutboxEventEntity).find({ where: { tenantId } });
+      const outboxRows = (tenantId: string) =>
+        findOutboxRows(dataSource, { tenantIds: [tenantId] });
       const realOutboxRepo = (): TypeOrmChargeRepository => {
         const rows = new TypeOrmOutboxRepository(dataSource.getRepository(OutboxEventEntity));
         return new TypeOrmChargeRepository(dataSource.getRepository(ChargeEntity), {

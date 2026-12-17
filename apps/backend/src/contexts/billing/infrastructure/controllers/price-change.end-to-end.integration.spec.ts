@@ -21,6 +21,7 @@ import { ChargeLineEntity } from '../entities/charge-line.entity';
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
+import { deleteOutboxRows } from '../../../../test/utils/outbox-rows';
 
 const INTERNAL_KEY = 'integ-price-e2e-key-integ-price-e2e-k'; // ≥32 chars
 const PLATFORM_KEY = 'integ-price-e2e-platform-key-integ-p'; // ≥32 chars
@@ -144,7 +145,7 @@ describe('Operator price change, seen by tenants and by the invoice issuer (inte
       [JSON.stringify(versionSnapshot)],
     );
     const ids = [tenantIds];
-    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, ids);
+    await deleteOutboxRows(ds, tenantIds);
     await ds.query(`DELETE FROM "billing"."charge_lines" WHERE "tenant_id" = ANY($1::uuid[])`, ids);
     await ds.query(`DELETE FROM "billing"."charges" WHERE "tenant_id" = ANY($1::uuid[])`, ids);
     await ds.query(

@@ -16,6 +16,7 @@ import {
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { FailingOnceOutboxPublisher } from '../../../../test/infrastructure/failing-once-outbox-publisher';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import { PurgeInProgressError, PurgeNotAllowedError } from '../../domain/errors/purge.errors';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
@@ -31,12 +32,6 @@ const HOUR_MS = 60 * 60 * 1000;
 // Locks B-R1 and B-Q1 (docs/LOCK_CATALOG.md): the admission reads the subscription under its row
 // lock, so a concurrent request, exemption or payment is ordered against it; the one-open-job
 // unique index is the backstop for a second job.
-interface OutboxRow {
-  readonly event_name: string;
-  readonly tenant_id: string;
-  readonly payload: { readonly data: unknown };
-}
-
 describe('RequestTenantPurgeUseCase (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
@@ -59,11 +54,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
   };
   const request = (tenantId: string) =>
     useCase.execute({ tenantId, reason: 'OPERATOR_REQUEST', correlationId: 'corr-request' });
-  const outboxRows = (tenantId: string): Promise<OutboxRow[]> =>
-    ds.query(
-      `SELECT "event_name", "tenant_id", "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1 ORDER BY "created_at", "id"`,
-      [tenantId],
-    );
+  const outboxRows = (tenantId: string) => findOutboxRows(ds, { tenantIds: [tenantId] });
   const jobsOf = (tenantId: string) => ds.getRepository(TenantPurgeJobEntity).findBy({ tenantId });
   const purgeRequestedAt = async (tenantId: string): Promise<Date | null> =>
     (await ds.getRepository(SubscriptionEntity).findOneByOrFail({ tenantId })).purgeRequestedAt;
@@ -85,12 +76,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
   });
 
   afterAll(async () => {
-    // Inline dispatch is on, as in the app: the audit-log consumer claimed these events in the inbox.
-    await ds.query(
-      `DELETE FROM "shared"."inbox" WHERE "event_id" IN (SELECT "id" FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[]))`,
-      [tenants],
-    );
-    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [tenants]);
+    await deleteOutboxRows(ds, tenants);
     await ds.query(`DELETE FROM "billing"."tenant_purge_steps" WHERE "tenant_id" = ANY($1)`, [
       tenants,
     ]);
@@ -117,8 +103,8 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect(await purgeRequestedAt(tenantId)).not.toBeNull();
     expect(await outboxRows(tenantId)).toEqual([
       expect.objectContaining({
-        event_name: 'TenantPurgeRequested',
-        tenant_id: tenantId,
+        eventName: 'TenantPurgeRequested',
+        tenantId,
         payload: expect.objectContaining({
           data: { purgeJobId, reason: 'OPERATOR_REQUEST' },
         }),
@@ -158,7 +144,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect(rejected[0].reason).toBeInstanceOf(PurgeInProgressError);
     expect(await jobsOf(tenantId)).toHaveLength(1);
     expect(
-      (await outboxRows(tenantId)).filter((r) => r.event_name === 'TenantPurgeRequested'),
+      (await outboxRows(tenantId)).filter((r) => r.eventName === 'TenantPurgeRequested'),
     ).toHaveLength(1);
   });
 
@@ -192,7 +178,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     expect(await jobsOf(tenantId)).toHaveLength(0);
     expect(await purgeRequestedAt(tenantId)).toBeNull();
     // Only the holder's own reactivation event exists: the refused request published nothing.
-    expect((await outboxRows(tenantId)).map((r) => r.event_name)).not.toContain(
+    expect((await outboxRows(tenantId)).map((r) => r.eventName)).not.toContain(
       'TenantPurgeRequested',
     );
   });
