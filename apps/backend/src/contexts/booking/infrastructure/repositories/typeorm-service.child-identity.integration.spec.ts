@@ -280,4 +280,38 @@ describe('TypeOrmServiceRepository child identity (integration)', () => {
     expect(flat.legs).toBeNull();
     expect(flat.resourceRequirements).toEqual([]);
   });
+
+  it('reads requirements back in the saved order, not in type or id order', async () => {
+    const active = new Map([
+      [ResourceType.EQUIPMENT, new Set(['equipment-1'])],
+      [ResourceType.STAFF, new Set(['staff-1'])],
+    ]);
+    const service = new ServiceBuilder().withTenantId(TENANT_A).build();
+    service.setResourceRequirements(
+      [
+        { type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' },
+        { type: ResourceType.STAFF, selectionMode: 'AUTO_ANY' },
+      ],
+      active,
+    );
+    await repo.save(service);
+    const stored = await reload(service);
+    expect(stored.resourceRequirements.map((r) => r.type)).toEqual([
+      ResourceType.EQUIPMENT,
+      ResourceType.STAFF,
+    ]);
+
+    const [equipment, staff] = stored.resourceRequirements;
+    stored.setResourceRequirements(
+      [
+        { id: staff.id, type: ResourceType.STAFF, selectionMode: 'AUTO_ANY' },
+        { id: equipment.id, type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' },
+      ],
+      active,
+    );
+    await repo.save(stored);
+
+    const reordered = await reload(stored);
+    expect(reordered.resourceRequirements.map((r) => r.id)).toEqual([staff.id, equipment.id]);
+  });
 });
