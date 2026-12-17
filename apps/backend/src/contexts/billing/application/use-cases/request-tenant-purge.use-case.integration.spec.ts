@@ -85,6 +85,11 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
   });
 
   afterAll(async () => {
+    // Inline dispatch is on, as in the app: the audit-log consumer claimed these events in the inbox.
+    await ds.query(
+      `DELETE FROM "shared"."inbox" WHERE "event_id" IN (SELECT "id" FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[]))`,
+      [tenants],
+    );
     await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [tenants]);
     await ds.query(`DELETE FROM "billing"."tenant_purge_steps" WHERE "tenant_id" = ANY($1)`, [
       tenants,
