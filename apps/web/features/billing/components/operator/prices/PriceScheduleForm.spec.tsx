@@ -3,12 +3,15 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorPrice } from '../../../test/operator-test-data';
 import { PriceScheduleForm } from './PriceScheduleForm';
 import { pickOperatorDay } from '../pick-operator-day';
+import { countrySpec } from '@ikaro/i18n';
+import { toISODateInTimezone } from '@/shared/lib/formatting/date-utils';
+import { earliestEffectiveDate } from '../../../model/price-change';
 
 const api = vi.hoisted(() => ({
   getOperatorPrices: vi.fn(),
@@ -40,19 +43,19 @@ const renderForm = (featureKey = 'HOTSITE', tier = 'STANDARD') =>
     contextWrapper: Providers,
   });
 
+// The earliest effective date the form allows, read from the same clock and zone as the form at
+// the moment of use: the specs pick it and expect it back, so no calendar day is written in them.
+const earliest = () =>
+  earliestEffectiveDate(toISODateInTimezone(new Date(), countrySpec('BR').defaultTimezone), true);
+
 async function fill(user: ReturnType<typeof userEvent.setup>, amount = '54,00') {
   await screen.findByTestId('schedule-amount');
   await user.type(screen.getByTestId('schedule-amount'), amount);
-  pickOperatorDay('schedule-effective', 25);
+  pickOperatorDay('schedule-effective', Number(earliest().slice(8)));
   await user.type(screen.getByTestId('schedule-reason'), 'Correção de tabela');
 }
 
-// The earliest effective date is 40 days after "today" and the tests pick day 25 of the month the
-// calendar opens on, so the clock is pinned: the real date would move that month and the expected
-// `2027-01-25` with it.
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-10T12:00:00.000Z'));
   for (const fn of Object.values(api)) fn.mockReset();
   router.push.mockReset();
   api.getOperatorPrices.mockResolvedValue({
@@ -73,10 +76,6 @@ beforeEach(() => {
     affectedTenants: 9,
     announced: true,
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe('PriceScheduleForm', () => {
@@ -105,7 +104,7 @@ describe('PriceScheduleForm', () => {
       tier: 'STANDARD',
       countryCode: 'BR',
       amountMinor: 5400,
-      effectiveFrom: '2027-01-25',
+      effectiveFrom: earliest(),
       reason: 'Correção de tabela',
     });
     expect(api.applyOperatorSchedule).not.toHaveBeenCalled();
@@ -121,12 +120,12 @@ describe('PriceScheduleForm', () => {
 
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(api.applyOperatorSchedule).toHaveBeenCalledWith(
-      expect.objectContaining({ amountMinor: 5400, effectiveFrom: '2027-01-25' }),
+      expect.objectContaining({ amountMinor: 5400, effectiveFrom: earliest() }),
     );
     const target = router.push.mock.calls[0]?.[0] as string;
     expect(target).toContain('done=schedule');
     expect(target).toContain('amount=5400');
-    expect(target).toContain('date=2027-01-25');
+    expect(target).toContain(`date=${earliest()}`);
     expect(target).toContain('tenants=9');
   });
 
@@ -151,7 +150,7 @@ describe('PriceScheduleForm', () => {
       affectedTenants: 9,
       currency: 'BRL',
       amountMinor: 5400,
-      effectiveFrom: '2027-01-25',
+      effectiveFrom: earliest(),
     });
     await user.click(await screen.findByTestId('schedule-apply'));
 
@@ -159,7 +158,7 @@ describe('PriceScheduleForm', () => {
     expect(api.applyOperatorSchedule).toHaveBeenCalledWith(
       expect.objectContaining({
         amountMinor: 5400,
-        effectiveFrom: '2027-01-25',
+        effectiveFrom: earliest(),
         reason: 'Correção de tabela',
       }),
     );
@@ -183,7 +182,7 @@ describe('PriceScheduleForm', () => {
       renderForm();
       await screen.findByTestId('schedule-amount');
       if (amount !== '') await user.type(screen.getByTestId('schedule-amount'), amount);
-      pickOperatorDay('schedule-effective', 25);
+      pickOperatorDay('schedule-effective', Number(earliest().slice(8)));
       await user.type(screen.getByTestId('schedule-reason'), 'x');
 
       await user.click(screen.getByTestId('schedule-preview'));

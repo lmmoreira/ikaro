@@ -3,13 +3,16 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BillingOperatorAdjustPreviewResponse } from '@ikaro/types';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorPrice } from '../../../test/operator-test-data';
 import { PriceAdjustPage } from './PriceAdjustPage';
 import { pickOperatorDay } from '../pick-operator-day';
+import { countrySpec } from '@ikaro/i18n';
+import { toISODateInTimezone } from '@/shared/lib/formatting/date-utils';
+import { earliestEffectiveDate } from '../../../model/price-change';
 
 const api = vi.hoisted(() => ({
   getOperatorPrices: vi.fn(),
@@ -50,19 +53,19 @@ const PREVIEW: BillingOperatorAdjustPreviewResponse = {
 
 const problem = (code: string, status = 422) => new ApiError(status, 'Problem', { code });
 
+// The earliest effective date the form allows, read from the same clock and zone as the form at
+// the moment of use: the specs pick it and expect it back, so no calendar day is written in them.
+const earliest = () =>
+  earliestEffectiveDate(toISODateInTimezone(new Date(), countrySpec('BR').defaultTimezone), true);
+
 async function fill(user: ReturnType<typeof userEvent.setup>, percent = '10') {
   await screen.findByTestId('adjust-percent');
   await user.type(screen.getByTestId('adjust-percent'), percent);
-  pickOperatorDay('adjust-effective', 25);
+  pickOperatorDay('adjust-effective', Number(earliest().slice(8)));
   await user.type(screen.getByTestId('adjust-reason'), 'Reajuste anual');
 }
 
-// The earliest effective date is 40 days after "today" and the tests pick day 25 of the month the
-// calendar opens on, so the clock is pinned: the real date would move that month and the expected
-// `2027-01-25` with it.
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-10T12:00:00.000Z'));
   for (const fn of Object.values(api)) fn.mockReset();
   router.push.mockReset();
   api.getOperatorPrices.mockResolvedValue({
@@ -81,10 +84,6 @@ beforeEach(() => {
 
 const renderPage = () =>
   renderWithIntl(<PriceAdjustPage countryCode="BR" />, { contextWrapper: Providers });
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe('PriceAdjustPage', () => {
   it('NEGATIVE: waits for the price list, with no form to preview from', async () => {
@@ -136,7 +135,7 @@ describe('PriceAdjustPage', () => {
       expect.objectContaining({
         percent: 10,
         roundToMinor: 1,
-        effectiveFrom: '2027-01-25',
+        effectiveFrom: earliest(),
         reason: 'Reajuste anual',
         expectedPreviewHash: 'hash-1',
       }),
@@ -155,7 +154,7 @@ describe('PriceAdjustPage', () => {
       countryCode: 'BR',
       percent: 10,
       roundToMinor: 1,
-      effectiveFrom: '2027-01-25',
+      effectiveFrom: earliest(),
       reason: 'Reajuste anual',
       exclude: [],
     });
@@ -199,7 +198,7 @@ describe('PriceAdjustPage', () => {
       countryCode: 'BR',
       percent: 10,
       roundToMinor: 1,
-      effectiveFrom: '2027-01-25',
+      effectiveFrom: earliest(),
       reason: 'Reajuste anual',
       exclude: [],
       expectedPreviewHash: 'hash-1',
