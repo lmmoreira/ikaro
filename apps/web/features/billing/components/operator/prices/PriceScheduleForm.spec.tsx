@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/lib/api/errors';
 import { makeTestQueryClient, renderWithIntl } from '@/test-utils';
 import { makeOperatorPrice } from '../../../test/operator-test-data';
@@ -47,7 +47,12 @@ async function fill(user: ReturnType<typeof userEvent.setup>, amount = '54,00') 
   await user.type(screen.getByTestId('schedule-reason'), 'Correção de tabela');
 }
 
+// The earliest effective date is 40 days after "today" and the tests pick day 25 of the month the
+// calendar opens on, so the clock is pinned: the real date would move that month and the expected
+// `2027-01-25` with it.
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-10T12:00:00.000Z'));
   for (const fn of Object.values(api)) fn.mockReset();
   router.push.mockReset();
   api.getOperatorPrices.mockResolvedValue({
@@ -68,6 +73,10 @@ beforeEach(() => {
     affectedTenants: 9,
     announced: true,
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('PriceScheduleForm', () => {
