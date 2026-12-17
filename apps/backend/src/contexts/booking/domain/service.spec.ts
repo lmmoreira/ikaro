@@ -26,15 +26,15 @@ import { ActiveResourceIdsByType } from './resource-requirement-availability';
 import { CreateResourceRequirementProps, ResourceRequirement } from './resource-requirement';
 import { ResourceType } from './resource.types';
 import { Service } from './service.aggregate';
-import { ServiceLegDraft } from './service-requirement-identity';
+import { ServiceLegInput } from './service-requirement-identity';
 
-// The aggregate setters take drafts (no id), the shape an API request has: the aggregate decides
-// which stored requirement or leg a draft is, so these helpers must not mint an id.
+// The aggregate setters take inputs (no id), the shape an API request has: the aggregate decides
+// which stored requirement or leg a input is, so these helpers must not mint an id.
 function requirement(type: ResourceType = ResourceType.STAFF): CreateResourceRequirementProps {
   return { type, selectionMode: 'CUSTOMER_CHOICE' };
 }
 
-function leg(legIndex: number, type: ResourceType = ResourceType.ROOM): ServiceLegDraft {
+function leg(legIndex: number, type: ResourceType = ResourceType.ROOM): ServiceLegInput {
   return {
     legIndex,
     name: `Etapa ${legIndex}`,

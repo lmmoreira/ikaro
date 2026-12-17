@@ -1,20 +1,20 @@
 import {
   ResourceRequirementSchema,
   ServiceLegSchema,
-  toResourceRequirementDraft,
-  toServiceLegDraft,
+  toResourceRequirementInput,
+  toServiceLegInput,
 } from './resource-requirement.dto';
 
 const REQUIREMENT_ID = '0194b3a0-0000-7000-8000-000000000001';
 
-describe('resource requirement drafts (TD72)', () => {
+describe('resource requirement inputs (TD72)', () => {
   it('leaves id and label absent when the request omitted them', () => {
     const dto = ResourceRequirementSchema.parse({ type: 'STAFF', selectionMode: 'AUTO_ANY' });
 
-    const draft = toResourceRequirementDraft(dto);
+    const input = toResourceRequirementInput(dto);
 
-    expect('id' in draft).toBe(false);
-    expect('label' in draft).toBe(false);
+    expect('id' in input).toBe(false);
+    expect('label' in input).toBe(false);
   });
 
   it('keeps an explicit null label as null, distinct from an omitted one', () => {
@@ -24,7 +24,7 @@ describe('resource requirement drafts (TD72)', () => {
       label: null,
     });
 
-    expect(toResourceRequirementDraft(dto).label).toBeNull();
+    expect(toResourceRequirementInput(dto).label).toBeNull();
   });
 
   it('keeps the supplied id and a trimmed label', () => {
@@ -35,13 +35,13 @@ describe('resource requirement drafts (TD72)', () => {
       label: '  Studio  ',
     });
 
-    const draft = toResourceRequirementDraft(dto);
+    const input = toResourceRequirementInput(dto);
 
-    expect(draft.id).toBe(REQUIREMENT_ID);
-    expect(draft.label).toBe('Studio');
+    expect(input.id).toBe(REQUIREMENT_ID);
+    expect(input.label).toBe('Studio');
   });
 
-  it('carries each leg id, and its nested requirement drafts, without minting any', () => {
+  it('carries each leg id, and its nested requirement inputs, without minting any', () => {
     const dto = ServiceLegSchema.parse({
       legIndex: 0,
       name: 'Sauna',
@@ -50,9 +50,9 @@ describe('resource requirement drafts (TD72)', () => {
       transitionGapAfterMinutes: 0,
     });
 
-    const draft = toServiceLegDraft(dto);
+    const input = toServiceLegInput(dto);
 
-    expect('id' in draft).toBe(false);
-    expect('id' in draft.resourceRequirements[0]).toBe(false);
+    expect('id' in input).toBe(false);
+    expect('id' in input.resourceRequirements[0]).toBe(false);
   });
 });

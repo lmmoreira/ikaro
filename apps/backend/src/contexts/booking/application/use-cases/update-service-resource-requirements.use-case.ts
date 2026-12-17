@@ -5,7 +5,7 @@ import {
 } from '../../../../shared/ports/transaction-manager.port';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { ResourceRequirementProps } from '../../domain/resource-requirement';
-import { toResourceRequirementDraft } from '../dtos/resource-requirement.dto';
+import { toResourceRequirementInput } from '../dtos/resource-requirement.dto';
 import { UpdateServiceResourceRequirementsDto } from '../dtos/update-service-resource-requirements.dto';
 import { BOOKING_PLATFORM_PORT, IBookingPlatformPort } from '../ports/booking-platform.port';
 import { IResourceRepository, RESOURCE_REPOSITORY } from '../ports/resource-repository.port';
@@ -35,7 +35,7 @@ export class UpdateServiceResourceRequirementsUseCase {
     input: UpdateServiceResourceRequirementsUseCaseInput,
   ): Promise<UpdateServiceResourceRequirementsUseCaseResult> {
     const { id, tenantId } = input;
-    const requirements = input.resourceRequirements.map(toResourceRequirementDraft);
+    const requirements = input.resourceRequirements.map(toResourceRequirementInput);
 
     const service = await this.txManager.run(async () => {
       // findByIdForUpdate (not findById) — closes the lost-update race between two concurrent

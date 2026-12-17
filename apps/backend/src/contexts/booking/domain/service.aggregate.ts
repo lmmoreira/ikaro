@@ -31,7 +31,7 @@ import { CreateResourceRequirementProps, ResourceRequirement } from './resource-
 import {
   reconcileLegs,
   reconcileRequirements,
-  ServiceLegDraft,
+  ServiceLegInput,
 } from './service-requirement-identity';
 import { ServiceLeg } from './service-leg';
 import { computeLegsTotalSpanMinutes } from './service-leg-span';
@@ -255,33 +255,33 @@ export class Service extends AggregateRoot {
   // this endpoint, asymmetric with setLegs() below (UC-050/051 A2 vs. UC-052 step 3).
   // activeResourceIdsByType is resolved by the caller (IResourceRepository.findByTenant).
   setResourceRequirements(
-    drafts: CreateResourceRequirementProps[],
+    inputs: CreateResourceRequirementProps[],
     activeResourceIdsByType: ActiveResourceIdsByType,
   ): void {
     if (this.props.bookingModel !== 'APPOINTMENT') {
       throw new BookingServiceBookingModelMismatchError(this.props.id);
     }
     if (this.props.legs !== null) throw new BookingServiceHasLegsError(this.props.id);
-    const requirements = reconcileRequirements(drafts, this.props.resourceRequirements);
+    const requirements = reconcileRequirements(inputs, this.props.resourceRequirements);
     assertResourceRequirementsAvailable(requirements, activeResourceIdsByType);
     this.props.resourceRequirements = requirements;
     this.props.updatedAt = new Date();
     this.childrenDirty = true;
   }
 
-  setLegs(drafts: ServiceLegDraft[], activeResourceIdsByType: ActiveResourceIdsByType): number {
+  setLegs(inputs: ServiceLegInput[], activeResourceIdsByType: ActiveResourceIdsByType): number {
     if (this.props.bookingModel !== 'APPOINTMENT') {
       throw new BookingServiceBookingModelMismatchError(this.props.id);
     }
-    if (drafts.length < 2) throw new BookingServiceLegsTooFewError();
+    if (inputs.length < 2) throw new BookingServiceLegsTooFewError();
     if (this.props.bookingPolicy.durationPolicy === 'CUSTOMER_SELECTED') {
       throw new BookingServiceLegsCustomDurationConflictError(this.props.id);
     }
-    const legIndexes = drafts.map((leg) => leg.legIndex);
+    const legIndexes = inputs.map((leg) => leg.legIndex);
     if (new Set(legIndexes).size !== legIndexes.length) {
       throw new ServiceLegInvalidError('duplicate-leg-index');
     }
-    const legs = reconcileLegs(drafts, this.props.legs ?? []);
+    const legs = reconcileLegs(inputs, this.props.legs ?? []);
     for (const leg of legs) {
       assertResourceRequirementsAvailable(leg.resourceRequirements, activeResourceIdsByType);
     }

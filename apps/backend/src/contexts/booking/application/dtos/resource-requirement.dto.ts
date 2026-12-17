@@ -7,7 +7,7 @@ import {
 import { ClassResourceSlot } from '../../domain/class-resource-slot';
 import { CreateResourceRequirementProps } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
-import { ServiceLegDraft } from '../../domain/service-requirement-identity';
+import { ServiceLegInput } from '../../domain/service-requirement-identity';
 
 // Shared by create-service/update-service (flat requirement), update-service-resource-requirements,
 // and update-service-legs (nested per-leg requirements) — one Zod shape, not four independent
@@ -21,17 +21,17 @@ export type ClassResourceSlotDto = z.infer<typeof ClassResourceSlotSchema>;
 
 // dto.type is the Zod schema's plain string-literal union — TS string enums are nominally
 // typed, so a validated literal needs this explicit bridge to the domain's ResourceType enum
-// (same pattern as CreateResourceUseCase's own input.type cast). The drafts keep `id`/`label`
+// (same pattern as CreateResourceUseCase's own input.type cast). The inputs keep `id`/`label`
 // exactly as sent (absent stays undefined): Service.setResourceRequirements()/setLegs() reconcile
 // them against the stored requirements, so nothing here may mint an id or default a label.
-export function toResourceRequirementDraft(
+export function toResourceRequirementInput(
   dto: ResourceRequirementDto,
 ): CreateResourceRequirementProps {
   return { ...dto, type: dto.type as ResourceType };
 }
 
-export function toServiceLegDraft(dto: ServiceLegDto): ServiceLegDraft {
-  return { ...dto, resourceRequirements: dto.resourceRequirements.map(toResourceRequirementDraft) };
+export function toServiceLegInput(dto: ServiceLegDto): ServiceLegInput {
+  return { ...dto, resourceRequirements: dto.resourceRequirements.map(toResourceRequirementInput) };
 }
 
 export function toClassResourceSlot(dto: ClassResourceSlotDto): ClassResourceSlot {

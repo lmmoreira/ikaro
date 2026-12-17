@@ -42,6 +42,8 @@ function managerStoring(stored: StoredRows): {
   const save = jest.fn().mockResolvedValue(undefined);
   const remove = jest.fn().mockResolvedValue(undefined);
   return {
+    // EntityManager is a large TypeORM class the sync only calls three methods on (find, save, delete),
+    // so a three-method stub cast to it is the intended test double; nothing here hides a type error.
     manager: { find, save, delete: remove } as unknown as EntityManager,
     find,
     save,

@@ -112,7 +112,7 @@ describe('reconcileLegs()', () => {
     durationMinutes: 30,
     resourceRequirements: [equipment],
   });
-  const draft = (id: string | undefined, legIndex: number, type: ResourceType, reqId?: string) => ({
+  const input = (id: string | undefined, legIndex: number, type: ResourceType, reqId?: string) => ({
     id,
     legIndex,
     name: `Leg ${legIndex}`,
@@ -122,7 +122,7 @@ describe('reconcileLegs()', () => {
 
   it('keeps leg and nested requirement ids for id-less legs matched by legIndex', () => {
     const [a, b] = reconcileLegs(
-      [draft(undefined, 0, ResourceType.STAFF), draft(undefined, 1, ResourceType.EQUIPMENT)],
+      [input(undefined, 0, ResourceType.STAFF), input(undefined, 1, ResourceType.EQUIPMENT)],
       [leg0, leg1],
     );
     expect(a.id).toBe('leg-0');
@@ -133,7 +133,7 @@ describe('reconcileLegs()', () => {
 
   it('moves a leg to another index when it is sent by id', () => {
     const [moved] = reconcileLegs(
-      [draft('leg-0', 5, ResourceType.STAFF), draft('leg-1', 1, ResourceType.EQUIPMENT)],
+      [input('leg-0', 5, ResourceType.STAFF), input('leg-1', 1, ResourceType.EQUIPMENT)],
       [leg0, leg1],
     );
     expect(moved.id).toBe('leg-0');
@@ -142,24 +142,24 @@ describe('reconcileLegs()', () => {
   });
 
   it('treats an id-less leg at a new index as a new leg with new nested ids', () => {
-    const [created] = reconcileLegs([draft(undefined, 7, ResourceType.STAFF)], [leg0, leg1]);
+    const [created] = reconcileLegs([input(undefined, 7, ResourceType.STAFF)], [leg0, leg1]);
     expect(created.id).not.toBe('leg-0');
     expect(created.resourceRequirements[0].id).not.toBe('req-staff');
   });
 
   it('rejects a leg id the service does not hold and a requirement id of another leg', () => {
-    expect(() => reconcileLegs([draft('nope', 0, ResourceType.STAFF)], [leg0])).toThrow(
+    expect(() => reconcileLegs([input('nope', 0, ResourceType.STAFF)], [leg0])).toThrow(
       ServiceLegInvalidError,
     );
     expect(() =>
-      reconcileLegs([draft('leg-0', 0, ResourceType.STAFF, 'req-equipment')], [leg0, leg1]),
+      reconcileLegs([input('leg-0', 0, ResourceType.STAFF, 'req-equipment')], [leg0, leg1]),
     ).toThrow(ResourceRequirementInvalidError);
   });
 
   it('rejects a leg id supplied twice', () => {
     expect(() =>
       reconcileLegs(
-        [draft('leg-0', 0, ResourceType.STAFF), draft('leg-0', 1, ResourceType.STAFF)],
+        [input('leg-0', 0, ResourceType.STAFF), input('leg-0', 1, ResourceType.STAFF)],
         [leg0],
       ),
     ).toThrow(ServiceLegInvalidError);

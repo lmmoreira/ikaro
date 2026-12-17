@@ -1,32 +1,71 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ResourceEntityBuilder, ServiceBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { ClassResourceSlot } from '../../domain/class-resource-slot';
 import { ResourceRequirementInvalidError } from '../../domain/errors/booking-service.error';
 import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import { ResourceEntity } from '../entities/resource.entity';
+import { ServiceClassResourcePoolEntity } from '../entities/service-class-resource-pool.entity';
+import {
+  ServiceLegEntity,
+  ServiceLegResourceRequirementEntity,
+  ServiceLegResourceRequirementPoolEntity,
+} from '../entities/service-leg.entity';
+import {
+  ServiceResourceRequirementEntity,
+  ServiceResourceRequirementPoolEntity,
+} from '../entities/service-resource-requirement.entity';
 import { ServiceEntity } from '../entities/service.entity';
 import { TypeOrmServiceRepository } from './typeorm-service.repository';
 
 // TD72 Story 0: a requirement and a leg keep their ids across saves (diff on id, real Postgres).
+// Pool rows first, then the rows they hang off, so no foreign key blocks a delete.
+const CHILD_ENTITIES_DELETE_ORDER = [
+  ServiceResourceRequirementPoolEntity,
+  ServiceLegResourceRequirementPoolEntity,
+  ServiceClassResourcePoolEntity,
+  ServiceLegResourceRequirementEntity,
+  ServiceLegEntity,
+  ServiceResourceRequirementEntity,
+];
+
 describe('TypeOrmServiceRepository child identity (integration)', () => {
   const TENANT_A = '00000000-0000-7000-8000-0000000072a0';
   const TENANT_B = '00000000-0000-7000-8000-0000000072b0';
+  let app: INestApplication;
   let dataSource: DataSource;
   let repo: TypeOrmServiceRepository;
 
+  // Both tenants are fixed ids shared with every other spec of the run, so setup and teardown
+  // remove everything this spec seeds, services before resources (the pool rows reference both).
+  async function cleanFixtures(): Promise<void> {
+    for (const tenantId of [TENANT_A, TENANT_B]) {
+      for (const entity of CHILD_ENTITIES_DELETE_ORDER) {
+        await dataSource.getRepository(entity).delete({ tenantId });
+      }
+      await dataSource.getRepository(ServiceEntity).delete({ tenantId });
+      await dataSource.getRepository(ResourceEntity).delete({ tenantId });
+    }
+  }
+
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
+    ({ app, ds: dataSource } = await createBookingIntegrationApp());
     repo = new TypeOrmServiceRepository(
       dataSource.getRepository(ServiceEntity),
       new InMemoryTenantSettingsPort(),
     );
+    await cleanFixtures();
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    try {
+      await cleanFixtures();
+    } finally {
+      await app.close();
+    }
   });
 
   const active = (...types: ResourceType[]) =>

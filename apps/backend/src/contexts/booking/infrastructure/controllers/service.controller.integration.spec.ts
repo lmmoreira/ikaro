@@ -1117,6 +1117,210 @@ describe('ServiceController (integration)', () => {
     });
   });
 
+  // ─── Requirement and leg identity over HTTP (TD72 Story 0) ──────────────────
+
+  describe('requirement and leg identity (TD72)', () => {
+    const guest = (tenantId: string) => ({
+      'x-tenant-id': tenantId,
+      'x-correlation-id': 'test-correlation-id',
+    });
+
+    async function createResource(tenantId: string, type: string, name: string): Promise<string> {
+      const { body } = await request(app.getHttpServer())
+        .post('/resources')
+        .set(actorHeaders(tenantId, MANAGER_ID))
+        .send({ type, name })
+        .expect(201);
+      return body.id as string;
+    }
+
+    async function createService(tenantId: string): Promise<string> {
+      const { body } = await request(app.getHttpServer())
+        .post('/services')
+        .set(actorHeaders(tenantId, MANAGER_ID))
+        .send(validBody)
+        .expect(201);
+      return body.id as string;
+    }
+
+    const patchRequirements = (
+      tenantId: string,
+      serviceId: string,
+      resourceRequirements: object[],
+    ) =>
+      request(app.getHttpServer())
+        .patch(`/services/${serviceId}/resource-requirements`)
+        .set(actorHeaders(tenantId, MANAGER_ID))
+        .send({ resourceRequirements });
+
+    const putLegs = (tenantId: string, serviceId: string, legs: object[]) =>
+      request(app.getHttpServer())
+        .put(`/services/${serviceId}/legs`)
+        .set(actorHeaders(tenantId, MANAGER_ID))
+        .send({ legs });
+
+    async function seededService(): Promise<{ tenant: string; serviceId: string }> {
+      const tenant = await provisionTenant();
+      await createResource(tenant, 'ROOM', 'Sala 1');
+      await createResource(tenant, 'EQUIPMENT', 'Máquina 1');
+      return { tenant, serviceId: await createService(tenant) };
+    }
+
+    const idsOf = (items: { id: string }[]) => items.map((item) => item.id);
+
+    it('keeps requirement ids and the stored label across an id-less edit, and null clears the label', async () => {
+      const { tenant, serviceId } = await seededService();
+      const { body: first } = await patchRequirements(tenant, serviceId, [
+        { type: 'EQUIPMENT', selectionMode: 'AUTO_ANY', label: 'Camera' },
+        { type: 'ROOM', selectionMode: 'AUTO_ANY' },
+      ]).expect(200);
+      expect(first.resourceRequirements.map((r: { label: string | null }) => r.label)).toEqual([
+        'Camera',
+        null,
+      ]);
+
+      const { body: legacy } = await patchRequirements(tenant, serviceId, [
+        { type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+        { type: 'ROOM', selectionMode: 'AUTO_ANY' },
+      ]).expect(200);
+      expect(idsOf(legacy.resourceRequirements)).toEqual(idsOf(first.resourceRequirements));
+      expect(legacy.resourceRequirements[0].label).toBe('Camera');
+
+      const { body: cleared } = await patchRequirements(tenant, serviceId, [
+        {
+          id: first.resourceRequirements[0].id,
+          type: 'EQUIPMENT',
+          selectionMode: 'AUTO_ANY',
+          label: null,
+        },
+        { type: 'ROOM', selectionMode: 'AUTO_ANY' },
+      ]).expect(200);
+      expect(cleared.resourceRequirements[0].label).toBeNull();
+      expect(idsOf(cleared.resourceRequirements)).toEqual(idsOf(first.resourceRequirements));
+    });
+
+    it('rejects with 422 an id the service does not hold, an id sent twice and a type claimed twice', async () => {
+      const { tenant, serviceId } = await seededService();
+      const { body: saved } = await patchRequirements(tenant, serviceId, [
+        { type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+      ]).expect(200);
+      const [{ id }] = saved.resourceRequirements;
+
+      await patchRequirements(tenant, serviceId, [
+        {
+          id: '0194b3a0-0000-7000-8000-00000000dead',
+          type: 'EQUIPMENT',
+          selectionMode: 'AUTO_ANY',
+        },
+      ]).expect(422);
+      await patchRequirements(tenant, serviceId, [
+        { id, type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+        { id, type: 'ROOM', selectionMode: 'AUTO_ANY' },
+      ]).expect(422);
+      await patchRequirements(tenant, serviceId, [
+        { id, type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+        { type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+      ]).expect(422);
+
+      const { body: unchanged } = await request(app.getHttpServer())
+        .get(`/services/${serviceId}`)
+        .set(actorHeaders(tenant, MANAGER_ID))
+        .expect(200);
+      expect(idsOf(unchanged.resourceRequirements)).toEqual([id]);
+    });
+
+    it("tenant isolation: another tenant's requirement id, and another service's, is a 422 and leaves the owner untouched", async () => {
+      const owner = await seededService();
+      const { body: saved } = await patchRequirements(owner.tenant, owner.serviceId, [
+        { type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+      ]).expect(200);
+      const ownerRequirementId = saved.resourceRequirements[0].id as string;
+
+      const other = await seededService();
+      await patchRequirements(other.tenant, other.serviceId, [
+        { id: ownerRequirementId, type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+      ]).expect(422);
+
+      const sibling = await createService(owner.tenant);
+      await patchRequirements(owner.tenant, sibling, [
+        { id: ownerRequirementId, type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+      ]).expect(422);
+
+      const { body: untouched } = await request(app.getHttpServer())
+        .get(`/services/${owner.serviceId}`)
+        .set(actorHeaders(owner.tenant, MANAGER_ID))
+        .expect(200);
+      expect(idsOf(untouched.resourceRequirements)).toEqual([ownerRequirementId]);
+    });
+
+    it('keeps leg and nested requirement ids when two legs swap indexes by id, and for an id-less repeat', async () => {
+      const { tenant, serviceId } = await seededService();
+      const leg = (legIndex: number, type: string) => ({
+        legIndex,
+        name: `Etapa ${legIndex}`,
+        durationMinutes: 20,
+        resourceRequirements: [{ type, selectionMode: 'AUTO_ANY' }],
+      });
+      const { body: first } = await putLegs(tenant, serviceId, [
+        leg(0, 'ROOM'),
+        leg(1, 'EQUIPMENT'),
+      ]).expect(200);
+      const [legA, legB] = first.legs;
+
+      const { body: swapped } = await putLegs(tenant, serviceId, [
+        {
+          ...leg(1, 'ROOM'),
+          id: legA.id,
+          resourceRequirements: [
+            { ...leg(1, 'ROOM').resourceRequirements[0], id: legA.resourceRequirements[0].id },
+          ],
+        },
+        {
+          ...leg(0, 'EQUIPMENT'),
+          id: legB.id,
+          resourceRequirements: [
+            { ...leg(0, 'EQUIPMENT').resourceRequirements[0], id: legB.resourceRequirements[0].id },
+          ],
+        },
+      ]).expect(200);
+      const swappedById = new Map(swapped.legs.map((l: { id: string }) => [l.id, l]));
+      expect((swappedById.get(legA.id) as { legIndex: number }).legIndex).toBe(1);
+      expect((swappedById.get(legB.id) as { legIndex: number }).legIndex).toBe(0);
+
+      const { body: again } = await putLegs(tenant, serviceId, [
+        leg(0, 'EQUIPMENT'),
+        leg(1, 'ROOM'),
+      ]).expect(200);
+      expect(idsOf(again.legs).sort()).toEqual([legA.id, legB.id].sort());
+    });
+
+    it('returns resource options in the saved order, and in the new order after a reorder by id', async () => {
+      const tenant = await provisionTenant();
+      await createResource(tenant, 'ROOM', 'Sala 1');
+      await createResource(tenant, 'EQUIPMENT', 'Máquina 1');
+      const serviceId = await createService(tenant);
+      const { body: saved } = await patchRequirements(tenant, serviceId, [
+        { type: 'EQUIPMENT', selectionMode: 'CUSTOMER_CHOICE' },
+        { type: 'ROOM', selectionMode: 'CUSTOMER_CHOICE' },
+      ]).expect(200);
+      const typesOf = async () => {
+        const { body } = await request(app.getHttpServer())
+          .get(`/services/${serviceId}/resource-options`)
+          .set(guest(tenant))
+          .expect(200);
+        return body.requirements.map((r: { resourceType: string }) => r.resourceType);
+      };
+      expect(await typesOf()).toEqual(['EQUIPMENT', 'ROOM']);
+
+      const [equipment, room] = saved.resourceRequirements;
+      await patchRequirements(tenant, serviceId, [
+        { id: room.id, type: 'ROOM', selectionMode: 'CUSTOMER_CHOICE' },
+        { id: equipment.id, type: 'EQUIPMENT', selectionMode: 'CUSTOMER_CHOICE' },
+      ]).expect(200);
+      expect(await typesOf()).toEqual(['ROOM', 'EQUIPMENT']);
+    });
+  });
+
   // ─── GET /services/:id/resource-options + /quote (M23-S29) ─────────────────
 
   describe('GET /services/:id/resource-options and /quote (M23-S29)', () => {
