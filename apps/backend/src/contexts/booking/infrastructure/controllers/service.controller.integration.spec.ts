@@ -1229,6 +1229,24 @@ describe('ServiceController (integration)', () => {
       expect(idsOf(unchanged.resourceRequirements)).toEqual([id]);
     });
 
+    it('never lets an id-less item take an id another item of the same request supplied', async () => {
+      const { tenant, serviceId } = await seededService();
+      const { body: saved } = await patchRequirements(tenant, serviceId, [
+        { type: 'ROOM', selectionMode: 'AUTO_ANY' },
+      ]).expect(200);
+      const roomId = saved.resourceRequirements[0].id as string;
+
+      const { body } = await patchRequirements(tenant, serviceId, [
+        { id: roomId, type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' },
+        { type: 'ROOM', selectionMode: 'AUTO_ANY' },
+      ]).expect(200);
+
+      const [equipment, room] = body.resourceRequirements;
+      expect(equipment).toMatchObject({ id: roomId, type: 'EQUIPMENT' });
+      expect(room.type).toBe('ROOM');
+      expect(room.id).not.toBe(roomId);
+    });
+
     it("tenant isolation: another tenant's requirement id, and another service's, is a 422 and leaves the owner untouched", async () => {
       const owner = await seededService();
       const { body: saved } = await patchRequirements(owner.tenant, owner.serviceId, [
