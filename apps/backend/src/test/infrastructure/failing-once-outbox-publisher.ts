@@ -3,11 +3,11 @@ import type { IOutboxPublisher } from '../../shared/ports/outbox-publisher.port'
 
 /**
  * Wraps a real outbox publisher and fails the next `publish()` on demand, so an integration spec
- * can prove that a failure after a write rolls the whole transaction back. The delegate is set
- * once the app exists (the bus is created with it).
+ * can prove that a failure after a write rolls the whole transaction back.
  */
 export class FailingOnceOutboxPublisher implements IOutboxPublisher {
-  delegate!: IOutboxPublisher;
+  constructor(readonly delegate: IOutboxPublisher) {}
+
   private failure: Error | null = null;
   private failAfterInsert = false;
 

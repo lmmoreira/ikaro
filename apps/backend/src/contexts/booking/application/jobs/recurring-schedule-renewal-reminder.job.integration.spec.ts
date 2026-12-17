@@ -1,19 +1,22 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import {
   RecurringBookingScheduleBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
-import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { RecurringBookingScheduleEntity } from '../../infrastructure/entities/recurring-booking-schedule.entity';
 import { RecurringBookingScheduleResourceAssignmentEntity } from '../../infrastructure/entities/recurring-booking-schedule-resource-assignment.entity';
 import { ServiceEntity } from '../../infrastructure/entities/service.entity';
@@ -24,10 +27,10 @@ import { RecurringScheduleRenewalReminderJob } from './recurring-schedule-renewa
 // what collapses a retried or overlapping cron tick into a single delivered message — the mechanism
 // the "at most one email per schedule" criterion rests on.
 describe('RecurringScheduleRenewalReminderJob (integration)', () => {
+  let app: INestApplication;
   let ds: DataSource;
   let repo: TypeOrmRecurringBookingScheduleRepository;
-  let outboxRepo: TypeOrmOutboxRepository;
-  let txManager: TypeOrmTransactionManager;
+  let txManager: ITransactionManager;
   let platform: InMemoryBookingPlatformPort;
   let directory: InMemoryTenantDirectoryPort;
   let access: InMemoryTenantAccessPort;
@@ -42,14 +45,16 @@ describe('RecurringScheduleRenewalReminderJob (integration)', () => {
   const IN_SEVEN_DAYS = '2026-10-19';
 
   beforeAll(async () => {
-    ds = await createTestDataSource();
+    ({ app, ds } = await createBookingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
     repo = new TypeOrmRecurringBookingScheduleRepository(
       ds.getRepository(RecurringBookingScheduleEntity),
       ds.getRepository(RecurringBookingScheduleResourceAssignmentEntity),
       new InMemoryEventBus(),
     );
-    outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
-    txManager = new TypeOrmTransactionManager(ds);
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     await ds
       .getRepository(ServiceEntity)
       .save([
@@ -75,26 +80,22 @@ describe('RecurringScheduleRenewalReminderJob (integration)', () => {
       new TenantJobRunner(directory, access),
       platform,
       repo,
-      makeRealOutboxPublisher(outboxRepo, new InMemoryEventBus()),
+      app.get<IOutboxPublisher>(OUTBOX_PUBLISHER),
       txManager,
     );
   });
 
   afterAll(async () => {
-    await ds
-      .getRepository(OutboxEventEntity)
-      .delete([{ tenantId: tenantA }, { tenantId: tenantB }]);
+    await deleteOutboxRows(ds, [tenantA, tenantB]);
     await ds
       .getRepository(RecurringBookingScheduleEntity)
       .delete([{ tenantId: tenantA }, { tenantId: tenantB }]);
     await ds.getRepository(ServiceEntity).delete([{ tenantId: tenantA }, { tenantId: tenantB }]);
-    await ds.destroy();
+    await app.close();
   });
 
   const outboxRows = (tenantId: string) =>
-    ds.getRepository(OutboxEventEntity).find({
-      where: { eventName: 'RecurringScheduleRenewalDue', tenantId },
-    });
+    findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'RecurringScheduleRenewalDue' });
 
   it('picks only the schedule ending in 7 days among 6, 7 and 8, and no ended, cancelled or pending one', async () => {
     const customer = uuidv7();

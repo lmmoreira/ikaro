@@ -1,15 +1,21 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import {
+  IOutboxRepository,
+  OUTBOX_REPOSITORY,
+} from '../../../../shared/ports/outbox-repository.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import {
   ChargeBuilder,
   ChargeLineBuilder,
   SubscriptionEntityBuilder,
 } from '../../../../test/builders/billing';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { waitForBlockedRowLock } from '../../../../test/utils/wait-for-blocked-row-lock';
 import { Charge } from '../../domain/charge.aggregate';
 import { ChargeAlreadyExistsError } from '../../domain/errors/charge-already-exists.error';
@@ -18,10 +24,13 @@ import { RecoveryChargeAlreadyOpenError } from '../../domain/errors/recovery-cha
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { TypeOrmChargeRepository } from './typeorm-charge.repository';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 describe('TypeOrmChargeRepository (integration)', () => {
+  let app: INestApplication;
   let dataSource: DataSource;
-  let txManager: TypeOrmTransactionManager;
+  let txManager: ITransactionManager;
+  let outboxRepository: IOutboxRepository;
   let repo: TypeOrmChargeRepository;
   let outbox: InMemoryOutboxPublisher;
   // A fresh tenant (and subscription) per scenario: nothing is shared, so a failing scenario
@@ -55,17 +64,16 @@ describe('TypeOrmChargeRepository (integration)', () => {
   const save = (charge: Charge): Promise<void> => txManager.run(() => repo.save(charge));
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(dataSource);
+    ({ app, ds: dataSource } = await createBillingIntegrationApp({ useRealOutbox: true }));
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    outboxRepository = app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false });
     outbox = new InMemoryOutboxPublisher();
     repo = new TypeOrmChargeRepository(dataSource.getRepository(ChargeEntity), outbox);
   });
 
   afterEach(async () => {
     if (tenants.length > 0) {
-      await dataSource.query(`DELETE FROM shared.outbox WHERE tenant_id = ANY($1::uuid[])`, [
-        tenants,
-      ]);
+      await deleteOutboxRows(dataSource, tenants);
       for (const table of ['charge_lines', 'charges', 'subscription_items', 'subscriptions']) {
         await dataSource.query(`DELETE FROM billing.${table} WHERE tenant_id = ANY($1::uuid[])`, [
           tenants,
@@ -76,7 +84,7 @@ describe('TypeOrmChargeRepository (integration)', () => {
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    await app.close();
   });
 
   describe('round trip and uniqueness', () => {
@@ -270,13 +278,12 @@ describe('TypeOrmChargeRepository (integration)', () => {
     // The real outbox repository: its insert refuses to run outside a transaction, so these two
     // tests fail if the drain ever moves out of the save's own transaction.
     describe('ChargePaid through the real outbox', () => {
-      const outboxRows = (tenantId: string): Promise<OutboxEventEntity[]> =>
-        dataSource.getRepository(OutboxEventEntity).find({ where: { tenantId } });
+      const outboxRows = (tenantId: string) =>
+        findOutboxRows(dataSource, { tenantIds: [tenantId] });
       const realOutboxRepo = (): TypeOrmChargeRepository => {
-        const rows = new TypeOrmOutboxRepository(dataSource.getRepository(OutboxEventEntity));
         return new TypeOrmChargeRepository(dataSource.getRepository(ChargeEntity), {
           publish: async (event) => {
-            await rows.insert(event, event.eventId);
+            await outboxRepository.insert(event, event.eventId);
           },
         });
       };

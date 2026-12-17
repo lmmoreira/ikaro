@@ -1,10 +1,11 @@
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import {
   addDaysUTC,
   localDateStartUTC,
@@ -16,10 +17,7 @@ import {
   SubscriptionEntityBuilder,
 } from '../../../../test/builders/billing';
 import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-clock';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { BillingReminderDue } from '../../domain/commands/billing-reminder-due.command';
 import { BillingAccountEntity } from '../../infrastructure/entities/billing-account.entity';
 import { ChargeEntity } from '../../infrastructure/entities/charge.entity';
@@ -31,6 +29,7 @@ import { TypeOrmProviderHealthRepository } from '../../infrastructure/repositori
 import { TypeOrmSubscriptionRepository } from '../../infrastructure/repositories/typeorm-subscription.repository';
 import { PublishSubscriptionRemindersUseCase } from '../use-cases/publish-subscription-reminders.use-case';
 import { PublishBillingRemindersJob } from './publish-billing-reminders.job';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 const SAO_PAULO = 'America/Sao_Paulo';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -39,10 +38,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Postgres, composed by hand like the other Billing job suites. The clock is an advanceable one that
 // starts now, so every date is relative to today in São Paulo.
 describe('PublishBillingRemindersJob (integration, UC-139)', () => {
+  let app: INestApplication;
   let ds: DataSource;
   let clock: AdvanceableClock;
   let job: PublishBillingRemindersJob;
-  let txManager: TypeOrmTransactionManager;
+  let txManager: ITransactionManager;
   let charges: TypeOrmChargeRepository;
   const tenants: string[] = [];
   // What the in-memory bus delivered for BillingReminderDue: the relay publishes each committed
@@ -116,38 +116,28 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
   };
 
   const reminderEnvelopes = (tenantId: string) =>
-    ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { tenantId, eventName: 'BillingReminderDue' }, order: { createdAt: 'ASC' } });
+    findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'BillingReminderDue' });
 
   const reminderRows = async (tenantId: string): Promise<string[]> =>
-    (
-      await ds
-        .getRepository(OutboxEventEntity)
-        .find({ where: { tenantId, eventName: 'BillingReminderDue' }, order: { createdAt: 'ASC' } })
-    ).map((row) => row.dedupKey.split(':').slice(3).join(':'));
+    (await findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'BillingReminderDue' })).map(
+      (row) => row.dedupKey.split(':').slice(3).join(':'),
+    );
 
   beforeAll(async () => {
-    ds = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(ds);
-    const outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: true });
-    const bus = new RoutingInMemoryEventBus();
-    bus.subscribe<BillingReminderDue>(
+    const created = await createBillingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: true },
+    });
+    ({ app, ds } = created);
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    created.eventBus.subscribe<BillingReminderDue>(
       BillingReminderDue.name,
       async (command) => {
         delivered.push(command);
       },
       'test-collector',
     );
-    const relay = new OutboxRelayService(
-      outboxRepo,
-      bus,
-      new InMemoryInboxRepository(),
-      config,
-      txManager,
-    );
-    const outbox = new OutboxPublisher(outboxRepo, relay, config);
+    const outbox = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
     clock = new AdvanceableClock(new Date());
     const subscriptions = new TypeOrmSubscriptionRepository(
       ds.getRepository(SubscriptionEntity),
@@ -170,9 +160,7 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
   afterEach(async () => {
     delivered.length = 0;
     if (tenants.length > 0) {
-      await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
-        tenants,
-      ]);
+      await deleteOutboxRows(ds, tenants);
       for (const table of [
         'charge_lines',
         'charges',
@@ -189,7 +177,7 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
   });
 
   afterAll(async () => {
-    await ds.destroy();
+    await app.close();
   });
 
   it('running the job twice on one day writes each milestone once', async () => {

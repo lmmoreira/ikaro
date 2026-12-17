@@ -1,21 +1,23 @@
-import { DataSource, Repository } from 'typeorm';
+import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import {
   BookingBuilder,
   BookingLineBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
+import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
+import { EVENT_BUS_TRANSPORT } from '../../../../shared/ports/event-bus.port';
+import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
-import { createTestDataSource } from '../../../../test/test-datasource';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
-import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
+import {
+  deleteOutboxRows,
+  findOutboxRows,
+  OutboxRowView,
+} from '../../../../test/utils/outbox-rows';
 import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { Booking } from '../../domain/booking.aggregate';
 import { BookingEntity } from '../entities/booking.entity';
 import { BookingAttendeeEntity } from '../entities/booking-attendee.entity';
@@ -32,10 +34,7 @@ import { TypeOrmBookingStatusTransitionRepository } from './typeorm-booking-stat
 // this is TD08 AUD-003's executable spec for the booking cutover specifically.
 describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   let dataSource: DataSource;
-  let outboxRepo: Repository<OutboxEventEntity>;
-  let typeOrmOutboxRepo: TypeOrmOutboxRepository;
-  let typeOrmInboxRepo: TypeOrmInboxRepository;
-  let txManager: TypeOrmTransactionManager;
+  const apps: INestApplication[] = [];
   let settingsPort: InMemoryTenantSettingsPort;
   const TENANT_ID = uuidv7();
   const SERVICE_ID = uuidv7();
@@ -43,11 +42,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   const CORRELATION_ID = uuidv7();
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
-    outboxRepo = dataSource.getRepository(OutboxEventEntity);
-    typeOrmOutboxRepo = new TypeOrmOutboxRepository(outboxRepo);
-    typeOrmInboxRepo = new TypeOrmInboxRepository(dataSource.getRepository(InboxRecordEntity));
-    txManager = new TypeOrmTransactionManager(dataSource);
+    ({ ds: dataSource } = await bootApp());
     settingsPort = new InMemoryTenantSettingsPort();
 
     const svc = new ServiceEntityBuilder().withId(SERVICE_ID).withTenantId(TENANT_ID).build();
@@ -58,12 +53,40 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     await dataSource.getRepository(BookingStatusTransitionEntity).delete({ tenantId: TENANT_ID });
     await dataSource.getRepository(BookingLineEntity).delete({ tenantId: TENANT_ID });
     await dataSource.getRepository(BookingEntity).delete({ tenantId: TENANT_ID });
-    await outboxRepo.delete({ tenantId: TENANT_ID });
+    await deleteOutboxRows(dataSource, [TENANT_ID]);
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    for (const app of apps) await app.close();
   });
+
+  // The real outbox publisher and relay come from a booted app. The bus the relay publishes to is
+  // this spec's own InMemoryEventBus (an EVENT_BUS_TRANSPORT override), because the specs below
+  // need its `failNextPublish`, `publishAttempts` and `onPublish`; its `subscribe` only records, so
+  // no real handler reacts to the rows these tests publish. The inline-dispatch setting is read
+  // when the app boots, so a test that needs it on boots its own app.
+  async function bootApp(
+    eventBus: InMemoryEventBus = new InMemoryEventBus(),
+    outboxConfig: Readonly<Record<string, string | number | boolean>> = {},
+  ): Promise<{ ds: DataSource; relay: OutboxRelayService; publisher: OutboxPublisher }> {
+    const { app, ds } = await createBookingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false, ...outboxConfig },
+      overrideProviders: [{ provide: EVENT_BUS_TRANSPORT, useValue: eventBus }],
+    });
+    apps.push(app);
+    return {
+      ds,
+      relay: app.get(OutboxRelayService, { strict: false }),
+      publisher: app.get<OutboxPublisher>(OUTBOX_PUBLISHER),
+    };
+  }
+
+  async function outboxRow(id: string): Promise<OutboxRowView | undefined> {
+    return (await findOutboxRows(dataSource, { tenantIds: [TENANT_ID] })).find(
+      (row) => row.id === id,
+    );
+  }
 
   function makeRepo(outboxPublisher: OutboxPublisher): TypeOrmBookingRepository {
     return new TypeOrmBookingRepository(
@@ -94,30 +117,22 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
 
   it('crash-between-commit-and-publish: inline dispatch disabled → row unpublished, no Pub/Sub message; relay then delivers exactly one message', async () => {
     const eventBus = new InMemoryEventBus();
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: false });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      eventBus,
-      typeOrmInboxRepo,
-      config,
-      txManager,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
-    const repo = makeRepo(outboxPublisher);
+    const { relay, publisher } = await bootApp(eventBus);
+    const repo = makeRepo(publisher);
 
     const booking = await seedPendingBooking(repo);
     booking.approve({ type: 'STAFF', id: STAFF_ID }, CORRELATION_ID);
     const pendingEventId = booking.domainEvents[0].eventId;
     await repo.save(booking);
 
-    const rowAfterCommit = await outboxRepo.findOne({ where: { id: pendingEventId } });
-    expect(rowAfterCommit).not.toBeNull();
+    const rowAfterCommit = await outboxRow(pendingEventId);
+    expect(rowAfterCommit).toBeDefined();
     expect(rowAfterCommit!.publishedAt).toBeNull();
     expect(eventBus.publishCallCount).toBe(0);
 
     await relay.relay([pendingEventId]);
 
-    const rowAfterRelay = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const rowAfterRelay = await outboxRow(pendingEventId);
     expect(rowAfterRelay!.publishedAt).not.toBeNull();
     expect(eventBus.publishCallCount).toBe(1);
   });
@@ -125,19 +140,11 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   it('inline publish failure: booking approval still succeeds; row stays unpublished; the sweep retries and delivers', async () => {
     const eventBus = new InMemoryEventBus();
     eventBus.failNextPublish(new Error('pubsub down'));
-    const config = makeConfigService({
+    const { relay, publisher } = await bootApp(eventBus, {
       OUTBOX_INLINE_DISPATCH_ENABLED: true,
       OUTBOX_SWEEP_GRACE_SECONDS: 0,
     });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      eventBus,
-      typeOrmInboxRepo,
-      config,
-      txManager,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
-    const repo = makeRepo(outboxPublisher);
+    const repo = makeRepo(publisher);
 
     const booking = await seedPendingBooking(repo);
     booking.approve({ type: 'STAFF', id: STAFF_ID }, CORRELATION_ID);
@@ -147,7 +154,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     // for the use case's own txManager.run()) resolves normally despite the failed publish.
     await expect(repo.save(booking)).resolves.toBeUndefined();
 
-    const rowAfterInline = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const rowAfterInline = await outboxRow(pendingEventId);
     expect(rowAfterInline!.publishedAt).toBeNull();
     expect(eventBus.publishCallCount).toBe(1);
 
@@ -160,7 +167,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     // outbox-relay.service.integration.spec.ts's own sweep tests).
     await relay.relay();
 
-    const rowAfterRetry = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const rowAfterRetry = await outboxRow(pendingEventId);
     expect(rowAfterRetry!.publishedAt).not.toBeNull();
     const callsForThisEvent = eventBus.publishAttempts.filter(
       (event) => event.eventId === pendingEventId,
@@ -174,19 +181,10 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     eventBus.onPublish = (event) => {
       publishedEventIds.push(event.eventId);
     };
-    const config = makeConfigService({
-      OUTBOX_INLINE_DISPATCH_ENABLED: false,
+    const { relay, publisher } = await bootApp(eventBus, {
       OUTBOX_SWEEP_GRACE_SECONDS: 0,
     });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      eventBus,
-      typeOrmInboxRepo,
-      config,
-      txManager,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
-    const repo = makeRepo(outboxPublisher);
+    const repo = makeRepo(publisher);
 
     const booking = await seedPendingBooking(repo);
     booking.approve({ type: 'STAFF', id: STAFF_ID }, CORRELATION_ID);
@@ -195,7 +193,7 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
 
     await Promise.all([relay.relay(), relay.relay()]);
 
-    const row = await outboxRepo.findOne({ where: { id: pendingEventId } });
+    const row = await outboxRow(pendingEventId);
     expect(row!.publishedAt).not.toBeNull();
     expect(publishedEventIds.filter((id) => id === pendingEventId)).toHaveLength(1);
   });

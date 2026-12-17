@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Provider } from '@nestjs/common';
 import { Test, TestingModuleBuilder } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -32,7 +33,12 @@ import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { EVENT_BUS, EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
+import { IOutboxRepository, OUTBOX_REPOSITORY } from '../../shared/ports/outbox-repository.port';
+import { OutboxPublisher } from '../../shared/infrastructure/outbox/outbox-publisher';
+import { OutboxRelayService } from '../../shared/infrastructure/outbox/outbox-relay.service';
+import { FailingOnceOutboxPublisher } from '../infrastructure/failing-once-outbox-publisher';
 import { RoutingInMemoryEventBus } from '../infrastructure/routing-in-memory-event-bus';
+import { setOutboxEnv } from './outbox-env';
 import { testCacheModule } from './test-cache-module';
 import { testConfigModule } from './test-config-module';
 
@@ -47,6 +53,21 @@ export interface BillingIntegrationAppOptions {
    * real Billing access adapter (M27-S21).
    */
   gatedEventBus?: boolean;
+  /**
+   * Keep the app's real `OutboxPublisher` (the row is written in the caller's transaction, as in
+   * production) and wrap it in a `FailingOnceOutboxPublisher`, which the spec reads back with
+   * `app.get(OUTBOX_PUBLISHER)` to fail the next publish. Default false: publishes go straight to
+   * the routing bus.
+   */
+  failableOutbox?: boolean;
+  /**
+   * Keep the app's real `OutboxPublisher` (rows land in `shared.outbox` in the caller's
+   * transaction; the relay delivers them to the routing bus) instead of publishing straight to the
+   * bus. Default false.
+   */
+  useRealOutbox?: boolean;
+  /** Outbox settings the real publisher and relay read (see `setOutboxEnv`). */
+  outboxConfig?: Readonly<Record<string, string | number | boolean>>;
 }
 
 /**
@@ -62,7 +83,11 @@ export async function createBillingIntegrationApp(
     overrideProviders = [],
     appEnv = 'local',
     gatedEventBus = false,
+    failableOutbox = false,
+    useRealOutbox = false,
+    outboxConfig = {},
   } = options;
+  setOutboxEnv(outboxConfig);
 
   // The in-process bus delivers synchronously and swallows handler errors (like Pub/Sub's
   // fire-and-forget publish), so a spec that needs a handler's failure calls the handler itself.
@@ -111,11 +136,16 @@ export async function createBillingIntegrationApp(
     providers: extraProviders,
   });
   if (!gatedEventBus) builder = builder.overrideProvider(EVENT_BUS).useValue(routingBus);
-  builder = builder
-    .overrideProvider(EVENT_BUS_TRANSPORT)
-    .useValue(routingBus)
-    .overrideProvider(OUTBOX_PUBLISHER)
-    .useValue(routingBus);
+  builder = builder.overrideProvider(EVENT_BUS_TRANSPORT).useValue(routingBus);
+  if (failableOutbox) {
+    builder = builder.overrideProvider(OUTBOX_PUBLISHER).useFactory({
+      factory: (repo: IOutboxRepository, relay: OutboxRelayService, config: ConfigService) =>
+        new FailingOnceOutboxPublisher(new OutboxPublisher(repo, relay, config)),
+      inject: [OUTBOX_REPOSITORY, OutboxRelayService, ConfigService],
+    });
+  } else if (!useRealOutbox) {
+    builder = builder.overrideProvider(OUTBOX_PUBLISHER).useValue(routingBus);
+  }
 
   for (const { provide, useValue } of overrideProviders) {
     builder = builder.overrideProvider(provide).useValue(useValue);

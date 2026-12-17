@@ -17,7 +17,7 @@ import {
 import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
 import { FailingOnceOutboxPublisher } from '../../../../test/infrastructure/failing-once-outbox-publisher';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
-import { createRealOutbox } from '../../../../test/utils/real-outbox';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { databaseNow, waitForBlockedLock } from '../../../../test/utils/booking-lock-race-world';
 import { TenantPurgeJobEntity } from '../../infrastructure/entities/tenant-purge-job.entity';
 import { TenantPurgeStepEntity } from '../../infrastructure/entities/tenant-purge-step.entity';
@@ -38,8 +38,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
   let txManager: ITransactionManager;
   let jobs: ITenantPurgeJobRepository;
   let work: ITenantPurgeWorkRepository;
-  const outbox = new FailingOnceOutboxPublisher();
-  let realOutbox: ReturnType<typeof createRealOutbox>;
+  let outbox: FailingOnceOutboxPublisher;
   const tenants: string[] = [];
 
   /** An IN_PROGRESS job whose first `recorded` participants already have their step. */
@@ -71,16 +70,14 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     participant: PurgeParticipant,
     correlationId = 'corr-step',
   ) => useCase.execute({ ...key, participant, correlationId });
+  const outboxRows = (tenantId: string) => findOutboxRows(ds, { tenantIds: [tenantId] });
   const stepsOf = (jobId: string) => ds.getRepository(TenantPurgeStepEntity).findBy({ jobId });
   const statusOf = async (jobId: string) =>
     (await ds.getRepository(TenantPurgeJobEntity).findOneByOrFail({ id: jobId })).status;
 
   beforeAll(async () => {
-    ({ app, ds } = await createBillingIntegrationApp({
-      overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
-    }));
-    realOutbox = createRealOutbox(ds);
-    outbox.delegate = realOutbox.publisher;
+    ({ app, ds } = await createBillingIntegrationApp({ failableOutbox: true }));
+    outbox = app.get<FailingOnceOutboxPublisher>(OUTBOX_PUBLISHER);
     useCase = app.get(RecordTenantPurgeStepUseCase);
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     jobs = app.get<ITenantPurgeJobRepository>(TENANT_PURGE_JOB_REPOSITORY);
@@ -88,7 +85,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
   });
 
   afterAll(async () => {
-    await realOutbox.cleanup(tenants);
+    await deleteOutboxRows(ds, tenants);
     await ds.query(`DELETE FROM "shared"."tenant_purge_work" WHERE "tenant_id" = ANY($1)`, [
       tenants,
     ]);
@@ -114,7 +111,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
       }),
     ]);
     expect(await statusOf(key.jobId)).toBe('IN_PROGRESS');
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(0);
+    expect(await outboxRows(key.tenantId)).toHaveLength(0);
   });
 
   it('parks behind a recorder holding the job row, then counts its committed step, so its own is the 8th and the root request is enqueued once (B-J1)', async () => {
@@ -150,11 +147,11 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     // Without the row lock the parked recorder reads six steps, records a 7th and enqueues nothing.
     await expect(parked).resolves.toMatchObject({ recorded: true, rootRequested: true });
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(await realOutbox.rowsOf([key.tenantId])).toEqual([
+    expect(await outboxRows(key.tenantId)).toEqual([
       expect.objectContaining({
         eventName: 'TenantPurgeRootRequested',
         tenantId: key.tenantId,
-        data: { purgeJobId: key.jobId },
+        payload: expect.objectContaining({ data: { purgeJobId: key.jobId } }),
       }),
     ]);
   });
@@ -168,7 +165,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     await expect(record(key, eighth)).resolves.toMatchObject({ recorded: false });
 
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(1);
+    expect(await outboxRows(key.tenantId)).toHaveLength(1);
   });
 
   it('the root step completes the job and persists completed_at', async () => {
@@ -194,14 +191,14 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
 
     await expect(record(key, eighth)).rejects.toThrow('failed after the outbox insert');
     expect(await stepsOf(key.jobId)).toHaveLength(7);
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(0);
+    expect(await outboxRows(key.tenantId)).toHaveLength(0);
 
     await expect(record(key, eighth)).resolves.toMatchObject({
       recorded: true,
       rootRequested: true,
     });
     expect(await stepsOf(key.jobId)).toHaveLength(8);
-    expect(await realOutbox.rowsOf([key.tenantId])).toHaveLength(1);
+    expect(await outboxRows(key.tenantId)).toHaveLength(1);
   });
 
   it("acknowledges an unknown job, ignores a participant with no finished work, and never touches another tenant's job", async () => {

@@ -14,17 +14,15 @@ import {
   SubscriptionEntityBuilder,
   SubscriptionItemEntityBuilder,
 } from '../../../../test/builders/billing';
-import { ScopedTypeOrmOutboxRepository } from '../../../../test/infrastructure/scoped-typeorm-outbox.repository';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
+import { createTestDataSource } from '../../../../test/test-datasource';
 import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { ScopedTypeOrmOutboxRepository } from '../../../../test/infrastructure/scoped-typeorm-outbox.repository';
+import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { BillingAccountEntity } from '../entities/billing-account.entity';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 const INTERNAL_KEY = 'integ-price-admin-key-integ-price-a'; // ≥32 chars
 const PLATFORM_KEY = 'integ-price-admin-platform-key-integ'; // ≥32 chars
@@ -107,14 +105,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
     return tenantId;
   };
 
-  const outboxRows = (ids: string[]) =>
-    ds.query<
-      { tenant_id: string; event_name: string; payload: { data: Record<string, unknown> } }[]
-    >(
-      `SELECT "tenant_id", "event_name", "payload" FROM "shared"."outbox"
-       WHERE "tenant_id" = ANY($1::uuid[]) ORDER BY "tenant_id"`,
-      [ids],
-    );
+  const outboxRows = (ids: string[]) => findOutboxRows(ds, { tenantIds: ids });
 
   const liveVersions = (featureKey: string, tier: string) =>
     ds.query<
@@ -135,11 +126,29 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
   const BR_PRICES = `SELECT row_to_json(p) AS r FROM "billing"."feature_prices" p WHERE p."country_code" = 'BR'`;
 
+  let scopedDs: DataSource;
+  const ownedOutboxIds = new Set<string>();
+
   beforeAll(async () => {
     process.env['INTERNAL_API_KEY'] = INTERNAL_KEY;
     process.env['PLATFORM_ADMIN_KEY'] = PLATFORM_KEY;
+    // The app's real relay sweeps through a repository that claims only the rows this spec owns
+    // (the capacity test fills `ownedOutboxIds`): the database is shared with other specs, and an
+    // unfiltered sweep would publish the rows they left behind. It needs a repository before the
+    // app boots, hence its own DataSource.
+    scopedDs = await createTestDataSource();
     ({ app, ds } = await createBillingIntegrationApp({
       extraProviders: [{ provide: APP_GUARD, useClass: InternalApiGuard }],
+      outboxConfig: { OUTBOX_SWEEP_GRACE_SECONDS: 0, OUTBOX_SWEEP_BATCH_SIZE: 100_000 },
+      overrideProviders: [
+        {
+          provide: OUTBOX_REPOSITORY,
+          useValue: new ScopedTypeOrmOutboxRepository(
+            scopedDs.getRepository(OutboxEventEntity),
+            ownedOutboxIds,
+          ),
+        },
+      ],
     }));
   });
 
@@ -170,9 +179,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
        SELECT * FROM jsonb_populate_recordset(null::"billing"."feature_price_versions", $1::jsonb)`,
       [JSON.stringify(versionSnapshot)],
     );
-    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
-      tenantIds,
-    ]);
+    await deleteOutboxRows(ds, tenantIds);
     await ds.query(`DELETE FROM "billing"."billing_accounts" WHERE "tenant_id" = ANY($1::uuid[])`, [
       tenantIds,
     ]);
@@ -193,6 +200,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
   afterAll(async () => {
     await app.close();
+    await scopedDs.destroy();
     delete process.env['INTERNAL_API_KEY'];
     delete process.env['PLATFORM_ADMIN_KEY'];
   });
@@ -254,8 +262,8 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
       expect(res.body).toMatchObject({ announced: true });
       const rows = await outboxRows([hotsite, booking, exempt, suspended, otherCountry]);
-      expect(rows.map((r) => r.tenant_id).sort()).toEqual([hotsite, booking].sort());
-      const byTenant = new Map(rows.map((r) => [r.tenant_id, r.payload.data]));
+      expect(rows.map((r) => r.tenantId).sort()).toEqual([hotsite, booking].sort());
+      const byTenant = new Map(rows.map((r) => [r.tenantId, r.payload.data]));
       expect(byTenant.get(hotsite)).toMatchObject({
         batchId: res.body.batchId,
         recipientEmail: 'billing@example.test',
@@ -374,7 +382,7 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
       await post(ADJUST_URL, adjustBody({ expectedPreviewHash: previewHash })).expect(201);
 
-      expect((await outboxRows([trial, pastDue])).map((r) => r.tenant_id).sort()).toEqual(
+      expect((await outboxRows([trial, pastDue])).map((r) => r.tenantId).sort()).toEqual(
         [trial, pastDue].sort(),
       );
     });
@@ -421,27 +429,12 @@ describe('InternalBillingPricesAdminController (integration)', () => {
 
       const rows = await outboxRows(tenantIds);
       expect(rows).toHaveLength(count);
-      expect(new Set(rows.map((r) => r.tenant_id)).size).toBe(count);
+      expect(new Set(rows.map((r) => r.tenantId)).size).toBe(count);
       expect(elapsedMs).toBeLessThan(30_000);
 
       // The real sweep over this test's own rows only: the database is shared with other specs.
-      const relay = new OutboxRelayService(
-        new ScopedTypeOrmOutboxRepository(
-          ds.getRepository(OutboxEventEntity),
-          new Set(
-            (
-              await ds.query<{ id: string }[]>(
-                `SELECT "id" FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`,
-                [tenantIds],
-              )
-            ).map((row) => row.id),
-          ),
-        ),
-        new InMemoryEventBus(),
-        new InMemoryInboxRepository(),
-        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0, OUTBOX_SWEEP_BATCH_SIZE: 100_000 }),
-        new TypeOrmTransactionManager(ds),
-      );
+      for (const row of await findOutboxRows(ds, { tenantIds })) ownedOutboxIds.add(row.id);
+      const relay = app.get(OutboxRelayService, { strict: false });
       const drainStarted = Date.now();
       await relay.relay();
       const drainMs = Date.now() - drainStarted;

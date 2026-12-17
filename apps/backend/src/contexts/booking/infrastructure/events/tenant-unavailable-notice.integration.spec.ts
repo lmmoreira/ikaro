@@ -11,6 +11,7 @@ import { TenantEntityBuilder } from '../../../../test/builders/platform';
 import { InMemoryNotificationDispatcher } from '../../../../test/infrastructure/in-memory-notification-dispatcher';
 import type { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 import { CustomerEntity } from '../../../customer/infrastructure/entities/customer.entity';
 import { NOTIFICATION_DISPATCHER } from '../../../notification/application/ports/notification-dispatcher.port';
 import { NotificationTemplateKey } from '../../../notification/domain/notification-template-key.enum';
@@ -66,11 +67,11 @@ describe('Tenant unavailable notice, end to end (M25-S28)', () => {
     new SubscriptionSuspendedEventBuilder().withTenantId(TENANT).build();
 
   const commandKeys = async (): Promise<string[]> => {
-    const rows: Array<{ dedup_key: string }> = await ds.query(
-      `SELECT dedup_key FROM shared.outbox WHERE tenant_id = $1 AND event_name = 'TenantUnavailableNoticeDue' ORDER BY dedup_key`,
-      [TENANT],
-    );
-    return rows.map((row) => row.dedup_key);
+    const rows = await findOutboxRows(ds, {
+      tenantIds: [TENANT],
+      eventName: 'TenantUnavailableNoticeDue',
+    });
+    return rows.map((row) => row.dedupKey).sort((a, b) => a.localeCompare(b));
   };
 
   const seedBooking = async (
@@ -109,7 +110,7 @@ describe('Tenant unavailable notice, end to end (M25-S28)', () => {
     await ds.query(`DELETE FROM notification.notification_logs WHERE tenant_id = ANY($1)`, [
       FIXTURE_TENANTS,
     ]);
-    await ds.query(`DELETE FROM shared.outbox WHERE tenant_id = ANY($1)`, [FIXTURE_TENANTS]);
+    await deleteOutboxRows(ds, FIXTURE_TENANTS);
     await ds.query(`DELETE FROM notification.notification_templates WHERE tenant_id = ANY($1)`, [
       FIXTURE_TENANTS,
     ]);
@@ -171,7 +172,7 @@ describe('Tenant unavailable notice, end to end (M25-S28)', () => {
 
   beforeEach(async () => {
     dispatcher.clear();
-    await ds.query(`DELETE FROM shared.outbox WHERE tenant_id = ANY($1)`, [FIXTURE_TENANTS]);
+    await deleteOutboxRows(ds, FIXTURE_TENANTS);
   });
 
   afterAll(async () => {

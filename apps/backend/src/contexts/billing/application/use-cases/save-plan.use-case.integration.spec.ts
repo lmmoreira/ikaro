@@ -1,11 +1,6 @@
-import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
-import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { INestApplication } from '@nestjs/common';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import {
   FeatureInUseError,
   PlanChangeNotAllowedError,
@@ -39,6 +34,7 @@ import { PlanChangeChargePlanner } from '../services/plan-change-charge-planner.
 import { ProviderChargeReissueService } from '../services/provider-charge-reissue.service';
 import { RecoveryChargePlanner } from '../services/recovery-charge-planner.service';
 import { SavePlanUseCase } from './save-plan.use-case';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 const ZONE = 'America/Sao_Paulo';
 const HOTSITE = { featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const };
@@ -48,6 +44,7 @@ const HOTSITE = { featureKey: 'HOTSITE' as const, tier: 'STANDARD' as const };
 // the real registry; the seeded BR price list prices every feature.
 describe('SavePlanUseCase (integration, UC-136)', () => {
   let world: SweepWorld;
+  let outboxApp: INestApplication;
   let booking: InMemoryBillingBookingPort;
   let savePlan: SavePlanUseCase;
   let savePlanWithRealOutbox: SavePlanUseCase;
@@ -84,19 +81,13 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       issuer,
     );
     // The same use case over repositories that write the REAL outbox, to read `shared.outbox` itself.
-    const outboxRepo = new TypeOrmOutboxRepository(world.ds.getRepository(OutboxEventEntity));
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: false });
-    const publisher = new OutboxPublisher(
-      outboxRepo,
-      new OutboxRelayService(
-        outboxRepo,
-        new InMemoryEventBus(),
-        new TypeOrmInboxRepository(world.ds.getRepository(InboxRecordEntity)),
-        config,
-        world.txManager,
-      ),
-      config,
-    );
+    // The publisher comes from a booted app (the real `OutboxPublisher` over the real outbox
+    // repository). It writes through the ambient transaction the world's own manager opens.
+    ({ app: outboxApp } = await createBillingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
+    const publisher = outboxApp.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
     const realSubscriptions = new TypeOrmSubscriptionRepository(
       world.ds.getRepository(SubscriptionEntity),
       publisher,
@@ -134,6 +125,7 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
   });
 
   afterAll(async () => {
+    await outboxApp.close();
     await world.destroy();
   });
 
@@ -252,16 +244,14 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       correlationId: 'corr-outbox',
     });
 
-    const rows = await world.ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { tenantId: tenant.tenantId } });
+    const rows = await findOutboxRows(world.ds, { tenantIds: [tenant.tenantId] });
     expect(rows.map((row) => row.eventName)).toEqual(['PlanChanged']);
     expect(rows[0].payload).toMatchObject({ correlationId: 'corr-outbox' });
     const items = await world.ds
       .getRepository(SubscriptionItemEntity)
       .find({ where: { tenantId: tenant.tenantId } });
     expect(items.some((item) => item.featureKey === 'BOOKING' && item.endsAt !== null)).toBe(true);
-    await world.ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = $1`, [tenant.tenantId]);
+    await deleteOutboxRows(world.ds, [tenant.tenantId]);
   });
 
   it('B-R1: a save racing the issue job on one subscription serialises: exactly one open invoice for the period, carrying the final selection', async () => {

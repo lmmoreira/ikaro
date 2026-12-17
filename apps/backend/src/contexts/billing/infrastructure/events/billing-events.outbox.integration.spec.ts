@@ -1,12 +1,14 @@
-import { DataSource, Repository } from 'typeorm';
+import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { LogDomainEventUseCase } from '../../../../shared/application/use-cases/log-domain-event.use-case';
 import { Envelope } from '../../../../shared/domain/envelope';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
+import { IInboxRepository, INBOX_REPOSITORY } from '../../../../shared/ports/inbox.port';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
 import {
   BillingReminderDueCommandBuilder,
   ChargeIssuedEventBuilder,
@@ -16,20 +18,18 @@ import {
   SubscriptionPastDueEventBuilder,
   SubscriptionPriceChangeAnnouncedEventBuilder,
 } from '../../../../test/builders/billing';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
-import { createTestDataSource } from '../../../../test/test-datasource';
-import { BillingAuditLogHandler } from './billing-audit-log.handler';
+import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
+import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
 
 // M26-S03: the new Billing events travel through the real outbox (committed with the business
 // write) to the audit-log consumer, and the reminder Command collapses on its business dedup key.
 describe('Billing events through the outbox (integration)', () => {
   let dataSource: DataSource;
-  let txManager: TypeOrmTransactionManager;
-  let outboxRows: Repository<OutboxEventEntity>;
-  let publisher: OutboxPublisher;
-  let auditInbox: InMemoryInboxRepository;
+  let app: INestApplication;
+  let txManager: ITransactionManager;
+  let publisher: IOutboxPublisher;
+  // The real inbox the app's own `BillingAuditLogHandler` claims into (shared.inbox).
+  let auditInbox: IInboxRepository;
   const tenants: string[] = [];
 
   const newTenant = (): string => {
@@ -39,36 +39,24 @@ describe('Billing events through the outbox (integration)', () => {
   };
 
   beforeAll(async () => {
-    dataSource = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(dataSource);
-    outboxRows = dataSource.getRepository(OutboxEventEntity);
-    const outboxRepo = new TypeOrmOutboxRepository(outboxRows);
-    const bus = new RoutingInMemoryEventBus();
-    auditInbox = new InMemoryInboxRepository();
-    new BillingAuditLogHandler(new LogDomainEventUseCase(auditInbox), bus).onModuleInit();
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: true });
-    const relay = new OutboxRelayService(
-      outboxRepo,
-      bus,
-      new InMemoryInboxRepository(),
-      config,
-      txManager,
-    );
-    publisher = new OutboxPublisher(outboxRepo, relay, config);
+    ({ app, ds: dataSource } = await createBillingIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: true },
+    }));
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    publisher = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
+    auditInbox = app.get<IInboxRepository>(INBOX_REPOSITORY, { strict: false });
   });
 
   afterEach(async () => {
-    auditInbox.clear();
     if (tenants.length > 0) {
-      await dataSource.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
-        tenants,
-      ]);
+      await deleteOutboxRows(dataSource, tenants);
       tenants.length = 0;
     }
   });
 
   afterAll(async () => {
-    await dataSource.destroy();
+    await app.close();
   });
 
   it('publishes each new domain event after commit and the audit-log consumer claims it', async () => {
@@ -92,10 +80,10 @@ describe('Billing events through the outbox (integration)', () => {
         await auditInbox.hasBeenProcessed(event.eventId, LogDomainEventUseCase.CONSUMER_NAME),
       ).toBe(true);
     }
-    const rows = await outboxRows.find({ where: { tenantId: tenantA } });
+    const rows = await findOutboxRows(dataSource, { tenantIds: [tenantA] });
     expect(rows).toHaveLength(5);
     expect(rows.every((row) => row.publishedAt !== null)).toBe(true);
-    expect(await outboxRows.find({ where: { tenantId: tenantB } })).toHaveLength(1);
+    expect(await findOutboxRows(dataSource, { tenantIds: [tenantB] })).toHaveLength(1);
   });
 
   it('leaves no outbox row and no audit-log call when the transaction rolls back', async () => {
@@ -110,7 +98,7 @@ describe('Billing events through the outbox (integration)', () => {
       }),
     ).rejects.toThrow('a later step failed');
 
-    expect(await outboxRows.find({ where: { tenantId } })).toHaveLength(0);
+    expect(await findOutboxRows(dataSource, { tenantIds: [tenantId] })).toHaveLength(0);
     expect(
       await auditInbox.hasBeenProcessed(event.eventId, LogDomainEventUseCase.CONSUMER_NAME),
     ).toBe(false);
@@ -131,7 +119,7 @@ describe('Billing events through the outbox (integration)', () => {
     await txManager.run(() => publisher.publish(build('a@example.test')));
     await txManager.run(() => publisher.publish(build(null)));
 
-    const rows = await outboxRows.find({ where: { tenantId } });
+    const rows = await findOutboxRows(dataSource, { tenantIds: [tenantId] });
     expect(rows).toHaveLength(1);
     expect(rows[0]?.dedupKey).toBe(
       'BillingReminderDue:' + tenantId + ':sub-1:CHARGE_DUE_SOON:3:charge-1',
@@ -150,6 +138,6 @@ describe('Billing events through the outbox (integration)', () => {
     await txManager.run(() => publisher.publish(build(3)));
     await txManager.run(() => publisher.publish(build(1)));
 
-    expect(await outboxRows.find({ where: { tenantId } })).toHaveLength(2);
+    expect(await findOutboxRows(dataSource, { tenantIds: [tenantId] })).toHaveLength(2);
   });
 });

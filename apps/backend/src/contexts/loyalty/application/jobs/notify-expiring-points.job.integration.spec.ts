@@ -1,14 +1,14 @@
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
+import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
-import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import {
+  ITransactionManager,
+  TRANSACTION_MANAGER,
+} from '../../../../shared/ports/transaction-manager.port';
+import { IOutboxPublisher, OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
 import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
-import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { createTestDataSource } from '../../../../test/test-datasource';
+import { findOutboxRows } from '../../../../test/utils/outbox-rows';
+import { createLoyaltyIntegrationApp } from '../../../../test/utils/loyalty-integration-app';
 import { InMemoryLoyaltyEntryRepository } from '../../../../test/repositories/loyalty/in-memory-loyalty-entry.repository';
 import { InMemoryLoyaltyPlatformPort } from '../../../../test/infrastructure/in-memory-loyalty-platform.port';
 import { LoyaltyEntryBuilder } from '../../../../test/builders/loyalty/index';
@@ -19,22 +19,23 @@ import { NotifyExpiringPointsJob } from './notify-expiring-points.job';
 // TD24-S03: same real-outbox proof as the two booking jobs, for the loyalty cron job.
 describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)', () => {
   let ds: DataSource;
-  let txManager: TypeOrmTransactionManager;
-  let outboxRepo: TypeOrmOutboxRepository;
-  let eventBus: InMemoryEventBus;
+  let app: INestApplication;
+  let txManager: ITransactionManager;
+  let publisher: IOutboxPublisher;
+  let relay: OutboxRelayService;
 
   beforeAll(async () => {
-    ds = await createTestDataSource();
-    txManager = new TypeOrmTransactionManager(ds);
-    outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
+    ({ app, ds } = await createLoyaltyIntegrationApp({
+      useRealOutbox: true,
+      outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false },
+    }));
+    txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
+    publisher = app.get<IOutboxPublisher>(OUTBOX_PUBLISHER);
+    relay = app.get(OutboxRelayService, { strict: false });
   });
 
   afterAll(async () => {
-    await ds.destroy();
-  });
-
-  beforeEach(() => {
-    eventBus = new InMemoryEventBus();
+    await app.close();
   });
 
   it('two overlapping runs for the same day → exactly one outbox row, relay delivers exactly one message', async () => {
@@ -52,7 +53,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
 
     const job = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      publisher,
       new InMemoryLoyaltyPlatformPort(),
       txManager,
       new InMemoryTenantAccessPort(),
@@ -63,20 +64,14 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     // awaits would only prove retry dedup, not the overlapping-run race this test is named for.
     await Promise.all([job.run(now), job.run(now)]);
 
-    const rows = await ds
-      .getRepository(OutboxEventEntity)
-      .find({ where: { eventName: 'PointsExpiringSoon', tenantId } });
+    const rows = await findOutboxRows(ds, {
+      tenantIds: [tenantId],
+      eventName: 'PointsExpiringSoon',
+    });
     expect(rows).toHaveLength(1);
 
     // Explicit row id (bypasses the sweep's grace window, which a freshly-inserted row wouldn't
     // clear yet) — this is the same call shape OutboxPublisher's own inline dispatch uses.
-    const relay = new OutboxRelayService(
-      outboxRepo,
-      eventBus,
-      new InMemoryInboxRepository(),
-      makeConfigService(),
-      txManager,
-    );
     await relay.relay([rows[0].id]);
 
     // Row's own DB state, not this call's local eventBus mock — see
@@ -86,10 +81,12 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     // between insertion and this relay.relay() call, the atomic inline claim correctly returns
     // no row and this test's own eventBus.published would be a false-negative 0,
     // even though the row genuinely got published.
-    const publishedRow = await ds.getRepository(OutboxEventEntity).findOne({
-      where: { id: rows[0].id },
+    const [publishedRow] = await findOutboxRows(ds, {
+      tenantIds: [tenantId],
+      eventName: 'PointsExpiringSoon',
     });
-    expect(publishedRow!.publishedAt).not.toBeNull();
+    expect(publishedRow.id).toBe(rows[0].id);
+    expect(publishedRow.publishedAt).not.toBeNull();
   });
 
   // TD60-S01: one tenant's failure no longer stops the tenants after it, and the retry the rethrow
@@ -112,16 +109,14 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     const settingsPort = new InMemoryLoyaltyPlatformPort().withFailureForTenant(failingTenantId);
     const job = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      publisher,
       settingsPort,
       txManager,
       new InMemoryTenantAccessPort(),
     );
     const now = new Date();
     const rowsOf = (tenantId: string) =>
-      ds
-        .getRepository(OutboxEventEntity)
-        .find({ where: { eventName: 'PointsExpiringSoon', tenantId } });
+      findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'PointsExpiringSoon' });
 
     await expect(job.run(now)).rejects.toThrow(failingTenantId);
 
@@ -130,7 +125,7 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
 
     const recovered = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      publisher,
       new InMemoryLoyaltyPlatformPort(),
       txManager,
       new InMemoryTenantAccessPort(),
@@ -161,15 +156,13 @@ describe('NotifyExpiringPointsJob (integration, TD24-S03 cron double-send fix)',
     tenantAccess.seedPurging(purgingTenantId);
     const job = new NotifyExpiringPointsJob(
       entryRepo,
-      makeRealOutboxPublisher(outboxRepo, eventBus),
+      publisher,
       new InMemoryLoyaltyPlatformPort(),
       txManager,
       tenantAccess,
     );
     const rowsOf = (tenantId: string) =>
-      ds
-        .getRepository(OutboxEventEntity)
-        .find({ where: { eventName: 'PointsExpiringSoon', tenantId } });
+      findOutboxRows(ds, { tenantIds: [tenantId], eventName: 'PointsExpiringSoon' });
 
     await job.run(new Date());
 
