@@ -101,7 +101,7 @@ Each entry: what is locked, who takes it, the business case, why this primitive,
 
 #### R1 — Service row, `serviceRepo.findByIdForUpdate`
 - **Taken by:** `ActivateService`, `DeactivateService`, `UpdateService`, `UpdateServiceLegs`, `UpdateServiceResourceRequirements`, `UpdateServiceBookingPolicy`, `UpdateServicePublicPage` (TD56-S03; it also reads other services' slugs while holding the row, but two first publishes of different services hold different rows, so cross-service slug uniqueness rests on the partial unique index `UQ_booking_services_tenant_public_slug`, not on this lock), `PublishServiceIntakeSchema`, `CreateAvailabilityAlert`, `RequestRecurringBookingSchedule` (inside `prepareRequest`).
-- **Protects:** lost updates, because `save()` wholesale-replaces the service's child tables; and a stale eligibility or policy read in a request that depends on it.
+- **Protects:** lost updates, because `save()` diffs the service's requirement and leg rows against the state the aggregate loaded (and replaces the class pool wholesale), so a concurrent edit would be applied against stale state; and a stale eligibility or policy read in a request that depends on it.
 - **Level:** L2.
 
 #### R2 — Service rows, batched, `serviceRepo.lockBookingModels(ids)` (`ORDER BY id`)
