@@ -116,7 +116,7 @@ function loadPicked(
   ctx: ResolutionContext,
 ): Promise<(Resource[] | null)[]> {
   return Promise.all(
-    inputs.map(({ requirement }, index) =>
+    inputs.map(async ({ requirement }, index) =>
       requirement.selectionMode === 'CUSTOMER_CHOICE'
         ? Promise.all(
             candidateIdsByRequirement[index]
@@ -146,7 +146,7 @@ async function solveUnits(
   let result = assignUnits(toUnits(preferred, (ids) => ids.filter((id) => usable.has(id))));
   if (!result.assigned) {
     const eligible = await Promise.all(
-      inputs.map(({ requirement }, index) =>
+      inputs.map(async ({ requirement }, index) =>
         picked[index] ? [] : orderedEligibleIds(requirement, candidateIdsByRequirement[index], ctx),
       ),
     );

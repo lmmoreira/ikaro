@@ -6,6 +6,8 @@ import { actorHeaders } from '../../../../test/utils/actor-headers';
 import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { nextWeekday } from '../../../../test/utils/date-helpers';
 import { TEST_REGISTRATION_ID } from '../../../../test/utils/test-registration-id';
+import { CustomerEntityBuilder } from '../../../../test/builders/customer/index';
+import { CustomerEntity } from '../../../customer/infrastructure/entities/customer.entity';
 import { PlatformModule } from '../../../platform/platform.module';
 import { ResourceOccupancyEntity } from '../entities/resource-occupancy.entity';
 import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
@@ -31,6 +33,7 @@ describe('Same-type requirements — booking and availability (integration)', ()
   let ds: DataSource;
   let tenantAId: string;
   let tenantBId: string;
+  let customerId: string;
   let slotCounter = 0;
 
   beforeAll(async () => {
@@ -39,6 +42,15 @@ describe('Same-type requirements — booking and availability (integration)', ()
     const run = Date.now().toString(36);
     tenantAId = await createTenant('Same Type A', `same-type-a-${run}`, `a-${run}@same.test`);
     tenantBId = await createTenant('Same Type B', `same-type-b-${run}`, `b-${run}@same.test`);
+    const customer = new CustomerEntityBuilder()
+      .withTenantId(tenantAId)
+      .withGoogleOAuthId(`sub-same-type-${run}`)
+      .withEmail(`cliente-${run}@same.test`)
+      .withName('Cliente Mesmo Tipo')
+      .withPhone('+5531988888888')
+      .build();
+    await ds.getRepository(CustomerEntity).save(customer);
+    customerId = customer.id;
   });
 
   afterAll(async () => {
@@ -511,5 +523,123 @@ describe('Same-type requirements — booking and availability (integration)', ()
     expect(rows).toHaveLength(1);
     expect(rows[0].resource_id).toBe(resourceIds[1]);
     expect(rows[0].requirement_id).toBe(requirementIds[0]);
+  });
+  describe('tenant isolation and role matrix for a requirement-id pick', () => {
+    const asCustomer = () => actorHeaders(tenantAId, customerId, 'CUSTOMER');
+    const asStaff = () => actorHeaders(tenantAId, ACTOR_ID, 'STAFF');
+    const asManager = () => actorHeaders(tenantAId, ACTOR_ID, 'MANAGER');
+
+    const post = (path: string, headers: Record<string, string>, body: Record<string, unknown>) =>
+      request(app.getHttpServer()).post(path).set(headers).send(body);
+
+    it("rejects another tenant's requirement id on the authenticated booking, writes nothing", async () => {
+      const own = await createSameTypeService(tenantAId, 2, 'CUSTOMER_CHOICE');
+      const foreign = await createSameTypeService(tenantBId, 2, 'CUSTOMER_CHOICE');
+      const scheduledAt = nextSlot();
+
+      const refused = await post('/bookings/authenticated', asCustomer(), {
+        scheduledAt,
+        serviceIds: [own.serviceId],
+        resourceSelections: [
+          { requirementId: foreign.requirementIds[0], resourceId: own.resourceIds[0] },
+        ],
+      });
+
+      expect(refused.status).toBe(422);
+      expect(refused.body.code).toBe('BOOKING_RESOURCE_REQUIREMENT_UNKNOWN');
+      expect(await occupancy(tenantAId, own.resourceIds, scheduledAt)).toHaveLength(0);
+    });
+
+    it("rejects another tenant's requirement id on a reschedule body, keeps the booking where it was", async () => {
+      const own = await createSameTypeService(tenantAId, 2, 'CUSTOMER_CHOICE');
+      const foreign = await createSameTypeService(tenantBId, 2, 'CUSTOMER_CHOICE');
+      const at = nextSlot();
+      const booked = await book(
+        tenantAId,
+        own.serviceId,
+        at,
+        'reagenda-alheio@same.test',
+        own.requirementIds.map((requirementId, index) => ({
+          requirementId,
+          resourceId: own.resourceIds[index],
+        })),
+      ).expect(201);
+      const bookingId = booked.body.bookingId as string;
+      await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/approve`)
+        .set(asManager())
+        .expect(200);
+
+      const refused = await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/reschedule-admin`)
+        .set(asManager())
+        .send({
+          scheduledAt: nextSlot(),
+          resourceSelections: [
+            { requirementId: foreign.requirementIds[0], resourceId: own.resourceIds[0] },
+          ],
+        });
+
+      expect(refused.status).toBe(422);
+      expect(refused.body.code).toBe('BOOKING_RESOURCE_REQUIREMENT_UNKNOWN');
+      expect(await occupancy(tenantAId, own.resourceIds, at)).toHaveLength(2);
+    });
+
+    it("keeps today's access: guest, customer, staff and manager each book with a requirement-id pick", async () => {
+      const { serviceId, requirementIds, resourceIds } = await createSameTypeService(
+        tenantAId,
+        8,
+        'CUSTOMER_CHOICE',
+      );
+      const pick = (index: number) => [
+        { requirementId: requirementIds[0], resourceId: resourceIds[index * 2] },
+        { requirementId: requirementIds[1], resourceId: resourceIds[index * 2 + 1] },
+      ];
+      const scheduledAt = nextSlot();
+
+      const guest = await book(tenantAId, serviceId, scheduledAt, 'g@same.test', pick(0));
+      const customer = await post('/bookings/authenticated', asCustomer(), {
+        scheduledAt,
+        serviceIds: [serviceId],
+        resourceSelections: pick(1),
+      });
+      const staff = await post('/bookings/staff', asStaff(), {
+        scheduledAt,
+        serviceIds: [serviceId],
+        customerId,
+        resourceSelections: pick(2),
+      });
+      const manager = await post('/bookings/staff', asManager(), {
+        scheduledAt,
+        serviceIds: [serviceId],
+        customerId,
+        resourceSelections: pick(3),
+      });
+
+      expect([guest.status, customer.status, staff.status, manager.status]).toEqual([
+        201, 201, 201, 201,
+      ]);
+      expect(await occupancy(tenantAId, resourceIds, scheduledAt)).toHaveLength(8);
+    });
+
+    it('a customer cannot reach the staff create route with a requirement-id pick', async () => {
+      const { serviceId, requirementIds, resourceIds } = await createSameTypeService(
+        tenantAId,
+        2,
+        'CUSTOMER_CHOICE',
+      );
+
+      const refused = await post('/bookings/staff', asCustomer(), {
+        scheduledAt: nextSlot(),
+        serviceIds: [serviceId],
+        customerId,
+        resourceSelections: requirementIds.map((requirementId, index) => ({
+          requirementId,
+          resourceId: resourceIds[index],
+        })),
+      });
+
+      expect(refused.status).toBe(403);
+    });
   });
 });

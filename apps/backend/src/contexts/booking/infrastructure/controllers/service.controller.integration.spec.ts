@@ -1434,6 +1434,11 @@ describe('ServiceController (integration)', () => {
         .expect(200);
 
       expect(body.requirements.map((r: { legIndex: number }) => r.legIndex)).toEqual([0, 1]);
+      // Each leg's requirement is identified by its own id (TD72), distinct across legs.
+      const ids = body.requirements.map((r: { requirementId: string }) => r.requirementId);
+      expect(ids.every((id: string) => /^[0-9a-f-]{36}$/.test(id))).toBe(true);
+      expect(new Set(ids).size).toBe(2);
+      expect(body.requirements.map((r: { label: string | null }) => r.label)).toEqual([null, null]);
     });
 
     it('resource-options: an inactive service returns 404', async () => {
