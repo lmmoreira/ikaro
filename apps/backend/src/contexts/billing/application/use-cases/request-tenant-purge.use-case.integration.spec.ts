@@ -1,14 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
 import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
-import {
-  IOutboxRepository,
-  OUTBOX_REPOSITORY,
-} from '../../../../shared/ports/outbox-repository.port';
 import {
   ITransactionManager,
   TRANSACTION_MANAGER,
@@ -38,7 +31,7 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
   let useCase: RequestTenantPurgeUseCase;
   let txManager: ITransactionManager;
   let subscriptions: ISubscriptionRepository;
-  const outbox = new FailingOnceOutboxPublisher();
+  let outbox: FailingOnceOutboxPublisher;
   const tenants: string[] = [];
 
   const seed = async (suspendedHoursAgo = 48): Promise<string> => {
@@ -60,16 +53,8 @@ describe('RequestTenantPurgeUseCase (integration)', () => {
     (await ds.getRepository(SubscriptionEntity).findOneByOrFail({ tenantId })).purgeRequestedAt;
 
   beforeAll(async () => {
-    ({ app, ds } = await createBillingIntegrationApp({
-      overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
-    }));
-    // The app's own repository, relay and config, so the row is written in the caller's
-    // transaction exactly as in production; only the failure injection wraps it.
-    outbox.delegate = new OutboxPublisher(
-      app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false }),
-      app.get(OutboxRelayService, { strict: false }),
-      app.get(ConfigService),
-    );
+    ({ app, ds } = await createBillingIntegrationApp({ failableOutbox: true }));
+    outbox = app.get<FailingOnceOutboxPublisher>(OUTBOX_PUBLISHER);
     useCase = app.get(RequestTenantPurgeUseCase);
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     subscriptions = app.get<ISubscriptionRepository>(SUBSCRIPTION_REPOSITORY);

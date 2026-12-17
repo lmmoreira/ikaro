@@ -1,8 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
-import { OutboxPublisher } from '../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../shared/infrastructure/outbox/outbox-relay.service';
 import {
   ITenantPurgeJobRepository,
   TENANT_PURGE_JOB_REPOSITORY,
@@ -11,7 +8,6 @@ import { TenantPurgeJobBuilder } from '../builders/billing/tenant-purge-job.buil
 import { uuidv7 } from '../../shared/domain/uuid-v7';
 import { getActiveEntityManager } from '../../shared/infrastructure/transaction-context';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
-import { IOutboxRepository, OUTBOX_REPOSITORY } from '../../shared/ports/outbox-repository.port';
 import { AdvanceableClock } from '../../shared/infrastructure/clock/advanceable-clock.adapter';
 import { CLOCK } from '../../shared/ports/clock.port';
 import {
@@ -66,18 +62,8 @@ export interface ProbeTable {
 }
 
 export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld> {
-  const outbox = new FailingOnceOutboxPublisher();
-  const { app, ds, eventBus } = await createBillingIntegrationApp({
-    overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
-  });
-  // The app's own repository, relay and config: the row is written in the caller's transaction
-  // exactly as in production (inline dispatch follows the app's config), so a spec reads persisted
-  // rows and a rollback leaves none.
-  outbox.delegate = new OutboxPublisher(
-    app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false }),
-    app.get(OutboxRelayService, { strict: false }),
-    app.get(ConfigService),
-  );
+  const { app, ds, eventBus } = await createBillingIntegrationApp({ failableOutbox: true });
+  const outbox = app.get<FailingOnceOutboxPublisher>(OUTBOX_PUBLISHER);
   const jobRepo = app.get<ITenantPurgeJobRepository>(TENANT_PURGE_JOB_REPOSITORY);
   const tenants: string[] = [];
 

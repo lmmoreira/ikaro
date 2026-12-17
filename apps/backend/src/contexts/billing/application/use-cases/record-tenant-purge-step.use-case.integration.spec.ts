@@ -1,14 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
 import { OUTBOX_PUBLISHER } from '../../../../shared/ports/outbox-publisher.port';
-import {
-  IOutboxRepository,
-  OUTBOX_REPOSITORY,
-} from '../../../../shared/ports/outbox-repository.port';
 import {
   ITenantPurgeWorkRepository,
   TENANT_PURGE_WORK_REPOSITORY,
@@ -45,7 +38,7 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
   let txManager: ITransactionManager;
   let jobs: ITenantPurgeJobRepository;
   let work: ITenantPurgeWorkRepository;
-  const outbox = new FailingOnceOutboxPublisher();
+  let outbox: FailingOnceOutboxPublisher;
   const tenants: string[] = [];
 
   /** An IN_PROGRESS job whose first `recorded` participants already have their step. */
@@ -83,16 +76,8 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
     (await ds.getRepository(TenantPurgeJobEntity).findOneByOrFail({ id: jobId })).status;
 
   beforeAll(async () => {
-    ({ app, ds } = await createBillingIntegrationApp({
-      overrideProviders: [{ provide: OUTBOX_PUBLISHER, useValue: outbox }],
-    }));
-    // The app's own repository, relay and config, so the row is written in the caller's
-    // transaction exactly as in production; only the failure injection wraps it.
-    outbox.delegate = new OutboxPublisher(
-      app.get<IOutboxRepository>(OUTBOX_REPOSITORY, { strict: false }),
-      app.get(OutboxRelayService, { strict: false }),
-      app.get(ConfigService),
-    );
+    ({ app, ds } = await createBillingIntegrationApp({ failableOutbox: true }));
+    outbox = app.get<FailingOnceOutboxPublisher>(OUTBOX_PUBLISHER);
     useCase = app.get(RecordTenantPurgeStepUseCase);
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     jobs = app.get<ITenantPurgeJobRepository>(TENANT_PURGE_JOB_REPOSITORY);
