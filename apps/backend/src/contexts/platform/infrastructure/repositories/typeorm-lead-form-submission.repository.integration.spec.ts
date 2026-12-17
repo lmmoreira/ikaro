@@ -1,7 +1,7 @@
 import { DataSource, Repository } from 'typeorm';
 import { TenantEntityBuilder } from '../../../../test/builders/platform/tenant-entity.builder';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
 import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
 import { createTestDataSource } from '../../../../test/test-datasource';
@@ -12,10 +12,6 @@ import {
   findOutboxRows,
   OutboxRowView,
 } from '../../../../test/utils/outbox-rows';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { IEventBus } from '../../../../shared/ports/event-bus.port';
 import { localDayBoundsUTC } from '../../../../shared/utils/calendar-date';
@@ -37,8 +33,6 @@ import { TypeOrmLeadFormSubmissionRepository } from './typeorm-lead-form-submiss
 describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   let dataSource: DataSource;
   let entityRepo: Repository<LeadFormSubmissionEntity>;
-  let outboxRepo: Repository<OutboxEventEntity>;
-  let typeOrmOutboxRepo: TypeOrmOutboxRepository;
   let txManager: TypeOrmTransactionManager;
   const TENANT_A = uuidv7();
   const TENANT_B = uuidv7();
@@ -50,8 +44,6 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
   beforeAll(async () => {
     dataSource = await createTestDataSource();
     entityRepo = dataSource.getRepository(LeadFormSubmissionEntity);
-    outboxRepo = dataSource.getRepository(OutboxEventEntity);
-    typeOrmOutboxRepo = new TypeOrmOutboxRepository(outboxRepo);
     txManager = new TypeOrmTransactionManager(dataSource);
 
     const tenantRepo = dataSource.getRepository(TenantEntity);
@@ -86,16 +78,8 @@ describe('TypeOrmLeadFormSubmissionRepository (integration)', () => {
     eventBus: IEventBus,
     inlineDispatchEnabled = false,
   ): TypeOrmLeadFormSubmissionRepository {
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: inlineDispatchEnabled });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      eventBus,
-      new InMemoryInboxRepository(),
-      config,
-      txManager,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
-    return new TypeOrmLeadFormSubmissionRepository(entityRepo, outboxPublisher);
+    const outbox = makeRealOutbox(dataSource, eventBus, { inlineDispatch: inlineDispatchEnabled });
+    return new TypeOrmLeadFormSubmissionRepository(entityRepo, outbox.publisher);
   }
 
   function buildSubmission(tenantId: string, overrides: Partial<{ ipAddress: string }> = {}) {

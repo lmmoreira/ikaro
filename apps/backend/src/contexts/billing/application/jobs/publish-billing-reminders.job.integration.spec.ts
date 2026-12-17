@@ -1,9 +1,5 @@
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import {
   addDaysUTC,
@@ -15,9 +11,8 @@ import {
   ChargeBuilder,
   SubscriptionEntityBuilder,
 } from '../../../../test/builders/billing';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { AdvanceableClock } from '../../../../test/infrastructure/advanceable-clock';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
 import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { BillingReminderDue } from '../../domain/commands/billing-reminder-due.command';
@@ -127,8 +122,6 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
   beforeAll(async () => {
     ds = await createTestDataSource();
     txManager = new TypeOrmTransactionManager(ds);
-    const outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: true });
     const bus = new RoutingInMemoryEventBus();
     bus.subscribe<BillingReminderDue>(
       BillingReminderDue.name,
@@ -137,14 +130,7 @@ describe('PublishBillingRemindersJob (integration, UC-139)', () => {
       },
       'test-collector',
     );
-    const relay = new OutboxRelayService(
-      outboxRepo,
-      bus,
-      new InMemoryInboxRepository(),
-      config,
-      txManager,
-    );
-    const outbox = new OutboxPublisher(outboxRepo, relay, config);
+    const { publisher: outbox } = makeRealOutbox(ds, bus, { inlineDispatch: true });
     clock = new AdvanceableClock(new Date());
     const subscriptions = new TypeOrmSubscriptionRepository(
       ds.getRepository(SubscriptionEntity),

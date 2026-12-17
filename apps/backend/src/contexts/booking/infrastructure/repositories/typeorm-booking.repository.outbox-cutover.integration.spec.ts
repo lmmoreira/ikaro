@@ -1,26 +1,20 @@
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import {
   BookingBuilder,
   BookingLineBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
-import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
 import {
   deleteOutboxRows,
   findOutboxRows,
   OutboxRowView,
 } from '../../../../test/utils/outbox-rows';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { Booking } from '../../domain/booking.aggregate';
 import { BookingEntity } from '../entities/booking.entity';
 import { BookingAttendeeEntity } from '../entities/booking-attendee.entity';
@@ -37,10 +31,6 @@ import { TypeOrmBookingStatusTransitionRepository } from './typeorm-booking-stat
 // this is TD08 AUD-003's executable spec for the booking cutover specifically.
 describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   let dataSource: DataSource;
-  let outboxRepo: Repository<OutboxEventEntity>;
-  let typeOrmOutboxRepo: TypeOrmOutboxRepository;
-  let typeOrmInboxRepo: TypeOrmInboxRepository;
-  let txManager: TypeOrmTransactionManager;
   let settingsPort: InMemoryTenantSettingsPort;
   const TENANT_ID = uuidv7();
   const SERVICE_ID = uuidv7();
@@ -49,10 +39,6 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
 
   beforeAll(async () => {
     dataSource = await createTestDataSource();
-    outboxRepo = dataSource.getRepository(OutboxEventEntity);
-    typeOrmOutboxRepo = new TypeOrmOutboxRepository(outboxRepo);
-    typeOrmInboxRepo = new TypeOrmInboxRepository(dataSource.getRepository(InboxRecordEntity));
-    txManager = new TypeOrmTransactionManager(dataSource);
     settingsPort = new InMemoryTenantSettingsPort();
 
     const svc = new ServiceEntityBuilder().withId(SERVICE_ID).withTenantId(TENANT_ID).build();
@@ -105,16 +91,8 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
 
   it('crash-between-commit-and-publish: inline dispatch disabled → row unpublished, no Pub/Sub message; relay then delivers exactly one message', async () => {
     const eventBus = new InMemoryEventBus();
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: false });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      eventBus,
-      typeOrmInboxRepo,
-      config,
-      txManager,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
-    const repo = makeRepo(outboxPublisher);
+    const { relay, publisher } = makeRealOutbox(dataSource, eventBus, { inlineDispatch: false });
+    const repo = makeRepo(publisher);
 
     const booking = await seedPendingBooking(repo);
     booking.approve({ type: 'STAFF', id: STAFF_ID }, CORRELATION_ID);
@@ -136,19 +114,11 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
   it('inline publish failure: booking approval still succeeds; row stays unpublished; the sweep retries and delivers', async () => {
     const eventBus = new InMemoryEventBus();
     eventBus.failNextPublish(new Error('pubsub down'));
-    const config = makeConfigService({
-      OUTBOX_INLINE_DISPATCH_ENABLED: true,
-      OUTBOX_SWEEP_GRACE_SECONDS: 0,
+    const { relay, publisher } = makeRealOutbox(dataSource, eventBus, {
+      inlineDispatch: true,
+      config: { OUTBOX_SWEEP_GRACE_SECONDS: 0 },
     });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      eventBus,
-      typeOrmInboxRepo,
-      config,
-      txManager,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
-    const repo = makeRepo(outboxPublisher);
+    const repo = makeRepo(publisher);
 
     const booking = await seedPendingBooking(repo);
     booking.approve({ type: 'STAFF', id: STAFF_ID }, CORRELATION_ID);
@@ -185,19 +155,11 @@ describe('Booking → Outbox cutover (integration, TD24-S02)', () => {
     eventBus.onPublish = (event) => {
       publishedEventIds.push(event.eventId);
     };
-    const config = makeConfigService({
-      OUTBOX_INLINE_DISPATCH_ENABLED: false,
-      OUTBOX_SWEEP_GRACE_SECONDS: 0,
+    const { relay, publisher } = makeRealOutbox(dataSource, eventBus, {
+      inlineDispatch: false,
+      config: { OUTBOX_SWEEP_GRACE_SECONDS: 0 },
     });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      eventBus,
-      typeOrmInboxRepo,
-      config,
-      txManager,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
-    const repo = makeRepo(outboxPublisher);
+    const repo = makeRepo(publisher);
 
     const booking = await seedPendingBooking(repo);
     booking.approve({ type: 'STAFF', id: STAFF_ID }, CORRELATION_ID);

@@ -6,8 +6,8 @@ import {
   ChargeLineBuilder,
   SubscriptionEntityBuilder,
 } from '../../../../test/builders/billing';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
+import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { waitForBlockedRowLock } from '../../../../test/utils/wait-for-blocked-row-lock';
@@ -272,7 +272,7 @@ describe('TypeOrmChargeRepository (integration)', () => {
       const outboxRows = (tenantId: string) =>
         findOutboxRows(dataSource, { tenantIds: [tenantId] });
       const realOutboxRepo = (): TypeOrmChargeRepository => {
-        const rows = new TypeOrmOutboxRepository(dataSource.getRepository(OutboxEventEntity));
+        const { repository: rows } = makeRealOutbox(dataSource, new InMemoryEventBus());
         return new TypeOrmChargeRepository(dataSource.getRepository(ChargeEntity), {
           publish: async (event) => {
             await rows.insert(event, event.eventId);

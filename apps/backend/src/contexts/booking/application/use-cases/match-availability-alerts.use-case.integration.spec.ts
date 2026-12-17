@@ -4,8 +4,6 @@ import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { Money } from '../../../../shared/value-objects/money';
 import { localDateTimeToUTCIso } from '../../../../shared/utils/calendar-date';
 import {
@@ -20,7 +18,7 @@ import { BookingCancelledEventBuilder } from '../../../../test/builders/booking/
 import { BookingRejectedEventBuilder } from '../../../../test/builders/booking/booking-rejected-event.builder';
 import { BookingRescheduledEventBuilder } from '../../../../test/builders/booking/booking-rescheduled-event.builder';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
-import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-memory-tenant-settings.port';
@@ -115,10 +113,9 @@ describe('MatchAvailabilityAlerts (integration)', () => {
       { id: tenantA, timezone: TZ },
       { id: tenantB, timezone: TZ },
     ]);
-    const outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
     alertRepo = new TypeOrmAvailabilityAlertRepository(
       ds.getRepository(AvailabilityAlertEntity),
-      makeRealOutboxPublisher(ds, outboxRepo, new InMemoryEventBus()),
+      makeRealOutbox(ds, new InMemoryEventBus()).publisher,
     );
     const serviceRepo = new TypeOrmServiceRepository(
       ds.getRepository(ServiceEntity),

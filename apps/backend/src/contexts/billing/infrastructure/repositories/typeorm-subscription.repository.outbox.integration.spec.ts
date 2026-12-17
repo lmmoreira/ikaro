@@ -1,14 +1,8 @@
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
-import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { SubscriptionEntity } from '../entities/subscription.entity';
@@ -39,18 +33,10 @@ describe('TypeOrmSubscriptionRepository → outbox (integration)', () => {
   beforeAll(async () => {
     dataSource = await createTestDataSource();
     txManager = new TypeOrmTransactionManager(dataSource);
-    const outboxRepo = new TypeOrmOutboxRepository(dataSource.getRepository(OutboxEventEntity));
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: false });
-    const relay = new OutboxRelayService(
-      outboxRepo,
-      new InMemoryEventBus(),
-      new TypeOrmInboxRepository(dataSource.getRepository(InboxRecordEntity)),
-      config,
-      txManager,
-    );
+    const { publisher } = makeRealOutbox(dataSource, new InMemoryEventBus());
     repo = new TypeOrmSubscriptionRepository(
       dataSource.getRepository(SubscriptionEntity),
-      new OutboxPublisher(outboxRepo, relay, config),
+      publisher,
     );
   });
 

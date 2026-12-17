@@ -3,14 +3,12 @@ import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-mem
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import {
   AvailabilityAlertEntityBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
-import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { createTestDataSource } from '../../../../test/test-datasource';
@@ -56,10 +54,9 @@ describe('ExpireAvailabilityAlertsJob (integration)', () => {
       { id: tenantB, timezone: 'UTC' },
     ]);
     const txManager = new TypeOrmTransactionManager(ds);
-    const outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
     alertRepo = new TypeOrmAvailabilityAlertRepository(
       ds.getRepository(AvailabilityAlertEntity),
-      makeRealOutboxPublisher(ds, outboxRepo, new InMemoryEventBus()),
+      makeRealOutbox(ds, new InMemoryEventBus()).publisher,
     );
     job = new ExpireAvailabilityAlertsJob(
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),

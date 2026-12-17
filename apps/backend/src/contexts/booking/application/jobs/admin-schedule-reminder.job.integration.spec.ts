@@ -3,13 +3,8 @@ import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-mem
 import { TenantJobRunner } from '../../../../shared/application/jobs/tenant-job-runner';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
 import { findOutboxRows } from '../../../../test/utils/outbox-rows';
-import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
 import { InMemoryBookingRepository } from '../../../../test/repositories/booking/in-memory-booking.repository';
@@ -22,7 +17,6 @@ import { AdminScheduleReminderJob } from './admin-schedule-reminder.job';
 describe('AdminScheduleReminderJob (integration, TD24-S03 cron double-send fix)', () => {
   let ds: DataSource;
   let txManager: TypeOrmTransactionManager;
-  let outboxRepo: TypeOrmOutboxRepository;
   let eventBus: InMemoryEventBus;
 
   const NOW_IN = new Date('2026-06-01T06:15:00.000Z');
@@ -30,7 +24,6 @@ describe('AdminScheduleReminderJob (integration, TD24-S03 cron double-send fix)'
   beforeAll(async () => {
     ds = await createTestDataSource();
     txManager = new TypeOrmTransactionManager(ds);
-    outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
   });
 
   afterAll(async () => {
@@ -46,11 +39,12 @@ describe('AdminScheduleReminderJob (integration, TD24-S03 cron double-send fix)'
     const directory = new InMemoryTenantDirectoryPort();
     directory.seed([{ id: tenantId, timezone: 'UTC' }]);
 
+    const outbox = makeRealOutbox(ds, eventBus);
     const job = new AdminScheduleReminderJob(
       new TenantJobRunner(directory, new InMemoryTenantAccessPort()),
       new InMemoryBookingRepository(),
       new InMemoryBookingCustomerPort(),
-      makeRealOutboxPublisher(ds, outboxRepo, eventBus),
+      outbox.publisher,
       txManager,
     );
 
@@ -66,14 +60,7 @@ describe('AdminScheduleReminderJob (integration, TD24-S03 cron double-send fix)'
 
     // Explicit row id (bypasses the sweep's grace window, which a freshly-inserted row wouldn't
     // clear yet) — this is the same call shape OutboxPublisher's own inline dispatch uses.
-    const relay = new OutboxRelayService(
-      outboxRepo,
-      eventBus,
-      new InMemoryInboxRepository(),
-      makeConfigService(),
-      txManager,
-    );
-    await relay.relay([rows[0].id]);
+    await outbox.relay.relay([rows[0].id]);
 
     // Row's own DB state, not this call's local eventBus mock — see
     // booking-reminder.job.integration.spec.ts for why: the sweep scans the whole shared.outbox

@@ -246,7 +246,7 @@ apps/backend/src/test/
 ├── builders/         # per-context builder classes (mandatory for entity/aggregate tests):
 │                     # billing, booking, customer, loyalty, notification, platform, staff, and
 │                     # shared/ (inbox-record and outbox-event entity builders)
-├── factories/        # real-outbox-publisher.factory.ts, request-context.factory.ts
+├── factories/        # real-outbox.factory.ts, request-context.factory.ts
 └── repositories/     # test-only repository helpers
 ```
 

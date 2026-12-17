@@ -14,13 +14,10 @@ import {
   SubscriptionEntityBuilder,
   SubscriptionItemEntityBuilder,
 } from '../../../../test/builders/billing';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { ScopedTypeOrmOutboxRepository } from '../../../../test/infrastructure/scoped-typeorm-outbox.repository';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
 import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { BillingAccountEntity } from '../entities/billing-account.entity';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
@@ -417,16 +414,13 @@ describe('InternalBillingPricesAdminController (integration)', () => {
       expect(elapsedMs).toBeLessThan(30_000);
 
       // The real sweep over this test's own rows only: the database is shared with other specs.
-      const relay = new OutboxRelayService(
-        new ScopedTypeOrmOutboxRepository(
+      const { relay } = makeRealOutbox(ds, new InMemoryEventBus(), {
+        config: { OUTBOX_SWEEP_GRACE_SECONDS: 0, OUTBOX_SWEEP_BATCH_SIZE: 100_000 },
+        repository: new ScopedTypeOrmOutboxRepository(
           ds.getRepository(OutboxEventEntity),
           new Set((await findOutboxRows(ds, { tenantIds })).map((row) => row.id)),
         ),
-        new InMemoryEventBus(),
-        new InMemoryInboxRepository(),
-        makeConfigService({ OUTBOX_SWEEP_GRACE_SECONDS: 0, OUTBOX_SWEEP_BATCH_SIZE: 100_000 }),
-        new TypeOrmTransactionManager(ds),
-      );
+      });
       const drainStarted = Date.now();
       await relay.relay();
       const drainMs = Date.now() - drainStarted;

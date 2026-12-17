@@ -1,14 +1,9 @@
 import { DataSource, Repository } from 'typeorm';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
-import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { LeadFormSubmissionBuilder, TenantBuilder } from '../../../../test/builders/platform';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { LeadFormSubmissionEntity } from '../../infrastructure/entities/lead-form-submission.entity';
 import { TenantEntity } from '../../infrastructure/entities/tenant.entity';
 import { TypeOrmLeadFormSubmissionRepository } from '../../infrastructure/repositories/typeorm-lead-form-submission.repository';
@@ -37,21 +32,10 @@ describe('LeadFormRetentionPurgeJob (integration)', () => {
     );
     entityRepo = dataSource.getRepository(LeadFormSubmissionEntity);
 
-    const outboxRepo = dataSource.getRepository(OutboxEventEntity);
-    const typeOrmOutboxRepo = new TypeOrmOutboxRepository(outboxRepo);
-    const txManagerForOutbox = new TypeOrmTransactionManager(dataSource);
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: false });
-    const relay = new OutboxRelayService(
-      typeOrmOutboxRepo,
-      new InMemoryEventBus(),
-      new InMemoryInboxRepository(),
-      config,
-      txManagerForOutbox,
-    );
-    const outboxPublisher = new OutboxPublisher(typeOrmOutboxRepo, relay, config);
+    const outbox = makeRealOutbox(dataSource, new InMemoryEventBus());
     submissionRepo = new TypeOrmLeadFormSubmissionRepository(
       dataSource.getRepository(LeadFormSubmissionEntity),
-      outboxPublisher,
+      outbox.publisher,
     );
 
     job = new LeadFormRetentionPurgeJob(submissionRepo, new TypeOrmTransactionManager(dataSource));

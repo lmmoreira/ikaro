@@ -1,14 +1,12 @@
 import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import {
   RecurringBookingScheduleBuilder,
   ServiceEntityBuilder,
 } from '../../../../test/builders/booking/index';
 import { deleteOutboxRows, findOutboxRows } from '../../../../test/utils/outbox-rows';
-import { makeRealOutboxPublisher } from '../../../../test/factories/real-outbox-publisher.factory';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryBookingPlatformPort } from '../../../../test/infrastructure/in-memory-booking-platform.port';
 import { InMemoryTenantAccessPort } from '../../../../test/infrastructure/in-memory-tenant-access.port';
 import { InMemoryTenantDirectoryPort } from '../../../../test/infrastructure/in-memory-tenant-directory.port';
@@ -27,7 +25,6 @@ import { RecurringScheduleRenewalReminderJob } from './recurring-schedule-renewa
 describe('RecurringScheduleRenewalReminderJob (integration)', () => {
   let ds: DataSource;
   let repo: TypeOrmRecurringBookingScheduleRepository;
-  let outboxRepo: TypeOrmOutboxRepository;
   let txManager: TypeOrmTransactionManager;
   let platform: InMemoryBookingPlatformPort;
   let directory: InMemoryTenantDirectoryPort;
@@ -49,7 +46,6 @@ describe('RecurringScheduleRenewalReminderJob (integration)', () => {
       ds.getRepository(RecurringBookingScheduleResourceAssignmentEntity),
       new InMemoryEventBus(),
     );
-    outboxRepo = new TypeOrmOutboxRepository(ds.getRepository(OutboxEventEntity));
     txManager = new TypeOrmTransactionManager(ds);
     await ds
       .getRepository(ServiceEntity)
@@ -76,7 +72,7 @@ describe('RecurringScheduleRenewalReminderJob (integration)', () => {
       new TenantJobRunner(directory, access),
       platform,
       repo,
-      makeRealOutboxPublisher(ds, outboxRepo, new InMemoryEventBus()),
+      makeRealOutbox(ds, new InMemoryEventBus()).publisher,
       txManager,
     );
   });

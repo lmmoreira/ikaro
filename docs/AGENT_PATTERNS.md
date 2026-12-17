@@ -370,7 +370,7 @@ Canonical example: `apps/backend/http/customer/customers.http`
 
 ### Test Utilities — Complete Reference
 
-These tables are **not exhaustive** — they show the common entries. `ls` the directory for the full set before writing a new double, builder or helper: `apps/backend/src/test/{builders/<ctx>,infrastructure,repositories,factories,utils}`. Builder contexts: `booking`, `customer`, `loyalty`, `notification`, `platform`, `shared`, `staff`; `infrastructure/` holds about 28 `InMemory*` port doubles and `repositories/` about 30 in-memory repositories (including `loyalty/`); `utils/` also has `loyalty-integration-app.ts` and `platform-integration-app.ts`; `factories/` also has `real-outbox-publisher.factory.ts`.
+These tables are **not exhaustive** — they show the common entries. `ls` the directory for the full set before writing a new double, builder or helper: `apps/backend/src/test/{builders/<ctx>,infrastructure,repositories,factories,utils}`. Builder contexts: `booking`, `customer`, `loyalty`, `notification`, `platform`, `shared`, `staff`; `infrastructure/` holds about 28 `InMemory*` port doubles and `repositories/` about 30 in-memory repositories (including `loyalty/`); `utils/` also has `loyalty-integration-app.ts` and `platform-integration-app.ts`; `factories/` also has `real-outbox.factory.ts`.
 
 #### Helpers (`apps/backend/src/test/utils/`)
 

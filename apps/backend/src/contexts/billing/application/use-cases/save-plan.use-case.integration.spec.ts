@@ -1,10 +1,4 @@
-import { InboxRecordEntity } from '../../../../shared/infrastructure/inbox/inbox-record.entity';
-import { TypeOrmInboxRepository } from '../../../../shared/infrastructure/inbox/typeorm-inbox.repository';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
-import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import {
   FeatureInUseError,
@@ -85,19 +79,7 @@ describe('SavePlanUseCase (integration, UC-136)', () => {
       issuer,
     );
     // The same use case over repositories that write the REAL outbox, to read `shared.outbox` itself.
-    const outboxRepo = new TypeOrmOutboxRepository(world.ds.getRepository(OutboxEventEntity));
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: false });
-    const publisher = new OutboxPublisher(
-      outboxRepo,
-      new OutboxRelayService(
-        outboxRepo,
-        new InMemoryEventBus(),
-        new TypeOrmInboxRepository(world.ds.getRepository(InboxRecordEntity)),
-        config,
-        world.txManager,
-      ),
-      config,
-    );
+    const { publisher } = makeRealOutbox(world.ds, new InMemoryEventBus());
     const realSubscriptions = new TypeOrmSubscriptionRepository(
       world.ds.getRepository(SubscriptionEntity),
       publisher,

@@ -2,10 +2,7 @@ import { DataSource } from 'typeorm';
 import { LogDomainEventUseCase } from '../../../../shared/application/use-cases/log-domain-event.use-case';
 import { Envelope } from '../../../../shared/domain/envelope';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
-import { OutboxEventEntity } from '../../../../shared/infrastructure/outbox/outbox-event.entity';
 import { OutboxPublisher } from '../../../../shared/infrastructure/outbox/outbox-publisher';
-import { OutboxRelayService } from '../../../../shared/infrastructure/outbox/outbox-relay.service';
-import { TypeOrmOutboxRepository } from '../../../../shared/infrastructure/outbox/typeorm-outbox.repository';
 import { TypeOrmTransactionManager } from '../../../../shared/infrastructure/typeorm-transaction-manager';
 import {
   BillingReminderDueCommandBuilder,
@@ -16,8 +13,8 @@ import {
   SubscriptionPastDueEventBuilder,
   SubscriptionPriceChangeAnnouncedEventBuilder,
 } from '../../../../test/builders/billing';
-import { makeConfigService } from '../../../../test/infrastructure/fake-config-service';
 import { InMemoryInboxRepository } from '../../../../test/infrastructure/in-memory-inbox.repository';
+import { makeRealOutbox } from '../../../../test/factories/real-outbox.factory';
 import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
 import { createTestDataSource } from '../../../../test/test-datasource';
 import { BillingAuditLogHandler } from './billing-audit-log.handler';
@@ -41,19 +38,10 @@ describe('Billing events through the outbox (integration)', () => {
   beforeAll(async () => {
     dataSource = await createTestDataSource();
     txManager = new TypeOrmTransactionManager(dataSource);
-    const outboxRepo = new TypeOrmOutboxRepository(dataSource.getRepository(OutboxEventEntity));
     const bus = new RoutingInMemoryEventBus();
     auditInbox = new InMemoryInboxRepository();
     new BillingAuditLogHandler(new LogDomainEventUseCase(auditInbox), bus).onModuleInit();
-    const config = makeConfigService({ OUTBOX_INLINE_DISPATCH_ENABLED: true });
-    const relay = new OutboxRelayService(
-      outboxRepo,
-      bus,
-      new InMemoryInboxRepository(),
-      config,
-      txManager,
-    );
-    publisher = new OutboxPublisher(outboxRepo, relay, config);
+    publisher = makeRealOutbox(dataSource, bus, { inlineDispatch: true }).publisher;
   });
 
   afterEach(async () => {
