@@ -79,8 +79,8 @@ A requirement has no stable identity: the value object has no id and every save 
 Scope:
 1. `ResourceRequirement` (and the leg's nested requirements) gain `id` (uuid, domain-generated when absent, kept when supplied) and `label` (tenant-entered text). Equality and `toJSON`/`reconstitute` carry both. `Service.setResourceRequirements()` and `setLegs()` keep the ids of requirements that survive an edit.
 2. Persistence stops regenerating ids: `toRequirementRow` writes the requirement's own id, and `typeorm-service.repository.ts` persists requirement and leg-requirement rows by **diffing on id** (insert new, update changed, delete removed) instead of delete-all + insert-all. Legs keep a stable id the same way, because leg requirements hang off the leg row. The wholesale-replace dirty-flag rule (`docs/ENGINEERING_RULES_BACKEND.md` § A wholesale-replaced child collection) must still hold.
-3. Migration: add `label` and `position` to `service_resource_requirements` and `service_leg_resource_requirements`; `label` is added nullable, backfilled for existing rows, then `SET NOT NULL` (two statements, per the CHECK/ALTER lock rule). `position` gives a deterministic, persisted order (replay on approval/reschedule depends on requirement order, and the loader currently relies on insertion order). Existing rows keep their current `id` (already a UUID PK), so the backfill is lossless: each `(service, type)` was unique.
-4. Migration: add a nullable `requirement_id UUID` snapshot to `booking_line_resource_assignments` (the audit record of what a booking line filled). Whether `resource_occupancy` also carries it is decided at discovery. Historical rows stay `NULL` and keep resolving by type (a backfill by type is only safe against the *current* requirement set, and a booking may reference a requirement edited since). No FK is added to the requirement tables here: requirements are edited and deleted, and old assignments must keep rendering (decided at discovery whether a plain denormalised column is enough).
+3. Migration: add `label VARCHAR(80) NULL` (no backfill, no `NOT NULL`: an old app revision omitting it must keep working during a rolling deploy; a requirement without a label shows its type alone, and Story 4 enforces "label required when a type repeats") and `position INT NOT NULL DEFAULT 0` to `service_resource_requirements` and `service_leg_resource_requirements` (the default lets an old revision still insert). `position` is backfilled per service (per leg) by a fixed type rank (LOCATION, STAFF, ROOM, EQUIPMENT), then `id`, because today's order is undefined (the loader has no `ORDER BY`); reads use `ORDER BY position, id`. Existing rows keep their `id`. Each statement is a plain `ADD COLUMN` (no CHECK on live rows).
+4. Migration: add a nullable `requirement_id UUID` snapshot to `booking_line_resource_assignments` (the audit record of what a booking line filled). `resource_occupancy` is not touched (Story 1 adds a column only if its writer needs it). Historical rows stay `NULL` and keep resolving by type (a backfill by type is only safe against the *current* requirement set, and a booking may reference a requirement edited since). No FK is added: requirements are edited and deleted, and old assignments must keep rendering (a plain denormalised column).
 5. Additive contract: `ResourceRequirementItem`/`ResourceRequirementRequestItem` (and the leg variants) in `@ikaro/types` and `@ikaro/validation` gain `id` (optional on write, returned on read) and `label`. The BFF mapper (`services.mapper.ts`) copies both. Reads return them; writes accept them; nothing requires them.
 6. `caching-service.repository.ts`: the cached record shape changes, so the cache key version is bumped (v6) in the same change.
 
@@ -94,36 +94,54 @@ Scope:
 - `apps/backend/src/contexts/booking/application/dtos/resource-requirement.dto.ts`, `update-service-resource-requirements.dto.ts`
 - `apps/backend/src/contexts/booking/application/use-cases/update-service-resource-requirements.use-case.ts`, `update-service-legs.use-case.ts`, `service-result.mapper.ts`
 - `apps/backend/src/contexts/booking/infrastructure/entities/service-resource-requirement.entity.ts`, `service-leg.entity.ts`, `booking-line-resource-assignment.entity.ts`
-- `apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-service.repository.ts`, `typeorm-service.mapper.ts`, `typeorm-service-child-entities.mapper.ts`, `typeorm-service-child-loader.ts`, `caching-service.repository.ts`
+- `apps/backend/src/contexts/booking/infrastructure/repositories/typeorm-service.repository.ts`, `typeorm-service.mapper.ts`, `typeorm-service-child-entities.mapper.ts`, `typeorm-service-child-loader.ts` (`ORDER BY position, id` on flat and leg requirement reads), `caching-service.repository.ts` (+ their specs; `typeorm-service.repository.integration.spec.ts`)
+- `apps/backend/src/contexts/booking/domain/errors/booking-service.error.ts` and `infrastructure/http/booking-error.mapper.ts` (new `ResourceRequirementInvalidError` reasons for an unknown or duplicate id; same error code, so no new i18n code), `application/use-cases/update-service.use-case.ts` and `create-service.use-case.ts` (verify-only unless they build requirements)
 - New migration under `apps/backend/src/contexts/booking/infrastructure/migrations/` (timestamp after the latest on `main`; migration timestamps are global)
 - `packages/types/src/service.dto.ts`, `packages/validation/src/booking.ts`
 - `apps/bff/src/features/booking/services.mapper.ts`, `services.types.ts`, `services.schemas.ts`
+- `packages/validation/src/booking.spec.ts` (id/label cases), `apps/bff/src/features/booking/services.mapper.spec.ts`
 - Test builders under `apps/backend/src/test/builders/booking/` for the requirement entities and `apps/bff/src/test/builders/hotsite-service.builder.ts`
 - `docs/DOMAIN_MODEL.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md` (additive fields)
 - `apps/backend/http/booking/services.http` and `apps/bff/http/services/services.http` (the resource-requirements and legs examples show the optional `id` and the `label`)
 
 **Acceptance criteria — product:**
 - [ ] Editing a service (for example renaming it or changing a pool) does not change the id of any requirement or leg that was not removed.
-- [ ] Every existing requirement shows a label after the migration; existing services behave exactly as before (same booking, same availability, same picks).
+- [ ] Every existing requirement still shows its type (the label is optional and empty after the migration); existing services behave exactly as before (same booking, same availability, same picks).
 - [ ] Requirements keep a deterministic order across saves and reads.
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] `Service.setResourceRequirements()` and `setLegs()` keep the id of an unchanged or edited requirement and mint one for a new requirement.
-  - [ ] A requirement removed and re-added gets a new id; an edit that only changes the pool keeps the id.
-  - [ ] `toRequirementRow` writes the requirement's own id; the mapper round-trips `id`, `label` and `position`.
-  - [ ] Negative guarantee: an untouched `save()` does not delete and re-insert the requirement rows (dirty-flag/diff test).
-  - [ ] `ServiceResultMapper` and the BFF `services.mapper` return `id` and `label` (fails if a field is forgotten).
-  - [ ] The cache record round-trips the new fields under key version v6; a v5 entry is not read.
-- Integration:
-  - [ ] Save the same service twice: requirement and leg ids are identical after both saves (real Postgres).
-  - [ ] The migration backfills `label` and `position`, leaves ids unchanged, and `label` is `NOT NULL` afterwards.
-  - [ ] A booking made before and read after an unrelated service edit still resolves its assignment (no behavioural change).
+  - [ ] `service.spec.ts`: `setResourceRequirements()` keeps the id of a supplied-id requirement, keeps the id of an id-less item matched by type, mints one for a new type; a pool-only edit keeps the id; removed then re-added gets a new id.
+  - [ ] `service.spec.ts`: `setLegs()` keeps leg and nested requirement ids by supplied id, and for an id-less leg by `legIndex` (nested by type); a leg whose index changed with no id is a new leg.
+  - [ ] `service.spec.ts`: an id the service does not hold, an id claimed twice, and a leg's id used in another leg are rejected with `ResourceRequirementInvalidError` (new reason, same error code, mapped in `booking-error.mapper.ts`); label omitted keeps the stored label, `null` clears it, trimmed and max 80 characters.
+  - [ ] `typeorm-service-child-entities.mapper.spec.ts` + `typeorm-service.mapper.spec.ts`: rows carry the requirement's own id, `label`, `position`; read orders by `position, id` and round-trips.
+  - [ ] `typeorm-service.repository.spec.ts`: an untouched `save()` writes no requirement, leg or pool row; a changed save never deletes a surviving requirement (diff); a key-changed row is deleted and re-inserted with the same id (stubbed `EntityManager` needs a `query` stub).
+  - [ ] `service-result.mapper.spec.ts` and BFF `services.mapper.spec.ts`: return `id` and `label` for flat and leg requirements and `id` for legs (each fails if a field is forgotten).
+  - [ ] `caching-service.repository.spec.ts`: v6 record round-trips the new fields; a v5-keyed entry is never read.
+  - [ ] `packages/validation` `booking.spec.ts`: `id` optional uuid, `label` nullable optional trimmed max 80; non-uuid id and blank-after-trim label rejected.
+- Integration (`typeorm-service.repository.integration.spec.ts`, real Postgres, the booking integration app):
+  - [ ] Save the same service twice: requirement and leg ids identical after both saves.
+  - [ ] Swap two legs' indexes and two requirement types by id in one request: succeeds, ids kept.
+  - [ ] Legacy id-less PATCH of resource requirements and of legs (flat and legged) keeps ids and keeps a stored label.
+  - [ ] Swap two legs' indexes where each leg has nested requirements with pool rows: every nested requirement and pool row still exists afterwards with the same ids.
+  - [ ] `GET` service resource options returns requirements in `position` order.
+  - [ ] Boundary: an omitted `id`/`label` in the request reaches the aggregate as absent (not minted, not null); explicit `null` label clears; mixed supplied/omitted ids that collide are rejected.
+  - [ ] Convert a flat service to legs and back to flat via `changeBookingModel`: old shape removed, class-pool rows semantics unchanged.
+  - [ ] A booking made before an unrelated service edit still resolves its assignment (existing booking integration spec extended).
 - Tenant isolation:
-  - [ ] A requirement id from tenant A is never returned or accepted for tenant B.
-- E2E: none — covered by unit/integration; no user-visible change.
+  - [ ] Tenant B sends a requirement id owned by tenant A, and an id owned by another service of B: 422, tenant A's row untouched.
+- Migration (no migration spec, `docs/ENGINEERING_RULES_TESTING.md` § Migration specs): real-environment verification on legacy-shaped data with several requirements per service and legs: `position` deterministic, ids unchanged, `label` NULL, re-run safe, an old-revision-style insert (no `label`, no `position`) accepted; results recorded in the PR body.
+- E2E: none, no user-visible change; the existing service-form E2E stays green (verify-only).
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-17):**
+- **Pattern:** aggregate-owned child identity with diff-based persistence (repository reads the service's current requirement, leg and pool rows only when `hasChildrenChanges`, deletes removed and key-changed rows, then updates and inserts); expand step of expand/contract. Force: ids must survive edits and Story 1 to 4 need to point at a requirement.
+- **Decisions:** 1. Label: nullable, no backfill, no `NOT NULL`; required-when-a-type-repeats is Story 4 (decided by: user). 2. A supplied id the service does not hold, or claimed twice, is rejected with 422 via a new reason of `ResourceRequirementInvalidError`, never minted (user). 3. An id-less item matches the stored one by type (flat) or by `legIndex` then type (legs); moving or reordering a leg needs ids (user). 4. `booking_line_resource_assignments.requirement_id` added now, plain nullable, no FK; `resource_occupancy` untouched, Story 1 adds a column only if its writer needs it (user). 5. A label omitted on a matched requirement is kept, `null` clears it (reviewer-accepted). 6. Key-changed rows (type or `legIndex`) are deleted and re-inserted with the same id so swaps do not hit the unique indexes, and because the FKs cascade, a re-inserted leg re-inserts its whole subtree (requirements and pools) and a re-inserted requirement re-inserts its pool rows (reviewer-accepted, round 2). 9. The use cases hand the aggregate drafts that keep field presence (`id` absent vs supplied, `label` absent vs `null`); no id is minted and no label defaulted before the aggregate reconciles (reviewer-accepted, round 2). 10. Rollout: nothing writes a label or reads a requirement id until Story 5 and Story 1, and Story 1 deploys only after this story is fully rolled out (dependency order), so an old revision overlapping the deploy window can only regenerate ids nothing references yet (author, evidence: no consumer of the new fields exists in this story; reviewer's drain requirement not adopted). 11. The options endpoint (`list-service-resource-options.use-case.ts:46-77`) follows requirement order, which was undefined and is now `position` order; picks are keyed by type, so no client depends on it (author). 7. `position` backfill uses a fixed type rank then id, `DEFAULT 0` for old writers, reads `ORDER BY position, id` (reviewer-accepted: today's order is undefined). 8. Label max 80 characters, trimmed via `normalizeText`, no uniqueness in this story (Story 4) (author).
+- **Design review:** no new port; persistence stays in `TypeOrmServiceRepository` behind `IServiceRepository`, cache in `CachingServiceRepository`. Likely next changes: Story 4 drops the type uniques and adds the label rule (aggregate, schema, one migration); Story 1 writes `requirement_id` (assignment entity and writer only). Not a hot path (admin write; the read adds `ORDER BY` only).
+- **Out of scope / Non-goals:** the public hotsite requirement type (`packages/types/src/hotsite.ts`), any pick or availability contract, the web form, `resource_occupancy`. Story 3 owns the recurring-assignment FK (`…017`, `requirement_id` → requirements, no `ON DELETE`): before it writes non-null ids it must decide how removing a referenced requirement behaves, with an AC and test.
+- **Independent review:** Codex, 2 rounds. Round 1 BLOCKED_NEEDS_DECISION (1 Critical, 5 Important: accepted or decided with the user). Round 2 (delta, after the user's answers) BLOCKED_NEEDS_DECISION (2 Critical, 2 Important, 1 Minor): the cascade and field-presence findings accepted (decisions 6 and 9), the options order accepted as a test (11), the rolling-deploy Critical rejected with evidence (decision 10: nothing consumes the new fields until Story 1 and 5), obsolete qualifiers removed. Reviewer disagrees on decision 10, user decision pending confirmation at READY.
+- **Not verified:** the exact migration timestamp (next free after `1748500000054`, recheck on the day); compile impact on the roughly 60 specs and fixtures that call `ResourceRequirement.create`/`reconstitute`; web fixtures that use the shared service types (`apps/web/features/booking/api/services.spec.ts`); whether any current writer fills `recurring_booking_schedule_resource_assignments.requirement_id`.
 
 ### Story 1 — One-off booking and availability keyed by requirement
 
