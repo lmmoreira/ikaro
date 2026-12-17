@@ -631,7 +631,10 @@ Events are delivered at least once, with retries and backlog, so an event publis
 
 ## Wave 2 — Coordination and recovery
 
-### M27-S13 — Purge coordinator: request, record steps, request the root, complete (UC-132)
+### M27-S13 — Purge coordinator: request, record steps, request the root, complete (UC-132) ✅ Done
+
+  - ⚠️ Live check not run: the Foundation apply (run 49930523335) awaits staging and production approval, so IAM on the new subscription and its -dlq topic is unverified — verify after the apply, 2026-12-17
+  - ⚠️ docs/BUSINESS_LOGIC_REFERENCE.md has no purge-coordinator section (the eighth-step rule) — to add with the S24 close-out, 2026-12-17
 
 **Agent:** backend-ts
 **Complexity:** L
