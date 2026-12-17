@@ -459,4 +459,57 @@ describe('Same-type requirements — booking and availability (integration)', ()
       expect(await occupancy(tenantAId, resourceIds, at)).toHaveLength(2);
     });
   });
+  it('availability and booking agree at every fill level of a pool of three: offered exactly while two resources are free', async () => {
+    const { serviceId, resourceIds } = await createSameTypeService(tenantAId, 3);
+    const scheduledAt = nextSlot();
+
+    const offeredBefore = await offersSlot(tenantAId, serviceId, scheduledAt);
+    const first = await book(tenantAId, serviceId, scheduledAt, 'nivel-1@same.test');
+    const offeredAfterFirst = await offersSlot(tenantAId, serviceId, scheduledAt);
+    const second = await book(tenantAId, serviceId, scheduledAt, 'nivel-2@same.test');
+
+    expect([offeredBefore, first.status]).toEqual([true, 201]);
+    // Two of the three are taken, so one is left for two requirements: neither side may say yes.
+    expect([offeredAfterFirst, second.status]).toEqual([false, 409]);
+    expect(await occupancy(tenantAId, resourceIds, scheduledAt)).toHaveLength(2);
+  });
+
+  it('a booking written before TD72 (no requirement id on its rows) still replays on approval and reschedule', async () => {
+    const { serviceId, requirementIds, resourceIds } = await createSameTypeService(
+      tenantAId,
+      2,
+      'CUSTOMER_CHOICE',
+    );
+    // The legacy mapping by service, leg and type needs exactly one requirement of that type.
+    await ds.query(
+      `DELETE FROM booking.service_resource_requirements WHERE tenant_id = $1 AND id = $2`,
+      [tenantAId, requirementIds[1]],
+    );
+    const booked = await book(tenantAId, serviceId, nextSlot(), 'legado-nulo@same.test', [
+      { requirementId: requirementIds[0], resourceId: resourceIds[1] },
+    ]).expect(201);
+    const bookingId = booked.body.bookingId as string;
+    await ds.query(
+      `UPDATE booking.booking_line_resource_assignments a SET requirement_id = NULL
+         FROM booking.booking_lines l
+        WHERE l.tenant_id = a.tenant_id AND l.line_id = a.booking_line_id AND l.booking_id = $1`,
+      [bookingId],
+    );
+
+    await request(app.getHttpServer())
+      .patch(`/bookings/${bookingId}/approve`)
+      .set(actorHeaders(tenantAId, ACTOR_ID))
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/bookings/${bookingId}/reschedule-admin`)
+      .set(actorHeaders(tenantAId, ACTOR_ID))
+      .send({ scheduledAt: nextSlot() })
+      .expect(200);
+
+    const rows = await assignments(tenantAId, bookingId);
+    // The replayed pick is the one the booking held, adopted by its requirement, in one row.
+    expect(rows).toHaveLength(1);
+    expect(rows[0].resource_id).toBe(resourceIds[1]);
+    expect(rows[0].requirement_id).toBe(requirementIds[0]);
+  });
 });

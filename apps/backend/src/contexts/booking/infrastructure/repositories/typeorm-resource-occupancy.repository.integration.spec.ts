@@ -553,6 +553,61 @@ describe('TypeOrmResourceOccupancyRepository (integration)', () => {
     expect(occupancyRows[0].startsAt.toISOString()).toBe(newStart.toISOString());
   });
 
+  it("one resource filling two requirements of a line keeps two assignment rows, and a re-placement returns each row's own id", async () => {
+    const lineId = await seedBookingLine(TENANT_A);
+    const [requirementOne, requirementTwo] = [uuidv7(), uuidv7()];
+    // The exclusion constraint forbids one resource in one window twice, so two requirements of a
+    // line can share a resource only at different times: adjacent windows, same leg and position.
+    const placed = (requirementId: string) => {
+      const first = requirementId === requirementOne;
+      return {
+        ...candidate(
+          resourceA,
+          new Date(first ? '2026-06-11T10:00:00.000Z' : '2026-06-11T11:00:00.000Z'),
+          new Date(first ? '2026-06-11T11:00:00.000Z' : '2026-06-11T12:00:00.000Z'),
+        ),
+        requirementId,
+      };
+    };
+    await txManager.run(() =>
+      repo.assign(
+        TENANT_A,
+        lineId,
+        [placed(requirementOne), placed(requirementTwo)],
+        'COMMITTED',
+        null,
+      ),
+    );
+    const before = await dataSource
+      .getRepository(BookingLineResourceAssignmentEntity)
+      .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
+
+    // Release, then place again in the opposite order: each row must be found by its requirement.
+    await txManager.run(async () => {
+      await repo.release(TENANT_A, [lineId]);
+      await repo.assign(
+        TENANT_A,
+        lineId,
+        [placed(requirementTwo), placed(requirementOne)],
+        'COMMITTED',
+        null,
+      );
+    });
+
+    const after = await dataSource
+      .getRepository(BookingLineResourceAssignmentEntity)
+      .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
+    expect(before).toHaveLength(2);
+    expect(after.map((row) => row.id).sort()).toEqual(before.map((row) => row.id).sort());
+    const occupancy = await dataSource
+      .getRepository(ResourceOccupancyEntity)
+      .find({ where: { tenantId: TENANT_A, resourceId: resourceA } });
+    const idByRequirement = new Map(after.map((row) => [row.requirementId, row.id]));
+    expect(occupancy.map((row) => row.bookingLineResourceAssignmentId).sort()).toEqual(
+      [idByRequirement.get(requirementOne), idByRequirement.get(requirementTwo)].sort(),
+    );
+  });
+
   it('placing a requirement on a resource that holds a pre-TD72 row (no requirement) adopts that row instead of adding a second one', async () => {
     const lineId = await seedBookingLine(TENANT_A);
     const requirementId = uuidv7();
