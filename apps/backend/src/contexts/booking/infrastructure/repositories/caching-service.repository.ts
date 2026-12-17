@@ -50,6 +50,8 @@ const CACHEABLE_STATUSES: ServiceStatusFilter[] = ['ACTIVE', 'INACTIVE', 'ANY'];
 @Injectable()
 export class CachingServiceRepository implements IServiceRepository {
   private static readonly CACHE_TTL_MS = 60_000;
+  // v6 (TD72-S00): cache records now carry each requirement's and leg's id and the requirement's
+  // label — bumped so no v5 entry (missing them) is ever read back with them undefined.
   // v5 (TD56-S03): cache records now also carry publicPagePublished/publicSlug/publicProfile —
   // bumped so no v4 entry (missing these fields) is ever read back with them silently undefined
   // during a rolling deploy. Same discipline as the earlier bumps below.
@@ -60,7 +62,7 @@ export class CachingServiceRepository implements IServiceRepository {
   // v3 (M22-S01): cache records now carry bookingModel/resourceRequirements/bufferAfterMinutes/
   // legs/classResourceSlots — bumped so no v2 entry (missing these fields) is ever read back
   // with them silently undefined during the rollout. Same discipline as the v1->v2 bump above.
-  private static readonly CACHE_KEY_PREFIX = 'booking:service:v5:';
+  private static readonly CACHE_KEY_PREFIX = 'booking:service:v6:';
   private readonly logger = new AppLogger(CachingServiceRepository.name);
 
   constructor(

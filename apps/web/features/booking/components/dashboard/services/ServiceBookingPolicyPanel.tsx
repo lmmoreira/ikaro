@@ -2,11 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type {
-  ResourceRequirementItem,
-  ServiceBookingPolicyItem,
-  UpdateServiceBookingPolicyRequest,
-} from '@ikaro/types';
+import type { ServiceBookingPolicyItem, UpdateServiceBookingPolicyRequest } from '@ikaro/types';
 import { recurrenceShapeBlockers } from '@/features/booking/model/recurrence-shape';
 import { useUpdateServiceBookingPolicy } from '@/features/booking/services/useServices';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
@@ -21,6 +17,7 @@ import {
   PolicyBookingWindowCard,
 } from './PolicyConfirmationAndWindowCards';
 import { PolicyWhoHowCard } from './PolicyWhoHowCard';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 interface ServiceBookingPolicyPanelProps {
   readonly serviceId: string;
@@ -28,7 +25,7 @@ interface ServiceBookingPolicyPanelProps {
   readonly hasLegs: boolean;
   // Feed the advisory recurrence hint (TD49-S03): the service's flat requirements as last saved and
   // whether it asks for a pickup address.
-  readonly resourceRequirements: readonly ResourceRequirementItem[];
+  readonly resourceRequirements: readonly EditableRequirement[];
   readonly requiresPickupAddress: boolean;
   readonly onDirtyChange: (dirty: boolean) => void;
   readonly onActionChange: ServiceTabActionChange;

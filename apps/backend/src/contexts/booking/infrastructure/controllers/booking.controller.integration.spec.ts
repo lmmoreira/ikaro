@@ -16,6 +16,7 @@ import { CustomerEntity } from '../../../customer/infrastructure/entities/custom
 import { ServiceEntity } from '../entities/service.entity';
 import { BookingEntity } from '../entities/booking.entity';
 import { BookingLineEntity } from '../entities/booking-line.entity';
+import { BookingLineResourceAssignmentEntity } from '../entities/booking-line-resource-assignment.entity';
 import { ResourceOccupancyEntity } from '../entities/resource-occupancy.entity';
 import { BookingQuoteRevisionEntity } from '../entities/booking-quote-revision.entity';
 import { StaffEntityBuilder } from '../../../../test/builders/staff';
@@ -586,6 +587,65 @@ describe('BookingController (integration)', () => {
         ]);
         expect(body.itinerary).toEqual([]);
         await detail(created.bookingId, tenantBId).expect(404);
+      });
+
+      it('a booking made before an edit of its service still resolves its assignment after the service is edited', async () => {
+        const { body: created } = await request(app.getHttpServer())
+          .post('/bookings')
+          .set(guestHeaders(tenantAId))
+          .send({
+            ...validBody(),
+            scheduledAt: openSlotAt(44, 13),
+            serviceIds: [customerChoiceServiceId],
+            resourceSelections: [
+              {
+                serviceId: customerChoiceServiceId,
+                legIndex: null,
+                resourceType: 'STAFF',
+                resourceId: staffResourceId,
+              },
+            ],
+          })
+          .expect(201);
+        const { body: before } = await detail(created.bookingId).expect(200);
+        const lineIds = (
+          await ds.getRepository(BookingLineEntity).find({
+            where: { tenantId: tenantAId, bookingId: created.bookingId },
+          })
+        ).map((line) => line.lineId);
+        const assignmentsOf = async () =>
+          (
+            await ds.getRepository(BookingLineResourceAssignmentEntity).find({
+              where: { tenantId: tenantAId, resourceId: staffResourceId },
+            })
+          )
+            .filter((row) => lineIds.includes(row.bookingLineId))
+            .map((row) => [row.id, row.resourceId, row.resourceType, row.requirementId]);
+        const assignmentsBefore = await assignmentsOf();
+        expect(assignmentsBefore).toHaveLength(1);
+
+        const { body: service } = await request(app.getHttpServer())
+          .get(`/services/${customerChoiceServiceId}`)
+          .set(actorHeaders(tenantAId, ACTOR_ID))
+          .expect(200);
+        await request(app.getHttpServer())
+          .patch(`/services/${customerChoiceServiceId}/resource-requirements`)
+          .set(actorHeaders(tenantAId, ACTOR_ID))
+          .send({
+            resourceRequirements: [
+              {
+                id: service.resourceRequirements[0].id,
+                label: 'Stylist',
+                type: 'STAFF',
+                selectionMode: 'CUSTOMER_CHOICE',
+              },
+            ],
+          })
+          .expect(200);
+
+        const { body: after } = await detail(created.bookingId).expect(200);
+        expect(after.resources).toEqual(before.resources);
+        expect(await assignmentsOf()).toEqual(assignmentsBefore);
       });
 
       it('shows a fungible pool as a quantity without naming the unit', async () => {

@@ -1,4 +1,8 @@
-import type { ResourceRequirementItem, ResourceResponse, ServiceLegItem } from '@ikaro/types';
+import type { ResourceResponse } from '@ikaro/types';
+import type {
+  EditableRequirement,
+  EditableLeg,
+} from '@/features/booking/model/editable-service-items';
 
 // Drops any resourcePoolIds entry that isn't among the passed active resources of the matching
 // type — applied to every requirement at save time (not only the one a manager just edited), so
@@ -6,9 +10,9 @@ import type { ResourceRequirementItem, ResourceResponse, ServiceLegItem } from '
 // resubmitted via an unrelated edit (e.g. changing a different type, or just the buffer). The
 // per-row normalization in ServiceResourceTypeFields only covers the row actually touched.
 export function normalizeResourcePoolIds(
-  requirement: ResourceRequirementItem,
+  requirement: EditableRequirement,
   availableResources: readonly ResourceResponse[],
-): ResourceRequirementItem {
+): EditableRequirement {
   if (!requirement.resourcePoolIds) return requirement;
   const activeIds = new Set(
     availableResources
@@ -23,9 +27,9 @@ export function normalizeResourcePoolIds(
 
 // The same normalization for every requirement of every leg of a legged service.
 export function normalizeLegsResourcePoolIds(
-  legs: readonly ServiceLegItem[],
+  legs: readonly EditableLeg[],
   availableResources: readonly ResourceResponse[],
-): ServiceLegItem[] {
+): EditableLeg[] {
   return legs.map((leg) => ({
     ...leg,
     resourceRequirements: leg.resourceRequirements.map((requirement) =>

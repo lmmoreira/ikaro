@@ -9,6 +9,7 @@ export class BookingLineResourceAssignmentEntityBuilder {
   private resourceId = uuidv7();
   private resourceType: ResourceType = ResourceType.LOCATION;
   private legIndex: number | null = null;
+  private requirementId: string | null = null;
   private quantityPosition: number | null = null;
   private resourceNameAtAssignment = 'Localização Principal';
   private assignedAt = new Date('2026-01-01T00:00:00Z');
@@ -58,6 +59,11 @@ export class BookingLineResourceAssignmentEntityBuilder {
     return this;
   }
 
+  withRequirementId(requirementId: string | null): this {
+    this.requirementId = requirementId;
+    return this;
+  }
+
   build(): BookingLineResourceAssignmentEntity {
     const entity = new BookingLineResourceAssignmentEntity();
     entity.id = this.id;
@@ -66,6 +72,7 @@ export class BookingLineResourceAssignmentEntityBuilder {
     entity.resourceId = this.resourceId;
     entity.resourceType = this.resourceType;
     entity.legIndex = this.legIndex;
+    entity.requirementId = this.requirementId;
     entity.quantityPosition = this.quantityPosition;
     entity.resourceNameAtAssignment = this.resourceNameAtAssignment;
     entity.assignedAt = this.assignedAt;

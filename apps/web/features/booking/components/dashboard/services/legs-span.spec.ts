@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ServiceLegItem } from '@ikaro/types';
-import { legsSpanMinutes } from './legs-span';
 
-const leg = (legIndex: number, durationMinutes: number, gap = 0): ServiceLegItem => ({
+import { legsSpanMinutes } from './legs-span';
+import type { EditableLeg } from '@/features/booking/model/editable-service-items';
+
+const leg = (legIndex: number, durationMinutes: number, gap = 0): EditableLeg => ({
   legIndex,
   name: `Etapa ${legIndex}`,
   durationMinutes,

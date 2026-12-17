@@ -1,4 +1,3 @@
-import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
@@ -29,20 +28,25 @@ export function toChildEntities(service: Service): ServiceChildEntities {
 }
 
 function addResourceRequirementRows(result: ServiceChildEntities, service: Service): void {
-  for (const requirement of service.resourceRequirements) {
-    const row = toRequirementRow(ServiceResourceRequirementEntity, service.tenantId, requirement);
+  service.resourceRequirements.forEach((requirement, position) => {
+    const row = toRequirementRow(
+      ServiceResourceRequirementEntity,
+      service.tenantId,
+      requirement,
+      position,
+    );
     row.serviceId = service.id;
     result.requirements.push(row);
     result.requirementPool.push(
       ...toPoolRows(ServiceResourceRequirementPoolEntity, service.tenantId, row.id, requirement),
     );
-  }
+  });
 }
 
 function addLegRows(result: ServiceChildEntities, service: Service): void {
   for (const leg of service.legs ?? []) {
     const legRow = new ServiceLegEntity();
-    legRow.id = uuidv7();
+    legRow.id = leg.id;
     legRow.tenantId = service.tenantId;
     legRow.serviceId = service.id;
     legRow.legIndex = leg.legIndex;
@@ -51,11 +55,12 @@ function addLegRows(result: ServiceChildEntities, service: Service): void {
     legRow.transitionGapAfterMinutes = leg.transitionGapAfterMinutes;
     result.legs.push(legRow);
 
-    for (const requirement of leg.resourceRequirements) {
+    leg.resourceRequirements.forEach((requirement, position) => {
       const reqRow = toRequirementRow(
         ServiceLegResourceRequirementEntity,
         service.tenantId,
         requirement,
+        position,
       );
       reqRow.legId = legRow.id;
       result.legRequirements.push(reqRow);
@@ -67,7 +72,7 @@ function addLegRows(result: ServiceChildEntities, service: Service): void {
           requirement,
         ),
       );
-    }
+    });
   }
 }
 
@@ -91,10 +96,19 @@ function toRequirementRow<
     resourceType: ResourceType;
     selectionMode: ResourceRequirement['selectionMode'];
     requiredQuantity: number;
+    label: string | null;
+    position: number;
   },
->(EntityClass: new () => T, tenantId: string, requirement: ResourceRequirement): T {
+>(
+  EntityClass: new () => T,
+  tenantId: string,
+  requirement: ResourceRequirement,
+  position: number,
+): T {
   const row = new EntityClass();
-  row.id = uuidv7();
+  row.id = requirement.id;
+  row.label = requirement.label;
+  row.position = position;
   row.tenantId = tenantId;
   row.resourceType = requirement.type;
   row.selectionMode = requirement.selectionMode;

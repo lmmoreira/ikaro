@@ -22,6 +22,12 @@ export class ServiceResourceRequirementEntity {
 
   @Column({ name: 'required_quantity', type: 'int', default: 1 })
   requiredQuantity!: number;
+
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  label!: string | null;
+
+  @Column({ type: 'int', default: 0 })
+  position!: number;
 }
 
 @Entity('service_resource_requirement_pool', { schema: 'booking' })

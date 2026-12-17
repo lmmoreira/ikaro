@@ -2,9 +2,10 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ResourceRequirementItem, ResourceResponse } from '@ikaro/types';
+import type { ResourceResponse } from '@ikaro/types';
 import { renderWithIntl } from '@/test-utils';
 import { ServiceResourceTypeFields } from './ServiceResourceTypeFields';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 const STAFF_A: ResourceResponse = {
   id: 'staff-1',
@@ -58,7 +59,7 @@ describe('ServiceResourceTypeFields', () => {
   });
 
   it('shows detail fields and eligible chips when checked', () => {
-    const requirement: ResourceRequirementItem = {
+    const requirement: EditableRequirement = {
       type: 'STAFF',
       selectionMode: 'CUSTOMER_CHOICE',
       resourcePoolIds: ['staff-1'],
@@ -86,7 +87,7 @@ describe('ServiceResourceTypeFields', () => {
   it('adds a resource to the eligible pool via the add-select', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const requirement: ResourceRequirementItem = {
+    const requirement: EditableRequirement = {
       type: 'STAFF',
       selectionMode: 'AUTO_ANY',
       resourcePoolIds: ['staff-1'],
@@ -114,7 +115,7 @@ describe('ServiceResourceTypeFields', () => {
   it('removes a resource from the eligible pool via the chip remove button', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const requirement: ResourceRequirementItem = {
+    const requirement: EditableRequirement = {
       type: 'STAFF',
       selectionMode: 'CUSTOMER_CHOICE',
       resourcePoolIds: ['staff-1', 'staff-2'],
@@ -142,7 +143,7 @@ describe('ServiceResourceTypeFields', () => {
   it('derives AUTO_FUNGIBLE_POOL from requiredQuantity > 1 when auto-assign is selected', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const requirement: ResourceRequirementItem = {
+    const requirement: EditableRequirement = {
       type: 'ROOM',
       selectionMode: 'AUTO_ANY',
       resourcePoolIds: null,
@@ -172,7 +173,7 @@ describe('ServiceResourceTypeFields', () => {
   it('sets CUSTOMER_CHOICE when that radio is picked', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const requirement: ResourceRequirementItem = {
+    const requirement: EditableRequirement = {
       type: 'ROOM',
       selectionMode: 'AUTO_ANY',
       resourcePoolIds: null,
@@ -200,7 +201,7 @@ describe('ServiceResourceTypeFields', () => {
   it('offers NONE as its own selectable radio, distinct from AUTO (UC-050 step 2)', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const requirement: ResourceRequirementItem = {
+    const requirement: EditableRequirement = {
       type: 'ROOM',
       selectionMode: 'AUTO_ANY',
       resourcePoolIds: null,
@@ -227,7 +228,7 @@ describe('ServiceResourceTypeFields', () => {
   it('keeps a NONE selection when requiredQuantity changes (only AUTO re-derives)', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const requirement: ResourceRequirementItem = {
+    const requirement: EditableRequirement = {
       type: 'ROOM',
       selectionMode: 'NONE',
       resourcePoolIds: null,

@@ -6,6 +6,8 @@ export type ResourceRequirementSelectionMode =
   'NONE' | 'CUSTOMER_CHOICE' | 'AUTO_ANY' | 'AUTO_FUNGIBLE_POOL';
 
 export interface ResourceRequirementItem {
+  id: string;
+  label: string | null;
   type: ResourceType;
   selectionMode: ResourceRequirementSelectionMode;
   resourcePoolIds: string[] | null;
@@ -13,6 +15,7 @@ export interface ResourceRequirementItem {
 }
 
 export interface ServiceLegItem {
+  id: string;
   legIndex: number;
   name: string;
   durationMinutes: number;
@@ -23,6 +26,8 @@ export interface ServiceLegItem {
 // Request-side counterpart of ResourceRequirementItem — resourcePoolIds/requiredQuantity are
 // optional on write (server defaults apply), always populated on read.
 export interface ResourceRequirementRequestItem {
+  id?: string;
+  label?: string | null;
   type: ResourceType;
   selectionMode: ResourceRequirementSelectionMode;
   resourcePoolIds?: string[] | null;
@@ -34,6 +39,7 @@ export interface UpdateServiceResourceRequirementsRequest {
 }
 
 export interface ServiceLegRequestItem {
+  id?: string;
   legIndex: number;
   name: string;
   durationMinutes: number;

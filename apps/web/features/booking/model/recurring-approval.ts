@@ -1,10 +1,10 @@
 import type {
   RecurringBookingScheduleListItem,
   RecurringScheduleResourceAssignment,
-  ResourceRequirementItem,
   ResourceType,
 } from '@ikaro/types';
 import { addDaysToDateKey, getWeekdayKey } from '@/features/booking/schedule/date-utils';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 /**
  * A request still `PENDING_APPROVAL` whose 30-minute hold has passed. The backend already refuses
@@ -74,7 +74,7 @@ export type RecurringResourceRow =
  * the same type consume them in requirement order.
  */
 export function buildResourceRows(
-  requirements: readonly ResourceRequirementItem[],
+  requirements: readonly EditableRequirement[],
   assignments: readonly RecurringScheduleResourceAssignment[],
 ): RecurringResourceRow[] {
   const remaining = [...assignments];

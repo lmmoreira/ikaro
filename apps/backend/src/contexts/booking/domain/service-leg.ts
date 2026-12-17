@@ -1,9 +1,11 @@
+import { uuidv7 } from '../../../shared/domain/uuid-v7';
 import { ValueObject } from '../../../shared/domain/value-object';
 import { normalizeText } from '../../../shared/utils/text-normalization';
 import { ServiceLegInvalidError } from './errors/booking-service.error';
 import { ResourceRequirement, ResourceRequirementProps } from './resource-requirement';
 
 export interface ServiceLegProps {
+  id: string;
   legIndex: number;
   name: string;
   durationMinutes: number;
@@ -12,6 +14,7 @@ export interface ServiceLegProps {
 }
 
 export interface CreateServiceLegProps {
+  id?: string;
   legIndex: number;
   name: string;
   durationMinutes: number;
@@ -20,6 +23,7 @@ export interface CreateServiceLegProps {
 }
 
 export interface ServiceLegReconstituteProps {
+  id: string;
   legIndex: number;
   name: string;
   durationMinutes: number;
@@ -47,6 +51,7 @@ export class ServiceLeg extends ValueObject<ServiceLegProps> {
       throw new ServiceLegInvalidError('transition-gap-must-be-non-negative');
     }
     return new ServiceLeg({
+      id: props.id ?? uuidv7(),
       legIndex: props.legIndex,
       name: normalizedName,
       durationMinutes: props.durationMinutes,
@@ -57,6 +62,7 @@ export class ServiceLeg extends ValueObject<ServiceLegProps> {
 
   static reconstitute(props: ServiceLegReconstituteProps): ServiceLeg {
     return new ServiceLeg({
+      id: props.id,
       legIndex: props.legIndex,
       name: props.name,
       durationMinutes: props.durationMinutes,
@@ -67,6 +73,9 @@ export class ServiceLeg extends ValueObject<ServiceLegProps> {
     });
   }
 
+  get id(): string {
+    return this.props.id;
+  }
   get legIndex(): number {
     return this.props.legIndex;
   }
@@ -84,6 +93,7 @@ export class ServiceLeg extends ValueObject<ServiceLegProps> {
   }
 
   toJSON(): {
+    id: string;
     legIndex: number;
     name: string;
     durationMinutes: number;
@@ -91,6 +101,7 @@ export class ServiceLeg extends ValueObject<ServiceLegProps> {
     transitionGapAfterMinutes: number;
   } {
     return {
+      id: this.props.id,
       legIndex: this.props.legIndex,
       name: this.props.name,
       durationMinutes: this.props.durationMinutes,

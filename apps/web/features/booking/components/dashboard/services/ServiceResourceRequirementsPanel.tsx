@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { ResourceRequirementItem, ResourceType, ServiceLegItem } from '@ikaro/types';
+import type { ResourceType, ResourceRequirementItem } from '@ikaro/types';
 import { useResources } from '@/features/booking/hooks/useResources';
 import {
   useUpdateService,
@@ -23,11 +23,15 @@ import { ServiceFlatRequirementsCard } from './ServiceFlatRequirementsCard';
 import { ServiceLegsPanel } from './ServiceLegsPanel';
 import { ServiceBufferAfterMinutesField } from './ServiceBufferAfterMinutesField';
 import { ServiceResourceModePicker } from './ServiceResourceModePicker';
+import type {
+  EditableRequirement,
+  EditableLeg,
+} from '@/features/booking/model/editable-service-items';
 
 interface ServiceResourceRequirementsPanelProps {
   readonly serviceId: string;
-  readonly initialResourceRequirements: ResourceRequirementItem[];
-  readonly initialLegs: ServiceLegItem[] | null;
+  readonly initialResourceRequirements: EditableRequirement[];
+  readonly initialLegs: EditableLeg[] | null;
   readonly initialBufferAfterMinutes: number | null;
   // The business's current default buffer, what a blank field inherits; null where a buffer does
   // not apply (legged and SESSION services).
@@ -64,7 +68,7 @@ export function ServiceResourceRequirementsPanel({
 
   const [mode, setMode] = useState<'flat' | 'legs'>(initialLegs ? 'legs' : 'flat');
   const [requirements, setRequirements] = useState(initialResourceRequirements);
-  const [legs, setLegs] = useState<ServiceLegItem[]>(initialLegs ?? []);
+  const [legs, setLegs] = useState<EditableLeg[]>(initialLegs ?? []);
   // '' = no override (the service inherits the business default and is saved as null); a number,
   // including '0', is an explicit override.
   const [bufferAfterMinutes, setBufferAfterMinutes] = useState(
@@ -120,7 +124,7 @@ export function ServiceResourceRequirementsPanel({
     markDirty();
   }
 
-  function handleChangeType(next: ResourceRequirementItem): void {
+  function handleChangeType(next: EditableRequirement): void {
     setRequirements((current) => current.map((item) => (item.type === next.type ? next : item)));
     markDirty();
   }

@@ -113,6 +113,8 @@ describe('toStaffServiceResponse()', () => {
       ...serviceDetail,
       resourceRequirements: [
         {
+          id: 'req-1',
+          label: 'Photographer',
           type: 'STAFF',
           selectionMode: 'CUSTOMER_CHOICE',
           resourcePoolIds: null,
@@ -122,6 +124,8 @@ describe('toStaffServiceResponse()', () => {
     });
     expect(result.resourceRequirements).toEqual([
       {
+        id: 'req-1',
+        label: 'Photographer',
         type: 'STAFF',
         selectionMode: 'CUSTOMER_CHOICE',
         resourcePoolIds: null,
@@ -138,11 +142,19 @@ describe('toStaffServiceResponse()', () => {
       tenantDefaultBufferMinutes: null,
       legs: [
         {
+          id: 'leg-1',
           legIndex: 0,
           name: 'Etapa 1',
           durationMinutes: 20,
           resourceRequirements: [
-            { type: 'ROOM', selectionMode: 'AUTO_ANY', resourcePoolIds: null, requiredQuantity: 1 },
+            {
+              id: 'leg-req-1',
+              label: null,
+              type: 'ROOM',
+              selectionMode: 'AUTO_ANY',
+              resourcePoolIds: null,
+              requiredQuantity: 1,
+            },
           ],
           transitionGapAfterMinutes: 5,
         },
@@ -150,11 +162,19 @@ describe('toStaffServiceResponse()', () => {
     });
     expect(result.legs).toEqual([
       {
+        id: 'leg-1',
         legIndex: 0,
         name: 'Etapa 1',
         durationMinutes: 20,
         resourceRequirements: [
-          { type: 'ROOM', selectionMode: 'AUTO_ANY', resourcePoolIds: null, requiredQuantity: 1 },
+          {
+            id: 'leg-req-1',
+            label: null,
+            type: 'ROOM',
+            selectionMode: 'AUTO_ANY',
+            resourcePoolIds: null,
+            requiredQuantity: 1,
+          },
         ],
         transitionGapAfterMinutes: 5,
       },
@@ -293,6 +313,8 @@ describe('toPublicServiceResponse() (M23-S29)', () => {
     ...serviceDetail,
     resourceRequirements: [
       {
+        id: 'req-1',
+        label: null,
         type: 'STAFF',
         selectionMode: 'CUSTOMER_CHOICE',
         resourcePoolIds: ['pool-1', 'pool-2'],
@@ -301,11 +323,14 @@ describe('toPublicServiceResponse() (M23-S29)', () => {
     ],
     legs: [
       {
+        id: 'leg-1',
         legIndex: 0,
         name: 'Etapa',
         durationMinutes: 30,
         resourceRequirements: [
           {
+            id: 'leg-req-1',
+            label: null,
             type: 'ROOM',
             selectionMode: 'AUTO_ANY',
             resourcePoolIds: ['room-1'],

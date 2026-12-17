@@ -5,7 +5,7 @@ import {
 } from '../../../../shared/ports/transaction-manager.port';
 import { ServiceNotFoundError } from '../../domain/errors/booking-domain.error';
 import { ServiceLegReconstituteProps } from '../../domain/service-leg';
-import { toServiceLeg } from '../dtos/resource-requirement.dto';
+import { toServiceLegInput } from '../dtos/resource-requirement.dto';
 import { UpdateServiceLegsDto } from '../dtos/update-service-legs.dto';
 import { BOOKING_PLATFORM_PORT, IBookingPlatformPort } from '../ports/booking-platform.port';
 import { IResourceRepository, RESOURCE_REPOSITORY } from '../ports/resource-repository.port';
@@ -34,7 +34,7 @@ export class UpdateServiceLegsUseCase {
 
   async execute(input: UpdateServiceLegsUseCaseInput): Promise<UpdateServiceLegsUseCaseResult> {
     const { id, tenantId } = input;
-    const legs = input.legs.map(toServiceLeg);
+    const legs = input.legs.map(toServiceLegInput);
     const allRequirementTypes = legs.flatMap((leg) => leg.resourceRequirements.map((r) => r.type));
 
     const { service, totalSpanMinutes } = await this.txManager.run(async () => {

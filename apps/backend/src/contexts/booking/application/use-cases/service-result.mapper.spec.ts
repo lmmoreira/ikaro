@@ -1,4 +1,5 @@
 import { ServiceBuilder } from '../../../../test/builders/booking/service.builder';
+import { ResourceType } from '../../domain/resource.types';
 import { ServicePublicProfile } from '../../domain/service-public-profile.vo';
 import { resolveBookingPolicyResult, toServiceResult } from './service-result.mapper';
 
@@ -87,6 +88,49 @@ describe('toServiceResult', () => {
       );
 
       expect(result.publicProfile).toBeNull();
+    });
+  });
+});
+
+describe('toServiceResult requirement identity (TD72)', () => {
+  it('returns the id and label of every flat requirement', () => {
+    const service = new ServiceBuilder().build();
+    service.setResourceRequirements(
+      [{ type: ResourceType.STAFF, selectionMode: 'AUTO_ANY', label: 'Photographer' }],
+      new Map([[ResourceType.STAFF, new Set(['staff-1'])]]),
+    );
+
+    const [requirement] = toServiceResult(
+      service,
+      'pt-BR',
+      false,
+      TENANT_WINDOW,
+      60,
+      (path) => path,
+    ).resourceRequirements;
+
+    expect(requirement).toMatchObject({
+      id: service.resourceRequirements[0].id,
+      label: 'Photographer',
+    });
+  });
+
+  it('returns the id of every leg and of its nested requirements', () => {
+    const service = new ServiceBuilder().build();
+    const leg = (legIndex: number) => ({
+      legIndex,
+      name: `Etapa ${legIndex}`,
+      durationMinutes: 20,
+      resourceRequirements: [{ type: ResourceType.ROOM, selectionMode: 'AUTO_ANY' as const }],
+    });
+    service.setLegs([leg(0), leg(1)], new Map([[ResourceType.ROOM, new Set(['room-1'])]]));
+
+    const { legs } = toServiceResult(service, 'pt-BR', false, TENANT_WINDOW, 60, (path) => path);
+
+    expect(legs!.map((l) => l.id)).toEqual(service.legs!.map((l) => l.id));
+    expect(legs![0].resourceRequirements[0]).toMatchObject({
+      id: service.legs![0].resourceRequirements[0].id,
+      label: null,
     });
   });
 });

@@ -10,7 +10,6 @@ import { InMemoryTenantSettingsPort } from '../../../../test/infrastructure/in-m
 import { runWithEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { TENANT_SETTINGS_PORT } from '../../../../shared/ports/tenant-settings.port';
 import { Money } from '../../../../shared/value-objects/money';
-import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
@@ -296,27 +295,105 @@ describe('TypeOrmServiceRepository', () => {
     );
   });
 
-  it('save wholesale-replaces resourceRequirements: deletes existing rows, inserts current ones', async () => {
+  describe('save() syncs child rows by diffing on id (TD72)', () => {
+    const active = new Map([[ResourceType.STAFF, new Set(['staff-1'])]]);
+
     // setResourceRequirements() (not the builder's raw field) so the save actually has children
     // to sync — Service.hasChildrenChanges is false for a plain reconstitute()'d fixture, mirroring
     // real production flows where an already-persisted service only re-syncs its child tables
     // after a setter that actually touches them is called (see typeorm-service.repository.ts).
-    const service = new ServiceBuilder().withTenantId('tenant-1').build();
-    service.setResourceRequirements(
-      [ResourceRequirement.create({ type: ResourceType.STAFF, selectionMode: 'AUTO_ANY' })],
-      new Map([[ResourceType.STAFF, new Set(['staff-1'])]]),
-    );
+    function serviceWithStaffRequirement(): Service {
+      const service = new ServiceBuilder().withTenantId('tenant-1').build();
+      service.setResourceRequirements(
+        [{ type: ResourceType.STAFF, selectionMode: 'AUTO_ANY', label: 'Photographer' }],
+        active,
+      );
+      return service;
+    }
 
-    await repo.save(service);
+    function storedRequirementRows(rows: { id: string; resourceType: ResourceType }[]): void {
+      mockTx.find.mockImplementation((EntityClass: unknown) =>
+        Promise.resolve(EntityClass === ServiceResourceRequirementEntity ? rows : []),
+      );
+    }
 
-    expect(mockTx.delete).toHaveBeenCalledWith(ServiceResourceRequirementEntity, {
-      tenantId: 'tenant-1',
-      serviceId: service.id,
+    it('writes no requirement, leg or pool row when the save touched no child collection', async () => {
+      const untouched = new ServiceBuilder().withTenantId('tenant-1').build();
+
+      await repo.save(untouched);
+
+      expect(mockTx.find).not.toHaveBeenCalled();
+      expect(mockTx.delete).not.toHaveBeenCalled();
+      expect(mockTx.save).not.toHaveBeenCalledWith(
+        ServiceResourceRequirementEntity,
+        expect.anything(),
+      );
     });
-    expect(mockTx.save).toHaveBeenCalledWith(
-      ServiceResourceRequirementEntity,
-      expect.arrayContaining([expect.objectContaining({ resourceType: ResourceType.STAFF })]),
-    );
+
+    it('inserts a new requirement under its own id, label and position and deletes nothing', async () => {
+      const service = serviceWithStaffRequirement();
+
+      await repo.save(service);
+
+      expect(mockTx.delete).not.toHaveBeenCalledWith(
+        ServiceResourceRequirementEntity,
+        expect.anything(),
+      );
+      expect(mockTx.save).toHaveBeenCalledWith(ServiceResourceRequirementEntity, [
+        expect.objectContaining({
+          id: service.resourceRequirements[0].id,
+          label: 'Photographer',
+          position: 0,
+          resourceType: ResourceType.STAFF,
+        }),
+      ]);
+    });
+
+    it('keeps the row of a surviving requirement: it is saved again, never deleted', async () => {
+      const service = serviceWithStaffRequirement();
+      const id = service.resourceRequirements[0].id;
+      storedRequirementRows([{ id, resourceType: ResourceType.STAFF }]);
+
+      await repo.save(service);
+
+      expect(mockTx.delete).not.toHaveBeenCalledWith(ServiceResourceRequirementEntity, {
+        tenantId: 'tenant-1',
+        id: In([id]),
+      });
+      expect(mockTx.save).toHaveBeenCalledWith(
+        ServiceResourceRequirementEntity,
+        expect.arrayContaining([expect.objectContaining({ id })]),
+      );
+    });
+
+    it('deletes a requirement the service no longer holds', async () => {
+      const service = serviceWithStaffRequirement();
+      storedRequirementRows([{ id: 'removed-requirement', resourceType: ResourceType.ROOM }]);
+
+      await repo.save(service);
+
+      expect(mockTx.delete).toHaveBeenCalledWith(ServiceResourceRequirementEntity, {
+        tenantId: 'tenant-1',
+        id: In(['removed-requirement']),
+      });
+    });
+
+    it('deletes a requirement whose type changed and inserts it again with the same id', async () => {
+      const service = serviceWithStaffRequirement();
+      const id = service.resourceRequirements[0].id;
+      storedRequirementRows([{ id, resourceType: ResourceType.ROOM }]);
+
+      await repo.save(service);
+
+      expect(mockTx.delete).toHaveBeenCalledWith(ServiceResourceRequirementEntity, {
+        tenantId: 'tenant-1',
+        id: In([id]),
+      });
+      expect(mockTx.save).toHaveBeenCalledWith(
+        ServiceResourceRequirementEntity,
+        expect.arrayContaining([expect.objectContaining({ id, resourceType: ResourceType.STAFF })]),
+      );
+    });
   });
 
   it('findById hydrates resourceRequirements from the child table rows', async () => {

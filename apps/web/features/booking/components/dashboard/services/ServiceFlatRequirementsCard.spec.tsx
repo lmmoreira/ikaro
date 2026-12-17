@@ -2,11 +2,12 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ResourceRequirementItem } from '@ikaro/types';
+
 import { renderWithIntl } from '@/test-utils';
 import { ServiceFlatRequirementsCard } from './ServiceFlatRequirementsCard';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
-const STAFF_REQUIREMENT: ResourceRequirementItem = {
+const STAFF_REQUIREMENT: EditableRequirement = {
   type: 'STAFF',
   selectionMode: 'AUTO_ANY',
   resourcePoolIds: null,
@@ -14,7 +15,7 @@ const STAFF_REQUIREMENT: ResourceRequirementItem = {
 };
 
 function renderCard(
-  requirements: ResourceRequirementItem[],
+  requirements: EditableRequirement[],
   handlers: { onToggleType?: () => void } = {},
 ) {
   return renderWithIntl(

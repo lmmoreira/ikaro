@@ -158,6 +158,7 @@ describe('ServiceEditConfigTabPanels', () => {
   it('tells the policies panel whether the service has legs, so a customer-chosen duration is only offered to a flat service', () => {
     const legs = [
       {
+        id: 'leg-0',
         legIndex: 0,
         name: 'Etapa 1',
         durationMinutes: 20,
@@ -165,6 +166,7 @@ describe('ServiceEditConfigTabPanels', () => {
         transitionGapAfterMinutes: 0,
       },
       {
+        id: 'leg-1',
         legIndex: 1,
         name: 'Etapa 2',
         durationMinutes: 30,

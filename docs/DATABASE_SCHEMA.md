@@ -533,7 +533,9 @@ Normalizes `Service.resourceRequirements[]`. Today's car wash is the degenerate 
 | | resource_type | VARCHAR(20) | NOT NULL |
 | | selection_mode | VARCHAR(30) | NOT NULL — CHECK IN ('NONE', 'CUSTOMER_CHOICE', 'AUTO_ANY', 'AUTO_FUNGIBLE_POOL') |
 | | required_quantity | INT | NOT NULL DEFAULT 1 CHECK > 0 |
-| | **UNIQUE** | (tenant_id, service_id, resource_type) | `resource_type` (4 fixed values) is a sufficient natural key — no worked example ever needs two requirements of the same type in one bundle |
+| | label | VARCHAR(80) | NULLABLE — tenant-entered name; NULL shows the type alone (TD72) |
+| | position | INT | NOT NULL DEFAULT 0 — persisted order; reads `ORDER BY position, id` (TD72) |
+| | **UNIQUE** | (tenant_id, service_id, resource_type) | The identity of a requirement is its `id` since TD72; this unique stays only until TD72 Story 4 drops it so that one service can hold two requirements of the same type |
 | | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_resource_requirement_pool` |
 | `service_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
 | | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_resource_requirements` |
@@ -561,7 +563,9 @@ For `ServiceLeg[]`. A leg needs the same one-to-many resource-requirement shape 
 | | resource_type | VARCHAR(20) | NOT NULL |
 | | selection_mode | VARCHAR(30) | NOT NULL |
 | | required_quantity | INT | NOT NULL DEFAULT 1 CHECK > 0 |
-| | **UNIQUE** | (tenant_id, leg_id, resource_type) | No leg in any worked example ever needs two resources of the same type |
+| | label | VARCHAR(80) | NULLABLE — tenant-entered name; NULL shows the type alone (TD72) |
+| | position | INT | NOT NULL DEFAULT 0 — persisted order within the leg (TD72) |
+| | **UNIQUE** | (tenant_id, leg_id, resource_type) | Stays only until TD72 Story 4 drops it (a leg may then need two resources of the same type) |
 | | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_leg_resource_requirement_pool` |
 | `service_leg_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
 | | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_leg_resource_requirements` |
@@ -631,6 +635,7 @@ A versioned, service-owned definition of booking questions, consent text/version
 | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
 | resource_type | VARCHAR(20) | NOT NULL |
 | leg_index | INT | NULLABLE — null for flat (non-legged) services |
+| requirement_id | UUID | NULLABLE — snapshot of the requirement this row filled (TD72). A plain column, no FK: a requirement can be edited away and the assignment must keep rendering. NULL on every row written before TD72 and until a booking writes it |
 | quantity_position | INT | NULLABLE — set only for a fungible `requiredQuantity > 1` requirement, disambiguating which unit this row fills |
 | resource_name_at_assignment | VARCHAR(255) | NOT NULL — immutable display snapshot, same discipline as `booking_lines.service_name_at_booking` |
 | assigned_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |

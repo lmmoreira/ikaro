@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { RecurringBookingScheduleListItem, ResourceRequirementItem } from '@ikaro/types';
+import type { RecurringBookingScheduleListItem } from '@ikaro/types';
 import {
   buildResourceRows,
   isApprovalHoldExpired,
   maxOccurrenceCount,
   sortByDecisionDeadline,
 } from './recurring-approval';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 function requirement(
-  type: ResourceRequirementItem['type'],
-  selectionMode: ResourceRequirementItem['selectionMode'],
-): ResourceRequirementItem {
+  type: EditableRequirement['type'],
+  selectionMode: EditableRequirement['selectionMode'],
+): EditableRequirement {
   return { type, selectionMode, resourcePoolIds: null, requiredQuantity: 1 };
 }
 

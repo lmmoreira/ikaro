@@ -5,11 +5,12 @@ import { NumberInput } from '@/shared/components/ui/number-input';
 import { Label } from '@/shared/components/ui/label';
 import { Radio } from '@/shared/components/ui/radio';
 import { useTranslations } from 'next-intl';
-import type { ResourceRequirementItem, ResourceResponse, ResourceType } from '@ikaro/types';
+import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { cn } from '@/shared/utils/cn';
 import { countQuantityCandidates, hasStaleEligiblePool } from './resource-requirement-quantity';
 import { EligiblePoolPicker } from './EligiblePoolPicker';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 // Shared by ServiceResourceRequirementsPanel (flat/bundle mode) and ServiceLegsPanel (per leg,
 // scoped by leg index) — one resource-type row: checkbox → quantity → eligible-pool chips → a
@@ -32,7 +33,7 @@ const TYPE_LABEL_KEYS: Record<ResourceType, string> = {
 interface ServiceResourceTypeFieldsProps {
   readonly type: ResourceType;
   readonly checked: boolean;
-  readonly requirement: ResourceRequirementItem | null;
+  readonly requirement: EditableRequirement | null;
   readonly availableResources: readonly ResourceResponse[];
   readonly radioGroupName: string;
   // Disambiguates repeated instances of this component (the flat checklist vs. each leg) for
@@ -45,12 +46,10 @@ interface ServiceResourceTypeFieldsProps {
   // false "quantity exceeds"/"stale pool" error.
   readonly eligibilityReady?: boolean;
   readonly onToggle: (checked: boolean) => void;
-  readonly onChange: (next: ResourceRequirementItem) => void;
+  readonly onChange: (next: EditableRequirement) => void;
 }
 
-function deriveAutoSelectionMode(
-  requiredQuantity: number,
-): ResourceRequirementItem['selectionMode'] {
+function deriveAutoSelectionMode(requiredQuantity: number): EditableRequirement['selectionMode'] {
   return requiredQuantity > 1 ? 'AUTO_FUNGIBLE_POOL' : 'AUTO_ANY';
 }
 
@@ -61,7 +60,7 @@ function deriveAutoSelectionMode(
 type SelectionModeChoice = 'NONE' | 'CUSTOMER_CHOICE' | 'AUTO';
 
 function toSelectionModeChoice(
-  selectionMode: ResourceRequirementItem['selectionMode'] | undefined,
+  selectionMode: EditableRequirement['selectionMode'] | undefined,
 ): SelectionModeChoice {
   if (selectionMode === 'NONE') return 'NONE';
   if (selectionMode === 'CUSTOMER_CHOICE') return 'CUSTOMER_CHOICE';
@@ -108,7 +107,7 @@ export function ServiceResourceTypeFields({
   const quantityExceedsCandidates =
     eligibilityReady && !stalePool && requiredQuantity > candidateCount;
 
-  function updateRequirement(patch: Partial<ResourceRequirementItem>): void {
+  function updateRequirement(patch: Partial<EditableRequirement>): void {
     onChange({
       type,
       selectionMode: requirement?.selectionMode ?? 'AUTO_ANY',

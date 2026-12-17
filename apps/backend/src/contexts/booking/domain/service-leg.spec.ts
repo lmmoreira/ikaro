@@ -105,12 +105,14 @@ describe('ServiceLeg', () => {
   describe('reconstitute()', () => {
     it('reconstructs a leg with its nested resource requirements', () => {
       const leg = ServiceLeg.reconstitute({
+        id: 'leg-1',
         legIndex: 1,
         name: 'Massagem',
         durationMinutes: 50,
         transitionGapAfterMinutes: 5,
         resourceRequirements: [REQUIREMENT.toJSON()],
       });
+      expect(leg.id).toBe('leg-1');
       expect(leg.resourceRequirements).toHaveLength(1);
       expect(leg.resourceRequirements[0].type).toBe(ResourceType.ROOM);
     });
@@ -126,6 +128,7 @@ describe('ServiceLeg', () => {
         transitionGapAfterMinutes: 10,
       });
       expect(leg.toJSON()).toEqual({
+        id: leg.id,
         legIndex: 0,
         name: 'Sauna',
         durationMinutes: 20,

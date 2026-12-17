@@ -1,11 +1,12 @@
-import type { ResourceRequirementItem, ResourceResponse } from '@ikaro/types';
+import type { ResourceResponse } from '@ikaro/types';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 // A saved explicit pool none of whose resources is active any more. Saving it as-is would strip
 // every id and send `[]`, which the backend reads as "unset" (any active resource of the type) —
 // silently widening a restriction the manager set on purpose. The panel blocks the save instead
 // and asks for new eligible resources.
 export function hasStaleEligiblePool(
-  requirement: ResourceRequirementItem,
+  requirement: EditableRequirement,
   availableResources: readonly ResourceResponse[],
 ): boolean {
   const poolIds = requirement.resourcePoolIds;
@@ -19,7 +20,7 @@ export function hasStaleEligiblePool(
 // availability/occupancy resolution helpers, where an empty pool means "unset". A stale pool has
 // no usable candidates (see hasStaleEligiblePool).
 export function countQuantityCandidates(
-  requirement: ResourceRequirementItem,
+  requirement: EditableRequirement,
   availableResources: readonly ResourceResponse[],
 ): number {
   const poolIds = requirement.resourcePoolIds;
@@ -31,7 +32,7 @@ export function countQuantityCandidates(
 // than the candidate count can never be satisfied (no slots would ever be offered). The backend
 // rejects the same shape with 422 BOOKING_SERVICE_RESOURCE_REQUIREMENT_INVALID.
 export function isQuantityUnsatisfiable(
-  requirement: ResourceRequirementItem,
+  requirement: EditableRequirement,
   availableResources: readonly ResourceResponse[],
 ): boolean {
   return requirement.requiredQuantity > countQuantityCandidates(requirement, availableResources);
@@ -40,8 +41,8 @@ export function isQuantityUnsatisfiable(
 // True when any requirement can never be booked (quantity above its candidates, or a stale pool) —
 // what blocks the Recursos save. `availableByType` resolves the active resources of one type.
 export function hasUnsatisfiableRequirement(
-  requirements: readonly ResourceRequirementItem[],
-  availableByType: (type: ResourceRequirementItem['type']) => readonly ResourceResponse[],
+  requirements: readonly EditableRequirement[],
+  availableByType: (type: EditableRequirement['type']) => readonly ResourceResponse[],
 ): boolean {
   return requirements.some((requirement) =>
     isQuantityUnsatisfiable(requirement, availableByType(requirement.type)),

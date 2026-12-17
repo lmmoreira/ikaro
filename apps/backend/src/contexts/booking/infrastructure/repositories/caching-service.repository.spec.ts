@@ -27,7 +27,7 @@ describe('CachingServiceRepository', () => {
     await inner.save(service);
     await repo.findAllByTenant('tenant-1', { status: 'ACTIVE' });
 
-    expect(cache.has('booking:service:v5:tenant-1:ACTIVE')).toBe(true);
+    expect(cache.has('booking:service:v6:tenant-1:ACTIVE')).toBe(true);
 
     // Mutate the same service directly on the underlying repository — bypassing the caching
     // decorator entirely, the way an out-of-band write would. If the second call actually reads
@@ -46,6 +46,23 @@ describe('CachingServiceRepository', () => {
     expect(second.map((s) => s.name)).toEqual(['Original Name']);
   });
 
+  it('round-trips requirement ids and labels through the cache and never reads a v5 entry', async () => {
+    const service = new ServiceBuilder().withTenantId('tenant-v6').build();
+    service.setResourceRequirements(
+      [{ type: ResourceType.STAFF, selectionMode: 'AUTO_ANY', label: 'Photographer' }],
+      new Map([[ResourceType.STAFF, new Set(['staff-1'])]]),
+    );
+    await inner.save(service);
+    await cache.set('booking:service:v5:tenant-v6:ACTIVE', [], 60_000);
+
+    await repo.findAllByTenant('tenant-v6', { status: 'ACTIVE' });
+    const [cached] = await repo.findAllByTenant('tenant-v6', { status: 'ACTIVE' });
+
+    expect(cached.resourceRequirements[0].id).toBe(service.resourceRequirements[0].id);
+    expect(cached.resourceRequirements[0].label).toBe('Photographer');
+    expect(cache.has('booking:service:v6:tenant-v6:ACTIVE')).toBe(true);
+  });
+
   it('falls through to the repository and warms the cache on a miss', async () => {
     const service = new ServiceBuilder().withTenantId('tenant-2').build();
     await inner.save(service);
@@ -53,7 +70,7 @@ describe('CachingServiceRepository', () => {
     const result = await repo.findAllByTenant('tenant-2', { status: 'ANY' });
 
     expect(result).toEqual([service]);
-    expect(cache.has('booking:service:v5:tenant-2:ANY')).toBe(true);
+    expect(cache.has('booking:service:v6:tenant-2:ANY')).toBe(true);
   });
 
   it('falls through to the repository when the cache read fails, without throwing', async () => {
@@ -66,7 +83,7 @@ describe('CachingServiceRepository', () => {
 
     expect(result).toEqual([service]);
     expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Cache read failed for booking:service:v5:tenant-3:ACTIVE'),
+      expect.stringContaining('Cache read failed for booking:service:v6:tenant-3:ACTIVE'),
     );
 
     warnSpy.mockRestore();
@@ -82,9 +99,9 @@ describe('CachingServiceRepository', () => {
 
     expect(result).toEqual([service]);
     expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Cache write failed for booking:service:v5:tenant-4:ACTIVE'),
+      expect.stringContaining('Cache write failed for booking:service:v6:tenant-4:ACTIVE'),
     );
-    expect(cache.has('booking:service:v5:tenant-4:ACTIVE')).toBe(false);
+    expect(cache.has('booking:service:v6:tenant-4:ACTIVE')).toBe(false);
 
     warnSpy.mockRestore();
   });
@@ -100,7 +117,7 @@ describe('CachingServiceRepository', () => {
     expect(result).toEqual([service]);
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining(
-        'Cache write failed for booking:service:v5:tenant-4b:ACTIVE: not an Error instance',
+        'Cache write failed for booking:service:v6:tenant-4b:ACTIVE: not an Error instance',
       ),
     );
 
@@ -113,7 +130,7 @@ describe('CachingServiceRepository', () => {
 
     await repo.findAllByTenant('tenant-5', { status: 'ACTIVE', search: 'lavagem' });
 
-    expect(cache.has('booking:service:v5:tenant-5:ACTIVE')).toBe(false);
+    expect(cache.has('booking:service:v6:tenant-5:ACTIVE')).toBe(false);
   });
 
   it('bypasses the cache entirely when an ids filter is present', async () => {
@@ -163,7 +180,7 @@ describe('CachingServiceRepository', () => {
     await expect(repo.existsById(service.id, service.tenantId)).resolves.toBe(true);
     await expect(repo.existsById(service.id, 'another-tenant')).resolves.toBe(false);
     await expect(repo.findByIdForUpdate(service.id, service.tenantId)).resolves.toEqual(service);
-    expect(cache.has(`booking:service:v5:tenant-8:ACTIVE`)).toBe(false);
+    expect(cache.has(`booking:service:v6:tenant-8:ACTIVE`)).toBe(false);
   });
 
   it('findCancellationWindowOverrides always delegates straight through, so a policy edit is seen at once', async () => {
@@ -196,8 +213,8 @@ describe('CachingServiceRepository', () => {
     await repo.findAllByTenant('tenant-9a', { status: 'ACTIVE' });
     const tenant2Result = await repo.findAllByTenant('tenant-9b', { status: 'ACTIVE' });
 
-    expect(cache.has('booking:service:v5:tenant-9a:ACTIVE')).toBe(true);
-    expect(cache.has('booking:service:v5:tenant-9b:ACTIVE')).toBe(true);
+    expect(cache.has('booking:service:v6:tenant-9a:ACTIVE')).toBe(true);
+    expect(cache.has('booking:service:v6:tenant-9b:ACTIVE')).toBe(true);
     expect(tenant2Result).toEqual([tenant2Service]);
     expect(tenant2Result.map((s) => s.name)).not.toContain('Tenant 9a Service');
   });
@@ -221,9 +238,9 @@ describe('CachingServiceRepository', () => {
     await repo.findAllByTenant('tenant-11', { status: 'ACTIVE' });
     await repo.findAllByTenant('tenant-11', { status: 'INACTIVE' });
     await repo.findAllByTenant('tenant-11', { status: 'ANY' });
-    expect(cache.has('booking:service:v5:tenant-11:ACTIVE')).toBe(true);
-    expect(cache.has('booking:service:v5:tenant-11:INACTIVE')).toBe(true);
-    expect(cache.has('booking:service:v5:tenant-11:ANY')).toBe(true);
+    expect(cache.has('booking:service:v6:tenant-11:ACTIVE')).toBe(true);
+    expect(cache.has('booking:service:v6:tenant-11:INACTIVE')).toBe(true);
+    expect(cache.has('booking:service:v6:tenant-11:ANY')).toBe(true);
 
     const mockDataSource = {
       transaction: jest.fn(async (fn: (em: EntityManager) => Promise<void>) =>
@@ -234,9 +251,9 @@ describe('CachingServiceRepository', () => {
 
     await txManager.run(() => repo.save(service));
 
-    expect(cache.has('booking:service:v5:tenant-11:ACTIVE')).toBe(false);
-    expect(cache.has('booking:service:v5:tenant-11:INACTIVE')).toBe(false);
-    expect(cache.has('booking:service:v5:tenant-11:ANY')).toBe(false);
+    expect(cache.has('booking:service:v6:tenant-11:ACTIVE')).toBe(false);
+    expect(cache.has('booking:service:v6:tenant-11:INACTIVE')).toBe(false);
+    expect(cache.has('booking:service:v6:tenant-11:ANY')).toBe(false);
   });
 
   it('round-trips bookingModel/resourceRequirements/bufferAfterMinutes/legs through the cache (v3)', async () => {

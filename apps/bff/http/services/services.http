@@ -202,6 +202,22 @@ Authorization: Bearer {{managerToken}}
 
 ###
 
+### Name a requirement and keep its identity (TD72): the response carries each requirement's `id` and
+### `label`; send the `id` back to keep it (no id: matched by type), `label` is optional (max 80
+### characters, null clears it). Replace the id with one returned by a previous call.
+PATCH {{bffUrl}}/v1/services/{{serviceId}}/resource-requirements
+X-Web-Internal-Key: {{webInternalKey}}
+Content-Type: application/json
+Authorization: Bearer {{managerToken}}
+
+{
+  "resourceRequirements": [
+    { "id": "00000000-0000-7000-8000-000000000001", "label": "Photographer", "type": "STAFF", "selectionMode": "CUSTOMER_CHOICE" }
+  ]
+}
+
+###
+
 ### Make the service resource-free: an empty flat list is accepted (TD51-S00)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/resource-requirements
 X-Web-Internal-Key: {{webInternalKey}}

@@ -378,6 +378,10 @@ Both live in `contexts/booking/domain/` (Booking-only). Setters: `setPublicProfi
 
 ```
 ResourceRequirement {
+  id:              uuid                                             -- stable identity (TD72): kept across service edits, minted by the
+                                                                     -- aggregate for a new requirement; the table's primary key
+  label:           String | null                                    -- tenant-entered name ("lighting kit"), <= 80 chars; null shows
+                                                                     -- the type alone
   type:            ResourceType                                    -- LOCATION | STAFF | ROOM | EQUIPMENT
   selectionMode:   'NONE' | 'CUSTOMER_CHOICE' | 'AUTO_ANY' | 'AUTO_FUNGIBLE_POOL'
   resourcePoolIds: ResourceId[] | null                              -- optional restriction to a subset of active resources
@@ -388,6 +392,7 @@ ResourceRequirement {
 }
 
 ServiceLeg {
+  id:                           uuid                    -- stable identity (TD72), kept across edits
   legIndex:                     int
   name:                         String
   durationMinutes:              int

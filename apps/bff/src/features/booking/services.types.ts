@@ -5,6 +5,8 @@ export type ResourceRequirementSelectionMode =
   'NONE' | 'CUSTOMER_CHOICE' | 'AUTO_ANY' | 'AUTO_FUNGIBLE_POOL';
 
 export interface ResourceRequirementDetail {
+  id: string;
+  label: string | null;
   type: string;
   selectionMode: ResourceRequirementSelectionMode;
   resourcePoolIds: string[] | null;
@@ -12,6 +14,7 @@ export interface ResourceRequirementDetail {
 }
 
 export interface ServiceLegDetail {
+  id: string;
   legIndex: number;
   name: string;
   durationMinutes: number;
