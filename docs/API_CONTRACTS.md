@@ -511,6 +511,7 @@ The frontend then includes the returned `{ url, photoType }` (plus `bookingId` a
     ]
   }
   ```
+  - **Requirement identity (TD72):** every requirement and leg in a response carries an `id`, and a requirement a `label` (`null` when unset). Both are optional on write: an item with no `id` is matched to the stored requirement of the same type (a leg to the stored leg at the same `legIndex`), so a client that never sends ids keeps the ids it had; a label left out keeps the stored label and `null` clears it (max 80 characters). An `id` the service does not hold, or one sent twice, is `422 BOOKING_SERVICE_RESOURCE_REQUIREMENT_INVALID` (fields `id`; legs: `BOOKING_SERVICE_LEG_INVALID`)
   - `200` on success. A flat APPOINTMENT service may be saved with `resourceRequirements: []` (resource-free, LOCATION fallback); each leg's list keeps `min(1)` (TD51-S00)
   - `422` if no active resource of a chosen type exists (UC-050 A1)
   - `422` `BOOKING_SERVICE_RESOURCE_REQUIREMENT_INVALID` (field `requiredQuantity`) if a requirement's `requiredQuantity` exceeds its eligible resources — the explicit `resourcePoolIds`, or every active resource of the type when none is set (UC-050 A3); the same check applies to each leg's requirements on `PUT /services/:id/legs`

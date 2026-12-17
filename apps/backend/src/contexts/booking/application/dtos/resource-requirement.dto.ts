@@ -5,9 +5,9 @@ import {
   ServiceLegSchema,
 } from '@ikaro/validation';
 import { ClassResourceSlot } from '../../domain/class-resource-slot';
-import { ResourceRequirement } from '../../domain/resource-requirement';
+import { CreateResourceRequirementProps } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
-import { ServiceLeg } from '../../domain/service-leg';
+import { ServiceLegDraft } from '../../domain/service-requirement-identity';
 
 // Shared by create-service/update-service (flat requirement), update-service-resource-requirements,
 // and update-service-legs (nested per-leg requirements) — one Zod shape, not four independent
@@ -21,16 +21,17 @@ export type ClassResourceSlotDto = z.infer<typeof ClassResourceSlotSchema>;
 
 // dto.type is the Zod schema's plain string-literal union — TS string enums are nominally
 // typed, so a validated literal needs this explicit bridge to the domain's ResourceType enum
-// (same pattern as CreateResourceUseCase's own input.type cast).
-export function toResourceRequirement(dto: ResourceRequirementDto): ResourceRequirement {
-  return ResourceRequirement.create({ ...dto, type: dto.type as ResourceType });
+// (same pattern as CreateResourceUseCase's own input.type cast). The drafts keep `id`/`label`
+// exactly as sent (absent stays undefined): Service.setResourceRequirements()/setLegs() reconcile
+// them against the stored requirements, so nothing here may mint an id or default a label.
+export function toResourceRequirementDraft(
+  dto: ResourceRequirementDto,
+): CreateResourceRequirementProps {
+  return { ...dto, type: dto.type as ResourceType };
 }
 
-export function toServiceLeg(dto: ServiceLegDto): ServiceLeg {
-  return ServiceLeg.create({
-    ...dto,
-    resourceRequirements: dto.resourceRequirements.map(toResourceRequirement),
-  });
+export function toServiceLegDraft(dto: ServiceLegDto): ServiceLegDraft {
+  return { ...dto, resourceRequirements: dto.resourceRequirements.map(toResourceRequirementDraft) };
 }
 
 export function toClassResourceSlot(dto: ClassResourceSlotDto): ClassResourceSlot {

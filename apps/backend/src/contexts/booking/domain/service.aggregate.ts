@@ -27,7 +27,12 @@ import {
   assertClassResourceSlotsMatchBookingModel,
   assertResourceRequirementsAvailable,
 } from './resource-requirement-availability';
-import { ResourceRequirement } from './resource-requirement';
+import { CreateResourceRequirementProps, ResourceRequirement } from './resource-requirement';
+import {
+  reconcileLegs,
+  reconcileRequirements,
+  ServiceLegDraft,
+} from './service-requirement-identity';
 import { ServiceLeg } from './service-leg';
 import { computeLegsTotalSpanMinutes } from './service-leg-span';
 import { ServicePublicProfile } from './service-public-profile.vo';
@@ -54,8 +59,8 @@ export type {
 export class Service extends AggregateRoot {
   private readonly props: ServiceProps;
   // Tracks whether resourceRequirements/legs/classResourceSlots changed since this instance was
-  // constructed — the repository uses this to skip the child-table wholesale delete+reinsert
-  // (up to 20 legs x 20 requirements x 50 pool IDs = ~20,000 rows) on a save that only touched a
+  // constructed — the repository uses this to skip the child-table sync
+  // (up to 20 legs x 20 requirements x 50 pool IDs = ~20,000 rows to compare and save) on a save that only touched a
   // scalar field (name/price/isActive/etc). true on create() (initial children, if any, must be
   // persisted); false on reconstitute() until a setter below flips it.
   private childrenDirty: boolean;
@@ -250,31 +255,33 @@ export class Service extends AggregateRoot {
   // this endpoint, asymmetric with setLegs() below (UC-050/051 A2 vs. UC-052 step 3).
   // activeResourceIdsByType is resolved by the caller (IResourceRepository.findByTenant).
   setResourceRequirements(
-    requirements: ResourceRequirement[],
+    drafts: CreateResourceRequirementProps[],
     activeResourceIdsByType: ActiveResourceIdsByType,
   ): void {
     if (this.props.bookingModel !== 'APPOINTMENT') {
       throw new BookingServiceBookingModelMismatchError(this.props.id);
     }
     if (this.props.legs !== null) throw new BookingServiceHasLegsError(this.props.id);
+    const requirements = reconcileRequirements(drafts, this.props.resourceRequirements);
     assertResourceRequirementsAvailable(requirements, activeResourceIdsByType);
-    this.props.resourceRequirements = [...requirements];
+    this.props.resourceRequirements = requirements;
     this.props.updatedAt = new Date();
     this.childrenDirty = true;
   }
 
-  setLegs(legs: ServiceLeg[], activeResourceIdsByType: ActiveResourceIdsByType): number {
+  setLegs(drafts: ServiceLegDraft[], activeResourceIdsByType: ActiveResourceIdsByType): number {
     if (this.props.bookingModel !== 'APPOINTMENT') {
       throw new BookingServiceBookingModelMismatchError(this.props.id);
     }
-    if (legs.length < 2) throw new BookingServiceLegsTooFewError();
+    if (drafts.length < 2) throw new BookingServiceLegsTooFewError();
     if (this.props.bookingPolicy.durationPolicy === 'CUSTOMER_SELECTED') {
       throw new BookingServiceLegsCustomDurationConflictError(this.props.id);
     }
-    const legIndexes = legs.map((leg) => leg.legIndex);
+    const legIndexes = drafts.map((leg) => leg.legIndex);
     if (new Set(legIndexes).size !== legIndexes.length) {
       throw new ServiceLegInvalidError('duplicate-leg-index');
     }
+    const legs = reconcileLegs(drafts, this.props.legs ?? []);
     for (const leg of legs) {
       assertResourceRequirementsAvailable(leg.resourceRequirements, activeResourceIdsByType);
     }

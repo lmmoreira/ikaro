@@ -154,6 +154,7 @@ describe('ServiceEditPage', () => {
           durationMinutes: 80,
           legs: [
             {
+              id: 'leg-0',
               legIndex: 0,
               name: 'Sauna',
               durationMinutes: 20,
@@ -161,6 +162,7 @@ describe('ServiceEditPage', () => {
               transitionGapAfterMinutes: 10,
             },
             {
+              id: 'leg-1',
               legIndex: 1,
               name: 'Massagem',
               durationMinutes: 50,

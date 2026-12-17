@@ -2,18 +2,19 @@
 
 import { Label } from '@/shared/components/ui/label';
 import { useTranslations } from 'next-intl';
-import type { ResourceRequirementItem, ResourceResponse, ResourceType } from '@ikaro/types';
+import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { ServiceResourceTypeFields } from './ServiceResourceTypeFields';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 const FLAT_TYPES: ResourceType[] = ['STAFF', 'ROOM', 'EQUIPMENT'];
 
 interface ServiceFlatRequirementsCardProps {
-  readonly requirements: ResourceRequirementItem[];
+  readonly requirements: EditableRequirement[];
   readonly availableByType: (type: ResourceType) => ResourceResponse[];
   readonly eligibilityReady: boolean;
   readonly onToggleType: (type: ResourceType, checked: boolean) => void;
-  readonly onChangeType: (next: ResourceRequirementItem) => void;
+  readonly onChangeType: (next: EditableRequirement) => void;
 }
 
 // Split out of ServiceResourceRequirementsPanel to stay under docs/CODE_STANDARDS.md's

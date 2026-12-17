@@ -26,6 +26,11 @@ export class BookingLineResourceAssignmentEntity {
   @Column({ name: 'leg_index', type: 'int', nullable: true })
   legIndex!: number | null;
 
+  // Snapshot of the requirement this line filled (TD72). A plain column, no FK: the requirement can
+  // be edited away and the assignment must keep rendering. NULL on rows written before TD72.
+  @Column({ name: 'requirement_id', type: 'uuid', nullable: true })
+  requirementId!: string | null;
+
   @Column({ name: 'quantity_position', type: 'int', nullable: true })
   quantityPosition!: number | null;
 

@@ -31,6 +31,8 @@ import {
 
 function toResourceRequirementItem(item: ResourceRequirementDetail): ResourceRequirementItem {
   return {
+    id: item.id,
+    label: item.label,
     type: item.type as ResourceRequirementItem['type'],
     selectionMode: item.selectionMode,
     resourcePoolIds: item.resourcePoolIds,
@@ -40,6 +42,7 @@ function toResourceRequirementItem(item: ResourceRequirementDetail): ResourceReq
 
 function toServiceLegItem(leg: ServiceLegDetail): ServiceLegItem {
   return {
+    id: leg.id,
     legIndex: leg.legIndex,
     name: leg.name,
     durationMinutes: leg.durationMinutes,

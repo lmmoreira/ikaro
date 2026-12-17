@@ -228,7 +228,10 @@ type ResourceRequirementInvalidReason =
   | 'quantity-must-be-positive'
   | 'quantity-exceeds-candidates'
   | 'duplicate-type'
-  | 'pool-id-not-active';
+  | 'pool-id-not-active'
+  | 'unknown-id'
+  | 'duplicate-id'
+  | 'label-too-long';
 
 const RESOURCE_REQUIREMENT_INVALID_MESSAGES: Record<ResourceRequirementInvalidReason, string> = {
   'quantity-must-be-positive': 'requiredQuantity must be greater than 0',
@@ -236,6 +239,9 @@ const RESOURCE_REQUIREMENT_INVALID_MESSAGES: Record<ResourceRequirementInvalidRe
     'requiredQuantity cannot exceed the number of eligible resources (the explicit resourcePoolIds, or every active resource of the type when none is set)',
   'duplicate-type': 'resourceRequirements cannot list the same type more than once',
   'pool-id-not-active': 'resourcePoolIds must reference active resources of the matching type',
+  'unknown-id': 'a requirement id must belong to this service (or leg)',
+  'duplicate-id': 'resourceRequirements cannot repeat the same id',
+  'label-too-long': 'label must be at most 80 characters',
 };
 
 const RESOURCE_REQUIREMENT_INVALID_FIELDS: Record<ResourceRequirementInvalidReason, string> = {
@@ -243,6 +249,9 @@ const RESOURCE_REQUIREMENT_INVALID_FIELDS: Record<ResourceRequirementInvalidReas
   'quantity-exceeds-candidates': 'requiredQuantity',
   'duplicate-type': 'type',
   'pool-id-not-active': 'resourcePoolIds',
+  'unknown-id': 'id',
+  'duplicate-id': 'id',
+  'label-too-long': 'label',
 };
 
 export class ResourceRequirementInvalidError extends BookingDomainError {
@@ -262,7 +271,9 @@ type ServiceLegInvalidReason =
   | 'duplicate-leg-index'
   | 'name-required'
   | 'leg-index-must-be-non-negative'
-  | 'transition-gap-must-be-non-negative';
+  | 'transition-gap-must-be-non-negative'
+  | 'unknown-id'
+  | 'duplicate-id';
 
 const SERVICE_LEG_INVALID_MESSAGES: Record<ServiceLegInvalidReason, string> = {
   'duration-must-be-positive': 'durationMinutes must be greater than 0',
@@ -271,6 +282,8 @@ const SERVICE_LEG_INVALID_MESSAGES: Record<ServiceLegInvalidReason, string> = {
   'name-required': 'name is required',
   'leg-index-must-be-non-negative': 'legIndex must be non-negative',
   'transition-gap-must-be-non-negative': 'transitionGapAfterMinutes must be non-negative',
+  'unknown-id': 'a leg id must belong to this service',
+  'duplicate-id': 'legs cannot repeat the same id',
 };
 
 const SERVICE_LEG_INVALID_FIELDS: Record<ServiceLegInvalidReason, string> = {
@@ -280,6 +293,8 @@ const SERVICE_LEG_INVALID_FIELDS: Record<ServiceLegInvalidReason, string> = {
   'name-required': 'name',
   'leg-index-must-be-non-negative': 'legIndex',
   'transition-gap-must-be-non-negative': 'transitionGapAfterMinutes',
+  'unknown-id': 'id',
+  'duplicate-id': 'id',
 };
 
 export class ServiceLegInvalidError extends BookingDomainError {

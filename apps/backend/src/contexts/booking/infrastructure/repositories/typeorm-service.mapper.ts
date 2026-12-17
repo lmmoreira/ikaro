@@ -101,6 +101,8 @@ function toResourceRequirements(
   const poolByRequirementId = groupByKey(poolRows, (p) => p.requirementId);
   return requirementRows.map((row) =>
     ResourceRequirement.reconstitute({
+      id: row.id,
+      label: row.label,
       type: row.resourceType,
       selectionMode: row.selectionMode,
       resourcePoolIds: poolResourceIds(poolByRequirementId, row.id),
@@ -117,11 +119,14 @@ function toServiceLegs(children: ServiceChildRows): ServiceLeg[] {
     .map((leg) => {
       const requirementsForLeg = requirementsByLegId.get(leg.id) ?? [];
       return ServiceLeg.reconstitute({
+        id: leg.id,
         legIndex: leg.legIndex,
         name: leg.name,
         durationMinutes: leg.durationMinutes,
         transitionGapAfterMinutes: leg.transitionGapAfterMinutes,
         resourceRequirements: requirementsForLeg.map((row) => ({
+          id: row.id,
+          label: row.label,
           type: row.resourceType,
           selectionMode: row.selectionMode,
           resourcePoolIds: poolResourceIds(poolByRequirementId, row.id),

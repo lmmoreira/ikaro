@@ -4,21 +4,20 @@ import { Input } from '@/shared/components/ui/input';
 import { NumberInput } from '@/shared/components/ui/number-input';
 import { Label } from '@/shared/components/ui/label';
 import { useTranslations } from 'next-intl';
-import type {
-  ResourceRequirementItem,
-  ResourceResponse,
-  ResourceType,
-  ServiceLegItem,
-} from '@ikaro/types';
+import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Button } from '@/shared/components/ui/button';
 import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { legsSpanMinutes } from './legs-span';
 import { ServiceResourceTypeFields } from './ServiceResourceTypeFields';
+import type {
+  EditableRequirement,
+  EditableLeg,
+} from '@/features/booking/model/editable-service-items';
 
 const LEG_TYPES: ResourceType[] = ['STAFF', 'ROOM', 'EQUIPMENT'];
 
-function emptyLeg(legIndex: number): ServiceLegItem {
+function emptyLeg(legIndex: number): EditableLeg {
   return {
     legIndex,
     name: '',
@@ -28,15 +27,15 @@ function emptyLeg(legIndex: number): ServiceLegItem {
   };
 }
 
-function renumber(legs: ServiceLegItem[]): ServiceLegItem[] {
+function renumber(legs: EditableLeg[]): EditableLeg[] {
   return legs.map((leg, index) => ({ ...leg, legIndex: index }));
 }
 
 interface ServiceLegsPanelProps {
-  readonly legs: ServiceLegItem[];
+  readonly legs: EditableLeg[];
   readonly availableResourcesByType: (type: ResourceType) => readonly ResourceResponse[];
   readonly eligibilityReady?: boolean;
-  readonly onChange: (legs: ServiceLegItem[]) => void;
+  readonly onChange: (legs: EditableLeg[]) => void;
 }
 
 // Recursos tab, legs mode — reuses ServiceResourceTypeFields per leg per type (dev-notes.md §
@@ -53,7 +52,7 @@ export function ServiceLegsPanel({
   // The "Add leg" button is the control that fixes this, so it is the one the message describes.
   const minLegsMissing = legs.length > 0 && legs.length < 2;
 
-  function updateLeg(legIndex: number, patch: Partial<ServiceLegItem>): void {
+  function updateLeg(legIndex: number, patch: Partial<EditableLeg>): void {
     onChange(legs.map((leg) => (leg.legIndex === legIndex ? { ...leg, ...patch } : leg)));
   }
 
@@ -77,7 +76,7 @@ export function ServiceLegsPanel({
     updateLeg(legIndex, { resourceRequirements: nextRequirements });
   }
 
-  function changeLegRequirement(legIndex: number, next: ResourceRequirementItem): void {
+  function changeLegRequirement(legIndex: number, next: EditableRequirement): void {
     const leg = legs.find((item) => item.legIndex === legIndex);
     if (!leg) return;
     updateLeg(legIndex, {

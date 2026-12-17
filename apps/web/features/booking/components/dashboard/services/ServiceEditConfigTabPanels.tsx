@@ -2,15 +2,16 @@
 
 import { useCallback } from 'react';
 import type {
-  ResourceRequirementItem,
   ServiceIntakeSchemaResponse,
   StaffServiceResponse,
+  ResourceRequirementItem,
 } from '@ikaro/types';
 import type { ServiceEditTabKey, ServiceTabAction } from '@/features/booking/types/service';
 import { ServiceResourceRequirementsPanel } from './ServiceResourceRequirementsPanel';
 import { ServiceBookingPolicyPanel } from './ServiceBookingPolicyPanel';
 import { ServiceIntakeSchemaPanel } from './ServiceIntakeSchemaPanel';
 import { ServicePublicPageTab } from './ServicePublicPageTab';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 interface ServiceEditConfigTabPanelsProps {
   readonly activeTab: ServiceEditTabKey;
@@ -25,7 +26,7 @@ interface ServiceEditConfigTabPanelsProps {
   readonly hasLegs?: boolean;
   // The flat requirements as last saved and the live "requires pickup address" value, for the
   // Políticas tab's recurrence hint; they override `service.*` once the page has newer values.
-  readonly resourceRequirements?: ResourceRequirementItem[];
+  readonly resourceRequirements?: EditableRequirement[];
   readonly requiresPickupAddress?: boolean;
   readonly onRequirementsSaved?: (requirements: ResourceRequirementItem[]) => void;
   // Live flag for the Página pública tab's note (a deactivated service shows no page on the site).

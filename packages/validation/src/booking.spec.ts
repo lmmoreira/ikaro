@@ -4,6 +4,7 @@ import {
   QuoteServiceDurationQuerySchema,
   ListRecurringBookingSchedulesQuerySchema,
   RequestRecurringBookingScheduleBodySchema,
+  ResourceRequirementSchema,
   ResourceSelectionsQuerySchema,
   ResourceSelectionsQueryStringSchema,
   ScheduleClosuresRangeQuerySchema,
@@ -326,5 +327,42 @@ describe('UpdateServicePublicPageSchema (TD56-S03)', () => {
   it('does not accept a slug from the client (the system generates it)', () => {
     const parsed = UpdateServicePublicPageSchema.parse({ published: true, publicSlug: 'mine' });
     expect(parsed).not.toHaveProperty('publicSlug');
+  });
+});
+
+describe('requirement id and label (TD72)', () => {
+  const requirement = { type: 'EQUIPMENT', selectionMode: 'AUTO_ANY' };
+
+  it('accepts an omitted id and label, a uuid id, a trimmed label and a null label', () => {
+    const parse = (extra: object) =>
+      ResourceRequirementSchema.safeParse({ ...requirement, ...extra });
+    expect(parse({}).success).toBe(true);
+    expect(parse({ id: '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' }).success).toBe(true);
+    expect(parse({ label: null }).success).toBe(true);
+    const trimmed = parse({ label: '  Lighting kit  ' });
+    expect(trimmed.success && trimmed.data.label).toBe('Lighting kit');
+  });
+
+  it('rejects a non-uuid id, a blank label and a label over 80 characters', () => {
+    const parse = (extra: object) =>
+      ResourceRequirementSchema.safeParse({ ...requirement, ...extra });
+    expect(parse({ id: 'not-a-uuid' }).success).toBe(false);
+    expect(parse({ label: '   ' }).success).toBe(false);
+    expect(parse({ label: 'x'.repeat(81) }).success).toBe(false);
+    expect(parse({ label: 'x'.repeat(80) }).success).toBe(true);
+  });
+
+  it('accepts an optional leg id', () => {
+    const leg = {
+      legIndex: 0,
+      name: 'Sauna',
+      durationMinutes: 20,
+      resourceRequirements: [requirement],
+    };
+    expect(ServiceLegSchema.safeParse(leg).success).toBe(true);
+    expect(
+      ServiceLegSchema.safeParse({ ...leg, id: '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' }).success,
+    ).toBe(true);
+    expect(ServiceLegSchema.safeParse({ ...leg, id: 'nope' }).success).toBe(false);
   });
 });

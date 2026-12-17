@@ -14,19 +14,9 @@ import {
 } from '../../application/ports/service-repository.port';
 import { ServicePublicSlugTakenError } from '../../domain/errors/booking-domain.error';
 import { Service, ServiceBookingModel } from '../../domain/service.aggregate';
-import { ServiceClassResourcePoolEntity } from '../entities/service-class-resource-pool.entity';
-import {
-  ServiceLegEntity,
-  ServiceLegResourceRequirementEntity,
-  ServiceLegResourceRequirementPoolEntity,
-} from '../entities/service-leg.entity';
-import {
-  ServiceResourceRequirementEntity,
-  ServiceResourceRequirementPoolEntity,
-} from '../entities/service-resource-requirement.entity';
 import { ServiceEntity } from '../entities/service.entity';
 import { loadServiceChildren } from './typeorm-service-child-loader';
-import { toChildEntities } from './typeorm-service-child-entities.mapper';
+import { syncServiceChildren } from './typeorm-service-child-sync';
 import { emptyChildRows, toDomain, toEntity } from './typeorm-service.mapper';
 
 const SERVICE_PUBLIC_SLUG_UNIQUE_INDEX = 'UQ_booking_services_tenant_public_slug';
@@ -168,12 +158,12 @@ export class TypeOrmServiceRepository implements IServiceRepository {
     } catch (err) {
       this.rethrowSaveError(err);
     }
-    // Skip the child wholesale-replace entirely when nothing resource-shape-related changed —
+    // Skip the child sync entirely when nothing resource-shape-related changed —
     // a plain name/price/isActive update on a service with the maximum permitted 20 legs x 20
-    // requirements x 50 pool IDs would otherwise rewrite ~20,000 rows on every save.
+    // requirements x 50 pool IDs would otherwise read and save ~20,000 rows on every save.
     // Service.hasChildrenChanges is true on create() and after setResourceRequirements()/
     // setLegs()/changeBookingModel(), false otherwise (see service.aggregate.ts).
-    if (service.hasChildrenChanges) await this.syncChildren(manager, service);
+    if (service.hasChildrenChanges) await syncServiceChildren(manager, service);
   }
 
   // The unique index is the authority for a public slug (TD56-S03): the use case checks for a clash
@@ -187,38 +177,5 @@ export class TypeOrmServiceRepository implements IServiceRepository {
       throw new ServicePublicSlugTakenError();
     }
     throw err;
-  }
-
-  // Wholesale replace, per the story's own "replaces resourceRequirements wholesale (not a
-  // diff/patch)" design — parent-row deletes cascade to their pool tables (ON DELETE CASCADE).
-  private async syncChildren(manager: EntityManager, service: Service): Promise<void> {
-    const children = toChildEntities(service);
-
-    await manager.delete(ServiceResourceRequirementEntity, {
-      tenantId: service.tenantId,
-      serviceId: service.id,
-    });
-    await manager.delete(ServiceLegEntity, { tenantId: service.tenantId, serviceId: service.id });
-    await manager.delete(ServiceClassResourcePoolEntity, {
-      tenantId: service.tenantId,
-      serviceId: service.id,
-    });
-
-    if (children.requirements.length) {
-      await manager.save(ServiceResourceRequirementEntity, children.requirements);
-    }
-    if (children.requirementPool.length) {
-      await manager.save(ServiceResourceRequirementPoolEntity, children.requirementPool);
-    }
-    if (children.legs.length) await manager.save(ServiceLegEntity, children.legs);
-    if (children.legRequirements.length) {
-      await manager.save(ServiceLegResourceRequirementEntity, children.legRequirements);
-    }
-    if (children.legRequirementPool.length) {
-      await manager.save(ServiceLegResourceRequirementPoolEntity, children.legRequirementPool);
-    }
-    if (children.classResourcePool.length) {
-      await manager.save(ServiceClassResourcePoolEntity, children.classResourcePool);
-    }
   }
 }

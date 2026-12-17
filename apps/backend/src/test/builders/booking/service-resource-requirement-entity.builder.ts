@@ -10,6 +10,8 @@ export class ServiceResourceRequirementEntityBuilder {
   private resourceType: ResourceType = ResourceType.LOCATION;
   private selectionMode: ResourceRequirementSelectionMode = 'NONE';
   private requiredQuantity = 1;
+  private label: string | null = null;
+  private position = 0;
 
   withId(id: string): this {
     this.id = id;
@@ -41,6 +43,16 @@ export class ServiceResourceRequirementEntityBuilder {
     return this;
   }
 
+  withLabel(label: string | null): this {
+    this.label = label;
+    return this;
+  }
+
+  withPosition(position: number): this {
+    this.position = position;
+    return this;
+  }
+
   build(): ServiceResourceRequirementEntity {
     const e = new ServiceResourceRequirementEntity();
     e.id = this.id;
@@ -49,6 +61,8 @@ export class ServiceResourceRequirementEntityBuilder {
     e.resourceType = this.resourceType;
     e.selectionMode = this.selectionMode;
     e.requiredQuantity = this.requiredQuantity;
+    e.label = this.label;
+    e.position = this.position;
     return e;
   }
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { ResourceRequirementItem, ResourceResponse, ServiceLegItem } from '@ikaro/types';
+import type { ResourceResponse } from '@ikaro/types';
 import {
   normalizeLegsResourcePoolIds,
   normalizeResourcePoolIds,
 } from './resource-pool-normalization';
+import type {
+  EditableRequirement,
+  EditableLeg,
+} from '@/features/booking/model/editable-service-items';
 
 function resource(id: string, type: ResourceResponse['type']): ResourceResponse {
   return {
@@ -18,7 +22,7 @@ function resource(id: string, type: ResourceResponse['type']): ResourceResponse 
   };
 }
 
-const requirement = (resourcePoolIds: string[] | null): ResourceRequirementItem => ({
+const requirement = (resourcePoolIds: string[] | null): EditableRequirement => ({
   type: 'ROOM',
   selectionMode: 'AUTO_ANY',
   resourcePoolIds,
@@ -42,7 +46,7 @@ describe('normalizeResourcePoolIds', () => {
 
 describe('normalizeLegsResourcePoolIds', () => {
   it('normalizes every requirement of every leg', () => {
-    const legs: ServiceLegItem[] = [
+    const legs: EditableLeg[] = [
       {
         legIndex: 0,
         name: 'Sauna',

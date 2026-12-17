@@ -100,7 +100,11 @@ function uniqueUuidArray(max: number) {
     .refine((ids) => new Set(ids).size === ids.length, { error: 'must not contain duplicate IDs' });
 }
 
+// TD72: `id` identifies a requirement across edits (optional on write: a client that omits it is
+// matched by type) and `label` names it. Absent label keeps the stored one, null clears it.
 export const ResourceRequirementSchema = z.object({
+  id: z.uuid().optional(),
+  label: z.string().trim().min(1).max(80).nullable().optional(),
   type: ResourceTypeSchema,
   selectionMode: z.enum(['NONE', 'CUSTOMER_CHOICE', 'AUTO_ANY', 'AUTO_FUNGIBLE_POOL']),
   resourcePoolIds: uniqueUuidArray(50).nullable().optional(),
@@ -108,6 +112,7 @@ export const ResourceRequirementSchema = z.object({
 });
 
 export const ServiceLegSchema = z.object({
+  id: z.uuid().optional(),
   legIndex: z.number().int().min(0),
   name: z.string().min(1),
   durationMinutes: z.number().int().positive(),

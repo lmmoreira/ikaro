@@ -23,23 +23,25 @@ import {
 } from './errors/booking-domain.error';
 import { defaultServiceBookingPolicyProps, ServiceBookingPolicyProps } from './service.types';
 import { ActiveResourceIdsByType } from './resource-requirement-availability';
-import { ResourceRequirement } from './resource-requirement';
+import { CreateResourceRequirementProps, ResourceRequirement } from './resource-requirement';
 import { ResourceType } from './resource.types';
 import { Service } from './service.aggregate';
-import { ServiceLeg } from './service-leg';
+import { ServiceLegDraft } from './service-requirement-identity';
 
-function requirement(type: ResourceType = ResourceType.STAFF): ResourceRequirement {
-  return ResourceRequirement.create({ type, selectionMode: 'CUSTOMER_CHOICE' });
+// The aggregate setters take drafts (no id), the shape an API request has: the aggregate decides
+// which stored requirement or leg a draft is, so these helpers must not mint an id.
+function requirement(type: ResourceType = ResourceType.STAFF): CreateResourceRequirementProps {
+  return { type, selectionMode: 'CUSTOMER_CHOICE' };
 }
 
-function leg(legIndex: number, type: ResourceType = ResourceType.ROOM): ServiceLeg {
-  return ServiceLeg.create({
+function leg(legIndex: number, type: ResourceType = ResourceType.ROOM): ServiceLegDraft {
+  return {
     legIndex,
     name: `Etapa ${legIndex}`,
     durationMinutes: 20,
-    resourceRequirements: [ResourceRequirement.create({ type, selectionMode: 'AUTO_ANY' })],
+    resourceRequirements: [{ type, selectionMode: 'AUTO_ANY' }],
     transitionGapAfterMinutes: 5,
-  });
+  };
 }
 
 // Builds the "every active resource id per type" map setResourceRequirements()/setLegs() expect.
@@ -567,12 +569,40 @@ describe('Service', () => {
       ).toThrow(ResourceRequirementInvalidError);
     });
 
+    it('keeps the requirement ids when the same requirements are set again, and mints one for a new type (TD72)', () => {
+      service.setResourceRequirements(
+        [requirement(ResourceType.STAFF)],
+        activeIds(ResourceType.STAFF),
+      );
+      const [staffId] = service.resourceRequirements.map((r) => r.id);
+
+      service.setResourceRequirements(
+        [
+          { ...requirement(ResourceType.STAFF), selectionMode: 'AUTO_ANY' },
+          requirement(ResourceType.EQUIPMENT),
+        ],
+        activeIds(ResourceType.STAFF, ResourceType.EQUIPMENT),
+      );
+
+      expect(service.resourceRequirements[0].id).toBe(staffId);
+      expect(service.resourceRequirements[1].id).not.toBe(staffId);
+    });
+
+    it('rejects a requirement id the service does not hold (TD72)', () => {
+      expect(() =>
+        service.setResourceRequirements(
+          [{ ...requirement(ResourceType.STAFF), id: 'foreign-id' }],
+          activeIds(ResourceType.STAFF),
+        ),
+      ).toThrow(ResourceRequirementInvalidError);
+    });
+
     it('rejects a resourcePoolIds entry that is not an active resource of the matching type', () => {
-      const withPool = ResourceRequirement.create({
+      const withPool: CreateResourceRequirementProps = {
         type: ResourceType.STAFF,
         selectionMode: 'CUSTOMER_CHOICE',
         resourcePoolIds: ['not-active-id'],
-      });
+      };
       expect(() =>
         service.setResourceRequirements([withPool], activeIds(ResourceType.STAFF)),
       ).toThrow(ResourceRequirementInvalidError);
@@ -585,7 +615,7 @@ describe('Service', () => {
     beforeEach(() => {
       service = new ServiceBuilder()
         .withTenantId(TENANT)
-        .withResourceRequirements([requirement(ResourceType.STAFF)])
+        .withResourceRequirements([ResourceRequirement.create(requirement(ResourceType.STAFF))])
         .withBufferAfterMinutes(30)
         .build();
     });
@@ -661,6 +691,15 @@ describe('Service', () => {
       expect(() => sessionService.setLegs([leg(0), leg(1)], activeIds(ResourceType.ROOM))).toThrow(
         BookingServiceBookingModelMismatchError,
       );
+    });
+
+    it('keeps leg ids across a second setLegs() with the same legIndexes (TD72)', () => {
+      service.setLegs([leg(0), leg(1)], activeIds(ResourceType.ROOM));
+      const ids = service.legs!.map((l) => l.id);
+
+      service.setLegs([leg(0), leg(1)], activeIds(ResourceType.ROOM));
+
+      expect(service.legs!.map((l) => l.id)).toEqual(ids);
     });
 
     it('rejects legs repeating the same legIndex', () => {
@@ -1001,7 +1040,7 @@ describe('Service', () => {
       const service = new ServiceBuilder()
         .withTenantId(TENANT)
         .withBookingModel('APPOINTMENT')
-        .withResourceRequirements([requirement(ResourceType.STAFF)])
+        .withResourceRequirements([ResourceRequirement.create(requirement(ResourceType.STAFF))])
         .withBufferAfterMinutes(30)
         .build();
       const slots = [

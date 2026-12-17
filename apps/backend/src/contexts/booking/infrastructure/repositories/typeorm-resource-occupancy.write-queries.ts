@@ -196,11 +196,13 @@ export async function insertOccupancyRows(
 
 // The assignment rows of brand-new lines: a plain INSERT, unlike UPSERT_ASSIGNMENTS_SQL above — a
 // new line has no row to conflict with. One array per column, like INSERT_OCCUPANCY_SQL.
+// requirement_id (TD72) is written NULL until a booking records the requirement it filled; the
+// column list has to match the entity (the spec beside this file fails on any drift).
 export const INSERT_FRESH_ASSIGNMENTS_SQL = `
   INSERT INTO booking.booking_line_resource_assignments
-    (id, tenant_id, booking_line_id, resource_id, resource_type, leg_index, quantity_position,
-     resource_name_at_assignment, assigned_at)
-  SELECT u.id, $2, u.booking_line_id, u.resource_id, u.resource_type, u.leg_index,
+    (id, tenant_id, booking_line_id, resource_id, resource_type, leg_index, requirement_id,
+     quantity_position, resource_name_at_assignment, assigned_at)
+  SELECT u.id, $2, u.booking_line_id, u.resource_id, u.resource_type, u.leg_index, NULL,
          u.quantity_position, u.resource_name, $9
   FROM unnest($1::uuid[], $3::uuid[], $4::uuid[], $5::varchar[], $6::int[], $7::int[], $8::varchar[])
     AS u(id, booking_line_id, resource_id, resource_type, leg_index, quantity_position, resource_name)

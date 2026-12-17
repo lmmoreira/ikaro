@@ -157,6 +157,26 @@ X-Actor-Role: MANAGER
 
 ###
 
+### Name a requirement and keep its identity (TD72). Every response item carries its `id` and `label`;
+### send the `id` back to keep the same requirement (an item with no id is matched by type), a `label`
+### to name it (max 80 characters; leave it out to keep the stored one, send null to clear it).
+### Replace the id below with one returned by the call above.
+PATCH {{baseUrl}}/services/{{serviceId}}/resource-requirements
+Content-Type: application/json
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
+{
+  "resourceRequirements": [
+    { "id": "00000000-0000-7000-8000-000000000001", "label": "Photographer", "type": "STAFF", "selectionMode": "CUSTOMER_CHOICE" },
+    { "type": "EQUIPMENT", "selectionMode": "AUTO_ANY", "label": null }
+  ]
+}
+
+###
+
 ### Set sequential legs (UC-052)
 PUT {{baseUrl}}/services/{{serviceId}}/legs
 Content-Type: application/json

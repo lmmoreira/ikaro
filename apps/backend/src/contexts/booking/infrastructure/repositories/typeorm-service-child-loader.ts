@@ -45,6 +45,7 @@ async function fetchRawChildRows(
   const [requirements, legs, classResourcePool] = await Promise.all([
     manager.find(ServiceResourceRequirementEntity, {
       where: { tenantId, serviceId: In(serviceIds) },
+      order: { position: 'ASC', id: 'ASC' },
     }),
     manager.find(ServiceLegEntity, { where: { tenantId, serviceId: In(serviceIds) } }),
     manager.find(ServiceClassResourcePoolEntity, {
@@ -87,6 +88,7 @@ async function fetchNestedChildRows(
     legIds.length
       ? manager.find(ServiceLegResourceRequirementEntity, {
           where: { tenantId, legId: In(legIds) },
+          order: { position: 'ASC', id: 'ASC' },
         })
       : Promise.resolve([]),
   ]);

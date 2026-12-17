@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ResourceRequirementItem, ResourceResponse } from '@ikaro/types';
+import type { ResourceResponse } from '@ikaro/types';
 import {
   countQuantityCandidates,
   hasStaleEligiblePool,
   hasUnsatisfiableRequirement,
   isQuantityUnsatisfiable,
 } from './resource-requirement-quantity';
+import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 function staff(id: string): ResourceResponse {
   return {
@@ -23,7 +24,7 @@ function staff(id: string): ResourceResponse {
 function requirement(
   resourcePoolIds: string[] | null,
   requiredQuantity: number,
-): ResourceRequirementItem {
+): EditableRequirement {
   return { type: 'STAFF', selectionMode: 'AUTO_ANY', resourcePoolIds, requiredQuantity };
 }
 

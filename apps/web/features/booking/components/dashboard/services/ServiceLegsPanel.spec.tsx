@@ -2,11 +2,12 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ServiceLegItem } from '@ikaro/types';
+
 import { renderWithIntl } from '@/test-utils';
 import { ServiceLegsPanel } from './ServiceLegsPanel';
+import type { EditableLeg } from '@/features/booking/model/editable-service-items';
 
-const LEGS: ServiceLegItem[] = [
+const LEGS: EditableLeg[] = [
   {
     legIndex: 0,
     name: 'Sauna',
