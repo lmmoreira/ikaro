@@ -1,6 +1,9 @@
-import { ResourceBuilder } from '../../../../test/builders/booking/index';
+import { ResourceBuilder, ScheduleClosureBuilder } from '../../../../test/builders/booking/index';
 import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
+import { InMemoryScheduleClosureRepository } from '../../../../test/repositories/booking/in-memory-schedule-closure.repository';
+import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
+import { DEFAULT_TEST_BUSINESS_HOURS } from '../../../../test/utils/business-hours-fixtures';
 import {
   BookingResourceSelectionRequiredError,
   BookingServiceResourceTypeUnavailableError,
@@ -9,7 +12,9 @@ import { AvailabilityService } from '../../domain/services/availability.service'
 import { Resource } from '../../domain/resource.aggregate';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
+import { loadHoursGate, toHoursSource } from './booking-hours-gate.helpers';
 import {
+  findUsableResourceIds,
   resolveEligibleResources,
   resolveRequirementResources,
 } from './resource-requirement-resolution.helpers';
@@ -362,6 +367,135 @@ describe('resource-requirement-resolution.helpers', () => {
       const result = await resolve(requirement('AUTO_ANY'), []);
 
       expect(result).toHaveLength(1);
+    });
+  });
+
+  // The strict edge set of a same-type group's assignment (TD72): a resource is usable only when it
+  // is open and free for its own window; there is no fallback to a busy or closed one here.
+  describe('findUsableResourceIds()', () => {
+    const MONDAY = '2030-01-07';
+    const window = { windowStart: START, windowEnd: END, effectiveGapMinutes: () => 0 };
+
+    const hoursGate = async (
+      resources: Resource[],
+      closureRepo: InMemoryScheduleClosureRepository,
+    ) =>
+      loadHoursGate({
+        source: toHoursSource(
+          closureRepo,
+          new InMemoryScheduleOpeningRepository(),
+          DEFAULT_TEST_BUSINESS_HOURS,
+        ),
+        availabilityService: new AvailabilityService(),
+        tenantId: TENANT_A,
+        resourceIds: resources.map((resource) => resource.id),
+        scheduledAt: START,
+        totalDurationMinutes: 60,
+      });
+
+    const usable = async (
+      resources: Resource[],
+      options: {
+        occupied?: Resource[];
+        closures?: ScheduleClosureBuilder[];
+        gate?: boolean;
+        gap?: (resource: Resource) => number;
+      } = {},
+    ): Promise<string[]> => {
+      const occupancyRepo = new InMemoryResourceOccupancyRepository();
+      const ctx = { ...newContext(), occupancyRepo };
+      for (const resource of options.occupied ?? []) seedOccupancy(occupancyRepo, resource);
+      const closureRepo = new InMemoryScheduleClosureRepository();
+      for (const closure of options.closures ?? []) await closureRepo.save(closure.build());
+      const gated =
+        options.gate === false
+          ? ctx
+          : { ...ctx, hoursGate: await hoursGate(resources, closureRepo) };
+      const ids = await findUsableResourceIds(resources, gated, {
+        ...window,
+        effectiveGapMinutes: options.gap ?? window.effectiveGapMinutes,
+      });
+      return resources.filter((resource) => ids.has(resource.id)).map((resource) => resource.name);
+    };
+
+    const closure = (resource: Resource | null) => {
+      const builder = new ScheduleClosureBuilder().withTenantId(TENANT_A).withDate(MONDAY);
+      return resource ? builder.withResourceId(resource.id) : builder;
+    };
+
+    it('keeps an open, free resource', async () => {
+      const room = await seedRoom();
+
+      expect(await usable([room])).toEqual([room.name]);
+    });
+
+    it('excludes a busy singleton another booking holds', async () => {
+      const busy = await seedRoom();
+      const free = await seedRoom();
+
+      expect(await usable([busy, free], { occupied: [busy] })).toEqual([free.name]);
+    });
+
+    it("extends each resource's window by its own trailing gap before the conflict check", async () => {
+      const buffered = await seedRoom();
+      const unbuffered = await seedRoom();
+      const occupancyRepo = new InMemoryResourceOccupancyRepository();
+      const ctx = { ...newContext(), occupancyRepo };
+      for (const resource of [buffered, unbuffered]) {
+        seedOccupancy(occupancyRepo, resource, {
+          startsAt: END,
+          endsAt: new Date(END.getTime() + 30 * 60_000),
+        });
+      }
+
+      const ids = await findUsableResourceIds([buffered, unbuffered], ctx, {
+        ...window,
+        effectiveGapMinutes: (resource) => (resource.id === buffered.id ? 30 : 0),
+      });
+
+      expect([...ids]).toEqual([unbuffered.id]);
+    });
+
+    it('excludes a resource closed for the day by a closure of its own', async () => {
+      const closed = await seedRoom();
+      const open = await seedRoom();
+
+      expect(await usable([closed, open], { closures: [closure(closed)] })).toEqual([open.name]);
+    });
+
+    it('excludes every resource when a tenant-wide closure covers the day', async () => {
+      const first = await seedRoom();
+      const second = await seedRoom();
+
+      expect(await usable([first, second], { closures: [closure(null)] })).toEqual([]);
+    });
+
+    it('excludes a resource whose own working hours do not cover the window', async () => {
+      const afternoonOnly = new ResourceBuilder()
+        .withTenantId(TENANT_A)
+        .withType(ResourceType.ROOM)
+        .withWorkingHours({
+          monday: { open: '14:00', close: '18:00' },
+          tuesday: null,
+          wednesday: null,
+          thursday: null,
+          friday: null,
+          saturday: null,
+          sunday: null,
+        })
+        .build();
+      await resourceRepo.save(afternoonOnly);
+      const allDay = await seedRoom();
+
+      expect(await usable([afternoonOnly, allDay])).toEqual([allDay.name]);
+    });
+
+    it('does not filter on hours when no hours gate is set, only on occupancy', async () => {
+      const closedOnPaper = await seedRoom();
+
+      expect(
+        await usable([closedOnPaper], { closures: [closure(closedOnPaper)], gate: false }),
+      ).toEqual([closedOnPaper.name]);
     });
   });
 });

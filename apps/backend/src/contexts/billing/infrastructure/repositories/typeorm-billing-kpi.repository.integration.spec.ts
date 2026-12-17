@@ -201,28 +201,35 @@ describe('TypeOrmBillingKpiRepository (integration)', () => {
 
   // The kpiRepository is a cross-tenant read with no `tenant_id`, so each of its six counts must be served
   // by a standalone index and never by a sequential scan (sequential scans are off for the plan, so
-  // a count the indexes cannot serve shows up as a `Seq Scan` node).
+  // a count the indexes cannot serve shows up as a `Seq Scan` node). Each table keeps only the indexes
+  // the counts are designed around: the statement carries six subqueries, and a competitor that can
+  // also serve one (the `(status, past_due_since)` index took the suspended count in CI once) would
+  // make the chosen index depend on the statistics another spec or an autovacuum left behind.
   it('plans every count on an index: no sequential scan, each index the story relies on', async () => {
-    const plan = await explainPlan(dataSource, READ_KPI_SQL, [SINCE, tomorrow()]);
+    const plan = await explainPlan(dataSource, READ_KPI_SQL, [SINCE, tomorrow()], {
+      onlyIndex: [
+        {
+          table: 'billing.subscriptions',
+          keep: ['IDX_billing_subscriptions_reminders', 'IDX_billing_subscriptions_suspended_at'],
+        },
+        { table: 'billing.provider_events', keep: 'IDX_billing_provider_events_received_at' },
+        {
+          table: 'billing.charges',
+          keep: ['IDX_billing_charges_creation_retry', 'IDX_billing_charges_cancel_pending'],
+        },
+      ],
+    });
 
     expect(plan.nodes.filter((node) => node['Node Type'] === 'Seq Scan')).toEqual([]);
-    const indexes = plan.nodes.map((node) => node['Index Name']).filter(Boolean);
-    expect(indexes).toEqual(
+    expect(plan.nodes.map((node) => node['Index Name']).filter(Boolean)).toEqual(
       expect.arrayContaining([
+        'IDX_billing_subscriptions_reminders',
         'IDX_billing_subscriptions_suspended_at',
         'IDX_billing_provider_events_received_at',
+        'IDX_billing_charges_creation_retry',
         'IDX_billing_charges_cancel_pending',
       ]),
     );
-    // Two partial indexes serve the active count; the planner picks the narrower one by statistics.
-    expect(
-      indexes.some((index) =>
-        /^IDX_billing_subscriptions_(status_past_due_since|reminders)$/.test(String(index)),
-      ),
-    ).toBe(true);
-    expect(
-      indexes.some((index) => /^IDX_billing_charges_(creation_retry|open)$/.test(String(index))),
-    ).toBe(true);
   });
 
   it('counts across tenants: two tenants each contribute their rows (a platform count, no tenant filter)', async () => {

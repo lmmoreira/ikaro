@@ -1,13 +1,21 @@
 import { toPlainAvailabilityLines } from './availability-lines.helpers';
-import { ServiceBuilder } from '../../../../test/builders/booking/index';
+import { ScheduleClosureBuilder, ServiceBuilder } from '../../../../test/builders/booking/index';
 import { ResourceBuilder } from '../../../../test/builders/booking/resource.builder';
+import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
+import { InMemoryScheduleClosureRepository } from '../../../../test/repositories/booking/in-memory-schedule-closure.repository';
+import { InMemoryScheduleOpeningRepository } from '../../../../test/repositories/booking/in-memory-schedule-opening.repository';
 import type { BusinessHours } from '../../../../shared/value-objects/business-hours.vo';
+import { BookingServiceResourceTypeUnavailableError } from '../../domain/errors/booking-domain.error';
 import { AvailabilityService } from '../../domain/services/availability.service';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
 import { ServiceLeg } from '../../domain/service-leg';
 import { createWindowResolutionContext } from './availability-window-candidates.helpers';
+import { loadHoursGate, toHoursSource } from './booking-hours-gate.helpers';
+import { resolveRequirementGroup } from './resource-requirement-group.helpers';
+import { findUsableResourceIds } from './resource-requirement-resolution.helpers';
+import type { ResolutionContext } from './resource-resolution-context.helpers';
 import {
   isBookingWindowAvailable,
   resolveAvailabilityRequirementWindows,
@@ -158,8 +166,53 @@ describe('resolveAvailabilityRequirementWindows', () => {
         startsAt: CANDIDATE_START,
         endsAt: new Date('2026-06-01T10:30:00.000Z'),
         requiredQuantity: 1,
+        fixed: false,
       },
     ]);
+  });
+
+  it('marks the first eligible resources of a NONE requirement as fixed, flat and per leg', async () => {
+    const first = new ResourceBuilder().withTenantId(TENANT_ID).withType(ResourceType.ROOM).build();
+    const second = new ResourceBuilder()
+      .withTenantId(TENANT_ID)
+      .withType(ResourceType.ROOM)
+      .build();
+    await resourceRepo.save(first);
+    await resourceRepo.save(second);
+    const none = () =>
+      ResourceRequirement.create({ type: ResourceType.ROOM, selectionMode: 'NONE' });
+    const flat = new ServiceBuilder()
+      .withDurationMinutes(30)
+      .withResourceRequirements([none()])
+      .build();
+    const legged = new ServiceBuilder()
+      .withLegs([
+        ServiceLeg.create({
+          legIndex: 0,
+          name: 'Etapa 1',
+          durationMinutes: 20,
+          resourceRequirements: [none()],
+          transitionGapAfterMinutes: 0,
+        }),
+      ])
+      .build();
+    const fixedOf = async (service: typeof flat) =>
+      (
+        await resolveAvailabilityRequirementWindows(
+          CANDIDATE_START,
+          toPlainAvailabilityLines([service]),
+          createWindowResolutionContext(resourceRepo, availabilityService, TENANT_ID, 0),
+        )
+      )
+        .flat()[0]
+        .map((candidate) => [candidate.resourceId, candidate.fixed]);
+
+    const expected = [
+      [first.id, true],
+      [second.id, false],
+    ];
+    expect(await fixedOf(flat)).toEqual(expected);
+    expect(await fixedOf(legged)).toEqual(expected);
   });
 
   it('resolves to an empty candidate list when no active resource of the type exists', async () => {
@@ -453,6 +506,14 @@ describe('isBookingWindowAvailable', () => {
         resourcePoolIds: pool ?? null,
       });
 
+    const bound = (label: string, pool?: string[]) =>
+      ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: 'NONE',
+        label,
+        resourcePoolIds: pool ?? null,
+      });
+
     async function seedKit(): Promise<{
       first: ReturnType<ResourceBuilder['build']>;
       second: ReturnType<ResourceBuilder['build']>;
@@ -537,6 +598,62 @@ describe('isBookingWindowAvailable', () => {
       expect(result).toBe(true);
     });
 
+    // The write path binds a NONE requirement to its first eligible resource and never moves it
+    // (resource-requirement-group.helpers.spec.ts runs the same fixtures through the booking write).
+    it('does not offer a slot that needs a NONE requirement moved off its first eligible resource', async () => {
+      const { first, resourcesById } = await seedKit();
+
+      const result = await available(
+        [bound('Bound'), equipment('Narrow', [first.id])],
+        resourcesById,
+        [],
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('offers the slot when the other requirement can take the resource the NONE one leaves', async () => {
+      const { second, resourcesById } = await seedKit();
+
+      const result = await available(
+        [bound('Bound'), equipment('Narrow', [second.id])],
+        resourcesById,
+        [],
+      );
+
+      expect(result).toBe(true);
+    });
+
+    it('does not offer the slot when the resource a NONE requirement is bound to is busy, though another is free', async () => {
+      const { first, second, resourcesById } = await seedKit();
+      const spare = new ResourceBuilder()
+        .withTenantId(TENANT_ID)
+        .withType(ResourceType.EQUIPMENT)
+        .build();
+      await resourceRepo.save(spare);
+      resourcesById.set(spare.id, spare);
+
+      const result = await available(
+        [bound('Bound'), equipment('Narrow', [second.id])],
+        resourcesById,
+        [first.id],
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('binds a pooled NONE requirement in the write order, not in the pool order', async () => {
+      const { first, second, resourcesById } = await seedKit();
+
+      const result = await available(
+        [bound('Bound', [second.id, first.id]), equipment('Narrow', [first.id])],
+        resourcesById,
+        [],
+      );
+
+      expect(result).toBe(false);
+    });
+
     it('is unavailable when both requirements are limited to the same single resource', async () => {
       const { first, resourcesById } = await seedKit();
 
@@ -547,6 +664,227 @@ describe('isBookingWindowAvailable', () => {
       );
 
       expect(result).toBe(false);
+    });
+  });
+
+  // The same resources, hours and bookings go through the availability read and the booking write's
+  // group resolution; a slot is offered exactly when the booking can fill it (every chosen resource
+  // free and open for its window).
+  describe('the read verdict equals the write verdict on one mixed fixture (TD72)', () => {
+    // Every weekday open, so the fixture's day (a week from now: a closure cannot be set in the past)
+    // can be any day of the week.
+    const OPEN_EVERY_DAY_UTC: BusinessHours = {
+      timezone: 'UTC',
+      monday: { open: '00:00', close: '23:59' },
+      tuesday: { open: '00:00', close: '23:59' },
+      wednesday: { open: '00:00', close: '23:59' },
+      thursday: { open: '00:00', close: '23:59' },
+      friday: { open: '00:00', close: '23:59' },
+      saturday: { open: '00:00', close: '23:59' },
+      sunday: { open: '00:00', close: '23:59' },
+    };
+    type Mode = 'AUTO_ANY' | 'AUTO_FUNGIBLE_POOL' | 'NONE';
+    // Pools name resources by position in the fixture: 0 free, 1 busy, 2 closed, 3 free.
+    interface Spec {
+      mode: Mode;
+      pool?: number[];
+      quantity?: number;
+    }
+
+    async function seedFixture() {
+      const resources = [0, 1, 2, 3].map((index) =>
+        new ResourceBuilder()
+          .withTenantId(TENANT_ID)
+          .withType(ResourceType.EQUIPMENT)
+          .withName(`Unit ${index}`)
+          .build(),
+      );
+      for (const resource of resources) await resourceRepo.save(resource);
+      const occupancyRepo = new InMemoryResourceOccupancyRepository();
+      const day = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+      const at = (time: string) => new Date(`${day}T${time}:00.000Z`);
+      const busyWindow = { startsAt: at('09:00'), endsAt: at('12:00') };
+      occupancyRepo.seed(TENANT_ID, 'held-line', {
+        resourceId: resources[1].id,
+        ...busyWindow,
+        resourceType: ResourceType.EQUIPMENT,
+        resourceName: resources[1].name,
+        requirementId: null,
+        legIndex: null,
+        quantityPosition: null,
+        gapMinutes: null,
+        gapSource: null,
+        selectionMode: 'AUTO_ANY',
+        isBundleMember: false,
+      });
+      const closure = new ScheduleClosureBuilder()
+        .withTenantId(TENANT_ID)
+        .withResourceId(resources[2].id)
+        .withDate(day)
+        .build();
+      const closureRepo = new InMemoryScheduleClosureRepository();
+      await closureRepo.save(closure);
+      return {
+        resources,
+        occupancyRepo,
+        closureRepo,
+        closure,
+        busyWindow,
+        day,
+        candidateStart: at('10:00'),
+        candidateEnd: at('10:30'),
+      };
+    }
+
+    const requirementsOf = (specs: Spec[], resources: { id: string }[]) =>
+      specs.map((spec, index) =>
+        ResourceRequirement.create({
+          type: ResourceType.EQUIPMENT,
+          selectionMode: spec.mode,
+          label: `Requirement ${index}`,
+          requiredQuantity: spec.quantity ?? 1,
+          resourcePoolIds: spec.pool ? spec.pool.map((position) => resources[position].id) : null,
+        }),
+      );
+
+    type Fixture = Awaited<ReturnType<typeof seedFixture>>;
+
+    async function readVerdict(fixture: Fixture, specs: Spec[]): Promise<boolean> {
+      const { resources, closure, busyWindow, day, candidateStart } = fixture;
+      const byId = new Map(resources.map((resource) => [resource.id, resource]));
+      const service = new ServiceBuilder()
+        .withDurationMinutes(30)
+        .withResourceRequirements(requirementsOf(specs, resources))
+        .build();
+      return isBookingWindowAvailable(
+        {
+          availabilityService,
+          windowContext: createWindowResolutionContext(
+            resourceRepo,
+            availabilityService,
+            TENANT_ID,
+            0,
+          ),
+          date: day,
+          businessHours: OPEN_EVERY_DAY_UTC,
+          loadResourceContext: (id) =>
+            Promise.resolve({
+              resource: byId.get(id) ?? null,
+              closures: closure.resourceId === id ? [closure] : [],
+              tenantOpening: null,
+              resourceOpening: null,
+              occupancy: id === resources[1].id ? [{ resourceId: id, ...busyWindow }] : [],
+            }),
+        },
+        toPlainAvailabilityLines([service]),
+        candidateStart,
+        new Map(),
+      );
+    }
+
+    async function writeVerdict(fixture: Fixture, specs: Spec[]): Promise<boolean> {
+      const { resources, occupancyRepo, closureRepo, candidateStart, candidateEnd } = fixture;
+      const ctx: ResolutionContext = {
+        resourceRepo,
+        availabilityService,
+        occupancyRepo,
+        tenantId: TENANT_ID,
+        timezone: 'UTC',
+        resourceCache: new Map(),
+        activeResourcesByType: new Map(),
+        excludeBookingLineIds: [],
+        hoursGate: await loadHoursGate({
+          source: toHoursSource(
+            closureRepo,
+            new InMemoryScheduleOpeningRepository(),
+            OPEN_EVERY_DAY_UTC,
+          ),
+          availabilityService,
+          tenantId: TENANT_ID,
+          resourceIds: resources.map((resource) => resource.id),
+          scheduledAt: candidateStart,
+          totalDurationMinutes: 30,
+        }),
+      };
+      const window = {
+        windowStart: candidateStart,
+        windowEnd: candidateEnd,
+        effectiveGapMinutes: () => 0,
+      };
+      try {
+        const chosen = (
+          await resolveRequirementGroup(
+            requirementsOf(specs, resources).map((requirement) => ({
+              requirement,
+              chosenResourceIds: [],
+            })),
+            ctx,
+            window,
+          )
+        ).flat();
+        const usable = await findUsableResourceIds(chosen, ctx, window);
+        return chosen.every((resource) => usable.has(resource.id));
+      } catch (error) {
+        if (error instanceof BookingServiceResourceTypeUnavailableError) return false;
+        throw error;
+      }
+    }
+
+    it.each<[string, Spec[], boolean]>([
+      [
+        'two automatic requirements, two free resources',
+        [{ mode: 'AUTO_ANY' }, { mode: 'AUTO_ANY' }],
+        true,
+      ],
+      [
+        'one requirement limited to the busy and the closed resource',
+        [{ mode: 'AUTO_ANY', pool: [1, 2] }, { mode: 'AUTO_ANY' }],
+        false,
+      ],
+      [
+        'the narrow requirement needs the only free resource the wide one can use',
+        [
+          { mode: 'AUTO_ANY', pool: [0, 1] },
+          { mode: 'AUTO_ANY', pool: [0] },
+        ],
+        false,
+      ],
+      [
+        'the wide requirement can move to the other free resource',
+        [
+          { mode: 'AUTO_ANY', pool: [0, 3] },
+          { mode: 'AUTO_ANY', pool: [0] },
+        ],
+        true,
+      ],
+      [
+        'a fungible pair and one more need three free resources, two exist',
+        [{ mode: 'AUTO_FUNGIBLE_POOL', quantity: 2 }, { mode: 'AUTO_ANY' }],
+        false,
+      ],
+      [
+        'a NONE requirement bound to the resource another requirement needs',
+        [{ mode: 'NONE' }, { mode: 'AUTO_ANY', pool: [0] }],
+        false,
+      ],
+      [
+        'a NONE requirement leaves the other free resource to its neighbour',
+        [{ mode: 'NONE' }, { mode: 'AUTO_ANY', pool: [3] }],
+        true,
+      ],
+      [
+        'a NONE requirement bound to a busy resource while another is free',
+        [
+          { mode: 'NONE', pool: [1, 0] },
+          { mode: 'AUTO_ANY', pool: [0] },
+        ],
+        false,
+      ],
+    ])('%s', async (_name, specs, expected) => {
+      const fixture = await seedFixture();
+
+      expect(await readVerdict(fixture, specs)).toBe(expected);
+      expect(await writeVerdict(fixture, specs)).toBe(expected);
     });
   });
 

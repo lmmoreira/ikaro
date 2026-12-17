@@ -436,6 +436,21 @@ describe('Same-type requirements — booking and availability (integration)', ()
       expect(detail.body.resources).toHaveLength(2);
       expect(await resourceOf(bookingId, requirementIds[0])).toBe(first);
       expect(await resourceOf(bookingId, requirementIds[1])).toBe(second);
+
+      // Once the booking is cancelled its occupancy rows are gone; the read falls back to the latest
+      // assignment of each requirement, which is the original pick again, not the swapped one.
+      await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/cancel-admin`)
+        .set(actorHeaders(tenantAId, ACTOR_ID, 'MANAGER'))
+        .send({ reason: 'Troca de equipamento' })
+        .expect(200);
+      const cancelled = await request(app.getHttpServer())
+        .get(`/bookings/${bookingId}`)
+        .set(actorHeaders(tenantAId, ACTOR_ID))
+        .expect(200);
+      expect(cancelled.body.resources).toHaveLength(2);
+      expect(await resourceOf(bookingId, requirementIds[0])).toBe(first);
+      expect(await resourceOf(bookingId, requirementIds[1])).toBe(second);
     });
 
     it('rejects an unknown requirement id on a reschedule body and leaves the booking where it was', async () => {

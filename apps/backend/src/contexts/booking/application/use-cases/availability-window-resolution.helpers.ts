@@ -11,6 +11,7 @@ import { ServiceLeg } from '../../domain/service-leg';
 import { AvailabilityLine } from './availability-lines.helpers';
 import {
   resolveActiveCandidates,
+  resolveFixedResourceIds,
   WindowResolutionContext,
 } from './availability-window-candidates.helpers';
 
@@ -23,6 +24,9 @@ export interface RequirementWindowCandidate {
   // rather than wrapping the array, so existing entry[i]/…map(c => c.resourceId) call sites don't
   // need reshaping). 1 for the ordinary single-resource case.
   requiredQuantity: number;
+  // A NONE requirement is bound to its first eligible resources, as in the booking write: in the
+  // matching of an overlap group only these candidates can fill it, never another of its pool.
+  fixed?: boolean;
 }
 
 // One requirement's full candidate set for one specific line/leg — every active resource of the
@@ -100,6 +104,7 @@ async function resolveFlatWindows(
         ctx,
         line.pins.get(requirement.id),
       );
+      const fixedIds = await resolveFixedResourceIds(requirement, resources, ctx);
       return resources.map((resource) => {
         const gap = isLastLine
           ? ctx.availabilityService.effectiveFlatGapMinutes(
@@ -112,6 +117,7 @@ async function resolveFlatWindows(
           startsAt: lineStart,
           endsAt: new Date(lineEnd.getTime() + gap * 60_000),
           requiredQuantity: requirement.requiredQuantity,
+          fixed: fixedIds.has(resource.id),
         };
       });
     }),
@@ -130,6 +136,7 @@ interface PerLegCandidates {
   legIndex: number;
   resources: Resource[];
   requiredQuantity: number;
+  fixedIds: Set<string>;
 }
 
 function resolvePerLegCandidates(
@@ -140,11 +147,19 @@ function resolvePerLegCandidates(
   return Promise.all(
     legs.map((leg) =>
       Promise.all(
-        leg.resourceRequirements.map(async (requirement) => ({
-          legIndex: leg.legIndex,
-          resources: await resolveActiveCandidates(requirement, ctx, line.pins.get(requirement.id)),
-          requiredQuantity: requirement.requiredQuantity,
-        })),
+        leg.resourceRequirements.map(async (requirement) => {
+          const resources = await resolveActiveCandidates(
+            requirement,
+            ctx,
+            line.pins.get(requirement.id),
+          );
+          return {
+            legIndex: leg.legIndex,
+            resources,
+            requiredQuantity: requirement.requiredQuantity,
+            fixedIds: await resolveFixedResourceIds(requirement, resources, ctx),
+          };
+        }),
       ),
     ),
   );
@@ -171,13 +186,14 @@ async function resolveLeggedWindows(
   const spanByLegIndex = new Map(legSpans.map((span) => [span.legIndex, span]));
 
   return perLeg.map((group) =>
-    group.map(({ legIndex, resources, requiredQuantity }) => {
+    group.map(({ legIndex, resources, requiredQuantity, fixedIds }) => {
       const span = spanByLegIndex.get(legIndex)!;
       return resources.map((resource) => ({
         resourceId: resource.id,
         startsAt: span.startsAt,
         endsAt: new Date(span.endsAtWithTurnover.getTime() + resource.turnoverMinutes * 60_000),
         requiredQuantity,
+        fixed: fixedIds.has(resource.id),
       }));
     }),
   );
@@ -288,11 +304,15 @@ async function groupSatisfied(
   );
   if (!enough) return false;
   if (haveDisjointCandidates(group.map((entry) => entry.map((c) => c.resourceId)))) return true;
-  const units = group.flatMap((entry, entryIndex) =>
-    Array.from({ length: entry[0].requiredQuantity }, (_, position) => ({
+  const units = group.flatMap((entry, entryIndex) => {
+    const fixedIds = entry.filter((candidate) => candidate.fixed).map((c) => c.resourceId);
+    return Array.from({ length: entry[0].requiredQuantity }, (_, position) => ({
       key: `${entryIndex}#${position}`,
-      candidateIds: freeIdsByEntry[entryIndex],
-    })),
-  );
+      // A bound unit has its one resource, free or not: a busy one leaves the unit unfilled.
+      candidateIds: fixedIds.length
+        ? freeIdsByEntry[entryIndex].filter((id) => id === fixedIds[position])
+        : freeIdsByEntry[entryIndex],
+    }));
+  });
   return assignUnits(units).assigned;
 }
