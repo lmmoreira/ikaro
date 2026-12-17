@@ -700,6 +700,51 @@ Decided: re-keying the staging rows to `BRL_FAKE` is out of scope (it hides the 
 
 **Live-verification check:** after deploy to staging: (1) `gcloud logging read 'severity>=ERROR timestamp>="<deploy time>"' --project ikaro-staging` shows no `billing_*_failed` / `…TriggerHandler failed` line across the next `:10` and `:25` runs; (2) the same window shows `billing_provider_not_supported: skipped` at WARNING for `BRL_ASAAS_SANDBOX`; (3) no 500 on `/pubsub/push`; (4) purge the two existing DLQ messages (`gcloud pubsub subscriptions pull <dlq>-inspect --auto-ack`) and confirm the "ERROR log burst" and both DLQ alert policies recover. A failed or un-runnable check is a stuck condition.
 
+### Story 10 — Separate recorded billing contract cases from live sandbox setup 🔴
+
+**Agent:** backend-ts + devops
+**Complexity:** M
+**Docs to load:** `docs/TESTING_STRATEGY.md` § Testing the billing provider; `docs/ASAAS_PROVIDER.md` § 5; `docs/CI_CD_PIPELINE.md`; `docs/GITHUB_WORKFLOWS_GUIDELINES.md`.
+**Dependencies:** M26-S37.
+**Pattern:** Plain composition with separate recorded and live scenarios.
+**Discovered:** Repeated weekly Asaas sandbox contract failures.
+**Root cause:** Recorded webhook cases in `apps/backend/src/test/contracts/billing-provider.contract.ts` create and confirm a live sandbox charge before exercising recorded events. Sandbox confirmation returned HTTP 500 during investigation. The provider-side cause of those responses is unknown.
+
+Recorded webhook cases must exercise recorded payloads without creating or paying a live sandbox charge. Keep a live contract case for sandbox payment confirmation and report provider failures rather than hiding them. Remove the ineffective inter-test delay, preserve ordinary GitHub Actions failure reporting without issue creation, and log only safe diagnostic categories and statuses. Keep fake-provider contract coverage and event sequence assertions intact.
+
+**Backend use case steps:** none.
+**Backend HTTP surface:** none.
+**New migration / i18n keys / env vars / feature flags:** none.
+
+**Files to create/modify:**
+- `apps/backend/src/test/contracts/billing-provider.contract.ts` and `billing-provider.contract-cases.ts`.
+- `apps/backend/src/test/contracts/asaas-sandbox-billing-provider.harness.ts` and `fake-billing-provider.harness.ts` as required by discovery.
+- `apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.contract.spec.ts` and related contract specs as required by discovery.
+- `apps/backend/src/contexts/billing/infrastructure/providers/asaas-billing.provider.contract.tagging.spec.ts`, `fake-billing.provider.contract.integration.spec.ts` and `asaas-recorded-fixtures.ts` (inspect and verify; reuse existing fixtures where suitable).
+- `.github/workflows/weekly-billing-contract.yml`.
+- `docs/TESTING_STRATEGY.md` and `docs/CI_CD_PIPELINE.md` where their descriptions change.
+
+**Acceptance criteria — product:**
+- [ ] A webhook normalization or delivery test does not fail solely because live sandbox payment setup is unavailable.
+- [ ] The live sandbox payment contract still reports provider failures through the workflow, without creating issues.
+
+**Acceptance criteria — technical:**
+- Unit:
+  - [ ] Recorded normalization, method sequence, duplicate and out-of-order cases run without sandbox network access and preserve their assertions.
+- [ ] All recorded cases execute without a sandbox key under a network-denying fetch, including full and partial refund and reversed delivery. Preserve the full-refund status assertion using a representative offline response and preserve the fake provider's actual state transitions.
+  - [ ] Fake and sandbox contract tagging and capability checks remain accurate.
+  - [ ] Live payment and cancellation cases still exercise the real sandbox.
+- Integration: none — the change is limited to the contract test harness and workflow.
+- Tenant isolation: none — no application tenant behavior changes.
+- E2E: none — contract suites cover this scope.
+- [ ] Coverage ≥80% on changed code; type-check and lint clean.
+- [ ] Workflow diagnostics exclude credentials, URLs, request bodies and routine expected 400 responses.
+- [ ] The workflow runs without artificial pacing and does not create issues.
+- [ ] The workflow checks the intended live cases actually ran, using the case registry rather than aggregate Jest pass counts. Missing, malformed, failed or recorded-only results fail closed.
+- [ ] Run the existing tagging audit and fake Nest-wired integration contract in addition to the unit suites.
+
+**Live-verification check:** Run the sandbox contract with the configured sandbox key and record whether the live confirmation succeeds or returns a provider error. A provider failure remains visible and is not treated as a passing result.
+
 ## Self-dry-run findings
 
 - The two stories are sequenced because Story 1 must present the inheritance-correct effective buffer behavior from Story 0.

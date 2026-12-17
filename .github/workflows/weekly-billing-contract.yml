@@ -62,7 +62,7 @@ jobs:
           cat > "$RUNNER_TEMP/asaas-diagnostics.cjs" <<'NODE_SCRIPT'
           const diagnostics = require('node:diagnostics_channel');
           diagnostics.channel('undici:request:headers').subscribe(({ response }) => {
-            if (response.statusCode >= 400) {
+            if (response.statusCode === 401 || response.statusCode === 429 || response.statusCode >= 500) {
               console.error(`Asaas HTTP failure status: ${response.statusCode}`);
             }
           });
@@ -73,19 +73,10 @@ jobs:
           });
           NODE_SCRIPT
           export NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/asaas-diagnostics.cjs"
-          # Pace the sandbox cases, while keeping requests within each case unchanged.
-          cat > "$RUNNER_TEMP/asaas-spacing.cjs" <<'NODE_SCRIPT'
-          let first = true;
-          beforeEach(async () => {
-            if (first) { first = false; return; }
-            await new Promise((resolve) => setTimeout(resolve, 10000));
-          }, 20000);
-          NODE_SCRIPT
           # `summary` prints counts only: a failed case's received values (a hosted link, a name)
           # never reach the public log; the case names are printed below.
           pnpm --filter @ikaro/backend exec jest --selectProjects unit \
             --testPathPatterns 'asaas-billing\.provider\.contract\.spec' \
-            --runInBand --setupFilesAfterEnv="$RUNNER_TEMP/asaas-spacing.cjs" \
             --reporters=summary --json --outputFile="$RESULTS" || status=$?
           node - <<'NODE_SCRIPT'
             const fs = require("node:fs");
