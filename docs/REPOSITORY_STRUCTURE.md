@@ -240,6 +240,7 @@ apps/backend/src/test/
 ├── utils/            # create{Booking,Customer,Loyalty,Notification,Platform,Billing}IntegrationApp(), createSuspendedExperienceApp(),
 │                     # waitFor() (wait-for.ts), date-helpers.ts, address-helpers.ts,
 │                     # actor-headers.ts, fake-config.ts, test-config-module.ts,
+│                     # outbox-rows.ts (findOutboxRows/deleteOutboxRows), outbox-env.ts,
 │                     # test-cache-module.ts, business-hours-fixtures.ts,
 │                     # seed-resource-occupancy.ts / occupancy-seed.ts, future-commitment-*
 │                     # fixtures, booking-lock-race-world.ts, chatbot-test-helpers.ts

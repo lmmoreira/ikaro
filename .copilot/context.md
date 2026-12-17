@@ -236,6 +236,8 @@ If a design keeps needing new safeguards or caveats as it's developed (e.g. "thi
 ### Testing
 
 **Backend + BFF:** Unit (`.spec.ts`) · Integration (`.integration.spec.ts`) · E2E (Playwright). Builders (class + `withXxx()`/`build()`, never a plain factory), the `integration-global-setup.ts` registration requirement, and the `useClass`-not-`useExisting` root cause are all fully detailed in `docs/TESTING_STRATEGY.md` — don't restate them here.
+- **An integration spec boots its context's `create<Context>IntegrationApp()` and takes the outbox, relay, inbox, transaction manager and `DataSource` from it** — never `new OutboxPublisher(...)`/`new OutboxRelayService(...)`/`new TypeOrmOutboxRepository(...)`, never a "real" relay over an in-memory inbox. Grep `apps/backend/src/test/` and the production module for what exists before writing any test helper, factory or world; a missing capability becomes a harness option (`useRealOutbox`, `outboxConfig`, `failableOutbox`); outbox rows are read and deleted with `findOutboxRows`/`deleteOutboxRows`. → `docs/ENGINEERING_RULES_TESTING.md` § An integration spec takes every bean from its context's integration app
+- **A test never depends on the calendar day.** No date literal stands for "now", as an input or an expectation (a hardcoded date valid only until the calendar passed it broke 13 web tests overnight); compute it from the clock the code reads, at the moment of use, and pin the clock only for a rule whose boundary is the clock. → `docs/ENGINEERING_RULES_TESTING.md` § A test never depends on the calendar day
 - If an E2E/Playwright workflow fails before the browser step starts, inspect migrations, seeds, and service bootstrap first. A red "Playwright" job is often a backend DB bootstrap failure, not a frontend/browser regression.
 
 - **apps/web:** Vitest (not Jest) — config at `apps/web/vitest.config.ts`.
@@ -335,7 +337,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 
 | Task | Docs to load |
 |---|---|
-| Writing any code | `docs/CODE_STANDARDS.md` (19 KB) + `docs/AGENT_PATTERNS.md` (57 KB) + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) — read whole |
+| Writing any code | `docs/CODE_STANDARDS.md` (19 KB) + `docs/AGENT_PATTERNS.md` (63 KB) + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) — read whole |
 | Finishing a story / before PR | `docs/DEFINITION_OF_DONE.md` (18 KB) |
 | CI failure / pre-PR | `docs/CI_TRAPS.md` (130 KB) — the failing tool's own section only: `grep -n '^## ' docs/CI_TRAPS.md` |
 | Implement a UC | `docs/USE_CASES.md` (444 KB) — the UC's own section only: `grep -n 'UC-0NN'` + `docs/DOMAIN_MODEL.md` § Aggregates, Entities, and Value Objects (the aggregate's subsection) + `docs/DOMAIN_EVENTS.md` § Event Categories (the event's entry) |
@@ -354,7 +356,7 @@ A doc with a `§` or "only" is read at that section (`grep -n '^## ' <doc>` for 
 | Web → BFF transport | `docs/BFF_ARCHITECTURE.md` § Web → BFF Transport Layer |
 | Architecture question; repo layout / new file location | `docs/ARCHITECTURE.md` (10 KB) + `docs/BOUNDED_CONTEXTS.md` § Context Descriptions (the context concerned) + `docs/REPOSITORY_STRUCTURE.md` § Web target structure (or the Backend / BFF one); §11 below has the quick summary |
 | Multi-tenancy / isolation; access gate | `docs/TENANT_ISOLATION_STRATEGY.md` (22 KB) + `docs/ENGINEERING_RULES_SHARED.md` § Tenant access enforcement |
-| Testing patterns | `docs/TESTING_STRATEGY.md` § Mandatory Patterns (+ the layer's section) + `docs/ENGINEERING_RULES_TESTING.md` (90 KB, read whole); billing: § Testing the billing provider |
+| Testing patterns | `docs/TESTING_STRATEGY.md` § Mandatory Patterns (+ the layer's section) + `docs/ENGINEERING_RULES_TESTING.md` (98 KB, read whole); billing: § Testing the billing provider |
 | apps/web test infrastructure | `docs/TESTING_STRATEGY.md` § apps/web Testing Infrastructure |
 | Value objects / mappers | `docs/VALUE_OBJECTS_REFERENCE.md` + `docs/ENGINEERING_RULES_SHARED.md` (62 KB) |
 | CI / pipelines | `docs/CI_CD_PIPELINE.md` + `docs/GITHUB_WORKFLOWS_GUIDELINES.md` (21 KB) |

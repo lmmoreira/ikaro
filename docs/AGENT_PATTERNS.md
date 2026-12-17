@@ -370,7 +370,7 @@ Canonical example: `apps/backend/http/customer/customers.http`
 
 ### Test Utilities — Complete Reference
 
-These tables are **not exhaustive** — they show the common entries. `ls` the directory for the full set before writing a new double, builder or helper: `apps/backend/src/test/{builders/<ctx>,infrastructure,repositories,factories,utils}`. Builder contexts: `booking`, `customer`, `loyalty`, `notification`, `platform`, `shared`, `staff`; `infrastructure/` holds about 28 `InMemory*` port doubles and `repositories/` about 30 in-memory repositories (including `loyalty/`); `utils/` also has `loyalty-integration-app.ts` and `platform-integration-app.ts`.
+These tables are **not exhaustive** — they show the common entries. `ls` the directory and `grep` the production module for the full set before writing a new double, builder, helper or world (a spec that rebuilds what a module or a harness option already provides is a defect, `docs/ENGINEERING_RULES_TESTING.md` § An integration spec takes every bean from its context's integration app): `apps/backend/src/test/{builders/<ctx>,infrastructure,repositories,factories,utils}`. Builder contexts: `booking`, `customer`, `loyalty`, `notification`, `platform`, `shared`, `staff`; `infrastructure/` holds about 28 `InMemory*` port doubles and `repositories/` about 30 in-memory repositories (including `loyalty/`); `utils/` also has `loyalty-integration-app.ts` and `platform-integration-app.ts`.
 
 #### Helpers (`apps/backend/src/test/utils/`)
 
@@ -380,9 +380,13 @@ These tables are **not exhaustive** — they show the common entries. `ls` the d
 | `wait-for.ts` | `waitFor` | `(condition: () => Promise<boolean>, timeoutMs = 8000)` | polling async side effects in story integration specs |
 | `date-helpers.ts` | `futureDate`, `pastDate`, `addDays`, `nextWeekday` | `YYYY-MM-DD` strings, UTC | any date a spec needs — see `docs/TESTING_STRATEGY.md` § Shared date helpers (mandatory — never inline) |
 | `address-helpers.ts` | `testAddress`, `testAddressProps` | `testAddress(overrides?, countryCode = 'BR')` → `Address`; `testAddressProps(overrides?)` → `AddressProps` | any `Address` a spec needs — see `docs/TESTING_STRATEGY.md` § Shared address helper (mandatory — never inline) |
-| `booking-integration-app.ts` | `createBookingIntegrationApp` | `(options?: { extraModules?, extraProviders?, overrideProviders? })` → `{ app, ds, eventBus, moduleRef }` | booking context integration tests (`extraProviders` adds root providers such as an `APP_GUARD`) |
+| `booking-integration-app.ts` | `createBookingIntegrationApp` | `(options?: { extraModules?, extraProviders?, overrideProviders?, useRealOutbox?, outboxConfig? })` → `{ app, ds, eventBus, moduleRef }` | booking context integration tests (`extraProviders` adds root providers such as an `APP_GUARD`) |
 | `customer-integration-app.ts` | `createCustomerIntegrationApp` | `(options?: CustomerIntegrationAppOptions)` → `{ app, ds }` | customer context integration tests |
 | `notification-integration-app.ts` | `createNotificationIntegrationApp` | `(options: { dispatcher, … })` (`dispatcher` required) → `{ app, ds, eventBus }` | notification context integration tests |
+| `billing-integration-app.ts` | `createBillingIntegrationApp` | `(options?: { extraProviders?, overrideProviders?, appEnv?, gatedEventBus?, useRealOutbox?, failableOutbox?, outboxConfig? })` → `{ app, ds, eventBus }` | billing context integration tests; `failableOutbox` for a rollback-on-publish-failure spec |
+| `loyalty-integration-app.ts`, `platform-integration-app.ts` | `createLoyaltyIntegrationApp`, `createPlatformIntegrationApp` | `(options?: { extraProviders?, useRealOutbox?, outboxConfig?, … })` → `{ app, ds, eventBus, … }` | loyalty and platform context integration tests |
+| `outbox-rows.ts` | `findOutboxRows`, `deleteOutboxRows` | `findOutboxRows(ds, { tenantIds?, eventName? })` → rows with the entity's property names; `deleteOutboxRows(ds, tenantIds)` (inbox claims first) | reading and cleaning `shared.outbox` in any integration spec — never copy the SQL |
+| `outbox-env.ts` | `setOutboxEnv` | `(config: Record<string, string \| number \| boolean>)` | the `OUTBOX_*` values a real outbox reads; the apps' `outboxConfig` calls it |
 
 #### Builders (`apps/backend/src/test/builders/<ctx>/`)
 
@@ -653,6 +657,7 @@ import { InMemoryStorageService } from '../infrastructure/in-memory-storage.serv
 import { testCacheModule } from './test-cache-module';
 import { testConfigModule } from './test-config-module';
 
+// A harness takes `useRealOutbox` / `outboxConfig` (and `failableOutbox` where a spec needs a failing publish) instead of a spec building an outbox; see docs/TESTING_STRATEGY.md § Real outbox in an integration app
 export async function createXxxIntegrationApp(): Promise<{
   app: INestApplication;
   ds: DataSource;

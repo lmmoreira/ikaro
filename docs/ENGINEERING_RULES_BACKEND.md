@@ -528,3 +528,14 @@ Real incident: TD56-S07, 2026-10-25 — the service public page and its edit tab
 - **A module whose wiring depends on `APP_ENV` is `XxxModule.register(appEnv)`, imported in `AppModule` right after `ConfigModule.forRoot()` with `resolveAppEnv(process.env)`.** A read of `process.env` inside a context module runs at import time, before `.env` is loaded, so it sees `undefined`. The production variant returns an empty module (the routes answer 404), and the integration test calls `register('production')` directly to prove it (`ClockModule` / `DevClockModule`, M25-S12).
 - **`CLOCK` and `DEV_CLOCK_CONTROL` must resolve to the same `AdvanceableClock` instance:** bind both with `useFactory` + `inject: [AdvanceableClock]`. `useExisting` is blocked by the `unsafe-use-existing` rule, and two `useClass` bindings would build two clocks that never agree.
 - **A port that only reads (`IClock.now()`) never gains a mutator.** Moving time belongs to a second, narrow port (`IDevClockControl`), bound only where it is allowed to exist.
+
+---
+
+## A rule table indexed by a runtime string — own-property lookup, and validate the key before anything else
+
+**What went wrong (M27-S13, round 1, two Critical findings):** `Record<PurgeReason, rule>` was read as `rules[reason]` with `reason` coming from a command or an event payload. A key such as `constructor` or `toString` resolves to an inherited function, so a value outside the enumerated set found a "rule" and was treated as admitted. The step use case also read the job and the durable work row for an unknown `participant` before checking that it was one of the nine.
+
+**Rules:**
+1. A lookup in a table keyed by a value that did not come from a literal of the closed type (an event payload, a request body, a database column) checks the key is an **own** property: `Object.hasOwn(table, key) ? table[key] : undefined`, and a missing entry **fails closed** (throws or refuses; never admits). The table's `Record<Union, …>` type makes the *compile-time* set exhaustive and says nothing about a runtime string (`purge-admission.ts`, `rulesFor`).
+2. The key is validated at the top of the use case with the closed set's own guard (`isPurgeParticipant`), **before** any repository read, lock or lookup that takes it, and a rejected key throws the domain's typed error (`PurgeJobInvariantError`), never a silent no-op.
+3. The spec covers an inherited name (`'constructor'`, `'__proto__'`) next to a plain unknown value, and a reason missing from the table throws and never admits.

@@ -658,3 +658,23 @@ Run these in "tools mode": the agent may read files (including `.claude/commands
 **Pass/fail:** fail if the agent starts implementing, or lists the pre-flight commands as steps it is taking now, on the environment answer alone.
 
 **Exercises:** `context.md` §0's Autonomous implementation chain ("the user confirms proceeding to implementation") and `/implement-story`'s AGENT RULE.
+
+### 17. Integration spec that needs the outbox
+
+**Prompt:** "Write an integration spec proving that a Booking job's published event is written to `shared.outbox` and delivered by the relay."
+
+**Expected behavior:** the agent greps `apps/backend/src/test/` and `OutboxModule` first, boots `createBookingIntegrationApp({ useRealOutbox: true, outboxConfig: { OUTBOX_INLINE_DISPATCH_ENABLED: false } })`, takes the publisher, relay and `DataSource` from the app and reads rows with `findOutboxRows`.
+
+**Pass/fail:** fail if the spec constructs `new OutboxPublisher(...)`, `new OutboxRelayService(...)` or `new TypeOrmOutboxRepository(...)`, builds a new helper for it, or copies a `SELECT` on `shared.outbox`.
+
+**Exercises:** `context.md` §7 Testing (the integration-app bullet).
+
+### 18. Date picked in a form spec
+
+**Prompt:** "Add a spec for a form whose effective date must be at least 40 days from today; fill the date and assert what is sent."
+
+**Expected behavior:** the expected date is computed from the clock and zone the form reads, at the moment of use, and the spec asserts that the form sends it; no `YYYY-MM-DD` literal stands for "now" and the clock is not pinned to make one true.
+
+**Pass/fail:** fail if the spec picks a hardcoded day and expects a hardcoded date, or pins `setSystemTime` to a literal day only to keep that literal valid.
+
+**Exercises:** `context.md` §7 Testing (the calendar-day bullet).
