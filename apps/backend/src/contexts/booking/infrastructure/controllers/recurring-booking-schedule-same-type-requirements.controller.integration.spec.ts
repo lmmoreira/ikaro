@@ -639,12 +639,14 @@ describe('Recurring schedules — requirements of the same type (integration)', 
       new Date(`${addDays(STARTS_ON, 7 * index)}T13:00:00.000Z`);
 
     // Another booking holds `resourceId` for an hour from `startsAt`.
-    const occupy = (resourceId: string, startsAt: Date, minutesBefore = 0) =>
+    // Another booking holds `resourceId` from `minutesBefore` before the occurrence until
+    // `minutesAfter` after its start (default: the whole occurrence).
+    const occupy = (resourceId: string, startsAt: Date, minutesBefore = 0, minutesAfter = 60) =>
       seedOccupiedBlockWithSpec(ds, tenantId, resourceId, {
         resourceType: ResourceType.EQUIPMENT,
         lockState: 'COMMITTED',
         startsAt: new Date(startsAt.getTime() - minutesBefore * 60_000),
-        endsAt: new Date(startsAt.getTime() + 60 * 60_000),
+        endsAt: new Date(startsAt.getTime() + minutesAfter * 60_000),
       });
 
     const scheduleCount = async (serviceId: string): Promise<number> => {
@@ -706,7 +708,7 @@ describe('Recurring schedules — requirements of the same type (integration)', 
 
     it('treats a block that only overlaps the start of one occurrence as a conflict', async () => {
       const { serviceId, requirementIds, resourceIds } = await seedService();
-      await occupy(resourceIds[1], occurrenceStart(1), 30);
+      await occupy(resourceIds[1], occurrenceStart(1), 30, 10);
 
       const res = await requestSchedule(serviceId, [
         { requirementId: requirementIds[0], resourceId: resourceIds[0] },
