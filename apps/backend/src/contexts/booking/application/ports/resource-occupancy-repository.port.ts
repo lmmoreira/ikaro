@@ -211,6 +211,8 @@ export interface ResourceBookingImpact {
   bookingLineId: string;
   resourceType: ResourceType;
   legIndex: number | null;
+  // The requirement the occupied assignment filled (TD72); null on a row written before it.
+  requirementId: string | null;
   startsAt: Date;
   endsAt: Date;
 }

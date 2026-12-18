@@ -190,6 +190,7 @@ export class InMemoryResourceOccupancyRepository implements IResourceOccupancyRe
         bookingLineId: row.bookingLineId,
         resourceType: row.resourceType,
         legIndex: row.legIndex,
+        requirementId: row.requirementId,
         startsAt: row.startsAt,
         endsAt: row.endsAt,
       }));

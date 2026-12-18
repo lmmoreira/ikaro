@@ -143,6 +143,23 @@ describe('Story: future-commitment worklist events → emails (integration)', ()
       );
     });
 
+    it('names which item changed when the moved requirement has a label (TD72), and sends one email', async () => {
+      const event = new BookingResourceReassignedEventBuilder()
+        .withTenantId(tenantA.tenantId)
+        .withNewResourceName('Kit LED painel')
+        .withRequirementLabel('Kit de iluminação')
+        .build();
+
+      await eventBus.publish(event);
+
+      expect(dispatcher.dispatched).toHaveLength(1);
+      expect(dispatcher.dispatched[0].body).toContain(
+        '<strong>Kit de iluminação:</strong> Kit LED painel',
+      );
+      expect(dispatcher.dispatched[0].body).not.toContain('Novo recurso');
+      expect(await logsFor(tenantA.tenantId, event.eventId)).toHaveLength(1);
+    });
+
     it('names no resource when the requirement does not disclose it', async () => {
       const event = new BookingResourceReassignedEventBuilder()
         .withTenantId(tenantA.tenantId)

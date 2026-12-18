@@ -14,6 +14,8 @@ export interface WorklistReassignInput {
 export interface WorklistReassignResult {
   occurrence: ReassignedOccurrence | null;
   newResourceName: string | null;
+  // Set only together with newResourceName: which requirement the new resource fills.
+  requirementLabel: string | null;
 }
 
 // The worklist's REASSIGN (UC-077): the booking keeps its time and moves to another resource. The
@@ -25,26 +27,27 @@ export async function reassignThroughWorklist(
   exception: FutureCommitmentException,
   booking: Booking,
 ): Promise<WorklistReassignResult> {
-  const { targetResourceId, targetResourceName, disclosesResource } = await reassignBookingResource(
-    {
-      resourceRepo: deps.resourceRepo,
-      occupancyRepo: deps.occupancyRepo,
-      tenantLock: deps.tenantLock,
-      availabilityService: deps.availabilityService,
-    },
-    {
-      tenantId: input.tenantId,
-      booking,
-      serviceMap: await loadServiceMap(deps, booking, input.tenantId),
-      sourceResourceId: exception.sourceId,
-      target: input.target ?? { mode: 'AUTO' },
-      timezone: input.timezone,
-      tenantServiceBufferMinutes: input.tenantServiceBufferMinutes,
-    },
-  );
+  const { targetResourceId, targetResourceName, disclosesResource, requirementLabel } =
+    await reassignBookingResource(
+      {
+        resourceRepo: deps.resourceRepo,
+        occupancyRepo: deps.occupancyRepo,
+        tenantLock: deps.tenantLock,
+        availabilityService: deps.availabilityService,
+      },
+      {
+        tenantId: input.tenantId,
+        booking,
+        serviceMap: await loadServiceMap(deps, booking, input.tenantId),
+        sourceResourceId: exception.sourceId,
+        target: input.target ?? { mode: 'AUTO' },
+        timezone: input.timezone,
+        tenantServiceBufferMinutes: input.tenantServiceBufferMinutes,
+      },
+    );
   // UC-062/063: the customer is told the new resource's name only when the requirement shows it.
   const newResourceName = disclosesResource ? targetResourceName : null;
-  if (!booking.recurringScheduleId) return { occurrence: null, newResourceName };
+  if (!booking.recurringScheduleId) return { occurrence: null, newResourceName, requirementLabel };
   return {
     occurrence: {
       recurringScheduleId: booking.recurringScheduleId,
@@ -52,5 +55,6 @@ export async function reassignThroughWorklist(
       toResourceId: targetResourceId,
     },
     newResourceName,
+    requirementLabel,
   };
 }

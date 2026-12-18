@@ -940,6 +940,7 @@ export class Booking extends AggregateRoot {
     actorId: string,
     correlationId: string,
     newResourceName: string | null,
+    requirementLabel: string | null = null,
   ): void {
     const endsAt = new Date(
       this.props.scheduledAt.getTime() + this.props.totalDurationMins * 60_000,
@@ -954,6 +955,8 @@ export class Booking extends AggregateRoot {
         lineSummary: this.lineSummaryPayload(),
         reassignedBy: actorId,
         newResourceName,
+        // The label goes only with the name it qualifies (UC-062/063: a hidden resource has none).
+        requirementLabel: newResourceName === null ? null : requirementLabel,
       }),
     );
   }

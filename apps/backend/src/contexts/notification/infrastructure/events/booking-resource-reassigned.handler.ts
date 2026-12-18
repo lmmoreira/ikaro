@@ -40,6 +40,7 @@ export class BookingResourceReassignedHandler implements OnModuleInit {
         slot: event.data.slot,
         lineSummary: event.data.lineSummary,
         newResourceName: event.data.newResourceName,
+        requirementLabel: event.data.requirementLabel ?? null,
       });
     } catch (err) {
       this.logger.error(

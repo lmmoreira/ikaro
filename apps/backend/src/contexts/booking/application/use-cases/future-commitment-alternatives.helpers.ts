@@ -20,20 +20,43 @@ export interface TimeWindow {
   endsAt: Date;
 }
 
-// The requirement of `service` that a resource of `type` satisfied for one booking line — the
-// service's flat requirement, or the named leg's. Null when the service no longer declares one
-// for that type (the configuration changed since the booking was made).
+// The requirements of `service` for one booking line: the flat ones, or the named leg's. Their
+// order is the requirements' position.
+export function requirementsOf(
+  service: Service | undefined,
+  legIndex: number | null,
+): readonly ResourceRequirement[] {
+  if (!service) return [];
+  return legIndex === null
+    ? service.resourceRequirements
+    : (service.legs?.find((leg) => leg.legIndex === legIndex)?.resourceRequirements ?? []);
+}
+
+// What an assignment or occupancy row says about the requirement it filled (TD72).
+export interface AssignmentRequirementRef {
+  requirementId: string | null;
+  resourceType: ResourceType;
+}
+
+// The requirement of `service` that an assignment filled — the service's flat requirement, or the
+// named leg's. An id names it exactly; an id the service no longer holds (the requirement was
+// edited away, or kept with another type) and a service that no longer declares one for the type
+// give null. A row written before TD72 has no id: while a service held one requirement per type, the type named it, so it
+// still does when exactly one requirement of that type exists, and is ambiguous (null) when two do.
 export function findRequirementForAssignment(
   service: Service | undefined,
   legIndex: number | null,
-  type: ResourceType,
+  ref: AssignmentRequirementRef,
 ): ResourceRequirement | null {
-  if (!service) return null;
-  const requirements =
-    legIndex === null
-      ? service.resourceRequirements
-      : (service.legs?.find((leg) => leg.legIndex === legIndex)?.resourceRequirements ?? []);
-  return requirements.find((r) => r.type === type) ?? null;
+  const requirements = requirementsOf(service, legIndex);
+  if (ref.requirementId) {
+    // An edit can keep an id and change its type: the row's resource is then not what the
+    // requirement now describes, so its disclosure and pool never apply to it.
+    const byId = requirements.find((r) => r.id === ref.requirementId);
+    return byId?.type === ref.resourceType ? byId : null;
+  }
+  const sameType = requirements.filter((r) => r.type === ref.resourceType);
+  return sameType.length === 1 ? sameType[0] : null;
 }
 
 // UC-062/063 — a customer sees a resource's identity only when its requirement lets them choose it
@@ -49,6 +72,17 @@ export function requirementsDiscloseResource(
   requirements: (ResourceRequirement | null)[],
 ): boolean {
   return requirements.every((r) => r !== null && DISCLOSING_SELECTION_MODES.has(r.selectionMode));
+}
+
+// The label to tell the customer or the manager which requirement is meant: only when every row
+// filled one and the same requirement and it has a label. Rows on several requirements (the same
+// resource in two legs) or on one the service no longer declares have no single label.
+export function sharedRequirementLabel(
+  requirements: (ResourceRequirement | null)[],
+): string | null {
+  const [first] = requirements;
+  if (!first || requirements.some((r) => r?.id !== first.id)) return null;
+  return first.label;
 }
 
 // A null/empty pool means "any active resource of the type" — the same convention the resolver
@@ -165,7 +199,7 @@ export async function computeBookingAlternatives(
           findRequirementForAssignment(
             services.get(serviceByLine.get(r.bookingLineId) ?? ''),
             r.legIndex,
-            type,
+            r,
           )?.resourcePoolIds ?? null,
       ),
     };

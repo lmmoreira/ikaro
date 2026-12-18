@@ -14,6 +14,7 @@ export class BookingResourceReassignedEventBuilder {
   private serviceNames = ['Lavagem completa'];
   private readonly reassignedBy = 'staffid-0000-4000-8000-000000000001';
   private newResourceName: string | null = 'Sala 2';
+  private requirementLabel: string | null = null;
 
   withTenantId(tenantId: string): this {
     this.tenantId = tenantId;
@@ -50,6 +51,11 @@ export class BookingResourceReassignedEventBuilder {
     return this;
   }
 
+  withRequirementLabel(requirementLabel: string | null): this {
+    this.requirementLabel = requirementLabel;
+    return this;
+  }
+
   build(): BookingResourceReassigned {
     return new BookingResourceReassigned(this.tenantId, this.correlationId, {
       bookingId: this.bookingId,
@@ -64,6 +70,7 @@ export class BookingResourceReassignedEventBuilder {
       })),
       reassignedBy: this.reassignedBy,
       newResourceName: this.newResourceName,
+      requirementLabel: this.requirementLabel,
     });
   }
 }

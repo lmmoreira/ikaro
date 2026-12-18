@@ -38,7 +38,9 @@ describe('Booking.recordResourceReassigned()', () => {
       })),
       reassignedBy: STAFF_ID,
       newResourceName: 'Sala 2',
+      requirementLabel: null,
     });
+    expect((events[0] as BookingResourceReassigned).eventVersion).toBe(1);
   });
 
   it('carries a null resource name when the requirement does not disclose it', () => {
@@ -47,6 +49,31 @@ describe('Booking.recordResourceReassigned()', () => {
     booking.recordResourceReassigned(STAFF_ID, CORRELATION_ID, null);
 
     expect((booking.domainEvents[0] as BookingResourceReassigned).data.newResourceName).toBeNull();
+  });
+
+  it('carries the requirement label together with the name it qualifies', () => {
+    const booking = approvedBooking().build();
+
+    booking.recordResourceReassigned(
+      STAFF_ID,
+      CORRELATION_ID,
+      'Kit LED painel',
+      'Kit de iluminação',
+    );
+
+    const { data } = booking.domainEvents[0] as BookingResourceReassigned;
+    expect(data.newResourceName).toBe('Kit LED painel');
+    expect(data.requirementLabel).toBe('Kit de iluminação');
+  });
+
+  it('drops the label when the resource is not disclosed, so a hidden pick never leaks through it', () => {
+    const booking = approvedBooking().build();
+
+    booking.recordResourceReassigned(STAFF_ID, CORRELATION_ID, null, 'Kit de iluminação');
+
+    const { data } = booking.domainEvents[0] as BookingResourceReassigned;
+    expect(data.newResourceName).toBeNull();
+    expect(data.requirementLabel).toBeNull();
   });
 
   it('changes nothing else on the booking: time and status stay, no BookingRescheduled', () => {

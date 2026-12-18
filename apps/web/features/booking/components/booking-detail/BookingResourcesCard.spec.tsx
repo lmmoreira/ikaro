@@ -9,6 +9,8 @@ const entry = (overrides: Partial<BookingLineResourceEntry>): BookingLineResourc
   lineId: 'line-1',
   serviceName: 'Reserva de sala',
   resourceType: 'ROOM',
+  requirementId: null,
+  requirementLabel: null,
   resourceName: 'Sala Aurora',
   origin: null,
   quantity: null,

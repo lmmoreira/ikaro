@@ -139,6 +139,8 @@ describe('BookingDetailMain', () => {
               lineId: 'l-1',
               serviceName: 'Sala',
               resourceType: 'ROOM',
+              requirementId: null,
+              requirementLabel: null,
               resourceName: 'Sala Aurora',
               origin: 'CUSTOMER_CHOICE',
               quantity: null,

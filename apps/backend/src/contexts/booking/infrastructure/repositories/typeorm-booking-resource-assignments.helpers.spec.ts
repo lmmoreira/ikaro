@@ -71,6 +71,10 @@ describe('LATEST_RESOURCE_ASSIGNMENTS_SQL slot key', () => {
     );
   });
 
+  it('selects the requirement id so the booking detail can tell two same-type rows apart', () => {
+    expect(LATEST_RESOURCE_ASSIGNMENTS_SQL).toContain('blra.requirement_id AS "requirementId"');
+  });
+
   it('never keys the slot on the bare resource type', () => {
     expect(distinctOn.replace(/COALESCE\([^)]*\)/g, '')).not.toContain('resource_type');
   });

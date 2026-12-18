@@ -4,7 +4,11 @@ import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import { BookingLineResourceAssignment } from '../ports/booking-repository.port';
 import { BookingLineOccupancyRow } from '../ports/resource-occupancy-repository.port';
-import { findRequirementForAssignment } from './future-commitment-alternatives.helpers';
+import { ResourceRequirement } from '../../domain/resource-requirement';
+import {
+  findRequirementForAssignment,
+  requirementsOf,
+} from './future-commitment-alternatives.helpers';
 
 // Who picked the resource. Null when the service no longer declares a requirement for that
 // resource type, so a wrong tag is never shown (M23-S47 decision 3).
@@ -16,6 +20,11 @@ export interface BookingLineResourceEntryDetail {
   lineId: string;
   serviceName: string;
   resourceType: ResourceType;
+  // The requirement the resource filled and its tenant-entered label (TD72); null for a row the
+  // service's current requirements cannot attribute (written before requirement ids, or the
+  // requirement was edited away).
+  requirementId: string | null;
+  requirementLabel: string | null;
   resourceName: string | null;
   origin: BookingResourceOrigin | null;
   quantity: number | null;
@@ -30,6 +39,8 @@ export interface BookingItineraryLegDetail {
   legIndex: number;
   legName: string | null;
   resourceType: ResourceType;
+  requirementId: string | null;
+  requirementLabel: string | null;
   resourceName: string;
   startsAt: string | null;
   endsAt: string | null;
@@ -53,16 +64,34 @@ function originOf(selectionMode: string | undefined): BookingResourceOrigin | nu
   return null;
 }
 
-function poolEntry(
-  lineId: string,
-  serviceName: string,
-  resourceType: ResourceType,
-): BookingLineResourceEntryDetail {
-  return { lineId, serviceName, resourceType, resourceName: null, origin: null, quantity: 1 };
+// A requirement's identity inside a line: its id, or the resource type when the requirement is
+// unknown (a legacy row that two same-type requirements make ambiguous, or an edited-away one).
+function slotKey(
+  assignment: BookingLineResourceAssignment,
+  requirement: ResourceRequirement | null,
+): string {
+  return requirement ? requirement.id : `type:${assignment.resourceType}`;
 }
 
-// Collects the flat entries of a booking: one per (line, type, resource), except a fungible pool,
-// which is one per (line, type) counting the units reserved.
+function poolEntry(
+  line: BookingLine,
+  assignment: BookingLineResourceAssignment,
+  requirement: ResourceRequirement | null,
+): BookingLineResourceEntryDetail {
+  return {
+    lineId: line.lineId,
+    serviceName: line.serviceNameAtBooking,
+    resourceType: assignment.resourceType,
+    requirementId: requirement?.id ?? null,
+    requirementLabel: requirement?.label ?? null,
+    resourceName: null,
+    origin: null,
+    quantity: 1,
+  };
+}
+
+// Collects the flat entries of a booking: one per (line, requirement, resource), except a fungible
+// pool, which is one per (line, requirement) counting the units reserved.
 class FlatResourceCollector {
   readonly entries: BookingLineResourceEntryDetail[] = [];
   private readonly pools = new Map<string, BookingLineResourceEntryDetail>();
@@ -71,25 +100,30 @@ class FlatResourceCollector {
   add(
     line: BookingLine,
     assignment: BookingLineResourceAssignment,
-    selectionMode: string | undefined,
+    requirement: ResourceRequirement | null,
   ): void {
+    const selectionMode = requirement?.selectionMode;
     // The default shape (a single location, no resource field) has nothing to show: an explicit
     // NONE requirement, or a service that declares no requirement at all and so booked the
     // tenant's implicit LOCATION.
     if (selectionMode === 'NONE') return;
     if (selectionMode === undefined && assignment.resourceType === ResourceType.LOCATION) return;
-    if (selectionMode === 'AUTO_FUNGIBLE_POOL') this.addToPool(line, assignment);
-    else this.addResource(line, assignment, selectionMode);
+    if (selectionMode === 'AUTO_FUNGIBLE_POOL') this.addToPool(line, assignment, requirement);
+    else this.addResource(line, assignment, requirement);
   }
 
-  private addToPool(line: BookingLine, assignment: BookingLineResourceAssignment): void {
-    const key = `${line.lineId}:${assignment.resourceType}`;
+  private addToPool(
+    line: BookingLine,
+    assignment: BookingLineResourceAssignment,
+    requirement: ResourceRequirement | null,
+  ): void {
+    const key = `${line.lineId}:${slotKey(assignment, requirement)}`;
     const pool = this.pools.get(key);
     if (pool) {
       pool.quantity = (pool.quantity ?? 0) + 1;
       return;
     }
-    const entry = poolEntry(line.lineId, line.serviceNameAtBooking, assignment.resourceType);
+    const entry = poolEntry(line, assignment, requirement);
     this.pools.set(key, entry);
     this.entries.push(entry);
   }
@@ -97,17 +131,19 @@ class FlatResourceCollector {
   private addResource(
     line: BookingLine,
     assignment: BookingLineResourceAssignment,
-    selectionMode: string | undefined,
+    requirement: ResourceRequirement | null,
   ): void {
-    const key = `${line.lineId}:${assignment.resourceType}:${assignment.resourceId}`;
+    const key = `${line.lineId}:${slotKey(assignment, requirement)}:${assignment.resourceId}`;
     if (this.seen.has(key)) return;
     this.seen.add(key);
     this.entries.push({
       lineId: line.lineId,
       serviceName: line.serviceNameAtBooking,
       resourceType: assignment.resourceType,
+      requirementId: requirement?.id ?? null,
+      requirementLabel: requirement?.label ?? null,
       resourceName: assignment.resourceName,
-      origin: originOf(selectionMode),
+      origin: originOf(requirement?.selectionMode),
       quantity: null,
     });
   }
@@ -124,12 +160,50 @@ function buildFlatResources(
     const flatAssignments = assignments.filter(
       (a) => a.bookingLineId === line.lineId && a.legIndex === null,
     );
-    for (const assignment of flatAssignments) {
-      const requirement = findRequirementForAssignment(service, null, assignment.resourceType);
-      collector.add(line, assignment, requirement?.selectionMode);
-    }
+    const requirements = requirementsOf(service, null);
+    const placed = flatAssignments.map((assignment) => ({
+      assignment,
+      requirement: findRequirementForAssignment(service, null, assignment),
+    }));
+    // Requirement position first; an assignment no requirement claims goes last, by type.
+    placed.sort(
+      (a, b) =>
+        positionOf(requirements, a.requirement) - positionOf(requirements, b.requirement) ||
+        a.assignment.resourceType.localeCompare(b.assignment.resourceType),
+    );
+    for (const { assignment, requirement } of placed) collector.add(line, assignment, requirement);
   }
   return collector.entries;
+}
+
+function positionOf(
+  requirements: readonly ResourceRequirement[],
+  requirement: ResourceRequirement | null,
+): number {
+  const index = requirement ? requirements.indexOf(requirement) : -1;
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+// The leg assignments of one line, in leg order, then requirement position, then type name for
+// an assignment no requirement claims.
+function legAssignmentsInOrder(
+  line: BookingLine,
+  service: Service | undefined,
+  assignments: readonly BookingLineResourceAssignment[],
+) {
+  return assignments
+    .filter((a) => a.bookingLineId === line.lineId && a.legIndex !== null)
+    .map((assignment) => ({
+      assignment,
+      requirement: findRequirementForAssignment(service, assignment.legIndex, assignment),
+    }))
+    .sort(
+      (a, b) =>
+        a.assignment.legIndex! - b.assignment.legIndex! ||
+        positionOf(requirementsOf(service, a.assignment.legIndex), a.requirement) -
+          positionOf(requirementsOf(service, b.assignment.legIndex), b.requirement) ||
+        a.assignment.resourceType.localeCompare(b.assignment.resourceType),
+    );
 }
 
 function buildItinerary(params: BuildBookingDetailResourcesParams): BookingItineraryLegDetail[] {
@@ -138,18 +212,9 @@ function buildItinerary(params: BuildBookingDetailResourcesParams): BookingItine
 
   for (const line of booking.lines) {
     const service = serviceMap.get(line.serviceId);
-    const lineLegs = assignments
-      .filter((a) => a.bookingLineId === line.lineId && a.legIndex !== null)
-      .sort((a, b) => a.legIndex! - b.legIndex! || a.resourceType.localeCompare(b.resourceType));
-
-    for (const assignment of lineLegs) {
+    for (const { assignment, requirement } of legAssignmentsInOrder(line, service, assignments)) {
       const legIndex = assignment.legIndex!;
-      if (
-        findRequirementForAssignment(service, legIndex, assignment.resourceType)?.selectionMode ===
-        'NONE'
-      ) {
-        continue;
-      }
+      if (requirement?.selectionMode === 'NONE') continue;
       const row = occupancyRows.find(
         (r) =>
           r.bookingLineId === line.lineId &&
@@ -162,6 +227,8 @@ function buildItinerary(params: BuildBookingDetailResourcesParams): BookingItine
         legIndex,
         legName: service?.legs?.find((leg) => leg.legIndex === legIndex)?.name ?? null,
         resourceType: assignment.resourceType,
+        requirementId: requirement?.id ?? null,
+        requirementLabel: requirement?.label ?? null,
         resourceName: assignment.resourceName,
         startsAt: row?.startsAt.toISOString() ?? null,
         endsAt: row?.endsAt.toISOString() ?? null,

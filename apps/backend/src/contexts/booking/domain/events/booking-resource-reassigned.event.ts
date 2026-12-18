@@ -14,10 +14,14 @@ interface BookingResourceReassignedData extends Record<string, unknown> {
   slot: { startTime: string; endTime: string };
   lineSummary: BookingResourceReassignedLineSummary[];
   reassignedBy: string;
-  // Set only when every affected line's requirement discloses the resource to the customer
+  // Set only when every affected requirement discloses the resource to the customer
   // (CUSTOMER_CHOICE, AUTO_ANY — UC-062/063); null otherwise. There is deliberately no `reason`:
   // the manager's note is internal and never reaches the customer (M23-S23).
   newResourceName: string | null;
+  // The tenant-entered label of the requirement the new resource fills (TD72), so a booking with
+  // two same-type resources says which one changed. Set only together with newResourceName; absent
+  // on an event published before it, so consumers treat a missing value as null (eventVersion 1).
+  requirementLabel?: string | null;
 }
 
 // UC-077 REASSIGN — a manager moved a booking to another resource at the same time. The time,

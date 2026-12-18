@@ -20,10 +20,15 @@ import {
 import {
   IResourceOccupancyRepository,
   RESOURCE_OCCUPANCY_REPOSITORY,
+  ResourceBookingImpact,
 } from '../ports/resource-occupancy-repository.port';
 import { IResourceRepository, RESOURCE_REPOSITORY } from '../ports/resource-repository.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
-import { computeBookingAlternatives } from './future-commitment-alternatives.helpers';
+import {
+  computeBookingAlternatives,
+  findRequirementForAssignment,
+  sharedRequirementLabel,
+} from './future-commitment-alternatives.helpers';
 
 export interface ListFutureCommitmentExceptionsUseCaseInput {
   tenantId: string;
@@ -42,6 +47,10 @@ export interface FutureCommitmentExceptionBookingSummary {
   serviceNames: string[];
   status: string;
   resourceName: string | null;
+  // The label of the requirement the deactivated resource fills on this booking (TD72), so two
+  // same-type resources can be told apart; null when it has none, when the resource sits on
+  // several requirements, and once the entry is closed (the booking has left the resource).
+  requirementLabel: string | null;
   // true = a registered customer's booking; false = a guest (the queue card's Cliente/Visitante pill).
   isCustomer: boolean;
   totalPrice: { amount: number; currency: string };
@@ -98,7 +107,7 @@ export class ListFutureCommitmentExceptionsUseCase {
     const resourceNames = new Map(
       (await this.resourceRepo.findByTenant(tenantId, {})).map((r) => [r.id, r.name]),
     );
-    const currentAlternatives = await this.currentAlternatives(tenantId, exceptions, bookings);
+    const current = await this.currentAlternatives(tenantId, exceptions, bookings);
 
     const items = exceptions.map((e) => ({
       id: e.id,
@@ -108,9 +117,13 @@ export class ListFutureCommitmentExceptionsUseCase {
       affectedId: e.affectedId,
       status: e.status,
       // An OPEN entry shows what is compatible and free NOW; a closed one keeps what was stored.
-      alternatives: currentAlternatives.get(e.id) ?? e.alternatives,
+      alternatives: current.alternatives.get(e.id) ?? e.alternatives,
       createdAt: e.createdAt.toISOString(),
-      booking: toBookingSummary(bookings.get(e.affectedId), resourceNames.get(e.sourceId) ?? null),
+      booking: toBookingSummary(
+        bookings.get(e.affectedId),
+        resourceNames.get(e.sourceId) ?? null,
+        current.requirementLabels.get(e.id) ?? null,
+      ),
     }));
     // The manager's deadline for an entry is the booking's own start, so earliest first; an entry
     // whose booking cannot be read sorts last.
@@ -126,7 +139,7 @@ export class ListFutureCommitmentExceptionsUseCase {
     tenantId: string,
     exceptions: readonly FutureCommitmentException[],
     bookings: ReadonlyMap<string, Booking>,
-  ): Promise<Map<string, FutureCommitmentAlternative[]>> {
+  ): Promise<CurrentAlternatives> {
     const bySource = new Map<string, FutureCommitmentException[]>();
     for (const e of exceptions) {
       if (e.status !== 'OPEN' || e.affectedType !== 'BOOKING' || !bookings.has(e.affectedId)) {
@@ -134,19 +147,17 @@ export class ListFutureCommitmentExceptionsUseCase {
       }
       bySource.set(e.sourceId, [...(bySource.get(e.sourceId) ?? []), e]);
     }
-    if (bySource.size === 0) return new Map();
+    const result: CurrentAlternatives = { alternatives: new Map(), requirementLabels: new Map() };
+    if (bySource.size === 0) return result;
 
-    const result = new Map<string, FutureCommitmentAlternative[]>();
     await this.txManager.run(async () => {
       await mapSequentially([...bySource], async ([sourceId, entries]) => {
-        const alternatives = await this.alternativesForSource(
-          tenantId,
-          sourceId,
-          entries,
-          bookings,
-        );
+        const source = await this.alternativesForSource(tenantId, sourceId, entries, bookings);
         // A booking with no live occupancy left on the source has nothing to move: no alternatives.
-        for (const e of entries) result.set(e.id, alternatives.get(e.affectedId) ?? []);
+        for (const e of entries) {
+          result.alternatives.set(e.id, source.alternatives.get(e.affectedId) ?? []);
+          result.requirementLabels.set(e.id, source.labels.get(e.affectedId) ?? null);
+        }
       });
     });
     return result;
@@ -157,15 +168,18 @@ export class ListFutureCommitmentExceptionsUseCase {
     sourceId: string,
     entries: readonly FutureCommitmentException[],
     bookings: ReadonlyMap<string, Booking>,
-  ): Promise<Map<string, FutureCommitmentAlternative[]>> {
+  ): Promise<{
+    alternatives: Map<string, FutureCommitmentAlternative[]>;
+    labels: Map<string, string | null>;
+  }> {
     const wanted = new Set(entries.map((e) => e.affectedId));
     const impacts = (
       await this.occupancyRepo.findFutureBookingImpactsByResource(tenantId, sourceId, new Date())
     ).filter((i) => wanted.has(i.bookingId));
-    if (impacts.length === 0) return new Map();
+    if (impacts.length === 0) return { alternatives: new Map(), labels: new Map() };
 
     const withImpacts = new Set(impacts.map((i) => i.bookingId));
-    return computeBookingAlternatives({
+    const alternatives = await computeBookingAlternatives({
       tenantId,
       resourceId: sourceId,
       bookings: [...withImpacts].flatMap((id) => bookings.get(id) ?? []),
@@ -174,12 +188,51 @@ export class ListFutureCommitmentExceptionsUseCase {
       resourceRepo: this.resourceRepo,
       occupancyRepo: this.occupancyRepo,
     });
+    return {
+      alternatives,
+      labels: await this.requirementLabels(tenantId, impacts, [...withImpacts], bookings),
+    };
   }
+
+  private async requirementLabels(
+    tenantId: string,
+    impacts: readonly ResourceBookingImpact[],
+    bookingIds: string[],
+    bookings: ReadonlyMap<string, Booking>,
+  ): Promise<Map<string, string | null>> {
+    const serviceIds = [
+      ...new Set(bookingIds.flatMap((id) => bookings.get(id)?.lines.map((l) => l.serviceId) ?? [])),
+    ];
+    const services = new Map(
+      (await this.serviceRepo.findByIds(serviceIds, tenantId)).map((s) => [s.id, s]),
+    );
+    return new Map(
+      bookingIds.map((id) => {
+        const serviceByLine = new Map(bookings.get(id)?.lines.map((l) => [l.lineId, l.serviceId]));
+        const requirements = impacts
+          .filter((i) => i.bookingId === id)
+          .map((i) =>
+            findRequirementForAssignment(
+              services.get(serviceByLine.get(i.bookingLineId) ?? ''),
+              i.legIndex,
+              i,
+            ),
+          );
+        return [id, sharedRequirementLabel(requirements)];
+      }),
+    );
+  }
+}
+
+interface CurrentAlternatives {
+  alternatives: Map<string, FutureCommitmentAlternative[]>;
+  requirementLabels: Map<string, string | null>;
 }
 
 function toBookingSummary(
   booking: Booking | undefined,
   resourceName: string | null,
+  requirementLabel: string | null,
 ): FutureCommitmentExceptionBookingSummary | null {
   if (!booking) return null;
   return {
@@ -189,6 +242,7 @@ function toBookingSummary(
     serviceNames: booking.lines.map((l) => l.serviceNameAtBooking),
     status: booking.status,
     resourceName,
+    requirementLabel,
     isCustomer: booking.customerId !== null,
     totalPrice: {
       amount: booking.totalPrice.amount.toNumber(),

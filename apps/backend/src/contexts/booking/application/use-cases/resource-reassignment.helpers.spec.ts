@@ -155,6 +155,7 @@ describe('reassignBookingResource', () => {
         targetResourceId: target.id,
         targetResourceName: 'Sala 2',
         disclosesResource: true,
+        requirementLabel: null,
       });
     }
   });
@@ -533,6 +534,140 @@ describe('reassignBookingResource', () => {
       );
 
       await expect(reassign(seed, target.id)).rejects.toThrow('busy at this time');
+    });
+  });
+
+  describe('two same-type requirements (TD72)', () => {
+    // One line needing a lighting kit AND a camera, both EQUIPMENT, each with its own pool of two.
+    async function seedKitAndCamera(kitMode: ResourceRequirementSelectionMode = 'CUSTOMER_CHOICE') {
+      const kits = [
+        await world.addResource('Kit LED painel', ResourceType.EQUIPMENT),
+        await world.addResource('Kit softbox', ResourceType.EQUIPMENT),
+      ];
+      const cameras = [
+        await world.addResource('Câmera A', ResourceType.EQUIPMENT),
+        await world.addResource('Câmera B', ResourceType.EQUIPMENT),
+      ];
+      const kit = ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: kitMode,
+        label: 'Kit de iluminação',
+        resourcePoolIds: kits.map((r) => r.id),
+      });
+      const camera = ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: 'AUTO_ANY',
+        label: 'Câmera',
+        resourcePoolIds: cameras.map((r) => r.id),
+      });
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT_ID)
+        .withBufferAfterMinutes(0)
+        .withResourceRequirements([kit, camera])
+        .build();
+      await world.serviceRepo.save(service);
+
+      const startsAt = new Date(Date.now() + 48 * 3_600_000);
+      const endsAt = new Date(startsAt.getTime() + 3_600_000);
+      const lineId = uuidv7();
+      const booking = new BookingBuilder()
+        .withTenantId(TENANT_ID)
+        .withScheduledAt(startsAt)
+        .withLines([
+          new BookingLineBuilder()
+            .withLineId(lineId)
+            .withTenantId(TENANT_ID)
+            .withServiceId(service.id)
+            .withDurationMinsAtBooking(60)
+            .build(),
+        ])
+        .build();
+      await world.bookingRepo.save(booking);
+      const candidate = (resource: (typeof kits)[number], requirementId: string) => ({
+        resourceId: resource.id,
+        resourceType: resource.type,
+        resourceName: resource.name,
+        requirementId,
+        legIndex: null,
+        quantityPosition: null,
+        startsAt,
+        endsAt,
+        selectionMode: 'AUTO_ANY' as const,
+        isBundleMember: true,
+        gapMinutes: null,
+        gapSource: null,
+      });
+      await world.occupancyRepo.assign(
+        TENANT_ID,
+        lineId,
+        [candidate(kits[0], kit.id), candidate(cameras[0], camera.id)],
+        'COMMITTED',
+        null,
+      );
+      return { booking, service, kits, cameras, kit, camera };
+    }
+
+    const reassign = (
+      seed: Awaited<ReturnType<typeof seedKitAndCamera>>,
+      sourceResourceId: string,
+      target: Parameters<typeof reassignBookingResource>[1]['target'],
+    ) =>
+      reassignBookingResource(deps(), {
+        tenantId: TENANT_ID,
+        booking: seed.booking,
+        serviceMap: new Map([[seed.service.id, seed.service]]),
+        sourceResourceId,
+        target,
+        timezone: TIMEZONE,
+        tenantServiceBufferMinutes: 60,
+      });
+
+    it("draws AUTO candidates only from the source requirement's pool, never the other requirement's", async () => {
+      const seed = await seedKitAndCamera();
+
+      const result = await reassign(seed, seed.kits[0].id, { mode: 'AUTO' });
+
+      expect(result.targetResourceId).toBe(seed.kits[1].id);
+    });
+
+    it('refuses an explicit target that sits in the other requirement’s pool', async () => {
+      const seed = await seedKitAndCamera();
+
+      await expect(
+        reassign(seed, seed.kits[0].id, { resourceId: seed.cameras[1].id }),
+      ).rejects.toThrow('outside the service requirement pool');
+    });
+
+    it('moves only the source row, keeps both requirement ids and leaves the other requirement untouched', async () => {
+      const seed = await seedKitAndCamera();
+
+      await reassign(seed, seed.kits[0].id, { resourceId: seed.kits[1].id });
+
+      const rows = await world.occupancyRepo.findOccupancyByBookingLines(
+        TENANT_ID,
+        seed.booking.lines.map((l) => l.lineId),
+      );
+      expect(rows.map((r) => [r.resourceId, r.requirementId]).sort()).toEqual(
+        [
+          [seed.kits[1].id, seed.kit.id],
+          [seed.cameras[0].id, seed.camera.id],
+        ].sort(),
+      );
+    });
+
+    it('reports the moved requirement’s label only when the resource is disclosed', async () => {
+      const disclosed = await seedKitAndCamera('CUSTOMER_CHOICE');
+      const shown = await reassign(disclosed, disclosed.kits[0].id, { mode: 'AUTO' });
+
+      world = new FutureCommitmentFixture();
+      const hidden = await seedKitAndCamera('AUTO_FUNGIBLE_POOL');
+      const kept = await reassign(hidden, hidden.kits[0].id, { mode: 'AUTO' });
+
+      expect(shown).toMatchObject({
+        disclosesResource: true,
+        requirementLabel: 'Kit de iluminação',
+      });
+      expect(kept).toMatchObject({ disclosesResource: false, requirementLabel: null });
     });
   });
 });

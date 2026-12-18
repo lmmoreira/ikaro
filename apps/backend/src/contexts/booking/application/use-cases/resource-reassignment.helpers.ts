@@ -17,6 +17,7 @@ import {
   findRequirementForAssignment,
   isInPool,
   requirementsDiscloseResource,
+  sharedRequirementLabel,
 } from './future-commitment-alternatives.helpers';
 import { Retarget, recordedGap, retargetedWindow } from './resource-reassignment-window.helpers';
 
@@ -53,6 +54,9 @@ export interface ReassignBookingResult {
   targetResourceName: string;
   // True only when the customer is meant to see which resource now serves the booking.
   disclosesResource: boolean;
+  // The label of the requirement the moved resource filled, set only when the resource is
+  // disclosed and every affected row filled that one requirement (TD72); null otherwise.
+  requirementLabel: string | null;
 }
 
 export async function reassignBookingResource(
@@ -71,7 +75,35 @@ export async function reassignBookingResource(
     );
   }
 
-  const { candidates, disclosesResource } = await loadCandidates(deps, params, rows, affected);
+  const { candidates, disclosesResource, requirementLabel } = await loadCandidates(
+    deps,
+    params,
+    rows,
+    affected,
+  );
+  const chosen = await moveToChosenTarget(deps, params, { rows, affected, candidates });
+  return {
+    targetResourceId: chosen.id,
+    targetResourceName: chosen.name,
+    disclosesResource,
+    requirementLabel,
+  };
+}
+
+// Locks the candidates, picks the free one the manager asked for (or the least busy), and moves
+// the affected rows onto it.
+async function moveToChosenTarget(
+  deps: ReassignBookingDeps,
+  params: ReassignBookingParams,
+  found: {
+    rows: BookingLineOccupancyRow[];
+    affected: BookingLineOccupancyRow[];
+    candidates: Resource[];
+  },
+): Promise<Resource> {
+  const { tenantId, booking, sourceResourceId } = params;
+  const { rows, affected, candidates } = found;
+  const lineIds = booking.lines.map((l) => l.lineId);
   await deps.tenantLock.lockResources(
     tenantId,
     candidates.map((c) => c.id),
@@ -79,21 +111,20 @@ export async function reassignBookingResource(
   const retarget = (row: BookingLineOccupancyRow, target: Resource) =>
     retargetedWindow(deps.availabilityService, params, row, target);
   const free = await filterFreeCandidates(
-    occupancyRepo,
+    deps.occupancyRepo,
     { tenantId, bookingLineIds: lineIds, retarget },
     candidates,
     affected,
   );
   const chosen = await pickTarget(deps, params, free, candidates, affected);
-
   await moveAffectedRows(
-    occupancyRepo,
+    deps.occupancyRepo,
     { tenantId, lineIds, retarget },
     rows,
     sourceResourceId,
     chosen,
   );
-  return { targetResourceId: chosen.id, targetResourceName: chosen.name, disclosesResource };
+  return chosen;
 }
 
 async function loadCandidates(
@@ -101,7 +132,11 @@ async function loadCandidates(
   params: ReassignBookingParams,
   allRows: BookingLineOccupancyRow[],
   affected: BookingLineOccupancyRow[],
-): Promise<{ candidates: Resource[]; disclosesResource: boolean }> {
+): Promise<{
+  candidates: Resource[];
+  disclosesResource: boolean;
+  requirementLabel: string | null;
+}> {
   const { tenantId, booking, serviceMap, sourceResourceId, target } = params;
   const type = affected[0].resourceType;
   const linesById = new Map(booking.lines.map((l) => [l.lineId, l]));
@@ -109,23 +144,24 @@ async function loadCandidates(
     findRequirementForAssignment(
       serviceMap.get(linesById.get(row.bookingLineId)?.serviceId ?? ''),
       row.legIndex,
-      type,
+      row,
     ),
   );
   const pools = requirements.map((r) => r?.resourcePoolIds ?? null);
   const disclosesResource = requirementsDiscloseResource(requirements);
+  const requirementLabel = disclosesResource ? sharedRequirementLabel(requirements) : null;
   const alreadyOnBooking = new Set(allRows.map((r) => r.resourceId));
 
   if ('resourceId' in target) {
     const resource = await deps.resourceRepo.findById(target.resourceId, tenantId);
     assertValidExplicitTarget(resource, type, pools, alreadyOnBooking, sourceResourceId);
-    return { candidates: [resource!], disclosesResource };
+    return { candidates: [resource!], disclosesResource, requirementLabel };
   }
   const active = await deps.resourceRepo.findByTenant(tenantId, { type, isActive: true });
   const candidates = active.filter(
     (r) => !alreadyOnBooking.has(r.id) && pools.every((pool) => isInPool(pool, r.id)),
   );
-  return { candidates, disclosesResource };
+  return { candidates, disclosesResource, requirementLabel };
 }
 
 function assertValidExplicitTarget(

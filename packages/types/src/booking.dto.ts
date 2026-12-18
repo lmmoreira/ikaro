@@ -250,6 +250,11 @@ export interface BookingLineResourceEntry {
   lineId: string;
   serviceName: string;
   resourceType: ResourceType;
+  // The requirement this resource filled and its tenant-entered label (TD72): a booking can hold
+  // two resources of one type (a lighting kit and a camera). Null for a booking written before
+  // requirement ids, or whose requirement the service no longer declares.
+  requirementId: string | null;
+  requirementLabel: string | null;
   resourceName: string | null;
   origin: BookingResourceOrigin | null;
   quantity: number | null;
@@ -265,6 +270,8 @@ export interface BookingItineraryLeg {
   legIndex: number;
   legName: string | null;
   resourceType: ResourceType;
+  requirementId: string | null;
+  requirementLabel: string | null;
   resourceName: string;
   startsAt: string | null;
   endsAt: string | null;
@@ -389,11 +396,19 @@ export interface StaffBookingDetailResponse {
   hasOpenException: boolean;
 }
 
+export interface RescheduleResourceSelection extends ResourceSelectionItem {
+  requirementId: string | null;
+  requirementLabel: string | null;
+}
+
 export interface BookingRescheduleKeptPick {
   serviceName: string;
   legName: string | null;
   legIndex: number | null;
   resourceType: ResourceType;
+  // The requirement the pick fills and its label (TD72): two kept picks of one type differ here.
+  requirementId: string | null;
+  requirementLabel: string | null;
   resourceName: string;
 }
 
@@ -402,7 +417,9 @@ export interface BookingRescheduleKeptPick {
 export interface BookingRescheduleOptions {
   eligibleUntil: string;
   serviceIds: string[];
-  resourceSelections: ResourceSelectionItem[];
+  // The legacy by-type fields stay until Story 6 moves the web to requirement ids and Story 7
+  // removes them; the requirement id and label are added next to them.
+  resourceSelections: RescheduleResourceSelection[];
   durationMinutes: number | null;
   window: { minAdvanceHours: number; maxAdvanceDays: number };
   keptPicks: BookingRescheduleKeptPick[];

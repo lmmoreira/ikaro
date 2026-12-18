@@ -20,6 +20,8 @@ describe('RescheduleKeptPicks', () => {
             legName: 'Massagem',
             legIndex: 0,
             resourceType: 'STAFF',
+            requirementId: null,
+            requirementLabel: null,
             resourceName: 'Renata Souza',
           },
           {
@@ -27,6 +29,8 @@ describe('RescheduleKeptPicks', () => {
             legName: null,
             legIndex: null,
             resourceType: 'EQUIPMENT',
+            requirementId: null,
+            requirementLabel: null,
             resourceName: 'Poltrona 1',
           },
         ]}

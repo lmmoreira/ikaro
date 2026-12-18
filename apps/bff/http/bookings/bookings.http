@@ -140,6 +140,9 @@ Authorization: Bearer {{managerToken}}
 # GET /customers/:customerId/loyalty/balance), null for guest bookings.
 # statusHistory (M23-S27) lists every status change oldest first, with the backend-resolved
 # actorName (null for a guest/system actor or an unresolvable staff member — render a role label).
+# TD72: `resources` and `itinerary` rows carry `requirementId` and `requirementLabel` (two same-type
+# resources of one booking are two rows); the customer's `reschedule` block carries them on each
+# selection and kept pick.
 GET {{bffUrl}}/v1/bookings/{{bookingId}}
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

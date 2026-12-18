@@ -44,6 +44,9 @@ export interface SendBookingResourceReassignedNotificationUseCaseInput extends B
   lineSummary: Array<{ serviceNameAtBooking: string }>;
   // Null when the booking's requirement does not disclose the resource to the customer.
   newResourceName: string | null;
+  // Which requirement the new resource fills (TD72), for a booking holding two resources of one
+  // type. Only ever set together with newResourceName; absent on an event published before it.
+  requirementLabel?: string | null;
 }
 
 export interface SendBookingResourceReassignedNotificationUseCaseResult {
@@ -109,7 +112,10 @@ export class SendBookingResourceReassignedNotificationUseCase extends BaseNotifi
       localTime: time,
       // '' when the requirement does not disclose the resource: the template then says only that
       // another resource now serves the booking.
-      newResourceLine: labelledLine(lines.newResourceLabel ?? '', input.newResourceName),
+      newResourceLine: labelledLine(
+        input.requirementLabel ? `${input.requirementLabel}:` : (lines.newResourceLabel ?? ''),
+        input.newResourceName,
+      ),
       tenantName: escapeHtml(tenantInfo?.name ?? ''),
     };
   }

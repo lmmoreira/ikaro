@@ -188,6 +188,9 @@ X-Correlation-ID: test-corr-list-003
 # `createdByStaffId`/`createdByName`, and `cancellation` / `rejection` (`at`, `reason`, `byCustomer`,
 # `actorId`, `actorName`). All of it comes from the same GET; a read that does not ask for it (the
 # loyalty adapter) gets nulls.
+# TD72: every `resources` and `itinerary` row also carries `requirementId` and `requirementLabel`, so a
+# booking holding a lighting kit and a camera (both EQUIPMENT) shows two rows; for a customer of an
+# APPROVED booking `reschedule.resourceSelections` and `reschedule.keptPicks` carry them too.
 
 GET {{baseUrl}}/bookings/{{bookingId}}
 X-Tenant-ID: {{tenantId}}

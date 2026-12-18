@@ -28,6 +28,7 @@ const listResponse: SchedulingExceptionListResponse = {
         serviceNames: ['Sessão'],
         status: 'APPROVED',
         resourceName: 'Sala 1',
+        requirementLabel: null,
         isCustomer: true,
         totalPrice: { amount: 120, currency: 'BRL' },
       },

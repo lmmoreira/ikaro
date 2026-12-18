@@ -21,6 +21,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # HAPPY PATH — the worklist (UC-073)
 # Each item carries the affected booking's summary and the advisory alternatives.
+# TD72: `booking.requirementLabel` is the label of the requirement the deactivated resource fills on
+# that booking (two same-type resources apart); a REASSIGN draws candidates from that requirement's
+# pool only, and the customer's email names the item ("<label>: <resource>") when it is disclosed.
 # ─────────────────────────────────────────────────────────────────────────────
 
 ###

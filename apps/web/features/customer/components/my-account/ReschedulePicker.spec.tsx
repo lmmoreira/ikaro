@@ -26,7 +26,14 @@ const RESCHEDULE: BookingRescheduleOptions = {
   eligibleUntil: '2030-06-18T13:00:00.000Z',
   serviceIds: ['svc-1'],
   resourceSelections: [
-    { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF', resourceId: 'res-1' },
+    {
+      serviceId: 'svc-1',
+      legIndex: null,
+      resourceType: 'STAFF',
+      resourceId: 'res-1',
+      requirementId: null,
+      requirementLabel: null,
+    },
   ],
   durationMinutes: 90,
   window: { minAdvanceHours: 12, maxAdvanceDays: 30 },
