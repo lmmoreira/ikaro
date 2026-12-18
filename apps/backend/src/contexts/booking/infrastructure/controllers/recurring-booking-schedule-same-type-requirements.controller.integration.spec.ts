@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { ServiceResourceRequirementEntityBuilder } from '../../../../test/builders/booking/index';
 import { CustomerEntityBuilder } from '../../../../test/builders/customer/index';
+import { ResourceType } from '../../domain/resource.types';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { actorHeaders } from '../../../../test/utils/actor-headers';
 import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
@@ -389,16 +391,20 @@ describe('Recurring schedules — requirements of the same type (integration)', 
         [tenantId, requirementIds[1]],
       );
       const tripod = uuidv7();
-      await ds.getRepository(ServiceResourceRequirementEntity).insert({
-        id: tripod,
-        tenantId,
-        serviceId,
-        resourceType: 'EQUIPMENT' as never,
-        selectionMode: 'CUSTOMER_CHOICE',
-        requiredQuantity: 1,
-        label: 'Tripod',
-        position: 1,
-      });
+      await ds
+        .getRepository(ServiceResourceRequirementEntity)
+        .insert(
+          new ServiceResourceRequirementEntityBuilder()
+            .withId(tripod)
+            .withTenantId(tenantId)
+            .withServiceId(serviceId)
+            .withResourceType(ResourceType.EQUIPMENT)
+            .withSelectionMode('CUSTOMER_CHOICE')
+            .withRequiredQuantity(1)
+            .withLabel('Tripod')
+            .withPosition(1)
+            .build(),
+        );
       for (const resourceId of resourceIds) {
         await ds.query(
           `INSERT INTO booking.service_resource_requirement_pool (tenant_id, requirement_id, resource_id) VALUES ($1, $2, $3)`,
@@ -480,16 +486,20 @@ describe('Recurring schedules — requirements of the same type (integration)', 
       `Recurring C ${serviceCounter}`,
     );
     const thirdRequirement = uuidv7();
-    await ds.getRepository(ServiceResourceRequirementEntity).insert({
-      id: thirdRequirement,
-      tenantId,
-      serviceId,
-      resourceType: 'EQUIPMENT' as never,
-      selectionMode: 'AUTO_ANY',
-      requiredQuantity: 1,
-      label: 'Tripod',
-      position: 2,
-    });
+    await ds
+      .getRepository(ServiceResourceRequirementEntity)
+      .insert(
+        new ServiceResourceRequirementEntityBuilder()
+          .withId(thirdRequirement)
+          .withTenantId(tenantId)
+          .withServiceId(serviceId)
+          .withResourceType(ResourceType.EQUIPMENT)
+          .withSelectionMode('AUTO_ANY')
+          .withRequiredQuantity(1)
+          .withLabel('Tripod')
+          .withPosition(2)
+          .build(),
+      );
     await ds.query(
       `DELETE FROM booking.service_resource_requirement_pool WHERE tenant_id = $1 AND requirement_id = $2 AND resource_id = $3`,
       [tenantId, requirementIds[1], b],

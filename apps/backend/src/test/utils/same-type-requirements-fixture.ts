@@ -2,6 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ServiceResourceRequirementEntity } from '../../contexts/booking/infrastructure/entities/service-resource-requirement.entity';
+import { ResourceType } from '../../contexts/booking/domain/resource.types';
+import { ServiceResourceRequirementEntityBuilder } from '../builders/booking/index';
 import { uuidv7 } from '../../shared/domain/uuid-v7';
 import { actorHeaders } from './actor-headers';
 
@@ -78,16 +80,20 @@ export async function createSameTypeService(
     })
     .expect(200);
   const secondId = uuidv7();
-  await ds.getRepository(ServiceResourceRequirementEntity).insert({
-    id: secondId,
-    tenantId,
-    serviceId,
-    resourceType: 'EQUIPMENT' as never,
-    selectionMode: mode,
-    requiredQuantity: 1,
-    label: 'Camera',
-    position: 1,
-  });
+  await ds
+    .getRepository(ServiceResourceRequirementEntity)
+    .insert(
+      new ServiceResourceRequirementEntityBuilder()
+        .withId(secondId)
+        .withTenantId(tenantId)
+        .withServiceId(serviceId)
+        .withResourceType(ResourceType.EQUIPMENT)
+        .withSelectionMode(mode)
+        .withRequiredQuantity(1)
+        .withLabel('Camera')
+        .withPosition(1)
+        .build(),
+    );
   for (const resourceId of resourceIds) {
     await ds.query(
       `INSERT INTO booking.service_resource_requirement_pool (tenant_id, requirement_id, resource_id)
