@@ -399,53 +399,70 @@ Every place that asks "which requirement did this assignment fill?" answers it b
 **Pattern:** The contract step of expand/contract: the feature switch is the removal of a constraint, preceded by every consumer being ready.
 
 **Description:**
-This is the story that turns the capability on. After Stories 0–3, every consumer is keyed by requirement id, so the type-unique constraints and the `duplicate-type` rule can go.
+This is the story that turns the capability on. After Stories 0–3, every consumer is keyed by requirement id, so the `duplicate-type` rule can go (the type-unique constraints already went in Story 1's migration).
 
-1. **Moved to Story 1 (decided at its story-discovery, 2026-12-17):** the migration that drops `UQ_service_resource_requirements_tenant_service_type` and `UQ_service_leg_resource_requirements_tenant_leg_type` now ships with Story 1, so its integration tests can use real same-type rows; the domain `duplicate-type` rule is still the gate until this story. Here: only add non-unique supporting indexes `(tenant_id, service_id)` and `(tenant_id, leg_id)` if the loader needs them (a small migration, or none).
-2. Domain: remove `duplicate-type` from `assertResourceRequirementsAvailable()`; add rules for a unique requirement `id` per service/leg, a `label` that is non-empty and unique per `(service or leg, type)` (whether a label is required for a single requirement of a type is decided at discovery), and caps (proposed: 4 per type, 8 per service/leg). Add the combined-demand check: `quantity-exceeds-candidates` currently counts candidates per requirement independently; for same-type requirements the sum of `requiredQuantity` against the union of candidates must be satisfiable, because two requirements may overlap in pool but a resource can fill only one. Replace the obsolete `ResourceRequirementInvalidError('duplicate-type')` with `duplicate-id`/`duplicate-label`/`too-many-requirements` reasons; the existing `SERVICE_RESOURCE_REQUIREMENT_INVALID` HTTP mapping carries them.
-3. `LOCATION` stays a single implicit requirement (not repeatable).
-4. `ClassResourceSlot`/`SESSION` is untouched and keeps `ClassResourceSlotDuplicateTypeError`.
-5. `UpdateServiceResourceRequirementsUseCase`, `UpdateServiceLegsUseCase` and `ActivateServiceUseCase` validate the new rules; activation re-checks them. The recurrence eligibility flags (UC-055) and the service intake/booking-policy checks that mention requirements are re-verified.
-6. Docs: `DOMAIN_MODEL.md`, `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `USE_CASES.md` UC-050/051/052/056 rewritten to say that requirements are identified by id and label, and **item 19 of the multivertical discovery data model gets a dated note that it was reversed here, with the reason**.
+1. **No migration.** The supporting indexes already exist (`IDX_service_resource_requirements_tenant_service_position` and `IDX_service_leg_resource_requirements_tenant_leg_position`, migration `1748500000056`), and both type-unique constraints are gone.
+2. Domain, in `resource-requirement-availability.ts` (extend the existing shared assertion, which `Service.setResourceRequirements()` and `Service.setLegs()` already call per flat set and per leg): remove `duplicate-type`; add `location-not-repeatable` (at most one `LOCATION` per service/leg); `label-required` (every requirement of a type that appears more than once needs a non-empty label; a lone requirement keeps it optional); `duplicate-label` (unique per service-or-leg and type, trimmed and case-insensitive); `too-many-per-type` (at most 4 per type); `too-many-units` (sum of `requiredQuantity` at most 8 per service/leg, which also bounds the matcher cost Story 3 relies on); `combined-demand-unsatisfiable` (per type group, build one unit per `requiredQuantity` with the requirement's candidates and run `assignUnits()` from `resource-assignment-matching.ts`: exact, where the sum-versus-union test would pass `{r1}`, `{r1}`, `{r2,r3}`); the single-requirement case keeps `quantity-exceeds-candidates`.
+3. Identity: `reconcileRequirements()` rejects (new reason `id-required`) an input with no `id` whose type has two or more stored requirements; single-type services keep matching by type as today.
+4. `LOCATION` stays a single implicit requirement (not repeatable). `ClassResourceSlot`/`SESSION` is untouched and keeps `ClassResourceSlotDuplicateTypeError`.
+5. **One error code per new reason** (the SESSION slot precedent), each with pt-BR and en text, an `ERROR_CATALOG.md` row and a mapper branch. `field` is the path of the offending row: `resourceRequirements.<i>.label` for a flat service, `legs.<legIndex>.resourceRequirements.<i>.label` inside a leg (the leg's `legIndex`, not its submission index: legs are sorted only after validation), so Story 5 can mark the right row.
+6. `ActivateServiceUseCase`, `CreateServiceUseCase` and `UpdateServiceUseCase` do not take or re-check requirements today and stay as they are. The recurrence eligibility helper (UC-055) is re-verified with a same-type test.
+7. Docs: `DOMAIN_MODEL.md`, `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `USE_CASES.md` UC-050/051/052/056, `BUSINESS_LOGIC_REFERENCE.md`, `LOCK_CATALOG.md` (the line naming the two constraints) say that requirements are identified by id and label, and **item 19 of the multivertical discovery data model gets a dated note that it was reversed here, with the reason**.
 
-**Backend use case steps:** `UpdateServiceResourceRequirementsUseCase`, `UpdateServiceLegsUseCase`, `ActivateServiceUseCase`, `CreateServiceUseCase`/`UpdateServiceUseCase` (validation path).
-**Backend HTTP surface:** reuses `PATCH /services/:id/resource-requirements` and `PUT /services/:id/legs`; new 422 reasons on `SERVICE_RESOURCE_REQUIREMENT_INVALID`.
-**BFF endpoint spec:** the same BFF service routes; schema updated (`services.schemas.ts` shared schema in `@ikaro/validation`) to drop the one-per-type refinement and add the id/label/cap rules.
-**New migration / i18n keys / env vars / feature flags:** at most one small migration (supporting indexes; the constraint drop moved to Story 1); new error reasons with entries in both `packages/i18n/locales/pt-BR/errors.json` and `.../en/errors.json`; no env vars; no flags.
+**Backend use case steps:** `UpdateServiceResourceRequirementsUseCase` and `UpdateServiceLegsUseCase` (unchanged code: they call the aggregate inside `findByIdForUpdate`; new spec cases only).
+**Backend HTTP surface:** reuses `PATCH /services/:id/resource-requirements` and `PUT /services/:id/legs`; new 422 codes (list in the Resolved block).
+**BFF endpoint spec:** no change. `services.schemas.ts` only re-exports the shared schemas and `packages/validation/src/booking.ts` has no one-per-type refinement (arrays `.max(20)`); the domain is the single authority for the new limits.
+**New migration / i18n keys / env vars / feature flags:** no migration; new error codes with entries in both `packages/i18n/locales/pt-BR/errors.json` and `.../en/errors.json`; no env vars; no flags.
 
 **Files to create/modify:**
-- `apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts`, `service.aggregate.ts`, `service-leg.ts`, `errors/booking-service.error.ts`
-- `apps/backend/src/contexts/booking/infrastructure/entities/service-resource-requirement.entity.ts`, `service-leg.entity.ts`, `http/booking-error.mapper.ts`
-- New migration under `apps/backend/src/contexts/booking/infrastructure/migrations/`
-- `apps/backend/src/contexts/booking/application/use-cases/update-service-resource-requirements.use-case.ts`, `update-service-legs.use-case.ts`, `activate-service.use-case.ts`, `active-resource-types.util.ts`
-- `packages/validation/src/booking.ts`, `packages/types/src/error-codes.ts`, `packages/types/src/service.dto.ts`
-- `packages/i18n/locales/pt-BR/errors.json`, `packages/i18n/locales/en/errors.json`
-- `apps/bff/src/features/booking/services.schemas.ts`, `services.controller.ts`
-- `docs/DOMAIN_MODEL.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md`, `docs/USE_CASES.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` (dated reversal note on item 19)
-- `apps/backend/http/booking/services.http` and `apps/bff/http/services/services.http` (the new 422 reasons and a two-same-type-requirement request example)
+- Modify: `apps/backend/src/contexts/booking/domain/resource-requirement-availability.ts` (+ `.spec.ts`), `domain/service-requirement-identity.ts` (+ `service-requirement-identity.spec.ts`), `domain/errors/booking-service.error.ts` (new reasons and error classes), `infrastructure/http/booking-error.mapper.ts` (+ `.spec.ts`)
+- Modify: `packages/types/src/error-codes.ts`, `packages/i18n/locales/pt-BR/errors.json`, `packages/i18n/locales/en/errors.json`, `docs/ERROR_CATALOG.md`
+- Modify (specs only): `apps/backend/src/contexts/booking/domain/service.spec.ts`, `application/use-cases/update-service-resource-requirements.use-case.spec.ts`, `application/use-cases/update-service-legs.use-case.spec.ts`, `application/use-cases/recurring-booking-schedule-eligibility.helpers.spec.ts` (a same-type case)
+- Modify: `apps/backend/src/contexts/booking/infrastructure/controllers/booking-same-type-requirements.controller.integration.spec.ts` (and its fixture `apps/backend/src/test/utils/same-type-requirements-fixture.ts` if a second leg/tenant seed is missing)
+- Modify: `apps/backend/http/booking/services.http` and `apps/bff/http/services/services.http`
+- Modify docs: `docs/DOMAIN_MODEL.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md`, `docs/USE_CASES.md`, `docs/BUSINESS_LOGIC_REFERENCE.md`, `docs/LOCK_CATALOG.md`, `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` (dated reversal note on item 19 and its line 254)
+- Verify-only: `domain/service.aggregate.ts`, `domain/resource-requirement.ts`, `application/use-cases/activate-service.use-case.ts`, `create-service.use-case.ts`, `update-service.use-case.ts`, `active-resource-types.util.ts`, `infrastructure/entities/service-resource-requirement.entity.ts`, `service-leg.entity.ts`, `packages/validation/src/booking.ts`, `packages/types/src/service.dto.ts`, `apps/bff/src/features/booking/services.schemas.ts`, `services.controller.ts`, `infrastructure/repositories/typeorm-service.child-identity.integration.spec.ts`
 
 **Acceptance criteria — product:**
 - [ ] A manager can save a service (flat or per leg) with two `EQUIPMENT` requirements, each with its own label and pool, and the service is bookable end to end (verified in Story 7's E2E).
-- [ ] Saving two requirements of the same type with the same label, with more than the cap, or with a combined demand the pools cannot satisfy is refused with a clear, localized error naming the requirement.
+- [ ] Saving two requirements of the same type with the same label, a missing label on a repeated type, more than the limits, or a combined demand the pools cannot satisfy is refused with a specific, localized error whose `field` names the row (and the leg).
 - [ ] `LOCATION` cannot be repeated; `SESSION` services behave as before.
 - [ ] Existing services are unaffected.
 
 **Acceptance criteria — technical:**
-- Unit:
-  - [ ] Two same-type requirements with distinct labels are accepted (flat and leg); duplicate label, duplicate id, too many, empty label (if required) are rejected with the right reason.
-  - [ ] Combined demand: two `EQUIPMENT` requirements of quantity 1 over a one-resource union → rejected; over a two-resource union → accepted.
-  - [ ] A second `LOCATION` requirement is rejected.
-  - [ ] Negative guarantee: a leg still needs at least one requirement; a `SESSION` service still rejects a duplicate class slot type (`ClassResourceSlotDuplicateTypeError`).
-  - [ ] Error mapper covers every new reason (architecture-check error-mapper coverage).
-- Integration:
-  - [ ] The supporting-index migration (if any) applies on a database with existing data; both type-unique constraints are already gone (Story 1) and the tenant-id unique remains.
-  - [ ] Save two same-type requirements (flat and leg), reload, ids and positions are stable; activate the service.
-  - [ ] End to end through the API: create service → availability → booking → detail shows both resources.
+- Unit (`resource-requirement-availability.spec.ts`):
+  - [ ] Two same-type requirements with distinct labels are accepted, flat and inside a leg.
+  - [ ] A repeated type with a null or blank label is `label-required`; a lone requirement with a null label is accepted (negative guarantee).
+  - [ ] The same label with different case or spaces is `duplicate-label`; the same label on two different types is accepted.
+  - [ ] 4 per type is accepted and 5 is `too-many-per-type`; units summing to 8 are accepted and 9 is `too-many-units`.
+  - [ ] A second `LOCATION` requirement is rejected; one is accepted.
+  - [ ] Combined demand: two `EQUIPMENT` of quantity 1 over a one-resource union is rejected, over two is accepted; `{r1}`, `{r1}`, `{r2,r3}` is rejected although sum equals union; overlapping pools that are feasible only by re-assignment are accepted.
+  - [ ] Negative guarantees: a leg still needs at least one requirement; a `SESSION` service still rejects a duplicate class slot type with `ClassResourceSlotDuplicateTypeError`; one requirement over too small a pool is still `quantity-exceeds-candidates`.
+  - [ ] `field` carries `legs.<legIndex>.resourceRequirements.<i>.label` for a leg submitted out of order and `resourceRequirements.<i>.label` for a flat service.
+- Unit (`service-requirement-identity.spec.ts`): [ ] an id-less input whose type has two stored requirements is `id-required`; [ ] an id-less input on a single-type service still matches by type; [ ] reordered inputs that carry ids keep their ids and labels; [ ] a duplicate supplied id is still `duplicate-id` and an unknown one `unknown-id`.
+- Unit (`service.spec.ts`, the two use-case specs, recurrence eligibility spec): [ ] `setResourceRequirements` and `setLegs` apply the rules per leg and keep ids stable; [ ] the use cases save two same-type requirements and let each new error through; [ ] a service with two same-type `requiredQuantity = 1` requirements stays recurrence-eligible.
+- Unit (`booking-error.mapper.spec.ts`): [ ] every new error class maps to 422 (architecture-check error-mapper coverage).
+- Integration (`booking-same-type-requirements.controller.integration.spec.ts`):
+  - [ ] Save two same-type requirements flat and in a leg, reload: ids and positions are stable; activate the service.
+  - [ ] An id-less resend of that service is rejected with `id-required` and nothing is persisted.
+  - [ ] End to end through the API: create service, availability, booking, detail shows both resources.
+  - [ ] A service saved the old way (one per type, no label) still saves unchanged.
+  - [ ] Every new rejection returns the right code and `field` through the real controller.
 - Tenant isolation:
-  - [ ] A pool referencing another tenant's resource is rejected.
+  - [ ] A pool referencing another tenant's resource is rejected (`pool-id-not-active`), and another tenant's manager gets 404 on the service.
+- Concurrency: none new (no new lock or write path: the save already runs under `findByIdForUpdate`).
 - E2E: none here — the configurable UI arrives in Stories 5–7.
+- [ ] Both locale files hold every new error code (the exhaustiveness test), `ERROR_CATALOG.md` has the rows.
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-18):**
+- **Pattern:** extend the existing shared domain assertion in place, exact feasibility through the existing `assignUnits()` matcher — force: the story's sum-versus-union check admits infeasible sets, and a second matcher would let the config check and the booking-time engine disagree.
+- **Decisions:** 1. One error code per new reason, `field` = leg-aware row path, with new codes `SERVICE_RESOURCE_REQUIREMENT_LABEL_REQUIRED`, `_LABEL_DUPLICATE`, `_TYPE_LIMIT_EXCEEDED`, `_UNIT_LIMIT_EXCEEDED`, `_COMBINED_DEMAND_UNSATISFIABLE`, `_LOCATION_NOT_REPEATABLE`, `_ID_REQUIRED` (final names fixed at implementation, same prefix `BOOKING_`) (decided by: user; precedent SESSION slot codes in `packages/types/src/error-codes.ts`). 2. Caps: at most 4 requirements per type and a sum of `requiredQuantity` of at most 8 per service/leg, which also delivers the unit cap Story 3's cost note assumes; a legacy service above 8 units cannot be re-saved until reduced (staging only, no production data) (user). 3. An id-less input is rejected with `id-required` when its type has two or more stored requirements (user; reviewer finding). 4. Labels: required on every requirement of a repeated type, optional on a lone one, unique per (service or leg, type), trimmed and case-insensitive; legacy rows stay NULL, no default label (user; Story 0 decision 1). 5. No activation re-check, no migration, BFF/validation/entities verify-only; the domain is the single authority for the new limits, `packages/validation` keeps `.max(20)` (user, evidence: `Service.activate()` only flips `isActive`; no one-per-type refinement exists). 6. Combined demand is exact via `assignUnits()`, per type group, against active resources at save time; a later deactivation is caught at booking time as today (author, reviewer-accepted). 7. `LOCATION` at most one per service/leg (story AC). 8. Open decisions 1 and 2 of this TD are closed by decisions 2 and 4; the "type prefix only when a type repeats" display rule belongs to Stories 5–7.
+- **Design review:** domain assertion has no port (pure); second adapter n/a; likely next changes: staff roles change only the candidate-set builder, a cap change is one constant; not a hot path (admin write, units at most 8).
+- **Out of scope / Non-goals:** the web (Stories 5–7), a migration, activation or BFF changes, re-validating stored services when a pool resource is later deactivated, `preferredRequirementId` on alerts.
+- **Independent review:** Codex, 1 round, VERDICT BLOCKED_NEEDS_DECISION (0 Critical, 3 Important, all accepted: id-less ambiguity, leg-aware field path, unit cap); the user's answers matched the reviewer's suggestions, so no delta round was run.
+- **Not verified:** how the assertion receives the input index for `field` (it works on reconciled requirements in input order: confirm at implementation); whether importing `assignUnits` into `resource-requirement-availability.ts` creates a domain import cycle; whether the shared test builders can build two same-type requirements.
 
 ### Story 5 — Web: service form with repeatable requirements (flat and per leg)
 
