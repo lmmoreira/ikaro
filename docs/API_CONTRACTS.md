@@ -1176,6 +1176,7 @@ Auth: JWT + Customer (create/manage own) or STAFF|MANAGER (approve/reject, or cr
 - `POST /recurring-booking-schedules/:id/approve` / `POST /recurring-booking-schedules/:id/reject` → UC-071. STAFF|MANAGER only.
   - No request body. `200` on success: approve returns `{ "id", "status": "ACTIVE", "occurrenceCount" }`, reject returns `{ "id", "status": "CANCELLED" }`.
   - Approve also answers `422` `BOOKING_SCHEDULED_IN_PAST` when every occurrence has already started (UC-071 A4); occurrences that started while the request waited are skipped, not booked.
+  - Approve also answers `422` `BOOKING_RESOURCE_SELECTION_REQUIRED` (TD72), naming the requirement's label, when an edit made while the request waited left a `CUSTOMER_CHOICE` requirement without a pick (the requirement was removed, or replaced by a new one of the same type): a stored pick is replayed only onto the requirement it was made for, never matched by type.
   - `404` unknown schedule in this tenant.
   - `409` `BOOKING_RECURRING_SCHEDULE_NOT_PENDING_APPROVAL` if already resolved (A1) or past `approvalHoldExpiresAt` (A2)
   - `409` `BOOKING_RECURRING_SCHEDULE_CONFLICT` (approve only, A3) when an occurrence no longer passes the working-hours-and-closures or occupancy check; the body carries the same `conflicts: [{ occurrenceStart, reason }]` list as creation, nothing is created and the schedule stays `PENDING_APPROVAL`
