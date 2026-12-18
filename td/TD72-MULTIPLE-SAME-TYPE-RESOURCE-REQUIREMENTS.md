@@ -312,7 +312,7 @@ Every place that asks "which requirement did this assignment fill?" answers it b
 - **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (0 Critical, 1 Important, 0 Minor). The one finding (disclosure across several affected requirements versus the story text) was accepted and decided by the user (decision 4). The review ended before checking the file list, test plan and design questions, so those rest on the author's own evidence; no second round was run.
 - **Not verified:** whether Story 1's integration harness already seeds two same-type requirements through the entity builders; the exact worklist summary DTO file and its BFF mapper; whether `BOUNDED_CONTEXTS.md` lists the event payload; how many web fixtures need the new fields.
 
-### Story 3 — Recurring schedules keyed by requirement
+### Story 3 — Recurring schedules keyed by requirement ✅ Done
 
 **Agent:** backend-ts + bff-ts
 **Complexity:** L
