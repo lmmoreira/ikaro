@@ -53,7 +53,7 @@ export function findRequirementForAssignment(
     // An edit can keep an id and change its type: the row's resource is then not what the
     // requirement now describes, so its disclosure and pool never apply to it.
     const byId = requirements.find((r) => r.id === ref.requirementId);
-    return byId && byId.type === ref.resourceType ? byId : null;
+    return byId?.type === ref.resourceType ? byId : null;
   }
   const sameType = requirements.filter((r) => r.type === ref.resourceType);
   return sameType.length === 1 ? sameType[0] : null;
