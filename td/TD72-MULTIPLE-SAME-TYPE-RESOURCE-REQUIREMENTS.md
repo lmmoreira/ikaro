@@ -40,7 +40,7 @@ Ikaro positions itself as a dynamic, multivertical scheduling platform. A photo 
 - A pick becomes `{ requirementId, resourceId }`; `serviceId` and `legIndex` are derivable because a requirement id belongs to exactly one service or leg.
 - **Rejected alternative: resource categories** (give each `Resource` a kind such as camera or lighting kit and key the requirement by it). It is tidier for reporting but forces every resource to be categorized and changes the resource CRUD; it can be layered later if the BI side needs it.
 - **Rejected alternative: drop the unique constraints and add an index suffix.** Every place that matches by type (picks, assignments, recurring, reassign, detail) would need a new safeguard; this is the accumulating-machinery pattern CLAUDE.md §7 says to avoid.
-- **Rollout principle: the last backend story turns the feature on.** Duplicates cannot be created until Story 4 drops the unique constraints, so every consumer (booking, reschedule, reassign, recurring) is ready before any tenant can configure the new shape.
+- **Rollout principle: the last backend story turns the feature on.** Story 1 drops the unique constraints, and only the aggregate's `duplicate-type` rule keeps duplicates from being configured until Story 4 removes it, so every consumer (booking, reschedule, reassign, recurring) is ready before any tenant can configure the new shape.
 
 **Notifications:** only one email names a resource, the customer email after a REASSIGN (`BookingResourceReassigned`); it is covered in Story 2. No other notification (booking request, approval, cancellation, reschedule, recurring, availability alert) carries a resource, and `ResourceDeactivationImpactRaised` (to the manager) has no requirement concept, so none of them changes.
 
@@ -312,7 +312,7 @@ Every place that asks "which requirement did this assignment fill?" answers it b
 
 1. The request body picks become `{ requirementId, resourceId }` (`packages/validation/src/booking.ts`, the recurring selection array); the legacy `{ resourceType, resourceId }` is accepted for one release only when unambiguous.
 2. `pickCustomerChoices`, `buildResourceAssignments` (`recurring-booking-schedule-eligibility.helpers.ts`), the request and approve use cases and `materialize-recurring-schedule-occurrences.helpers.ts` use the requirement id; `requirementId` is persisted instead of `null`; `resource_type` stays as the denormalised value for the composite FK to `resources`.
-3. Backfill existing assignment rows' `requirement_id` by `(service_id, resource_type)`. That is unambiguous today because the type-unique still holds; **run it before Story 4 drops the constraint**. Rows that cannot be matched (a requirement edited away since) keep `NULL` and are read by type.
+3. Backfill existing assignment rows' `requirement_id` by `(service_id, resource_type)`. Story 1's migration already did this for existing rows, while the type-unique still held. Rows that cannot be matched (a requirement edited away since) keep `NULL` and are read by type.
 4. The eligibility check keeps its rules (flat service, `requiredQuantity = 1`, no legs; a bundle is allowed), now counting requirements, not types. The same-resource-in-two-requirements exclusion (`taken` set) stays and covers same-type requirements.
 5. Schedule reads list `resourceAssignments` with `requirementId` and `requirementLabel`; an `AUTO_*` requirement still has no schedule-level resource.
 

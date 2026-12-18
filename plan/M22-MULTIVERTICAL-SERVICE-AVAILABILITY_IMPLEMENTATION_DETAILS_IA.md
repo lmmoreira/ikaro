@@ -123,7 +123,7 @@ Backfill: every existing service got one `{LOCATION, NONE, qty 1}` requirement r
 `service_booking_intake_schema` — `UQ(tenant_id, service_id, version)` + partial unique index (at most one active version per service). `booking_attendees`. `bookings` gains `intake_schema_version`/`intake_answers`/`participant_count`/`consent_accepted_at`/`consent_version` (unused until M23). `booking.booking_lines` gains `+ UNIQUE(tenant_id, line_id)` (required for S03's composite FKs). First use of `ADD CONSTRAINT ... NOT VALID` + separate `VALIDATE CONSTRAINT` in this codebase (`CHK_booking_bookings_intake_schema_pair`, since `bookings` already carries production rows).
 
 ### `booking.booking_line_resource_assignments` (new, S03)
-Immutable audit: one row per (line, resource, leg, quantity). Composite FK to `booking_lines(tenant_id, line_id)` and to `resources(tenant_id, id, type)`. Null-safe uniqueness via `COALESCE`d unique index (plain `UNIQUE` silently fails to dedupe the flat/non-legged case — `NULL ≠ NULL`).
+Immutable audit: one row per (line, resource, leg, quantity). Composite FK to `booking_lines(tenant_id, line_id)` and to `resources(tenant_id, id, type)`. Null-safe uniqueness via `COALESCE`d unique index (plain `UNIQUE` silently fails to dedupe the flat/non-legged case — `NULL ≠ NULL`). Since TD72 the index also includes `requirement_id` (`COALESCE`d to the nil uuid), so two same-type requirements on one resource keep two rows.
 
 ### `booking.resource_occupancy` (new, S03) — the exclusivity engine
 ```sql

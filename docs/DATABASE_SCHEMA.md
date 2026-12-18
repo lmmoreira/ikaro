@@ -535,8 +535,7 @@ Normalizes `Service.resourceRequirements[]`. Today's car wash is the degenerate 
 | | required_quantity | INT | NOT NULL DEFAULT 1 CHECK > 0 |
 | | label | VARCHAR(80) | NULLABLE — tenant-entered name; NULL shows the type alone (TD72) |
 | | position | INT | NOT NULL DEFAULT 0 — persisted order; reads `ORDER BY position, id` (TD72) |
-| | **UNIQUE** | (tenant_id, service_id, resource_type) | The identity of a requirement is its `id` since TD72; this unique stays only until TD72 Story 4 drops it so that one service can hold two requirements of the same type |
-| | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_resource_requirement_pool` |
+| | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_resource_requirement_pool`. The former unique on `(tenant_id, service_id, resource_type)` was dropped by migration `1748500000056` (TD72): a requirement is identified by its `id`, and the aggregate's `duplicate-type` rule is the only gate until TD72 Story 4 |
 | `service_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
 | | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_resource_requirements` |
 | | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
@@ -565,8 +564,7 @@ For `ServiceLeg[]`. A leg needs the same one-to-many resource-requirement shape 
 | | required_quantity | INT | NOT NULL DEFAULT 1 CHECK > 0 |
 | | label | VARCHAR(80) | NULLABLE — tenant-entered name; NULL shows the type alone (TD72) |
 | | position | INT | NOT NULL DEFAULT 0 — persisted order within the leg (TD72) |
-| | **UNIQUE** | (tenant_id, leg_id, resource_type) | Stays only until TD72 Story 4 drops it (a leg may then need two resources of the same type) |
-| | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_leg_resource_requirement_pool` |
+| | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_leg_resource_requirement_pool`. The former unique on `(tenant_id, leg_id, resource_type)` was dropped by migration `1748500000056` (TD72), same as the flat table |
 | `service_leg_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
 | | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_leg_resource_requirements` |
 | | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |
