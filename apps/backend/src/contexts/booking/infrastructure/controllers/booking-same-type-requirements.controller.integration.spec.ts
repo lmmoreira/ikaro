@@ -6,6 +6,8 @@ import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing
 import { actorHeaders } from '../../../../test/utils/actor-headers';
 import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { nextWeekday } from '../../../../test/utils/date-helpers';
+import { seedOccupiedBlockWithSpec } from '../../../../test/utils/seed-resource-occupancy';
+import { ResourceType } from '../../domain/resource.types';
 import { TEST_REGISTRATION_ID } from '../../../../test/utils/test-registration-id';
 import { CustomerEntityBuilder } from '../../../../test/builders/customer/index';
 import { CustomerEntity } from '../../../customer/infrastructure/entities/customer.entity';
@@ -201,6 +203,72 @@ describe('Same-type requirements — booking and availability (integration)', ()
     const rows = await assignments(tenantAId, booked.body.bookingId as string);
     expect(rows.find((row) => row.requirement_id === requirementIds[0])?.resource_id).toBe(second);
     expect(rows.find((row) => row.requirement_id === requirementIds[1])?.resource_id).toBe(first);
+  });
+
+  it('refuses the whole booking, holding neither resource, when the second equipment the customer picked is busy', async () => {
+    const { serviceId, requirementIds, resourceIds } = await createSameTypeService(
+      tenantAId,
+      2,
+      'CUSTOMER_CHOICE',
+    );
+    const scheduledAt = nextSlot();
+    const startsAt = new Date(scheduledAt);
+    await seedOccupiedBlockWithSpec(ds, tenantAId, resourceIds[1], {
+      resourceType: ResourceType.EQUIPMENT,
+      lockState: 'COMMITTED',
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 30 * 60_000),
+    });
+
+    const refused = await book(tenantAId, serviceId, scheduledAt, 'segundo-ocupado@same.test', [
+      { requirementId: requirementIds[0], resourceId: resourceIds[0] },
+      { requirementId: requirementIds[1], resourceId: resourceIds[1] },
+    ]);
+
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('BOOKING_BUNDLE_PARTIALLY_UNAVAILABLE');
+    // Only the other booking's own row exists: the free first equipment was not taken.
+    expect(await occupancy(tenantAId, [resourceIds[0]], scheduledAt)).toHaveLength(0);
+    expect(await occupancy(tenantAId, [resourceIds[1]], scheduledAt)).toHaveLength(1);
+  });
+
+  it('refuses the whole booking when the first equipment the customer picked is busy, and a swapped pick does not get around it', async () => {
+    const { serviceId, requirementIds, resourceIds } = await createSameTypeService(
+      tenantAId,
+      2,
+      'CUSTOMER_CHOICE',
+    );
+    const scheduledAt = nextSlot();
+    const startsAt = new Date(scheduledAt);
+    await seedOccupiedBlockWithSpec(ds, tenantAId, resourceIds[0], {
+      resourceType: ResourceType.EQUIPMENT,
+      lockState: 'COMMITTED',
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 30 * 60_000),
+    });
+
+    const picks = (first: string, second: string) => [
+      { requirementId: requirementIds[0], resourceId: first },
+      { requirementId: requirementIds[1], resourceId: second },
+    ];
+    const asPicked = await book(
+      tenantAId,
+      serviceId,
+      scheduledAt,
+      'primeiro-ocupado@same.test',
+      picks(resourceIds[0], resourceIds[1]),
+    );
+    const swapped = await book(
+      tenantAId,
+      serviceId,
+      scheduledAt,
+      'trocado@same.test',
+      picks(resourceIds[1], resourceIds[0]),
+    );
+
+    expect(asPicked.status).toBe(409);
+    expect(swapped.status).toBe(409);
+    expect(await occupancy(tenantAId, [resourceIds[1]], scheduledAt)).toHaveLength(0);
   });
 
   it('refuses a legacy pick by type, a 422, when the service holds two choices of that type', async () => {
