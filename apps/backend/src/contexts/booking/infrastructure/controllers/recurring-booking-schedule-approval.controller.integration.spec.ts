@@ -525,16 +525,13 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
             .withBufferAfterMinutes(0)
             .build(),
         );
-      await ds
-        .getRepository(ServiceResourceRequirementEntity)
-        .save(
-          new ServiceResourceRequirementEntityBuilder()
-            .withTenantId(tenantId)
-            .withServiceId(service.id)
-            .withResourceType(ResourceType.STAFF)
-            .withSelectionMode('CUSTOMER_CHOICE')
-            .build(),
-        );
+      const staffRequirement = new ServiceResourceRequirementEntityBuilder()
+        .withTenantId(tenantId)
+        .withServiceId(service.id)
+        .withResourceType(ResourceType.STAFF)
+        .withSelectionMode('CUSTOMER_CHOICE')
+        .build();
+      await ds.getRepository(ServiceResourceRequirementEntity).save(staffRequirement);
       const room = await saveResource(ResourceType.ROOM);
       const roomRequirement = new ServiceResourceRequirementEntityBuilder()
         .withTenantId(tenantId)
@@ -554,7 +551,7 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
             .build(),
         );
       const staff = await saveResource(ResourceType.STAFF);
-      return { serviceId: service.id, staff, room };
+      return { serviceId: service.id, staff, room, staffRequirementId: staffRequirement.id };
     }
 
     async function requestBundle(bundle: { serviceId: string; staff: string }): Promise<string> {
@@ -668,7 +665,12 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
         .set(actorHeaders(tenantId, CUSTOMER_ID, 'CUSTOMER'))
         .expect(200);
       expect(read.body.resourceAssignments).toEqual([
-        { resourceType: 'STAFF', resourceId: bundle.staff },
+        {
+          resourceType: 'STAFF',
+          resourceId: bundle.staff,
+          requirementId: bundle.staffRequirementId,
+          requirementLabel: null,
+        },
       ]);
       expect(read.body.resourceIds).toEqual([bundle.staff]);
     });
@@ -787,7 +789,12 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
         .set(actorHeaders(tenantId, CUSTOMER_ID, 'CUSTOMER'))
         .expect(200);
       expect(read.body.resourceAssignments).toEqual([
-        { resourceType: 'STAFF', resourceId: replacement },
+        {
+          resourceType: 'STAFF',
+          resourceId: replacement,
+          requirementId: bundle.staffRequirementId,
+          requirementLabel: null,
+        },
       ]);
     });
   });

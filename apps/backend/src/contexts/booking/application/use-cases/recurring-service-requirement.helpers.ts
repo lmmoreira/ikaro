@@ -1,16 +1,30 @@
-import { BookingResourceSelectionRequiredError } from '../../domain/errors/booking-domain.error';
+import { BookingResourceSelectionRequiredError } from '../../domain/errors/booking-service.error';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import { DEGENERATE_LOCATION_REQUIREMENT } from './resource-occupancy-candidate-builders.helpers';
+import { resolveResourceSelections } from './resource-selection-resolution.helpers';
 
 export type RecurringAssignmentPolicy = 'FIXED_ASSIGNMENT' | 'RESOLVE_PER_OCCURRENCE';
 
-// One resourceSelections entry of a recurring request: the resource a customer picked for the
-// requirement of that type (TD49 Story 0).
+// One pick, as the rest of a recurring request handles it: the resource a customer chose for the
+// requirement with this id (TD72 Story 3). A request's legacy { resourceType } entry is turned into
+// this by resolveRecurringSelections() before anything else sees it.
 export interface RecurringResourceSelection {
+  requirementId: string;
+  resourceId: string;
+}
+
+// A pick as it arrives on the wire: by requirement id, or by resource type (the shape that predates
+// requirement ids, accepted until TD72 Story 7 removes it).
+export type ExternalRecurringSelection =
+  | RecurringResourceSelection
   // The wire value (the request schema's string union); a ResourceType member is assignable to it.
-  resourceType: `${ResourceType}`;
+  | { resourceType: `${ResourceType}`; resourceId: string };
+
+// A stored assignment row, as far as replaying it is concerned.
+export interface StoredRecurringAssignment {
+  requirementId: string | null;
   resourceId: string;
 }
 
@@ -41,25 +55,65 @@ export function deriveAssignmentPolicy(service: Service): RecurringAssignmentPol
     : 'RESOLVE_PER_OCCURRENCE';
 }
 
-// The resource picked for each CUSTOMER_CHOICE requirement, in requirement order. Selections are
-// keyed by resource type and consumed in order, like a one-off booking's (consumeSelections); an
-// entry for any other requirement is ignored, and the same resource can never satisfy two
-// requirements (it would be held twice).
+// A request's picks keyed by requirement id, through the resolver every booking write uses
+// (resource-selection-resolution.helpers.ts): an id the service does not hold (another tenant's
+// included) and a { resourceType } entry that matches several CUSTOMER_CHOICE requirements are a
+// 422; a { resourceType } entry that matches none is ignored, as it always was. A recurring
+// service is flat, so the legacy entry addresses leg null of the requested service.
+export function resolveRecurringSelections(
+  service: Service,
+  selections: readonly ExternalRecurringSelection[],
+): RecurringResourceSelection[] {
+  return resolveResourceSelections(
+    selections.map((selection) =>
+      'requirementId' in selection
+        ? selection
+        : {
+            serviceId: service.id,
+            legIndex: null,
+            resourceType: selection.resourceType,
+            resourceId: selection.resourceId,
+          },
+    ),
+    [service],
+    { unmatchedLegacy: 'ignore' },
+  );
+}
+
+// The picks an approval replays: the stored rows whose requirement the service still declares. A
+// row without a requirement id is never matched by type: after the backfill a NULL id means "no
+// known requirement" (the requirement was removed, was ambiguous, or the row was written by an
+// older revision), and guessing by type could hand a removed requirement's resource to a different
+// requirement of the same type. The requirement left without a pick refuses the approval
+// (pickCustomerChoices).
+export function replayStoredSelections(
+  service: Service,
+  rows: readonly StoredRecurringAssignment[],
+): RecurringResourceSelection[] {
+  const declared = new Set(effectiveRequirements(service).map((requirement) => requirement.id));
+  return rows.flatMap(({ requirementId, resourceId }) =>
+    requirementId !== null && declared.has(requirementId) ? [{ requirementId, resourceId }] : [],
+  );
+}
+
+// The resource picked for each CUSTOMER_CHOICE requirement, in requirement order. A requirement
+// takes the first pick that names it; a pick for any other requirement is ignored, and the same
+// resource can never satisfy two requirements (it would be held twice).
 export function pickCustomerChoices(
   requirements: ResourceRequirement[],
-  selections: RecurringResourceSelection[],
+  selections: readonly RecurringResourceSelection[],
 ): CustomerChoicePick[] {
-  const queues = new Map<`${ResourceType}`, string[]>();
-  for (const { resourceType, resourceId } of selections) {
-    queues.set(resourceType, [...(queues.get(resourceType) ?? []), resourceId]);
+  const pickByRequirement = new Map<string, string>();
+  for (const { requirementId, resourceId } of selections) {
+    if (!pickByRequirement.has(requirementId)) pickByRequirement.set(requirementId, resourceId);
   }
   const taken = new Set<string>();
   return requirements
     .filter((requirement) => requirement.selectionMode === 'CUSTOMER_CHOICE')
     .map((requirement) => {
-      const resourceId = queues.get(requirement.type)?.shift();
+      const resourceId = pickByRequirement.get(requirement.id);
       if (resourceId === undefined || taken.has(resourceId)) {
-        throw new BookingResourceSelectionRequiredError(requirement.type);
+        throw new BookingResourceSelectionRequiredError(requirement.type, requirement.label);
       }
       taken.add(resourceId);
       return { requirement, resourceId };

@@ -24,16 +24,22 @@ import {
   BookingServiceNotInTenantError,
   CustomerPhoneNotSetError,
 } from '../../domain/errors/booking-domain.error';
+import { BookingResourceSelectionRequiredError } from '../../domain/errors/booking-service.error';
 import {
   RecurringBookingScheduleConflictError,
   RecurringBookingScheduleIneligibleServiceError,
   RecurringBookingScheduleNotFoundError,
   RecurringBookingScheduleNotPendingApprovalError,
 } from '../../domain/errors/recurring-booking-schedule.error';
-import { RecurringBookingSchedule } from '../../domain/recurring-booking-schedule.aggregate';
+import {
+  RecurringBookingSchedule,
+  RequestRecurringBookingScheduleOptions,
+} from '../../domain/recurring-booking-schedule.aggregate';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
 import { AvailabilityService } from '../../domain/services/availability.service';
+import { Resource } from '../../domain/resource.aggregate';
+import { Service } from '../../domain/service.aggregate';
 import { ApproveRecurringBookingScheduleUseCase } from './approve-recurring-booking-schedule.use-case';
 
 const TENANT = '10000000-0000-4000-8000-000000000400';
@@ -56,10 +62,22 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
   let eventBus: InMemoryEventBus;
   let useCase: ApproveRecurringBookingScheduleUseCase;
   let serviceId: string;
+  // The CUSTOMER_CHOICE requirement the seeded schedule's pick fills (TD72: a stored pick names it).
+  let requirementId: string | null;
   let resourceId: string;
 
+  async function useService(service: Service): Promise<void> {
+    await serviceRepo.save(service);
+    serviceId = service.id;
+    requirementId =
+      service.resourceRequirements.find((r) => r.selectionMode === 'CUSTOMER_CHOICE')?.id ?? null;
+  }
+
   function pendingSchedule(
-    overrides: { assignmentPolicy?: 'FIXED_ASSIGNMENT' | 'RESOLVE_PER_OCCURRENCE' } = {},
+    overrides: {
+      assignmentPolicy?: 'FIXED_ASSIGNMENT' | 'RESOLVE_PER_OCCURRENCE';
+      resourceAssignments?: RequestRecurringBookingScheduleOptions['resourceAssignments'];
+    } = {},
   ): RecurringBookingSchedule {
     const policy = overrides.assignmentPolicy ?? 'FIXED_ASSIGNMENT';
     const schedule = RecurringBookingSchedule.request({
@@ -77,16 +95,17 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
       maxTermDays: 90,
       assignmentPolicy: policy,
       resourceAssignments:
-        policy === 'FIXED_ASSIGNMENT'
+        overrides.resourceAssignments ??
+        (policy === 'FIXED_ASSIGNMENT'
           ? [
               {
                 resourceId,
                 resourceType: ResourceType.ROOM,
-                requirementId: null,
+                requirementId,
                 requiredQuantityPosition: null,
               },
             ]
-          : [],
+          : []),
       status: 'PENDING_APPROVAL',
       approvalHoldExpiresAt: new Date(Date.now() + 30 * 60_000),
       createdByStaffId: null,
@@ -133,8 +152,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
       ])
       .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'MANUAL_APPROVAL' })
       .build();
-    await serviceRepo.save(service);
-    serviceId = service.id;
+    await useService(service);
 
     useCase = new ApproveRecurringBookingScheduleUseCase(
       scheduleRepo,
@@ -215,8 +233,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
       ])
       .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'MANUAL_APPROVAL' })
       .build();
-    await serviceRepo.save(pooled);
-    serviceId = pooled.id;
+    await useService(pooled);
     const schedule = pendingSchedule({ assignmentPolicy: 'RESOLVE_PER_OCCURRENCE' });
 
     const result = await approve(schedule.id);
@@ -238,8 +255,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
       ])
       .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'MANUAL_APPROVAL' })
       .build();
-    await serviceRepo.save(bundle);
-    serviceId = bundle.id;
+    await useService(bundle);
     const schedule = pendingSchedule();
 
     const result = await approve(schedule.id);
@@ -269,8 +285,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
       ])
       .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'MANUAL_APPROVAL' })
       .build();
-    await serviceRepo.save(bundle);
-    serviceId = bundle.id;
+    await useService(bundle);
     const schedule = pendingSchedule();
     const taken = new Date(`${addDaysUTC(STARTS_ON, 7)}T13:00:00.000Z`); // 10:00 local
     occupancyRepo.seed(TENANT, 'other-line', {
@@ -400,8 +415,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
         ])
         .withBookingPolicy({ recurrenceEligible: false, defaultApprovalMode: 'MANUAL_APPROVAL' })
         .build();
-      await serviceRepo.save(switchedOff);
-      serviceId = switchedOff.id;
+      await useService(switchedOff);
       const schedule = pendingSchedule();
 
       await expect(approve(schedule.id)).rejects.toThrow(
@@ -418,8 +432,7 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
         ])
         .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'MANUAL_APPROVAL' })
         .build();
-      await serviceRepo.save(nowAutomatic);
-      serviceId = nowAutomatic.id;
+      await useService(nowAutomatic);
       // Accepted as FIXED_ASSIGNMENT (a customer-chosen room), then the manager made the room automatic.
       const schedule = pendingSchedule();
 
@@ -517,6 +530,130 @@ describe('ApproveRecurringBookingScheduleUseCase', () => {
 
       expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
       expect(eventBus.published).toHaveLength(0);
+    });
+  });
+  describe('two choice requirements of one resource type (TD72)', () => {
+    let kit: Resource;
+    let camera: Resource;
+    let kitRequirement: ResourceRequirement;
+    let cameraRequirement: ResourceRequirement;
+    let editable: ServiceBuilder;
+
+    const choice = (label: string) =>
+      ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: 'CUSTOMER_CHOICE',
+        label,
+      });
+    const picks = (kitReq: string | null, cameraReq: string | null) => [
+      {
+        resourceId: kit.id,
+        resourceType: ResourceType.EQUIPMENT,
+        requirementId: kitReq,
+        requiredQuantityPosition: null,
+      },
+      {
+        resourceId: camera.id,
+        resourceType: ResourceType.EQUIPMENT,
+        requirementId: cameraReq,
+        requiredQuantityPosition: null,
+      },
+    ];
+
+    beforeEach(async () => {
+      [kit, camera] = await Promise.all(
+        [1, 2].map(async () => {
+          const resource = new ResourceBuilder()
+            .withTenantId(TENANT)
+            .withType(ResourceType.EQUIPMENT)
+            .build();
+          await resourceRepo.save(resource);
+          return resource;
+        }),
+      );
+      kitRequirement = choice('Lighting kit');
+      cameraRequirement = choice('Camera');
+      editable = new ServiceBuilder()
+        .withTenantId(TENANT)
+        .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'MANUAL_APPROVAL' });
+      await useService(
+        editable.withResourceRequirements([kitRequirement, cameraRequirement]).build(),
+      );
+    });
+
+    // The service as an edit left it while the request waited (same id, other requirements).
+    const edit = (requirements: ResourceRequirement[]) =>
+      serviceRepo.save(editable.withId(serviceId).withResourceRequirements(requirements).build());
+
+    it('holds each stored pick under the requirement it was stored for', async () => {
+      const schedule = pendingSchedule({
+        resourceAssignments: picks(kitRequirement.id, cameraRequirement.id),
+      });
+
+      const result = await approve(schedule.id);
+
+      expect(result.occurrenceCount).toBe(5);
+      const bookings = await bookingRepo.findAllByTenant(TENANT);
+      const assignments = await occupancyRepo.findAssignmentsByBookingLines(
+        TENANT,
+        bookings.flatMap((booking) => booking.lines.map((line) => line.lineId)),
+      );
+      const byRequirement = (requirementId: string) => [
+        ...new Set(
+          assignments.filter((a) => a.requirementId === requirementId).map((a) => a.resourceId),
+        ),
+      ];
+      expect(byRequirement(kitRequirement.id)).toEqual([kit.id]);
+      expect(byRequirement(cameraRequirement.id)).toEqual([camera.id]);
+    });
+
+    it('refuses, creating nothing, when a requirement was replaced and its new one has no pick', async () => {
+      const schedule = pendingSchedule({
+        resourceAssignments: picks(kitRequirement.id, cameraRequirement.id),
+      });
+      await edit([choice('Tripod'), cameraRequirement]);
+
+      await expect(approve(schedule.id)).rejects.toThrow(/Tripod/);
+
+      expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
+    });
+
+    it('never hands the resource of a removed requirement to another requirement of the type', async () => {
+      const schedule = pendingSchedule({
+        resourceAssignments: picks(kitRequirement.id, cameraRequirement.id),
+      });
+      const tripod = choice('Tripod');
+      await edit([tripod, cameraRequirement]);
+
+      await expect(approve(schedule.id)).rejects.toThrow(BookingResourceSelectionRequiredError);
+
+      const held = await occupancyRepo.findActiveWindows(
+        TENANT,
+        [kit.id],
+        new Date(0),
+        new Date('2100-01-01T00:00:00Z'),
+      );
+      expect(held).toHaveLength(0);
+    });
+
+    it('refuses a stored pick without a requirement instead of matching it by type', async () => {
+      const schedule = pendingSchedule({ resourceAssignments: picks(null, null) });
+
+      await expect(approve(schedule.id)).rejects.toThrow(BookingResourceSelectionRequiredError);
+      expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
+    });
+
+    it('refuses when the only choice requirement stopped being a choice', async () => {
+      const schedule = pendingSchedule({
+        resourceAssignments: picks(kitRequirement.id, cameraRequirement.id),
+      });
+      await edit([
+        ResourceRequirement.create({ type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' }),
+      ]);
+
+      await expect(approve(schedule.id)).rejects.toThrow(
+        RecurringBookingScheduleIneligibleServiceError,
+      );
     });
   });
 });

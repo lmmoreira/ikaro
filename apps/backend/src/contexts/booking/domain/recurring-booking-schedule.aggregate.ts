@@ -240,13 +240,16 @@ export class RecurringBookingSchedule extends AggregateRoot {
   // only once the use case has confirmed none is left on the old resource. A no-op when the
   // schedule was not assigned to `fromResourceId`; when `toResourceId` is already assigned (a
   // multi-unit requirement) the old row is simply dropped so the (schedule, resource) key holds.
+  // When `toResourceId` is already assigned to a different requirement (TD72), nothing changes:
+  // dropping the old row would leave its requirement without a pick.
   reassignResource(fromResourceId: string, toResourceId: string): void {
     this.assertActive();
     const from = this.props.resourceAssignments.find((a) => a.resourceId === fromResourceId);
     if (!from) return;
     const remaining = this.props.resourceAssignments.filter((a) => a.resourceId !== fromResourceId);
-    const alreadyAssigned = remaining.some((a) => a.resourceId === toResourceId);
-    this.props.resourceAssignments = alreadyAssigned
+    const holder = remaining.find((a) => a.resourceId === toResourceId);
+    if (holder && holder.requirementId !== from.requirementId) return;
+    this.props.resourceAssignments = holder
       ? remaining
       : [...remaining, { ...from, resourceId: toResourceId, assignedAt: new Date() }];
     this.assignmentsDirty = true;

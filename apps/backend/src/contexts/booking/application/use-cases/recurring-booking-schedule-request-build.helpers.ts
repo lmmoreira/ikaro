@@ -7,7 +7,10 @@ import {
 import { Service } from '../../domain/service.aggregate';
 import { IBookingCustomerPort } from '../ports/booking-customer.port';
 import { IBookingStaffPort } from '../ports/booking-staff.port';
-import { RecurringAssignmentPolicy } from './recurring-service-requirement.helpers';
+import {
+  RecurringAssignmentPolicy,
+  RecurringResourceSelection,
+} from './recurring-service-requirement.helpers';
 
 // Everything RequestRecurringBookingScheduleUseCase derives from the service and the policy before
 // it checks the term — split out of the use case for docs/CODE_STANDARDS.md's file-length limit.
@@ -19,6 +22,8 @@ export interface PreparedRecurringBookingScheduleRequest {
   occurrences: RecurrenceOccurrence[];
   assignmentPolicy: RecurringAssignmentPolicy;
   resourceAssignments: RequestRecurringBookingScheduleResourceAssignmentInput[];
+  // The request's picks keyed by requirement id, resolved against the locked service.
+  selections: RecurringResourceSelection[];
   status: 'ACTIVE' | 'PENDING_APPROVAL';
   approvalHoldExpiresAt: Date | null;
   // A STAFF actor created it for a service that needs manual approval: the staff member approves

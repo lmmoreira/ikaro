@@ -378,20 +378,48 @@ describe('TypeOrmServiceRepository', () => {
       });
     });
 
-    it('deletes a requirement whose type changed and inserts it again with the same id', async () => {
+    it('updates a requirement whose type changed in place: same row, same id, nothing deleted', async () => {
       const service = serviceWithStaffRequirement();
       const id = service.resourceRequirements[0].id;
       storedRequirementRows([{ id, resourceType: ResourceType.ROOM }]);
 
       await repo.save(service);
 
-      expect(mockTx.delete).toHaveBeenCalledWith(ServiceResourceRequirementEntity, {
-        tenantId: 'tenant-1',
-        id: In([id]),
-      });
+      // The type is no longer a unique key (migration 1748500000056), and anything that points at
+      // the requirement (a recurring schedule's pick) keeps pointing at it through a retype.
+      expect(mockTx.delete).not.toHaveBeenCalledWith(
+        ServiceResourceRequirementEntity,
+        expect.anything(),
+      );
       expect(mockTx.save).toHaveBeenCalledWith(
         ServiceResourceRequirementEntity,
         expect.arrayContaining([expect.objectContaining({ id, resourceType: ResourceType.STAFF })]),
+      );
+    });
+
+    it('keeps both rows when two requirements swap their types', async () => {
+      const service = new ServiceBuilder().withTenantId('tenant-1').build();
+      service.setResourceRequirements(
+        [
+          { type: ResourceType.STAFF, selectionMode: 'AUTO_ANY', label: 'Photographer' },
+          { type: ResourceType.ROOM, selectionMode: 'AUTO_ANY', label: 'Studio' },
+        ],
+        new Map([
+          [ResourceType.STAFF, new Set(['staff-1'])],
+          [ResourceType.ROOM, new Set(['room-1'])],
+        ]),
+      );
+      const [first, second] = service.resourceRequirements;
+      storedRequirementRows([
+        { id: first.id, resourceType: ResourceType.ROOM },
+        { id: second.id, resourceType: ResourceType.STAFF },
+      ]);
+
+      await repo.save(service);
+
+      expect(mockTx.delete).not.toHaveBeenCalledWith(
+        ServiceResourceRequirementEntity,
+        expect.anything(),
       );
     });
   });

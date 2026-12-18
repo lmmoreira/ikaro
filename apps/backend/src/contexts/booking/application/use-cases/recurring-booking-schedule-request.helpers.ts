@@ -95,11 +95,12 @@ export async function assertPatternConflictFree(
 ): Promise<Resource[][]> {
   if (params.occurrences.length === 0) return [];
   const { conflicts, unavailableWindows } = await collectConflicts(deps, params, considered);
-  if (conflicts.length > 0) throw new RecurringBookingScheduleConflictError(conflicts);
 
   // The same pass that accepted the term also decides which resource each occurrence gets, so the
   // materialization that follows resolves nothing (recurring-occurrence-resource-plan.helpers.ts).
-  return planBundleOccurrences(deps.occupancyRepo, {
+  // It always runs, so an occurrence no assignment can serve is reported together with the hours
+  // and occupancy refusals of the other dates, in one refusal.
+  const plan = await planBundleOccurrences(deps.occupancyRepo, {
     tenantId: params.tenantId,
     timezone: params.timezone,
     occurrences: params.occurrences,
@@ -109,6 +110,9 @@ export async function assertPatternConflictFree(
       resources,
     })),
   });
+  const refused = mergeConflicts(conflicts, plan.conflicts);
+  if (refused.length > 0) throw new RecurringBookingScheduleConflictError(refused);
+  return plan.assignments;
 }
 
 // Hours and occupancy refusals merged into one list, plus every (resource, occurrence) pair that

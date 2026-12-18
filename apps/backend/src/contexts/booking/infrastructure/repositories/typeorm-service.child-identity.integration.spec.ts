@@ -152,6 +152,87 @@ describe('TypeOrmServiceRepository child identity (integration)', () => {
     ]);
   });
 
+  it('keeps the id and the other rows of a requirement whose type changes (a schedule pick points at it)', async () => {
+    const stored = await savedFlatService(TENANT_A);
+    const [equipment, staff] = stored.resourceRequirements;
+
+    stored.setResourceRequirements(
+      [
+        { id: equipment.id, type: ResourceType.ROOM, selectionMode: 'AUTO_ANY', label: 'Camera' },
+        { id: staff.id, type: ResourceType.STAFF, selectionMode: 'AUTO_ANY' },
+      ],
+      active(ResourceType.ROOM, ResourceType.STAFF),
+    );
+    await repo.save(stored);
+    const reloaded = await reload(stored);
+
+    expect(reloaded.resourceRequirements.map((r) => [r.id, r.type, r.label])).toEqual([
+      [equipment.id, ResourceType.ROOM, 'Camera'],
+      [staff.id, ResourceType.STAFF, null],
+    ]);
+  });
+
+  it('keeps the id of a leg requirement whose type changes, with its pool rows', async () => {
+    const room = await seedRoom(TENANT_A);
+    const equipment = await dataSource
+      .getRepository(ResourceEntity)
+      .save(
+        new ResourceEntityBuilder().withTenantId(TENANT_A).withType(ResourceType.EQUIPMENT).build(),
+      );
+    const service = new ServiceBuilder().withTenantId(TENANT_A).build();
+    const active = new Map([
+      [ResourceType.ROOM, new Set([room.id])],
+      [ResourceType.EQUIPMENT, new Set([equipment.id])],
+    ]);
+    const roomRequirement = {
+      type: ResourceType.ROOM,
+      selectionMode: 'CUSTOMER_CHOICE' as const,
+      resourcePoolIds: [room.id],
+    };
+    const legs = (first: Parameters<Service['setLegs']>[0][number]['resourceRequirements']) => [
+      { legIndex: 0, name: 'Etapa 0', durationMinutes: 20, resourceRequirements: first },
+      {
+        legIndex: 1,
+        name: 'Etapa 1',
+        durationMinutes: 20,
+        resourceRequirements: [roomRequirement],
+      },
+    ];
+    service.setLegs(legs([roomRequirement]), active);
+    await repo.save(service);
+    const stored = await reload(service);
+    const [firstLeg, secondLeg] = stored.legs!;
+    const [requirement] = firstLeg.resourceRequirements;
+
+    stored.setLegs(
+      legs([
+        {
+          id: requirement.id,
+          type: ResourceType.EQUIPMENT,
+          selectionMode: 'CUSTOMER_CHOICE',
+          resourcePoolIds: [equipment.id],
+        },
+      ]).map((leg, index) => ({
+        ...leg,
+        id: [firstLeg.id, secondLeg.id][index],
+        resourceRequirements:
+          index === 1
+            ? [{ ...roomRequirement, id: secondLeg.resourceRequirements[0].id }]
+            : leg.resourceRequirements,
+      })),
+      active,
+    );
+    await repo.save(stored);
+    const reloaded = await reload(stored);
+
+    expect(
+      reloaded.legs![0].resourceRequirements.map((r) => [r.id, r.type, r.resourcePoolIds]),
+    ).toEqual([[requirement.id, ResourceType.EQUIPMENT, [equipment.id]]]);
+    expect(reloaded.legs![1].resourceRequirements.map((r) => r.id)).toEqual([
+      secondLeg.resourceRequirements[0].id,
+    ]);
+  });
+
   it("swaps two legs' indexes by id and keeps every nested requirement and pool row", async () => {
     const [roomA, roomB] = [await seedRoom(TENANT_A), await seedRoom(TENANT_A)];
     const service = new ServiceBuilder().withTenantId(TENANT_A).build();

@@ -1,5 +1,6 @@
 import { RecurringBookingScheduleListItem } from '@ikaro/types';
 import { RecurringBookingSchedule } from '../../domain/recurring-booking-schedule.aggregate';
+import { Service } from '../../domain/service.aggregate';
 import { IResourceRepository } from '../ports/resource-repository.port';
 
 // One mapping for a schedule as the API returns it, shared by the list and the by-id read so the
@@ -9,17 +10,20 @@ export type RecurringBookingScheduleResult = RecurringBookingScheduleListItem;
 
 export function toRecurringBookingScheduleResult(
   schedule: RecurringBookingSchedule,
-  serviceName: string,
+  service: Pick<Service, 'name' | 'resourceRequirements'>,
   renewable: boolean,
   // Resource names by id, only for a STAFF|MANAGER read (UC-071 shows which resource was picked).
   // Left undefined for a customer read: no resource name ever reaches a customer.
   resourceNames?: ReadonlyMap<string, string>,
 ): RecurringBookingScheduleResult {
+  const requirementLabels = new Map(
+    service.resourceRequirements.map((requirement) => [requirement.id, requirement.label]),
+  );
   return {
     id: schedule.id,
     customerId: schedule.customerId,
     serviceId: schedule.serviceId,
-    serviceName,
+    serviceName: service.name,
     recurrence: schedule.recurrence,
     startsOn: schedule.startsOn,
     endsOn: schedule.endsOn,
@@ -31,6 +35,10 @@ export function toRecurringBookingScheduleResult(
       return {
         resourceType: assignment.resourceType,
         resourceId: assignment.resourceId,
+        // Null when the pick predates requirement ids or its requirement was removed since; the
+        // label is the tenant's own service configuration, so a customer read carries it too.
+        requirementId: assignment.requirementId,
+        requirementLabel: requirementLabels.get(assignment.requirementId ?? '') ?? null,
         ...(resourceName === undefined ? {} : { resourceName }),
       };
     }),

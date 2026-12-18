@@ -66,7 +66,9 @@ describe('buildRenewalDraft', () => {
     const fixed = schedule({
       assignmentPolicy: 'FIXED_ASSIGNMENT',
       resourceIds: ['room-b'],
-      resourceAssignments: [{ resourceType: 'ROOM', resourceId: 'room-b' }],
+      resourceAssignments: [
+        { resourceType: 'ROOM', resourceId: 'room-b', requirementId: null, requirementLabel: null },
+      ],
     });
 
     expect(buildRenewalDraft(fixed, [roomService], '2026-10-01')?.resourceIds).toEqual(['room-b']);
@@ -103,8 +105,18 @@ describe('buildRenewalDraft', () => {
       expect(
         renewing({
           resourceAssignments: [
-            { resourceType: 'EQUIPMENT', resourceId: 'equip-1' },
-            { resourceType: 'STAFF', resourceId: 'staff-1' },
+            {
+              resourceType: 'EQUIPMENT',
+              resourceId: 'equip-1',
+              requirementId: null,
+              requirementLabel: null,
+            },
+            {
+              resourceType: 'STAFF',
+              resourceId: 'staff-1',
+              requirementId: null,
+              requirementLabel: null,
+            },
           ],
         })?.resourceIds,
       ).toEqual(['staff-1', 'equip-1']);
@@ -112,8 +124,16 @@ describe('buildRenewalDraft', () => {
 
     it('leaves a pick empty when the schedule stored none for that type', () => {
       expect(
-        renewing({ resourceAssignments: [{ resourceType: 'STAFF', resourceId: 'staff-1' }] })
-          ?.resourceIds,
+        renewing({
+          resourceAssignments: [
+            {
+              resourceType: 'STAFF',
+              resourceId: 'staff-1',
+              requirementId: null,
+              requirementLabel: null,
+            },
+          ],
+        })?.resourceIds,
       ).toEqual(['staff-1', null]);
     });
 

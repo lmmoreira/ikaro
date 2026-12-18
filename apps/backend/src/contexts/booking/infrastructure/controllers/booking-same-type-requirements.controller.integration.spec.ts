@@ -11,19 +11,16 @@ import { CustomerEntityBuilder } from '../../../../test/builders/customer/index'
 import { CustomerEntity } from '../../../customer/infrastructure/entities/customer.entity';
 import { PlatformModule } from '../../../platform/platform.module';
 import { ResourceOccupancyEntity } from '../entities/resource-occupancy.entity';
-import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
+import {
+  createSameTypeService as createSameTypeServiceFixture,
+  SameTypeService,
+} from '../../../../test/utils/same-type-requirements-fixture';
 
 const TEST_KEY = 'booking-integ-test-key-same-type-xxxx'; // 36+ chars
 const ACTOR_ID = '20000000-0000-4000-8000-000000000a72';
 
 function guestHeaders(tenantId: string) {
   return { 'x-tenant-id': tenantId, 'x-correlation-id': '01980000-0000-7000-8000-0000000000e1' };
-}
-
-interface SameTypeService {
-  serviceId: string;
-  requirementIds: string[];
-  resourceIds: string[];
 }
 
 // TD72 Story 1: a service holding two requirements of one resource type (a lighting kit and a
@@ -69,78 +66,18 @@ describe('Same-type requirements — booking and availability (integration)', ()
     return body.tenantId as string;
   }
 
-  async function createEquipment(tenantId: string, name: string): Promise<string> {
-    const { body } = await request(app.getHttpServer())
-      .post('/resources')
-      .set(actorHeaders(tenantId, ACTOR_ID))
-      .send({ type: 'EQUIPMENT', name })
-      .expect(201);
-    return body.id as string;
-  }
-
-  // A service with one EQUIPMENT requirement through the API, then a second one of the same type
-  // inserted directly. Both use `mode`, and both draw on the whole EQUIPMENT pool of the tenant.
-  async function createSameTypeService(
+  const createSameTypeService = (
     tenantId: string,
     resourceCount: number,
     mode: 'AUTO_ANY' | 'CUSTOMER_CHOICE' = 'AUTO_ANY',
-  ): Promise<SameTypeService> {
-    const resourceIds: string[] = [];
-    for (let i = 0; i < resourceCount; i += 1) {
-      resourceIds.push(await createEquipment(tenantId, `Equipment ${slotCounter}-${i}`));
-    }
-    const { body } = await request(app.getHttpServer())
-      .post('/services')
-      .set(actorHeaders(tenantId, ACTOR_ID))
-      .send({
-        name: 'Photo session',
-        description: 'Lighting kit and camera',
-        priceAmount: 100,
-        durationMinutes: 30,
-        loyaltyPointsValue: 5,
-        requiresPickupAddress: false,
-      })
-      .expect(201);
-    const serviceId = body.id as string;
-    await request(app.getHttpServer())
-      .patch(`/services/${serviceId}/resource-requirements`)
-      .set(actorHeaders(tenantId, ACTOR_ID))
-      .send({
-        resourceRequirements: [
-          {
-            type: 'EQUIPMENT',
-            selectionMode: mode,
-            resourcePoolIds: resourceIds,
-            requiredQuantity: 1,
-            label: 'Lighting kit',
-          },
-        ],
-      })
-      .expect(200);
-    const secondId = uuidv7();
-    await ds.getRepository(ServiceResourceRequirementEntity).insert({
-      id: secondId,
+  ) =>
+    createSameTypeServiceFixture(app, ds, {
       tenantId,
-      serviceId,
-      resourceType: 'EQUIPMENT' as never,
-      selectionMode: mode,
-      requiredQuantity: 1,
-      label: 'Camera',
-      position: 1,
+      actorId: ACTOR_ID,
+      resourceCount,
+      mode,
+      resourceNamePrefix: `Equipment ${slotCounter}`,
     });
-    // The pool of the inserted row: the same resources as the first requirement.
-    for (const resourceId of resourceIds) {
-      await ds.query(
-        `INSERT INTO booking.service_resource_requirement_pool (tenant_id, requirement_id, resource_id)
-         VALUES ($1, $2, $3)`,
-        [tenantId, secondId, resourceId],
-      );
-    }
-    const requirements = await ds
-      .getRepository(ServiceResourceRequirementEntity)
-      .find({ where: { tenantId, serviceId }, order: { position: 'ASC' } });
-    return { serviceId, requirementIds: requirements.map((r) => r.id), resourceIds };
-  }
 
   // Every test creates its own resources, so cycling the day offset never makes two tests contend,
   // and it keeps the slot inside the booking window however many a test asks for.

@@ -51,7 +51,10 @@ import {
   ConflictCheckDeps,
 } from './recurring-booking-schedule-request.helpers';
 import { resolveAndLockConsidered } from './recurring-considered-resources.helpers';
-import { deriveAssignmentPolicy } from './recurring-service-requirement.helpers';
+import {
+  deriveAssignmentPolicy,
+  replayStoredSelections,
+} from './recurring-service-requirement.helpers';
 import { dropPastOccurrences } from './recurring-booking-schedule-window.helpers';
 
 export interface ApproveRecurringBookingScheduleUseCaseInput {
@@ -198,10 +201,7 @@ export class ApproveRecurringBookingScheduleUseCase {
       tenantId: input.tenantId,
       timezone: input.timezone,
       service,
-      selections: schedule.resourceAssignments.map((a) => ({
-        resourceType: a.resourceType,
-        resourceId: a.resourceId,
-      })),
+      selections: replayStoredSelections(service, schedule.resourceAssignments),
       firstOccurrenceStart: occurrences[0].occurrenceStart,
     });
     const { businessHours } = await this.bookingPlatform.getBusinessHoursAndLocale(input.tenantId);

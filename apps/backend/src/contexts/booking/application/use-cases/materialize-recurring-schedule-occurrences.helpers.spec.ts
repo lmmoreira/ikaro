@@ -310,6 +310,36 @@ describe('materializeRecurringScheduleOccurrences', () => {
     }
   });
 
+  it('writes each requirement of two same-type requirements as its own requirement id in every occurrence (TD72)', async () => {
+    const assignSpy = jest.spyOn(occupancyRepo, 'assignMany');
+    const kit = ResourceRequirement.create({
+      type: ResourceType.ROOM,
+      selectionMode: 'CUSTOMER_CHOICE',
+      label: 'Kit',
+    });
+    const camera = ResourceRequirement.create({
+      type: ResourceType.ROOM,
+      selectionMode: 'CUSTOMER_CHOICE',
+      label: 'Camera',
+    });
+    const bundle = new ServiceBuilder()
+      .withTenantId(TENANT)
+      .withResourceRequirements([kit, camera])
+      .build();
+    const first = room('Sala A');
+    const second = room('Sala B');
+
+    await run({ serviceOverride: bundle, resources: OCCURRENCES.map(() => [first, second]) });
+
+    const [, assignments] = assignSpy.mock.calls[0];
+    for (const assignment of assignments) {
+      expect(assignment.candidates.map((c) => [c.requirementId, c.resourceId])).toEqual([
+        [kit.id, first.id],
+        [camera.id, second.id],
+      ]);
+    }
+  });
+
   it('creates nothing for a term without occurrences', async () => {
     const ids = await run({ occurrences: [], resources: [] });
 

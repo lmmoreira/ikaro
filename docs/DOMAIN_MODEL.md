@@ -719,7 +719,7 @@ RecurringBookingSchedule {
   approvedAt:               DateTime | null          -- set together with approvedByStaffId
   cancellationReason:       'CUSTOMER_CANCELLED' | 'STAFF_CANCELLED' | 'APPROVAL_REJECTED' | 'APPROVAL_EXPIRED' | null
   createdByStaffId:         StaffId | null           -- set when staff creates it on the customer's behalf
-  resourceAssignments:      RecurringBookingScheduleResourceAssignment[]   -- the child collection: one entry per CUSTOMER_CHOICE requirement of the service (keyed by resource type), empty when none; automatic requirements are resolved per occurrence and stored nowhere
+  resourceAssignments:      RecurringBookingScheduleResourceAssignment[]   -- the child collection: one entry per CUSTOMER_CHOICE requirement of the service (keyed by `requirementId`, TD72), empty when none; automatic requirements are resolved per occurrence and stored nowhere
   version:                  int                      -- optimistic-concurrency counter (docs/DATABASE_SCHEMA.md)
   createdAt / updatedAt:    DateTime
 }

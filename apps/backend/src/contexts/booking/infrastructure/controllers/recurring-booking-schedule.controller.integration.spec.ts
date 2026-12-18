@@ -255,8 +255,17 @@ describe('RecurringBookingScheduleController (integration)', () => {
       })
       .expect(201);
     const id = created.id as string;
-    const unnamed = [{ resourceType: 'ROOM', resourceId }];
-    const named = [{ resourceType: 'ROOM', resourceId, resourceName: 'Sala Aurora' }];
+    const requirement = await ds
+      .getRepository(ServiceResourceRequirementEntity)
+      .findOneByOrFail({ tenantId, serviceId });
+    const pick = {
+      resourceType: 'ROOM',
+      resourceId,
+      requirementId: requirement.id,
+      requirementLabel: requirement.label ?? null,
+    };
+    const unnamed = [pick];
+    const named = [{ ...pick, resourceName: 'Sala Aurora' }];
 
     const asCustomer = await request(app.getHttpServer())
       .get(`/recurring-booking-schedules/${id}`)
@@ -1084,8 +1093,11 @@ describe('RecurringBookingScheduleController (integration)', () => {
         const rows = await ds
           .getRepository(RecurringBookingScheduleResourceAssignmentEntity)
           .find({ where: { tenantId, recurringScheduleId: body.id as string } });
+        const staffRequirement = await ds
+          .getRepository(ServiceResourceRequirementEntity)
+          .findOneByOrFail({ tenantId, serviceId, resourceType: ResourceType.STAFF });
         expect(rows.map((row) => [row.resourceId, row.resourceType, row.requirementId])).toEqual([
-          [staff, ResourceType.STAFF, null],
+          [staff, ResourceType.STAFF, staffRequirement.id],
         ]);
         const held = (resourceId: string) =>
           ds

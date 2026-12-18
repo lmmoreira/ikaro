@@ -1,6 +1,5 @@
 import { InMemoryResourceOccupancyRepository } from '../../../../test/repositories/booking/in-memory-resource-occupancy.repository';
 import { ResourceBuilder } from '../../../../test/builders/booking/index';
-import { RecurringBookingScheduleConflictError } from '../../domain/errors/recurring-booking-schedule.error';
 import { ResourceType } from '../../domain/resource.types';
 import { Resource } from '../../domain/resource.aggregate';
 import { ResourceOccupancyWindow } from '../ports/resource-occupancy-repository.port';
@@ -249,7 +248,7 @@ describe('planBundleOccurrences', () => {
       .withName(name)
       .build();
 
-  function plan(
+  function planFull(
     requirements: {
       selectionMode: 'CUSTOMER_CHOICE' | 'AUTO_ANY' | 'AUTO_FUNGIBLE_POOL' | 'NONE';
       resources: Resource[];
@@ -263,6 +262,13 @@ describe('planBundleOccurrences', () => {
       unavailableWindows,
       requirements,
     });
+  }
+
+  async function plan(
+    requirements: Parameters<typeof planFull>[0],
+    unavailableWindows: ResourceOccupancyWindow[] = [],
+  ) {
+    return (await planFull(requirements, unavailableWindows)).assignments;
   }
 
   beforeEach(() => {
@@ -335,15 +341,14 @@ describe('planBundleOccurrences', () => {
   it('reports every occurrence as a conflict when the requirements share too few resources', async () => {
     const sala = make(ResourceType.ROOM, 'Sala A');
 
-    const error = await plan([
+    const result = await planFull([
       { selectionMode: 'AUTO_ANY', resources: [sala] },
       { selectionMode: 'AUTO_FUNGIBLE_POOL', resources: [sala] },
-    ]).catch((caught: unknown) => caught);
+    ]);
 
-    expect(error).toBeInstanceOf(RecurringBookingScheduleConflictError);
-    expect(
-      (error as RecurringBookingScheduleConflictError).conflicts.map((c) => c.occurrenceStart),
-    ).toEqual(OCCURRENCES.map((o) => o.occurrenceStart));
+    expect(result.conflicts).toEqual(
+      OCCURRENCES.map((o) => ({ occurrenceStart: o.occurrenceStart, reason: 'OCCUPIED' })),
+    );
   });
 
   it('plans a NONE requirement on its single resource', async () => {
@@ -367,6 +372,76 @@ describe('planBundleOccurrences', () => {
       requirements: [{ selectionMode: 'AUTO_ANY', resources: [make(ResourceType.ROOM, 'Sala A')] }],
     });
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ assignments: [], conflicts: [] });
+  });
+
+  describe('requirements that share resources are assigned exactly', () => {
+    // Ids ascend A < B < C, the order every tie is broken in.
+    const [a, b, c] = ['A', 'B', 'C']
+      .map((name) => make(ResourceType.EQUIPMENT, `Equipamento ${name}`))
+      .sort((x, y) => x.id.localeCompare(y.id));
+    const auto = (resources: Resource[]) => ({ selectionMode: 'AUTO_ANY' as const, resources });
+
+    it('finds the assignment a greedy plan misses: the first requirement gives way to the others', async () => {
+      // Greedy hands A to the first requirement, C to the second and leaves the third nothing;
+      // B for the first, A and C for the others is valid.
+      const result = await planFull([auto([a, b]), auto([a, c]), auto([a, c])]);
+
+      expect(result.conflicts).toEqual([]);
+      for (const [first, second, third] of result.assignments) {
+        expect(first.id).toBe(b.id);
+        expect(new Set([second.id, third.id])).toEqual(new Set([a.id, c.id]));
+      }
+    });
+
+    it('keeps every requirement on its preferred resource when nothing is contested', async () => {
+      const result = await plan([auto([a, b, c]), auto([a, b, c])]);
+
+      expect(result.map(([first, second]) => [first.id, second.id])).toEqual(
+        OCCURRENCES.map(() => [a.id, b.id]),
+      );
+    });
+
+    it('refuses only the occurrences no assignment can serve', async () => {
+      const busy = (resource: Resource, occurrence: number): ResourceOccupancyWindow => ({
+        resourceId: resource.id,
+        startsAt: OCCURRENCES[occurrence].occurrenceStart,
+        endsAt: new Date(OCCURRENCES[occurrence].occurrenceStart.getTime() + 3_600_000),
+      });
+
+      const result = await planFull([auto([a, b]), auto([a, b])], [busy(a, 1), busy(a, 2)]);
+
+      expect(result.conflicts).toEqual([
+        { occurrenceStart: OCCURRENCES[1].occurrenceStart, reason: 'OCCUPIED' },
+        { occurrenceStart: OCCURRENCES[2].occurrenceStart, reason: 'OCCUPIED' },
+      ]);
+      expect(result.assignments[0].map((r) => r.id)).toEqual([a.id, b.id]);
+    });
+
+    it('refuses an occurrence in which a customer’s pick is unavailable', async () => {
+      const result = await planFull(
+        [{ selectionMode: 'CUSTOMER_CHOICE', resources: [a] }, auto([a, b])],
+        [
+          {
+            resourceId: a.id,
+            startsAt: OCCURRENCES[0].occurrenceStart,
+            endsAt: new Date(OCCURRENCES[0].occurrenceStart.getTime() + 3_600_000),
+          },
+        ],
+      );
+
+      expect(result.conflicts).toEqual([
+        { occurrenceStart: OCCURRENCES[0].occurrenceStart, reason: 'OCCUPIED' },
+      ]);
+    });
+
+    it('plans requirements that share nothing on their own, as before', async () => {
+      const result = await planFull([auto([a]), auto([b])]);
+
+      expect(result.conflicts).toEqual([]);
+      expect(result.assignments.map(([first, second]) => [first.id, second.id])).toEqual(
+        OCCURRENCES.map(() => [a.id, b.id]),
+      );
+    });
   });
 });

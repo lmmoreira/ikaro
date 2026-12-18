@@ -91,7 +91,13 @@ describe('GetRecurringBookingScheduleUseCase', () => {
       customerId: 'customer-a',
     });
 
-    expect(result).toEqual(toRecurringBookingScheduleResult(own, 'Sala Aurora', false));
+    expect(result).toEqual(
+      toRecurringBookingScheduleResult(
+        own,
+        { name: 'Sala Aurora', resourceRequirements: [] },
+        false,
+      ),
+    );
     expect(result.serviceName).toBe('Sala Aurora');
   });
 
@@ -120,7 +126,13 @@ describe('GetRecurringBookingScheduleUseCase', () => {
       const result = await useCase.execute({ scheduleId: pending.id, tenantId: TENANT });
 
       expect(result.resourceAssignments).toEqual([
-        { resourceType: ResourceType.ROOM, resourceId: room.id, resourceName: 'Sala Lumen' },
+        {
+          resourceType: ResourceType.ROOM,
+          resourceId: room.id,
+          resourceName: 'Sala Lumen',
+          requirementId: null,
+          requirementLabel: null,
+        },
       ]);
     });
 
@@ -136,7 +148,12 @@ describe('GetRecurringBookingScheduleUseCase', () => {
       });
 
       expect(result.resourceAssignments).toEqual([
-        { resourceType: ResourceType.ROOM, resourceId: room.id },
+        {
+          resourceType: ResourceType.ROOM,
+          resourceId: room.id,
+          requirementId: null,
+          requirementLabel: null,
+        },
       ]);
       expect(JSON.stringify(result)).not.toContain('Sala Lumen');
     });
@@ -149,7 +166,12 @@ describe('GetRecurringBookingScheduleUseCase', () => {
       const result = await useCase.execute({ scheduleId: own.id, tenantId: TENANT });
 
       expect(result.resourceAssignments).toEqual([
-        { resourceType: ResourceType.ROOM, resourceId: foreign.id },
+        {
+          resourceType: ResourceType.ROOM,
+          resourceId: foreign.id,
+          requirementId: null,
+          requirementLabel: null,
+        },
       ]);
     });
 

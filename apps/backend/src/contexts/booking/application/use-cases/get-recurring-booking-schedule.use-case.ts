@@ -57,7 +57,7 @@ export class GetRecurringBookingScheduleUseCase {
         : undefined;
     return toRecurringBookingScheduleResult(
       schedule,
-      service.name,
+      service,
       renewableIds.has(schedule.id),
       resourceNames,
     );

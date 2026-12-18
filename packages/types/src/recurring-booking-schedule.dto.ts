@@ -23,6 +23,12 @@ export interface RecurringScheduleResourceAssignment {
   // The picked resource's name, present only when a STAFF|MANAGER reads the schedule (the staff
   // approval screen, UC-071). A customer read never carries it: no resource name reaches a customer.
   resourceName?: string;
+  // The requirement of the service this pick fills (TD72). Null for a pick that predates
+  // requirement ids, or whose requirement was removed from the service since.
+  requirementId: string | null;
+  // The tenant's label of that requirement; null when it has none or `requirementId` is null.
+  // Unlike resourceName it is service configuration, so a customer read carries it too.
+  requirementLabel: string | null;
 }
 
 export interface RecurringBookingScheduleListItem {
@@ -59,10 +65,11 @@ export interface RecurringBookingScheduleListResponse {
   pagination: Pagination;
 }
 
-export interface RecurringScheduleResourceSelection {
-  resourceType: 'LOCATION' | 'STAFF' | 'ROOM' | 'EQUIPMENT';
-  resourceId: string;
-}
+// A pick on the request: by the id of the requirement it fills (TD72) or, until Story 7 removes
+// it, by resource type.
+export type RecurringScheduleResourceSelection =
+  | { requirementId: string; resourceId: string }
+  | { resourceType: 'LOCATION' | 'STAFF' | 'ROOM' | 'EQUIPMENT'; resourceId: string };
 
 // POST /recurring-booking-schedules — mirrors RequestRecurringBookingScheduleBodySchema in
 // @ikaro/validation (apps/web never consumes that package). `resourceSelections` has one entry per

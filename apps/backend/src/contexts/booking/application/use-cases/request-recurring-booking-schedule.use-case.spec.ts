@@ -40,6 +40,7 @@ import {
   RecurringBookingScheduleTermExceededError,
 } from '../../domain/errors/recurring-booking-schedule.error';
 import {
+  BookingResourceRequirementUnknownError,
   BookingResourceSelectionRequiredError,
   BookingScheduledInPastError,
   BookingServiceNotInTenantError,
@@ -393,6 +394,131 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
     expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
   });
 
+  describe('two choice requirements of one resource type (TD72)', () => {
+    let kitId: string;
+    let cameraId: string;
+    let serviceId: string;
+    let kitRequirementId: string;
+    let cameraRequirementId: string;
+
+    beforeEach(async () => {
+      const [kit, camera] = await Promise.all(
+        ['Lighting kit', 'Camera'].map(async (name) => {
+          const resource = new ResourceBuilder()
+            .withTenantId(TENANT)
+            .withType(ResourceType.EQUIPMENT)
+            .withName(name)
+            .build();
+          await resourceRepo.save(resource);
+          return resource;
+        }),
+      );
+      kitId = kit.id;
+      cameraId = camera.id;
+      const kitRequirement = ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: 'CUSTOMER_CHOICE',
+        label: 'Lighting kit',
+      });
+      const cameraRequirement = ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: 'CUSTOMER_CHOICE',
+        label: 'Camera',
+      });
+      kitRequirementId = kitRequirement.id;
+      cameraRequirementId = cameraRequirement.id;
+      serviceId = await seedService({ resourceRequirements: [kitRequirement, cameraRequirement] });
+    });
+
+    function requestWith(
+      resourceSelections: Parameters<
+        RequestRecurringBookingScheduleUseCase['execute']
+      >[0]['resourceSelections'],
+    ) {
+      return useCase.execute({
+        tenantId: TENANT,
+        tenantBookingWindow: TENANT_WINDOW,
+        correlationId: CORRELATION_ID,
+        timezone: TIMEZONE,
+        serviceId,
+        recurrence: {
+          frequency: 'WEEKLY',
+          daysOfWeek: ['tuesday'],
+          startTime: '10:00',
+          durationMinutes: 120,
+        },
+        startsOn: STARTS_ON,
+        endsOn: ENDS_ON,
+        resourceSelections,
+        actorType: 'CUSTOMER',
+        actorId: CUSTOMER_ID,
+      });
+    }
+
+    it('stores each pick under the requirement it names, whatever order the picks arrive in', async () => {
+      const result = await requestWith([
+        { requirementId: cameraRequirementId, resourceId: cameraId },
+        { requirementId: kitRequirementId, resourceId: kitId },
+      ]);
+
+      const saved = await scheduleRepo.findById(result.id, TENANT);
+      expect(
+        saved?.resourceAssignments.map(({ requirementId, resourceId }) => [
+          requirementId,
+          resourceId,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [kitRequirementId, kitId],
+          [cameraRequirementId, cameraId],
+        ]),
+      );
+      expect(saved?.resourceAssignments).toHaveLength(2);
+    });
+
+    it('holds both resources in every occurrence, each under its own requirement', async () => {
+      await requestWith([
+        { requirementId: kitRequirementId, resourceId: kitId },
+        { requirementId: cameraRequirementId, resourceId: cameraId },
+      ]);
+
+      const windows = await occupancyRepo.findActiveWindows(
+        TENANT,
+        [kitId, cameraId],
+        new Date(0),
+        new Date('2100-01-01T00:00:00Z'),
+      );
+      expect(windows.filter((w) => w.resourceId === kitId)).toHaveLength(5);
+      expect(windows.filter((w) => w.resourceId === cameraId)).toHaveLength(5);
+    });
+
+    it('refuses a pick by resource type, which two requirements make ambiguous', async () => {
+      await expect(
+        requestWith([
+          { resourceType: 'EQUIPMENT', resourceId: kitId },
+          { resourceType: 'EQUIPMENT', resourceId: cameraId },
+        ]),
+      ).rejects.toThrow(BookingResourceRequirementUnknownError);
+      expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
+    });
+
+    it('refuses a requirement id that the service does not hold, writing nothing', async () => {
+      await expect(
+        requestWith([
+          { requirementId: uuidv7(), resourceId: kitId },
+          { requirementId: cameraRequirementId, resourceId: cameraId },
+        ]),
+      ).rejects.toThrow(BookingResourceRequirementUnknownError);
+      expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
+    });
+
+    it('names the requirement that has no pick', async () => {
+      await expect(
+        requestWith([{ requirementId: kitRequirementId, resourceId: kitId }]),
+      ).rejects.toThrow(/Camera/);
+    });
+  });
+
   describe('a bundle (several resourceRequirements)', () => {
     let equipmentId: string;
 
@@ -444,11 +570,15 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       expect(result.status).toBe('ACTIVE');
       const saved = await scheduleRepo.findById(result.id, TENANT);
       expect(saved?.assignmentPolicy).toBe('FIXED_ASSIGNMENT');
+      const bundle = await serviceRepo.findById(serviceId, TENANT);
+      const roomRequirement = bundle!.resourceRequirements.find(
+        (r) => r.type === ResourceType.ROOM,
+      );
       expect(saved?.resourceAssignments).toEqual([
         expect.objectContaining({
           resourceId,
           resourceType: ResourceType.ROOM,
-          requirementId: null,
+          requirementId: roomRequirement!.id,
           requiredQuantityPosition: null,
         }),
       ]);

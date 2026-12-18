@@ -70,7 +70,13 @@ function schedule(
     status: 'PENDING_APPROVAL',
     assignmentPolicy: 'FIXED_ASSIGNMENT',
     resourceAssignments: [
-      { resourceType: 'ROOM', resourceId: 'room-1', resourceName: 'Sala Aurora' },
+      {
+        resourceType: 'ROOM',
+        resourceId: 'room-1',
+        resourceName: 'Sala Aurora',
+        requirementId: null,
+        requirementLabel: null,
+      },
     ],
     approvalHoldExpiresAt: '2099-08-11T12:30:00.000Z',
     createdAt: '2026-08-11T12:00:00.000Z',
@@ -208,8 +214,20 @@ describe('RecurringScheduleApprovalDetail — a pending request', () => {
     ready(
       schedule({
         resourceAssignments: [
-          { resourceType: 'ROOM', resourceId: 'room-1', resourceName: 'Sala Aurora' },
-          { resourceType: 'EQUIPMENT', resourceId: 'eq-1', resourceName: 'Projetor 2' },
+          {
+            resourceType: 'ROOM',
+            resourceId: 'room-1',
+            resourceName: 'Sala Aurora',
+            requirementId: null,
+            requirementLabel: null,
+          },
+          {
+            resourceType: 'EQUIPMENT',
+            resourceId: 'eq-1',
+            resourceName: 'Projetor 2',
+            requirementId: null,
+            requirementLabel: null,
+          },
         ],
       }),
     );
@@ -266,7 +284,18 @@ describe('RecurringScheduleApprovalDetail — a pending request', () => {
   });
 
   it('shows "Nome indisponível" for a pick the read did not name, instead of failing', () => {
-    ready(schedule({ resourceAssignments: [{ resourceType: 'ROOM', resourceId: 'room-1' }] }));
+    ready(
+      schedule({
+        resourceAssignments: [
+          {
+            resourceType: 'ROOM',
+            resourceId: 'room-1',
+            requirementId: null,
+            requirementLabel: null,
+          },
+        ],
+      }),
+    );
 
     renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />);
 

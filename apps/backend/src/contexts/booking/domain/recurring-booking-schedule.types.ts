@@ -57,6 +57,8 @@ export interface RecurringBookingScheduleProps {
 export interface RequestRecurringBookingScheduleResourceAssignmentInput {
   resourceId: string;
   resourceType: ResourceType;
+  // buildResourceAssignments() always records the requirement a pick fills (TD72 Story 3); null
+  // is the legacy shape (rows from before the backfill, or after the requirement was removed).
   requirementId: string | null;
   requiredQuantityPosition: number | null;
 }
