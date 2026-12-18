@@ -70,6 +70,15 @@ export function assertResourceRequirementsAvailable(
   assertCombinedDemandSatisfiable(requirements, activeResourceIdsByType, fieldPrefix);
 }
 
+// The request positions of each type, in request order.
+function groupIndexesByType(requirements: ResourceRequirement[]): Map<ResourceType, number[]> {
+  const indexesByType = new Map<ResourceType, number[]>();
+  requirements.forEach((requirement, index) => {
+    indexesByType.set(requirement.type, [...(indexesByType.get(requirement.type) ?? []), index]);
+  });
+  return indexesByType;
+}
+
 function rowField(fieldPrefix: string, index: number, property: string): string {
   return `${fieldPrefix}.${index}.${property}`;
 }
@@ -77,10 +86,9 @@ function rowField(fieldPrefix: string, index: number, property: string): string 
 // The rules that need no resource lookup: how many, which type may repeat, and how a repeated
 // type tells its requirements apart.
 function assertRequirementSetShape(requirements: ResourceRequirement[], fieldPrefix: string): void {
-  const indexesByType = new Map<ResourceType, number[]>();
+  const indexesByType = groupIndexesByType(requirements);
   let units = 0;
   requirements.forEach((requirement, index) => {
-    indexesByType.set(requirement.type, [...(indexesByType.get(requirement.type) ?? []), index]);
     units += requirement.requiredQuantity;
     if (units > MAX_REQUIREMENT_UNITS) {
       throw new ResourceRequirementSetInvalidError(
@@ -141,11 +149,7 @@ function assertCombinedDemandSatisfiable(
   activeResourceIdsByType: ActiveResourceIdsByType,
   fieldPrefix: string,
 ): void {
-  const indexesByType = new Map<ResourceType, number[]>();
-  requirements.forEach((requirement, index) => {
-    indexesByType.set(requirement.type, [...(indexesByType.get(requirement.type) ?? []), index]);
-  });
-  for (const [type, indexes] of indexesByType) {
+  for (const [type, indexes] of groupIndexesByType(requirements)) {
     if (indexes.length < 2) continue;
     const activeIds = [...(activeResourceIdsByType.get(type) ?? [])];
     const units = indexes.flatMap((index) => {
