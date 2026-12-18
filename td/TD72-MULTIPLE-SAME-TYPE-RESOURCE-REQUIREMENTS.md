@@ -229,7 +229,7 @@ Scope:
 - **Independent review:** Codex, 2 rounds. Round 1 BLOCKED_NEEDS_DECISION (3 Critical, 4 Important, 1 Minor): the audit-mutation and legacy-grouping findings, the interval-aware matching scope, the synthetic requirement, the fixture constraint and the missing files and tests were accepted; the cap claim was withdrawn. Round 2 (delta) CHANGES_REQUESTED (3 Critical, 3 Important, 1 Minor): `preferFreeResources` is not a feasibility graph, A to B to A staleness and the fallback join keyed without the requirement were accepted and reworked into decisions 2 and 3; the reworked design was not re-reviewed (two-round ceiling). No point is contested.
 - **Not verified:** the exact migration timestamp (next free after `1748500000055`, recheck on the day); whether `Service.reconstitute` plus the entity builders can seed two same-type rows once the constraints are dropped; the exact callers of the combinator in `availability-summary.helpers.ts`; the count of web fixtures needing `requirementId` and `label`; the rolling-deploy window in which an old revision can still write a NULL-requirement row (staging only, no drain gate, as in Story 0 decision 10).
 
-### Story 2 — Booking read side and operations keyed by requirement
+### Story 2 — Booking read side and operations keyed by requirement ✅ Done
 
 **Agent:** backend-ts + bff-ts
 **Complexity:** M
