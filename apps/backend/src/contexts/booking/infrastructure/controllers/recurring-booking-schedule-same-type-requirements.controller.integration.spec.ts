@@ -3,6 +3,8 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ServiceResourceRequirementEntityBuilder } from '../../../../test/builders/booking/index';
 import { CustomerEntityBuilder } from '../../../../test/builders/customer/index';
+import { StaffEntityBuilder } from '../../../../test/builders/staff';
+import { StaffEntity } from '../../../staff/infrastructure/entities/staff.entity';
 import { ResourceType } from '../../domain/resource.types';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { actorHeaders } from '../../../../test/utils/actor-headers';
@@ -22,6 +24,7 @@ import { ServiceResourceRequirementEntity } from '../entities/service-resource-r
 const TEST_KEY = 'recur-same-type-key-booking-xxxxx'; // 33 chars
 const CUSTOMER_ID = '20000000-0000-4000-8000-000000000a73';
 const MANAGER_ID = '30000000-0000-4000-8000-000000000a73';
+const STAFF_ID = '30000000-0000-4000-8000-000000000a74';
 
 // Every schedule recurs on Tuesdays, four weeks: five occurrences, both ends included.
 const STARTS_ON = nextWeekday(2);
@@ -63,6 +66,16 @@ describe('Recurring schedules — requirements of the same type (integration)', 
     const run = Date.now().toString(36);
     tenantId = await createTenant(`recurring-same-type-a-${run}`);
     otherTenantId = await createTenant(`recurring-same-type-b-${run}`);
+    await ds
+      .getRepository(StaffEntity)
+      .save(
+        new StaffEntityBuilder()
+          .withTenantId(tenantId)
+          .withId(STAFF_ID)
+          .withEmail(`staff-${run}@recurring-same-type.test`)
+          .withIsActive(true)
+          .build(),
+      );
     await ds
       .getRepository(CustomerEntity)
       .save(
@@ -420,6 +433,41 @@ describe('Recurring schedules — requirements of the same type (integration)', 
       expect(await scheduleBookingIds(scheduleId)).toHaveLength(0);
     });
 
+    it('refuses the approval, holding nothing, when the requirement of a pick was retyped', async () => {
+      const { scheduleId, serviceId, requirementIds } = await pendingRequest();
+      const { body: room } = await request(app.getHttpServer())
+        .post('/resources')
+        .set(actorHeaders(tenantId, MANAGER_ID, 'MANAGER'))
+        .send({ type: 'ROOM', name: `Retyped room ${serviceCounter}` })
+        .expect(201);
+      await request(app.getHttpServer())
+        .patch(`/services/${serviceId}/resource-requirements`)
+        .set(actorHeaders(tenantId, MANAGER_ID, 'MANAGER'))
+        .send({
+          resourceRequirements: [
+            {
+              id: requirementIds[0],
+              type: 'ROOM',
+              selectionMode: 'CUSTOMER_CHOICE',
+              resourcePoolIds: [room.id],
+              requiredQuantity: 1,
+              label: 'Lighting kit',
+            },
+          ],
+        })
+        .expect(200);
+      const [kept] = await ds.query(
+        `SELECT id, resource_type FROM booking.service_resource_requirements WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, requirementIds[0]],
+      );
+      expect(kept).toEqual({ id: requirementIds[0], resource_type: 'ROOM' });
+
+      const res = await decide(scheduleId, 'approve');
+
+      expect(res.status).toBe(422);
+      expect(await scheduleBookingIds(scheduleId)).toHaveLength(0);
+    });
+
     it('approves with the remaining pick when the other requirement was removed', async () => {
       const { scheduleId, serviceId, requirementIds, resourceIds } = await pendingRequest();
       await request(app.getHttpServer())
@@ -445,6 +493,39 @@ describe('Recurring schedules — requirements of the same type (integration)', 
       expect(held).toHaveLength(5);
       expect(held.every((r) => r.requirement_id === requirementIds[0])).toBe(true);
     });
+  });
+
+  it('lets staff request on behalf of a customer with the same id picks', async () => {
+    const { serviceId, requirementIds, resourceIds } = await seedService();
+
+    const { body } = await request(app.getHttpServer())
+      .post('/recurring-booking-schedules')
+      .set(actorHeaders(tenantId, STAFF_ID, 'STAFF'))
+      .send({
+        serviceId,
+        customerId: CUSTOMER_ID,
+        recurrence: {
+          frequency: 'WEEKLY',
+          daysOfWeek: ['tuesday'],
+          startTime: '10:00',
+          durationMinutes: 60,
+        },
+        resourceSelections: [
+          { requirementId: requirementIds[1], resourceId: resourceIds[1] },
+          { requirementId: requirementIds[0], resourceId: resourceIds[0] },
+        ],
+        startsOn: STARTS_ON,
+        endsOn: ENDS_ON,
+      })
+      .expect(201);
+
+    expect(body.status).toBe('ACTIVE');
+    expect(await storedPicks(body.id)).toEqual(
+      expect.arrayContaining([
+        { resource_id: resourceIds[0], requirement_id: requirementIds[0] },
+        { resource_id: resourceIds[1], requirement_id: requirementIds[1] },
+      ]),
+    );
   });
 
   it('accepts the legacy resource-type pick while the type names exactly one requirement', async () => {

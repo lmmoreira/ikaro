@@ -46,7 +46,7 @@ Content-Type: application/json
 ### Request a schedule naming the requirement each pick fills (TD72 — the form to use once a service
 ### can hold two requirements of one resource type; the resourceType entry above is the legacy form,
 ### accepted only where the type names exactly one requirement)
-# {{requirementId}} is the id of a CUSTOMER_CHOICE requirement, from GET /public/services/:id/resource-requirements
+# {{requirementId}} is the id of a CUSTOMER_CHOICE requirement, from GET /services/:id/resource-options
 POST {{baseUrl}}/recurring-booking-schedules
 X-Tenant-ID: {{tenantId}}
 X-Actor-ID: {{customerId}}
