@@ -1066,6 +1066,7 @@ describe('TypeOrmResourceOccupancyRepository (integration)', () => {
             bookingId: future.bookingId,
             bookingLineId: future.lineId,
             resourceType: ResourceType.LOCATION,
+            requirementId: null,
             legIndex: null,
             startsAt: at(12),
             endsAt: at(13),

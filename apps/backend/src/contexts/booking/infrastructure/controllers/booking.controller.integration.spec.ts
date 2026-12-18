@@ -644,7 +644,10 @@ describe('BookingController (integration)', () => {
           .expect(200);
 
         const { body: after } = await detail(created.bookingId).expect(200);
-        expect(after.resources).toEqual(before.resources);
+        // The assignment still resolves by its requirement id; only the label the edit gave it shows.
+        expect(after.resources).toEqual(
+          before.resources.map((row: object) => ({ ...row, requirementLabel: 'Stylist' })),
+        );
         expect(await assignmentsOf()).toEqual(assignmentsBefore);
       });
 
