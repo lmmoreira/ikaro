@@ -1,7 +1,12 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { ServiceResourceRequirementEntityBuilder } from '../../../../test/builders/booking/index';
+import {
+  ScheduleClosureEntityBuilder,
+  ServiceResourceRequirementEntityBuilder,
+} from '../../../../test/builders/booking/index';
+import { seedOccupiedBlockWithSpec } from '../../../../test/utils/seed-resource-occupancy';
+import { ScheduleClosureEntity } from '../entities/schedule-closure.entity';
 import { CustomerEntityBuilder } from '../../../../test/builders/customer/index';
 import { StaffEntityBuilder } from '../../../../test/builders/staff';
 import { StaffEntity } from '../../../staff/infrastructure/entities/staff.entity';
@@ -118,6 +123,25 @@ describe('Recurring schedules — requirements of the same type (integration)', 
     );
     return fixture;
   }
+
+  // Two automatic same-type requirements over a pool of three resources.
+  const createSameTypeThree = async (): Promise<SameTypeService> => {
+    serviceCounter += 1;
+    const fixture = await createSameTypeService(app, ds, {
+      tenantId,
+      actorId: MANAGER_ID,
+      resourceCount: 3,
+      mode: 'AUTO_ANY',
+      resourceNamePrefix: `Recurring three ${serviceCounter}`,
+    });
+    await ds
+      .getRepository(ServiceEntity)
+      .update(
+        { tenantId, id: fixture.serviceId },
+        { recurrenceEligible: true, defaultApprovalMode: 'AUTO_CONFIRM', bufferAfterMinutes: 0 },
+      );
+    return fixture;
+  };
 
   const requestSchedule = (
     serviceId: string,
@@ -605,5 +629,189 @@ describe('Recurring schedules — requirements of the same type (integration)', 
       expect(held.filter((row) => row.requirement_id === requirementId)).toHaveLength(5);
     }
     expect(new Set(held.map((row) => row.resource_id))).toEqual(new Set([a, b, c]));
+  });
+
+  // What the business expects when one occurrence of the term cannot be served: the whole request
+  // is refused with 409 BOOKING_RECURRING_SCHEDULE_CONFLICT listing every occurrence that failed,
+  // nothing is written and nothing is held (UC-070 step 2, UC-071).
+  describe('an occurrence the term cannot serve (TD72)', () => {
+    const occurrenceStart = (index: number) =>
+      new Date(`${addDays(STARTS_ON, 7 * index)}T13:00:00.000Z`);
+
+    // Another booking holds `resourceId` for an hour from `startsAt`.
+    const occupy = (resourceId: string, startsAt: Date, minutesBefore = 0) =>
+      seedOccupiedBlockWithSpec(ds, tenantId, resourceId, {
+        resourceType: ResourceType.EQUIPMENT,
+        lockState: 'COMMITTED',
+        startsAt: new Date(startsAt.getTime() - minutesBefore * 60_000),
+        endsAt: new Date(startsAt.getTime() + 60 * 60_000),
+      });
+
+    const scheduleCount = async (serviceId: string): Promise<number> => {
+      const [{ count }] = await ds.query(
+        `SELECT count(*)::int AS count FROM booking.recurring_booking_schedules WHERE tenant_id = $1 AND service_id = $2`,
+        [tenantId, serviceId],
+      );
+      return count;
+    };
+
+    const heldBy = async (resourceIds: string[]): Promise<number> => {
+      const [{ count }] = await ds.query(
+        `SELECT count(*)::int AS count FROM booking.resource_occupancy ro
+          JOIN booking.booking_line_resource_assignments bla
+            ON bla.tenant_id = ro.tenant_id AND bla.id = ro.booking_line_resource_assignment_id
+          JOIN booking.bookings b ON b.tenant_id = bla.tenant_id AND b.id = (
+            SELECT bl.booking_id FROM booking.booking_lines bl
+             WHERE bl.tenant_id = bla.tenant_id AND bl.line_id = bla.booking_line_id)
+         WHERE ro.tenant_id = $1 AND ro.resource_id = ANY($2) AND b.recurring_schedule_id IS NOT NULL`,
+        [tenantId, resourceIds],
+      );
+      return count;
+    };
+
+    const expectOneConflict = (body: { code: string; conflicts: unknown[] }, index: number) => {
+      expect(body.code).toBe('BOOKING_RECURRING_SCHEDULE_CONFLICT');
+      expect(body.conflicts).toEqual([
+        { occurrenceStart: occurrenceStart(index).toISOString(), reason: 'OCCUPIED' },
+      ]);
+    };
+
+    it('refuses the whole term, holding nothing, when the lighting kit the customer picked is busy in one occurrence', async () => {
+      const { serviceId, requirementIds, resourceIds } = await seedService();
+      await occupy(resourceIds[0], occurrenceStart(2));
+
+      const res = await requestSchedule(serviceId, [
+        { requirementId: requirementIds[0], resourceId: resourceIds[0] },
+        { requirementId: requirementIds[1], resourceId: resourceIds[1] },
+      ]).expect(409);
+
+      expectOneConflict(res.body, 2);
+      expect(await scheduleCount(serviceId)).toBe(0);
+      expect(await heldBy(resourceIds)).toBe(0);
+    });
+
+    it('refuses the whole term when the camera, the second equipment, is the busy one, and the free kit is not held', async () => {
+      const { serviceId, requirementIds, resourceIds } = await seedService();
+      await occupy(resourceIds[1], occurrenceStart(3));
+
+      const res = await requestSchedule(serviceId, [
+        { requirementId: requirementIds[0], resourceId: resourceIds[0] },
+        { requirementId: requirementIds[1], resourceId: resourceIds[1] },
+      ]).expect(409);
+
+      expectOneConflict(res.body, 3);
+      expect(await scheduleCount(serviceId)).toBe(0);
+      expect(await heldBy([resourceIds[0]])).toBe(0);
+    });
+
+    it('treats a block that only overlaps the start of one occurrence as a conflict', async () => {
+      const { serviceId, requirementIds, resourceIds } = await seedService();
+      await occupy(resourceIds[1], occurrenceStart(1), 30);
+
+      const res = await requestSchedule(serviceId, [
+        { requirementId: requirementIds[0], resourceId: resourceIds[0] },
+        { requirementId: requirementIds[1], resourceId: resourceIds[1] },
+      ]).expect(409);
+
+      expectOneConflict(res.body, 1);
+    });
+
+    it('does not mind a busy resource the customer did not pick', async () => {
+      const { serviceId, requirementIds, resourceIds } = await seedService();
+      const spare = await createEquipmentResource(
+        app,
+        tenantId,
+        MANAGER_ID,
+        `Spare ${serviceCounter}`,
+      );
+      await occupy(spare, occurrenceStart(2));
+
+      await requestSchedule(serviceId, [
+        { requirementId: requirementIds[0], resourceId: resourceIds[0] },
+        { requirementId: requirementIds[1], resourceId: resourceIds[1] },
+      ]).expect(201);
+    });
+
+    it('refuses an occurrence of two automatic requirements when only one of their two resources is free, and lists that occurrence alone', async () => {
+      const { serviceId, resourceIds } = await seedService(tenantId, 'AUTO_ANY');
+      await occupy(resourceIds[0], occurrenceStart(2));
+
+      const res = await requestSchedule(serviceId, []).expect(409);
+
+      expectOneConflict(res.body, 2);
+      expect(await scheduleCount(serviceId)).toBe(0);
+      expect(await heldBy(resourceIds)).toBe(0);
+    });
+
+    it('accepts the term while a third equipment covers the busy one, and that occurrence holds the two free resources', async () => {
+      const { serviceId, requirementIds, resourceIds } = await createSameTypeThree();
+      await occupy(resourceIds[0], occurrenceStart(2));
+
+      const { body } = await requestSchedule(serviceId, []).expect(201);
+
+      expect(body.status).toBe('ACTIVE');
+      const bookingIds = await scheduleBookingIds(body.id);
+      const [third] = await ds.query(
+        `SELECT id FROM booking.bookings WHERE tenant_id = $1 AND recurring_schedule_id = $2 AND scheduled_at = $3`,
+        [tenantId, body.id, occurrenceStart(2)],
+      );
+      const held = await occupancyOf([third.id]);
+      expect(held.map((row) => row.resource_id).sort()).toEqual(
+        [resourceIds[1], resourceIds[2]].sort(),
+      );
+      expect(new Set(held.map((row) => row.requirement_id))).toEqual(new Set(requirementIds));
+      expect(bookingIds).toHaveLength(5);
+    });
+
+    it('lists a busy occurrence and a closed day together, ordered by date', async () => {
+      const { serviceId, requirementIds, resourceIds } = await seedService();
+      await occupy(resourceIds[0], occurrenceStart(1));
+      const closedDate = addDays(STARTS_ON, 28);
+      await ds
+        .getRepository(ScheduleClosureEntity)
+        .save(
+          new ScheduleClosureEntityBuilder().withTenantId(tenantId).withDate(closedDate).build(),
+        );
+      try {
+        const res = await requestSchedule(serviceId, [
+          { requirementId: requirementIds[0], resourceId: resourceIds[0] },
+          { requirementId: requirementIds[1], resourceId: resourceIds[1] },
+        ]).expect(409);
+
+        expect(res.body.conflicts).toEqual([
+          { occurrenceStart: occurrenceStart(1).toISOString(), reason: 'OCCUPIED' },
+          { occurrenceStart: occurrenceStart(4).toISOString(), reason: 'CLOSED' },
+        ]);
+        expect(await scheduleCount(serviceId)).toBe(0);
+      } finally {
+        await ds.getRepository(ScheduleClosureEntity).delete({ tenantId, date: closedDate });
+      }
+    });
+
+    it('refuses the approval, booking and holding nothing, when a picked resource got busy while the request waited', async () => {
+      const fixture = await seedService();
+      await ds
+        .getRepository(ServiceEntity)
+        .update({ tenantId, id: fixture.serviceId }, { defaultApprovalMode: 'MANUAL_APPROVAL' });
+      const { body } = await requestSchedule(fixture.serviceId, [
+        { requirementId: fixture.requirementIds[0], resourceId: fixture.resourceIds[0] },
+        { requirementId: fixture.requirementIds[1], resourceId: fixture.resourceIds[1] },
+      ]).expect(201);
+      await occupy(fixture.resourceIds[1], occurrenceStart(2));
+
+      const res = await request(app.getHttpServer())
+        .post(`/recurring-booking-schedules/${body.id}/approve`)
+        .set(actorHeaders(tenantId, MANAGER_ID, 'MANAGER'))
+        .expect(409);
+
+      expectOneConflict(res.body, 2);
+      expect(await scheduleBookingIds(body.id)).toHaveLength(0);
+      expect(await heldBy(fixture.resourceIds)).toBe(0);
+      const [{ status }] = await ds.query(
+        `SELECT status FROM booking.recurring_booking_schedules WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, body.id],
+      );
+      expect(status).toBe('PENDING_APPROVAL');
+    });
   });
 });
