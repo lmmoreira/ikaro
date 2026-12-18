@@ -890,6 +890,113 @@ describe('Same-type requirements — booking and availability (integration)', ()
       expect(reassigned[0].data['newResourceName']).toEqual(expect.any(String));
     });
 
+    const resolveReassign = (exceptionId: string, target: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/scheduling-exceptions/resolve')
+        .set(asManager())
+        .send({ exceptionIds: [exceptionId], resolutionType: 'REASSIGN', target });
+
+    const openEntryOf = async (bookingId: string) => {
+      const open = await request(app.getHttpServer())
+        .get('/scheduling-exceptions?status=OPEN')
+        .set(asManager())
+        .expect(200);
+      return (open.body.items as { id: string; affectedId: string }[]).find(
+        (item) => item.affectedId === bookingId,
+      )!;
+    };
+
+    it('a REASSIGN of a booking written before TD72 (NULL requirement id) still moves it, through the unambiguous type', async () => {
+      const service = await createSameTypeService(tenantAId, 3, 'AUTO_ANY');
+      await ds.query(
+        `DELETE FROM booking.service_resource_requirements WHERE tenant_id = $1 AND id = $2`,
+        [tenantAId, service.requirementIds[1]],
+      );
+      const booked = await book(
+        tenantAId,
+        service.serviceId,
+        nextSlot(),
+        'legado-reatribui@same.test',
+      ).expect(201);
+      const bookingId = booked.body.bookingId as string;
+      await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/approve`)
+        .set(asManager())
+        .expect(200);
+      await ds.query(
+        `UPDATE booking.booking_line_resource_assignments a SET requirement_id = NULL
+           FROM booking.booking_lines l
+          WHERE l.tenant_id = a.tenant_id AND l.line_id = a.booking_line_id AND l.booking_id = $1`,
+        [bookingId],
+      );
+      const [source] = await assignments(tenantAId, bookingId);
+      await request(app.getHttpServer())
+        .delete(`/resources/${source.resource_id}`)
+        .set(asManager())
+        .expect(204);
+      const entry = await openEntryOf(bookingId);
+
+      const { body } = await resolveReassign(entry.id, { mode: 'AUTO' }).expect(200);
+
+      expect(body.results[0].outcome).toBe('RESOLVED');
+      const live = await ds.query(
+        `SELECT ro.resource_id
+           FROM booking.resource_occupancy ro
+           JOIN booking.booking_line_resource_assignments a
+             ON a.tenant_id = ro.tenant_id AND a.id = ro.booking_line_resource_assignment_id
+           JOIN booking.booking_lines l ON l.tenant_id = a.tenant_id AND l.line_id = a.booking_line_id
+          WHERE ro.tenant_id = $1 AND l.booking_id = $2`,
+        [tenantAId, bookingId],
+      );
+      expect(live).toHaveLength(1);
+      expect(service.resourceIds).toContain(live[0].resource_id);
+      expect(live[0].resource_id).not.toBe(source.resource_id);
+    });
+
+    it("refuses another tenant's resource as an explicit REASSIGN target and leaves the booking's occupancy intact", async () => {
+      const own = await createSameTypeService(tenantAId, 3, 'AUTO_ANY');
+      const foreign = await createSameTypeService(tenantBId, 3, 'AUTO_ANY');
+      const bookingId = await approvedGuestBooking(own, 'auto', 'alvo-externo@same.test');
+      const [source] = await assignments(tenantAId, bookingId);
+      await request(app.getHttpServer())
+        .delete(`/resources/${source.resource_id}`)
+        .set(asManager())
+        .expect(204);
+      const entry = await openEntryOf(bookingId);
+      const occupiedBefore = await ds.query(
+        `SELECT ro.resource_id FROM booking.resource_occupancy ro
+           JOIN booking.booking_line_resource_assignments a
+             ON a.tenant_id = ro.tenant_id AND a.id = ro.booking_line_resource_assignment_id
+           JOIN booking.booking_lines l ON l.tenant_id = a.tenant_id AND l.line_id = a.booking_line_id
+          WHERE ro.tenant_id = $1 AND l.booking_id = $2 ORDER BY ro.resource_id`,
+        [tenantAId, bookingId],
+      );
+
+      const { body } = await resolveReassign(entry.id, {
+        resourceId: foreign.resourceIds[0],
+      }).expect(200);
+
+      expect(body.results[0]).toMatchObject({
+        outcome: 'STILL_OPEN',
+        errorCode: 'BOOKING_EXCEPTION_REASSIGN_TARGET_INVALID',
+      });
+      const occupiedAfter = await ds.query(
+        `SELECT ro.resource_id FROM booking.resource_occupancy ro
+           JOIN booking.booking_line_resource_assignments a
+             ON a.tenant_id = ro.tenant_id AND a.id = ro.booking_line_resource_assignment_id
+           JOIN booking.booking_lines l ON l.tenant_id = a.tenant_id AND l.line_id = a.booking_line_id
+          WHERE ro.tenant_id = $1 AND l.booking_id = $2 ORDER BY ro.resource_id`,
+        [tenantAId, bookingId],
+      );
+      expect(occupiedAfter).toEqual(occupiedBefore);
+      expect(
+        await ds.query(
+          `SELECT 1 FROM booking.resource_occupancy WHERE tenant_id = $1 AND resource_id = $2`,
+          [tenantBId, foreign.resourceIds[0]],
+        ),
+      ).toHaveLength(0);
+    });
+
     it("never shows another tenant's booking detail or worklist entry", async () => {
       const service = await createSameTypeService(tenantAId, 2, 'AUTO_ANY');
       const bookingId = await approvedGuestBooking(service, 'auto', 'isolado@same.test');

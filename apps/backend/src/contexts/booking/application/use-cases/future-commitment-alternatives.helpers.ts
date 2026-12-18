@@ -40,8 +40,8 @@ export interface AssignmentRequirementRef {
 
 // The requirement of `service` that an assignment filled — the service's flat requirement, or the
 // named leg's. An id names it exactly; an id the service no longer holds (the requirement was
-// edited away) and a service that no longer declares one for the type give null. A row written
-// before TD72 has no id: while a service held one requirement per type, the type named it, so it
+// edited away, or kept with another type) and a service that no longer declares one for the type
+// give null. A row written before TD72 has no id: while a service held one requirement per type, the type named it, so it
 // still does when exactly one requirement of that type exists, and is ambiguous (null) when two do.
 export function findRequirementForAssignment(
   service: Service | undefined,
@@ -49,7 +49,12 @@ export function findRequirementForAssignment(
   ref: AssignmentRequirementRef,
 ): ResourceRequirement | null {
   const requirements = requirementsOf(service, legIndex);
-  if (ref.requirementId) return requirements.find((r) => r.id === ref.requirementId) ?? null;
+  if (ref.requirementId) {
+    // An edit can keep an id and change its type: the row's resource is then not what the
+    // requirement now describes, so its disclosure and pool never apply to it.
+    const byId = requirements.find((r) => r.id === ref.requirementId);
+    return byId && byId.type === ref.resourceType ? byId : null;
+  }
   const sameType = requirements.filter((r) => r.type === ref.resourceType);
   return sameType.length === 1 ? sameType[0] : null;
 }

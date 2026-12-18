@@ -89,6 +89,12 @@ describe('findRequirementForAssignment', () => {
       expect(findRequirementForAssignment(service, null, ref)).toBeNull();
     });
 
+    it('treats an id kept with another type as undeclared: the row recorded a different resource type', () => {
+      const ref = { requirementId: kit.id, resourceType: ResourceType.STAFF };
+
+      expect(findRequirementForAssignment(service, null, ref)).toBeNull();
+    });
+
     it('treats a legacy row (no id) as ambiguous and returns null', () => {
       expect(
         findRequirementForAssignment(service, null, legacy(ResourceType.EQUIPMENT)),
