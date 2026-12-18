@@ -15,6 +15,7 @@ import {
   ClassResourceSlotDuplicateTypeError,
   ClassResourceSlotResourceNotActiveError,
   ResourceRequirementInvalidError,
+  ResourceRequirementSetInvalidError,
   ServiceBookingPolicyInvalidError,
   ServiceBufferAfterMinutesInvalidError,
   ServiceDeactivatedError,
@@ -48,6 +49,11 @@ function leg(legIndex: number, type: ResourceType = ResourceType.ROOM): ServiceL
 // None of these tests exercise resourcePoolIds, so a single placeholder id per type is enough.
 function activeIds(...types: ResourceType[]): ActiveResourceIdsByType {
   return new Map(types.map((type) => [type, new Set(['resource-1'])]));
+}
+
+// Two active resources of a type, so two requirements of that type can both be filled.
+function twoActiveIds(...types: ResourceType[]): ActiveResourceIdsByType {
+  return new Map(types.map((type) => [type, new Set(['resource-1', 'resource-2'])]));
 }
 
 function policy(overrides: Partial<ServiceBookingPolicyProps> = {}): ServiceBookingPolicyProps {
@@ -560,13 +566,29 @@ describe('Service', () => {
       ).toThrow(BookingServiceBookingModelMismatchError);
     });
 
-    it('rejects a duplicate resource type within the bundle', () => {
+    it('rejects a repeated resource type whose requirements have no labels (TD72)', () => {
       expect(() =>
         service.setResourceRequirements(
           [requirement(ResourceType.STAFF), requirement(ResourceType.STAFF)],
-          activeIds(ResourceType.STAFF),
+          twoActiveIds(ResourceType.STAFF),
         ),
-      ).toThrow(ResourceRequirementInvalidError);
+      ).toThrow(ResourceRequirementSetInvalidError);
+    });
+
+    it('accepts two labelled requirements of one type and keeps both ids on a second save (TD72)', () => {
+      const labelled = [
+        { ...requirement(ResourceType.EQUIPMENT), label: 'Lighting kit' },
+        { ...requirement(ResourceType.EQUIPMENT), label: 'Camera' },
+      ];
+      service.setResourceRequirements(labelled, twoActiveIds(ResourceType.EQUIPMENT));
+      const ids = service.resourceRequirements.map((r) => r.id);
+
+      service.setResourceRequirements(
+        labelled.map((item, index) => ({ ...item, id: ids[index] })),
+        twoActiveIds(ResourceType.EQUIPMENT),
+      );
+
+      expect(service.resourceRequirements.map((r) => r.id)).toEqual(ids);
     });
 
     it('keeps the requirement ids when the same requirements are set again, and mints one for a new type (TD72)', () => {
@@ -690,6 +712,29 @@ describe('Service', () => {
         .build();
       expect(() => sessionService.setLegs([leg(0), leg(1)], activeIds(ResourceType.ROOM))).toThrow(
         BookingServiceBookingModelMismatchError,
+      );
+    });
+
+    it('names the leg by its legIndex when legs are submitted out of order (TD72)', () => {
+      const repeated = (legIndex: number) => ({
+        ...leg(legIndex, ResourceType.EQUIPMENT),
+        resourceRequirements: [
+          { type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' as const },
+          { type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' as const },
+        ],
+      });
+      const legs = [repeated(1), leg(0, ResourceType.EQUIPMENT)];
+
+      let thrown: unknown;
+      try {
+        service.setLegs(legs, twoActiveIds(ResourceType.EQUIPMENT));
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBeInstanceOf(ResourceRequirementSetInvalidError);
+      expect((thrown as ResourceRequirementSetInvalidError).field).toBe(
+        'legs.1.resourceRequirements.0.label',
       );
     });
 

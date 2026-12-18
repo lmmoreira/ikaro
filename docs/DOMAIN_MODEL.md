@@ -391,6 +391,12 @@ ResourceRequirement {
                                                                      -- resources atomically (variable-duration multi-unit case)
 }
 
+-- A flat service or a leg may hold several ResourceRequirements of one type (TD72). Invariants
+-- (resource-requirement-availability.ts): <= 4 per type and a total requiredQuantity <= 8; at most one
+-- LOCATION; every requirement of a type listed more than once has a label, unique within the type
+-- (trimmed, case-insensitive); and the requirements of one type can all be filled at once from their
+-- pools, one resource filling only one of them. SESSION classResourceSlots keep one slot per type.
+
 ServiceLeg {
   id:                           uuid                    -- stable identity (TD72), kept across edits
   legIndex:                     int

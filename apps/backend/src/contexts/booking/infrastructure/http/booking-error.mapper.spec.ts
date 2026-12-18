@@ -48,6 +48,7 @@ import {
   InvalidBookingTransitionError,
   ResourceNotActiveError,
   ResourceRequirementInvalidError,
+  ResourceRequirementSetInvalidError,
   ScheduleAlreadyClosedError,
   ScheduleClosureNotFoundError,
   ServiceBookingPolicyInvalidError,
@@ -256,6 +257,17 @@ describe('mapBookingError', () => {
     const err = call(new ResourceRequirementInvalidError('quantity-must-be-positive'));
     expect(err).toBeInstanceOf(HttpException);
     expect(err.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
+  });
+
+  it('maps ResourceRequirementSetInvalidError to 422 with its own code and field (TD72)', () => {
+    const err = call(
+      new ResourceRequirementSetInvalidError('label-required', 'resourceRequirements.1.label'),
+    );
+    expect(err.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
+    expect(err.getResponse()).toMatchObject({
+      code: 'BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_REQUIRED',
+      field: 'resourceRequirements.1.label',
+    });
   });
 
   it('maps ServiceLegInvalidError to 422', () => {

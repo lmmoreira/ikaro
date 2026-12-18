@@ -177,6 +177,27 @@ X-Actor-Role: MANAGER
 
 ###
 
+### Two requirements of one resource type (TD72): a lighting kit and a camera, both EQUIPMENT. Each needs a
+### label (unique per type) and the combined demand must fit the pools. Replies are 422 with one code per
+### reason and a `field` naming the row, e.g. BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_REQUIRED with
+### `resourceRequirements.1.label`. Once the service holds two of a type, send the `id` of every row you keep:
+### a row with no id is a new requirement, and a list with no ids at all is BOOKING_SERVICE_RESOURCE_REQUIREMENT_ID_REQUIRED.
+PATCH {{baseUrl}}/services/{{serviceId}}/resource-requirements
+Content-Type: application/json
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
+{
+  "resourceRequirements": [
+    { "type": "EQUIPMENT", "selectionMode": "CUSTOMER_CHOICE", "label": "Lighting kit" },
+    { "type": "EQUIPMENT", "selectionMode": "CUSTOMER_CHOICE", "label": "Camera" }
+  ]
+}
+
+###
+
 ### Set sequential legs (UC-052)
 PUT {{baseUrl}}/services/{{serviceId}}/legs
 Content-Type: application/json

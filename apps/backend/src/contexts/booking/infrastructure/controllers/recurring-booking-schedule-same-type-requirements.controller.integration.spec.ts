@@ -41,8 +41,8 @@ interface ScheduleAssignmentRow {
 }
 
 // TD72 Story 3: a recurring schedule keyed by requirement. The service holds two requirements of
-// one resource type (a lighting kit and a camera, both EQUIPMENT), which the editor cannot
-// configure until Story 4, so the second row is inserted by the shared fixture.
+// one resource type (a lighting kit and a camera, both EQUIPMENT), which the shared fixture sets
+// up (the configuration API accepts it since Story 4; this spec predates that).
 describe('Recurring schedules — requirements of the same type (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;

@@ -215,10 +215,9 @@ export class Service extends AggregateRoot {
     // pool (validated prototype + UC-056 step 3: pool/schedule config is a Cluster 4/M24 Turmas
     // capability, not this milestone's). Still rejects a non-empty pool on a non-SESSION create.
     assertClassResourceSlotsMatchBookingModel(bookingModel, classResourceSlots, false);
-    // Same eligibility checklist as UC-050's flat case (UC-056 step 3, docs/DOMAIN_MODEL.md) —
-    // duplicate-type rejection plus "each eligibleResourceIds entry is an active resource of the
-    // matching type." See resource-requirement-availability.ts's identical treatment of
-    // resourceRequirements/legs. No-ops on an empty pool.
+    // Same eligibility checklist as UC-050's flat case (UC-056 step 3, docs/DOMAIN_MODEL.md), except
+    // that a slot type cannot repeat: duplicate-type rejection plus "each eligibleResourceIds entry
+    // is an active resource of the matching type." No-ops on an empty pool.
     assertClassResourceSlotsAvailable(classResourceSlots, activeResourceIdsByType);
     return new Service(Service.buildCreateProps(input, normalizedName, classResourceSlots), true);
   }
@@ -283,7 +282,11 @@ export class Service extends AggregateRoot {
     }
     const legs = reconcileLegs(inputs, this.props.legs ?? []);
     for (const leg of legs) {
-      assertResourceRequirementsAvailable(leg.resourceRequirements, activeResourceIdsByType);
+      assertResourceRequirementsAvailable(
+        leg.resourceRequirements,
+        activeResourceIdsByType,
+        `legs.${leg.legIndex}.resourceRequirements`,
+      );
     }
     // Stored in legIndex order (not submission order) so this in-memory aggregate always agrees
     // with what a reload would return — the mapper's own read path sorts by legIndex

@@ -535,7 +535,7 @@ Normalizes `Service.resourceRequirements[]`. Today's car wash is the degenerate 
 | | required_quantity | INT | NOT NULL DEFAULT 1 CHECK > 0 |
 | | label | VARCHAR(80) | NULLABLE — tenant-entered name; NULL shows the type alone (TD72) |
 | | position | INT | NOT NULL DEFAULT 0 — persisted order; reads `ORDER BY position, id` (TD72) |
-| | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_resource_requirement_pool`. The former unique on `(tenant_id, service_id, resource_type)` was dropped by migration `1748500000056` (TD72): a requirement is identified by its `id`, and the aggregate's `duplicate-type` rule is the only gate until TD72 Story 4 |
+| | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_resource_requirement_pool`. The former unique on `(tenant_id, service_id, resource_type)` was dropped by migration `1748500000056` (TD72): a requirement is identified by its `id`, and the aggregate (TD72 Story 4) limits the set: at most 4 requirements per type, a total `requiredQuantity` of at most 8, one `LOCATION`, a label on every requirement of a repeated type (unique per type, case-insensitive), and a combined demand the pools can fill |
 | `service_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
 | | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_resource_requirements` |
 | | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id) → `resources` |

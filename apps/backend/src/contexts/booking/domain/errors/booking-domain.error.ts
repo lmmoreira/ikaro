@@ -37,6 +37,7 @@ export class BookingAddressValidationError extends Error implements DomainErrorS
 // still resolves from this same path.
 export * from './booking-schedule.error';
 export * from './booking-service.error';
+export * from './resource-requirement-set.error';
 export * from './booking-service-policy.error';
 export * from './booking-service-public-page.error';
 export * from './booking-discount.error';

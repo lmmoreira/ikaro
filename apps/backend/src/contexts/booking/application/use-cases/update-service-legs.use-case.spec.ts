@@ -7,6 +7,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   BookingServiceLegsTooFewError,
   BookingServiceResourceTypeUnavailableError,
+  ResourceRequirementSetInvalidError,
   ServiceNotFoundError,
 } from '../../domain/errors/booking-domain.error';
 import { ResourceRequirement } from '../../domain/resource-requirement';
@@ -70,6 +71,57 @@ describe('UpdateServiceLegsUseCase', () => {
     expect(result.legs[1].name).toBe('Massagem');
     // 20 + 50 (durations) + 10 (leg 0's own gap; leg 1 has no gap set)
     expect(result.totalSpanMinutes).toBe(80);
+  });
+
+  it('saves two labelled requirements of one type inside a leg and names the leg on a rejection (TD72)', async () => {
+    const service = new ServiceBuilder().withTenantId(TENANT_A).build();
+    await serviceRepo.save(service);
+    await resourceRepo.save(
+      new ResourceBuilder().withTenantId(TENANT_A).withType(ResourceType.ROOM).build(),
+    );
+    const photoLeg = (rows: { id?: string; label?: string | null }[]) => ({
+      legIndex: 1,
+      name: 'Photos',
+      durationMinutes: 30,
+      resourceRequirements: rows.map(({ id, label }) => ({
+        id,
+        type: 'ROOM' as const,
+        selectionMode: 'AUTO_ANY' as const,
+        label,
+      })),
+    });
+
+    const saved = await useCase.execute({
+      id: service.id,
+      tenantId: TENANT_A,
+      legs: [TWO_LEGS[0], photoLeg([{ label: 'Studio A' }, { label: 'Studio B' }])],
+    });
+    expect(saved.legs[1].resourceRequirements.map((r) => r.label)).toEqual([
+      'Studio A',
+      'Studio B',
+    ]);
+
+    const [studioA, studioB] = saved.legs[1].resourceRequirements;
+    const error: unknown = await useCase
+      .execute({
+        id: service.id,
+        tenantId: TENANT_A,
+        legs: [
+          { ...TWO_LEGS[0], id: saved.legs[0].id },
+          {
+            ...photoLeg([
+              { id: studioA.id, label: 'Studio A' },
+              { id: studioB.id, label: null },
+            ]),
+            id: saved.legs[1].id,
+          },
+        ],
+      })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ResourceRequirementSetInvalidError);
+    expect((error as ResourceRequirementSetInvalidError).field).toBe(
+      'legs.1.resourceRequirements.1.label',
+    );
   });
 
   it('orders legs by legIndex regardless of submission order (UC-052 — legIndex is itinerary order, not array position)', async () => {

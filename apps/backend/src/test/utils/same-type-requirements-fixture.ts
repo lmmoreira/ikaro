@@ -28,9 +28,10 @@ export async function createEquipmentResource(
 }
 
 // TD72: a service holding two requirements of one resource type (a lighting kit and a camera, both
-// EQUIPMENT). The editor cannot configure that until Story 4, so the first requirement goes through
-// the API and the second row is inserted straight into the table, which no longer carries a
-// unique-by-type constraint. Both use `mode` and draw on the same `resourceCount` resources.
+// EQUIPMENT). The first requirement goes through the API and the second row is inserted straight
+// into the table (the configuration API accepts both since TD72 Story 4, see
+// service-same-type-requirements-config.controller.integration.spec.ts; this fixture predates it
+// and its callers still rely on the exact rows it writes). Both use `mode` and draw on the same `resourceCount` resources.
 export async function createSameTypeService(
   app: INestApplication,
   ds: DataSource,
