@@ -120,6 +120,8 @@ Content-Type: application/json
 ###
 
 ### REASSIGN to a chosen resource
+# TD72: the chosen resource must sit in the pool of the requirement the deactivated resource filled
+# (the entry's `booking.requirementLabel` names it); one in another requirement's pool is refused.
 POST {{bffUrl}}/v1/scheduling-exceptions/resolve
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{managerToken}}

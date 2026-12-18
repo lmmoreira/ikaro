@@ -211,6 +211,8 @@ describe('CustomerReschedulePage', () => {
             legName: null,
             legIndex: null,
             resourceType: 'STAFF',
+            requirementId: null,
+            requirementLabel: null,
             resourceName: 'Renata Souza',
           },
         ],

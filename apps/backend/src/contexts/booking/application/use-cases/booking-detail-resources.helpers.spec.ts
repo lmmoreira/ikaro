@@ -31,6 +31,7 @@ function assignment(
     resourceName: 'Sala Aurora',
     legIndex: null,
     quantityPosition: null,
+    requirementId: null,
     ...overrides,
   };
 }
@@ -314,6 +315,135 @@ describe('buildBookingDetailResources', () => {
 
       expect(itinerary).toHaveLength(3);
       expect(itinerary.every((leg) => leg.startsAt === null && leg.endsAt === null)).toBe(true);
+    });
+  });
+
+  describe('two same-type requirements (TD72)', () => {
+    const labelled = (selectionMode: ResourceRequirement['selectionMode'], label: string) =>
+      ResourceRequirement.create({ type: ResourceType.EQUIPMENT, selectionMode, label });
+    const kit = labelled('AUTO_ANY', 'Kit de iluminação');
+    const camera = labelled('CUSTOMER_CHOICE', 'Câmera');
+    const build = (assignments: BookingLineResourceAssignment[], requirements = [kit, camera]) => {
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT)
+        .withResourceRequirements(requirements)
+        .build();
+      return buildBookingDetailResources({
+        booking: bookingWith(service),
+        serviceMap: new Map([[service.id, service]]),
+        assignments,
+        occupancyRows: [],
+      });
+    };
+    const pick = (requirementId: string | null, resourceId: string, resourceName: string) =>
+      assignment({
+        resourceId,
+        resourceName,
+        resourceType: ResourceType.EQUIPMENT,
+        requirementId,
+      });
+
+    it('shows two separate rows, each with its requirement and label, in requirement position order', () => {
+      // The camera row is listed first on purpose: the order comes from the requirement position.
+      const { resources } = build([
+        pick(camera.id, 'cam-1', 'Câmera A'),
+        pick(kit.id, 'kit-1', 'Kit LED painel'),
+      ]);
+
+      expect(resources).toEqual([
+        expect.objectContaining({
+          requirementId: kit.id,
+          requirementLabel: 'Kit de iluminação',
+          resourceName: 'Kit LED painel',
+          origin: 'SYSTEM_ASSIGNED',
+        }),
+        expect.objectContaining({
+          requirementId: camera.id,
+          requirementLabel: 'Câmera',
+          resourceName: 'Câmera A',
+          origin: 'CUSTOMER_CHOICE',
+        }),
+      ]);
+    });
+
+    it('keeps two fungible pools of one type as two entries, each counting its own units', () => {
+      const poolA = labelled('AUTO_FUNGIBLE_POOL', 'Cadeiras');
+      const poolB = labelled('AUTO_FUNGIBLE_POOL', 'Bancos');
+
+      const { resources } = build(
+        [
+          assignment({ ...pick(poolA.id, 'c1', 'Cadeira 1'), quantityPosition: 0 }),
+          assignment({ ...pick(poolA.id, 'c2', 'Cadeira 2'), quantityPosition: 1 }),
+          assignment({ ...pick(poolB.id, 'b1', 'Banco 1'), quantityPosition: 0 }),
+        ],
+        [poolA, poolB],
+      );
+
+      expect(resources).toEqual([
+        expect.objectContaining({ requirementLabel: 'Cadeiras', quantity: 2, resourceName: null }),
+        expect.objectContaining({ requirementLabel: 'Bancos', quantity: 1, resourceName: null }),
+      ]);
+    });
+
+    it('orders the legs of a journey by requirement position, not by type name', () => {
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT)
+        .withLegs([
+          ServiceLeg.create({
+            legIndex: 0,
+            name: 'Sessão',
+            durationMinutes: 30,
+            resourceRequirements: [kit, camera],
+          }),
+        ])
+        .build();
+
+      const { itinerary } = buildBookingDetailResources({
+        booking: bookingWith(service),
+        serviceMap: new Map([[service.id, service]]),
+        assignments: [
+          { ...pick(camera.id, 'cam-1', 'Câmera A'), legIndex: 0 },
+          { ...pick(kit.id, 'kit-1', 'Kit LED painel'), legIndex: 0 },
+        ],
+        occupancyRows: [],
+      });
+
+      expect(itinerary.map((leg) => [leg.requirementLabel, leg.resourceName])).toEqual([
+        ['Kit de iluminação', 'Kit LED painel'],
+        ['Câmera', 'Câmera A'],
+      ]);
+    });
+
+    it('keeps a booking written before requirement ids readable: one by-type entry, no origin, no label', () => {
+      const { resources } = build([
+        pick(null, 'kit-1', 'Kit LED painel'),
+        pick(null, 'kit-1', 'Kit LED painel'),
+      ]);
+
+      expect(resources).toEqual([
+        expect.objectContaining({
+          requirementId: null,
+          requirementLabel: null,
+          origin: null,
+          resourceName: 'Kit LED painel',
+        }),
+      ]);
+    });
+
+    it('still attributes a legacy row when its type names exactly one requirement', () => {
+      const { resources } = build([pick(null, 'kit-1', 'Kit LED painel')], [kit]);
+
+      expect(resources[0]).toMatchObject({ requirementId: kit.id, origin: 'SYSTEM_ASSIGNED' });
+    });
+
+    it('treats an id of an edited-away requirement as undeclared: hidden origin, no label', () => {
+      const { resources } = build([pick('edited-away', 'kit-1', 'Kit LED painel')]);
+
+      expect(resources[0]).toMatchObject({
+        requirementId: null,
+        requirementLabel: null,
+        origin: null,
+      });
     });
   });
 });

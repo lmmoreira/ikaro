@@ -2,6 +2,7 @@ import type { TenantAccessPort } from '../../../../shared/ports/tenant-access.po
 import { ITransactionManager } from '../../../../shared/ports/transaction-manager.port';
 import { Booking, BookingStatus } from '../../domain/booking.aggregate';
 import { ResourceType } from '../../domain/resource.types';
+import { ResourceRequirement } from '../../domain/resource-requirement';
 import { Service } from '../../domain/service.aggregate';
 import {
   BookingLineOccupancyRow,
@@ -17,18 +18,24 @@ export interface BookingRescheduleKeptPickDetail {
   legName: string | null;
   legIndex: number | null;
   resourceType: ResourceType;
+  // The requirement the kept pick fills and its label (TD72): two same-type picks differ here.
+  requirementId: string | null;
+  requirementLabel: string | null;
   resourceName: string;
 }
 
 export interface BookingRescheduleOptionsDetail {
   eligibleUntil: string;
   serviceIds: string[];
-  // The legacy by-type shape until the web sends requirement ids (TD72 Story 6).
+  // The legacy by-type fields stay until the web sends requirement ids (TD72 Story 6 moves it,
+  // Story 7 deletes them); requirementId and requirementLabel are added next to them.
   resourceSelections: {
     serviceId: string;
     legIndex: number | null;
     resourceType: ResourceType;
     resourceId: string;
+    requirementId: string | null;
+    requirementLabel: string | null;
   }[];
   durationMinutes: number | null;
   window: { minAdvanceHours: number; maxAdvanceDays: number };
@@ -43,11 +50,12 @@ export interface BuildRescheduleOptionsParams {
   tenantBookingWindow: TenantBookingWindow;
 }
 
-function isCustomerChoicePick(service: Service, row: BookingLineOccupancyRow): boolean {
-  return (
-    findRequirementForAssignment(service, row.legIndex, row.resourceType)?.selectionMode ===
-    'CUSTOMER_CHOICE'
-  );
+function customerChoiceRequirement(
+  service: Service,
+  row: BookingLineOccupancyRow,
+): ResourceRequirement | null {
+  const requirement = findRequirementForAssignment(service, row.legIndex, row);
+  return requirement?.selectionMode === 'CUSTOMER_CHOICE' ? requirement : null;
 }
 
 function legNameOf(service: Service, legIndex: number | null): string | null {
@@ -61,8 +69,9 @@ function findKeptPicks(params: BuildRescheduleOptionsParams) {
   return occupancyRows.flatMap((row) => {
     const line = lineById.get(row.bookingLineId);
     const service = line ? serviceMap.get(line.serviceId) : undefined;
-    if (!line || !service || !isCustomerChoicePick(service, row)) return [];
-    return [{ line, service, row }];
+    const requirement = line && service ? customerChoiceRequirement(service, row) : null;
+    if (!line || !service || !requirement) return [];
+    return [{ line, service, row, requirement }];
   });
 }
 
@@ -83,19 +92,23 @@ export function buildRescheduleOptions(
   return {
     eligibleUntil: booking.rescheduleEligibleUntil(windowHours).toISOString(),
     serviceIds: [...new Set(booking.lines.map((line) => line.serviceId))],
-    resourceSelections: picks.map(({ line, row }) => ({
+    resourceSelections: picks.map(({ line, row, requirement }) => ({
       serviceId: line.serviceId,
       legIndex: row.legIndex,
       resourceType: row.resourceType,
       resourceId: row.resourceId,
+      requirementId: requirement.id,
+      requirementLabel: requirement.label,
     })),
     durationMinutes: selectedDurationLine?.durationMinsAtBooking ?? null,
     window: resolveEffectiveBookingWindow(tenantBookingWindow, serviceMap.values()),
-    keptPicks: picks.map(({ line, service, row }) => ({
+    keptPicks: picks.map(({ line, service, row, requirement }) => ({
       serviceName: line.serviceNameAtBooking,
       legName: legNameOf(service, row.legIndex),
       legIndex: row.legIndex,
       resourceType: row.resourceType,
+      requirementId: requirement.id,
+      requirementLabel: requirement.label,
       resourceName: row.resourceName,
     })),
   };

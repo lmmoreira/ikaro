@@ -132,7 +132,14 @@ describe('GET /bookings/:id — reschedule block (integration)', () => {
 
     expect(body.reschedule.serviceIds).toEqual([serviceId]);
     expect(body.reschedule.resourceSelections).toEqual([
-      { serviceId, legIndex: null, resourceType: 'STAFF', resourceId: staffResourceId },
+      {
+        serviceId,
+        legIndex: null,
+        resourceType: 'STAFF',
+        resourceId: staffResourceId,
+        requirementId: expect.any(String),
+        requirementLabel: null,
+      },
     ]);
     expect(body.reschedule.keptPicks).toEqual([
       expect.objectContaining({ resourceType: 'STAFF', resourceName: 'Renata Souza' }),

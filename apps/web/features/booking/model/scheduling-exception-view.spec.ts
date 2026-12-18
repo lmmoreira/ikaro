@@ -29,6 +29,7 @@ function item(
             serviceNames: ['Sessão'],
             status: 'APPROVED',
             resourceName: 'Box 2',
+            requirementLabel: null,
             isCustomer: true,
             totalPrice: { amount: 100, currency: 'BRL' },
             ...booking,

@@ -18,6 +18,10 @@ export interface SchedulingExceptionBookingSummary {
   status: string;
   // The resource the entry is about (the deactivated one), null when it cannot be read.
   resourceName: string | null;
+  // The label of the requirement that resource fills on this booking (TD72), so two same-type
+  // resources can be told apart; null when it has none, when the resource sits on several
+  // requirements, and once the entry is closed.
+  requirementLabel: string | null;
   // true = a registered customer's booking; false = a guest (the queue card's Cliente/Visitante pill).
   isCustomer: boolean;
   totalPrice: MoneyAmount;

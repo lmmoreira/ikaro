@@ -125,6 +125,53 @@ describe('SendBookingResourceReassignedNotificationUseCase', () => {
     expect(body).not.toContain('{{');
   });
 
+  it('names which item changed when the moved requirement has a label, in place of the generic prefix', async () => {
+    await useCase.execute(
+      input({ newResourceName: 'Kit LED painel', requirementLabel: 'Kit de iluminação' }),
+    );
+
+    const body = dispatcher.dispatched[0].body;
+    expect(body).toContain('<strong>Kit de iluminação:</strong> Kit LED painel');
+    expect(body).not.toContain('Novo recurso');
+  });
+
+  it('uses the same label line in English', async () => {
+    setTenant(TENANT_ID, { locale: 'en', timeFormat: '12h' });
+
+    await useCase.execute(
+      input({ newResourceName: 'LED panel kit', requirementLabel: 'Lighting kit' }),
+    );
+
+    const body = dispatcher.dispatched[0].body;
+    expect(body).toContain('<strong>Lighting kit:</strong> LED panel kit');
+    expect(body).not.toContain('New resource');
+  });
+
+  it('escapes the requirement label a manager typed', async () => {
+    await useCase.execute(input({ requirementLabel: '<b>Kit</b> & Cia' }));
+
+    const body = dispatcher.dispatched[0].body;
+    expect(body).toContain('&lt;b&gt;Kit&lt;/b&gt; &amp; Cia:');
+    expect(body).not.toContain('<b>Kit</b>');
+  });
+
+  it('shows neither the label nor the name when the resource is not disclosed', async () => {
+    await useCase.execute(input({ newResourceName: null, requirementLabel: null }));
+
+    const body = dispatcher.dispatched[0].body;
+    expect(body).toContain('outro recurso');
+    expect(body).not.toContain('<strong>');
+  });
+
+  it('still renders an event published before the label existed (no requirementLabel)', async () => {
+    const legacy = input();
+    delete legacy.requirementLabel;
+
+    await useCase.execute(legacy);
+
+    expect(dispatcher.dispatched[0].body).toContain('<strong>Novo recurso:</strong> Sala 2');
+  });
+
   it('sends the English email, with the English label, to a tenant whose locale is en', async () => {
     setTenant(TENANT_ID, { locale: 'en', timeFormat: '12h' });
 

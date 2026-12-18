@@ -115,6 +115,7 @@ describe('GetBookingByIdUseCase — full booking detail (M23-S47)', () => {
         resourceName: 'Sala Nova',
         legIndex: null,
         quantityPosition: null,
+        requirementId: null,
       },
     ]);
 
@@ -143,6 +144,7 @@ describe('GetBookingByIdUseCase — full booking detail (M23-S47)', () => {
         resourceName: 'Sala Aurora',
         legIndex: null,
         quantityPosition: null,
+        requirementId: null,
       },
     ]);
     const occupancy = jest.spyOn(occupancyRepo, 'findOccupancyByBookingLines');

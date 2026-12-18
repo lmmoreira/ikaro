@@ -17,6 +17,7 @@ export interface LatestResourceAssignmentRow extends ResourceAssignmentRow {
   bookingLineId: string;
   legIndex: number | null;
   quantityPosition: number | null;
+  requirementId: string | null;
 }
 
 // Generic grouping shared by findLinesByBookingId/findAttendeesByBookingId
@@ -75,6 +76,7 @@ export const LATEST_RESOURCE_ASSIGNMENTS_SQL = `
          blra.booking_line_id AS "bookingLineId",
          blra.leg_index AS "legIndex",
          blra.quantity_position AS "quantityPosition",
+         blra.requirement_id AS "requirementId",
          blra.resource_id AS "resourceId",
          blra.resource_type AS "resourceType",
          blra.resource_name_at_assignment AS "resourceName"

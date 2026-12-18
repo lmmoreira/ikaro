@@ -143,6 +143,23 @@ export class ResolveFutureCommitmentExceptionsUseCase {
     return { results };
   }
 
+  // The time did not change, so no BookingRescheduled: BookingResourceReassigned is what tells the
+  // customer (M23-S23). The caller saves the booking inside its transaction callback.
+  private async reassign(
+    input: ResolveFutureCommitmentExceptionsUseCaseInput,
+    exception: FutureCommitmentException,
+    booking: Booking,
+  ): Promise<ReassignedOccurrence | null> {
+    const moved = await reassignThroughWorklist(this.worklistDeps, input, exception, booking);
+    booking.recordResourceReassigned(
+      input.staffId,
+      input.correlationId,
+      moved.newResourceName,
+      moved.requirementLabel,
+    );
+    return moved.occurrence;
+  }
+
   private async resolveOne(
     input: ResolveFutureCommitmentExceptionsUseCaseInput,
     exceptionId: string,
@@ -158,17 +175,10 @@ export class ResolveFutureCommitmentExceptionsUseCase {
         if (resolutionType === 'CANCEL') {
           await cancelThroughWorklist(this.closingDeps, input, exception, booking!);
         } else if (resolutionType === 'REASSIGN') {
-          const moved = await reassignThroughWorklist(
-            this.worklistDeps,
-            input,
-            exception,
-            booking!,
-          );
-          // The time did not change, so no BookingRescheduled: this event is what tells the
-          // customer (M23-S23). Saved here, inside the callback, with the occupancy move.
-          booking!.recordResourceReassigned(staffId, correlationId, moved.newResourceName);
+          const occurrence = await this.reassign(input, exception, booking!);
+          // Saved here, inside the callback, with the occupancy move: this is what drains the event.
           await this.bookingRepo.save(booking!);
-          if (moved.occurrence) reassigned.push(moved.occurrence);
+          if (occurrence) reassigned.push(occurrence);
         } else if (resolutionType === 'RESCHEDULE') {
           await rescheduleThroughWorklist(this.worklistDeps, {
             ...input,

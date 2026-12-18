@@ -41,6 +41,8 @@ export interface BookingLineResourceAssignment {
   resourceName: string;
   legIndex: number | null;
   quantityPosition: number | null;
+  // The requirement the assignment filled (TD72); null on a row written before it.
+  requirementId: string | null;
 }
 
 export interface BookingPaginatedResult {

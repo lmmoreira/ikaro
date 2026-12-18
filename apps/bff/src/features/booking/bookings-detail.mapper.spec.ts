@@ -42,6 +42,8 @@ const baseDetail: BookingDetailResponse = {
       lineId: 'line-1',
       serviceName: 'Reserva de sala',
       resourceType: 'ROOM',
+      requirementId: null,
+      requirementLabel: null,
       resourceName: 'Sala Aurora',
       origin: 'CUSTOMER_CHOICE',
       quantity: null,
@@ -257,6 +259,8 @@ describe('toCustomerDetailExtras()', () => {
       lineId: 'line-1',
       serviceName: 'Reserva de sala',
       resourceType: 'ROOM' as const,
+      requirementId: null,
+      requirementLabel: null,
       resourceName: 'Sala Aurora',
       origin: 'CUSTOMER_CHOICE' as const,
       quantity: null,
@@ -287,6 +291,8 @@ describe('toCustomerDetailExtras()', () => {
           lineId: 'line-1',
           serviceName: 'Reserva de sala',
           resourceType: 'ROOM',
+          requirementId: null,
+          requirementLabel: null,
           resourceName: 'Sala Antiga',
           origin: null,
           quantity: null,
@@ -295,6 +301,59 @@ describe('toCustomerDetailExtras()', () => {
     });
 
     expect(extras.resources).toHaveLength(1);
+  });
+
+  it('carries each resource and itinerary row with its requirement id and label (TD72), for staff and customer', () => {
+    const detail: BookingDetailResponse = {
+      ...baseDetail,
+      resources: [
+        {
+          lineId: 'line-1',
+          serviceName: 'Estúdio',
+          resourceType: 'EQUIPMENT',
+          requirementId: 'req-kit',
+          requirementLabel: 'Kit de iluminação',
+          resourceName: 'Kit LED painel',
+          origin: 'SYSTEM_ASSIGNED',
+          quantity: null,
+        },
+        {
+          lineId: 'line-1',
+          serviceName: 'Estúdio',
+          resourceType: 'EQUIPMENT',
+          requirementId: 'req-camera',
+          requirementLabel: 'Câmera',
+          resourceName: 'Câmera A',
+          origin: 'CUSTOMER_CHOICE',
+          quantity: null,
+        },
+      ],
+      itinerary: [
+        {
+          lineId: 'line-1',
+          serviceName: 'Estúdio',
+          legIndex: 0,
+          legName: 'Sessão',
+          resourceType: 'EQUIPMENT',
+          requirementId: 'req-camera',
+          requirementLabel: 'Câmera',
+          resourceName: 'Câmera A',
+          startsAt: null,
+          endsAt: null,
+        },
+      ],
+    };
+
+    for (const extras of [toStaffDetailExtras(detail), toCustomerDetailExtras(detail)]) {
+      expect(extras.resources.map((r) => [r.requirementId, r.requirementLabel])).toEqual([
+        ['req-kit', 'Kit de iluminação'],
+        ['req-camera', 'Câmera'],
+      ]);
+      expect(extras.itinerary[0]).toMatchObject({
+        requirementId: 'req-camera',
+        requirementLabel: 'Câmera',
+      });
+    }
   });
 
   it('carries the pickup address, which the customer read did not have before', () => {

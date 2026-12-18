@@ -28,6 +28,7 @@ export function makeSchedulingException(
             serviceNames: ['Lavagem Simples'],
             status: 'APPROVED',
             resourceName: 'Box 2',
+            requirementLabel: null,
             isCustomer: true,
             totalPrice: { amount: 60, currency: 'BRL' },
             ...booking,

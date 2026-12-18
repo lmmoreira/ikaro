@@ -99,6 +99,8 @@ describe('buildRescheduleOptions', () => {
         legName: null,
         legIndex: null,
         resourceType: ResourceType.STAFF,
+        requirementId: expect.any(String),
+        requirementLabel: null,
         resourceName: 'Renata Souza',
       },
     ]);
@@ -203,5 +205,59 @@ describe('buildRescheduleOptions', () => {
     const result = build(services, () => []);
 
     expect(result.window).toEqual({ minAdvanceHours: 12, maxAdvanceDays: 30 });
+  });
+
+  describe('two same-type requirements (TD72)', () => {
+    const labelled = (label: string) =>
+      ResourceRequirement.create({
+        type: ResourceType.EQUIPMENT,
+        selectionMode: 'CUSTOMER_CHOICE',
+        label,
+      });
+
+    it('keeps both picks apart: each selection and kept pick carries its requirement id and label', () => {
+      const kit = labelled('Kit de iluminação');
+      const camera = labelled('Câmera');
+      const service = serviceWith([kit, camera]);
+
+      const result = build([service], ([line]) => [
+        occupancyRow(line.lineId, {
+          resourceType: ResourceType.EQUIPMENT,
+          resourceName: 'Câmera A',
+          requirementId: camera.id,
+        }),
+        occupancyRow(line.lineId, {
+          resourceType: ResourceType.EQUIPMENT,
+          resourceName: 'Kit LED painel',
+          requirementId: kit.id,
+        }),
+      ]);
+
+      expect(result.resourceSelections.map((s) => [s.requirementId, s.requirementLabel])).toEqual([
+        [camera.id, 'Câmera'],
+        [kit.id, 'Kit de iluminação'],
+      ]);
+      expect(result.keptPicks.map((p) => [p.requirementLabel, p.resourceName])).toEqual([
+        ['Câmera', 'Câmera A'],
+        ['Kit de iluminação', 'Kit LED painel'],
+      ]);
+      // The legacy fields stay for the web until Story 6.
+      expect(result.resourceSelections[0]).toMatchObject({
+        serviceId: service.id,
+        legIndex: null,
+        resourceType: ResourceType.EQUIPMENT,
+      });
+    });
+
+    it('does not pin a legacy row that two same-type requirements make ambiguous', () => {
+      const service = serviceWith([labelled('Kit'), labelled('Câmera')]);
+
+      const result = build([service], ([line]) => [
+        occupancyRow(line.lineId, { resourceType: ResourceType.EQUIPMENT, requirementId: null }),
+      ]);
+
+      expect(result.resourceSelections).toEqual([]);
+      expect(result.keptPicks).toEqual([]);
+    });
   });
 });

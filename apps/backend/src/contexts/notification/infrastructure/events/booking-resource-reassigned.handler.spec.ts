@@ -49,7 +49,32 @@ describe('BookingResourceReassignedHandler', () => {
       slot: event.data.slot,
       lineSummary: event.data.lineSummary,
       newResourceName: 'Sala 2',
+      requirementLabel: null,
     });
+  });
+
+  it('maps the requirement label into the use case input', async () => {
+    const event = new BookingResourceReassignedEventBuilder()
+      .withTenantId(TENANT_ID)
+      .withNewResourceName('Kit LED painel')
+      .withRequirementLabel('Kit de iluminação')
+      .build();
+
+    await handler.handle(event);
+
+    expect(useCase.execute.mock.calls[0][0]).toMatchObject({
+      newResourceName: 'Kit LED painel',
+      requirementLabel: 'Kit de iluminação',
+    });
+  });
+
+  it('treats an event published before the label existed as having none (eventVersion 1)', async () => {
+    const event = new BookingResourceReassignedEventBuilder().withTenantId(TENANT_ID).build();
+    delete (event.data as { requirementLabel?: string | null }).requirementLabel;
+
+    await handler.handle(event);
+
+    expect(useCase.execute.mock.calls[0][0].requirementLabel).toBeNull();
   });
 
   it('passes a null resource name through unchanged', async () => {

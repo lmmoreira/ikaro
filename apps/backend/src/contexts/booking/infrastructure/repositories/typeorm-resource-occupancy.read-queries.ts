@@ -25,6 +25,7 @@ interface BookingImpactRow {
   booking_line_id: string;
   resource_type: ResourceBookingImpact['resourceType'];
   leg_index: number | null;
+  requirement_id: string | null;
   starts_at: Date;
   ends_at: Date;
 }
@@ -56,7 +57,7 @@ export async function queryFutureBookingImpactsByResource(
   const rows: BookingImpactRow[] = await manager.query(
     `
     SELECT bl.booking_id, bla.booking_line_id, ro.resource_type, ro.leg_index,
-           ro.starts_at, ro.ends_at
+           bla.requirement_id, ro.starts_at, ro.ends_at
     FROM booking.resource_occupancy ro
     JOIN booking.booking_line_resource_assignments bla
       ON bla.tenant_id = ro.tenant_id AND bla.id = ro.booking_line_resource_assignment_id
@@ -76,6 +77,7 @@ export async function queryFutureBookingImpactsByResource(
     bookingLineId: row.booking_line_id,
     resourceType: row.resource_type,
     legIndex: row.leg_index,
+    requirementId: row.requirement_id,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
   }));

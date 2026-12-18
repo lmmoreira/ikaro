@@ -40,6 +40,7 @@ function entry(id: string, resourceName = 'Sala 1'): SchedulingExceptionItem {
       serviceNames: ['Sessão'],
       status: 'APPROVED',
       resourceName,
+      requirementLabel: null,
       isCustomer: true,
       totalPrice: { amount: 100, currency: 'BRL' },
     },

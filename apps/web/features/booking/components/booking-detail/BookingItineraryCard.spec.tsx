@@ -11,6 +11,8 @@ const leg = (overrides: Partial<BookingItineraryLeg>): BookingItineraryLeg => ({
   legIndex: 0,
   legName: 'Ida',
   resourceType: 'EQUIPMENT',
+  requirementId: null,
+  requirementLabel: null,
   resourceName: 'Van 2',
   startsAt: null,
   endsAt: null,

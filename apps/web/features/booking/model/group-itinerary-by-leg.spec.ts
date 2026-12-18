@@ -8,6 +8,8 @@ const row = (overrides: Partial<BookingItineraryLeg>): BookingItineraryLeg => ({
   legIndex: 0,
   legName: 'Massagem',
   resourceType: 'ROOM',
+  requirementId: null,
+  requirementLabel: null,
   resourceName: 'Sala Fogo',
   startsAt: null,
   endsAt: null,

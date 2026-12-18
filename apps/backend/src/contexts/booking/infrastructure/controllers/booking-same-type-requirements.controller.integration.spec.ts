@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
+import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
 import { actorHeaders } from '../../../../test/utils/actor-headers';
 import { createBookingIntegrationApp } from '../../../../test/utils/booking-integration-app';
 import { nextWeekday } from '../../../../test/utils/date-helpers';
@@ -31,6 +32,7 @@ interface SameTypeService {
 describe('Same-type requirements — booking and availability (integration)', () => {
   let app: INestApplication;
   let ds: DataSource;
+  let eventBus: RoutingInMemoryEventBus;
   let tenantAId: string;
   let tenantBId: string;
   let customerId: string;
@@ -38,7 +40,7 @@ describe('Same-type requirements — booking and availability (integration)', ()
 
   beforeAll(async () => {
     process.env['PLATFORM_ADMIN_KEY'] = TEST_KEY;
-    ({ app, ds } = await createBookingIntegrationApp({ extraModules: [PlatformModule] }));
+    ({ app, ds, eventBus } = await createBookingIntegrationApp({ extraModules: [PlatformModule] }));
     const run = Date.now().toString(36);
     tenantAId = await createTenant('Same Type A', `same-type-a-${run}`, `a-${run}@same.test`);
     tenantBId = await createTenant('Same Type B', `same-type-b-${run}`, `b-${run}@same.test`);
@@ -682,6 +684,228 @@ describe('Same-type requirements — booking and availability (integration)', ()
       });
 
       expect(refused.status).toBe(403);
+    });
+  });
+
+  // TD72 Story 2: the read side and the operations stop reading the resource type as the identity of
+  // a pick. A booking holding a lighting kit and a camera (both EQUIPMENT) shows, reschedules and
+  // reassigns each one on its own requirement.
+  describe('read side and operations keyed by requirement (TD72 Story 2)', () => {
+    const asManager = () => actorHeaders(tenantAId, ACTOR_ID, 'MANAGER');
+    const asCustomer = () => actorHeaders(tenantAId, customerId, 'CUSTOMER');
+    const pickBody = (ids: string[], requirementIds: string[]) =>
+      requirementIds.map((requirementId, index) => ({ requirementId, resourceId: ids[index] }));
+    const labelOf = (requirementIds: string[], requirementId: string) =>
+      ['Lighting kit', 'Camera'][requirementIds.indexOf(requirementId)];
+
+    async function approvedGuestBooking(
+      service: SameTypeService,
+      mode: 'pick' | 'auto',
+      email: string,
+    ): Promise<string> {
+      const booked = await book(
+        tenantAId,
+        service.serviceId,
+        nextSlot(),
+        email,
+        mode === 'pick' ? pickBody(service.resourceIds, service.requirementIds) : undefined,
+      ).expect(201);
+      const bookingId = booked.body.bookingId as string;
+      await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/approve`)
+        .set(asManager())
+        .expect(200);
+      return bookingId;
+    }
+
+    it('the booking detail shows two separate rows, one per requirement, each with its label, in requirement order', async () => {
+      const service = await createSameTypeService(tenantAId, 2, 'CUSTOMER_CHOICE');
+      // The second requirement is picked first on purpose: the order comes from the requirement.
+      const bookingId = await approvedGuestBooking(service, 'pick', 'detalhe@same.test');
+
+      const { body } = await request(app.getHttpServer())
+        .get(`/bookings/${bookingId}`)
+        .set(asManager())
+        .expect(200);
+
+      expect(
+        body.resources.map((r: { requirementId: string; requirementLabel: string }) => [
+          r.requirementId,
+          r.requirementLabel,
+        ]),
+      ).toEqual([
+        [service.requirementIds[0], 'Lighting kit'],
+        [service.requirementIds[1], 'Camera'],
+      ]);
+    });
+
+    it('a booking written before TD72 still reads: the NULL requirement id is attributed through its unambiguous type', async () => {
+      const service = await createSameTypeService(tenantAId, 2, 'CUSTOMER_CHOICE');
+      await ds.query(
+        `DELETE FROM booking.service_resource_requirements WHERE tenant_id = $1 AND id = $2`,
+        [tenantAId, service.requirementIds[1]],
+      );
+      const booked = await book(
+        tenantAId,
+        service.serviceId,
+        nextSlot(),
+        'legado-leitura@same.test',
+        [{ requirementId: service.requirementIds[0], resourceId: service.resourceIds[0] }],
+      ).expect(201);
+      const bookingId = booked.body.bookingId as string;
+      await ds.query(
+        `UPDATE booking.booking_line_resource_assignments a SET requirement_id = NULL
+           FROM booking.booking_lines l
+          WHERE l.tenant_id = a.tenant_id AND l.line_id = a.booking_line_id AND l.booking_id = $1`,
+        [bookingId],
+      );
+
+      const { body } = await request(app.getHttpServer())
+        .get(`/bookings/${bookingId}`)
+        .set(asManager())
+        .expect(200);
+
+      expect(body.resources).toEqual([
+        expect.objectContaining({
+          requirementId: service.requirementIds[0],
+          requirementLabel: 'Lighting kit',
+          origin: 'CUSTOMER_CHOICE',
+        }),
+      ]);
+    });
+
+    it("the customer's reschedule options keep both picks apart, and a reschedule with them replays both", async () => {
+      const service = await createSameTypeService(tenantAId, 2, 'CUSTOMER_CHOICE');
+      const booked = await request(app.getHttpServer())
+        .post('/bookings/authenticated')
+        .set(asCustomer())
+        .send({
+          scheduledAt: nextSlot(),
+          serviceIds: [service.serviceId],
+          resourceSelections: pickBody(service.resourceIds, service.requirementIds),
+        })
+        .expect(201);
+      const bookingId = booked.body.bookingId as string;
+      await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/approve`)
+        .set(asManager())
+        .expect(200);
+
+      const { body } = await request(app.getHttpServer())
+        .get(`/bookings/${bookingId}`)
+        .set(asCustomer())
+        .expect(200);
+
+      expect(
+        body.reschedule.resourceSelections.map((s: Record<string, unknown>) => [
+          s['requirementId'],
+          s['requirementLabel'],
+          s['resourceId'],
+          s['resourceType'],
+        ]),
+      ).toEqual([
+        [service.requirementIds[0], 'Lighting kit', service.resourceIds[0], 'EQUIPMENT'],
+        [service.requirementIds[1], 'Camera', service.resourceIds[1], 'EQUIPMENT'],
+      ]);
+      expect(
+        body.reschedule.keptPicks.map((p: { requirementLabel: string }) => p.requirementLabel),
+      ).toEqual(['Lighting kit', 'Camera']);
+
+      await request(app.getHttpServer())
+        .patch(`/bookings/${bookingId}/reschedule-admin`)
+        .set(asManager())
+        .send({
+          scheduledAt: nextSlot(),
+          resourceSelections: body.reschedule.resourceSelections.map(
+            (s: { requirementId: string; resourceId: string }) => ({
+              requirementId: s.requirementId,
+              resourceId: s.resourceId,
+            }),
+          ),
+        })
+        .expect(200);
+      const rows = await assignments(tenantAId, bookingId);
+      expect(rows.map((r) => [r.requirement_id, r.resource_id]).sort()).toEqual(
+        service.requirementIds.map((id, i) => [id, service.resourceIds[i]]).sort(),
+      );
+    });
+
+    it('a REASSIGN moves only the requirement the deactivated resource filled, tells the manager which one, and the email event carries its label', async () => {
+      const service = await createSameTypeService(tenantAId, 3, 'AUTO_ANY');
+      const bookingId = await approvedGuestBooking(service, 'auto', 'reatribui@same.test');
+      const before = await assignments(tenantAId, bookingId);
+      expect(before).toHaveLength(2);
+      const source = before[0];
+      const kept = before[1];
+      await request(app.getHttpServer())
+        .delete(`/resources/${source.resource_id}`)
+        .set(asManager())
+        .expect(204);
+
+      const open = await request(app.getHttpServer())
+        .get('/scheduling-exceptions?status=OPEN')
+        .set(asManager())
+        .expect(200);
+      const entry = (
+        open.body.items as {
+          id: string;
+          affectedId: string;
+          booking: { requirementLabel: string | null };
+        }[]
+      ).find((item) => item.affectedId === bookingId)!;
+      const movedLabel = labelOf(service.requirementIds, source.requirement_id);
+      expect(entry.booking.requirementLabel).toBe(movedLabel);
+
+      eventBus.published.length = 0;
+      await request(app.getHttpServer())
+        .post('/scheduling-exceptions/resolve')
+        .set(asManager())
+        .send({ exceptionIds: [entry.id], resolutionType: 'REASSIGN', target: { mode: 'AUTO' } })
+        .expect(200);
+
+      const rows = await ds.query(
+        `SELECT ro.resource_id, a.requirement_id
+           FROM booking.resource_occupancy ro
+           JOIN booking.booking_line_resource_assignments a
+             ON a.tenant_id = ro.tenant_id AND a.id = ro.booking_line_resource_assignment_id
+           JOIN booking.booking_lines l ON l.tenant_id = a.tenant_id AND l.line_id = a.booking_line_id
+          WHERE ro.tenant_id = $1 AND l.booking_id = $2`,
+        [tenantAId, bookingId],
+      );
+      const byRequirement = new Map(
+        (rows as { resource_id: string; requirement_id: string }[]).map((r) => [
+          r.requirement_id,
+          r.resource_id,
+        ]),
+      );
+      expect(byRequirement.get(kept.requirement_id)).toBe(kept.resource_id);
+      expect(byRequirement.get(source.requirement_id)).not.toBe(source.resource_id);
+      expect(byRequirement.get(source.requirement_id)).not.toBe(kept.resource_id);
+
+      const reassigned = eventBus.published.filter(
+        (e) => e.eventName === 'BookingResourceReassigned',
+      );
+      expect(reassigned).toHaveLength(1);
+      expect(reassigned[0].data['requirementLabel']).toBe(movedLabel);
+      expect(reassigned[0].data['newResourceName']).toEqual(expect.any(String));
+    });
+
+    it("never shows another tenant's booking detail or worklist entry", async () => {
+      const service = await createSameTypeService(tenantAId, 2, 'AUTO_ANY');
+      const bookingId = await approvedGuestBooking(service, 'auto', 'isolado@same.test');
+      const otherManager = actorHeaders(tenantBId, ACTOR_ID, 'MANAGER');
+
+      await request(app.getHttpServer())
+        .get(`/bookings/${bookingId}`)
+        .set(otherManager)
+        .expect(404);
+      const worklist = await request(app.getHttpServer())
+        .get('/scheduling-exceptions?status=OPEN')
+        .set(otherManager)
+        .expect(200);
+      expect(
+        (worklist.body.items as { affectedId: string }[]).some((i) => i.affectedId === bookingId),
+      ).toBe(false);
     });
   });
 });

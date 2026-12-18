@@ -1,4 +1,10 @@
-import { FutureCommitmentExceptionBuilder } from '../../../../test/builders/booking/index';
+import { uuidv7 } from '../../../../shared/domain/uuid-v7';
+import {
+  BookingBuilder,
+  BookingLineBuilder,
+  FutureCommitmentExceptionBuilder,
+  ServiceBuilder,
+} from '../../../../test/builders/booking/index';
 import {
   FCE_OTHER_TENANT_ID,
   FCE_TENANT_ID as TENANT_ID,
@@ -7,6 +13,8 @@ import {
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { Money } from '../../../../shared/value-objects/money';
 import { BookingStatus } from '../../domain/booking.aggregate';
+import { ResourceRequirement } from '../../domain/resource-requirement';
+import { ResourceType } from '../../domain/resource.types';
 import { ListFutureCommitmentExceptionsUseCase } from './list-future-commitment-exceptions.use-case';
 
 const STAFF_ID = '00000000-0000-7000-8000-0000000000aa';
@@ -69,8 +77,77 @@ describe('ListFutureCommitmentExceptionsUseCase', () => {
       serviceNames: [service.name],
       status: 'PENDING',
       resourceName: 'Sala 1',
+      requirementLabel: null,
       isCustomer: false,
       totalPrice: { amount: 100, currency: 'BRL' },
+    });
+  });
+
+  it('names the requirement the deactivated resource fills, so two same-type resources can be told apart (TD72)', async () => {
+    const kit = await world.addResource('Kit LED painel', ResourceType.EQUIPMENT);
+    const camera = await world.addResource('Câmera A', ResourceType.EQUIPMENT);
+    const kitRequirement = ResourceRequirement.create({
+      type: ResourceType.EQUIPMENT,
+      selectionMode: 'AUTO_ANY',
+      label: 'Kit de iluminação',
+    });
+    const cameraRequirement = ResourceRequirement.create({
+      type: ResourceType.EQUIPMENT,
+      selectionMode: 'AUTO_ANY',
+      label: 'Câmera',
+    });
+    const service = new ServiceBuilder()
+      .withTenantId(TENANT_ID)
+      .withBufferAfterMinutes(0)
+      .withResourceRequirements([kitRequirement, cameraRequirement])
+      .build();
+    await world.serviceRepo.save(service);
+    const startsAt = new Date(Date.now() + 48 * 3_600_000);
+    const endsAt = new Date(startsAt.getTime() + 3_600_000);
+    const lineId = uuidv7();
+    const booking = new BookingBuilder()
+      .withTenantId(TENANT_ID)
+      .withScheduledAt(startsAt)
+      .withLines([
+        new BookingLineBuilder()
+          .withLineId(lineId)
+          .withTenantId(TENANT_ID)
+          .withServiceId(service.id)
+          .withDurationMinsAtBooking(60)
+          .build(),
+      ])
+      .build();
+    await world.bookingRepo.save(booking);
+    const held = (resource: typeof kit, requirementId: string) => ({
+      resourceId: resource.id,
+      resourceType: resource.type,
+      resourceName: resource.name,
+      requirementId,
+      legIndex: null,
+      quantityPosition: null,
+      startsAt,
+      endsAt,
+      selectionMode: 'AUTO_ANY' as const,
+      isBundleMember: true,
+      gapMinutes: null,
+      gapSource: null,
+    });
+    await world.occupancyRepo.assign(
+      TENANT_ID,
+      lineId,
+      [held(kit, kitRequirement.id), held(camera, cameraRequirement.id)],
+      'COMMITTED',
+      null,
+    );
+    world.occupancyRepo.registerBookingLine(lineId, booking.id);
+    await raiseFor(camera.id);
+
+    const { items } = await useCase.execute({ tenantId: TENANT_ID, status: 'OPEN' });
+
+    expect(items).toHaveLength(1);
+    expect(items[0].booking).toMatchObject({
+      resourceName: 'Câmera A',
+      requirementLabel: 'Câmera',
     });
   });
 
