@@ -831,7 +831,7 @@ Returns:
 
 - **Actor:** STAFF | MANAGER
 - **Endpoint:** `PATCH /services/:id/resource-requirements` (same endpoint as UC-050 — a bundle is `resourceRequirements.length > 1`)
-- **Preconditions:** Service exists; at least two distinct resource types have active resources (e.g. staff + equipment for a dentist).
+- **Preconditions:** Service exists; every requirement of the bundle has active resources to draw on (e.g. staff + equipment for a dentist, or two `EQUIPMENT` requirements with two active equipment resources between them, TD72).
 - **Trigger:** Admin adds a second resource requirement to the same service.
 - **Main Flow:**
   1. Admin adds a second `ResourceRequirement` entry (e.g. `EQUIPMENT`, `AUTO_ANY`).

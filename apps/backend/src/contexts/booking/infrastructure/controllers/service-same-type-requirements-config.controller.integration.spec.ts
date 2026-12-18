@@ -191,7 +191,42 @@ describe('Same-type requirements — service configuration (integration)', () =>
       })),
     });
 
-    await saveLegs(tenantAId, serviceId, [leg(0, ['Kit']), leg(1, ['Kit', 'Camera'])]).expect(200);
+    const saved = await saveLegs(tenantAId, serviceId, [
+      leg(0, ['Kit']),
+      leg(1, ['Kit', 'Camera']),
+    ]).expect(200);
+    const savedLegs = saved.body.legs as {
+      id: string;
+      legIndex: number;
+      resourceRequirements: { id: string; label: string }[];
+    }[];
+    const pairs = (legs: typeof savedLegs) =>
+      legs.map((l) => [l.legIndex, l.resourceRequirements.map((r) => [r.id, r.label])]);
+    expect(new Set(savedLegs[1].resourceRequirements.map((r) => r.id)).size).toBe(2);
+
+    const resaved = await saveLegs(
+      tenantAId,
+      serviceId,
+      savedLegs.map((saved) => ({
+        ...leg(
+          saved.legIndex,
+          saved.resourceRequirements.map((r) => r.label),
+        ),
+        id: saved.id,
+        resourceRequirements: saved.resourceRequirements.map((r) => ({
+          id: r.id,
+          type: 'EQUIPMENT',
+          selectionMode: 'AUTO_ANY',
+          label: r.label,
+          resourcePoolIds: tenantAEquipment,
+        })),
+      })),
+    ).expect(200);
+    const reloaded = await readService(tenantAId, serviceId).expect(200);
+    expect(pairs(resaved.body.legs)).toEqual(pairs(savedLegs));
+    expect(pairs(reloaded.body.legs)).toEqual(pairs(savedLegs));
+    expect(savedLegs[1].resourceRequirements.map((r) => r.label)).toEqual(['Kit', 'Camera']);
+
     const freshService = await createService(tenantAId);
     const refused = await saveLegs(tenantAId, freshService, [
       leg(1, ['Kit', null]),
@@ -388,5 +423,19 @@ describe('Same-type requirements — service configuration (integration)', () =>
     )) as { resource_id: string; requirement_id: string }[];
     expect(rows.map((row) => row.requirement_id).sort()).toEqual([...requirementIds].sort());
     expect(new Set(rows.map((row) => row.resource_id)).size).toBe(2);
+
+    const detail = await request(app.getHttpServer())
+      .get(`/bookings/${booked.body.bookingId}`)
+      .set(actorHeaders(tenantAId, ACTOR_ID))
+      .expect(200);
+    expect(
+      (detail.body.resources as { requirementId: string; requirementLabel: string }[]).map((r) => [
+        r.requirementId,
+        r.requirementLabel,
+      ]),
+    ).toEqual([
+      [requirementIds[0], 'Kit'],
+      [requirementIds[1], 'Camera'],
+    ]);
   });
 });
