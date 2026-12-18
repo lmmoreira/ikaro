@@ -163,7 +163,7 @@ describe('assertPatternConflictFree', () => {
       timezone: params.timezone,
       service: params.service,
       selections: params.resourceIds.map((resourceId) => ({
-        resourceType: (chosen ?? first)?.type ?? ResourceType.LOCATION,
+        requirementId: (chosen ?? first)?.id ?? '',
         resourceId,
       })),
       firstOccurrenceStart: params.occurrences[0].occurrenceStart,
@@ -1031,6 +1031,35 @@ describe('assertPatternConflictFree', () => {
         buildParams(buildService('CUSTOMER_CHOICE'), 6, [room.id]),
       );
 
+      expect(conflicts).toEqual([
+        { occurrenceStart: occurrenceStart(2), reason: 'OCCUPIED' },
+        { occurrenceStart: occurrenceStart(4), reason: 'CLOSED' },
+      ]);
+    });
+
+    it('merges a refusal of two requirements that share resources with an hours refusal into one list (TD72)', async () => {
+      const [first, second] = await seedResources(2, 0, ResourceType.EQUIPMENT);
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT)
+        .withBookingModel('APPOINTMENT')
+        .withResourceRequirements([
+          ResourceRequirement.create({ type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' }),
+          ResourceRequirement.create({ type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' }),
+        ])
+        .build();
+      await closeFullDay(4);
+      // One unit left in the 3rd occurrence, and two requirements need one each.
+      occupy(second, occurrenceStart(2));
+
+      let conflicts: unknown;
+      try {
+        await checkBundle(deps, buildParams(service, 6));
+      } catch (error) {
+        if (!(error instanceof RecurringBookingScheduleConflictError)) throw error;
+        conflicts = error.conflicts;
+      }
+
+      expect(first).toBeDefined();
       expect(conflicts).toEqual([
         { occurrenceStart: occurrenceStart(2), reason: 'OCCUPIED' },
         { occurrenceStart: occurrenceStart(4), reason: 'CLOSED' },

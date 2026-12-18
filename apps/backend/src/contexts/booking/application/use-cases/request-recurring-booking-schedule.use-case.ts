@@ -62,6 +62,7 @@ import {
   deriveAssignmentPolicy,
   effectiveRequirements,
   pickCustomerChoices,
+  resolveRecurringSelections,
 } from './recurring-service-requirement.helpers';
 import { resolveStartableOccurrences } from './recurring-booking-schedule-window.helpers';
 import { RequestRecurringBookingScheduleUseCaseInput } from './request-recurring-booking-schedule.types';
@@ -186,8 +187,9 @@ export class RequestRecurringBookingScheduleUseCase {
       customerId,
       service,
     });
+    const selections = resolveRecurringSelections(service, input.resourceSelections);
     const resourceAssignments = buildResourceAssignments(
-      pickCustomerChoices(effectiveRequirements(service), input.resourceSelections),
+      pickCustomerChoices(effectiveRequirements(service), selections),
     );
 
     return {
@@ -196,6 +198,7 @@ export class RequestRecurringBookingScheduleUseCase {
       occurrences,
       assignmentPolicy: deriveAssignmentPolicy(service),
       resourceAssignments,
+      selections,
       status,
       approvalHoldExpiresAt,
       approvedByStaff,
@@ -223,7 +226,7 @@ export class RequestRecurringBookingScheduleUseCase {
       tenantId: input.tenantId,
       timezone: input.timezone,
       service: prepared.service,
-      selections: input.resourceSelections,
+      selections: prepared.selections,
       firstOccurrenceStart: prepared.occurrences[0].occurrenceStart,
     });
   }

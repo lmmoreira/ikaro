@@ -367,18 +367,24 @@ export const RecurrenceRuleSchema = z.object({
 // for FIXED_ASSIGNMENT that the BFF's copy silently lacked, letting an invalid request reach the
 // backend instead of being rejected consistently at the BFF boundary (bad-smell-audit finding,
 // same direct-reuse pattern as RecurrenceRuleSchema above).
+// TD72 Story 3 — a recurring pick names the requirement it fills by id (the service is the
+// request's own, so no serviceId or legIndex). The { resourceType } entry predates requirement ids
+// and is accepted until Story 7 removes it (the web still sends it); the backend resolves it only
+// when exactly one CUSTOMER_CHOICE requirement of the service has that type.
+export const RecurringResourceSelectionSchema = z.union([
+  RequirementResourceSelectionSchema,
+  z.object({ resourceType: ResourceTypeSchema, resourceId: z.uuid() }),
+]);
+
 export const RequestRecurringBookingScheduleBodySchema = z.object({
   serviceId: z.uuid(),
   recurrence: RecurrenceRuleSchema,
-  // TD49 Story 0 — one entry per CUSTOMER_CHOICE requirement of the service, keyed by resource type
-  // like a one-off booking's resourceSelections (consumed in requirement order when two requirements
-  // share a type). Entries for any other requirement are ignored; a service with no
+  // TD49 Story 0 — one entry per CUSTOMER_CHOICE requirement of the service, keyed by requirement
+  // id like a one-off booking's resourceSelections (TD72 Story 3). An entry that names any other
+  // requirement is ignored, an id the service does not hold is a 422; a service with no
   // CUSTOMER_CHOICE requirement (the default shape, or only automatic requirements) sends none. The
   // assignment policy is not part of the request: the server derives it from the service.
-  resourceSelections: z
-    .array(z.object({ resourceType: ResourceTypeSchema, resourceId: z.uuid() }))
-    .max(20)
-    .optional(),
+  resourceSelections: z.array(RecurringResourceSelectionSchema).max(20).optional(),
   startsOn: z.iso.date(),
   // Required: a schedule is a fixed term, never open-ended. The upper bound (the service's
   // maximum term) depends on the service, so the aggregate enforces it, not this schema.

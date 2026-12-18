@@ -1,11 +1,16 @@
 import { ResourceBuilder } from '../../../../test/builders/booking/resource.builder';
 import { InMemoryResourceRepository } from '../../../../test/repositories/booking/in-memory-resource.repository';
 import { RecurringBookingSchedule } from '../../domain/recurring-booking-schedule.aggregate';
+import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
+import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   loadPickedResourceNames,
   toRecurringBookingScheduleResult,
 } from './recurring-booking-schedule-result.helpers';
+
+// The service the schedule belongs to, as far as the result needs it.
+const SERVICE = { name: 'Sala Aurora', resourceRequirements: [] };
 
 function schedule(
   status: 'ACTIVE' | 'PENDING_APPROVAL',
@@ -47,7 +52,7 @@ describe('toRecurringBookingScheduleResult', () => {
   it('maps every field of the wire shape, including the service name', () => {
     const s = schedule('ACTIVE');
 
-    expect(toRecurringBookingScheduleResult(s, 'Sala Aurora', true)).toEqual({
+    expect(toRecurringBookingScheduleResult(s, SERVICE, true)).toEqual({
       id: s.id,
       customerId: 'customer-a',
       serviceId: 'service-1',
@@ -63,7 +68,14 @@ describe('toRecurringBookingScheduleResult', () => {
       status: 'ACTIVE',
       assignmentPolicy: 'FIXED_ASSIGNMENT',
       resourceIds: ['res-1'],
-      resourceAssignments: [{ resourceType: ResourceType.ROOM, resourceId: 'res-1' }],
+      resourceAssignments: [
+        {
+          resourceType: ResourceType.ROOM,
+          resourceId: 'res-1',
+          requirementId: null,
+          requirementLabel: null,
+        },
+      ],
       approvalHoldExpiresAt: null,
       createdAt: s.createdAt.toISOString(),
       renewable: true,
@@ -73,17 +85,13 @@ describe('toRecurringBookingScheduleResult', () => {
   it('has no resource ids when the resource is resolved per occurrence', () => {
     const s = schedule('ACTIVE', 'RESOLVE_PER_OCCURRENCE');
 
-    const result = toRecurringBookingScheduleResult(s, 'Sala Aurora', false);
+    const result = toRecurringBookingScheduleResult(s, SERVICE, false);
     expect(result.resourceIds).toEqual([]);
     expect(result.resourceAssignments).toEqual([]);
   });
 
   it('serializes the approval-hold expiry as an ISO string for a pending schedule', () => {
-    const result = toRecurringBookingScheduleResult(
-      schedule('PENDING_APPROVAL'),
-      'Sala Aurora',
-      false,
-    );
+    const result = toRecurringBookingScheduleResult(schedule('PENDING_APPROVAL'), SERVICE, false);
 
     expect(result.status).toBe('PENDING_APPROVAL');
     expect(result.approvalHoldExpiresAt).toBe('2099-01-01T00:00:00.000Z');
@@ -94,24 +102,35 @@ describe('toRecurringBookingScheduleResult', () => {
 
     const named = toRecurringBookingScheduleResult(
       s,
-      'Sala Aurora',
+      SERVICE,
       false,
       new Map([['res-1', 'Sala Lumen']]),
     );
-    const unnamed = toRecurringBookingScheduleResult(s, 'Sala Aurora', false);
+    const unnamed = toRecurringBookingScheduleResult(s, SERVICE, false);
 
     expect(named.resourceAssignments).toEqual([
-      { resourceType: ResourceType.ROOM, resourceId: 'res-1', resourceName: 'Sala Lumen' },
+      {
+        resourceType: ResourceType.ROOM,
+        resourceId: 'res-1',
+        resourceName: 'Sala Lumen',
+        requirementId: null,
+        requirementLabel: null,
+      },
     ]);
     expect(unnamed.resourceAssignments).toEqual([
-      { resourceType: ResourceType.ROOM, resourceId: 'res-1' },
+      {
+        resourceType: ResourceType.ROOM,
+        resourceId: 'res-1',
+        requirementId: null,
+        requirementLabel: null,
+      },
     ]);
   });
 
   it('leaves a pick without a name when the names do not cover it', () => {
     const result = toRecurringBookingScheduleResult(
       schedule('ACTIVE'),
-      'Sala Aurora',
+      SERVICE,
       false,
       new Map([['another-resource', 'Outra']]),
     );
@@ -122,7 +141,7 @@ describe('toRecurringBookingScheduleResult', () => {
   it('returns the creation time as an ISO-8601 UTC string, for any status', () => {
     const pending = schedule('PENDING_APPROVAL');
 
-    const result = toRecurringBookingScheduleResult(pending, 'Sala Aurora', false);
+    const result = toRecurringBookingScheduleResult(pending, SERVICE, false);
 
     expect(result.createdAt).toBe(pending.createdAt.toISOString());
     expect(result.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
@@ -217,5 +236,91 @@ describe('loadPickedResourceNames', () => {
     const names = await loadPickedResourceNames(repo, TENANT, [scheduleWithPick(foreign.id)]);
 
     expect(names.size).toBe(0);
+  });
+});
+
+describe('toRecurringBookingScheduleResult — requirement of each pick (TD72)', () => {
+  const kit = ResourceRequirement.create({
+    type: ResourceType.ROOM,
+    selectionMode: 'CUSTOMER_CHOICE',
+    label: 'Lighting kit',
+  });
+  const unlabelled = ResourceRequirement.create({
+    type: ResourceType.ROOM,
+    selectionMode: 'CUSTOMER_CHOICE',
+  });
+  const service = { name: 'Sala Aurora', resourceRequirements: [kit, unlabelled] };
+
+  function scheduleWith(requirementId: string | null) {
+    return RecurringBookingSchedule.request({
+      tenantId: '10000000-0000-4000-8000-000000000401',
+      customerId: 'customer-a',
+      serviceId: 'service-1',
+      recurrence: {
+        frequency: 'WEEKLY',
+        daysOfWeek: ['tuesday'],
+        startTime: '10:00',
+        durationMinutes: 60,
+      },
+      startsOn: '2026-09-01',
+      endsOn: '2026-11-24',
+      maxTermDays: 90,
+      assignmentPolicy: 'FIXED_ASSIGNMENT',
+      resourceAssignments: [
+        {
+          resourceId: 'res-1',
+          resourceType: ResourceType.ROOM,
+          requirementId,
+          requiredQuantityPosition: null,
+        },
+      ],
+      status: 'ACTIVE',
+      approvalHoldExpiresAt: null,
+      createdByStaffId: null,
+      correlationId: 'corr-1',
+    });
+  }
+
+  it('names the requirement a pick fills, by id and label, in a customer read too', () => {
+    const result = toRecurringBookingScheduleResult(scheduleWith(kit.id), service, false);
+
+    expect(result.resourceAssignments).toEqual([
+      {
+        resourceType: ResourceType.ROOM,
+        resourceId: 'res-1',
+        requirementId: kit.id,
+        requirementLabel: 'Lighting kit',
+      },
+    ]);
+  });
+
+  it('has no label for a requirement the tenant never labelled', () => {
+    const [assignment] = toRecurringBookingScheduleResult(
+      scheduleWith(unlabelled.id),
+      service,
+      false,
+    ).resourceAssignments!;
+
+    expect(assignment).toMatchObject({ requirementId: unlabelled.id, requirementLabel: null });
+  });
+
+  it('keeps a pick whose requirement was removed, with neither id nor label', () => {
+    const [assignment] = toRecurringBookingScheduleResult(
+      scheduleWith(null),
+      service,
+      false,
+    ).resourceAssignments!;
+
+    expect(assignment).toMatchObject({ requirementId: null, requirementLabel: null });
+  });
+
+  it('has no label for an id the service no longer holds', () => {
+    const [assignment] = toRecurringBookingScheduleResult(
+      scheduleWith(uuidv7()),
+      service,
+      false,
+    ).resourceAssignments!;
+
+    expect(assignment.requirementLabel).toBeNull();
   });
 });

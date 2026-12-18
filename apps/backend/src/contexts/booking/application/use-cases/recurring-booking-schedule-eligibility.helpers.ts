@@ -45,15 +45,14 @@ function isResolvablePerOccurrence(requirement: ResourceRequirement): boolean {
 }
 
 // A schedule stores a resource only for a CUSTOMER_CHOICE requirement (its automatic requirements
-// are resolved per occurrence). `requirement_id` stays null until TD72 Story 3 keys the
-// recurring schedule by requirement; until then the requirement is identified by `resource_type`.
+// are resolved per occurrence), and records which requirement it filled by id (TD72 Story 3).
 export function buildResourceAssignments(
   picks: CustomerChoicePick[],
 ): RequestRecurringBookingScheduleResourceAssignmentInput[] {
   return picks.map(({ requirement, resourceId }) => ({
     resourceId,
     resourceType: requirement.type,
-    requirementId: null,
+    requirementId: requirement.id,
     requiredQuantityPosition: null,
   }));
 }

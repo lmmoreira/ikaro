@@ -104,19 +104,27 @@ describe('syncServiceChildren', () => {
     ]);
   });
 
-  it('deletes a requirement whose type changed and leaves its pool rows to the cascade', async () => {
+  it('updates a requirement whose type changed in place: same row, nothing deleted, its pool rows replaced', async () => {
     const service = flatService();
     const [requirement] = service.resourceRequirements;
-    const { manager, remove } = managerStoring({
+    const { manager, remove, save } = managerStoring({
       requirements: [{ id: requirement.id, resourceType: ResourceType.STAFF }],
     });
 
     await syncServiceChildren(manager, service);
 
-    expect(deletedWith(remove, ServiceResourceRequirementEntity)).toEqual([
-      { tenantId: TENANT, id: In([requirement.id]) },
+    // The type is no longer a unique key, so a retype never deletes the row: whatever points at the
+    // requirement (a recurring schedule's pick) keeps pointing at it.
+    expect(deletedWith(remove, ServiceResourceRequirementEntity)).toEqual([]);
+    expect(deletedWith(remove, ServiceResourceRequirementPoolEntity)).toEqual([
+      { tenantId: TENANT, requirementId: In([requirement.id]) },
     ]);
-    expect(deletedWith(remove, ServiceResourceRequirementPoolEntity)).toEqual([]);
+    expect(save).toHaveBeenCalledWith(
+      ServiceResourceRequirementEntity,
+      expect.arrayContaining([
+        expect.objectContaining({ id: requirement.id, resourceType: ResourceType.ROOM }),
+      ]),
+    );
   });
 
   it('deletes a stored requirement the service no longer holds', async () => {

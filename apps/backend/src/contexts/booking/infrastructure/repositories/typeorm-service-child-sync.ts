@@ -15,17 +15,19 @@ import { ServiceChildEntities, toChildEntities } from './typeorm-service-child-e
 // Persists a service's requirement, leg and pool rows by diffing on id (TD72), replacing the old
 // delete-everything-and-reinsert. A requirement or leg keeps its row, so its id survives an edit.
 //
-// A row is deleted first when it was removed or when a column of a unique index changed (a
-// requirement's type, a leg's index): the unique indexes are not deferrable, so two rows swapping
-// keys would collide on update. A deleted row is inserted again with the same id, and because
+// A row is deleted first when it was removed or when a column of a unique index changed (a leg's
+// index): the unique index is not deferrable, so two legs swapping indexes would collide on update.
+// A requirement is deleted only when it was removed: its type is no longer a key (migration
+// 1748500000056 dropped both type-unique constraints), so a retype is an in-place update that
+// keeps the id, and with it whatever points at it (a recurring schedule's pick keeps its
+// requirement, TD72 Story 3). A deleted row is inserted again with the same id, and because
 // ON DELETE CASCADE removes a leg's requirements and pools with it, everything below a deleted row
 // is inserted again too: the full desired state is always saved after the deletes. Pool rows
 // (composite primary key, no identity of their own) are replaced for every owner that survives.
 //
-// Known limit for TD72 Story 3: deleting a flat requirement is refused by the foreign key from
-// recurring_booking_schedule_resource_assignments.requirement_id once a schedule stores a non-null
-// id there (nothing does today). Story 3 must decide what removing or re-typing a referenced
-// requirement does before it writes that column.
+// Removing a flat requirement that a recurring schedule's pick references is allowed: the foreign
+// key from recurring_booking_schedule_resource_assignments.requirement_id is ON DELETE SET NULL,
+// and a pick with no requirement is refused on approval, never re-attributed.
 export async function syncServiceChildren(manager: EntityManager, service: Service): Promise<void> {
   const desired = toChildEntities(service);
   const stale = await findStaleIds(manager, service, desired);
@@ -34,8 +36,8 @@ export async function syncServiceChildren(manager: EntityManager, service: Servi
 }
 
 interface StaleIds {
-  // Rows to delete: a stored id the desired state lacks reads as a different key (undefined), so
-  // removed rows and rows whose unique-index key changed fall out of the same comparison.
+  // Rows to delete: a requirement the desired state no longer holds, and a leg that was removed or
+  // whose index changed (a stored id the desired state lacks reads as a different key, undefined).
   requirements: string[];
   legs: string[];
   legRequirements: string[];
@@ -50,7 +52,7 @@ async function findStaleIds(
   const [requirements, legs] = await Promise.all([
     manager.find(ServiceResourceRequirementEntity, {
       where: { tenantId, serviceId },
-      select: { id: true, resourceType: true },
+      select: { id: true },
     }),
     manager.find(ServiceLegEntity, {
       where: { tenantId, serviceId },
@@ -60,20 +62,18 @@ async function findStaleIds(
   const legRequirements = legs.length
     ? await manager.find(ServiceLegResourceRequirementEntity, {
         where: { tenantId, legId: In(legs.map((leg) => leg.id)) },
-        select: { id: true, resourceType: true },
+        select: { id: true },
       })
     : [];
 
-  const requirementTypes = new Map(desired.requirements.map((r) => [r.id, r.resourceType]));
+  const requirementIds = new Set(desired.requirements.map((r) => r.id));
   const legIndexes = new Map(desired.legs.map((l) => [l.id, l.legIndex]));
-  const legRequirementTypes = new Map(desired.legRequirements.map((r) => [r.id, r.resourceType]));
+  const legRequirementIds = new Set(desired.legRequirements.map((r) => r.id));
   return {
-    requirements: requirements
-      .filter((row) => requirementTypes.get(row.id) !== row.resourceType)
-      .map((row) => row.id),
+    requirements: requirements.filter((row) => !requirementIds.has(row.id)).map((row) => row.id),
     legs: legs.filter((row) => legIndexes.get(row.id) !== row.legIndex).map((row) => row.id),
     legRequirements: legRequirements
-      .filter((row) => legRequirementTypes.get(row.id) !== row.resourceType)
+      .filter((row) => !legRequirementIds.has(row.id))
       .map((row) => row.id),
   };
 }

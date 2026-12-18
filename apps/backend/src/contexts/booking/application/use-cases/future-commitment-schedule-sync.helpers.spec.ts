@@ -189,6 +189,67 @@ describe('syncRecurringScheduleAssignments', () => {
     });
   });
 
+  describe('a schedule with two picks of one resource type (TD72)', () => {
+    const picks = (kit: Resource, camera: Resource) => [
+      {
+        resourceId: kit.id,
+        resourceType: ResourceType.ROOM,
+        requirementId: 'req-kit',
+        requiredQuantityPosition: null,
+      },
+      {
+        resourceId: camera.id,
+        resourceType: ResourceType.ROOM,
+        requirementId: 'req-camera',
+        requiredQuantityPosition: null,
+      },
+    ];
+
+    it('moves only the row of the requirement the old resource filled', async () => {
+      const schedule = fixedSchedule({ resourceAssignments: picks(source, target) });
+      const replacement = await world.addResource('Sala 3');
+      const service = await world.addService();
+      await world.addBooking({
+        service,
+        resource: replacement,
+        alsoHeld: [target],
+        recurringScheduleId: schedule.id,
+      });
+
+      await sync([
+        {
+          recurringScheduleId: schedule.id,
+          fromResourceId: source.id,
+          toResourceId: replacement.id,
+        },
+      ]);
+
+      const stored = (await scheduleRepo.findById(schedule.id, TENANT_ID))!;
+      expect(stored.resourceAssignments.map((a) => [a.requirementId, a.resourceId])).toEqual(
+        expect.arrayContaining([
+          ['req-kit', replacement.id],
+          ['req-camera', target.id],
+        ]),
+      );
+    });
+
+    it('keeps both rows when the new resource already fills the other requirement', async () => {
+      const schedule = fixedSchedule({ resourceAssignments: picks(source, target) });
+      const service = await world.addService();
+      await world.addBooking({ service, resource: target, recurringScheduleId: schedule.id });
+
+      await sync([
+        { recurringScheduleId: schedule.id, fromResourceId: source.id, toResourceId: target.id },
+      ]);
+
+      const stored = (await scheduleRepo.findById(schedule.id, TENANT_ID))!;
+      expect(stored.resourceAssignments.map((a) => [a.requirementId, a.resourceId])).toEqual([
+        ['req-kit', source.id],
+        ['req-camera', target.id],
+      ]);
+    });
+  });
+
   it('ignores a schedule that is no longer ACTIVE', async () => {
     const schedule = fixedSchedule();
     schedule.end('corr-sync-1', [], 'CUSTOMER');

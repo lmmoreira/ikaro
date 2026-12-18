@@ -723,12 +723,13 @@ A versioned, service-owned definition of booking questions, consent text/version
 |---|---|---|
 | tenant_id | UUID | NOT NULL |
 | recurring_schedule_id | UUID | NOT NULL — FK (tenant_id, recurring_schedule_id) → `recurring_booking_schedules` |
-| requirement_id | UUID | NULLABLE — FK (tenant_id, requirement_id) → `service_resource_requirements` |
+| requirement_id | UUID | NULLABLE — FK (tenant_id, requirement_id) → `service_resource_requirements` `ON DELETE SET NULL (requirement_id)` (TD72-S03, migration `1748500000057`: removing a requirement leaves the pick with no requirement; the column list keeps `tenant_id` intact) |
 | resource_id | UUID | NOT NULL — FK (tenant_id, resource_id, resource_type) → `resources` |
 | resource_type | VARCHAR(20) | NOT NULL |
-| required_quantity_position | INT | NULLABLE — reserved for a fungible `requiredQuantity > 1` requirement; always `null`, because eligibility requires `requiredQuantity = 1`. `requirement_id` is always written as `null` too (`buildResourceAssignments()`): a service save replaces its requirement rows, so the FK could not follow them (TD49 Story 0); a row identifies its requirement by `resource_type`, and only `CUSTOMER_CHOICE` requirements get a row |
+| required_quantity_position | INT | NULLABLE — reserved for a fungible `requiredQuantity > 1` requirement; always `null`, because eligibility requires `requiredQuantity = 1`. `requirement_id` is the requirement the pick fills (TD72-S03), written by `buildResourceAssignments()` and the only way an approval replays a pick: a `NULL` id (a row written before the migration whose service had no single `CUSTOMER_CHOICE` requirement of that type, or one whose requirement was removed) is never resolved by type, so the approval asks for a new pick |
 | assigned_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 | **PK** | (tenant_id, recurring_schedule_id, resource_id) | |
+| **UNIQUE** | (tenant_id, recurring_schedule_id, requirement_id) WHERE requirement_id IS NOT NULL | `UQ_booking_rbs_resource_assignments_requirement` — one pick per requirement of a schedule; NULL ids stay unconstrained |
 
 > `recurring_booking_schedule_exceptions` (a per-occurrence skip/reschedule record) was **dropped by M23-S24** (M23-S08 stopped reading and writing it first, so the previous revision kept working through the deploy): an occurrence is its linked booking, so skipping is that booking's cancel and rescheduling is its reschedule — there is no second record to keep consistent.
 

@@ -35,7 +35,9 @@ Content-Type: application/json
 ### CUSTOMER_CHOICE requirement (here the staff member); the room is resolved per occurrence.
 ### 201 {id, status, approvalHoldExpiresAt} · 409 lists every colliding occurrence · 422 when a
 ### requirement needs a pick that is missing. A service with only automatic requirements, or the
-### default shape, sends no "resourceSelections" at all.
+### default shape, sends no "resourceSelections" at all. TD72: an entry may name its requirement
+### instead — { "requirementId": "<uuid>", "resourceId": "<uuid>" } — which a service holding two
+### requirements of one resource type needs; the resourceType form below is the legacy one.
 POST {{bffUrl}}/v1/recurring-booking-schedules
 X-Web-Internal-Key: {{webInternalKey}}
 Authorization: Bearer {{staffToken}}

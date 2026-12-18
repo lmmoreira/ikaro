@@ -1,6 +1,6 @@
 import type { RecurrenceRule } from '../../domain/recurrence-rule.helpers';
 import type { TenantBookingWindow } from '../ports/booking-platform.port';
-import type { RecurringResourceSelection } from './recurring-service-requirement.helpers';
+import type { ExternalRecurringSelection } from './recurring-service-requirement.helpers';
 
 export interface RequestRecurringBookingScheduleUseCaseInput {
   tenantId: string;
@@ -10,9 +10,10 @@ export interface RequestRecurringBookingScheduleUseCaseInput {
   recurrence: RecurrenceRule;
   startsOn: string;
   endsOn: string;
-  // One entry per CUSTOMER_CHOICE requirement of the service; the assignment policy is derived from
-  // the service, never taken from the caller (TD49 Story 0).
-  resourceSelections: RecurringResourceSelection[];
+  // One entry per CUSTOMER_CHOICE requirement of the service, by requirement id (or, until TD72
+  // Story 7, by resource type); the assignment policy is derived from the service, never taken from
+  // the caller (TD49 Story 0).
+  resourceSelections: ExternalRecurringSelection[];
   actorType: 'CUSTOMER' | 'STAFF';
   actorId: string;
   // Present only when a STAFF actor creates on the customer's behalf.

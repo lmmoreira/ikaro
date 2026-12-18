@@ -49,14 +49,14 @@ export class ListRecurringBookingSchedulesUseCase {
       input.tenantId,
     );
     const renewableIds = await this.renewalService.findRenewableIds(input.tenantId, items);
-    const nameById = new Map(services.map((svc) => [svc.id, svc.name]));
+    const serviceById = new Map(services.map((svc) => [svc.id, svc]));
     return {
       items: items.map((s) => {
-        const serviceName = nameById.get(s.serviceId);
-        if (serviceName === undefined) {
+        const service = serviceById.get(s.serviceId);
+        if (service === undefined) {
           throw new Error(`Service ${s.serviceId} of recurring schedule ${s.id} not found`);
         }
-        return toRecurringBookingScheduleResult(s, serviceName, renewableIds.has(s.id));
+        return toRecurringBookingScheduleResult(s, service, renewableIds.has(s.id));
       }),
       pagination: {
         limit: input.limit,

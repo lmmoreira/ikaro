@@ -279,6 +279,62 @@ describe('RecurringBookingSchedule.reassignResource', () => {
     expect(schedule.resourceAssignments.map((a) => a.resourceId)).toEqual(['res-2']);
   });
 
+  it('leaves both rows alone when the new resource already fills another requirement', () => {
+    const schedule = persisted(
+      activeSchedule({
+        resourceAssignments: [
+          {
+            resourceId: 'res-1',
+            resourceType: ResourceType.EQUIPMENT,
+            requirementId: 'req-kit',
+            requiredQuantityPosition: null,
+          },
+          {
+            resourceId: 'res-2',
+            resourceType: ResourceType.EQUIPMENT,
+            requirementId: 'req-camera',
+            requiredQuantityPosition: null,
+          },
+        ],
+      }),
+    );
+
+    schedule.reassignResource('res-1', 'res-2');
+
+    expect(schedule.resourceAssignments.map((a) => [a.requirementId, a.resourceId])).toEqual([
+      ['req-kit', 'res-1'],
+      ['req-camera', 'res-2'],
+    ]);
+    expect(schedule.resourceAssignmentsModified).toBe(false);
+  });
+
+  it('moves only the row of the requirement the old resource filled', () => {
+    const schedule = persisted(
+      activeSchedule({
+        resourceAssignments: [
+          {
+            resourceId: 'res-1',
+            resourceType: ResourceType.EQUIPMENT,
+            requirementId: 'req-kit',
+            requiredQuantityPosition: null,
+          },
+          {
+            resourceId: 'res-2',
+            resourceType: ResourceType.EQUIPMENT,
+            requirementId: 'req-camera',
+            requiredQuantityPosition: null,
+          },
+        ],
+      }),
+    );
+
+    schedule.reassignResource('res-1', 'res-3');
+
+    expect(
+      Object.fromEntries(schedule.resourceAssignments.map((a) => [a.requirementId, a.resourceId])),
+    ).toEqual({ 'req-kit': 'res-3', 'req-camera': 'res-2' });
+  });
+
   it('a freshly requested schedule reports its assignments as modified so the first save inserts them', () => {
     expect(activeSchedule().resourceAssignmentsModified).toBe(true);
   });

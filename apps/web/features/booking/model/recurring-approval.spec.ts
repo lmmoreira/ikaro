@@ -127,7 +127,7 @@ describe('buildResourceRows', () => {
   it('draws the picked resource for a CUSTOMER_CHOICE requirement', () => {
     const rows = buildResourceRows(
       [requirement('ROOM', 'CUSTOMER_CHOICE')],
-      [{ resourceType: 'ROOM', resourceId: 'room-1' }],
+      [{ resourceType: 'ROOM', resourceId: 'room-1', requirementId: null, requirementLabel: null }],
     );
 
     expect(rows).toEqual([{ kind: 'picked', type: 'ROOM', resourceId: 'room-1' }]);
@@ -141,8 +141,13 @@ describe('buildResourceRows', () => {
         requirement('STAFF', 'AUTO_ANY'),
       ],
       [
-        { resourceType: 'EQUIPMENT', resourceId: 'eq-1' },
-        { resourceType: 'ROOM', resourceId: 'room-1' },
+        {
+          resourceType: 'EQUIPMENT',
+          resourceId: 'eq-1',
+          requirementId: null,
+          requirementLabel: null,
+        },
+        { resourceType: 'ROOM', resourceId: 'room-1', requirementId: null, requirementLabel: null },
       ],
     );
 
@@ -163,8 +168,18 @@ describe('buildResourceRows', () => {
     const rows = buildResourceRows(
       [requirement('STAFF', 'CUSTOMER_CHOICE'), requirement('STAFF', 'CUSTOMER_CHOICE')],
       [
-        { resourceType: 'STAFF', resourceId: 'staff-1' },
-        { resourceType: 'STAFF', resourceId: 'staff-2' },
+        {
+          resourceType: 'STAFF',
+          resourceId: 'staff-1',
+          requirementId: null,
+          requirementLabel: null,
+        },
+        {
+          resourceType: 'STAFF',
+          resourceId: 'staff-2',
+          requirementId: null,
+          requirementLabel: null,
+        },
       ],
     );
 

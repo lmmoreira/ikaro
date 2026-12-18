@@ -64,7 +64,13 @@ describe('resolveConsideredRequirements / lockConsideredResources', () => {
         tenantId: TENANT,
         timezone: TIMEZONE,
         service: svc,
-        selections,
+        // A test names a pick by the type of the choice requirement it fills.
+        selections: selections.map(({ resourceType, resourceId }) => ({
+          requirementId: svc.resourceRequirements.find(
+            (r) => r.type === resourceType && r.selectionMode === 'CUSTOMER_CHOICE',
+          )!.id,
+          resourceId,
+        })),
         firstOccurrenceStart: FIRST,
       },
     );

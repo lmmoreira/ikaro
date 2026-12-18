@@ -1,9 +1,10 @@
 import { localDayBoundsUTC } from '../../../../shared/utils/calendar-date';
 import { mapSequentially } from '../../../../shared/utils/sequential';
-import { RecurringBookingScheduleConflictError } from '../../domain/errors/recurring-booking-schedule.error';
+import { RecurringScheduleOccurrenceConflict } from '../../domain/errors/recurring-booking-schedule.error';
 import { RecurrenceOccurrence } from '../../domain/recurrence-rule.helpers';
 import { ResourceRequirementSelectionMode } from '../../domain/resource-requirement';
 import { Resource } from '../../domain/resource.aggregate';
+import { assignUnits, haveDisjointCandidates } from '../../domain/resource-assignment-matching';
 import {
   IResourceOccupancyRepository,
   ResourceOccupancyWindow,
@@ -45,29 +46,80 @@ export async function planOccurrenceResources(
     return occurrences.map(() => resources[0]);
   }
 
-  const unavailable = new Set(
-    params.unavailableWindows.map((window) => windowKey(window.resourceId, window.startsAt)),
-  );
-  const byId = [...resources].sort((a, b) => a.id.localeCompare(b.id));
-  const isPool = params.selectionMode === 'AUTO_FUNGIBLE_POOL';
-  const dayLoads = isPool ? [] : await loadDayWindows(occupancyRepo, params);
-
+  const unavailable = unavailableKeys(params.unavailableWindows);
+  const ranking = await buildRanking(occupancyRepo, params);
   return occurrences.map(({ occurrenceStart }) => {
-    const free = byId.filter(
+    const free = ranking.byId.filter(
       (resource) => !unavailable.has(windowKey(resource.id, occurrenceStart)),
     );
     // Falls back to every resource when none is usable, like the one-occurrence resolver: the
     // occupancy insert (and its exclusion constraint) then reports the real conflict.
-    const candidates = free.length > 0 ? free : byId;
-    if (isPool) return candidates[0];
-    const { start, end } = localDayBoundsUTC(occurrenceStart, params.timezone);
-    const load = (resource: Resource): number =>
-      dayLoads.filter(
-        (window) =>
-          window.resourceId === resource.id && window.startsAt < end && start < window.endsAt,
-      ).length;
-    return [...candidates].sort((a, b) => load(a) - load(b) || a.id.localeCompare(b.id))[0];
+    return ranking.rank(occurrenceStart, free.length > 0 ? free : ranking.byId)[0];
   });
+}
+
+const unavailableKeys = (windows: ResourceOccupancyWindow[]): Set<string> =>
+  new Set(windows.map((window) => windowKey(window.resourceId, window.startsAt)));
+
+interface Ranking {
+  // The requirement's resources by id, the stable base order.
+  byId: Resource[];
+  // `candidates` (a subset of byId, in id order) most preferred first for one occurrence:
+  // AUTO_FUNGIBLE_POOL takes the lowest id; the others the resource with the fewest HOLD/COMMITTED
+  // windows on the occurrence's tenant-local day, the id as the stable tie-break.
+  rank: (occurrenceStart: Date, candidates: Resource[]) => Resource[];
+}
+
+async function buildRanking(
+  occupancyRepo: IResourceOccupancyRepository,
+  params: OccurrenceResourcePlanParams,
+): Promise<Ranking> {
+  const byId = [...params.resources].sort((a, b) => a.id.localeCompare(b.id));
+  if (params.selectionMode === 'AUTO_FUNGIBLE_POOL') {
+    return { byId, rank: (_, candidates) => candidates };
+  }
+  const dayLoads = await loadDayWindows(occupancyRepo, params);
+  return {
+    byId,
+    rank: (occurrenceStart, candidates) => {
+      const { start, end } = localDayBoundsUTC(occurrenceStart, params.timezone);
+      const load = (resource: Resource): number =>
+        dayLoads.filter(
+          (window) =>
+            window.resourceId === resource.id && window.startsAt < end && start < window.endsAt,
+        ).length;
+      return [...candidates].sort((a, b) => load(a) - load(b) || a.id.localeCompare(b.id));
+    },
+  };
+}
+
+// Per occurrence, the resources of one requirement that are usable then, most preferred first.
+// Unlike planOccurrenceResources there is no fallback to an unusable resource: an empty list means
+// the requirement cannot be served in that occurrence.
+async function rankCandidatesPerOccurrence(
+  occupancyRepo: IResourceOccupancyRepository,
+  params: BundlePlanParams,
+  requirement: BundlePlanParams['requirements'][number],
+): Promise<Resource[][]> {
+  const unavailable = unavailableKeys(params.unavailableWindows);
+  const usable = (occurrenceStart: Date, resources: Resource[]): Resource[] =>
+    resources.filter((resource) => !unavailable.has(windowKey(resource.id, occurrenceStart)));
+  if (isFixed(requirement)) {
+    return params.occurrences.map(({ occurrenceStart }) =>
+      usable(occurrenceStart, requirement.resources),
+    );
+  }
+  const ranking = await buildRanking(occupancyRepo, {
+    tenantId: params.tenantId,
+    timezone: params.timezone,
+    selectionMode: requirement.selectionMode,
+    resources: requirement.resources,
+    occurrences: params.occurrences,
+    unavailableWindows: params.unavailableWindows,
+  });
+  return params.occurrences.map(({ occurrenceStart }) =>
+    ranking.rank(occurrenceStart, usable(occurrenceStart, ranking.byId)),
+  );
 }
 
 export interface BundlePlanParams {
@@ -80,51 +132,90 @@ export interface BundlePlanParams {
   requirements: { selectionMode: ResourceRequirementSelectionMode; resources: Resource[] }[];
 }
 
-// planOccurrenceResources() for every requirement of a bundle: the result is one list per
-// occurrence, one resource per requirement in the service's order. Requirements with a single
-// possible resource (a customer's pick, a lone location) are planned first, then the automatic ones;
-// a resource an earlier requirement took in an occurrence is unavailable to the later ones in that
-// same occurrence. When an automatic requirement is left with nothing in an occurrence (the other
-// requirements took every resource it could use) that occurrence is reported as a conflict, before
-// anything is written, instead of surfacing as an exclusion-constraint failure on insert.
+export interface BundlePlan {
+  // Per occurrence, one resource per requirement in the service's order. An occurrence listed in
+  // `conflicts` has an empty entry: the caller refuses the term before using the plan.
+  assignments: Resource[][];
+  // The occurrences no assignment of resources to requirements can serve (reason OCCUPIED).
+  conflicts: RecurringScheduleOccurrenceConflict[];
+}
+
+// planOccurrenceResources() for every requirement of a bundle: one list per occurrence, one
+// resource per requirement in the service's order. A resource one requirement takes in an
+// occurrence is unavailable to the others in that same occurrence.
+//
+// Requirements whose candidates never share a resource keep the per-requirement plan (nothing can
+// collide). When candidate sets overlap the plan is an exact assignment per occurrence
+// (assignUnits, the function a one-off booking and its availability read use too): an occurrence is
+// refused only when no assignment exists, never because an early requirement's preferred pick
+// starved a later one, so a series is accepted exactly when its occurrences, booked one by one,
+// would be. Each requirement keeps its own preference order (a customer's pick; the least-loaded
+// resource; the lowest id) and gives way only when it has to. Nothing is written here: the caller
+// merges `conflicts` with the hours and occupancy refusals and throws once, before any write.
 export async function planBundleOccurrences(
   occupancyRepo: IResourceOccupancyRepository,
   params: BundlePlanParams,
-): Promise<Resource[][]> {
-  const order = params.requirements
-    .map((requirement, index) => ({ requirement, index }))
-    .sort((a, b) => Number(isFixed(b.requirement)) - Number(isFixed(a.requirement)));
-  const taken: ResourceOccupancyWindow[] = [];
-  const collisions = new Map<number, Date>();
-  const perRequirement = new Map<number, Resource[]>();
-  await mapSequentially(order, async ({ requirement, index }) => {
-    const planned = await planOccurrenceResources(occupancyRepo, {
+): Promise<BundlePlan> {
+  const overlap = !haveDisjointCandidates(
+    params.requirements.map(({ resources }) => resources.map((resource) => resource.id)),
+  );
+  return overlap
+    ? planOverlappingBundle(occupancyRepo, params)
+    : planDisjointBundle(occupancyRepo, params);
+}
+
+// Requirements that share no resource: each is planned on its own, in the service's order.
+async function planDisjointBundle(
+  occupancyRepo: IResourceOccupancyRepository,
+  params: BundlePlanParams,
+): Promise<BundlePlan> {
+  const perRequirement = await mapSequentially(params.requirements, (requirement) =>
+    planOccurrenceResources(occupancyRepo, {
       tenantId: params.tenantId,
       timezone: params.timezone,
       selectionMode: requirement.selectionMode,
       resources: requirement.resources,
       occurrences: params.occurrences,
-      unavailableWindows: [...params.unavailableWindows, ...taken],
-    });
-    const takenKeys = new Set(taken.map((window) => windowKey(window.resourceId, window.startsAt)));
-    planned.forEach((resource, occurrenceIndex) => {
-      const startsAt = params.occurrences[occurrenceIndex].occurrenceStart;
-      if (takenKeys.has(windowKey(resource.id, startsAt)))
-        collisions.set(startsAt.getTime(), startsAt);
-      taken.push({ resourceId: resource.id, startsAt, endsAt: startsAt });
-    });
-    perRequirement.set(index, planned);
-  });
-  if (collisions.size > 0) {
-    throw new RecurringBookingScheduleConflictError(
-      [...collisions.values()]
-        .sort((a, b) => a.getTime() - b.getTime())
-        .map((occurrenceStart) => ({ occurrenceStart, reason: 'OCCUPIED' as const })),
-    );
-  }
-  return params.occurrences.map((_, occurrenceIndex) =>
-    params.requirements.map((__, index) => perRequirement.get(index)![occurrenceIndex]),
+      unavailableWindows: params.unavailableWindows,
+    }),
   );
+  return {
+    assignments: params.occurrences.map((_, occurrenceIndex) =>
+      perRequirement.map((planned) => planned[occurrenceIndex]),
+    ),
+    conflicts: [],
+  };
+}
+
+async function planOverlappingBundle(
+  occupancyRepo: IResourceOccupancyRepository,
+  params: BundlePlanParams,
+): Promise<BundlePlan> {
+  const ranked = await mapSequentially(params.requirements, (requirement) =>
+    rankCandidatesPerOccurrence(occupancyRepo, params, requirement),
+  );
+  // Requirements with a single possible resource (a customer's pick, a lone location) go first, so
+  // they keep their resource whenever it is free: the order never changes whether an assignment
+  // exists, only who gets a contested resource.
+  const order = params.requirements
+    .map((requirement, index) => ({ requirement, index }))
+    .sort((a, b) => Number(isFixed(b.requirement)) - Number(isFixed(a.requirement)));
+  const conflicts: RecurringScheduleOccurrenceConflict[] = [];
+  const assignments = params.occurrences.map(({ occurrenceStart }, occurrenceIndex) => {
+    const byId = new Map<string, Resource>();
+    const units = order.map(({ index }) => {
+      const candidates = ranked[index][occurrenceIndex];
+      candidates.forEach((resource) => byId.set(resource.id, resource));
+      return { key: String(index), candidateIds: candidates.map((resource) => resource.id) };
+    });
+    const result = assignUnits(units);
+    if (!result.assigned) {
+      conflicts.push({ occurrenceStart, reason: 'OCCUPIED' });
+      return [];
+    }
+    return params.requirements.map((_, index) => byId.get(result.byUnitKey.get(String(index))!)!);
+  });
+  return { assignments, conflicts };
 }
 
 const isFixed = (requirement: BundlePlanParams['requirements'][number]): boolean =>

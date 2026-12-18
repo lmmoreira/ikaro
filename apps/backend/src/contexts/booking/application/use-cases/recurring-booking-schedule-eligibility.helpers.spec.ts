@@ -1,6 +1,9 @@
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ServiceBuilder } from '../../../../test/builders/booking/index';
-import { BookingResourceSelectionRequiredError } from '../../domain/errors/booking-domain.error';
+import {
+  BookingResourceRequirementUnknownError,
+  BookingResourceSelectionRequiredError,
+} from '../../domain/errors/booking-service.error';
 import { RecurringBookingScheduleIneligibleServiceError } from '../../domain/errors/recurring-booking-schedule.error';
 import {
   ResourceRequirement,
@@ -16,6 +19,8 @@ import {
 import {
   deriveAssignmentPolicy,
   pickCustomerChoices,
+  replayStoredSelections,
+  resolveRecurringSelections,
 } from './recurring-service-requirement.helpers';
 
 const TENANT = '10000000-0000-4000-8000-000000000410';
@@ -188,6 +193,9 @@ describe('deriveAssignmentPolicy', () => {
   });
 });
 
+const labelled = (type: ResourceType, label: string) =>
+  ResourceRequirement.create({ type, selectionMode: 'CUSTOMER_CHOICE', label });
+
 describe('pickCustomerChoices and buildResourceAssignments', () => {
   const staffId = uuidv7();
   const roomId = uuidv7();
@@ -196,8 +204,8 @@ describe('pickCustomerChoices and buildResourceAssignments', () => {
     const requirements = [staff('CUSTOMER_CHOICE'), room('AUTO_ANY')];
 
     const picks = pickCustomerChoices(requirements, [
-      { resourceType: 'STAFF', resourceId: staffId },
-      { resourceType: 'ROOM', resourceId: roomId },
+      { requirementId: requirements[0].id, resourceId: staffId },
+      { requirementId: requirements[1].id, resourceId: roomId },
     ]);
 
     expect(picks).toEqual([{ requirement: requirements[0], resourceId: staffId }]);
@@ -207,53 +215,65 @@ describe('pickCustomerChoices and buildResourceAssignments', () => {
     expect(pickCustomerChoices([room('AUTO_ANY')], [])).toEqual([]);
   });
 
-  it('rejects a missing pick', () => {
-    expect(() => pickCustomerChoices([staff('CUSTOMER_CHOICE')], [])).toThrow(
-      BookingResourceSelectionRequiredError,
-    );
+  it('rejects a missing pick, naming the requirement by its label', () => {
+    const kit = labelled(ResourceType.EQUIPMENT, 'Lighting kit');
+
+    expect(() => pickCustomerChoices([kit], [])).toThrow(BookingResourceSelectionRequiredError);
+    expect(() => pickCustomerChoices([kit], [])).toThrow(/Lighting kit/);
   });
 
-  it('rejects a pick of the wrong type as missing', () => {
+  it('rejects a pick that names another requirement as missing', () => {
     expect(() =>
       pickCustomerChoices(
         [staff('CUSTOMER_CHOICE')],
-        [{ resourceType: 'ROOM', resourceId: roomId }],
+        [{ requirementId: uuidv7(), resourceId: staffId }],
       ),
     ).toThrow(BookingResourceSelectionRequiredError);
   });
 
-  it('consumes selections of one type in requirement order', () => {
-    const second = uuidv7();
-    const requirements = [staff('CUSTOMER_CHOICE'), staff('CUSTOMER_CHOICE')];
+  it('gives two same-type requirements their own resource whatever order the picks arrive in', () => {
+    const kit = labelled(ResourceType.EQUIPMENT, 'Lighting kit');
+    const camera = labelled(ResourceType.EQUIPMENT, 'Camera');
+    const kitId = uuidv7();
+    const cameraId = uuidv7();
+    const requirements = [kit, camera];
 
-    const picks = pickCustomerChoices(requirements, [
-      { resourceType: 'STAFF', resourceId: staffId },
-      { resourceType: 'STAFF', resourceId: second },
+    const inOrder = pickCustomerChoices(requirements, [
+      { requirementId: kit.id, resourceId: kitId },
+      { requirementId: camera.id, resourceId: cameraId },
+    ]);
+    const reversed = pickCustomerChoices(requirements, [
+      { requirementId: camera.id, resourceId: cameraId },
+      { requirementId: kit.id, resourceId: kitId },
     ]);
 
-    expect(picks.map((pick) => pick.resourceId)).toEqual([staffId, second]);
+    expect(inOrder.map((pick) => pick.resourceId)).toEqual([kitId, cameraId]);
+    expect(reversed).toEqual(inOrder);
   });
 
   it('never lets one resource satisfy two requirements', () => {
+    const first = staff('CUSTOMER_CHOICE');
+    const second = staff('CUSTOMER_CHOICE');
+
     expect(() =>
       pickCustomerChoices(
-        [staff('CUSTOMER_CHOICE'), staff('CUSTOMER_CHOICE')],
+        [first, second],
         [
-          { resourceType: 'STAFF', resourceId: staffId },
-          { resourceType: 'STAFF', resourceId: staffId },
+          { requirementId: first.id, resourceId: staffId },
+          { requirementId: second.id, resourceId: staffId },
         ],
       ),
     ).toThrow(BookingResourceSelectionRequiredError);
   });
 
-  it('writes an assignment row per pick with the resource type and no requirement id or position', () => {
+  it('writes an assignment row per pick with the requirement id, the resource type and no position', () => {
     const requirement = staff('CUSTOMER_CHOICE');
 
     expect(buildResourceAssignments([{ requirement, resourceId: staffId }])).toEqual([
       {
         resourceId: staffId,
         resourceType: ResourceType.STAFF,
-        requirementId: null,
+        requirementId: requirement.id,
         requiredQuantityPosition: null,
       },
     ]);
@@ -261,5 +281,87 @@ describe('pickCustomerChoices and buildResourceAssignments', () => {
 
   it('writes no row when nothing was picked', () => {
     expect(buildResourceAssignments([])).toEqual([]);
+  });
+});
+
+describe('resolveRecurringSelections', () => {
+  const resourceId = uuidv7();
+
+  it('keeps a pick by requirement id', () => {
+    const requirement = staff('CUSTOMER_CHOICE');
+
+    expect(
+      resolveRecurringSelections(service([requirement]), [
+        { requirementId: requirement.id, resourceId },
+      ]),
+    ).toEqual([{ requirementId: requirement.id, resourceId }]);
+  });
+
+  it('resolves a legacy pick by type when exactly one choice requirement has that type', () => {
+    const requirement = staff('CUSTOMER_CHOICE');
+
+    expect(
+      resolveRecurringSelections(service([requirement, room('AUTO_ANY')]), [
+        { resourceType: 'STAFF', resourceId },
+      ]),
+    ).toEqual([{ requirementId: requirement.id, resourceId }]);
+  });
+
+  it('refuses a legacy pick by type when two choice requirements share it', () => {
+    expect(() =>
+      resolveRecurringSelections(
+        service([
+          labelled(ResourceType.EQUIPMENT, 'Lighting kit'),
+          labelled(ResourceType.EQUIPMENT, 'Camera'),
+        ]),
+        [{ resourceType: 'EQUIPMENT', resourceId }],
+      ),
+    ).toThrow(BookingResourceRequirementUnknownError);
+  });
+
+  it('ignores a legacy pick that matches no choice requirement, as it always was', () => {
+    expect(
+      resolveRecurringSelections(service([room('AUTO_ANY')]), [
+        { resourceType: 'ROOM', resourceId },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("refuses an id that the service does not hold, another tenant's included", () => {
+    expect(() =>
+      resolveRecurringSelections(service([staff('CUSTOMER_CHOICE')]), [
+        { requirementId: uuidv7(), resourceId },
+      ]),
+    ).toThrow(BookingResourceRequirementUnknownError);
+  });
+});
+
+describe('replayStoredSelections', () => {
+  const resourceId = uuidv7();
+
+  it('replays a stored row whose requirement the service still declares', () => {
+    const requirement = staff('CUSTOMER_CHOICE');
+
+    expect(
+      replayStoredSelections(service([requirement]), [
+        { requirementId: requirement.id, resourceId },
+      ]),
+    ).toEqual([{ requirementId: requirement.id, resourceId }]);
+  });
+
+  it('drops a row whose requirement is no longer declared', () => {
+    expect(
+      replayStoredSelections(service([staff('CUSTOMER_CHOICE')]), [
+        { requirementId: uuidv7(), resourceId },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('never attributes a row without a requirement to a requirement of the same type', () => {
+    expect(
+      replayStoredSelections(service([staff('CUSTOMER_CHOICE')]), [
+        { requirementId: null, resourceId },
+      ]),
+    ).toEqual([]);
   });
 });

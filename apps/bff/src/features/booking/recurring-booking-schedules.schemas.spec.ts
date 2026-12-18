@@ -59,6 +59,55 @@ describe('RequestRecurringBookingScheduleBodySchema', () => {
     expect(result.success && result.data.resourceSelections).toHaveLength(2);
   });
 
+  it('accepts a selection by requirement id, alone or next to one by resource type (TD72)', () => {
+    const byId = RequestRecurringBookingScheduleBodySchema.safeParse({
+      ...validBody,
+      resourceSelections: [
+        {
+          requirementId: '00000000-0000-4000-8000-000000000011',
+          resourceId: '00000000-0000-4000-8000-000000000003',
+        },
+        {
+          requirementId: '00000000-0000-4000-8000-000000000012',
+          resourceId: '00000000-0000-4000-8000-000000000004',
+        },
+      ],
+    });
+    const mixed = RequestRecurringBookingScheduleBodySchema.safeParse({
+      ...validBody,
+      resourceSelections: [
+        {
+          requirementId: '00000000-0000-4000-8000-000000000011',
+          resourceId: '00000000-0000-4000-8000-000000000003',
+        },
+        { resourceType: 'ROOM', resourceId: '00000000-0000-4000-8000-000000000004' },
+      ],
+    });
+
+    expect(byId.success).toBe(true);
+    expect(mixed.success).toBe(true);
+  });
+
+  it('rejects a selection that names neither a requirement nor a resource type', () => {
+    const result = RequestRecurringBookingScheduleBodySchema.safeParse({
+      ...validBody,
+      resourceSelections: [{ resourceId: '00000000-0000-4000-8000-000000000003' }],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a requirement id that is not a uuid', () => {
+    const result = RequestRecurringBookingScheduleBodySchema.safeParse({
+      ...validBody,
+      resourceSelections: [
+        { requirementId: 'req-1', resourceId: '00000000-0000-4000-8000-000000000003' },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it('rejects a selection with an unknown resource type or a non-uuid resource id', () => {
     const badType = RequestRecurringBookingScheduleBodySchema.safeParse({
       ...validBody,
