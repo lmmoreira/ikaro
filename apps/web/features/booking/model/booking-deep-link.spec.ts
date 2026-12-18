@@ -199,6 +199,8 @@ describe('seededResourcePick()', () => {
   const requirement = (
     overrides: Partial<HotsiteServiceResourceOptionsRequirement> = {},
   ): HotsiteServiceResourceOptionsRequirement => ({
+    requirementId: 'requirement-1',
+    label: null,
     serviceId: SERVICE_ID,
     legIndex: null,
     resourceType: 'STAFF',

@@ -9,6 +9,7 @@ import { Resource } from '../../domain/resource.aggregate';
 import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import { ServiceLeg } from '../../domain/service-leg';
+import { selectionFor } from '../../../../test/utils/requirement-selection';
 import { lockCandidateResources } from './resource-candidate-locking.helpers';
 import { ResolutionContext } from './resource-resolution-context.helpers';
 
@@ -48,12 +49,9 @@ describe('lockCandidateResources', () => {
     lockCandidateResources({
       lines,
       serviceMap: services,
-      resourceSelections: resourceSelections.map(({ resourceId }) => ({
-        serviceId: 'service-1',
-        legIndex: null,
-        resourceType: ResourceType.STAFF,
-        resourceId,
-      })),
+      resourceSelections: resourceSelections.map(({ resourceId }) =>
+        selectionFor(services.get('service-1')!, ResourceType.STAFF, resourceId),
+      ),
       ctx,
       lockResources,
       alsoLockResourceIds,

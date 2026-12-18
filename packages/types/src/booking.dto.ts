@@ -4,14 +4,27 @@ import type { BookingStatus, ResourceType } from './enums';
 export { ALLOWED_IMAGE_CONTENT_TYPES } from './media';
 export type { ImageContentType } from './media';
 
-// One customer-chosen resource for one CUSTOMER_CHOICE requirement. legIndex is omitted/null for a
-// flat (non-legged) requirement; resourceType disambiguates within a bundle.
+// One customer-chosen resource for one CUSTOMER_CHOICE requirement, named by the requirement's id
+// (TD72): the id says the service, the leg and the type, and tells two requirements of one type
+// apart. Read the ids from GET /public/services/:id/resource-options.
+export interface RequirementResourceSelectionItem {
+  requirementId: string;
+  resourceId: string;
+}
+
+// The shape that predates requirement ids, still what the web sends and reads until TD72 Story 6
+// moves it over and Story 7 removes it. legIndex is omitted/null for a flat (non-legged)
+// requirement; resourceType disambiguates within a bundle and is ambiguous (a 422) once a service
+// holds two requirements of one type.
 export interface ResourceSelectionItem {
   serviceId: string;
   legIndex?: number | null;
   resourceType: ResourceType;
   resourceId: string;
 }
+
+// What a booking or availability request accepts: either shape.
+export type ResourceSelectionRequestItem = RequirementResourceSelectionItem | ResourceSelectionItem;
 
 export interface BookingAttendeeInput {
   name: string;
@@ -24,7 +37,7 @@ export type BookingIntakeAnswers = Record<string, string | boolean>;
 // Request fields shared by the guest and authenticated booking requests (M23): resource picks, the
 // chosen duration, capacity, and the intake form submission.
 export interface BookingFlowRequestFields {
-  resourceSelections?: ResourceSelectionItem[];
+  resourceSelections?: ResourceSelectionRequestItem[];
   durationMinutes?: number;
   participantCount?: number;
   intakeSchemaVersion?: number;

@@ -23,6 +23,7 @@ function candidate(
     resourceId: RESOURCE_ID,
     resourceType: ResourceType.LOCATION,
     resourceName: 'Localização Principal',
+    requirementId: null,
     legIndex: null,
     quantityPosition: null,
     startsAt,

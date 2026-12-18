@@ -208,6 +208,7 @@ describe('loadBookingDetailExtras', () => {
     resourceId: 'van-1',
     resourceType: ResourceType.EQUIPMENT,
     resourceName: 'Van 1',
+    requirementId: null,
     legIndex: 0,
     quantityPosition: null,
   };
@@ -216,6 +217,7 @@ describe('loadBookingDetailExtras', () => {
     resourceId: 'van-1',
     resourceType: ResourceType.EQUIPMENT,
     resourceName: 'Van 1',
+    requirementId: null,
     legIndex: 0,
     quantityPosition: null,
     startsAt: new Date('2026-06-16T09:00:00.000Z'),

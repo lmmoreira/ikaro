@@ -39,6 +39,7 @@ import {
   lockConsideredResources,
   resolveConsideredRequirements,
 } from './recurring-considered-resources.helpers';
+import { selectionFor } from '../../../../test/utils/requirement-selection';
 import { resolveBookingLinesResourceCandidates } from './resource-occupancy.helpers';
 
 const TENANT = '10000000-0000-4000-8000-000000000400';
@@ -223,6 +224,7 @@ describe('assertPatternConflictFree', () => {
       resourceId: resource.id,
       resourceType: resource.type,
       resourceName: resource.name,
+      requirementId: null,
       legIndex: null,
       quantityPosition: null,
       selectionMode: 'CUSTOMER_CHOICE' as const,
@@ -649,12 +651,9 @@ describe('assertPatternConflictFree', () => {
 
     async function perOccurrenceAccepts(service: Service, params: SpecParams): Promise<boolean> {
       const slotConflictService = new BookingSlotConflictService(occupancyRepo, tenantLock);
-      const resourceSelections = params.resourceIds.map((resourceId) => ({
-        serviceId: service.id,
-        legIndex: null,
-        resourceType: service.resourceRequirements[0].type,
-        resourceId,
-      }));
+      const resourceSelections = params.resourceIds.map((resourceId) =>
+        selectionFor(service, service.resourceRequirements[0].type, resourceId),
+      );
       try {
         for (const { occurrenceStart: scheduledAt } of params.occurrences) {
           const lineId = uuidv7();
@@ -1457,14 +1456,7 @@ describe('assertPatternConflictFree', () => {
             tenantServiceBufferMinutes: params.tenantServiceBufferMinutes,
             lines: [{ lineId, serviceId: service.id, durationMinsAtBooking: DURATION_MINUTES }],
             serviceMap: new Map([[service.id, service]]),
-            resourceSelections: [
-              {
-                serviceId: service.id,
-                legIndex: null,
-                resourceType: ResourceType.STAFF,
-                resourceId: staffId,
-              },
-            ],
+            resourceSelections: [selectionFor(service, ResourceType.STAFF, staffId)],
             lockResources: (resourceIds) => tenantLock.lockResources(TENANT, resourceIds),
           });
           await slotConflictService.assertSlotFree(TENANT, resolved.get(lineId)!.candidates);

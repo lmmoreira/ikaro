@@ -112,6 +112,7 @@ export async function createLockRaceWorld(
             resourceId: resource.id,
             resourceType: ResourceType.ROOM,
             resourceName: resource.name,
+            requirementId: null,
             legIndex: null,
             quantityPosition: index,
             selectionMode: 'AUTO_ANY' as const,

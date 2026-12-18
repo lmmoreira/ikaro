@@ -3,7 +3,9 @@ import { ResourceType } from '../../domain/resource.types';
 import { ResourceRequirementSelectionMode } from '../../domain/resource-requirement';
 
 @Entity('service_resource_requirements', { schema: 'booking' })
-@Index(['tenantId', 'serviceId', 'resourceType'], { unique: true })
+// Non-unique since TD72: a service may hold several requirements of one type. Serves the read
+// of a service's requirements in position order.
+@Index(['tenantId', 'serviceId', 'position'])
 export class ServiceResourceRequirementEntity {
   @PrimaryColumn({ type: 'uuid' })
   id!: string;

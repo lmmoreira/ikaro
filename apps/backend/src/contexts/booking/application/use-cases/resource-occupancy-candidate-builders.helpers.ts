@@ -7,19 +7,16 @@ import { Service } from '../../domain/service.aggregate';
 import { ServiceLeg } from '../../domain/service-leg';
 import { ResourceOccupancyCandidate } from '../ports/resource-occupancy-repository.port';
 import { mapSequentially } from '../../../../shared/utils/sequential';
-import { resolveRequirementResources } from './resource-requirement-resolution.helpers';
-import {
-  consumeSelections,
-  ResolutionContext,
-  selectionKey,
-} from './resource-resolution-context.helpers';
+import { resolveRequirementGroup } from './resource-requirement-group.helpers';
+import { consumeSelections, ResolutionContext } from './resource-resolution-context.helpers';
 
 // Split out of resource-occupancy.helpers.ts (docs/CODE_STANDARDS.md's file-length limit) — the
 // flat vs. legged candidate-building shapes, both ultimately calling
-// resource-requirement-resolution.helpers.ts's resolveRequirementResources() per requirement.
+// resource-requirement-resolution.helpers.ts's resolveRequirementGroup() per overlap group.
 
 interface PerLegResource {
   legIndex: number;
+  requirementId: string;
   resource: Resource;
   quantityPosition: number | null;
   selectionMode: ResourceRequirement['selectionMode'];
@@ -34,6 +31,29 @@ export const DEGENERATE_LOCATION_REQUIREMENT = ResourceRequirement.create({
   type: ResourceType.LOCATION,
   selectionMode: 'NONE',
 });
+
+// The id a candidate records for the requirement it fills (TD72). The degenerate requirement above
+// is built once per process with a throwaway id and never reaches the database, so it is recorded
+// as null: nothing can point at it across a restart.
+export function persistedRequirementId(requirement: ResourceRequirement): string | null {
+  return requirement === DEGENERATE_LOCATION_REQUIREMENT ? null : requirement.id;
+}
+
+// Each requirement of one overlap group takes its share of the submitted picks, in submission
+// order, so two lines of one duplicated service consume the picks one after the other.
+function takeSelections(
+  requirements: ResourceRequirement[],
+  selectionsByKey: Map<string, string[]>,
+) {
+  return requirements.map((requirement) => ({
+    requirement,
+    chosenResourceIds: consumeSelections(
+      selectionsByKey,
+      requirement.id,
+      requirement.requiredQuantity,
+    ),
+  }));
+}
 
 export async function resolveFlatLineCandidates(
   service: Service,
@@ -64,54 +84,28 @@ export async function resolveFlatLineCandidates(
           resource.turnoverMinutes,
         )
       : null;
-  // Strictly one requirement after another: each consumes its share of selectionsByKey, and AUTO_ANY
-  // picks read workload the previous requirement's pick would otherwise not yet be part of.
-  const perRequirement = await mapSequentially(requirements, (requirement) =>
-    resolveFlatCandidatesForRequirement(requirement, service.id, ctx, {
+  // The requirements of one line are one overlap group (resolveRequirementGroup): each consumes its
+  // share of selectionsByKey, then they are resolved together so one resource never fills two of
+  // them. windowEnd is the RAW (pre-gap) line end: the final per-resource gap-adjusted endsAt is
+  // computed by buildFlatCandidatesForRequirement below, and the group applies that same gapFor to
+  // each candidate's own availability pre-check too.
+  const resolved = await resolveRequirementGroup(
+    takeSelections(requirements, selectionsByKey),
+    ctx,
+    {
+      windowStart: lineStart,
+      windowEnd: lineEnd,
+      effectiveGapMinutes: (resource) => gapFor(resource)?.minutes ?? 0,
+    },
+  );
+  return requirements.flatMap((requirement, index) =>
+    buildFlatCandidatesForRequirement(resolved[index], requirement, {
       lineStart,
       lineEnd,
       isBundleMember: isBundle,
       gapFor,
-      selectionsByKey,
     }),
   );
-  return perRequirement.flat();
-}
-
-interface FlatRequirementResolutionContext extends FlatCandidateBuildContext {
-  selectionsByKey: Map<string, string[]>;
-}
-
-// windowEnd passed to resolveRequirementResources is the RAW (pre-gap) line end — the final
-// per-resource gap-adjusted endsAt is computed by buildFlatCandidatesForRequirement below, and
-// resolveRequirementResources applies that same gapFor function to each AUTO_ANY
-// candidate's own availability pre-check too.
-async function resolveFlatCandidatesForRequirement(
-  requirement: ResourceRequirement,
-  serviceId: string,
-  ctx: ResolutionContext,
-  resolutionCtx: FlatRequirementResolutionContext,
-): Promise<ResourceOccupancyCandidate[]> {
-  const { lineStart, lineEnd, isBundleMember, gapFor, selectionsByKey } = resolutionCtx;
-  const chosenResourceIds = consumeSelections(
-    selectionsByKey,
-    selectionKey(serviceId, null, requirement.type),
-    requirement.requiredQuantity,
-  );
-  const resources = await resolveRequirementResources(
-    requirement,
-    ctx,
-    chosenResourceIds,
-    lineStart,
-    lineEnd,
-    (resource) => gapFor(resource)?.minutes ?? 0,
-  );
-  return buildFlatCandidatesForRequirement(resources, requirement, {
-    lineStart,
-    lineEnd,
-    isBundleMember,
-    gapFor,
-  });
 }
 
 interface FlatCandidateBuildContext {
@@ -131,6 +125,7 @@ function buildFlatCandidatesForRequirement(
     const gap = gapFor(resource);
     return {
       resourceId: resource.id,
+      requirementId: persistedRequirementId(requirement),
       resourceType: resource.type,
       resourceName: resource.name,
       legIndex: null,
@@ -172,23 +167,18 @@ export async function resolveLeggedLineCandidates(
     NO_TURNOVER,
   );
   const spanByLegIndex = new Map(legSpans.map((span) => [span.legIndex, span]));
-  const perLeg = await resolvePerLegResources(
-    legs,
-    ctx,
-    selectionsByKey,
-    service.id,
-    spanByLegIndex,
-  );
+  const perLeg = await resolvePerLegResources(legs, ctx, selectionsByKey, spanByLegIndex);
 
   return perLeg.map((leg) => toLeggedCandidate(leg, spanByLegIndex.get(leg.legIndex)!));
 }
 
 function toLeggedCandidate(
-  { legIndex, resource, quantityPosition, selectionMode }: PerLegResource,
+  { legIndex, requirementId, resource, quantityPosition, selectionMode }: PerLegResource,
   span: LegSpan,
 ): ResourceOccupancyCandidate {
   return {
     resourceId: resource.id,
+    requirementId,
     resourceType: resource.type,
     resourceName: resource.name,
     legIndex,
@@ -210,38 +200,32 @@ async function resolvePerLegResources(
   legs: ServiceLeg[],
   ctx: ResolutionContext,
   selectionsByKey: Map<string, string[]>,
-  serviceId: string,
   spanByLegIndex: Map<number, LegSpan>,
 ): Promise<PerLegResource[]> {
-  // Legs and their requirements strictly in order — each consumes its share of selectionsByKey.
-  const perLeg = await mapSequentially(legs, (leg) => {
+  // Legs strictly in order, each leg's requirements as one overlap group (resolveRequirementGroup):
+  // every one of them starts when the leg does, so a resource fills at most one of them.
+  const perLeg = await mapSequentially(legs, async (leg) => {
     const span = spanByLegIndex.get(leg.legIndex)!;
-    return mapSequentially(leg.resourceRequirements, async (requirement) => {
-      const chosenResourceIds = consumeSelections(
-        selectionsByKey,
-        selectionKey(serviceId, leg.legIndex, requirement.type),
-        requirement.requiredQuantity,
-      );
-      // windowEnd is this leg's own raw (pre-resource-turnover) span end, known upfront from
-      // computeLegSpans above — a leg's baseline window never depended on which resource gets
-      // chosen (only its OWN trailing turnover extension does, added via the gap callback), so
-      // AUTO_ANY legged requirements get the identical exact-window availability pre-filter flat
-      // requirements already get, rather than opting out of it.
-      const resources = await resolveRequirementResources(
-        requirement,
-        ctx,
-        chosenResourceIds,
-        span.startsAt,
-        span.endsAtWithTurnover,
-        (resource) => resource.turnoverMinutes,
-      );
-      return resources.map((resource, index) => ({
-        legIndex: leg.legIndex,
-        resource,
-        quantityPosition: resources.length > 1 ? index : null,
-        selectionMode: requirement.selectionMode,
-      }));
+    const inputs = takeSelections(leg.resourceRequirements, selectionsByKey);
+    // windowEnd is this leg's own raw (pre-resource-turnover) span end, known upfront from
+    // computeLegSpans above — a leg's baseline window never depended on which resource gets
+    // chosen (only its OWN trailing turnover extension does, added via the gap callback), so
+    // AUTO_ANY legged requirements get the identical exact-window availability pre-filter flat
+    // requirements already get, rather than opting out of it.
+    const resolved = await resolveRequirementGroup(inputs, ctx, {
+      windowStart: span.startsAt,
+      windowEnd: span.endsAtWithTurnover,
+      effectiveGapMinutes: (resource) => resource.turnoverMinutes,
     });
+    return leg.resourceRequirements.flatMap((requirement, index) =>
+      resolved[index].map((resource, position) => ({
+        legIndex: leg.legIndex,
+        requirementId: requirement.id,
+        resource,
+        quantityPosition: resolved[index].length > 1 ? position : null,
+        selectionMode: requirement.selectionMode,
+      })),
+    );
   });
-  return perLeg.flat(2);
+  return perLeg.flat();
 }

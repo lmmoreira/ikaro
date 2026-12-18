@@ -23,6 +23,8 @@ const INITIAL: RecurringScheduleDraft = {
 function options(ids: readonly string[]): HotsiteServiceResourceOptionsRequirement[] {
   return [
     {
+      requirementId: 'requirement-1',
+      label: null,
       serviceId: 's-1',
       legIndex: null,
       resourceType: 'ROOM',

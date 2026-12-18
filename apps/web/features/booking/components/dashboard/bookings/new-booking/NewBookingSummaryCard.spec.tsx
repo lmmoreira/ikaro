@@ -30,6 +30,8 @@ const CUT = makeHotsiteService({
   resourceRequirements: [choiceRequirement('STAFF')],
 });
 const STAFF_OPTIONS: HotsiteServiceResourceOptionsRequirement = {
+  requirementId: 'requirement-1',
+  label: null,
   serviceId: 'cut',
   legIndex: null,
   resourceType: 'STAFF',

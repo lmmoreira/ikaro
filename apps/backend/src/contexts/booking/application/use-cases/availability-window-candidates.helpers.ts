@@ -2,6 +2,7 @@ import { AvailabilityService } from '../../domain/services/availability.service'
 import { Resource } from '../../domain/resource.aggregate';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { IResourceRepository } from '../ports/resource-repository.port';
+import { filterByResourcePool } from './resource-pool.helpers';
 
 // Shared by every candidate start time of one availability calculation (and, for a summary, every
 // day of it): a requirement's candidate set and each resource row are tenant-wide facts that don't
@@ -49,6 +50,30 @@ export function resolveActiveCandidates(
     ctx.candidateCache.set(key, candidates);
   }
   return candidates;
+}
+
+// The resources a NONE requirement is bound to: the first `requiredQuantity` eligible ones, in the
+// order the booking write takes them (`resolveEligibleResources`: the tenant's active resources of
+// the type in repository order, then the pool filter). A pooled requirement's read candidates keep
+// the pool's own order, so the bound ones come from the unrestricted list of the type. Empty for
+// every other mode: they are placed by the matching, not bound.
+export async function resolveFixedResourceIds(
+  requirement: ResourceRequirement,
+  candidates: Resource[],
+  ctx: WindowResolutionContext,
+): Promise<Set<string>> {
+  if (requirement.selectionMode !== 'NONE') return new Set();
+  const eligible = requirement.resourcePoolIds?.length
+    ? filterByResourcePool(
+        await resolveActiveCandidates(
+          ResourceRequirement.create({ type: requirement.type, selectionMode: 'NONE' }),
+          ctx,
+          undefined,
+        ),
+        requirement.resourcePoolIds,
+      )
+    : candidates;
+  return new Set(eligible.slice(0, requirement.requiredQuantity).map((resource) => resource.id));
 }
 
 async function loadActiveCandidates(

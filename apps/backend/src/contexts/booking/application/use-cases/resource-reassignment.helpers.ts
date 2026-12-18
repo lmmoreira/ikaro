@@ -239,6 +239,7 @@ function toMovedCandidate(
   const window = moved ? retarget(row, target) : { endsAt: row.endsAt, gap: recordedGap(row) };
   return {
     resourceId: moved ? target.id : row.resourceId,
+    requirementId: row.requirementId,
     resourceType: row.resourceType,
     resourceName: moved ? target.name : row.resourceName,
     legIndex: row.legIndex,

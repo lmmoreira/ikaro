@@ -29,7 +29,6 @@ import {
 import { IResourceRepository, RESOURCE_REPOSITORY } from '../ports/resource-repository.port';
 import { IServiceRepository, SERVICE_REPOSITORY } from '../ports/service-repository.port';
 import { BookingQuoteService } from './booking-quote.service';
-import { toResourceSelections } from '../use-cases/booking-request.mapper';
 import { GetAvailabilityDto } from '../dtos/get-availability.dto';
 import { AvailabilityLine, buildAvailabilityLines } from '../use-cases/availability-lines.helpers';
 import { isDegenerateService } from '../use-cases/availability-resource-scope.helpers';
@@ -87,7 +86,7 @@ export class AvailabilityQueryService {
       tenantId,
       services,
       {
-        resourceSelections: toResourceSelections(input.resourceSelections),
+        resourceSelections: input.resourceSelections,
         durationMinutes: input.durationMinutes,
       },
     );

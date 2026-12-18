@@ -198,10 +198,16 @@ export class ClassResourceSlotBookingModelMismatchError extends BookingDomainErr
   }
 }
 
+// A requirement's label ("lighting kit") says which of several same-type requirements failed;
+// without one the type alone names it (TD72).
+function describeRequirement(type: string, label: string | null | undefined): string {
+  return label ? `${type} requirement "${label}"` : `resource type ${type}`;
+}
+
 export class BookingServiceResourceTypeUnavailableError extends BookingDomainError {
-  constructor(type: string) {
+  constructor(type: string, label?: string | null) {
     super(
-      `No active resource of type ${type} exists`,
+      `No active resource of ${describeRequirement(type, label)} is available`,
       BookingErrorCode.SERVICE_RESOURCE_TYPE_UNAVAILABLE,
       'type',
     );
@@ -214,13 +220,29 @@ export class BookingServiceResourceTypeUnavailableError extends BookingDomainErr
 // BookingServiceResourceTypeUnavailableError above, which means "no eligible resource exists at
 // all" rather than "you didn't tell us which one you want" (M23-S01).
 export class BookingResourceSelectionRequiredError extends BookingDomainError {
-  constructor(type: string) {
+  constructor(type: string, label?: string | null) {
     super(
-      `A resourceSelections entry is required for resource type ${type}`,
+      `A resourceSelections entry is required for ${describeRequirement(type, label)}`,
       BookingErrorCode.RESOURCE_SELECTION_REQUIRED,
       'resourceSelections',
     );
     this.name = 'BookingResourceSelectionRequiredError';
+  }
+}
+
+// A pick names a requirement that no requested service holds, or a legacy { resourceType } pick
+// that matches more than one CUSTOMER_CHOICE requirement of its service or leg (TD72). One code:
+// both mean "this choice does not identify a requirement; reload the page and choose again".
+export class BookingResourceRequirementUnknownError extends BookingDomainError {
+  constructor(reason: 'unknown' | 'ambiguous') {
+    super(
+      reason === 'unknown'
+        ? 'A resourceSelections entry names a requirement that none of the requested services has'
+        : 'A resourceSelections entry by resourceType matches more than one requirement; use the requirement id',
+      BookingErrorCode.RESOURCE_REQUIREMENT_UNKNOWN,
+      'resourceSelections',
+    );
+    this.name = 'BookingResourceRequirementUnknownError';
   }
 }
 

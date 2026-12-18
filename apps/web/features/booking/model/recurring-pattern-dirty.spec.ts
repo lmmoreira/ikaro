@@ -24,6 +24,8 @@ const SERVICE = makeHotsiteService({
 
 const OPTIONS: HotsiteServiceResourceOptionsRequirement[] = [
   {
+    requirementId: 'requirement-1',
+    label: null,
     serviceId: 's-1',
     legIndex: null,
     resourceType: 'ROOM',

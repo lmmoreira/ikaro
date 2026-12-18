@@ -1,6 +1,7 @@
 import { ResourceType } from '../../domain/resource.types';
 import {
   groupResourceAssignmentsByBookingId,
+  LATEST_RESOURCE_ASSIGNMENTS_SQL,
   ResourceAssignmentRow,
 } from './typeorm-booking-resource-assignments.helpers';
 
@@ -54,5 +55,29 @@ describe('groupResourceAssignmentsByBookingId', () => {
     expect(result.get('booking-1')).toEqual([
       { resourceId: 'res-camila', resourceType: ResourceType.STAFF, resourceName: 'Camila Duarte' },
     ]);
+  });
+});
+
+// TD72: a line may hold two assignments of one resource type (one per requirement); the latest-row
+// slot must tell them apart or the read silently drops one of the two.
+describe('LATEST_RESOURCE_ASSIGNMENTS_SQL slot key', () => {
+  const distinctOn = /DISTINCT ON \(([^)]*\([^)]*\)[^)]*)\)/s.exec(
+    LATEST_RESOURCE_ASSIGNMENTS_SQL,
+  )![1];
+
+  it('keys the slot on the requirement, falling back to the type for a row without one', () => {
+    expect(distinctOn).toContain(
+      "COALESCE(blra.requirement_id::text, 'type:' || blra.resource_type)",
+    );
+  });
+
+  it('never keys the slot on the bare resource type', () => {
+    expect(distinctOn.replace(/COALESCE\([^)]*\)/g, '')).not.toContain('resource_type');
+  });
+
+  it('orders by the same slot key first, so DISTINCT ON keeps the most recently placed row', () => {
+    expect(LATEST_RESOURCE_ASSIGNMENTS_SQL).toMatch(
+      /ORDER BY blra\.booking_line_id, COALESCE\(blra\.requirement_id::text[^\n]*\n\s*blra\.assigned_at DESC/,
+    );
   });
 });

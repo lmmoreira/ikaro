@@ -69,10 +69,18 @@ X-Tenant-ID: {{tenantId}}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # M23-S29 — pinned selections and a chosen duration
-# resourceSelections = <serviceId>:<legIndex or ->:<resourceType>:<resourceId>[,…]
+# resourceSelections = <serviceId>:<requirementId>:<resourceId>[,…]   (TD72; the requirement id comes from
+#   GET /services/:id/resource-options)
+#   legacy, until TD72 Story 7: <serviceId>:<legIndex or ->:<resourceType>:<resourceId>[,…] — never mixed in one list
 # ─────────────────────────────────────────────────────────────────────────────
 
-### Availability with the customer's chosen resource pinned to a CUSTOMER_CHOICE requirement
+### Availability with the customer's chosen resource pinned to a requirement, by its id (TD72)
+GET {{baseUrl}}/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceSelections={{serviceId}}:{{requirementId}}:{{resourceId}}
+X-Tenant-ID: {{tenantId}}
+
+###
+
+### Availability with the chosen resource pinned the legacy way (one requirement of that type)
 GET {{baseUrl}}/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceSelections={{serviceId}}:-:STAFF:{{resourceId}}
 X-Tenant-ID: {{tenantId}}
 
@@ -104,6 +112,12 @@ X-Tenant-ID: {{tenantId}}
 
 ### 400 — malformed resourceSelections item
 GET {{baseUrl}}/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceSelections=not-a-selection
+X-Tenant-ID: {{tenantId}}
+
+###
+
+### 422 — a requirement id no requested service holds, or a legacy pick ambiguous between two requirements of its type (BOOKING_RESOURCE_REQUIREMENT_UNKNOWN)
+GET {{baseUrl}}/schedule/availability?date=2026-06-01&serviceIds={{serviceId}}&resourceSelections={{serviceId}}:00000000-0000-4000-8000-000000000000:{{resourceId}}
 X-Tenant-ID: {{tenantId}}
 
 ###

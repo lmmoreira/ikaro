@@ -642,6 +642,9 @@ export interface HotsiteServiceResourceOption {
 }
 
 export interface HotsiteServiceResourceOptionsRequirement {
+  // The requirement's id and its tenant-entered label (null when none): what a pick names (TD72).
+  requirementId: string;
+  label: string | null;
   serviceId: string;
   legIndex: number | null;
   resourceType: ResourceType;

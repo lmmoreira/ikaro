@@ -122,35 +122,60 @@ export const ServiceLegSchema = z.object({
 
 // M23-S01 — customer's CUSTOMER_CHOICE pick(s) on POST /bookings (guest + authenticated), shared
 // by the backend DTOs and the BFF's identical bookings.schemas.ts shape (same direct-reuse
-// pattern as ResourceRequirementSchema above). serviceId addresses which booking line the choice
-// applies to (a basket can hold up to 20 services); legIndex is set only for a legged service's
-// per-leg choice; resourceType disambiguates within a bundle (more than one requirement on the
-// same line/leg). AUTO_ANY/AUTO_FUNGIBLE_POOL/NONE requirements ignore any entry that doesn't
-// match a CUSTOMER_CHOICE requirement of theirs — an extraneous entry is never a validation error
-// at this layer, only unused.
-export const ResourceSelectionSchema = z.object({
+// pattern as ResourceRequirementSchema above). TD72: a pick names the requirement it fills by id,
+// which says the service, the leg and the type at once and tells two requirements of one type
+// apart. AUTO_ANY/AUTO_FUNGIBLE_POOL/NONE requirements ignore a pick that names them — an
+// extraneous entry is never a validation error at this layer, only unused; an id that belongs to no
+// requested service is a domain-level 422 (BOOKING_RESOURCE_REQUIREMENT_UNKNOWN).
+export const RequirementResourceSelectionSchema = z.object({
+  requirementId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+// The shape that predates requirement ids, accepted until TD72 Story 7 removes it: serviceId
+// addresses the booking line (a basket can hold up to 20 services); legIndex is set only for a
+// legged service's per-leg choice; resourceType says which requirement of that service or leg.
+export const LegacyResourceSelectionSchema = z.object({
   serviceId: z.uuid(),
   legIndex: z.number().int().min(0).nullable().optional(),
   resourceType: ResourceTypeSchema,
   resourceId: z.uuid(),
 });
 
+export const ResourceSelectionSchema = z.union([
+  RequirementResourceSelectionSchema,
+  LegacyResourceSelectionSchema,
+]);
+
 // M23-S29 — the same selection items as ResourceSelectionSchema, encoded for a GET query string as
 // one comma-joined param (the `serviceIds` convention; a repeated param would be serialized as
-// `key[]=` by axios in the BFF): `<serviceId>:<legIndex or ->:<resourceType>:<resourceId>,…`.
+// `key[]=` by axios in the BFF). Two grammars, never mixed in one list:
+//   `<serviceId>:<requirementId>:<resourceId>,…`                      (current)
+//   `<serviceId>:<legIndex or ->:<resourceType>:<resourceId>,…`       (legacy, until Story 7)
 const RESOURCE_SELECTION_QUERY_MAX_ITEMS = 100;
+const RESOURCE_SELECTION_QUERY_MESSAGE =
+  'resourceSelections must be comma-separated <serviceId>:<requirementId>:<resourceId> items (or, for the legacy form, <serviceId>:<legIndex or ->:<resourceType>:<resourceId>), not both';
 
 export const ResourceSelectionsQuerySchema = z.preprocess((raw, ctx) => {
   if (typeof raw !== 'string') return raw;
   const items = raw.split(',').map((item) => item.split(':'));
-  if (items.length > RESOURCE_SELECTION_QUERY_MAX_ITEMS || items.some((p) => p.length !== 4)) {
-    ctx.issues.push({
-      code: 'custom',
-      message:
-        'resourceSelections must be comma-separated <serviceId>:<legIndex or ->:<resourceType>:<resourceId> items',
-      input: raw,
-    });
+  const partCount = items[0].length;
+  if (
+    items.length > RESOURCE_SELECTION_QUERY_MAX_ITEMS ||
+    (partCount !== 3 && partCount !== 4) ||
+    items.some((p) => p.length !== partCount)
+  ) {
+    ctx.issues.push({ code: 'custom', message: RESOURCE_SELECTION_QUERY_MESSAGE, input: raw });
     return z.NEVER;
+  }
+  if (partCount === 3) {
+    // The service id is redundant (a requirement belongs to exactly one service) but part of the
+    // grammar, so a malformed one is still rejected; it is not carried into the parsed pick.
+    if (items.some(([serviceId]) => !z.uuid().safeParse(serviceId).success)) {
+      ctx.issues.push({ code: 'custom', message: RESOURCE_SELECTION_QUERY_MESSAGE, input: raw });
+      return z.NEVER;
+    }
+    return items.map(([, requirementId, resourceId]) => ({ requirementId, resourceId }));
   }
   return items.map(([serviceId, legIndex, resourceType, resourceId]) => ({
     serviceId,
@@ -175,8 +200,7 @@ export const QuoteServiceDurationQuerySchema = z.object({
 export const ResourceSelectionsQueryStringSchema = z
   .string()
   .refine((raw) => ResourceSelectionsQuerySchema.safeParse(raw).success, {
-    error:
-      'resourceSelections must be comma-separated <serviceId>:<legIndex or ->:<resourceType>:<resourceId> items',
+    error: RESOURCE_SELECTION_QUERY_MESSAGE,
   });
 
 // resourceId is a manager/staff view of one resource's own schedule; resourceSelections pins

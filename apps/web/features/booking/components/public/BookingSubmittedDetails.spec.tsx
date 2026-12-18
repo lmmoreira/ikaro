@@ -42,6 +42,8 @@ function makeBooking(
 }
 
 const staffRequirement: HotsiteServiceResourceOptionsRequirement = {
+  requirementId: 'requirement-1',
+  label: null,
   serviceId: 'svc-1',
   legIndex: null,
   resourceType: 'STAFF',

@@ -15,54 +15,83 @@ import { ResourceOccupancyEntity } from '../entities/resource-occupancy.entity';
 interface AssignmentRow {
   id: string;
   resource_id: string;
+  requirement_id: string | null;
   leg_index: number | null;
   quantity_position: number | null;
 }
 
 // Null-safe tuple key, matching the null-safe UNIQUE index on booking_line_resource_assignments
-// (COALESCE(leg_index, -1), COALESCE(quantity_position, -1)) — used to map a batched upsert's
-// result rows (arbitrary UNION ALL order) back to the candidate that produced each one.
+// (COALESCE(leg_index, -1), COALESCE(quantity_position, -1), COALESCE(requirement_id, nil uuid)) —
+// used to map a batched upsert's result rows (arbitrary order) back to the candidate that
+// produced each one. The requirement is part of the key since TD72: two requirements of one
+// service may be filled by the same resource at the same leg and position.
 function occupancyKey(
   resourceId: string,
+  requirementId: string | null,
   legIndex: number | null,
   quantityPosition: number | null,
 ): string {
-  return `${resourceId}|${legIndex ?? -1}|${quantityPosition ?? -1}`;
+  return `${resourceId}|${requirementId ?? ''}|${legIndex ?? -1}|${quantityPosition ?? -1}`;
 }
 
-// booking_line_resource_assignments is the immutable business/audit record
-// (docs/DATABASE_SCHEMA.md) — release() never deletes it, so re-resolving the same
-// (line, resource, leg, quantity) tuple on a reschedule/re-approval must reuse the existing row
-// instead of violating its null-safe unique index. True ON CONFLICT DO NOTHING can't RETURNING
-// the pre-existing row, so the insert attempt is unioned with a fallback lookup — batched across
-// every candidate in one round trip (TD40 Story 1) via the same unnest-into-a-CTE technique
-// findConflictingResourceIds uses. The fallback SELECT's plain table scan runs against this
-// statement's initial snapshot, so it naturally excludes whatever `ins` just inserted in the same
-// statement — no extra de-duplication needed between the two UNION ALL arms.
-const UPSERT_ASSIGNMENTS_SQL = `
+// booking_line_resource_assignments is the business/audit record (docs/DATABASE_SCHEMA.md) —
+// release() never deletes it, so re-resolving the same (line, resource, requirement, leg,
+// quantity) tuple on a reschedule/re-approval reuses the existing row instead of violating its
+// null-safe unique index. The conflict refreshes assigned_at and nothing else: the resource, its
+// name and the requirement of a row are never rewritten, and assigned_at reads as "last placed",
+// which is what the latest-assignment read orders by (a booking moved A -> B -> A must read A).
+// DO UPDATE ... RETURNING hands back the new and the reused rows alike, batched across every
+// candidate in one round trip (TD40 Story 1) via the same unnest-into-a-CTE technique
+// findConflictingResourceIds uses.
+export const UPSERT_ASSIGNMENTS_SQL = `
   WITH input AS (
-    SELECT * FROM unnest($1::uuid[], $3::uuid[], $4::varchar[], $5::int[], $6::int[], $7::varchar[])
-      AS c(new_id, resource_id, resource_type, leg_index, quantity_position, resource_name)
-  ),
-  ins AS (
-    INSERT INTO booking.booking_line_resource_assignments
-      (id, tenant_id, booking_line_id, resource_id, resource_type, leg_index,
-       quantity_position, resource_name_at_assignment, assigned_at)
-    SELECT new_id, $2, $8, resource_id, resource_type, leg_index, quantity_position, resource_name, $9
-    FROM input
-    ON CONFLICT (tenant_id, booking_line_id, resource_id, COALESCE(leg_index, -1), COALESCE(quantity_position, -1))
-    DO NOTHING
-    RETURNING id, resource_id, leg_index, quantity_position
+    SELECT * FROM unnest($1::uuid[], $3::uuid[], $4::varchar[], $5::int[], $6::int[], $7::varchar[], $10::uuid[])
+      AS c(new_id, resource_id, resource_type, leg_index, quantity_position, resource_name, requirement_id)
   )
-  SELECT id, resource_id, leg_index, quantity_position FROM ins
-  UNION ALL
-  SELECT a.id, a.resource_id, a.leg_index, a.quantity_position
-  FROM booking.booking_line_resource_assignments a
-  JOIN input i
-    ON a.resource_id = i.resource_id
-    AND COALESCE(a.leg_index, -1) = COALESCE(i.leg_index, -1)
-    AND COALESCE(a.quantity_position, -1) = COALESCE(i.quantity_position, -1)
-  WHERE a.tenant_id = $2 AND a.booking_line_id = $8
+  INSERT INTO booking.booking_line_resource_assignments
+    (id, tenant_id, booking_line_id, resource_id, resource_type, leg_index, requirement_id,
+     quantity_position, resource_name_at_assignment, assigned_at)
+  SELECT new_id, $2, $8, resource_id, resource_type, leg_index, requirement_id,
+         quantity_position, resource_name, $9
+  FROM input
+  ON CONFLICT (tenant_id, booking_line_id, resource_id, COALESCE(leg_index, -1),
+               COALESCE(quantity_position, -1),
+               COALESCE(requirement_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  DO UPDATE SET assigned_at = EXCLUDED.assigned_at
+  RETURNING id, resource_id, requirement_id, leg_index, quantity_position
+`;
+
+// A row written before TD72 (or by an older revision during a rolling deploy) has no requirement.
+// When the same resource, leg, position and type is placed again for a requirement, the NULL row
+// is that slot's earlier placement: it takes the requirement instead of leaving a second row that
+// the latest-assignment read would list beside it. Only a NULL is ever filled, and only when no
+// row of the line already holds that requirement for the slot.
+export const ADOPT_LEGACY_ASSIGNMENTS_SQL = `
+  WITH input AS (
+    SELECT * FROM unnest($3::uuid[], $4::varchar[], $5::int[], $6::int[], $7::uuid[])
+      AS c(resource_id, resource_type, leg_index, quantity_position, requirement_id)
+    WHERE requirement_id IS NOT NULL
+  )
+  UPDATE booking.booking_line_resource_assignments a
+     SET requirement_id = picked.requirement_id
+    FROM (
+      SELECT DISTINCT ON (resource_id, COALESCE(leg_index, -1), COALESCE(quantity_position, -1), resource_type)
+             resource_id, resource_type, leg_index, quantity_position, requirement_id
+        FROM input
+       ORDER BY resource_id, COALESCE(leg_index, -1), COALESCE(quantity_position, -1), resource_type, requirement_id
+    ) picked
+   WHERE a.tenant_id = $1 AND a.booking_line_id = $2
+     AND a.requirement_id IS NULL
+     AND a.resource_id = picked.resource_id
+     AND a.resource_type = picked.resource_type
+     AND COALESCE(a.leg_index, -1) = COALESCE(picked.leg_index, -1)
+     AND COALESCE(a.quantity_position, -1) = COALESCE(picked.quantity_position, -1)
+     AND NOT EXISTS (
+       SELECT 1 FROM booking.booking_line_resource_assignments b
+        WHERE b.tenant_id = a.tenant_id AND b.booking_line_id = a.booking_line_id
+          AND b.resource_id = a.resource_id AND b.requirement_id = picked.requirement_id
+          AND COALESCE(b.leg_index, -1) = COALESCE(a.leg_index, -1)
+          AND COALESCE(b.quantity_position, -1) = COALESCE(a.quantity_position, -1))
 `;
 
 function buildUpsertAssignmentsParams(
@@ -81,13 +110,17 @@ function buildUpsertAssignmentsParams(
     candidates.map((c) => c.resourceName),
     bookingLineId,
     now,
+    candidates.map((c) => c.requirementId),
   ];
 }
 
 function toAssignmentIdMap(rows: AssignmentRow[]): Map<string, string> {
   const map = new Map<string, string>();
   for (const row of rows) {
-    map.set(occupancyKey(row.resource_id, row.leg_index, row.quantity_position), row.id);
+    map.set(
+      occupancyKey(row.resource_id, row.requirement_id, row.leg_index, row.quantity_position),
+      row.id,
+    );
   }
   return map;
 }
@@ -99,6 +132,15 @@ export async function upsertBookingLineResourceAssignments(
   candidates: ResourceOccupancyCandidate[],
   now: Date,
 ): Promise<Map<string, string>> {
+  await manager.query(ADOPT_LEGACY_ASSIGNMENTS_SQL, [
+    tenantId,
+    bookingLineId,
+    candidates.map((c) => c.resourceId),
+    candidates.map((c) => c.resourceType),
+    candidates.map((c) => c.legIndex),
+    candidates.map((c) => c.quantityPosition),
+    candidates.map((c) => c.requirementId),
+  ]);
   const rows: AssignmentRow[] = await manager.query(
     UPSERT_ASSIGNMENTS_SQL,
     buildUpsertAssignmentsParams(tenantId, bookingLineId, candidates, now),
@@ -118,7 +160,12 @@ function resolveAssignmentId(
   assignmentIds: Map<string, string>,
   candidate: ResourceOccupancyCandidate,
 ): string {
-  const key = occupancyKey(candidate.resourceId, candidate.legIndex, candidate.quantityPosition);
+  const key = occupancyKey(
+    candidate.resourceId,
+    candidate.requirementId,
+    candidate.legIndex,
+    candidate.quantityPosition,
+  );
   const assignmentId = assignmentIds.get(key);
   if (!assignmentId) {
     throw new Error(
@@ -196,16 +243,17 @@ export async function insertOccupancyRows(
 
 // The assignment rows of brand-new lines: a plain INSERT, unlike UPSERT_ASSIGNMENTS_SQL above — a
 // new line has no row to conflict with. One array per column, like INSERT_OCCUPANCY_SQL.
-// requirement_id (TD72) is written NULL until a booking records the requirement it filled; the
-// column list has to match the entity (the spec beside this file fails on any drift).
+// requirement_id (TD72) is the requirement the candidate fills, NULL for the degenerate LOCATION
+// of a service with no requirements; the column list has to match the entity (the spec beside
+// this file fails on any drift).
 export const INSERT_FRESH_ASSIGNMENTS_SQL = `
   INSERT INTO booking.booking_line_resource_assignments
     (id, tenant_id, booking_line_id, resource_id, resource_type, leg_index, requirement_id,
      quantity_position, resource_name_at_assignment, assigned_at)
-  SELECT u.id, $2, u.booking_line_id, u.resource_id, u.resource_type, u.leg_index, NULL,
+  SELECT u.id, $2, u.booking_line_id, u.resource_id, u.resource_type, u.leg_index, u.requirement_id,
          u.quantity_position, u.resource_name, $9
-  FROM unnest($1::uuid[], $3::uuid[], $4::uuid[], $5::varchar[], $6::int[], $7::int[], $8::varchar[])
-    AS u(id, booking_line_id, resource_id, resource_type, leg_index, quantity_position, resource_name)
+  FROM unnest($1::uuid[], $3::uuid[], $4::uuid[], $5::varchar[], $6::int[], $7::int[], $8::varchar[], $10::uuid[])
+    AS u(id, booking_line_id, resource_id, resource_type, leg_index, quantity_position, resource_name, requirement_id)
 `;
 
 interface FreshPair {
@@ -267,6 +315,7 @@ export async function insertFreshAssignmentsAndOccupancy(
     pairs.map((pair) => pair.candidate.quantityPosition),
     pairs.map((pair) => pair.candidate.resourceName),
     now,
+    pairs.map((pair) => pair.candidate.requirementId),
   ]);
   await insertOccupancyRows(
     manager,

@@ -68,6 +68,8 @@ function basketOf(
     picks: [{ serviceId: 'journey', legIndex: 1, resourceType: 'STAFF', resourceId: 'staff-1' }],
     requirements: [
       {
+        requirementId: 'requirement-1',
+        label: null,
         serviceId: 'journey',
         legIndex: 1,
         resourceType: 'STAFF',

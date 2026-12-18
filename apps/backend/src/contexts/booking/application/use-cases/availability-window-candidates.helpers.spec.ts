@@ -8,6 +8,7 @@ import { ResourceType } from '../../domain/resource.types';
 import {
   createWindowResolutionContext,
   resolveActiveCandidates,
+  resolveFixedResourceIds,
 } from './availability-window-candidates.helpers';
 
 const TENANT_A = '10000000-0000-4000-8000-0000000029e1';
@@ -198,6 +199,64 @@ describe('availability-window-candidates.helpers', () => {
       await resolveActiveCandidates(requirement(ResourceType.ROOM, [room.id]), ctx, undefined);
 
       expect(findById).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('resolveFixedResourceIds()', () => {
+    const none = (quantity = 1, pool: string[] | null = null) =>
+      ResourceRequirement.create({
+        type: ResourceType.ROOM,
+        selectionMode: 'NONE',
+        requiredQuantity: quantity,
+        resourcePoolIds: pool,
+      });
+
+    it('binds nothing for an automatic or a chosen requirement', async () => {
+      const room = await seedRoom();
+
+      const bound = await resolveFixedResourceIds(
+        requirement(ResourceType.ROOM),
+        [room],
+        newContext(),
+      );
+
+      expect(bound.size).toBe(0);
+    });
+
+    it('binds a NONE requirement to its first requiredQuantity candidates', async () => {
+      const first = await seedRoom();
+      const second = await seedRoom();
+      const third = await seedRoom();
+
+      const bound = await resolveFixedResourceIds(none(2), [first, second, third], newContext());
+
+      expect([...bound]).toEqual([first.id, second.id]);
+    });
+
+    it("takes a pooled requirement's first eligible in repository order, not in pool order", async () => {
+      const first = await seedRoom();
+      const second = await seedRoom();
+      const pool = [second.id, first.id];
+      const poolOrder = [second, first];
+
+      const bound = await resolveFixedResourceIds(none(1, pool), poolOrder, newContext());
+
+      expect([...bound]).toEqual([first.id]);
+    });
+
+    it('leaves a deactivated member of the pool out of the bound set', async () => {
+      const gone = await seedRoom();
+      gone.deactivate();
+      await resourceRepo.save(gone);
+      const kept = await seedRoom();
+
+      const bound = await resolveFixedResourceIds(
+        none(1, [gone.id, kept.id]),
+        [kept],
+        newContext(),
+      );
+
+      expect([...bound]).toEqual([kept.id]);
     });
   });
 });

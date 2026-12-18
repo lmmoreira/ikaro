@@ -154,6 +154,8 @@ export interface GetPublicServiceIntakeSchemaResult {
 // The backend's own GET /services/:id/resource-options and /quote response shapes.
 export interface GetServiceResourceOptionsResult {
   requirements: {
+    requirementId: string;
+    label: string | null;
     serviceId: string;
     legIndex: number | null;
     resourceType: string;

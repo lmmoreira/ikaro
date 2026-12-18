@@ -153,6 +153,7 @@ export class FutureCommitmentFixture {
         resourceId: held.id,
         resourceType: held.type,
         resourceName: held.name,
+        requirementId: null,
         legIndex: null,
         quantityPosition: null,
         startsAt,

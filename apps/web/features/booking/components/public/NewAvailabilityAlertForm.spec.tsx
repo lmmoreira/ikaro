@@ -32,6 +32,8 @@ const flatService: AvailabilityAlertFormService = {
 const resourceOptions: HotsiteServiceResourceOptionsResponse = {
   requirements: [
     {
+      requirementId: 'requirement-1',
+      label: null,
       serviceId: SERVICE_ID,
       legIndex: null,
       resourceType: 'ROOM',

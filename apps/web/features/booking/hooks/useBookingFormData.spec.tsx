@@ -33,6 +33,8 @@ const schema = {
 
 function requirement(options: number): HotsiteServiceResourceOptionsRequirement {
   return {
+    requirementId: 'requirement-1',
+    label: null,
     serviceId: 'staff',
     legIndex: null,
     resourceType: 'STAFF',

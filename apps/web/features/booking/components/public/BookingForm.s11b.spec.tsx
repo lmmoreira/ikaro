@@ -163,6 +163,8 @@ const bundleService = makeHotsiteService({
 const OPTIONS: Record<string, HotsiteServiceResourceOptionsRequirement[]> = {
   [JOURNEY]: [
     {
+      requirementId: 'requirement-1',
+      label: null,
       serviceId: JOURNEY,
       legIndex: 1,
       resourceType: 'STAFF',
@@ -171,6 +173,8 @@ const OPTIONS: Record<string, HotsiteServiceResourceOptionsRequirement[]> = {
       options: [{ resourceId: 'staff-renata', name: 'Renata Souza' }],
     },
     {
+      requirementId: 'requirement-2',
+      label: null,
       serviceId: JOURNEY,
       legIndex: 2,
       resourceType: 'EQUIPMENT',
@@ -181,6 +185,8 @@ const OPTIONS: Record<string, HotsiteServiceResourceOptionsRequirement[]> = {
   ],
   [BUNDLE]: [
     {
+      requirementId: 'requirement-3',
+      label: null,
       serviceId: BUNDLE,
       legIndex: null,
       resourceType: 'STAFF',

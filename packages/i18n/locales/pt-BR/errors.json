@@ -102,6 +102,7 @@
   "BOOKING_SERVICE_BOOKING_MODEL_IMMUTABLE": "O tipo de agendamento não pode ser alterado depois que o serviço já possui agendamentos.",
   "BOOKING_SERVICE_RESOURCE_TYPE_UNAVAILABLE": "Não há recursos ativos do tipo selecionado.",
   "BOOKING_RESOURCE_SELECTION_REQUIRED": "É necessário escolher um recurso para este serviço.",
+  "BOOKING_RESOURCE_REQUIREMENT_UNKNOWN": "A escolha de recurso não corresponde a nenhum requisito deste serviço. Recarregue a página e escolha novamente.",
   "BOOKING_SERVICE_RESOURCE_REQUIREMENT_INVALID": "O requisito de recurso informado é inválido.",
   "BOOKING_SERVICE_LEG_INVALID": "A etapa informada é inválida.",
   "BOOKING_SERVICE_CONCURRENT_MODIFICATION": "A configuração deste serviço foi alterada enquanto este agendamento estava sendo criado. Recarregue e tente novamente.",

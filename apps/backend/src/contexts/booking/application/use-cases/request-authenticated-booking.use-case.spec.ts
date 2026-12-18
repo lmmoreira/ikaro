@@ -316,6 +316,7 @@ describe('RequestAuthenticatedBookingUseCase', () => {
       resourceId: location.id,
       resourceType: ResourceType.LOCATION,
       resourceName: location.name,
+      requirementId: null,
       legIndex: null,
       quantityPosition: null,
       selectionMode: 'NONE' as const,

@@ -13,6 +13,8 @@ export type ListServiceResourceOptionsUseCaseInput = {
 };
 
 export interface ServiceResourceOptionsRequirementResult {
+  requirementId: string;
+  label: string | null;
   serviceId: string;
   legIndex: number | null;
   resourceType: ResourceType;
@@ -64,6 +66,8 @@ export class ListServiceResourceOptionsUseCase {
     for (const { legIndex, requirement } of choiceSources) {
       const active = activeByType.get(requirement.type)!;
       requirements.push({
+        requirementId: requirement.id,
+        label: requirement.label,
         serviceId: service.id,
         legIndex,
         resourceType: requirement.type,

@@ -107,6 +107,8 @@ const variableService = makeHotsiteService({
 
 function staffOptions(): HotsiteServiceResourceOptionsRequirement {
   return {
+    requirementId: 'requirement-1',
+    label: null,
     serviceId: STAFF,
     legIndex: null,
     resourceType: 'STAFF',

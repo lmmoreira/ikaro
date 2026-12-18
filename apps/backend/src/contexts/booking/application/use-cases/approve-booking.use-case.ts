@@ -231,18 +231,11 @@ export class ApproveBookingUseCase {
     input: CandidateResolutionInput,
     alsoLockResourceIds: string[],
   ): Promise<Map<string, ResolvedLineCandidates>> {
-    const lineInputs = booking.lines.map((line) => ({
-      lineId: line.lineId,
-      serviceId: line.serviceId,
-      durationMinsAtBooking: line.durationMinsAtBooking,
-    }));
-    const bookingLineIds = booking.lines.map((l) => l.lineId);
-    const lineIdToServiceId = new Map(booking.lines.map((l) => [l.lineId, l.serviceId]));
     const resourceSelections = await deriveResourceSelectionsFromAssignments(
       this.occupancyRepo,
       tenantId,
-      bookingLineIds,
-      lineIdToServiceId,
+      booking.lines,
+      serviceMap,
     );
     const candidatesByLine = await resolveBookingLinesResourceCandidates({
       resourceRepo: this.resourceRepo,
@@ -252,7 +245,7 @@ export class ApproveBookingUseCase {
       scheduledAt,
       timezone: input.timezone,
       tenantServiceBufferMinutes: input.tenantServiceBufferMinutes,
-      lines: lineInputs,
+      lines: booking.lines,
       serviceMap,
       resourceSelections,
       lockResources: (resourceIds) => this.slotConflictService.lockResources(tenantId, resourceIds),
@@ -261,8 +254,11 @@ export class ApproveBookingUseCase {
       // a request made before a closure cannot be approved into it.
       hoursSource: toHoursSource(this.closureRepo, this.openingRepo, input.businessHours),
     });
-    const allCandidates = [...candidatesByLine.values()].flatMap((v) => v.candidates);
-    await this.slotConflictService.assertSlotFree(tenantId, allCandidates, bookingLineIds);
+    await this.slotConflictService.assertSlotFree(
+      tenantId,
+      [...candidatesByLine.values()].flatMap((v) => v.candidates),
+      booking.lines.map((line) => line.lineId),
+    );
     return candidatesByLine;
   }
 

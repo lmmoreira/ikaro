@@ -34,6 +34,7 @@ function candidate(
     resourceId,
     resourceType: ResourceType.LOCATION,
     resourceName: 'Localização Principal',
+    requirementId: null,
     legIndex: null,
     quantityPosition: null,
     startsAt,
@@ -517,6 +518,11 @@ describe('TypeOrmResourceOccupancyRepository (integration)', () => {
     const [originalAssignment] = await dataSource
       .getRepository(BookingLineResourceAssignmentEntity)
       .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
+    // Age the row so "placed again" is observable whatever the clock resolution.
+    const placedBefore = new Date(Date.now() - 60 * 60_000);
+    await dataSource
+      .getRepository(BookingLineResourceAssignmentEntity)
+      .update({ id: originalAssignment.id }, { assignedAt: placedBefore });
 
     const newStart = new Date('2026-06-08T14:00:00.000Z');
     const newEnd = new Date('2026-06-08T15:00:00.000Z');
@@ -536,13 +542,102 @@ describe('TypeOrmResourceOccupancyRepository (integration)', () => {
       .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
     expect(assignmentRows).toHaveLength(1);
     expect(assignmentRows[0].id).toBe(originalAssignment.id);
-    expect(assignmentRows[0].assignedAt).toEqual(originalAssignment.assignedAt);
+    // The row is reused, never duplicated, and records that it was placed again: assigned_at is
+    // "last placed", which the latest-assignment read orders by (TD72).
+    expect(assignmentRows[0].assignedAt.getTime()).toBeGreaterThan(placedBefore.getTime());
 
     const occupancyRows = await dataSource.getRepository(ResourceOccupancyEntity).find({
       where: { tenantId: TENANT_A, bookingLineResourceAssignmentId: originalAssignment.id },
     });
     expect(occupancyRows).toHaveLength(1);
     expect(occupancyRows[0].startsAt.toISOString()).toBe(newStart.toISOString());
+  });
+
+  it("one resource filling two requirements of a line keeps two assignment rows, and a re-placement returns each row's own id", async () => {
+    const lineId = await seedBookingLine(TENANT_A);
+    const [requirementOne, requirementTwo] = [uuidv7(), uuidv7()];
+    // The exclusion constraint forbids one resource in one window twice, so two requirements of a
+    // line can share a resource only at different times: adjacent windows, same leg and position.
+    const placed = (requirementId: string) => {
+      const first = requirementId === requirementOne;
+      return {
+        ...candidate(
+          resourceA,
+          new Date(first ? '2026-06-11T10:00:00.000Z' : '2026-06-11T11:00:00.000Z'),
+          new Date(first ? '2026-06-11T11:00:00.000Z' : '2026-06-11T12:00:00.000Z'),
+        ),
+        requirementId,
+      };
+    };
+    await txManager.run(() =>
+      repo.assign(
+        TENANT_A,
+        lineId,
+        [placed(requirementOne), placed(requirementTwo)],
+        'COMMITTED',
+        null,
+      ),
+    );
+    const before = await dataSource
+      .getRepository(BookingLineResourceAssignmentEntity)
+      .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
+
+    // Release, then place again in the opposite order: each row must be found by its requirement.
+    await txManager.run(async () => {
+      await repo.release(TENANT_A, [lineId]);
+      await repo.assign(
+        TENANT_A,
+        lineId,
+        [placed(requirementTwo), placed(requirementOne)],
+        'COMMITTED',
+        null,
+      );
+    });
+
+    const after = await dataSource
+      .getRepository(BookingLineResourceAssignmentEntity)
+      .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
+    expect(before).toHaveLength(2);
+    expect(after.map((row) => row.id).sort()).toEqual(before.map((row) => row.id).sort());
+    const occupancy = await dataSource
+      .getRepository(ResourceOccupancyEntity)
+      .find({ where: { tenantId: TENANT_A, resourceId: resourceA } });
+    const idByRequirement = new Map(after.map((row) => [row.requirementId, row.id]));
+    expect(occupancy.map((row) => row.bookingLineResourceAssignmentId).sort()).toEqual(
+      [idByRequirement.get(requirementOne), idByRequirement.get(requirementTwo)].sort(),
+    );
+  });
+
+  it('placing a requirement on a resource that holds a pre-TD72 row (no requirement) adopts that row instead of adding a second one', async () => {
+    const lineId = await seedBookingLine(TENANT_A);
+    const requirementId = uuidv7();
+    const start = new Date('2026-06-10T10:00:00.000Z');
+    const end = new Date('2026-06-10T11:00:00.000Z');
+    await txManager.run(() =>
+      repo.assign(TENANT_A, lineId, [candidate(resourceA, start, end)], 'COMMITTED', null),
+    );
+    const [legacy] = await dataSource
+      .getRepository(BookingLineResourceAssignmentEntity)
+      .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
+    expect(legacy.requirementId).toBeNull();
+
+    await txManager.run(async () => {
+      await repo.release(TENANT_A, [lineId]);
+      await repo.assign(
+        TENANT_A,
+        lineId,
+        [{ ...candidate(resourceA, start, end), requirementId }],
+        'COMMITTED',
+        null,
+      );
+    });
+
+    const rows = await dataSource
+      .getRepository(BookingLineResourceAssignmentEntity)
+      .find({ where: { tenantId: TENANT_A, bookingLineId: lineId } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toBe(legacy.id);
+    expect(rows[0].requirementId).toBe(requirementId);
   });
 
   it('a multi-candidate release() + assign() reschedule reuses every existing assignment row under the batched write path', async () => {
@@ -1056,6 +1151,7 @@ describe('TypeOrmResourceOccupancyRepository (integration)', () => {
               candidate(resourceA2, at(12), at(13), {
                 resourceType: ResourceType.EQUIPMENT,
                 resourceName: 'Projetor',
+                requirementId: null,
                 quantityPosition: 1,
               }),
             ],
@@ -1074,6 +1170,7 @@ describe('TypeOrmResourceOccupancyRepository (integration)', () => {
           resourceId: resourceA,
           resourceType: ResourceType.LOCATION,
           resourceName: 'Unidade',
+          requirementId: null,
           legIndex: null,
           quantityPosition: null,
           startsAt: at(12),
@@ -1085,6 +1182,7 @@ describe('TypeOrmResourceOccupancyRepository (integration)', () => {
         });
         expect(rows.find((r) => r.resourceId === resourceA2)).toMatchObject({
           resourceName: 'Projetor',
+          requirementId: null,
           quantityPosition: 1,
         });
       });

@@ -43,6 +43,7 @@ function occupancyRow(overrides: Partial<BookingLineOccupancyRow>): BookingLineO
     resourceName: 'Sala Aurora',
     legIndex: 0,
     quantityPosition: null,
+    requirementId: null,
     startsAt: new Date('2026-06-16T09:00:00.000Z'),
     endsAt: new Date('2026-06-16T09:40:00.000Z'),
     lockState: 'COMMITTED',

@@ -47,7 +47,8 @@ import {
   VariableServiceResolution,
 } from './booking-request.helpers';
 import { resolveBookableServices } from './booking-request-subject.helpers';
-import { buildLineInputs, toBookingResult, toResourceSelections } from './booking-request.mapper';
+import { buildLineInputs, toBookingResult } from './booking-request.mapper';
+import { resolveWriteSelections } from './resource-selection-resolution.helpers';
 import { BookingRequestResult } from './booking-request.types';
 import { resolvesToAutoConfirm } from './booking-approval-mode.helpers';
 import { BookingHoursRequest } from './booking-hours-gate.helpers';
@@ -153,7 +154,7 @@ export class RequestBookingUseCase {
       tenantServiceBufferMinutes: input.tenantServiceBufferMinutes,
       operations,
       serviceMap,
-      resourceSelections: toResourceSelections(input.resourceSelections),
+      resourceSelections: resolveWriteSelections(input.resourceSelections, serviceMap),
       // A booking born APPROVED holds its slot COMMITTED from the first insert (UC-108 shape).
       occupancyLockState: autoConfirm ? 'COMMITTED' : 'HOLD',
     });
