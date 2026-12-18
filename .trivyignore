@@ -1,0 +1,16 @@
+# TEMPORARY exemption, tracked by td/TD77-REMOVE-TEMPORARY-TRIVY-IGNORE-BUSYBOX.md.
+# An entry is per CVE id: a newly published advisory against the same stale base image needs its own
+# entry and the owner's say-so, and every entry goes away with the one digest bump (TD77).
+#
+# CVE-2026-124747: BusyBox heap buffer overflow in wget FTP resume, reported on busybox,
+# busybox-binsh and ssl_client 1.38.0-r9 of the Alpine 3.25.0 base image, fixed in 1.38.0-r12. The
+# newest published node:22-alpine3.25 (rebuilt 2026-12-16) still carries r9 (checked with
+# `docker run --entrypoint sh <image> -c 'apk info -v'`), so there is nothing to bump to, and the
+# repo fixes OS-package findings by bumping the digest in apps/{backend,bff,web}/Dockerfile, never
+# with an `apk upgrade`. Without this entry the Trivy gate in pr-tests.yml and deploy-staging.yml
+# blocks every PR and every staging deploy.
+#
+# Remove this file, and the `trivyignores` input of both Trivy steps, in the PR that bumps the
+# digest (TD77). The `exp:` date makes Trivy stop honouring the entry by itself: the scans fail
+# again after it, which is the prompt to finish TD77, not a reason to extend the date quietly.
+CVE-2026-124747 exp:2027-01-18
