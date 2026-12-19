@@ -420,7 +420,7 @@ Operator add/remove feature (02, 03), operator item-price change (04) and operat
 - **Preconditions:** Tenant `SUSPENDED` for ≥ 90 days (`has_ever_paid = false`) or ≥ 180 days (`has_ever_paid = true`), any suspension reason; not `exempt`.
 - **Trigger:** Daily trigger (`ITriggerBus`, like the other jobs).
 - **Main Flow:**
-  1. At 30 and 7 days before, a `TenantPurgeWarning` event (one per threshold, deduped by `purge_warning_30_sent_at`/`purge_warning_7_sent_at` on the subscription, cleared on reactivation) sends a warning email to the manager (Billing template, exempt from the gate) that says what will be deleted and how to ask for an export.
+  1. Seven days before, a `TenantPurgeWarning` event (one per suspension, deduped by `purge_warning_7_sent_at` on the subscription, cleared on reactivation; M27 dropped the 30-day warning) sends a warning email to the manager (Billing template, exempt from the gate) that says what will be deleted and how to ask for an export.
   2. At the deadline Billing creates a durable `TenantPurgeJob` and publishes `TenantPurgeRequested`. Each bounded context deletes its own data idempotently and publishes `TenantPurgeContextCompleted` after its local transaction commits.
   3. Billing records every completion; storage cleanup, provider cancellation and Billing anonymization are required steps. Only after all required completions does Platform delete the tenant root and release the slug.
 - **Alternative Flows:**

@@ -374,7 +374,7 @@ ServicePointsEarned → (Notification may batch per booking) Email: Customer "Yo
 PointsExpiringSoon → Email (weekly digest): Customer "Heads up — [X] points on [Service] will expire on [date]. Book again to keep earning."
 
 Billing events (classes built in M26-S03; the publishers and the nine Notification handlers are built too, § 7) → Email: the recipient is resolved by Billing (its `billing_email`) and carried as `recipientEmail` (nullable) in the email-triggering events; Notification uses it, and falls back to the tenant's MANAGER emails (through its existing staff adapter) when it is null. No new cross-context read edge. Platform-level templates, exempt from the suspension gate:
-  ChargeIssued (payment link) · ChargePaid (receipt) · SubscriptionPastDue · SubscriptionSuspended · SubscriptionReactivated · SubscriptionCancelled · PlanChanged · BillingReminderDue (five kinds: plan confirmation, trial ending, charge due soon, charge overdue, recovery charge open) · TenantPurgeWarning (30/7 days) · SubscriptionPriceChangeAnnounced (one consolidated email per tenant)
+  ChargeIssued (payment link) · ChargePaid (receipt) · SubscriptionPastDue · SubscriptionSuspended · SubscriptionReactivated · SubscriptionCancelled · PlanChanged · BillingReminderDue (five kinds: plan confirmation, trial ending, charge due soon, charge overdue, recovery charge open) · TenantPurgeWarning (seven days before the purge) · SubscriptionPriceChangeAnnounced (one consolidated email per tenant)
 ```
 
 **Dependencies:**
@@ -871,7 +871,7 @@ For MVP: All deployed as single service, but code organized as separate modules 
 
 **Published Events:** `ChargeIssued`, `ChargePaid`, `SubscriptionPastDue`, `SubscriptionSuspended`, `SubscriptionReactivated`, `SubscriptionCancelled`, `PlanChanged`, `BillingReminderDue`, `SubscriptionPriceChangeAnnounced`, `TenantPurgeWarning`, `TenantPurgeRequested`, `TenantPurgeRootRequested` *(these three have their event classes and audit-log lines since M27-S02; the coordinator, built in M27-S13, publishes `TenantPurgeRequested` and `TenantPurgeRootRequested`, though nothing calls its request use case before the later stories wire the operator route and the sweep, and the warning's emitter is the sweep, M27-S22; the nine purge participants publish `TenantPurgeContextCompleted`, which Billing consumes under B-J1)* — consumed by **Notification** (billing emails), hotsite revalidation (suspend/reactivate) and every context as a purge participant, plus the shared `audit-log` consumer (`BillingAuditLogHandler`).
 
-**Consumed Events:** `TenantPurgeWarningSent` (Notification, planned M27), `TenantProvisioned` (Platform), `TenantPurgeRequested` (BILLING and PROVIDER), `TenantPurgeContextCompleted` (all participants, UC-132), `TenantDeactivated` (Platform, UC-142). Deployed push DLQs are diagnostic. Billing's monitor detects stalled jobs from persisted progress.
+**Consumed Events:** `TenantProvisioned` (Platform), `TenantPurgeRequested` (BILLING and PROVIDER), `TenantPurgeContextCompleted` (all participants, UC-132), `TenantDeactivated` (Platform, UC-142). Deployed push DLQs are diagnostic. Billing's monitor detects stalled jobs from persisted progress.
 
 **Dependencies (the reviewed exceptions):**
 - **Input:** callers across the system read access through the shared `TenantAccessPort` (§ Communication Patterns 4) — never Billing's repositories.
