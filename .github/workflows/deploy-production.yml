@@ -330,7 +330,7 @@ jobs:
             echo
             echo "### Pending migration files"
             echo
-            MIGRATIONS=$(git diff --name-only "${PROD_CURRENT_SHA}..${IMAGE_SHA}" -- apps/backend/src/shared/infrastructure/migrations)
+            MIGRATIONS=$(git diff --name-only "${PROD_CURRENT_SHA}..${IMAGE_SHA}" -- ':(glob)apps/backend/src/**/infrastructure/migrations/*.ts')
             if [ -z "$MIGRATIONS" ]; then
               echo "_None._"
             else
