@@ -67,7 +67,7 @@ export interface PeriodChargeIssuerResult {
  * period's start date, insert the `PERIOD` charge `PENDING` with its lines and advance
  * `next_due_date`, all or nothing. Then, outside any transaction, the shared creation step makes
  * the charge payable at the provider. A held identity (A8 / A9), a missing
- * price (A6), a deactivated tenant (A11) and a profile with no adapter yet insert nothing and leave
+ * price (A6) and a profile with no adapter yet insert nothing and leave
  * the subscription due, so the next run picks it up when the cause is gone.
  */
 @Injectable()

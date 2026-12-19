@@ -114,7 +114,7 @@ export interface ISubscriptionRepository {
    * subscriptions whose `next_due_date` is on or before `dueOnOrBefore` (a `YYYY-MM-DD` the caller
    * widened by one day of slack, because the date is in each subscription's own zone), ordered by
    * `(next_due_date, tenant_id)`, at most `limit`, starting after the `after` row. A subscription
-   * the job skips (held identity, deactivated tenant, missing price) stays due, so the caller pages
+   * the job skips (held identity, missing price) stays due, so the caller pages
    * on from the last row it was given instead of asking for the head again, or it would never get
    * past the skipped ones. Ids and dates only: the job re-reads each one under B-R1 and re-checks
    * the date in the subscription's zone. Served by the standalone partial index

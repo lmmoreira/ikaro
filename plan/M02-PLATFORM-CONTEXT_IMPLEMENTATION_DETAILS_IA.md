@@ -12,10 +12,10 @@
 
 | Artifact | Location | Notes |
 |---|---|---|
-| Tenant aggregate | `src/contexts/platform/domain/tenant.aggregate.ts` | `create()`, `updateSettings()`, `updateName()`, `deactivate()` — all guard `isActive` |
+| Tenant aggregate | `src/contexts/platform/domain/tenant.aggregate.ts` | `create()`, `updateSettings()`, `updateName()` (no `isActive` flag or `deactivate()`: removed in M27-S03e; suspension lives in Billing) |
 | HotsiteConfig aggregate | `src/contexts/platform/domain/hotsite-config.aggregate.ts` | Created atomically with Tenant via `ITransactionManager` |
 | TenantSettings value object | `src/contexts/platform/domain/value-objects/tenant-settings.vo.ts` | Full validation in `create()`, defaults in `default()`, no-validation in `reconstitute()` |
-| Platform domain errors | `src/contexts/platform/domain/errors/platform-domain.error.ts` | `PlatformDomainError`, `SlugAlreadyTakenError`, `TenantNotFoundError`, `TenantInactiveError` |
+| Platform domain errors | `src/contexts/platform/domain/errors/platform-domain.error.ts` | `PlatformDomainError`, `SlugAlreadyTakenError`, `TenantNotFoundError` (`TenantInactiveError` removed in M27-S03e) |
 | Domain events | `src/contexts/platform/domain/events/` | `TenantProvisioned` only — `StaffInvited` and `StaffDeactivated` were moved to `staff/domain/events/` in M04 (events live in the publishing context) |
 | ITenantRepository port | `src/contexts/platform/application/ports/tenant-repository.port.ts` | `findBySlug`, `findById`, `save`, `existsBySlug` |
 | IHotsiteConfigRepository port | `src/contexts/platform/application/ports/hotsite-config-repository.port.ts` | `findByTenantId`, `save` |
@@ -29,10 +29,10 @@
 | TenantModule | `src/shared/tenant/tenant.module.ts` | Exported from AppModule; also imported by PlatformModule — safe due to shared AsyncLocalStorage *(historical: replaced by `RequestContext` / `RequestInterceptor` in `apps/backend/src/shared/request/` — no longer in the codebase)* |
 | PlatformAdminGuard | `src/shared/guards/platform-admin.guard.ts` (moved from `contexts/platform/infrastructure/guards/` in M25-S15a) | `crypto.timingSafeEqual` + SHA-256 normalisation |
 | ManagerRoleGuard | `src/shared/guards/manager-role.guard.ts` | Shipped as a stub in M02 (always returned true); enforces the real MANAGER check via `X-Actor-Role` since M03-S05 and now lives in `src/shared/guards/` |
-| platform-error.mapper.ts | `src/contexts/platform/infrastructure/http/platform-error.mapper.ts` | Maps `SlugAlreadyTakenError`→409, `TenantInactiveError`→409, `TenantNotFoundError`→404, `PlatformDomainError`→400 |
+| platform-error.mapper.ts | `src/contexts/platform/infrastructure/http/platform-error.mapper.ts` | Maps `SlugAlreadyTakenError`→409, `TenantNotFoundError`→404, `PlatformDomainError`→400 |
 | ProvisionTenantUseCase | `src/contexts/platform/application/use-cases/provision-tenant.use-case.ts` | Writes Tenant + HotsiteConfig atomically; publishes `TenantProvisioned` |
 | InternalTenantController | `src/contexts/platform/infrastructure/controllers/internal-tenant.controller.ts` | `POST /internal/tenants` — guarded by `PlatformAdminGuard` |
-| UpdateTenantSettingsUseCase | `src/contexts/platform/application/use-cases/update-tenant-settings.use-case.ts` | Deep-merges partial settings; checks `isActive` via domain |
+| UpdateTenantSettingsUseCase | `src/contexts/platform/application/use-cases/update-tenant-settings.use-case.ts` | Deep-merges partial settings |
 | TenantSettingsController | `src/contexts/platform/infrastructure/controllers/tenant-settings.controller.ts` | `PATCH /tenants/settings` — reads `tenantId` from `TenantContext` |
 | deepMerge utility | `src/shared/utils/deep-merge.ts` | Wraps `deepmerge` npm package; `DeepPartial<T>` typed; arrays replaced not concatenated |
 | HTTP test files | `apps/backend/http/platform/` | `internal-tenants.http`, `tenant-settings.http` |
@@ -133,8 +133,8 @@ Never `DATABASE_URL`.
 **#6 — ManagerRoleGuard is fully implemented (since M03-S05)**  
 `apps/backend/src/shared/guards/manager-role.guard.ts` reads `TenantContext.actorRole` (populated from the `X-Actor-Role` header forwarded by BFF) and blocks any role other than `MANAGER` with a 403. No longer a stub.
 
-**#7 — TenantInactiveError is enforced at the domain level**  
-`Tenant.updateSettings()` and `Tenant.updateName()` both throw `TenantInactiveError` if `isActive=false`. This means no use case can bypass it — even future use cases that add update operations must also call these domain methods.
+**#7 — No tenant active flag (changed by M27-S03e)**  
+A tenant has no `isActive` and `Tenant` has no `deactivate()`; `platform.tenants.is_active` was dropped (migration `1748500000059`). The one state that blocks a tenant is Billing's suspension, enforced by the tenant-access gate, never by the aggregate.
 
 **#8 — deepMerge: null overrides are preserved, arrays are replaced**  
 `deepMerge({ saturday: { open:'09:00', close:'17:00' } }, { saturday: null })` → `{ saturday: null }`.  
@@ -214,7 +214,7 @@ Guest / internal routes skip `TenantInterceptor` (bypass paths: `/health`, `/int
 - `TEST_DATABASE_URL` env var → Testcontainers PostgreSQL singleton
 - `supertest` against a real `INestApplication`
 - File-local slug prefixes to avoid UNIQUE conflicts across parallel test files
-- `TenantEntityBuilder` for direct DB insertion of edge-case states (e.g. inactive tenant)
+- `TenantEntityBuilder` for direct DB insertion of edge-case states
 
 **SonarCloud rule to watch (S2699):** Every `it()` must contain at least one Jest `expect()`. Supertest's `.expect(401)` does NOT count. Always destructure `{ body }` and add `expect(body.status).toBe(...)`.
 

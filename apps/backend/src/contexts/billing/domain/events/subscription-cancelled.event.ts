@@ -9,7 +9,7 @@ interface SubscriptionCancelledData extends Record<string, unknown> {
   recipientEmail: string | null;
 }
 
-/** A manager (or a deactivated tenant) cancelled the subscription (docs/DOMAIN_EVENTS.md § SubscriptionCancelled). */
+/** A manager cancelled the subscription (docs/DOMAIN_EVENTS.md § SubscriptionCancelled). */
 export class SubscriptionCancelled extends DomainEvent<SubscriptionCancelledData> {
   readonly eventVersion = 1;
   readonly data: SubscriptionCancelledData;
