@@ -1,9 +1,9 @@
 # PLATFORM — Accounts (operator actions on tenant subscriptions)
 
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`), never a manager of any other tenant
-**Goal:** Look up the billing state of every tenant and run the operator cases (suspend, lift an operator suspension, extend grace, set or clear `exempt`, and, from M27, deactivate and delete a tenant and retry a failed purge) from the dashboard, with the person's own login as the audit actor, instead of `scripts/billing-operator.sh` on the relay VM.
-**UCs covered:** UC-111 (grace, suspend, unsuspend, the investigation list), UC-137 (set or clear `exempt`), UC-147 (delete a tenant), UC-148 (deactivate a tenant), UC-149 (purge progress and retry); UC-150 (`repurge`) was dropped (2026-12-19) and has no screen
-**Status:** Built in story `M26-S42` (the screens, the owner guard and the owner-session routes; the use cases are M25-S15b and M26-S38). **M27 extension (UC-147 to UC-149): ❌ GAP, drawn (`01e`, `08`–`10`), not built.**
+**Goal:** Look up the billing state of every tenant and run the operator cases (suspend, lift an operator suspension, extend grace, set or clear `exempt`, and, from M27, delete a tenant and retry a failed purge) from the dashboard, with the person's own login as the audit actor, instead of `scripts/billing-operator.sh` on the relay VM.
+**UCs covered:** UC-111 (grace, suspend, unsuspend, the investigation list), UC-137 (set or clear `exempt`), UC-147 (delete a tenant), UC-149 (purge progress and retry); UC-148 (deactivate) and UC-150 (`repurge`) were dropped (2026-12-19) and have no screen
+**Status:** Built in story `M26-S42` (the screens, the owner guard and the owner-session routes; the use cases are M25-S15b and M26-S38). **M27 extension (UC-147 and UC-149): ❌ GAP, drawn (`01e`, `09`, `10`), not built.**
 
 > The source of the rules is `docs/USE_CASES.md` UC-111 and UC-137; this file only draws the screens and does not restate them. "Operator" in those UCs is Ikaro staff; here the operator is the manager who signs in to Ikaro's own tenant.
 >
@@ -44,10 +44,6 @@ flowchart TD
     ExemptSet -->|"confirm"| ExemptDone["List + 'Conta isenta' (05d)"]
     ExemptClear -->|"confirm"| ExemptDone
 
-    List -->|"Desativar (not Ikaro's own) — M27, UC-148"| Deactivate["Desativar conta — reason (08)"]:::gap
-    Deactivate -->|"validation / provider error"| DeactivateStates["08b / 08c / 08d"]:::gap
-    Deactivate -->|"confirm → 202, suspension is asynchronous"| DeactivateDone["List + 'Desativando…' (08e)"]:::gap
-
     List -->|"Excluir (SUSPENDED for 24 h or more) — M27, UC-147"| Delete["Excluir conta — type the slug + reason (09)"]:::gap
     Delete -->|"validation / submitting / error"| DeleteStates["09b / 09c / 09d"]:::gap
     Delete -->|"exempt, or suspended under 24 h (UC-147 A3, A6)"| DeleteExempt["refused: exempt, remove the exemption and wait 24 h (09e); suspended under 24 h, with the date it becomes available (09j)"]:::gap
@@ -69,8 +65,8 @@ flowchart TD
 | `/dashboard/platform/accounts` | `PlatformAccountsPage`, `AccountRow` (the status filter is `FilterChip`s inside the page) | M26-S42 | ✅ Done |
 | `/dashboard/platform/accounts/[tenantId]/suspend` and `/unsuspend`, `/grace`, `/exempt` | `AccountActionPage` (one component, four actions) | M26-S42 | ✅ Done |
 | `GET /internal/billing/tenants`, `POST /internal/tenants/{id}/billing/suspend` \| `unsuspend` \| `grace`, `PUT …/exempt` | operator controller (built) | M25-S15b | ✅ Built (internal, script only) |
-| `/dashboard/platform/accounts/[tenantId]/deactivate` and `/delete`, `/purge` (M27) | `AccountActionPage` with `action = deactivate` \| `delete`; the row gains Desativar / Excluir, the job badge and "Tentar novamente" (`PlatformAccountsPage`, `AccountRow`); the job detail is `PurgeJobDetailPage` (proposed, locked at story discovery) | M27 | ❌ Gap (UC-147, UC-148, UC-149) |
-| `POST /v1/billing/operator/accounts/{tenantId}/deactivate` \| `/delete` \| `/purge/retry` and the `purgeJob` field of the list read (M27); the CLI twins `POST /internal/tenants/{id}/billing/deactivate` \| `/delete` \| `/purge/retry` | backend `billing-owner-operator.controller.ts` + the internal key-guarded operator controller; BFF `billing-operator.controller.ts` | M27 | ❌ Gap (`docs/API_CONTRACTS.md` § Billing — Owner Operator API) |
+| `/dashboard/platform/accounts/[tenantId]/delete` and `/purge` (M27) | `AccountActionPage` with `action = delete`; the row gains Excluir, the job badge and "Tentar novamente" (`PlatformAccountsPage`, `AccountRow`); the job detail is `PurgeJobDetailPage` (proposed, locked at story discovery) | M27 | ❌ Gap (UC-147, UC-149) |
+| `POST /v1/billing/operator/accounts/{tenantId}/delete` \| `/purge/retry` and the `purgeJob` field of the list read (M27); the CLI twins `POST /internal/tenants/{id}/billing/delete` \| `/purge/retry` | backend `billing-owner-operator.controller.ts` + the internal key-guarded operator controller; BFF `billing-operator.controller.ts` | M27 | ❌ Gap (`docs/API_CONTRACTS.md` § Billing — Owner Operator API) |
 | Owner guard on those routes and the BFF routes under `/v1/billing/operator/*` (the data is Billing's, so the code lives in `features/billing/`, not `features/platform/`) | `PlatformOwnerGuard` + `billing-owner-operator.controller.ts` (backend `/billing/operator/*`), `billing-operator.controller.ts` (BFF) | M26-S42 | ✅ Done |
 
 ## Decided at M26-S42 discovery (2026-12-12)
@@ -88,6 +84,6 @@ flowchart TD
 - [ ] **No free-text search.** The read is offset-paginated and filterable by `status` only. The prototype draws a status filter and paging, not a search box; searching by name is a separate decision.
 - [ ] **The owner's own tenant.** Its row is never given a suspend or exempt action (clearing `exempt` on it is refused by the backend, `BILLING_EXEMPT_PROTECTED`; the screen hides every action on it).
 - [ ] **M27 screens (UC-147 to UC-149) are drawn, not built.** The rows of `01e` use the discovery's `member-row` layout; the built list uses the `.acc-cols` grid. Reconcile at M27 story discovery. The new screens also carry a short sidebar and no mobile bottom-nav, and `01e` omits the filter chips, pagination and charge second line of the built list: copy the shipped shell and redraw `01e` on `.acc-cols` then. The three list-state variants of the discovery were not duplicated (`01b`, `01c`, `01d` cover them).
-- [x] Billing hosts deactivation via the Platform port (UC-148). Hide new deactivation for suspended and exempt tenants. Progress uses the exact tenant filter and requires explicit completion.
+- [x] Progress uses the exact tenant filter and requires explicit completion.
 - [ ] **The data-subject erasure response time** the runbook promises is an open owner decision (M17-S51).
 - [ ] **Relay VM carry in M26-S39.** The criteria that run `provision-tenant.sh` and validate the relay VM boot stay (they are staging verification), but "operator path through the relay VM" stops being a production requirement once this ships; `billing-operator.sh` is marked obsolete for production in `docs/RUNBOOKS.md`, not deleted.

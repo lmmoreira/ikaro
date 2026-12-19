@@ -87,26 +87,16 @@ One component, `action: 'suspend' | 'unsuspend' | 'grace' | 'exempt'`, a `/dashb
 ## Screen 7 — not available (`07-not-available.html`)
 A manager of any other tenant typing `/dashboard/platform/...` gets the app's normal not-found, so the section is not revealed. Drawn once; applies to both journeys.
 
-## M27 screens — deactivate, delete, purge progress (promoted 2026-12-14, ❌ GAP until M27)
+## M27 screens — delete, purge progress (promoted 2026-12-14, ❌ GAP until M27)
 
-Screens `01e`, `08`–`10` (and variants) were drawn in `docs/discovery/tenant-purge/prototype/` and moved here. Rules: `docs/USE_CASES.md` UC-147 (delete), UC-148 (deactivate), UC-149 (progress and retry) and UC-132; the permanent *why* is `docs/discovery/tenant-purge/tenant-purge.md`. Nothing here is built; story names come from `plan/M27-*.md`.
+Screens `01e`, `09`, `10` (and variants; the `08` deactivate screens were drawn and then removed on 2026-12-19 with M27-S16, the operator suspends instead) were drawn in `docs/discovery/tenant-purge/prototype/` and moved here. Rules: `docs/USE_CASES.md` UC-147 (delete), UC-149 (progress and retry) and UC-132; the permanent *why* is `docs/discovery/tenant-purge/tenant-purge.md`. Nothing here is built; story names come from `plan/M27-*.md`.
 
 | File | Status | Action |
 |---|---|---|
-| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` + `AccountRow.tsx` | ✅ EXISTS (M26-S42) | Add the row actions Desativar / Excluir, the job badge with progress `n/9`, "Tentar novamente" and the "provedor incompleto" badge; the row reads the new `purgeJob` field of the existing list response (no second endpoint) |
-| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` | ✅ EXISTS (M26-S42) | Add `action = deactivate` and `action = delete` (shared reason field; delete adds the typed-slug field) |
+| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` + `AccountRow.tsx` | ✅ EXISTS (M26-S42) | Add the row action Excluir, the job badge with progress `n/9`, "Tentar novamente" and the "provedor incompleto" badge; the row reads the new `purgeJob` field of the existing list response (no second endpoint) |
+| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` | ✅ EXISTS (M26-S42) | Add `action = delete` (shared reason field; delete adds the typed-slug field) |
 | `apps/web/features/billing/components/operator/accounts/PurgeJobDetailPage.tsx` + `apps/web/app/dashboard/platform/accounts/[tenantId]/purge/page.tsx` (thin) | ❌ Gap | Create — job detail (nine steps, error, retry); names are proposals, locked at story discovery |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | New keys in both locales, English key names |
-
-**Deactivate (`08`, `08b`–`08e`).**
-```
-POST /v1/billing/operator/accounts/:tenantId/deactivate   (backend: billing/operator/accounts, ManagerRoleGuard + PlatformOwnerGuard)
-  Body: { reason: string }                // the operator is the signed-in manager (staff UUID from RequestContext), never a field
-  Response 202 (pending)                  // the suspension happens asynchronously in the UC-142 consumer, so no resulting status is returned
-                                          // an already-deactivated tenant also answers 202 (idempotent no-op, UC-148 A1)
-  400 empty/long reason | 403 BILLING_PURGE_PROTECTED (Ikaro's own tenant) | 409 BILLING_PURGE_NOT_ALLOWED (exempt or suspended) | 409 BILLING_PURGE_IN_PROGRESS | 409 BILLING_CONCURRENT_MODIFICATION
-```
-Validation: `reason` required, ≤ 500 characters ("Informe o motivo."). States: idle → submitting ("Desativando…", button disabled) → `202` (list with the row badge "Desativando…", then `Suspensa` after a refresh) / error (`FeedbackMessage` in the action pane, form stays filled; `08d` draws a generic request failure, 500 or network, because the provider cancellation runs after the `202` in the UC-142 consumer, with separate `providerCancellationPending` and `deactivationPending` flags, `08e`). Reactivating a deactivated tenant (UC-134) also re-activates it in Platform (`Tenant.activate()` on `SubscriptionReactivated`, UC-142 A2); the page says so in one line.
 
 **Delete (`09`, `09b`–`09i`).**
 ```
@@ -124,7 +114,7 @@ The primary button stays disabled until both are valid (`09b`). A tenant that ca
 
 **Purge progress (`10`, `10b`–`10e`, `PurgeJobDetailPage`).** Use exact tenant lookup, including after deletion. A missing row never means success. Read: `purgeJob { id, status, reason, requestedAt, completedParticipants, totalParticipants, steps: { participant, completedAt }[], failedParticipant?, failureCode?, stalled, providerIncomplete }`. Nine steps: the eight participants first (Reservas, Clientes, Equipe, Fidelidade, Notificações, Cobrança, Arquivos, Provedor de pagamento), then **Plataforma, the final root step** (it starts only when the other eight are recorded, deletes the site and the tenant root and frees the slug; UC-132, decision 12). A step flagged `providerIncomplete` shows the warning badge. "Tentar novamente": `POST …/purge/retry` → `202` (`10c`); `409 BILLING_CONCURRENT_MODIFICATION` when the job is neither `FAILED` nor stalled (no committed progress for an hour, shown "Sem progresso"; a state `10` does not draw yet) or another operator restarted it (`10d`). `failureCode` is a short safe code (`FK_VIOLATION`, `CHECK_VIOLATION`, …), never an exception message or personal data. A completed job leaves the grid row (`10e`; the audit row and the ledger line remain).
 
-**Props (`AccountActionPage`, new actions).** `action: 'deactivate' | 'delete'`, `tenantId: string`, loaded account `{ slug, name, status, exempt, hasEverPaid, purgeJob? }`; local state `reason`, `confirmSlug` (delete only), `phase`. `PurgeJobDetailPage` props: `tenantId: string`; it reads the `purgeJob` of the list row (no second endpoint) and exposes `onRetry()`.
+**Props (`AccountActionPage`, new actions).** `action: 'delete'`, `tenantId: string`, loaded account `{ slug, name, status, exempt, hasEverPaid, purgeJob? }`; local state `reason`, `confirmSlug` (delete only), `phase`. `PurgeJobDetailPage` props: `tenantId: string`; it reads the `purgeJob` of the list row (no second endpoint) and exposes `onRetry()`.
 
 **State machine (delete and retry).**
 
@@ -146,7 +136,7 @@ The primary button stays disabled until both are valid (`09b`). A tenant that ca
 - **A dedicated "payment-based suspension" row cannot be reactivated by the owner** (`03b-unsuspend-not-allowed.html`): by design (UC-111 A2); the only route is making the account exempt, which the message offers.
 - **The new screens use a short sidebar and no mobile bottom-nav** ("Contas" and "Preços" only), while the built `01`–`07` carry the full manager shell (ten cross-journey links, the bottom-nav and `staff-login.html`). Copy the shipped shell when the screens are built; open item for story discovery.
 - **`01e` omits the filter chips, the pagination and the charge second line** of the built `PlatformAccountsPage`; redraw on the `.acc-cols` grid at story discovery.
-- **Row actions in `01e`:** an exempt row offers Remover isenção, with Excluir disabled (no date) until the exemption is removed and 24 hours of suspension have passed (UC-147 A6); an active row shows Excluir disabled with no date; a row suspended for less than 24 hours shows it disabled with "Disponível em <data e hora>" (`Casa do Café`); the own-tenant row shows "Sem ações" (`09f` is only for a stale-list race); a row with a job or a pending deactivation shows its actions disabled.
+- **Row actions in `01e`:** an exempt row offers Remover isenção, with Excluir disabled (no date) until the exemption is removed and 24 hours of suspension have passed (UC-147 A6); an active row shows Excluir disabled with no date; a row suspended for less than 24 hours shows it disabled with "Disponível em <data e hora>" (`Casa do Café`); the own-tenant row shows "Sem ações" (`09f` is only for a stale-list race); a row with a job shows its actions disabled.
 - **M27 rows are drawn with `member-row`** (the discovery layout), while the built `01`–`07` screens use the `.row.acc-cols` grid. The implementation reuses `AccountRow`; reconcile the drawn rows with `01` at story discovery.
 - **The list-state variants of the discovery (loading, load error, empty)** were not moved: `01b`, `01c` and `01d` already draw them.
 - **Slug release:** the slug-release text appears only on the delete page; there is no "reserved slug" notice (released immediately, a documented accepted risk).

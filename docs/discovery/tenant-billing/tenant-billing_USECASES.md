@@ -516,6 +516,7 @@ Operator add/remove feature (02, 03), operator item-price change (04) and operat
 - **Events Triggered:** `TenantPurgeRequested` (reason `SELF_SERVICE_DISCARD`).
 
 ### **CAND-37: A Deactivated Tenant Stops Being Billed** — *review 3, open decision O-D1*
+- **Note (2026-12-19):** this use case (UC-142) was dropped with M27-S16; the operator suspends a tenant instead (UC-111). Kept as discovery history.
 - **Actor:** System (reacting to a future `TenantDeactivated` event from the offboarding flow, M17-S51).
 - **Preconditions:** The offboarding flow exists (today `Tenant.deactivate()` has no production caller — verified).
 - **Main Flow:** Billing cancels any open charge (locally and at the provider), clears `cancel_at`, and sets a `SUSPENDED`/`CANCELED` subscription so no further charge is issued and the clean-up clock starts; the issue job also skips tenants with `is_active = false`.

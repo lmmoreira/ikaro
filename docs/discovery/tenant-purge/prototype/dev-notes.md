@@ -1,33 +1,21 @@
-# Dev Notes — PLATFORM OPERATOR: Deactivate and delete a tenant (M27 discovery)
+# Dev Notes — PLATFORM OPERATOR: Delete a tenant (M27 discovery; the deactivate screens were dropped on 2026-12-19)
 
-> **Promoted on 2026-12-14.** The screens moved to `journeys/platform/prototypes/accounts/` (`01e`, `08`–`10` and variants; the three list-state variants that duplicated the built `01b`/`01c`/`01d` were dropped). The living notes are now in that folder's `dev-notes.md` (§ M27 screens) and `journeys/platform/accounts.md`; this file stays as the discovery-time history (its former `operator-*` file names are mapped below to the moved files; the synchronous deactivate `200` and the `503 BILLING_PROVIDER_UNAVAILABLE` are superseded: deactivate answers `202`, the provider cancellation runs in the UC-142 consumer and is retried, and no provider error comes back on the request; Plataforma is the ninth, final step).
+> **Promoted on 2026-12-14.** The screens moved to `journeys/platform/prototypes/accounts/` (`01e`, `09`, `10` and variants; the `08` deactivate screens were removed on 2026-12-19 with M27-S16; the three list-state variants that duplicated the built `01b`/`01c`/`01d` were dropped). The living notes are now in that folder's `dev-notes.md` (§ M27 screens) and `journeys/platform/accounts.md`; this file stays as the discovery-time history (its former `operator-*` file names are mapped below to the moved files; the synchronous deactivate `200` and the `503 BILLING_PROVIDER_UNAVAILABLE` are superseded: deactivate answers `202`, the provider cancellation runs in the UC-142 consumer and is retried, and no provider error comes back on the request; Plataforma is the ninth, final step).
 
 ## Overview
-Discovery-stage prototype of the operator's new actions in the accounts grid: **Desativar** (UC-142 emitter), **Excluir** (typed-slug tenant purge, CAND-01) and the purge-job status states. Layout follows the built sibling `journeys/platform/prototypes/accounts/` (action-pane pages, grid rows with `member-row`). Nothing here is built; target milestone M27. UC-141 (manager discard) is **not** redrawn here — it already has `journeys/manager/prototypes/billing/`.
+Discovery-stage prototype of the operator's new actions in the accounts grid: **Excluir** (typed-slug tenant purge, CAND-01) and the purge-job status states. Layout follows the built sibling `journeys/platform/prototypes/accounts/` (action-pane pages, grid rows with `member-row`). Nothing here is built; target milestone M27. UC-141 (manager discard) is **not** redrawn here — it already has `journeys/manager/prototypes/billing/`.
 
 ## File map
 
 | File | Status | Action |
 |---|---|---|
-| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` + `AccountRow.tsx` | ✅ EXISTS (M26-S42) | Add row actions Desativar / Excluir, job badge + progress, "Tentar novamente"; the row reads the new `purgeJob` summary from the existing list response (no second endpoint) |
-| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` | ✅ EXISTS (M26-S42) | Add `action = deactivate` and `action = delete` (reason textarea shared; delete adds the typed-slug field) |
+| `apps/web/features/billing/components/operator/accounts/PlatformAccountsPage.tsx` + `AccountRow.tsx` | ✅ EXISTS (M26-S42) | Add the row action Excluir, job badge + progress, "Tentar novamente"; the row reads the new `purgeJob` summary from the existing list response (no second endpoint) |
+| `apps/web/features/billing/components/operator/accounts/AccountActionPage.tsx` | ✅ EXISTS (M26-S42) | Add `action = delete` (reason textarea shared; delete adds the typed-slug field) |
 | `apps/web/features/billing/components/operator/accounts/PurgeJobDetailPage.tsx` | ❌ Gap | Create — job detail (nine steps, error, retry) |
 | `apps/web/app/dashboard/platform/accounts/[tenantId]/purge/page.tsx` (thin) | ❌ Gap | Create — route for the detail (sibling of the existing `…/platform/accounts` routes) |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | New keys, both locales, English key names |
 
 (Component and route names above are proposals; story discovery locks them against the built sibling.)
-
-## Screen: Deactivate (`08`–`08e` (`08-deactivate.html` …), `AccountActionPage` action=deactivate)
-
-**BFF call:**
-```
-POST /v1/billing/operator/accounts/:tenantId/deactivate
-  Body: { reason: string }          // operator = signed-in manager, set by the server
-  Response 202 (pending; the suspension is asynchronous, no resulting status is returned)
-  400 empty/long reason | 403 BILLING_PURGE_PROTECTED (Ikaro's own tenant) | 409 BILLING_CONCURRENT_MODIFICATION
-```
-**Validation:** reason required, ≤ 500 chars ("Informe o motivo.").
-**States:** idle → submitting (button "Desativando…", disabled) → success (grid + `fb-success`) / error (`fb-error` in the action pane, the form stays filled).
 
 ## Screen: Delete (`09`–`09i` (`09-delete.html` …), `AccountActionPage` action=delete)
 

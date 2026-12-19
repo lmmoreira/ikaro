@@ -1,4 +1,4 @@
-# Tenant purge, discard and deactivation — Discovery
+# Tenant purge and discard — Discovery (the operator deactivate action was dropped on 2026-12-19)
 
 **Status:** promoted on 2026-12-14 into the canonical docs and milestone M27 (§9). **Amended 2026-12-15 (owner): a purge starts only for a tenant `SUSPENDED` for at least 24 hours (the operator delete and the automatic purge) or, for the discard of a never-paid trial, after a 10-minute erasure start delay. This removes the write lock (P-W1), the admitted-transaction runner and the upload tracking this document and the data map still mention below; where they conflict, the amendment wins. See `plan/M27-TENANT-PURGE.md` § Re-plan 2026-12-15.** This folder stays the permanent *why*; the canonical docs hold the *what*.
 **Milestone target:** M27 (slice G of the billing discovery). Follow-up to M26; M28 to M30 follow (`docs/discovery/stripe-us/`, `automatic-collection/`, `annual-billing/`).
@@ -14,9 +14,9 @@ Ikaro keeps every tenant's data forever today. M26 built suspension (a tenant th
 |---|---|---|
 | UC-132 | Daily `cron-billing-tenant-purge`: erase a tenant suspended 90 days never-paid / 180 days if ever paid (any suspension reason, not exempt); one warning seven days before | specified; no code; the cron is not in `pubsub-catalog.json` or Terraform; tables `billing.tenant_purge_jobs` / `tenant_purge_steps` exist, unused; `API_CONTRACTS.md` already lists the cron row and the summary fields `purgeAt` (the earliest possible clean-up date) and `canDiscard` |
 | UC-141 | Manager discards a never-paid tenant (`POST /v1/billing/discard { confirmSlug }` → `202 { purgeJobId }`) | specified and in the API contract; the web shows an interim "contact Ikaro" message; the prototype `journeys/manager/prototypes/billing/10-discard-trial-confirm.html` **already exists** (its component is a `GAP`) |
-| UC-142 | `TenantDeactivated` → Billing suspends `CANCELED` and the clock starts | specified; `Tenant.deactivate()` exists (`tenant.aggregate.ts:127`, only sets `isActive = false`) with **no production caller and no event class**; `isActive = false` has no user-visible effect today, the lockout comes from the billing suspension |
+| UC-142 | ~~`TenantDeactivated` → Billing suspends `CANCELED` and the clock starts~~ | **dropped 2026-12-19** (the operator suspends instead, UC-111). Context at discovery: `Tenant.deactivate()` exists (`tenant.aggregate.ts:127`, only sets `isActive = false`) with **no production caller and no event class**; `isActive = false` has no user-visible effect today, the lockout comes from the billing suspension |
 
-This discovery adds **operator-initiated deletion** and an **operator "Desativar tenant" action** (the missing emitter), and settles the per-context deletion rules, the coordination and the safety rules the UCs left open.
+This discovery adds **operator-initiated deletion** (an operator "Desativar tenant" action, the missing `TenantDeactivated` emitter, was specified here and **dropped on 2026-12-19**: the operator suspends the tenant instead), and settles the per-context deletion rules, the coordination and the safety rules the UCs left open.
 
 Why it matters (PM lens): LGPD erasure duty for a Brazilian SaaS holding customer names, phones, e-mails, minors' names (booking attendees) and chatbot IPs; and the cost floor of keeping dead tenants. Not MVP-blocking, which is why it is its own milestone after launch gating (M26-S39).
 
@@ -24,7 +24,7 @@ Why it matters (PM lens): LGPD erasure duty for a Brazilian SaaS holding custome
 
 1. Operator deletion reuses **the same purge job, tables and nine participants** as the automatic purge (reason `OPERATOR_REQUEST`); it is not a second mechanism.
 2. Operator delete is allowed on a **suspended** tenant **or an exempt** tenant, never Ikaro's own (`PLATFORM_OWNER_TENANT_SLUG`); typed slug confirmation; `operator_audit` entry with the operator and reason. An active, non-exempt paying tenant must be suspended first through the existing action.
-3. Operator **deactivate** on an operational non-exempt tenant without a purge emits `TenantDeactivated`; UC-142 cancels open charges and sets `SUSPENDED` (`CANCELED`), starting the 90/180-day clock.
+3. ~~Operator **deactivate** emits `TenantDeactivated`.~~ **Dropped 2026-12-19.** The operator suspends the tenant (UC-111), which starts the same 90/180-day clock.
 4. **No export.** State the effective date and eligible recovery option. OPERATOR requires support. Defer automatic deletion until seven full days after the warning mark, even on late activation.
 5. **Deletion style: bounded batches, resumable.** Each participant deletes table by table in FK order, N rows per short transaction (the 2 s lock-wait limit), looping until the tenant has zero rows; a re-run is a no-op; completion is published only when everything is empty.
 6. **PROVIDER step:** cancel open charges at the provider; keep the provider customer, paid payments and NFS-e (fiscal retention; the provider is a data processor, disclosed in the S39 privacy text). Ikaro keeps only the opaque provider ids.
@@ -42,7 +42,7 @@ Why it matters (PM lens): LGPD erasure duty for a Brazilian SaaS holding custome
 18. **PROVIDER does not block completion forever.** The provider customer, payments and NFS-e are kept regardless, so open invoices and ambiguous creations must both be reconciled. After N persisted, time-budgeted unresolved attempts (default 5, configurable) the PROVIDER step is recorded as completed with `metadata.warning = 'OPEN_CHARGES_NOT_CANCELLED'`, a `billing_purge_provider_incomplete` log line and an alert fire, and the runbook has the operator cancel the charges by hand in the provider dashboard. (Resolves the conflict between UC-132 A3 "does not block local erasure" and the nine-step completion rule.)
 19. **After a restore, the ordinary delete (dropped 2026-12-19, owner).** There is no `repurge` verb, no `--source-job-id` and no UC-150 flow. The operator runs UC-147 (`delete`) for each restored tenant that had been purged, after the usual 24 hours of suspension; the `tenant_purge_completed` log lists them.
 20. **Access lookup order.** `GetTenantAccessUseCase` evaluates, in this order: (1) a subscription with `purge_requested_at` set → always the denied `SUSPENDED` shape with a `purging` marker on `TenantAccess`, **never a throw**, before and after the root is gone (the guard and the event gate fail open on any lookup error, so a thrown not-found would let late events through); (2) the existing paths. A logged-in customer session after the root is deleted therefore gets `403 TENANT_SUSPENDED` (no new wire code); the public `/{slug}` page still answers `404` because the root is gone; never a `500`.
-21. **Deactivation is reversible by a paid reactivation.** `Tenant.activate()` is added; a Platform handler on `SubscriptionReactivated` calls it only for a tenant the operator deactivated (a flag or the aggregate's own state), never for a plain suspend/unsuspend, which never touches `isActive`. An eligible manual RECOVERY charge and its retries must bypass the ordinary inactive refusal. Verify current transition and purge state before activation. Without it a reactivated tenant would stay `is_active = false`: tenant-scoped crons skip it (`listActiveTenants`), settings and name edits throw `TenantInactiveError` and billing skips it (UC-113 A11).
+21. ~~**Deactivation is reversible by a paid reactivation.**~~ **Dropped 2026-12-19 with the deactivate action.** `Tenant.activate()` is not built and a reactivation never touches `isActive`.
 22. **The manager discard sends no confirmation e-mail.** The on-screen confirmation and the billing-page "Descartando…" state are enough; UC-141 step 4 is removed. The NOTIFICATION step erases `notification_logs`, so an e-mail "before erasure starts" would race it.
 23. **A trial has no fake suspension.** UC-141 does not suspend a `TRIALING` tenant first; denial comes from `purge_requested_at`. A slug mismatch on discard is `400`, the same as the operator route.
 24. **Late-event hardening.** One story, landing before the cron is enabled: every handler declared `skipWhenSuspended: false` that writes tenant data (the four `TenantProvisioned` consumers, loyalty `BookingCompleted`, `CascadeStaffDeactivation`, the Billing e-mail handlers, `StaffInvited`, `TenantUnavailableNotice`) re-checks tenant access or existence, with a required test each; the system-wide crons that bypass `TenantJobRunner` (`ExpirePointsJob` and the retention jobs) are reviewed there.
@@ -58,13 +58,12 @@ Why it matters (PM lens): LGPD erasure duty for a Brazilian SaaS holding custome
 | `TenantPurgeRequested` | documented, no class | `purgeJobId`, `reason`; published after the durable job row and the lockout (decision 10) exist |
 | `TenantPurgeContextCompleted` | documented, no class | `purgeJobId`, `participant`, `completedAt`, `metadata?` (validated provider warning and IDs), `counts` (per-table deleted rows, no PII; stored in the existing `tenant_purge_steps.metadata` and summed into the ledger line); idempotent by `(job, participant)` (PK) |
 | `TenantPurgeRootRequested` | **new** | `purgeJobId` (`tenantId` is the envelope field); Billing → Platform when the other eight steps are recorded (decision 12) |
-| `TenantDeactivated` | documented, **no class, no emitter** | created and emitted by the operator action (CAND-02); data `deactivationId` only (`tenantId` is the envelope field) |
+| `TenantDeactivated` | documented, **no class, no emitter** | **dropped 2026-12-19** (the class built in M27-S02 is removed by M27-S03e) |
 
 Each new `DomainEvent` needs its line in its context's `<Context>AuditLogHandler` (CI-enforced `domain-event-audit-coverage`; the purge request and completion events are already described as recorded by `BillingAuditLogHandler`), a Pub/Sub topic through the catalog, the regenerated `pubsub-catalog.json` (the PR needs `infra-app-mix-ok`), and the post-merge Foundation apply step (CLAUDE.md §7). Every purge `subscribe()` declares a **literal `{ skipWhenSuspended: false }`** (the tenant is denied while a job runs, so the gate would otherwise skip every participant); each handler class name is unique across the codebase, calls exactly one use case and passes `event.correlationId`.
 
 ### Commands → aggregate
 - `RequestTenantPurge` → `TenantPurgeJob` (Billing; extends the existing coordinator, not a new aggregate).
-- `DeactivateTenant` → `Tenant` (Platform; existing aggregate, existing `deactivate()`).
 - Each participant's `PurgeTenantData` → no aggregate: a use case over repositories (a bounded bulk deletion, not a domain-state change).
 
 ### Race primitive (the job's creation)
@@ -80,7 +79,7 @@ The operator accounts grid needs per row `purgeJob { id, status, reason, request
 
 > Operator actions are done by the signed-in manager of Ikaro's own tenant through the existing operator surface (`PlatformAccountsPage`, BFF `billing/operator/accounts/:tenantId/…`; the backend dashboard routes use `ManagerRoleGuard` + `PlatformOwnerGuard`, the audit actor is the staff UUID from `RequestContext.actorId`; the CLI uses new key-guarded `/internal/...` routes behind `PlatformAdminGuard`, like `suspend`/`exempt`).
 
-> **Candidate → canonical UC:** CAND-01 → UC-147 · CAND-02 → UC-148 (emitter) and UC-142 (consumer) · CAND-03, CAND-04, CAND-06, CAND-10 → UC-132 · CAND-05 → UC-134 A1 and the refusals in UC-141/UC-147 · CAND-07 → UC-149 · CAND-08 → UC-132 and UC-141 · CAND-09 → infrastructure (no UC; milestone stories) · the manual `repurge` (decision 19) → UC-150, dropped 2026-12-19 (the ordinary delete is used after a restore).
+> **Candidate → canonical UC:** CAND-01 → UC-147 · CAND-02 → UC-148 and UC-142, both dropped 2026-12-19 · CAND-03, CAND-04, CAND-06, CAND-10 → UC-132 · CAND-05 → UC-134 A1 and the refusals in UC-141/UC-147 · CAND-07 → UC-149 · CAND-08 → UC-132 and UC-141 · CAND-09 → infrastructure (no UC; milestone stories) · the manual `repurge` (decision 19) → UC-150, dropped 2026-12-19 (the ordinary delete is used after a restore).
 
 ### CAND-01 — Operator deletes a tenant
 - **Actor:** Platform operator. **Preconditions:** target is `SUSPENDED` (any reason) **or** `exempt`, is **not** Ikaro's own tenant, and has no job in flight.
@@ -89,11 +88,9 @@ The operator accounts grid needs per row `purgeJob { id, status, reason, request
 - **Alternative flows:** A1 slug mismatch → blocked on the client and re-checked by the server (`400`). A2 Ikaro's own tenant → `403 BILLING_PURGE_PROTECTED`. A3 active non-exempt tenant → `409 BILLING_PURGE_NOT_ALLOWED` (suspend first). A4 a job already in flight → `409 BILLING_PURGE_IN_PROGRESS`. A5 concurrent modification → `409 BILLING_CONCURRENT_MODIFICATION` (existing). A6 an exempt tenant proceeds directly (it never needs suspension, decision 10). A7 a tenant whose own manager discarded it a moment earlier → same `409` as A4.
 - **Postconditions:** job `REQUESTED`; the tenant is denied; it can no longer be reactivated. **Events:** `TenantPurgeRequested`.
 
-### CAND-02 — Operator deactivates a tenant (UC-142 emitter)
-- **Actor:** Platform operator. **Preconditions:** the tenant is not Ikaro's own.
-- **Main flow:** "Desativar" → a page with a reason → `POST …/deactivate { reason }` calls `Tenant.deactivate()`, writes `operator_audit` (`DEACTIVATE_TENANT`) and emits `TenantDeactivated`; UC-142 cancels open charges locally and at the provider, clears `cancel_at` and sets `SUSPENDED` (`CANCELED`) (the hotsite revalidation hangs on `SubscriptionSuspended`; the subscription cache entry is evicted after the commit by `CachingSubscriptionRepository.save()`, not by an event); the 90/180-day clock starts.
-- **Alternatives:** A1 repeated inactive transition is idempotent. A2 refuse new deactivation of suspended or exempt tenants, preserving clock and reason. Direct delete remains available. A3 distinguish outstanding provider flags from transition pending. A4 manual recovery follows UC-134 and decision 21.
-- **Note:** `isActive = false` has no user-visible lockout of its own (the lockout is the billing suspension) but it is not inert: tenant-scoped crons skip an inactive tenant, `updateSettings`/`updateName` throw `TenantInactiveError` and billing skips it (UC-113 A11). That is why decision 21 reverses it on reactivation. Whether the BFF and the hotsite should also honour `isActive` stays out of scope (§8). The operator response is `202` with a pending state (the suspension happens asynchronously in the UC-142 consumer), not a synchronous status.
+### CAND-02 — Operator deactivates a tenant (UC-142 emitter) — **dropped 2026-12-19**
+- The owner dropped this candidate (M27-S16): the operator can already suspend a tenant (UC-111), which starts the same clock, and UC-147 deletes it after 24 hours of suspension. The original design (a `deactivate` route, `Tenant.deactivate()` with a `deactivationId`, the `TenantDeactivated` event, a Billing consumer suspending `CANCELED`, a reactivation that called `Tenant.activate()`) is not built.
+- **Note kept:** `isActive = false` has no user-visible lockout of its own and `Tenant.deactivate()` has no caller; whether the BFF and hotsite should honour `isActive` stays out of scope (§8).
 
 ### CAND-03 — A context erases its tenant data (every participant)
 - **Actor:** system. **Trigger:** `TenantPurgeRequested` (and, for PLATFORM, `TenantPurgeRootRequested`).
@@ -132,7 +129,7 @@ The operator accounts grid needs per row `purgeJob { id, status, reason, request
 ## 5. Data model critique
 
 - `billing.tenant_purge_jobs` retains the existing reason and status checks. M27 adds indexed progress deadlines. See `docs/DATABASE_SCHEMA.md` for planned shared work, outstanding operations and notice records.
-- `billing.operator_audit.action` CHECK: add `DELETE_TENANT`, `RETRY_PURGE` and `DEACTIVATE_TENANT` (`action` is `VARCHAR(20)`; `DEACTIVATE_TENANT` is 17 characters and fits, but any later action name must stay ≤ 20 or widen the column). `payload` is `NOT NULL JSONB`: the BILLING step sets every payload to `{}` **except** the `DELETE_TENANT` row, which keeps the fixed reason code as accountability evidence (the UI warns not to enter personal data); `actor` is the signed-in manager's staff UUID on the dashboard and the typed operator name on the CLI, never the tenant's data.
+- `billing.operator_audit.action` CHECK: add `DELETE_TENANT` and `RETRY_PURGE` (`action` is `VARCHAR(20)`; any later action name must stay ≤ 20 or widen the column; `DEACTIVATE_TENANT` was added by M27-S01 and is removed again by M27-S03e). `payload` is `NOT NULL JSONB`: the BILLING step sets every payload to `{}` **except** the `DELETE_TENANT` row, which keeps the fixed reason code as accountability evidence (the UI warns not to enter personal data); `actor` is the signed-in manager's staff UUID on the dashboard and the typed operator name on the CLI, never the tenant's data.
 - `billing.subscriptions.purge_requested_at TIMESTAMPTZ NULL` (decisions 10 and 13; replaces `purged_at`): set under B-R1 with the job insert, never cleared; it means "a purge has started or finished" (erasure finished is job `COMPLETED`); expand-only; index positive purge lookups separately and EXPLAIN the daily selection for unmarked subscriptions. Both denial lists include marked tenants. The code-side enum `OPERATOR_AUDIT_ACTIONS` (`operator-audit.ts`) changes together with the CHECK migration, and `OperatorAudit.reconstitute` must tolerate the `{}` payload (`reason = ''`).
 - `tenant_purge_steps.participant` already lists the nine participants; a tenth (custom hostnames, M17-S40) is an expand-only CHECK change later.
 - Every CHECK change is an expand-only migration (drop + `ADD … NOT VALID` + `VALIDATE`), never an edit of a migration that has run; the timestamp is the next free one across all contexts; `docs/DATABASE_SCHEMA.md` and `integration-global-setup.ts` are updated in the same change.
@@ -141,7 +138,7 @@ The operator accounts grid needs per row `purgeJob { id, status, reason, request
 
 ## 6. Prototype
 
-`prototype/` covers the **new** operator screens only: the grid actions with a job in progress, the deactivate page, the typed-slug delete page (incl. an exempt-tenant variant) and the job-status states (including `FAILED` with "Tentar novamente", the retry submitting/error variants, and a "PROVIDER incomplete" warning badge, decisions 16 and 18), each with loading, validation, submitting, error and success variants. It follows the built sibling `journeys/platform/prototypes/accounts/` (`PlatformAccountsPage`, `AccountRow`, `AccountActionPage`; the dialogs are pages with the action pane, like `02-suspend.html`). At promotion the screens moved to `journeys/platform/prototypes/accounts/` as `08`–`10` (01–07 were taken; `01e` is the list with the purge actions) with the journey `journeys/platform/accounts.md`, `use-cases.md` and the README index updated (CLAUDE.md §15). The manager side already has `10-discard-trial-confirm.html`; gaps to add there at promotion: submitting, error, slug-mismatch, the `BILLING_DISCARD_NOT_ALLOWED` refusal, and the "Descartando…" billing-page state (none is drawn today).
+`prototype/` covers the **new** operator screens only: the grid actions with a job in progress, the typed-slug delete page (incl. an exempt-tenant variant) and the job-status states (including `FAILED` with "Tentar novamente", the retry submitting/error variants, and a "PROVIDER incomplete" warning badge, decisions 16 and 18), each with loading, validation, submitting, error and success variants. It follows the built sibling `journeys/platform/prototypes/accounts/` (`PlatformAccountsPage`, `AccountRow`, `AccountActionPage`; the dialogs are pages with the action pane, like `02-suspend.html`). At promotion the screens moved to `journeys/platform/prototypes/accounts/` as `08`–`10` (01–07 were taken; `01e` is the list with the purge actions) with the journey `journeys/platform/accounts.md`, `use-cases.md` and the README index updated (CLAUDE.md §15). The manager side already has `10-discard-trial-confirm.html`; gaps to add there at promotion: submitting, error, slug-mismatch, the `BILLING_DISCARD_NOT_ALLOWED` refusal, and the "Descartando…" billing-page state (none is drawn today).
 
 ## 7. Non-Goals (and accepted risks)
 
@@ -163,7 +160,7 @@ The operator accounts grid needs per row `purgeJob { id, status, reason, request
 3. **Handlers declared `skipWhenSuspended: false`** that write tenant data — enumerated by the promotion (decision 24): the four `TenantProvisioned` consumers, loyalty `BookingCompleted`, `CascadeStaffDeactivation`, nine Billing e-mail handlers, `StaffInvited`, `TenantUnavailableNotice`; the late-event hardening story re-checks and tests each (CAND-03 A3). **Resolved (M27-S21, built).** The final list is 18 subscriptions, each now declaring `skipWhenPurging: true` beside its literal `skipWhenSuspended: false`: loyalty `BookingCompletedHandler`; booking `StaffDeactivatedHandler`, `TenantProvisionedBookingHandler`, `SubscriptionSuspendedTenantUnavailableHandler`; staff `TenantProvisionedHandler`; billing `TenantProvisionedBillingHandler`; notification `TenantProvisionedNotificationHandler`, `StaffInvitedHandler`, `TenantUnavailableNoticeHandler` and the nine Billing e-mail handlers. The gate (`GatedEventBus`) acknowledges and drops the event of a purging tenant and fails closed (a failed or degraded access read nacks, so Pub/Sub redelivers) for these subscriptions only; the audit-log, Platform revalidation and dead-letter handlers never declare it, so they keep running. The two loyalty crons skip purge-marked tenants through `TenantAccessPort.listPurgingTenantIds()`.
 4. **Batch size and per-participant timeout** — tune with the largest staging tenant; each transaction stays under the 2 s lock wait.
 5. **Retention of `tenant_purge_jobs/steps`** as erasure evidence, and what `last_error` may contain (no PII).
-6. **Should the BFF and hotsite honour `Tenant.isActive`?** Out of scope; recorded because UC-142 reads as if deactivation locks a tenant out, while only the billing suspension does.
+6. **Should the BFF and hotsite honour `Tenant.isActive`?** Out of scope; recorded because deactivation never locked a tenant out (UC-142 was dropped): only the billing suspension does.
 7. **Data-subject erasure response time** (LGPD) — the response window the runbook promises (owner; M17-S51).
 8. **PROVIDER retry count N** (decision 18, default 5) — confirm with the provider's cancellation failure modes.
 9. **M17-S51** depends on this map; its story text now points here.
@@ -193,8 +190,8 @@ The dated rounds below preserve the promotion rationale. The post-promotion revi
 | Question | Decision |
 |---|---|
 | Exempt tenants | Operator may delete an exempt tenant directly; never Ikaro's own |
-| UC-142 emitter | An operator "Desativar tenant" action |
-| Prototype scope | Operator delete + deactivate dialogs and job status |
+| UC-142 emitter | ~~An operator "Desativar tenant" action~~ (dropped 2026-12-19) |
+| Prototype scope | Operator delete dialogs and job status (the deactivate dialogs were removed 2026-12-19) |
 
 ### 2026-12-14 — Review round (this document checked against code and docs)
 | Finding | Resolution |
@@ -230,7 +227,7 @@ The dated rounds below preserve the promotion rationale. The post-promotion revi
 ### 2026-12-14 — Promotion round (decisions 21 to 26)
 | Question | Decision |
 |---|---|
-| `isActive = false` has effects and nothing reverses it | Decision 21: `Tenant.activate()` on `SubscriptionReactivated` |
+| `isActive = false` has effects and nothing reverses it | Moot since 2026-12-19: nothing sets `isActive = false` (the deactivate action was dropped), so nothing needs reversing |
 | The access decision's job lookup had no cache and missed batch reads | Decisions 10 and 13 rewritten: column `purge_requested_at` set under B-R1 with the job |
 | UC-141 confirmation e-mail races the NOTIFICATION step | Decision 22: dropped |
 | Trial "made SUSPENDED first" | Decision 23: no fake suspension; slug mismatch `400` |
@@ -239,7 +236,7 @@ The dated rounds below preserve the promotion rationale. The post-promotion revi
 | `canDiscard` is the literal `false` in three places | Decision 26: `FEATURE_FLAG_TENANT_PURGE`, type becomes `boolean` |
 
 ### Corrections to apply at promotion (applied in the 2026-12-14 promotion)
-- UC-132: remove the export mention; keep "any suspension reason, not exempt"; add `OPERATOR_REQUEST`. UC-141: the manager prototype gaps (§6). UC-142: name the operator action and the `TenantDeactivated` data.
+- UC-132: remove the export mention; keep "any suspension reason, not exempt"; add `OPERATOR_REQUEST`. UC-141: the manager prototype gaps (§6). (UC-142 was dropped on 2026-12-19.)
 - `docs/DATA_RETENTION_AND_PRIVACY.md` § "Planned: automated tenant erasure": replace with the data map, the residual list and the restore rule; it currently says per-context rules are "specified when each participant's story is written".
 - `docs/DOMAIN_EVENTS.md`: add `TenantPurgeRootRequested`, mark the others implemented; `docs/API_CONTRACTS.md`: the operator routes, the `purgeJob` list field; `docs/ERROR_CATALOG.md` and both locale files: the three codes; `docs/DATABASE_SCHEMA.md`: `operator_audit.action`, `subscriptions.purge_requested_at`; `docs/LOCK_CATALOG.md`: B-R1 + B-Q1 pairing; `docs/RUNBOOKS.md` § Billing: Purge, Interim, restore-then-re-purge, by-hand return of a payment.
 - Stale code comment at implementation: `ActiveStaffGuard` ("no hard-delete path exists anywhere in apps/backend/src/contexts/staff/").

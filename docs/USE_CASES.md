@@ -2841,7 +2841,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    - **A8: BR customer has no valid CPF/CNPJ** (should not happen: signup and `POST /internal/tenants` require it) → no provider charge; the manager banner (`summary.addressRequired`) and the existing trial-ending reminders (UC-139) warn, and no separate hold email is sent; issuing **resumes automatically** when the identity is saved, with no operator step. A trial in this state is suspended at trial end.
    - **A9: BR billing address missing** (provider-automatic NFS-e needs the payer's address) → the same hold as A8 with `BILLING_ADDRESS_REQUIRED`: the first paid-plan selection is rejected until the full address is saved, issuing resumes automatically afterwards, and a trial reaching its end with no charge is suspended by the UC-115 trial-end rule after the banner (`summary.addressRequired`) and the existing trial-ending reminders (UC-139).
    - **A10: Trial plan not confirmed before the fallback day** → the invoice is issued from the default selection (the email states the total and due date only); if the manager changes the plan afterwards, the normal cancel-and-re-issue applies (UC-136) while the invoice is unpaid.
-   - **A11: Tenant deactivated (`is_active = false`)** → skipped (UC-142, M27); a paid reactivation re-activates it.
+   - **A11: Tenant inactive (`is_active = false`)** → skipped (nothing sets it today: `Tenant.deactivate()` has no caller).
 - **Postconditions:** The next period's charge exists with a payment link.
 - **Events Triggered:** `ChargeIssued`
 
@@ -3004,7 +3004,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 - **Events Triggered:** None.
 - **Open items (carried, not decided here):**
    - **O-L1 — Loyalty expiry while suspended** (Loyalty story): system-wide loyalty expiry sweeps do not load the tenant, so points keep expiring during a suspension, which penalises end customers for the tenant's non-payment. **Decided (M25-S27, 2026-11-15): keep expiring.** A pause ledger was designed and built on a branch, then dropped as too much machinery (a table, two Billing event consumers, an effective-expiry function and a nullable customer-facing `expiresAt`) for a scenario that is rare and not needed today (`docs/DOMAIN_MODEL.md` § Expiration window). The expiry-warning emails are stopped by the event-subscription gate (UC-123: the points-expiring handler declares `skipWhenSuspended: true`).
-   - **O-B1 — Customers with future bookings of a suspended tenant** (Booking story): customers with `APPROVED` future bookings are not told (the event-subscription gate, UC-123, stops tenant emails) and `PENDING` bookings nobody can approve just sit. **Decided and built (M25-S28, 2026-11-15):** one Billing-exempt, reason-neutral email on suspension ("o estabelecimento está temporariamente indisponível, confirme com ele"), with bookings left to expire by their normal rules, sent only to a **logged-in customer** (a booking with a `customerId`) that has at least one `APPROVED` booking starting after the suspension; a guest booking, and a customer with only `PENDING`, `INFO_REQUESTED` or past bookings, is not emailed. A customer with several such bookings gets one email, to the customer's account email. If an operator reactivates the tenant right after the suspension, customers may still receive the email (accepted, no check at send time). Only the reasons `OPERATOR`, `NON_PAYMENT` and `PAYMENT_REVERSED` notify; a `CANCELED` suspension (a deactivated tenant, UC-142) sends nothing. There is **no quiet window**: a later suspension event notifies again, and the same event is never processed twice. Built as a fan-out: Booking consumes `SubscriptionSuspended` and publishes one command per customer (carrying only the customer id, in bounded chunks), and Notification resolves the customer and sends one email per command, so a large tenant is not limited by a single event delivery.
+   - **O-B1 — Customers with future bookings of a suspended tenant** (Booking story): customers with `APPROVED` future bookings are not told (the event-subscription gate, UC-123, stops tenant emails) and `PENDING` bookings nobody can approve just sit. **Decided and built (M25-S28, 2026-11-15):** one Billing-exempt, reason-neutral email on suspension ("o estabelecimento está temporariamente indisponível, confirme com ele"), with bookings left to expire by their normal rules, sent only to a **logged-in customer** (a booking with a `customerId`) that has at least one `APPROVED` booking starting after the suspension; a guest booking, and a customer with only `PENDING`, `INFO_REQUESTED` or past bookings, is not emailed. A customer with several such bookings gets one email, to the customer's account email. If an operator reactivates the tenant right after the suspension, customers may still receive the email (accepted, no check at send time). Only the reasons `OPERATOR`, `NON_PAYMENT` and `PAYMENT_REVERSED` notify; a `CANCELED` suspension (an immediate cancel) sends nothing. There is **no quiet window**: a later suspension event notifies again, and the same event is never processed twice. Built as a fan-out: Booking consumes `SubscriptionSuspended` and publishes one command per customer (carrying only the customer id, in bounded chunks), and Notification resolves the customer and sends one email per command, so a large tenant is not limited by a single event delivery.
 
 ---
 
@@ -3048,7 +3048,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    - **A1: Template missing** → fail with an alert; never a silent drop. A missing platform billing template is money-critical, so it has a runtime alert policy (the Billing alert policies paragraph of `docs/OBSERVABILITY_STRATEGY.md`), unlike a missing price row.
    - **A2: Delivery fails** → the existing notification-log retry / failed handling.
    - **A3: Event redelivered** → deduplicated on `eventId`.
-   - **A4: One email per cancel** → the manager receives the `SubscriptionCancelled` email only; the manager email for a `SubscriptionSuspended` with reason `CANCELED` (an immediate cancel, or UC-142) is suppressed. Wording that varies by case (invoice period vs recovery, suspension for non-payment vs operator, cancel immediate vs scheduled, each reminder kind) is a separate template key, chosen from the event data.
+   - **A4: One email per cancel** → the manager receives the `SubscriptionCancelled` email only; the manager email for a `SubscriptionSuspended` with reason `CANCELED` (an immediate cancel) is suppressed. Wording that varies by case (invoice period vs recovery, suspension for non-payment vs operator, cancel immediate vs scheduled, each reminder kind) is a separate template key, chosen from the event data.
 - **Postconditions:** The manager is informed.
 - **Events Triggered:** None.
 - **Not covered here:** the reason-neutral email to a suspended tenant's customers is not a billing email. It is sent by a Booking handler that consumes `SubscriptionSuspended` and publishes one `TenantUnavailableNoticeDue` command per customer, and a Notification handler that sends one email per command (UC-121 O-B1, M25-S28); it never says why the tenant is unavailable.
@@ -3440,19 +3440,9 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ---
 
-### **UC-142: A Deactivated Tenant Stops Being Billed** — *slice G (M27, planned)*
+### **UC-142: A Deactivated Tenant Stops Being Billed** — *dropped (2026-12-19)*
 
-- **Actor:** System (reacting to `TenantDeactivated`)
-- **Preconditions:** The platform operator has deactivated a tenant (UC-148, the "Desativar" action on the accounts page; it is the only emitter, and Ikaro's own tenant cannot be deactivated). `Tenant.deactivate()` sets `is_active = false` and emits `TenantDeactivated` (`tenantId` is the envelope field; data: `reason`).
-- **Trigger:** `TenantDeactivated` (`docs/DOMAIN_EVENTS.md`).
-- **Main Flow:** Billing ignores stale events after a fresh state and `deactivationId` comparison under lock. A concurrent suspension keeps its reason and clock. Otherwise Billing cancels any open charge (locally and at the provider), clears `cancel_at`, and sets the subscription `SUSPENDED` with reason `CANCELED`, so no further charge is issued and the clean-up clock of UC-132 starts. The issue job (UC-113 A11) also skips any tenant with `is_active = false`. The suspension happens asynchronously in this consumer, so the operator action answers `202` with a pending state.
-- **Alternative Flows:**
-   - **A1: Exempt** → UC-148 refuses the transition. Ignore stale events while exempt. UC-147 cannot delete it until its exemption is removed and it has been suspended for 24 hours.
-   - **A2: The tenant is reactivated** → the manual reactivation path of UC-134 applies; on `SubscriptionReactivated` Platform verifies current operational status, no purge and a current transition before it calls `Tenant.activate()` for a tenant the operator deactivated (a plain suspend or unsuspend never touches `is_active`), so crons, settings edits and billing resume.
-   - **A3: Provider cancellation fails** → persist outstanding flags, retry via reconciliation and show these independently of deactivation progress.
-   - **A4: Already deactivated** → idempotent no-op.
-- **Postconditions:** A paying tenant that is offboarded is not charged afterwards.
-- **Events Triggered:** `SubscriptionSuspended` (reason `CANCELED`; the hotsite revalidation hangs on it, while the subscription cache entry is evicted after the commit by `CachingSubscriptionRepository.save()`, not by an event). `Subscription.suspendCanceled` raises no `SubscriptionCancelled`.
+- **Dropped by the owner when M27-S16 was dropped.** The operator "Desativar" action, `TenantDeactivated`, the consumer that suspended the subscription `CANCELED` and the reactivation that re-activated the tenant are not built. The operator suspends a tenant instead (UC-111, reason `OPERATOR`), which stops its billing and starts the same clean-up clock of UC-132; UC-147 deletes it after 24 hours of suspension. The number stays reserved so existing references to UC-142 still resolve. `Tenant.deactivate()` stays on the aggregate with no caller, as before M27.
 
 ---
 
@@ -3479,24 +3469,9 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ---
 
-### **UC-148: Operator Deactivates a Tenant** — *slice G (M27, planned)*
+### **UC-148: Operator Deactivates a Tenant** — *dropped (2026-12-19)*
 
-- **Actor:** Platform operator (the signed-in manager of Ikaro's own tenant)
-- **Preconditions:** Only the operator can initiate deactivation. The target is operational, non-exempt, has no purge and is not Ikaro's own. Repeating an accepted deactivation is idempotent.
-- **Trigger:** "Desativar" in the accounts grid row opens a page with a reason.
-- **Main Flow:**
-   1. The operator enters a reason (1–500 characters). The page says that the tenant stops being billed, that the 90/180-day clean-up clock of UC-132 starts and that reactivating (UC-134) brings it back.
-   2. `POST /v1/billing/operator/accounts/{tenantId}/deactivate { reason }` calls `Tenant.deactivate()` with a fresh durable `deactivationId` per cycle (`is_active = false`), writes the `operator_audit` row (`DEACTIVATE_TENANT`, actor = the signed-in manager's staff UUID) and emits `TenantDeactivated` (only `deactivationId` in data). The operational reason stays in restricted Billing audit until scrubbed by BILLING. Never copy it into the event or logs. The route is a Billing route (the operator surface is Billing's, `docs/API_CONTRACTS.md` § Billing — Owner Operator API); it reaches Platform's `Tenant` aggregate through a Billing-to-Platform port (`docs/ENGINEERING_RULES_BACKEND.md` § Layering inside `application/`), whose exact shape story discovery confirms.
-   3. The answer is `202` with a pending state: the suspension happens asynchronously in the UC-142 consumer (`SUSPENDED`, reason `CANCELED`; the row then shows the new status).
-- **Alternative Flows:**
-   - **A1: Already deactivated** → idempotent no-op (`202`, no new event, no audit row).
-   - **A2: Ikaro's own tenant** → `403 BILLING_PURGE_PROTECTED`.
-   - **A3: Exempt or already suspended** → refuse a new transition with `409 BILLING_PURGE_NOT_ALLOWED`. Keep the suspension reason and clock. UC-147 deletes it only after 24 hours of suspension (an exempt tenant: after its exemption is removed).
-   - **A4: Provider cancellation fails** → display outstanding provider work separately (UC-142 A3).
-   - **A5: The tenant is reactivated later** → the manual path of UC-134; only on a matching `SubscriptionReactivated.deactivationId` with current eligibility Platform calls `Tenant.activate()` (UC-142 A2), so crons, settings edits and billing resume. A plain suspend or unsuspend never touches `is_active`.
-   - **A6: The session's tenant is not the platform owner** → `404`.
-- **Postconditions:** `is_active = false`; the subscription is `SUSPENDED` (`CANCELED`) once the consumer has run; the clean-up clock has started.
-- **Events Triggered:** `TenantDeactivated`; then `SubscriptionSuspended` from UC-142. Journey: `journeys/platform/accounts.md`. `scripts/billing-operator.sh deactivate` is the same use case through an internal key-guarded route.
+- **Dropped by the owner with M27-S16.** To take a tenant out of service the operator suspends it (UC-111) and, once it has been suspended for 24 hours, deletes it (UC-147). No deactivate route, CLI verb, screen, audit action or feature flag is built. The number stays reserved so existing references to UC-148 still resolve.
 
 ---
 
@@ -3676,10 +3651,10 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-139 | System sends dunning reminders *(built, M26-S09; the emails built in M26-S12)* | System | `BillingReminderDue` per milestone (plan confirmation, trial ending, due soon, overdue, recovery charge open), deduplicated |
 | UC-140 | System heals itself (provisioning repair, provider health, suspension freeze) *(built, M26-S08)* | System | Missing trial created; webhook re-enabled, with the alert kept until a delivery succeeds; sweep frozen while the provider is unhealthy |
 | UC-141 | Manager discards a never-paid tenant *(planned, M27, slice G)* | Manager | Type-the-slug confirmation; the discard suspends the tenant (`SELF_DISCARD`, `200`) and the sweep erases it 24 hours later (`SELF_SERVICE_DISCARD`); slug and trial eligibility freed after the erase |
-| UC-142 | A deactivated tenant stops being billed *(planned, M27, slice G)* | System | Open charges cancelled, subscription `SUSPENDED` with reason `CANCELED`; the issue job skips inactive tenants; a paid reactivation re-activates the tenant |
+| UC-142 | ~~A deactivated tenant stops being billed~~ *(dropped 2026-12-19)* | — | Not built: the operator suspends the tenant instead (UC-111) |
 | UC-147 | Operator deletes a tenant *(planned, M27, slice G)* | Platform operator | Typed-slug confirmation on a tenant `SUSPENDED` for at least 24 hours (an exempt or active one is refused until its exemption is removed and it is suspended; never Ikaro's own); asynchronous purge (`OPERATOR_REQUEST`, `202`); `operator_audit` `DELETE_TENANT` |
-| UC-148 | Operator deactivates a tenant *(planned, M27, slice G)* | Platform operator | `Tenant.deactivate()` and `TenantDeactivated` (the UC-142 emitter); `202` with a pending state; `operator_audit` `DEACTIVATE_TENANT`; a paid reactivation re-activates |
+| UC-148 | ~~Operator deactivates a tenant~~ *(dropped 2026-12-19)* | — | Not built: the operator suspends (UC-111), then deletes after 24 hours (UC-147) |
 | UC-149 | Operator sees purge progress and retries a failed or stalled purge *(planned, M27, slice G)* | Platform operator | Per-row job status `n/9` on the accounts page; "Tentar novamente" re-publishes the pending phase of a `FAILED` or stalled job |
 | UC-150 | ~~Operator re-purges a tenant after a database restore~~ *(dropped 2026-12-19)* | — | Not built: after a restore the operator runs the ordinary delete (UC-147) again |
 
-> **Milestone owners (UC-110 to UC-145, from the M25 plan's coverage check):** M25 builds UC-110, UC-111, UC-120 to UC-123, UC-125, UC-126, UC-137 and the clock part of UC-138; M26 builds UC-112 (operator price changes), UC-113 to UC-119, UC-121 (the suspended-manager redirect repoint, M26-S32), UC-124, UC-127, UC-128, UC-130, UC-131, UC-133, UC-134, UC-136, UC-138 (simulate), UC-139 and UC-140; M27 builds UC-132, UC-141, UC-142 and UC-147 to UC-149 (UC-150 was dropped); M29 builds UC-135 and UC-143; M30 builds UC-144 and UC-145. UC-129 is not scheduled (an M24 follow-up). The rows and sections of UC-143 to UC-145 sit beside UC-135 on purpose (see the ordering note in the detail section), not in numeric order.
+> **Milestone owners (UC-110 to UC-145, from the M25 plan's coverage check):** M25 builds UC-110, UC-111, UC-120 to UC-123, UC-125, UC-126, UC-137 and the clock part of UC-138; M26 builds UC-112 (operator price changes), UC-113 to UC-119, UC-121 (the suspended-manager redirect repoint, M26-S32), UC-124, UC-127, UC-128, UC-130, UC-131, UC-133, UC-134, UC-136, UC-138 (simulate), UC-139 and UC-140; M27 builds UC-132, UC-141, UC-147 and UC-149 (UC-142, UC-148 and UC-150 were dropped); M29 builds UC-135 and UC-143; M30 builds UC-144 and UC-145. UC-129 is not scheduled (an M24 follow-up). The rows and sections of UC-143 to UC-145 sit beside UC-135 on purpose (see the ordering note in the detail section), not in numeric order.
