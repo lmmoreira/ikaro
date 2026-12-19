@@ -48,7 +48,7 @@ The primary button stays disabled until both are valid (variant `09b-delete-vali
 
 ## Screen: Job status (`10`–`10e` (`10-purge-job-in-progress.html` …), `PurgeJobDetailPage`)
 
-Read from the accounts list row: `purgeJob { id, status, reason, requestedAt, completedParticipants, totalParticipants, failedParticipant?, lastError? }`. Nine steps in fixed order (Reservas, Clientes, Equipe, Fidelidade, Notificações, Plataforma, Cobrança, Arquivos, Provedor de pagamento). Retry: `POST …/purge/retry` → 202; `409` when the job is not `FAILED` or another operator restarted it (variant `retry-conflict`). `lastError` must never contain PII (counts and the failing table only).
+Read from the accounts list row: `purgeJob { id, status, reason, requestedAt, completedParticipants, totalParticipants, failedParticipant?, failureCode?, stalled }`. Nine steps in fixed order (Reservas, Clientes, Equipe, Fidelidade, Notificações, Plataforma, Cobrança, Arquivos, Provedor de pagamento). Retry: `POST …/purge/retry` → 202; `409` when the job is neither `FAILED` nor stalled or another operator restarted it (variant `retry-conflict`). `failureCode` is a short safe code and never carries PII (the failing participant and the constraint name only).
 
 ## Known limitations
 - The list row today has no job summary — adding it is an extension of the existing read (CLAUDE.md §8: no duplicate read endpoint). Variant `01e-accounts-list-purge.html` draws it. ⚠️ gap tag in `index.html`.

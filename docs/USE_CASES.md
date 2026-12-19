@@ -3197,7 +3197,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
    4. **Root.** Billing records each completion under the job row lock; the transaction that records the eighth completion enqueues `TenantPurgeRootRequested` atomically. Platform deletes its own data (chatbot, lead forms, hotsite configuration), then the `tenants` row and the slug (free immediately), invalidates the tenant cache and revalidates the captured slug after commit and publishes the ninth `TenantPurgeContextCompleted`. Billing then sets the job `COMPLETED` and emits `tenant_purge_completed` telemetry (`tenant_id`, `purge_job_id`, `reason`, per-participant counts, no personal data).
 - **Alternative Flows:**
    - **A1: The tenant is reactivated before the deadline** (UC-134, or the operator, UC-111) → the clock is cleared and the warning mark is reset. Once the job exists, reactivation is refused (UC-134 A1).
-   - **A2: One context's deletion fails** → resume committed work on retry. Only verified results replay completion. The recovery monitor repairs stalled REQUESTED and IN_PROGRESS jobs by phase. Persistent lack of progress sets FAILED under B-J1 with a safe error code and alert. Native DLQs are diagnostic. Denial continues during UC-149 retry.
+   - **A2: One context's deletion fails** → a transient error (lock wait, deadlock, connection loss, a provider or storage outage) is retried by Pub/Sub redelivery and resumes at the last committed batch; a permanent error (foreign-key, check, unique, not-null or data error) marks the job `FAILED` at once under B-J1 with the participant and a short safe code, and an alert fires. Only verified results replay completion. There is no automatic repair and no monitor: a job with no committed progress for an hour shows as stalled, and the operator retries a `FAILED` or stalled job by hand (UC-149). Native DLQs are diagnostic and alert on depth. Denial continues during the retry.
    - **A3: Provider cancellation fails** → retried; it does not block local erasure. After N attempts (default 5) the PROVIDER step completes with `metadata.warning = 'OPEN_CHARGES_NOT_CANCELLED'`, a `billing_purge_provider_incomplete` log line and an alert fire, and the operator reconciles ambiguous payments before cancelling verified open charges. Count provider-paid only when local fiscal settlement is confirmed.
    - **A4: Ikaro's own tenant or any `exempt` tenant** → never purged by this system path (guarded). The operator can delete one only after removing the exemption and waiting 24 hours of suspension (UC-147); Ikaro's own tenant never.
    - **A5: A deletion capability is missing in a context** → the purge trigger stays disabled until every participant has shipped its idempotent deletion story (the scheduler job stays paused, and `FEATURE_FLAG_TENANT_PURGE` gates discard and operator delete).
@@ -3482,7 +3482,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 ### **UC-148: Operator Deactivates a Tenant** — *slice G (M27, planned)*
 
 - **Actor:** Platform operator (the signed-in manager of Ikaro's own tenant)
-- **Preconditions:** Only the operator can initiate deactivation. New deactivation requires a healthy recovery schedule. The target is operational, non-exempt, has no purge and is not Ikaro's own. Repeating an accepted deactivation is idempotent.
+- **Preconditions:** Only the operator can initiate deactivation. The target is operational, non-exempt, has no purge and is not Ikaro's own. Repeating an accepted deactivation is idempotent.
 - **Trigger:** "Desativar" in the accounts grid row opens a page with a reason.
 - **Main Flow:**
    1. The operator enters a reason (1–500 characters). The page says that the tenant stops being billed, that the 90/180-day clean-up clock of UC-132 starts and that reactivating (UC-134) brings it back.
@@ -3500,17 +3500,17 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 
 ---
 
-### **UC-149: Operator Sees Purge Progress and Retries a Failed Purge** — *slice G (M27, planned)*
+### **UC-149: Operator Sees Purge Progress and Retries a Failed or Stalled Purge** — *slice G (M27, planned)*
 
 - **Actor:** Platform operator (the signed-in manager of Ikaro's own tenant, `ManagerRoleGuard` + `PlatformOwnerGuard`, as for UC-111)
 - **Preconditions:** A purge job exists for the tenant (any reason, UC-132, UC-141 or UC-147).
 - **Trigger:** The operator opens the accounts page (`/dashboard/platform/accounts`, UC-111).
 - **Main Flow:**
-   1. The existing accounts read exposes steps, counts, optional failing participant, safe error and provider warning (API Contracts, Owner Operator API). Hide completed tenants before general pagination. On the progress page use the exact tenant filter, require the expected job ID and show explicit COMPLETED, including after reload. Missing rows indicate unavailable data. Preserve outstanding provider warnings.
-   2. For a `FAILED` job the operator clicks "Tentar novamente" (`POST /v1/billing/operator/accounts/:tenantId/purge/retry`). Under the job row lock Billing moves the job back to `IN_PROGRESS` and atomically audits with empty retry payload and enqueues the pending phase: `TenantPurgeRequested` while fewer than eight steps are recorded, `TenantPurgeRootRequested` when eight are. Participants skip what is complete.
+   1. The existing accounts read exposes steps, counts, optional failing participant and safe failure code, a `stalled` flag (no committed progress for an hour, computed from the job and its work rows) and provider warning (API Contracts, Owner Operator API). Hide completed tenants before general pagination. On the progress page use the exact tenant filter, require the expected job ID and show explicit COMPLETED, including after reload. Missing rows indicate unavailable data. Preserve outstanding provider warnings.
+   2. For a `FAILED` or stalled job the operator clicks "Tentar novamente" (`POST /v1/billing/operator/accounts/:tenantId/purge/retry`). Under the job row lock Billing re-checks that predicate, moves a `FAILED` job back to `IN_PROGRESS` (a stalled one stays `IN_PROGRESS` with its progress restarted) and atomically audits with empty retry payload and enqueues the pending phase: `TenantPurgeRequested` while fewer than eight steps are recorded, `TenantPurgeRootRequested` when eight are. Participants skip what is complete.
 - **Alternative Flows:**
-   - **A1: The job is not `FAILED`** → `409 BILLING_CONCURRENT_MODIFICATION`.
-   - **A2: Two operators retry at once** → the job row lock makes the second a no-op.
+   - **A1: The job is neither `FAILED` nor stalled** (including `COMPLETED`) → `409 BILLING_CONCURRENT_MODIFICATION`.
+   - **A2: Two operators retry at once** → the job row lock makes the second a `409` (the first has already restarted progress), and the phase event is published once.
    - **A3: A tenant has several jobs over time** (none is created today: a purge request sets `purge_requested_at` for good, so a second one is refused) → the row shows the latest by `(requested_at, id)`.
 - **Postconditions:** The job continues from where it stopped.
 - **Events Triggered:** `TenantPurgeRequested` or `TenantPurgeRootRequested` (re-published).
@@ -3679,7 +3679,7 @@ The promoted M20 lead-form design is canonical here for behavior, in `docs/DOMAI
 | UC-142 | A deactivated tenant stops being billed *(planned, M27, slice G)* | System | Open charges cancelled, subscription `SUSPENDED` with reason `CANCELED`; the issue job skips inactive tenants; a paid reactivation re-activates the tenant |
 | UC-147 | Operator deletes a tenant *(planned, M27, slice G)* | Platform operator | Typed-slug confirmation on a tenant `SUSPENDED` for at least 24 hours (an exempt or active one is refused until its exemption is removed and it is suspended; never Ikaro's own); asynchronous purge (`OPERATOR_REQUEST`, `202`); `operator_audit` `DELETE_TENANT` |
 | UC-148 | Operator deactivates a tenant *(planned, M27, slice G)* | Platform operator | `Tenant.deactivate()` and `TenantDeactivated` (the UC-142 emitter); `202` with a pending state; `operator_audit` `DEACTIVATE_TENANT`; a paid reactivation re-activates |
-| UC-149 | Operator sees purge progress and retries a failed purge *(planned, M27, slice G)* | Platform operator | Per-row job status `n/9` on the accounts page; "Tentar novamente" re-publishes the pending phase of a `FAILED` job |
+| UC-149 | Operator sees purge progress and retries a failed or stalled purge *(planned, M27, slice G)* | Platform operator | Per-row job status `n/9` on the accounts page; "Tentar novamente" re-publishes the pending phase of a `FAILED` or stalled job |
 | UC-150 | ~~Operator re-purges a tenant after a database restore~~ *(dropped 2026-12-19)* | — | Not built: after a restore the operator runs the ordinary delete (UC-147) again |
 
 > **Milestone owners (UC-110 to UC-145, from the M25 plan's coverage check):** M25 builds UC-110, UC-111, UC-120 to UC-123, UC-125, UC-126, UC-137 and the clock part of UC-138; M26 builds UC-112 (operator price changes), UC-113 to UC-119, UC-121 (the suspended-manager redirect repoint, M26-S32), UC-124, UC-127, UC-128, UC-130, UC-131, UC-133, UC-134, UC-136, UC-138 (simulate), UC-139 and UC-140; M27 builds UC-132, UC-141, UC-142 and UC-147 to UC-149 (UC-150 was dropped); M29 builds UC-135 and UC-143; M30 builds UC-144 and UC-145. UC-129 is not scheduled (an M24 follow-up). The rows and sections of UC-143 to UC-145 sit beside UC-135 on purpose (see the ordering note in the detail section), not in numeric order.
