@@ -390,7 +390,7 @@ Every place that asks "which requirement did this assignment fill?" answers it b
 - **Independent review:** Codex, 2 rounds. Round 1 BLOCKED_NEEDS_DECISION (1 Critical, 2 Important): replay of an obsolete id and the REASSIGN collision accepted, the wrong spec filename accepted. Round 2 (delta after the user's answers) CHANGES_REQUESTED (1 Critical, 3 Important, 1 Minor): NULL provenance, early conflict throw, cost claim, FK validation strategy and the unfinished counterexample accepted and reworked (decisions 3, 7, the migration order, the test plan); the reworked contract was not re-reviewed (two-round ceiling). No point is contested.
 - **Not verified:** `SET NULL (col)` behaviour and locking on PostgreSQL 17 (no psql in the review environment; first implementation step); exact `integration-global-setup.ts` registration shape; whether the backend's `RequestRecurringBookingScheduleSchema` is the shared validation schema or a copy; whether a worklist REASSIGN integration harness exists for a schedule; whether `docs/BUSINESS_LOGIC_REFERENCE.md` keys recurring picks by type; realistic term and candidate caps (performance not measured).
 
-### Story 4 — Enable same-type requirements (backend)
+### Story 4 — Enable same-type requirements (backend) ✅ Done
 
 **Agent:** backend-ts + bff-ts
 **Complexity:** L
@@ -463,6 +463,7 @@ This is the story that turns the capability on. After Stories 0–3, every consu
 - **Out of scope / Non-goals:** the web (Stories 5–7), a migration, activation or BFF changes, re-validating stored services when a pool resource is later deactivated, `preferredRequirementId` on alerts.
 - **Independent review:** Codex, 1 round, VERDICT BLOCKED_NEEDS_DECISION (0 Critical, 3 Important, all accepted: id-less ambiguity, leg-aware field path, unit cap); the user's answers matched the reviewer's suggestions, so no delta round was run.
 - **Not verified:** how the assertion receives the input index for `field` (it works on reconciled requirements in input order: confirm at implementation); whether importing `assignUnits` into `resource-requirement-availability.ts` creates a domain import cycle; whether the shared test builders can build two same-type requirements.
+- **Implementation deviations from the locked file list:** the seven new errors are one table-driven class `ResourceRequirementSetInvalidError` in its own file `domain/errors/resource-requirement-set.error.ts` (+ spec), because `booking-service.error.ts` hit the 300-line lint cap; the integration cases are a new `service-same-type-requirements-config.controller.integration.spec.ts` instead of extending the 1023-line existing spec; extra docs touched: `ERROR_CATALOG.md` paragraph, `LOCK_CATALOG.md`; the id-less rule was refined at implementation (new requirement when the request names stored ones of that type by id, `id-required` only when it names none) so the form can still add a row; `ActivateServiceUseCase`, BFF, validation and the entities needed no change. Accepted window: see the Story 5 carry-over (silent drop in the old editor).
 
 ### Story 5 — Web: service form with repeatable requirements (flat and per leg)
 
@@ -493,6 +494,12 @@ The service edit form is built around "one card per type" (a checkbox card per t
 - `apps/web/e2e/helpers/services/index.ts`, `services/service-config-api.ts`, `apps/web/e2e/` service configuration spec (`services-resource-config`)
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
 - `journeys/staff/servicos.md`, `journeys/staff/prototypes/servicos/*.html` and `dev-notes.md`, `journeys/README.md` index if screens are added
+
+**Carry-over from Story 4 (shipped 2026-12-19, PR #944) — MUST be fixed here; it cannot be left for a later story:**
+- **Silent data loss in today's editor (accepted for the window only, user decision 2026-12-19, PR #944).** Story 4 lets the API save two requirements of one type, but the current editor treats a type as one row: `handleToggleType` in `ServiceResourceRequirementsPanel.tsx:116-118` (`current.filter((item) => item.type !== type)`) and the leg sibling in `ServiceLegsPanel.tsx:67-75` remove every row of that type, and a save sends the remainder. Backend reconciliation accepts an empty or shortened list and the child sync deletes the omitted rows, and recurring picks linked to a deleted requirement lose their link (`ON DELETE SET NULL`). This story must close it: the toggle never drops a repeated type's rows silently (removal is per row, with the row's label named), and the form must send the `id` of every row it keeps.
+- Add to the technical acceptance criteria and keep as a named test: load a service with two same-type requirements (flat and in a leg), save without touching them, and assert both rows keep their ids and labels (unit, and in the E2E reload). Also: toggling a type off when it holds two or more rows asks for confirmation or is not offered.
+- Backend rules the form must mirror, with their 422 codes (all have pt-BR and en text in `errors.json`) and the row path in `field` (`resourceRequirements.<i>.<prop>`, or `legs.<legIndex>.resourceRequirements.<i>.<prop>` inside a leg, `legIndex` and not the submission order): `BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_REQUIRED` and `_LABEL_DUPLICATE` (field `label`; required on every row of a repeated type, unique per type, trimmed and case-insensitive), `_TYPE_LIMIT_EXCEEDED` (more than 4 of a type) and `_UNIT_LIMIT_EXCEEDED` (units over 8 per service or leg), `_COMBINED_DEMAND_UNSATISFIABLE` (field `requiredQuantity` of the row the pools cannot fill), `_LOCATION_NOT_REPEATABLE`, and `_ID_REQUIRED` (an id-less row of a type that already has stored rows, when the request names none of them by id: an id-less row is a new requirement only when its stored siblings are sent with their ids). Do not duplicate these rules in the web beyond cheap hints; the backend is the authority.
+- A legacy service whose units already sum above 8 cannot be re-saved until reduced; the form shows the unit-limit error on it like any other.
 
 **Acceptance criteria — product:**
 - [ ] A manager can add a second `EQUIPMENT` row ("Lighting kit" with its pool, "Camera" with its pool), save, reload and see both, in a flat service and inside a leg.
@@ -547,6 +554,10 @@ The customer, guest and staff pickers keep a pick per `(serviceId, legIndex, res
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
 - `journeys/guest/prototypes/book-a-service/*.html` and `dev-notes.md`, `journeys/customer/prototypes/book-a-service/*.html`, the related journey `.md` files
 
+**Carry-over from Story 4 (shipped 2026-12-19, PR #944) — must be handled here:**
+- Until this story merges, every web booking flow (hotsite, customer create and renewal, staff recurring create) still submits picks by type. For a flat service with two same-type `CUSTOMER_CHOICE` requirements the backend now saves the configuration (Story 4) but refuses the by-type pick as ambiguous (the type fallback exists only when exactly one requirement of that type exists). So after Story 5 lets a manager create such a service, it cannot be booked from the web until this story ships: merge Stories 5 and 6 back to back, and create no such service on staging in between.
+- A refused or missing pick must be shown on the matching requirement's section, not as a page-level error: confirm at this story's discovery which field and label the 422 carries (Story 2 and Story 3 specs name them), since Story 4 added no pick-side error.
+
 **Acceptance criteria — product:**
 - [ ] For a service with a lighting kit and a camera, the customer sees two labelled sections (not one "Equipment" section) and must pick for each `CUSTOMER_CHOICE` one; automatic ones show "assigned automatically" under their label.
 - [ ] Choosing a resource in one section disables it in the sibling same-type section.
@@ -598,6 +609,12 @@ The remaining customer- and staff-facing surfaces show or replay picks by type. 
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
 - `docs/discovery/smart-onboarding/smart-onboarding_PRESETS.md`, `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md`, `docs/USE_CASES.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`, `docs/VALUE_OBJECTS_REFERENCE.md`
 - `journeys/customer/prototypes/minha-conta/*.html` and `dev-notes.md`, `journeys/staff/prototypes/agenda/*.html` and `dev-notes.md`, `journeys/README.md`
+
+**Carry-over from Story 4 (shipped 2026-12-19, PR #944) — must be handled here:**
+- The sweep grep for "one per type" must also cover the web comments Story 4 left untouched: `apps/web/features/booking/model/recurring-schedule-renewal.ts:11` and `apps/web/features/booking/model/resource-requirement-quantity.ts` still describe a type-keyed model. The historical comment in migration `1748500000056` (lines 16-17, the old `duplicate-type` gate) is history and stays.
+- Story 4's own product criterion "the service is bookable end to end" is proven only through the API (`service-same-type-requirements-config.controller.integration.spec.ts`); the browser proof is this story's photo-studio E2E, so it must configure the two requirements through the Story 5 form, not through an API seed.
+- Backend limits that the recurring recap and the unit counts must respect: at most 8 units (sum of `requiredQuantity`) and 4 requirements per type per service or leg, so a recap never needs more than 8 lines per service or leg.
+- Before the contract step below (removing the legacy `{ resourceType }` pick shape and the four-part query grammar), grep the web for any caller still sending picks by type: Story 4 left the backend's type fallback in place only for a type held by exactly one requirement.
 
 **Acceptance criteria — product:**
 - [ ] Two same-type resources on a booking appear as two labelled rows in the staff and customer booking detail.
