@@ -11,7 +11,6 @@ import {
   HotsiteSeoTitleTooLongError,
   PlatformDomainError,
   SlugAlreadyTakenError,
-  TenantInactiveError,
   TenantNameRequiredError,
   TenantNotFoundError,
   TenantSettingsValidationError,
@@ -52,12 +51,6 @@ describe('SlugAlreadyTakenError', () => {
 describe('TenantNotFoundError', () => {
   it('carries PLATFORM_TENANT_NOT_FOUND', () => {
     expect(new TenantNotFoundError('tenant-1').code).toBe(PlatformErrorCode.TENANT_NOT_FOUND);
-  });
-});
-
-describe('TenantInactiveError', () => {
-  it('carries PLATFORM_TENANT_INACTIVE', () => {
-    expect(new TenantInactiveError('tenant-1').code).toBe(PlatformErrorCode.TENANT_INACTIVE);
   });
 });
 

@@ -43,16 +43,6 @@ export class TenantNotFoundError extends PlatformDomainError {
   }
 }
 
-export class TenantInactiveError extends PlatformDomainError {
-  constructor(tenantId: string) {
-    super(
-      `Tenant '${tenantId}' is inactive and cannot be modified`,
-      PlatformErrorCode.TENANT_INACTIVE,
-    );
-    this.name = 'TenantInactiveError';
-  }
-}
-
 /**
  * The tenant's business timezone is set once, at provisioning, and a manager can never change it
  * (docs/TENANTS_SETTINGS_SCHEMA.md § 3). Billing keeps an immutable snapshot of it

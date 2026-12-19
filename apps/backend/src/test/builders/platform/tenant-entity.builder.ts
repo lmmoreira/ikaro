@@ -9,7 +9,6 @@ export class TenantEntityBuilder {
   private id = uuidv7();
   private name = 'BeloAuto';
   private slug = 'beloauto';
-  private isActive = true;
   private settings: TenantSettingsProps = TenantSettings.default().toJSON();
   // Relative to now, never a calendar date: the access resolver reads it against a 15-minute window.
   private createdAt = new Date();
@@ -35,11 +34,6 @@ export class TenantEntityBuilder {
     return this;
   }
 
-  withIsActive(isActive: boolean): this {
-    this.isActive = isActive;
-    return this;
-  }
-
   withSettings(settings: TenantSettingsProps): this {
     this.settings = settings;
     return this;
@@ -51,7 +45,6 @@ export class TenantEntityBuilder {
     e.name = this.name;
     e.slug = this.slug;
     e.settings = this.settings;
-    e.isActive = this.isActive;
     e.createdAt = this.createdAt;
     e.updatedAt = this.updatedAt;
     return e;

@@ -40,12 +40,12 @@ describe('fetchStaffServices', () => {
 
   it('parses code from the response body instead of discarding it', async () => {
     vi.mocked(bffServerFetch).mockResolvedValue(
-      new Response(JSON.stringify({ code: 'PLATFORM_TENANT_INACTIVE' }), { status: 403 }),
+      new Response(JSON.stringify({ code: 'PLATFORM_TENANT_NOT_FOUND' }), { status: 403 }),
     );
 
     await expect(fetchStaffServices('token-123')).rejects.toMatchObject({
       status: 403,
-      code: 'PLATFORM_TENANT_INACTIVE',
+      code: 'PLATFORM_TENANT_NOT_FOUND',
     });
   });
 });

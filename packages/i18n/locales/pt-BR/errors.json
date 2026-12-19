@@ -158,7 +158,6 @@
   "STAFF_GOOGLE_OAUTH_ID_REQUIRED": "Ocorreu um erro inesperado. Tente novamente.",
   "PLATFORM_SLUG_ALREADY_TAKEN": "Este identificador (slug) já está em uso.",
   "PLATFORM_TENANT_NOT_FOUND": "Estabelecimento não encontrado.",
-  "PLATFORM_TENANT_INACTIVE": "Este estabelecimento está inativo e não pode ser modificado.",
   "PLATFORM_TENANT_TIMEZONE_IMMUTABLE": "O fuso horário do negócio é definido no cadastro e não pode ser alterado. Para corrigi-lo, fale com o suporte.",
   "PLATFORM_HOTSITE_NOT_FOUND": "Configuração do site não encontrada.",
   "PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED": "A imagem informada não foi encontrada.",
@@ -301,5 +300,5 @@
   "BILLING_PRICE_ALREADY_EXISTS": "Já existe um preço para este recurso, país, plano e ciclo.",
   "BILLING_PURGE_IN_PROGRESS": "Esta conta está em processo de exclusão e não pode ser alterada.",
   "BILLING_PURGE_NOT_ALLOWED": "Esta ação não é permitida para esta conta no estado atual.",
-  "BILLING_PURGE_PROTECTED": "Esta conta é protegida e não pode ser excluída nem desativada."
+  "BILLING_PURGE_PROTECTED": "Esta conta é protegida e não pode ser excluída."
 }

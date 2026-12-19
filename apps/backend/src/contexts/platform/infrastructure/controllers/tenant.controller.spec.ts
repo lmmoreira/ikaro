@@ -53,19 +53,4 @@ describe('TenantController', () => {
       expect((err as HttpException).getStatus()).toBe(HttpStatus.NOT_FOUND);
     }
   });
-
-  it('maps TenantInactiveError to 409 HttpException', async () => {
-    const tenant = new TenantBuilder().withSlug('ctrl-rename-02').build();
-    tenant.deactivate();
-    await tenantRepo.save(tenant);
-    tenantContext.tenantId = tenant.id;
-
-    expect.assertions(2);
-    try {
-      await controller.rename({ name: 'Novo Nome' });
-    } catch (err) {
-      expect(err).toBeInstanceOf(HttpException);
-      expect((err as HttpException).getStatus()).toBe(HttpStatus.CONFLICT);
-    }
-  });
 });

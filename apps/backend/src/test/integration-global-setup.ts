@@ -146,6 +146,8 @@ import { TenantPurgeWorkEntity } from '../shared/infrastructure/purge/tenant-pur
 import { AddRequirementIdentityColumns1748500000055 } from '../contexts/booking/infrastructure/migrations/1748500000055-AddRequirementIdentityColumns';
 import { KeyAssignmentsAndRequirementsById1748500000056 } from '../contexts/booking/infrastructure/migrations/1748500000056-KeyAssignmentsAndRequirementsById';
 import { KeyRecurringAssignmentsByRequirement1748500000057 } from '../contexts/booking/infrastructure/migrations/1748500000057-KeyRecurringAssignmentsByRequirement';
+import { RemoveDeactivateTenantAuditAction1748500000058 } from '../contexts/billing/infrastructure/migrations/1748500000058-RemoveDeactivateTenantAuditAction';
+import { DropTenantsIsActive1748500000059 } from '../contexts/platform/infrastructure/migrations/1748500000059-DropTenantsIsActive';
 import { CreateSharedTenantPurgeWork1748500000054 } from '../shared/infrastructure/migrations/1748500000054-CreateSharedTenantPurgeWork';
 import { OutboxEventEntity } from '../shared/infrastructure/outbox/outbox-event.entity';
 import { AddSharedSchema1748400000005 } from '../shared/infrastructure/migrations/1748400000005-AddSharedSchema';
@@ -323,6 +325,8 @@ export default async function globalSetup(): Promise<void> {
       AddRequirementIdentityColumns1748500000055,
       KeyAssignmentsAndRequirementsById1748500000056,
       KeyRecurringAssignmentsByRequirement1748500000057,
+      RemoveDeactivateTenantAuditAction1748500000058,
+      DropTenantsIsActive1748500000059,
     ],
     synchronize: false,
     migrationsRun: false,

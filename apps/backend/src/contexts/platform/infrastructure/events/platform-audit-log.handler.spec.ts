@@ -2,7 +2,6 @@ import { LogDomainEventUseCase } from '../../../../shared/application/use-cases/
 import { Envelope } from '../../../../shared/domain/envelope';
 import { AppLogger } from '../../../../shared/observability/app-logger';
 import { LeadFormSubmissionReceivedEventBuilder } from '../../../../test/builders/platform/lead-form-submission-received-event.builder';
-import { TenantDeactivatedEventBuilder } from '../../../../test/builders/platform/tenant-deactivated-event.builder';
 import { TenantProvisionedEventBuilder } from '../../../../test/builders/platform/tenant-provisioned-event.builder';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { PlatformAuditLogHandler } from './platform-audit-log.handler';
@@ -16,7 +15,6 @@ const EVENT_BUILDERS: Record<string, () => Envelope> = {
   LeadFormSubmissionReceived: () =>
     new LeadFormSubmissionReceivedEventBuilder().withTenantId(TENANT_ID).build(),
   TenantProvisioned: () => new TenantProvisionedEventBuilder().withTenantId(TENANT_ID).build(),
-  TenantDeactivated: () => new TenantDeactivatedEventBuilder().withTenantId(TENANT_ID).build(),
 };
 const EVENT_NAMES = Object.keys(EVENT_BUILDERS);
 
@@ -33,7 +31,7 @@ describe('PlatformAuditLogHandler', () => {
     handler = new PlatformAuditLogHandler(useCase as unknown as LogDomainEventUseCase, eventBus);
   });
 
-  it('subscribes to exactly the 3 platform domain event(s), all with the audit-log consumer name', () => {
+  it('subscribes to exactly the 2 platform domain event(s), all with the audit-log consumer name', () => {
     handler.onModuleInit();
 
     expect(eventBus.subscriptions.map((s) => s.eventName).sort()).toEqual([...EVENT_NAMES].sort());

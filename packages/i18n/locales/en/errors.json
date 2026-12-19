@@ -158,7 +158,6 @@
   "STAFF_GOOGLE_OAUTH_ID_REQUIRED": "Something went wrong. Please try again.",
   "PLATFORM_SLUG_ALREADY_TAKEN": "This slug is already in use.",
   "PLATFORM_TENANT_NOT_FOUND": "Business not found.",
-  "PLATFORM_TENANT_INACTIVE": "This business is inactive and cannot be modified.",
   "PLATFORM_TENANT_TIMEZONE_IMMUTABLE": "The business timezone is set at signup and cannot be changed. Contact support to correct it.",
   "PLATFORM_HOTSITE_NOT_FOUND": "Hotsite configuration not found.",
   "PLATFORM_HOTSITE_IMAGE_NOT_UPLOADED": "The provided image could not be found.",
@@ -301,5 +300,5 @@
   "BILLING_PRICE_ALREADY_EXISTS": "A price already exists for this feature, country, tier and cycle.",
   "BILLING_PURGE_IN_PROGRESS": "This account is being deleted and cannot be changed.",
   "BILLING_PURGE_NOT_ALLOWED": "This action is not allowed for this account in its current state.",
-  "BILLING_PURGE_PROTECTED": "This account is protected and cannot be deleted or deactivated."
+  "BILLING_PURGE_PROTECTED": "This account is protected and cannot be deleted."
 }

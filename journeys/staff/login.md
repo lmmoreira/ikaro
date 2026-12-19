@@ -31,7 +31,7 @@ flowchart TD
     class Login,Dashboard,DashboardRoot,AuthError existing
 ```
 
-The `/auth/error` page can also render `not-a-staff-member` and `tenant-deactivated`, but the BFF staff flow does **not** emit either today (render-only copy; see `dev-notes.md`'s reason table).
+The `/auth/error` page can also render `not-a-staff-member`, but the BFF staff flow does **not** emit it today (render-only copy; see `dev-notes.md`'s reason table).
 
 ## Pages referenced
 
@@ -39,7 +39,7 @@ The `/auth/error` page can also render `not-a-staff-member` and `tenant-deactiva
 |---|---|---|---|
 | `/dashboard/login` | `StaffLoginPage` | M13-S13 | ✅ Existing |
 | `/auth/first-login` | `FirstLoginPage` | M13-S13 | ⛔ Not built by design — superseded; the BFF redirects an inactive staff record to `/auth/error?reason=staff-deactivated` (see `dev-notes.md`) |
-| `/auth/error` | `AuthErrorPage` | M13-S13 | ✅ Existing — 8 reason codes rendered (6 emitted by the staff flow), see `dev-notes.md`'s reason table |
+| `/auth/error` | `AuthErrorPage` | M13-S13 | ✅ Existing — 7 reason codes rendered (6 emitted by the staff flow), see `dev-notes.md`'s reason table |
 | `/dashboard` | redirects to `/dashboard/bookings` | M13-S13 | ✅ Existing — the BFF sends the browser here after login |
 | `/dashboard/bookings` | `BookingQueuePage` | M13-S17 | ✅ Existing |
 | `/select-staff-tenant` | tenant switch after login (UC-022 A1) | M13-S13 | ✅ Existing — not drawn in this journey's prototype |
@@ -57,7 +57,7 @@ The `/auth/error` page can also render `not-a-staff-member` and `tenant-deactiva
 
 - [x] **Route for staff login:** — **Resolved.** `/dashboard/login` is canonical, confirmed shipped (`apps/web/app/dashboard/login/page.tsx`, reads `?tenantSlug` as a query param rather than a URL segment).
 - [x] **"Bem-vindo(a)!" banner on first login (UC-025 step 8):** — **Resolved: not built.** First login lands directly on the dashboard (see `dev-notes.md` § Known limitations).
-- [x] **Deactivated staff (UC-025 A4):** — **Resolved.** `reason=staff-deactivated` is emitted with its own message — see `dev-notes.md`'s reason-code table. `reason=tenant-deactivated` has copy on the error page, but the BFF does not emit it today.
+- [x] **Deactivated staff (UC-025 A4):** — **Resolved.** `reason=staff-deactivated` is emitted with its own message — see `dev-notes.md`'s reason-code table.
 - [x] **JWT expiry / re-login:** — **Resolved.** The BFF has a public `GET /auth/logout` and no refresh endpoint. Unauthenticated `/dashboard/*` requests are redirected to `/dashboard/login`, preserving `?tenantSlug` (`apps/web/proxy.ts`).
 
 ## Prototype
@@ -72,7 +72,6 @@ Folder: `staff/prototypes/login/`
 | `01b-error.html` | Auth error — reason=not-a-staff-member (render-only; the BFF does not emit it) | UC-022 | M13-S13 | ✅ Criado |
 | `00b-no-tenant-slug.html` | Login page, no `?tenantSlug` — message only, no Google button | — | M13-S13 | ✅ Criado |
 | `01c-error-email-mismatch.html` | Auth error — reason=email-mismatch | UC-025 A1 | M13-S13 | ✅ Criado |
-| `01d-error-tenant-deactivated.html` | Auth error — reason=tenant-deactivated (render-only; the BFF does not emit it) | UC-025 A3 | M13-S13 | ✅ Criado |
 | `01e-error-staff-deactivated.html` | Auth error — reason=staff-deactivated | UC-025 A4 | M13-S13 | ✅ Criado |
 | `01f-error-invite-not-found.html` | Auth error — reason=invite-not-found | UC-022 | M13-S13 | ✅ Criado |
 | `01g-error-account-linked-elsewhere.html` | Auth error — reason=account-linked-elsewhere | UC-022 | M13-S13 | ✅ Criado |

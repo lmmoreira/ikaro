@@ -112,7 +112,6 @@ describe('ProviderChargeCreationService', () => {
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: NOW,
-      isActive: true,
     });
     outbox.published.length = 0;
   });
@@ -228,7 +227,6 @@ describe('ProviderChargeCreationService', () => {
       countryCode: 'US',
       timezone: 'America/New_York',
       createdAt: NOW,
-      isActive: true,
     });
     const usCharge = new ChargeBuilder()
       .withTenantId(other.tenantId)
@@ -388,22 +386,6 @@ describe('ProviderChargeCreationService', () => {
     expect(await charges.claimForProviderCreation(exempt.tenantId, orphan.id, clock.now())).toBe(
       true,
     );
-  });
-
-  it('TENANT_INACTIVE: a deactivated tenant is never sent to the provider, the retry path included', async () => {
-    await seedAccount();
-    platform.seed({
-      tenantId,
-      slug: 'lavacar-bh',
-      countryCode: 'BR',
-      timezone: 'America/Sao_Paulo',
-      createdAt: NOW,
-      isActive: false,
-    });
-
-    await expect(run()).resolves.toBe('TENANT_INACTIVE');
-
-    expect(provider.inputs).toHaveLength(0);
   });
 
   it('A1: a tenant exempted while the provider call was in flight gets the charge cancelled at the provider and announced to nobody', async () => {

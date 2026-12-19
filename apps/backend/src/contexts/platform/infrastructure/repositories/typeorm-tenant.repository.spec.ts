@@ -33,7 +33,6 @@ describe('TypeOrmTenantRepository', () => {
       expect(result!.id).toBe(entity.id);
       expect(result!.slug.value).toBe('beloauto');
       expect(result!.name).toBe('BeloAuto');
-      expect(result!.isActive).toBe(true);
       expect(mockRepo.findOne).toHaveBeenCalledWith({ where: { slug: 'beloauto' } });
     });
 
@@ -117,7 +116,6 @@ describe('TypeOrmTenantRepository', () => {
       expect(savedEntity.id).toBe(tenant.id);
       expect(savedEntity.name).toBe('Novo Lavacar');
       expect(savedEntity.slug).toBe('novo-lavacar');
-      expect(savedEntity.isActive).toBe(true);
       expect(savedEntity.settings).toEqual(tenant.settings.toJSON());
     });
 

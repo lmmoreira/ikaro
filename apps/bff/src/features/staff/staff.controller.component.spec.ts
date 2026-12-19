@@ -180,8 +180,8 @@ describe('StaffController (component)', () => {
         type: 'about:blank',
         title: 'Bad Request',
         status: 400,
-        code: 'PLATFORM_TENANT_INACTIVE',
-        detail: 'This business is inactive.',
+        code: 'PLATFORM_TENANT_NOT_FOUND',
+        detail: 'Business not found.',
       };
       const err = new AxiosError();
       err.response = { status: 400, data: backendBody } as never;

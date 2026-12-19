@@ -110,8 +110,8 @@ describe('IssueNextChargesJob (UC-113)', () => {
     const healthy = subscriptionDue('2026-03-20');
     await h.seedTenant(broken);
     await h.seedTenant(healthy);
-    // The oldest due date is first in line, so the Platform lookup that fails is the broken one's.
-    h.platform.failNext(new Error('platform down'));
+    // The oldest due date is first in line, so the subscription read that fails is the broken one's.
+    h.subscriptions.failNextFind(new Error('subscription store down'));
 
     await expect(run()).rejects.toThrow('1 subscriptions failed to issue');
 

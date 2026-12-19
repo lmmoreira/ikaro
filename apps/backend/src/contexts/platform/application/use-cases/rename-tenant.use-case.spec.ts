@@ -1,10 +1,7 @@
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryTenantRepository } from '../../../../test/repositories/platform/in-memory-tenant.repository';
 import { TenantBuilder } from '../../../../test/builders/platform/index';
-import {
-  TenantInactiveError,
-  TenantNotFoundError,
-} from '../../domain/errors/platform-domain.error';
+import { TenantNotFoundError } from '../../domain/errors/platform-domain.error';
 import { RenameTenantUseCase } from './rename-tenant.use-case';
 
 describe('RenameTenantUseCase', () => {
@@ -43,15 +40,5 @@ describe('RenameTenantUseCase', () => {
 
     const reloadedB = await tenantRepo.findById(tenantB.id);
     expect(reloadedB!.name).not.toBe('Tenant A Renamed');
-  });
-
-  it('throws TenantInactiveError when renaming an inactive tenant', async () => {
-    const tenant = new TenantBuilder().withSlug('inactive-name').build();
-    tenant.deactivate();
-    await tenantRepo.save(tenant);
-
-    await expect(useCase.execute({ tenantId: tenant.id, name: 'Novo Nome' })).rejects.toThrow(
-      TenantInactiveError,
-    );
   });
 });

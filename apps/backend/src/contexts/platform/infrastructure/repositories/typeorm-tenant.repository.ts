@@ -82,11 +82,6 @@ export class TypeOrmTenantRepository implements ITenantRepository {
     const query = this.repo.createQueryBuilder('tenant').orderBy('tenant.createdAt', 'ASC');
 
     if (filters.ids) query.andWhere('tenant.id IN (:...ids)', { ids: filters.ids });
-    if (filters.status === 'ACTIVE')
-      query.andWhere('tenant.isActive = :isActive', { isActive: true });
-    if (filters.status === 'INACTIVE') {
-      query.andWhere('tenant.isActive = :isActive', { isActive: false });
-    }
     if (filters.name) {
       query.andWhere('tenant.name ILIKE :name', {
         name: `%${escapeLikePattern(filters.name)}%`,
@@ -100,8 +95,8 @@ export class TypeOrmTenantRepository implements ITenantRepository {
     return entities.map((e) => this.toDomain(e));
   }
 
-  async findAllActive(): Promise<Tenant[]> {
-    const entities = await this.repo.findBy({ isActive: true });
+  async findAll(): Promise<Tenant[]> {
+    const entities = await this.repo.find();
     return entities.map((e) => this.toDomain(e));
   }
 
@@ -125,7 +120,6 @@ export class TypeOrmTenantRepository implements ITenantRepository {
       name: entity.name,
       slug: Slug.create(entity.slug),
       settings: TenantSettings.reconstitute(entity.settings),
-      isActive: entity.isActive,
       createdAt: toDate(entity.createdAt),
       updatedAt: toDate(entity.updatedAt),
     });
@@ -137,7 +131,6 @@ export class TypeOrmTenantRepository implements ITenantRepository {
     entity.name = tenant.name;
     entity.slug = tenant.slug.value;
     entity.settings = tenant.settings.toJSON();
-    entity.isActive = tenant.isActive;
     entity.createdAt = tenant.createdAt;
     entity.updatedAt = tenant.updatedAt;
     return entity;

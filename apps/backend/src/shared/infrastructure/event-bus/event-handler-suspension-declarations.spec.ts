@@ -136,7 +136,7 @@ describe('declared skipWhenSuspended values (UC-123)', () => {
     it.each([
       ['staff', 'staff-audit-log.handler.ts', 3],
       ['staff', 'tenant-provisioned.handler.ts', 1],
-      ['platform', 'platform-audit-log.handler.ts', 3],
+      ['platform', 'platform-audit-log.handler.ts', 2],
       ['billing', 'billing-audit-log.handler.ts', 12],
       ['billing', 'tenant-provisioned-billing.handler.ts', 1],
       ['billing', 'tenant-purge-context-completed.handler.ts', 1], // the purge coordinator (M27-S13)

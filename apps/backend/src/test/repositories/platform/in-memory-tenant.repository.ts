@@ -38,8 +38,6 @@ export class InMemoryTenantRepository implements ITenantRepository {
     if (filters.ids && filters.ids.length === 0) return [];
     let tenants = Array.from(this.store.values());
     if (filters.ids) tenants = tenants.filter((t) => filters.ids!.includes(t.id));
-    if (filters.status === 'ACTIVE') tenants = tenants.filter((t) => t.isActive);
-    if (filters.status === 'INACTIVE') tenants = tenants.filter((t) => !t.isActive);
     if (filters.name) {
       const search = filters.name.toLowerCase();
       tenants = tenants.filter((t) => t.name.toLowerCase().includes(search));
@@ -50,8 +48,8 @@ export class InMemoryTenantRepository implements ITenantRepository {
     return tenants.slice(offset, end);
   }
 
-  async findAllActive(): Promise<Tenant[]> {
-    return [...this.store.values()].filter((t) => t.isActive);
+  async findAll(): Promise<Tenant[]> {
+    return [...this.store.values()];
   }
 
   async findCreatedBefore(cutoff: Date, limit: number, after?: TenantAgeCursor): Promise<Tenant[]> {

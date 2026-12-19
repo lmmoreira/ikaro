@@ -185,7 +185,6 @@ export async function createSweepWorld(
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: new Date(),
-      isActive: true,
     });
     return { tenantId, subscriptionId: subscription.id };
   }

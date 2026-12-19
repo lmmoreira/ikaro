@@ -12,22 +12,21 @@ export interface ListTenantsCreatedBeforeUseCaseInput {
   after?: TenantAgeCursor;
 }
 
-/** The same six values as `GetTenantBillingInfoUseCase`, and nothing else. */
+/** The same five values as `GetTenantBillingInfoUseCase`, and nothing else. */
 export interface ListedTenant {
   tenantId: string;
   slug: string;
   countryCode: string;
   timezone: string;
   createdAt: Date;
-  isActive: boolean;
 }
 
 export type ListTenantsCreatedBeforeUseCaseResult = ListedTenant[];
 
 /**
  * The read-only keyset page Billing's self-heal job (UC-140) walks to find tenants with no
- * subscription: tenants created before a cutoff, oldest first, active and inactive alike (the
- * caller decides what to skip). Billing diffs the page against its own subscriptions, so no query
+ * subscription: tenants created before a cutoff, oldest first (the caller decides what
+ * to skip). Billing diffs the page against its own subscriptions, so no query
  * joins across contexts. M26-S08.
  */
 @Injectable()
@@ -44,7 +43,6 @@ export class ListTenantsCreatedBeforeUseCase {
       countryCode: tenant.settings.localization.countryCode,
       timezone: tenant.settings.businessHours.timezone,
       createdAt: tenant.createdAt,
-      isActive: tenant.isActive,
     }));
   }
 }

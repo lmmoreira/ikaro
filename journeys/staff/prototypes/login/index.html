@@ -81,11 +81,6 @@
       — UC-025 A1
     </li>
     <li>
-      <a href="./01d-error-tenant-deactivated.html">01d — Estabelecimento desativado (reason=tenant-deactivated; só renderizado, o BFF não emite)</a>
-      <span class="tag tag-green">EXISTS: /auth/error</span>
-      — tenant desativado pela plataforma
-    </li>
-    <li>
       <a href="./01e-error-staff-deactivated.html">01e — Conta de staff desativada (reason=staff-deactivated)</a>
       <span class="tag tag-green">EXISTS: /auth/error</span>
       — adicionado 2026-07-31: reason code existia em produção sem tela no protótipo
@@ -124,7 +119,7 @@
   <ul>
     <li><strong>shared/staff-login.html</strong> → produção: <code>apps/web/app/dashboard/login/page.tsx</code> (✅ EXISTS)</li>
     <li><strong>01-first-login.html</strong> → produção: <code>apps/web/app/auth/first-login/page.tsx</code> (not built by design — superseded; inactive staff are redirected to <code>/auth/error?reason=staff-deactivated</code>)</li>
-    <li><strong>01b–01h error screens</strong> → produção: <code>apps/web/app/auth/error/page.tsx</code> (✅ EXISTS, compartilhado com customer, 8 reason codes)</li>
+    <li><strong>01b–01h error screens</strong> → produção: <code>apps/web/app/auth/error/page.tsx</code> (✅ EXISTS, compartilhado com customer, 7 reason codes)</li>
     <li>Backend/BFF: todos os endpoints de auth já implementados ✓</li>
   </ul>
 

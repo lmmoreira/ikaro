@@ -83,7 +83,7 @@ The public hotsite uses the branded feedback pattern (`manager/prototypes/feedba
 | `01c` | Establishments fail to load (descoped Caso B picker) | Restyled to the branded error only for consistency; not built. |
 | `02`–`02d` | Phone completion | Already branded. |
 
-`01b` (auth error) is a page, unchanged. It draws the customer reasons only (no-tenant, email-mismatch, tenant-deactivated); the real `AuthErrorPage` (`apps/web/app/auth/error/page.tsx`) maps 8 reasons plus a fallback — the staff ones (`not-a-staff-member`, `staff-deactivated`, `invite-not-found`, `account-linked-elsewhere`, `tenant-not-found`) are drawn in `staff/prototypes/login/`.
+`01b` (auth error) is a page, unchanged. It draws the customer reasons only (no-tenant, email-mismatch); the real `AuthErrorPage` (`apps/web/app/auth/error/page.tsx`) maps 7 reasons plus a fallback — the staff ones (`not-a-staff-member`, `staff-deactivated`, `invite-not-found`, `account-linked-elsewhere`, `tenant-not-found`) are drawn in `staff/prototypes/login/`.
 
 
 ## Branded field edge (TD51-S06)

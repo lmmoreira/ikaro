@@ -96,8 +96,8 @@ describe('TypeOrmOperatorAuditRepository (integration)', () => {
     expect(rows[0].indexdef).toContain('(occurred_at)');
   });
 
-  it.each(['GRACE', 'SUSPEND', 'UNSUSPEND', 'SET_EXEMPT', 'DELETE_TENANT', 'DEACTIVATE_TENANT'])(
-    'the action CHECK admits %s (the old four stay valid, M27-S01 adds the tenant purge pair)',
+  it.each(['GRACE', 'SUSPEND', 'UNSUSPEND', 'SET_EXEMPT', 'DELETE_TENANT'])(
+    'the action CHECK admits %s (the old four stay valid, M27-S01 adds DELETE_TENANT)',
     async (action) => {
       const entity = new OperatorAuditEntityBuilder()
         .withTenantId(newTenant())
@@ -122,14 +122,17 @@ describe('TypeOrmOperatorAuditRepository (integration)', () => {
     expect(rows).toEqual([{ convalidated: true }]);
   });
 
-  it('the action CHECK rejects a value outside the closed set', async () => {
-    const entity = new OperatorAuditEntityBuilder()
-      .withTenantId(newTenant())
-      .withAction('PAYMENT_OVERRIDE')
-      .build();
+  it.each(['PAYMENT_OVERRIDE', 'DEACTIVATE_TENANT'])(
+    'the action CHECK rejects %s (outside the closed set; DEACTIVATE_TENANT was removed by M27-S03e)',
+    async (action) => {
+      const entity = new OperatorAuditEntityBuilder()
+        .withTenantId(newTenant())
+        .withAction(action)
+        .build();
 
-    await expect(dataSource.getRepository(OperatorAuditEntity).insert(entity)).rejects.toThrow(
-      /CHK_billing_operator_audit_action/,
-    );
-  });
+      await expect(dataSource.getRepository(OperatorAuditEntity).insert(entity)).rejects.toThrow(
+        /CHK_billing_operator_audit_action/,
+      );
+    },
+  );
 });

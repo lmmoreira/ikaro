@@ -81,7 +81,7 @@ export function createIssueHarness() {
 
   async function seedTenant(
     subscription: Subscription,
-    options: { billable?: boolean; active?: boolean } = {},
+    options: { billable?: boolean } = {},
   ): Promise<void> {
     await subscriptions.save(subscription);
     const account = new BillingAccountBuilder().withTenantId(subscription.tenantId);
@@ -94,7 +94,6 @@ export function createIssueHarness() {
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: ISSUE_NOW,
-      isActive: options.active !== false,
     });
   }
 

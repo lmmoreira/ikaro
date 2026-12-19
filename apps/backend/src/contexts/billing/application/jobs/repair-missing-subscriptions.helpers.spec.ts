@@ -17,7 +17,7 @@ describe('RepairMissingSubscriptionsStep (UC-140 step 1)', () => {
   });
 
   const seedTenant = (
-    options: { createdAt?: Date; isActive?: boolean; countryCode?: string; timezone?: string } = {},
+    options: { createdAt?: Date; countryCode?: string; timezone?: string } = {},
   ): string => {
     const tenantId = uuidv7();
     h.platform.seed({
@@ -26,7 +26,6 @@ describe('RepairMissingSubscriptionsStep (UC-140 step 1)', () => {
       countryCode: options.countryCode ?? 'BR',
       timezone: options.timezone ?? 'America/Manaus',
       createdAt: options.createdAt ?? minutesBefore(PROVISIONING_GRACE_MINUTES + 5),
-      isActive: options.isActive ?? true,
     });
     return tenantId;
   };
@@ -81,15 +80,6 @@ describe('RepairMissingSubscriptionsStep (UC-140 step 1)', () => {
     const result = await run();
 
     expect(result).toMatchObject({ scanned: 0, repaired: 0 });
-    expect(h.subscriptions.saved).toHaveLength(0);
-  });
-
-  it('skips an inactive tenant and counts it, never repairing it', async () => {
-    seedTenant({ isActive: false });
-
-    const result = await run();
-
-    expect(result).toMatchObject({ scanned: 1, repaired: 0, skippedInactive: 1 });
     expect(h.subscriptions.saved).toHaveLength(0);
   });
 

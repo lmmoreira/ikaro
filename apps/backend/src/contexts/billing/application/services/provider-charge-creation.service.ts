@@ -12,7 +12,6 @@ import {
 import type { BillingAccount, BillingProvider } from '../../domain/billing-account.aggregate';
 import { AMBIGUOUS_CREATION_WAIT_CAP_HOURS } from '../../domain/billing-constants';
 import type { Charge } from '../../domain/charge.aggregate';
-import { BillingTenantNotFoundError } from '../../domain/errors/billing-domain.error';
 import { ProviderRequestError } from '../../domain/errors/billing-provider.errors';
 import type { Subscription } from '../../domain/subscription.aggregate';
 import { providerOfMerchantProfileKey } from '../../domain/merchant-profile-key';
@@ -45,7 +44,7 @@ export interface CreateProviderChargeCommand {
  * What became of one creation attempt. `READY` is the only outcome that leaves a payable charge.
  * `CANCELED` created it at the provider and then cancelled it there, because the charge was
  * cancelled (or its tenant exempted) while the call was in flight. `PROVIDER_FAILED` leaves it
- * `PENDING` for the retry query. `NOT_FOUND`, `NOT_PENDING`, `EXEMPT`, `TENANT_INACTIVE`, `PURGING` (the tenant's
+ * `PENDING` for the retry query. `NOT_FOUND`, `NOT_PENDING`, `EXEMPT`, `PURGING` (the tenant's
  * purge was requested: it is never invoiced again), `HELD`,
  * `PROVIDER_UNSUPPORTED`, `WAITING_FOR_CANCEL` (the charge it replaced is still payable at the
  * provider) and `NOT_CLAIMED` make no provider call at all. None of them throws: a
@@ -57,7 +56,6 @@ export type ProviderChargeCreationResult =
   | 'NOT_FOUND'
   | 'NOT_PENDING'
   | 'EXEMPT'
-  | 'TENANT_INACTIVE'
   | 'PURGING'
   | 'HELD'
   | 'PROVIDER_UNSUPPORTED'
@@ -97,7 +95,7 @@ export class ProviderChargeCreationService {
     // Fresh, never the access cache: another instance may have committed the purge request seconds ago.
     const subscription = await this.subscriptions.findFreshByTenantId(tenantId);
     if (subscription === null) return 'NOT_FOUND';
-    // Free access and a deactivated tenant are never invoiced, whichever path inserted the charge.
+    // Free access is never invoiced, whichever path inserted the charge.
     if (subscription.exempt) return 'EXEMPT';
     // A tenant being erased is never invoiced either. A purge committed after this read is not
     // fenced: a purge request needs the tenant suspended for at least 24 hours, and the PROVIDER
@@ -106,7 +104,6 @@ export class ProviderChargeCreationService {
       this.logger.log('billing_charge_creation_purging: skipped', { tenantId, chargeId });
       return 'PURGING';
     }
-    if (!(await this.tenantIsActive(tenantId))) return 'TENANT_INACTIVE';
 
     const adapter = this.resolveAdapter(subscription.merchantProfileKey, tenantId);
     if (adapter === null) return 'PROVIDER_UNSUPPORTED';
@@ -223,16 +220,6 @@ export class ProviderChargeCreationService {
       subscription.exempt,
     );
     return adapter.createCharge(this.providerInput(charge, account, providerCustomerId));
-  }
-
-  /** A deactivated tenant is never invoiced (UC-113 A11); one Platform no longer knows is treated the same. */
-  async tenantIsActive(tenantId: string): Promise<boolean> {
-    try {
-      return (await this.platform.getTenantInfo(tenantId)).isActive;
-    } catch (err) {
-      if (err instanceof BillingTenantNotFoundError) return false;
-      throw err;
-    }
   }
 
   /** Whether the subscription's merchant profile has an adapter yet; the issue job asks before it inserts anything. */

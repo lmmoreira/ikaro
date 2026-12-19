@@ -26,23 +26,18 @@ describe('ListTenantsCreatedBeforeUseCase', () => {
     expect(result.map((t) => t.slug)).toEqual(['oldest', 'older']);
   });
 
-  it('returns exactly the six documented fields and includes inactive tenants', async () => {
-    const tenant = new TenantBuilder()
-      .withSlug('inactive-one')
-      .withCreatedAt(at(60))
-      .withIsActive(false)
-      .build();
+  it('returns exactly the five documented fields', async () => {
+    const tenant = new TenantBuilder().withSlug('only-one').withCreatedAt(at(60)).build();
     await repo.save(tenant);
 
     const [row] = await useCase.execute({ cutoff: at(15), limit: 10 });
 
     expect(row).toEqual({
       tenantId: tenant.id,
-      slug: 'inactive-one',
+      slug: 'only-one',
       countryCode: tenant.settings.localization.countryCode,
       timezone: tenant.settings.businessHours.timezone,
       createdAt: tenant.createdAt,
-      isActive: false,
     });
   });
 

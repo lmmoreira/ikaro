@@ -974,7 +974,7 @@ Open Graph's `images` comes from `seo.ogImageUrl` (M18-S03) — a dedicated, aut
 
 ### Published hotsites listing endpoint
 
-`GET /v1/public/platform/published-hotsites` (BFF, `@Public()`, `PlatformPublicController`) → `{ items: Array<{ slug: string; updatedAt: string }> }`. Backed by `GET /internal/tenants/published-hotsites` (Platform context backend), returning one entry per tenant where `tenants.is_active = true AND hotsite_configs.is_published = true` and the tenant is operational (not `SUSPENDED`; the backend drops Billing's suspended ids in memory and lists every published tenant if that lookup fails, M25-S25), `updatedAt` = `hotsite_configs.updated_at` (ISO-8601 UTC). Full contract: `docs/API_CONTRACTS.md` § Published Hotsites Listing.
+`GET /v1/public/platform/published-hotsites` (BFF, `@Public()`, `PlatformPublicController`) → `{ items: Array<{ slug: string; updatedAt: string }> }`. Backed by `GET /internal/tenants/published-hotsites` (Platform context backend), returning one entry per tenant where `hotsite_configs.is_published = true` and the tenant is operational (not `SUSPENDED`; the backend drops Billing's suspended ids in memory and lists every published tenant if that lookup fails, M25-S25), `updatedAt` = `hotsite_configs.updated_at` (ISO-8601 UTC). Full contract: `docs/API_CONTRACTS.md` § Published Hotsites Listing.
 
 ---
 

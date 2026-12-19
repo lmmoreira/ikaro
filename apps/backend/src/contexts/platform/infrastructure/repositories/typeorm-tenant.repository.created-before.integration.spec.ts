@@ -23,11 +23,10 @@ describe('TypeOrmTenantRepository.findCreatedBefore (integration, UC-140)', () =
   let useCase: ListTenantsCreatedBeforeUseCase;
   const ids: string[] = [];
 
-  const seed = async (slug: string, createdAt: Date, isActive = true): Promise<string> => {
+  const seed = async (slug: string, createdAt: Date): Promise<string> => {
     const tenant = new TenantBuilder()
       .withSlug(`cb-${slug}-${Math.random().toString(36).slice(2, 8)}`)
       .withCreatedAt(createdAt)
-      .withIsActive(isActive)
       .build();
     await typeOrmRepo.save(tenant);
     ids.push(tenant.id);
@@ -82,17 +81,16 @@ describe('TypeOrmTenantRepository.findCreatedBefore (integration, UC-140)', () =
     expect(reached.slice(3)).toEqual([seeded[3], seeded[4]]);
   });
 
-  it('returns exactly the six documented fields, includes an inactive tenant and never a billing table', async () => {
-    const inactive = await seed('inactive', at(40), false);
+  it('returns exactly the five documented fields and never a billing table', async () => {
+    const seededId = await seed('fields', at(40));
 
     const rows = await useCase.execute({ cutoff: CUTOFF, limit: 50 });
-    const row = rows.find((candidate) => candidate.tenantId === inactive);
+    const row = rows.find((candidate) => candidate.tenantId === seededId);
 
     expect(row).toBeDefined();
     expect(Object.keys(row!).sort()).toEqual(
-      ['countryCode', 'createdAt', 'isActive', 'slug', 'tenantId', 'timezone'].sort(),
+      ['countryCode', 'createdAt', 'slug', 'tenantId', 'timezone'].sort(),
     );
-    expect(row!.isActive).toBe(false);
     const [sql] = buildTenantsCreatedBeforeQuery(
       ds.getRepository(TenantEntity),
       CUTOFF,

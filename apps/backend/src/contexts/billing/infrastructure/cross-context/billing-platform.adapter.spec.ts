@@ -31,7 +31,6 @@ describe('BillingPlatformAdapter', () => {
       countryCode: tenant.settings.localization.countryCode,
       timezone: tenant.settings.businessHours.timezone,
       createdAt: tenant.createdAt,
-      isActive: true,
     });
   });
 
@@ -53,7 +52,6 @@ describe('BillingPlatformAdapter', () => {
         countryCode: old.settings.localization.countryCode,
         timezone: old.settings.businessHours.timezone,
         createdAt: old.createdAt,
-        isActive: true,
       },
     ]);
   });

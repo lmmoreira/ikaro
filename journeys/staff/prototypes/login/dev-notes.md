@@ -9,7 +9,7 @@ All backend, BFF, and frontend for staff login are shipped (`M13-S13`, ✅ Done)
 | File | Status | Notes |
 |---|---|---|
 | `apps/web/app/dashboard/login/page.tsx` | ✅ Exists | Two branches: with `?tenantSlug=` (Google button) and without it (message only, no button — see `00b-no-tenant-slug.html`) |
-| `apps/web/app/auth/error/page.tsx` | ✅ Exists | Shared staff + customer, 8 reason codes plus a generic fallback for an unknown or missing `reason` ("Erro de autenticação", CTA "Voltar" → `/`) (see table below) |
+| `apps/web/app/auth/error/page.tsx` | ✅ Exists | Shared staff + customer, 7 reason codes plus a generic fallback for an unknown or missing `reason` ("Erro de autenticação", CTA "Voltar" → `/`) (see table below) |
 | `apps/web/features/auth/google-oauth.ts` (`buildGoogleOAuthUrl`) | ✅ Exists | Builds `{BFF_URL}/auth/google?tenantSlug={slug}&type=staff` — no `state=__staff__` scheme; that was never built |
 | `apps/web/app/dashboard/suspended/page.tsx` | ✅ Exists | Suspended-tenant page (M25-S29, role branch M25-S31a): STAFF gets `StaffSuspendedNotice`, MANAGER gets `ManagerSuspendedNotice` only when opening the address (the redirect sends a suspended manager to `/dashboard/billing`, M26-S32); a non-suspended tenant is sent back to `/dashboard` |
 | `apps/web/features/billing/components/StaffSuspendedNotice.tsx` | ✅ Exists | The staff notice (M25-S31a), with its `.spec.tsx`; i18n `dashboard.billing.suspended.staff.{title,body,signOut}` in `packages/i18n/locales/{pt-BR,en}/web.json` |
@@ -51,7 +51,6 @@ There is deliberately no `/auth/first-login` route in the shipped flow. The invi
 | `invite-not-found` | "Convite não encontrado" | "Nenhum convite pendente foi encontrado para este estabelecimento." | ctaLogin | Yes |
 | `account-linked-elsewhere` | "Conta já vinculada" | "Esta conta Google já está vinculada a outro funcionário. Entre com a conta original ou peça ajuda ao gerente." | ctaLogin | Yes |
 | `tenant-not-found` | "Estabelecimento não encontrado" | "O link de convite é inválido ou o estabelecimento foi removido." | ctaSite | Yes |
-| `tenant-deactivated` | "Estabelecimento desativado" | "Este estabelecimento está temporariamente desativado." | ctaSite | Render-only — the BFF does not emit it today (the tenant lookup carries no active check) |
 | `no-tenant` | "Não foi possível entrar" | "Nenhum estabelecimento encontrado para sua conta Google." | ctaSite | Yes — emitted when the callback carries no `tenantSlug` (e.g. a direct `/auth/google?type=staff` call); not drawn in the prototype |
 
 When a `reason` is present, the bottom of the card shows "Código: {reason}" in small grey text.

@@ -146,16 +146,6 @@ describe('IssueChargeForSubscriptionUseCase (UC-113)', () => {
       expect(storedCharges(subscription)).toHaveLength(0);
     });
 
-    it('A11: a deactivated tenant is never invoiced', async () => {
-      const subscription = activeSubscription().build();
-      await h.seedTenant(subscription, { active: false });
-
-      await expect(issue(subscription)).resolves.toEqual({ outcome: 'TENANT_INACTIVE' });
-
-      expect(storedCharges(subscription)).toHaveLength(0);
-      expect(subscription.nextDueDate?.value).toBe(DUE_IN_LEAD);
-    });
-
     it('a profile with no adapter yet is skipped before anything is inserted', async () => {
       const subscription = activeSubscription().withMerchantProfileKey('USD_FAKE').build();
       await h.seedTenant(subscription);

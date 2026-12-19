@@ -101,7 +101,6 @@ describe('SelfHealJob (integration, UC-140)', () => {
       countryCode: 'BR',
       timezone: 'America/Manaus',
       createdAt: new Date(Date.now() - 2 * HOUR_MS),
-      isActive: true,
     });
     // The lost-event state: the tenant exists, its subscription (and the rows under it) does not.
     const ds = world.ds;
@@ -126,7 +125,6 @@ describe('SelfHealJob (integration, UC-140)', () => {
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: new Date(Date.now() - 2 * HOUR_MS),
-      isActive: true,
     });
 
     const first = await run();
@@ -145,31 +143,18 @@ describe('SelfHealJob (integration, UC-140)', () => {
     expect(second.repair).toMatchObject({ ok: true, value: { repaired: 0 } });
   });
 
-  it('never repairs an inactive tenant or one younger than the provisioning window', async () => {
-    const inactive = uuidv7();
+  it('never repairs a tenant younger than the provisioning window', async () => {
     const young = uuidv7();
-    world.platform.seed({
-      tenantId: inactive,
-      slug: `in-${inactive.slice(-8)}`,
-      countryCode: 'BR',
-      timezone: 'America/Sao_Paulo',
-      createdAt: new Date(Date.now() - 2 * HOUR_MS),
-      isActive: false,
-    });
     world.platform.seed({
       tenantId: young,
       slug: `yo-${young.slice(-8)}`,
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: new Date(Date.now() - 60_000),
-      isActive: true,
     });
 
     await run();
 
-    await expect(
-      world.ds.getRepository(SubscriptionEntity).existsBy({ tenantId: inactive }),
-    ).resolves.toBe(false);
     await expect(
       world.ds.getRepository(SubscriptionEntity).existsBy({ tenantId: young }),
     ).resolves.toBe(false);

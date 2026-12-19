@@ -43,7 +43,6 @@ export type IssueChargeOutcome =
   | 'ISSUED'
   | 'NOT_DUE'
   | 'NOT_FOUND'
-  | 'TENANT_INACTIVE'
   | 'PROVIDER_UNSUPPORTED'
   | 'HELD'
   | 'PRICE_MISSING'
@@ -89,7 +88,6 @@ export class PeriodChargeIssuer {
     const { tenantId } = input;
     const subscription = await this.subscriptions.findByTenantId(tenantId);
     if (subscription === null) return { outcome: 'NOT_FOUND' };
-    if (!(await this.creation.tenantIsActive(tenantId))) return { outcome: 'TENANT_INACTIVE' };
     if (!this.creation.supportsProfile(subscription.merchantProfileKey, tenantId)) {
       return { outcome: 'PROVIDER_UNSUPPORTED' };
     }

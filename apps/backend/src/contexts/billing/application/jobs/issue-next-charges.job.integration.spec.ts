@@ -82,7 +82,6 @@ describe('IssueNextChargesJob (integration, UC-113)', () => {
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: new Date(),
-      isActive: true,
     });
     return tenantId;
   };

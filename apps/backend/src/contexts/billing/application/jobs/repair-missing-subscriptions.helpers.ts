@@ -32,8 +32,6 @@ export interface RepairMissingSubscriptionsStepResult {
   scanned: number;
   /** Tenants with no subscription whose trial this run created. */
   repaired: number;
-  /** `is_active = false` tenants: never repaired. */
-  skippedInactive: number;
   /** Tenants whose repair threw; each one is logged with its id, and the run tried all the others. */
   failed: number;
   /** The run reached `SELF_HEAL_REPAIR_BUDGET_MS` before the listing was exhausted. */
@@ -73,7 +71,6 @@ export class RepairMissingSubscriptionsStep {
     const result = {
       scanned: 0,
       repaired: 0,
-      skippedInactive: 0,
       failed: 0,
       truncated: false,
     };
@@ -101,15 +98,13 @@ export class RepairMissingSubscriptionsStep {
   private async repairPage(
     page: readonly BillingTenantInfo[],
     input: RepairMissingSubscriptionsStepInput,
-    result: { repaired: number; skippedInactive: number; failed: number },
+    result: { repaired: number; failed: number },
     failures: unknown[],
   ): Promise<void> {
-    const active = page.filter((tenant) => tenant.isActive);
-    result.skippedInactive += page.length - active.length;
     const existing = new Set(
-      await this.subscriptions.findExistingTenantIds(active.map((tenant) => tenant.tenantId)),
+      await this.subscriptions.findExistingTenantIds(page.map((tenant) => tenant.tenantId)),
     );
-    const missing = active.filter((tenant) => !existing.has(tenant.tenantId));
+    const missing = page.filter((tenant) => !existing.has(tenant.tenantId));
     await mapSequentially(missing, async (tenant) => {
       try {
         const created = await this.createTrial.execute({
