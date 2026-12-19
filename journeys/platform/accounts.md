@@ -2,7 +2,7 @@
 
 **Actor(s):** MANAGER of Ikaro's own tenant (`isPlatformOwner`), never a manager of any other tenant
 **Goal:** Look up the billing state of every tenant and run the operator cases (suspend, lift an operator suspension, extend grace, set or clear `exempt`, and, from M27, deactivate and delete a tenant and retry a failed purge) from the dashboard, with the person's own login as the audit actor, instead of `scripts/billing-operator.sh` on the relay VM.
-**UCs covered:** UC-111 (grace, suspend, unsuspend, the investigation list), UC-137 (set or clear `exempt`), UC-147 (delete a tenant), UC-148 (deactivate a tenant), UC-149 (purge progress and retry); UC-150 (`repurge`) is CLI only and has no screen
+**UCs covered:** UC-111 (grace, suspend, unsuspend, the investigation list), UC-137 (set or clear `exempt`), UC-147 (delete a tenant), UC-148 (deactivate a tenant), UC-149 (purge progress and retry); UC-150 (`repurge`) was dropped (2026-12-19) and has no screen
 **Status:** Built in story `M26-S42` (the screens, the owner guard and the owner-session routes; the use cases are M25-S15b and M26-S38). **M27 extension (UC-147 to UC-149): ❌ GAP, drawn (`01e`, `08`–`10`), not built.**
 
 > The source of the rules is `docs/USE_CASES.md` UC-111 and UC-137; this file only draws the screens and does not restate them. "Operator" in those UCs is Ikaro staff; here the operator is the manager who signs in to Ikaro's own tenant.
@@ -70,7 +70,7 @@ flowchart TD
 | `/dashboard/platform/accounts/[tenantId]/suspend` and `/unsuspend`, `/grace`, `/exempt` | `AccountActionPage` (one component, four actions) | M26-S42 | ✅ Done |
 | `GET /internal/billing/tenants`, `POST /internal/tenants/{id}/billing/suspend` \| `unsuspend` \| `grace`, `PUT …/exempt` | operator controller (built) | M25-S15b | ✅ Built (internal, script only) |
 | `/dashboard/platform/accounts/[tenantId]/deactivate` and `/delete`, `/purge` (M27) | `AccountActionPage` with `action = deactivate` \| `delete`; the row gains Desativar / Excluir, the job badge and "Tentar novamente" (`PlatformAccountsPage`, `AccountRow`); the job detail is `PurgeJobDetailPage` (proposed, locked at story discovery) | M27 | ❌ Gap (UC-147, UC-148, UC-149) |
-| `POST /v1/billing/operator/accounts/{tenantId}/deactivate` \| `/delete` \| `/purge/retry` and the `purgeJob` field of the list read (M27); the CLI twins `POST /internal/tenants/{id}/billing/deactivate` \| `/delete` \| `/purge/retry` \| `/repurge` | backend `billing-owner-operator.controller.ts` + the internal key-guarded operator controller; BFF `billing-operator.controller.ts` | M27 | ❌ Gap (`docs/API_CONTRACTS.md` § Billing — Owner Operator API) |
+| `POST /v1/billing/operator/accounts/{tenantId}/deactivate` \| `/delete` \| `/purge/retry` and the `purgeJob` field of the list read (M27); the CLI twins `POST /internal/tenants/{id}/billing/deactivate` \| `/delete` \| `/purge/retry` | backend `billing-owner-operator.controller.ts` + the internal key-guarded operator controller; BFF `billing-operator.controller.ts` | M27 | ❌ Gap (`docs/API_CONTRACTS.md` § Billing — Owner Operator API) |
 | Owner guard on those routes and the BFF routes under `/v1/billing/operator/*` (the data is Billing's, so the code lives in `features/billing/`, not `features/platform/`) | `PlatformOwnerGuard` + `billing-owner-operator.controller.ts` (backend `/billing/operator/*`), `billing-operator.controller.ts` (BFF) | M26-S42 | ✅ Done |
 
 ## Decided at M26-S42 discovery (2026-12-12)

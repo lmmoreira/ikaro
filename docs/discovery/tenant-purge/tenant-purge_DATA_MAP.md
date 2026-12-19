@@ -38,7 +38,7 @@ Legend: **Erase** = delete every row where `tenant_id = X`. **Keep** = retained 
 3. **No cross-context SQL:** each context deletes only its own schema; Billing never reaches into another context.
 4. **Lock-wait budget:** each transaction stays under the 2 s lock wait (retryable 503); the batch size is tuned on the largest staging tenant.
 5. **Deny, then wait.** The tenant is denied from the request commit. The operator delete and the automatic purge only start for a tenant suspended for at least 24 hours, and a discard waits the 10-minute erasure start delay, so no write lock is used (2026-12-15). Late events are skipped or re-checked per handler (UC-132 A6). Confirm external authorization before any erasure.
-6. **Diagnostics.** Log tenant/job IDs, safe codes and counts only. UC-150 relies on independent evidence even when logs or local job history are missing.
+6. **Diagnostics.** Log tenant/job IDs, safe codes and counts only. After a database restore the `tenant_purge_completed` log is how an operator finds the purged tenants (the ordinary delete runs again; no external evidence is kept).
 
 ## Findings carried into promotion
 

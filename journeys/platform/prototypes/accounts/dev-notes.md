@@ -139,7 +139,7 @@ The primary button stays disabled until both are valid (`09b`). A tenant that ca
 | job not `FAILED` or restarted by another operator | "Tentar novamente" → `409 BILLING_CONCURRENT_MODIFICATION` | unchanged + pane error | `10d` |
 | job `COMPLETED` | exact lookup | explicit terminal result with provider warning if applicable | `10e` |
 
-**Not a screen: `repurge`.** UC-150 is CLI only (`scripts/billing-operator.sh repurge`, internal key-guarded route); no page is drawn.
+**No `repurge`.** UC-150 was dropped (2026-12-19): after a database restore the operator runs the ordinary delete again; no page or CLI verb is drawn.
 
 ## Known limitations
 - **No search by name** (`01-accounts-list.html`): the read filters by status only. Proposed: a second read parameter later; not part of M26-S42.
