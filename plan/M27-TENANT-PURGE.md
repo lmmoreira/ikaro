@@ -500,7 +500,7 @@ graph TD
 
 ---
 
-### M27-S03e — Remove tenant deactivation: the `TenantDeactivated` event, the `DEACTIVATE_TENANT` action and the tenant `isActive` flag
+### M27-S03e — Remove tenant deactivation: the `TenantDeactivated` event, the `DEACTIVATE_TENANT` action and the tenant `isActive` flag ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** S
@@ -528,6 +528,7 @@ graph TD
 **IAM / permissions:** none to add. Removing the catalog event destroys, in each project, the topic `ikaro-TenantDeactivated`, its DLQ topic, the push subscription `ikaro-TenantDeactivated-audit-log` and its DLQ-inspect subscription, plus their Foundation IAM members. All four were created in staging and prod by the apply of S02's merge (infra-deploy run 49390449798), so this is a real destroy. Nothing was ever published to them (no emitter).
 **PR sequence (decided at discovery, user):** one mixed app and infra PR (`gh pr create --label infra-app-mix-ok`; the catalog is the only infra file, no `foundation/**` file changes). After the merge: (1) the staging envs apply runs by itself; (2) dispatch `foundation-deploy.yml` with `apply=false` and read the staging and prod plans: they must show only removals of the `TenantDeactivated` members; if a plan errors (for example a 404 reading an IAM member of the destroyed topic), stop and report, do not force; (3) dispatch the Foundation apply (`apply=true`, approve the `staging-foundation` and `production-foundation` Environments) **before** approving the prod envs apply, so prod removes the grants first and then the topic. **Not verified at discovery:** how the google provider reads a Foundation IAM member whose topic no longer exists (staging is envs-first by construction), and the staging `operator_audit` row count for `DEACTIVATE_TENANT` (gcloud and database access were unavailable; the no-writer argument is by construction).
 **Live-verification check (post-merge):** after the applies, `gcloud pubsub topics list` and `gcloud pubsub subscriptions list` in `ikaro-staging` and `ikaro-prod` show none of the four `TenantDeactivated` resources, and the Foundation apply logs show the matching IAM members destroyed.
+  - ⚠️ Post-merge live verification not yet run at mark-done (2026-12-19): the staging and prod envs applies were queued or awaiting approval, the Foundation apply is a manual dispatch, and `gcloud` was signed out. Owner runs the check above after those applies; evidence goes on PR #945.
 
 **Acceptance criteria — product:** none user-visible. The only visible change is the `BILLING_PURGE_PROTECTED` sentence, which no longer says "deactivated".
 **Acceptance criteria — technical:**
