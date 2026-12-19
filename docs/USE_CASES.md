@@ -831,13 +831,15 @@ Returns:
 
 - **Actor:** STAFF | MANAGER
 - **Endpoint:** `PATCH /services/:id/resource-requirements` (same endpoint as UC-050 — a bundle is `resourceRequirements.length > 1`)
-- **Preconditions:** Service exists; at least two distinct resource types have active resources (e.g. staff + equipment for a dentist).
+- **Preconditions:** Service exists; every requirement of the bundle has active resources to draw on (e.g. staff + equipment for a dentist, or two `EQUIPMENT` requirements with two active equipment resources between them, TD72).
 - **Trigger:** Admin adds a second resource requirement to the same service.
 - **Main Flow:**
   1. Admin adds a second `ResourceRequirement` entry (e.g. `EQUIPMENT`, `AUTO_ANY`).
   2. System saves `resourceRequirements` as an array of ≥ 2 — every entry must be free for the same window; all get locked together.
+  3. A bundle may hold several requirements of one type (TD72: a lighting kit and a camera, both `EQUIPMENT`). Each requirement keeps its own `id` across edits and carries a `label`; the label is required on every requirement of a repeated type and unique within the type.
 - **Alternative Flows:**
   - **A1: Admin tries to combine a bundle with `legs`** → `409 Conflict` — see UC-052.
+  - **A2: The set cannot work** → `422 Unprocessable`, one code per reason, `field` naming the row: a missing or repeated label, more than 4 requirements of a type, a total `requiredQuantity` above 8, a second `LOCATION`, or a combined demand the pools cannot fill (see `docs/API_CONTRACTS.md` and `docs/BUSINESS_LOGIC_REFERENCE.md`).
 - **Postconditions:** Booking this service now requires *all* listed resources free for the same window.
 - **Events Triggered:** None.
 
@@ -850,7 +852,7 @@ Returns:
 - **Preconditions:** Service exists, `bookingModel = APPOINTMENT`.
 - **Trigger:** Admin switches the service from "single resource" to "multi-stage journey."
 - **Main Flow:**
-  1. Admin adds ordered legs, each with a name, duration, one or more resource requirements, and a transition-gap-after.
+  1. Admin adds ordered legs, each with a name, duration, one or more resource requirements (several of one type are allowed, with the UC-051 rules applied per leg), and a transition-gap-after.
   2. System computes and displays the total appointment span (`sum(leg durations) + sum(transition gaps between consecutive legs)` — a leg's gap applies before the next leg, so the last leg's gap never counts), distinct from total billable time.
   3. System clears `resourceRequirements`/`bufferAfterMinutes` on the service (mutually exclusive with `legs`).
 - **Alternative Flows:**
@@ -1020,7 +1022,7 @@ Returns:
 
 - **Actor:** Customer or Guest
 - **Endpoint:** `POST /bookings` (guest — public, tenant from the `X-Tenant-Slug` header) or `POST /bookings/authenticated` (customer — JWT `role: CUSTOMER`) (the existing UC-001/UC-002 endpoints; resource-scoped internally per UC-058). Staff booking on a customer's behalf uses `POST /bookings/staff` (UC-108).
-- **Preconditions:** Service has a requirement with `selectionMode: CUSTOMER_CHOICE` — typically `STAFF`, but a `ROOM` or `EQUIPMENT` requirement is chosen the same way, and a service can have one such requirement per resource type in the editor (TD72: booking and availability already identify a requirement by its id, so a service whose requirements repeat a type is booked per requirement; the editor opens that in TD72 Story 4). The customer's pick names the requirement it fills (`{ requirementId, resourceId }`), and a legacy pick by type that is ambiguous between two requirements is `422 BOOKING_RESOURCE_REQUIREMENT_UNKNOWN`.
+- **Preconditions:** Service has a requirement with `selectionMode: CUSTOMER_CHOICE` — typically `STAFF`, but a `ROOM` or `EQUIPMENT` requirement is chosen the same way, and a service can hold several such requirements of one resource type (TD72: booking and availability identify a requirement by its id, so a service whose requirements repeat a type is booked per requirement; the configuration API accepts that since TD72 Story 4, and the dashboard form follows in Stories 5 to 7). The customer's pick names the requirement it fills (`{ requirementId, resourceId }`), and a legacy pick by type that is ambiguous between two requirements is `422 BOOKING_RESOURCE_REQUIREMENT_UNKNOWN`.
 - **Trigger:** Customer selects the service and is prompted to choose the resource(s) (a staff member, a room, equipment). The prompt is **one booking step per unit** — a flat service is one step with a section per chosen requirement; a legged service (UC-065) gets one step per leg that has a choice; a service whose requirements are all automatic has **no step**.
 - **Main Flow:**
   1. Customer sees the list of active resources of that type offering this service (names only) and picks one — nothing is pre-selected.

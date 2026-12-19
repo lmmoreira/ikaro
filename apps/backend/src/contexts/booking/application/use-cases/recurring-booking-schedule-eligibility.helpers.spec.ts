@@ -29,6 +29,8 @@ const location = (selectionMode: ResourceRequirementSelectionMode, resourcePoolI
   ResourceRequirement.create({ type: ResourceType.LOCATION, selectionMode, resourcePoolIds });
 const room = (selectionMode: ResourceRequirementSelectionMode, requiredQuantity = 1) =>
   ResourceRequirement.create({ type: ResourceType.ROOM, selectionMode, requiredQuantity });
+const labelledRoom = (label: string) =>
+  ResourceRequirement.create({ type: ResourceType.ROOM, selectionMode: 'CUSTOMER_CHOICE', label });
 const staff = (selectionMode: ResourceRequirementSelectionMode = 'AUTO_ANY') =>
   ResourceRequirement.create({ type: ResourceType.STAFF, selectionMode });
 
@@ -86,6 +88,10 @@ describe('assertServiceEligible', () => {
       () => service([location('NONE'), staff('CUSTOMER_CHOICE')]),
     ],
     ['three requirements', () => service([staff(), room('AUTO_ANY'), location('NONE')])],
+    [
+      'two labelled requirements of one type (TD72)',
+      () => service([labelledRoom('Studio A'), labelledRoom('Studio B')]),
+    ],
   ];
 
   const refused: [string, () => Service, IneligibleReason][] = [

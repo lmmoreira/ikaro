@@ -3,6 +3,7 @@ import {
   ServiceLegInvalidError,
 } from './errors/booking-service.error';
 import { ResourceRequirement } from './resource-requirement';
+import { ResourceRequirementSetInvalidError } from './errors/resource-requirement-set.error';
 import { ResourceType } from './resource.types';
 import { ServiceLeg } from './service-leg';
 import { reconcileLegs, reconcileRequirements } from './service-requirement-identity';
@@ -94,6 +95,70 @@ describe('reconcileRequirements()', () => {
     );
     expect(result[0].id).toBe('req-staff');
     expect(result[1].id).not.toBe('req-staff');
+  });
+});
+
+describe('reconcileRequirements() with several requirements of one type (TD72)', () => {
+  const kit = ResourceRequirement.create({
+    id: 'req-kit',
+    label: 'Lighting kit',
+    type: ResourceType.EQUIPMENT,
+    selectionMode: 'CUSTOMER_CHOICE',
+  });
+  const camera = ResourceRequirement.create({
+    id: 'req-camera',
+    label: 'Camera',
+    type: ResourceType.EQUIPMENT,
+    selectionMode: 'CUSTOMER_CHOICE',
+  });
+  const item = (id?: string, label?: string) => ({
+    id,
+    label,
+    type: ResourceType.EQUIPMENT,
+    selectionMode: 'CUSTOMER_CHOICE' as const,
+  });
+
+  it('keeps ids and labels when the rows are sent by id in another order', () => {
+    const result = reconcileRequirements([item('req-camera'), item('req-kit')], [kit, camera]);
+
+    expect(result.map((r) => [r.id, r.label])).toEqual([
+      ['req-camera', 'Camera'],
+      ['req-kit', 'Lighting kit'],
+    ]);
+  });
+
+  it('adds a new requirement when the request names the stored ones by id and one row has none', () => {
+    const result = reconcileRequirements(
+      [item('req-kit'), item('req-camera'), item(undefined, 'Tripod')],
+      [kit, camera],
+    );
+
+    expect(result[2].id).not.toBe('req-kit');
+    expect(result[2].id).not.toBe('req-camera');
+    expect(result[2].label).toBe('Tripod');
+  });
+
+  it('rejects id-less rows of a type the service holds twice, naming the first such row', () => {
+    let thrown: unknown;
+    try {
+      reconcileRequirements([item(), item()], [kit, camera], 'legs.2.resourceRequirements');
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(ResourceRequirementSetInvalidError);
+    expect((thrown as ResourceRequirementSetInvalidError).field).toBe(
+      'legs.2.resourceRequirements.0.id',
+    );
+  });
+
+  it('still rejects a supplied id the service does not hold and one supplied twice', () => {
+    expect(() => reconcileRequirements([item('nope')], [kit, camera])).toThrow(
+      ResourceRequirementInvalidError,
+    );
+    expect(() => reconcileRequirements([item('req-kit'), item('req-kit')], [kit, camera])).toThrow(
+      ResourceRequirementInvalidError,
+    );
   });
 });
 

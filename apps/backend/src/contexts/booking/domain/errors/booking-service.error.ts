@@ -249,7 +249,6 @@ export class BookingResourceRequirementUnknownError extends BookingDomainError {
 type ResourceRequirementInvalidReason =
   | 'quantity-must-be-positive'
   | 'quantity-exceeds-candidates'
-  | 'duplicate-type'
   | 'pool-id-not-active'
   | 'unknown-id'
   | 'duplicate-id'
@@ -259,7 +258,6 @@ const RESOURCE_REQUIREMENT_INVALID_MESSAGES: Record<ResourceRequirementInvalidRe
   'quantity-must-be-positive': 'requiredQuantity must be greater than 0',
   'quantity-exceeds-candidates':
     'requiredQuantity cannot exceed the number of eligible resources (the explicit resourcePoolIds, or every active resource of the type when none is set)',
-  'duplicate-type': 'resourceRequirements cannot list the same type more than once',
   'pool-id-not-active': 'resourcePoolIds must reference active resources of the matching type',
   'unknown-id': 'a requirement id must belong to this service (or leg)',
   'duplicate-id': 'resourceRequirements cannot repeat the same id',
@@ -269,7 +267,6 @@ const RESOURCE_REQUIREMENT_INVALID_MESSAGES: Record<ResourceRequirementInvalidRe
 const RESOURCE_REQUIREMENT_INVALID_FIELDS: Record<ResourceRequirementInvalidReason, string> = {
   'quantity-must-be-positive': 'requiredQuantity',
   'quantity-exceeds-candidates': 'requiredQuantity',
-  'duplicate-type': 'type',
   'pool-id-not-active': 'resourcePoolIds',
   'unknown-id': 'id',
   'duplicate-id': 'id',

@@ -218,6 +218,23 @@ Authorization: Bearer {{managerToken}}
 
 ###
 
+### Two requirements of one resource type (TD72): each needs a label, unique per type, and the tenant needs two
+### active EQUIPMENT resources (otherwise BOOKING_SERVICE_RESOURCE_TYPE_UNAVAILABLE, field `type`). The set-level
+### refusals are 422s with their own BOOKING_SERVICE_RESOURCE_REQUIREMENT_* code and a `field` naming the row.
+PATCH {{bffUrl}}/v1/services/{{serviceId}}/resource-requirements
+X-Web-Internal-Key: {{webInternalKey}}
+Content-Type: application/json
+Authorization: Bearer {{managerToken}}
+
+{
+  "resourceRequirements": [
+    { "type": "EQUIPMENT", "selectionMode": "CUSTOMER_CHOICE", "label": "Lighting kit" },
+    { "type": "EQUIPMENT", "selectionMode": "CUSTOMER_CHOICE", "label": "Camera" }
+  ]
+}
+
+###
+
 ### Make the service resource-free: an empty flat list is accepted (TD51-S00)
 PATCH {{bffUrl}}/v1/services/{{serviceId}}/resource-requirements
 X-Web-Internal-Key: {{webInternalKey}}

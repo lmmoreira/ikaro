@@ -5,7 +5,9 @@ import {
   ClassResourceSlotDuplicateTypeError,
   ClassResourceSlotResourceNotActiveError,
   ResourceRequirementInvalidError,
+  ResourceRequirementSetInvalidError,
 } from './errors/booking-domain.error';
+import { assignUnits } from './resource-assignment-matching';
 import { ResourceRequirement } from './resource-requirement';
 import { ResourceType } from './resource.types';
 
@@ -47,20 +49,126 @@ export function assertClassResourceSlotsMatchBookingModel(
 // touching a repository itself.
 export type ActiveResourceIdsByType = ReadonlyMap<ResourceType, ReadonlySet<string>>;
 
+// A service or leg may hold several requirements of one type (TD72). These limits keep the exact
+// matching of their units (resource-assignment-matching.ts) cheap: at most 8 units to assign.
+export const MAX_REQUIREMENTS_PER_TYPE = 4;
+export const MAX_REQUIREMENT_UNITS = 8;
+
 // Shared by Service.setResourceRequirements() (flat) and Service.setLegs() (once per leg's own
-// nested requirements) — the same DB-level invariant applies at both levels: UNIQUE(tenant_id,
-// service_id, resource_type) / UNIQUE(tenant_id, leg_id, resource_type) both reject a duplicate
-// type as an uncaught DB error unless rejected here first with a domain-level 422.
+// nested requirements). `fieldPrefix` is the path of the list in the request body, so a rejected
+// row can be named (`resourceRequirements`, or `legs.<legIndex>.resourceRequirements`); the list
+// is in request order here (reconcileRequirements() keeps it).
 export function assertResourceRequirementsAvailable(
   requirements: ResourceRequirement[],
   activeResourceIdsByType: ActiveResourceIdsByType,
+  fieldPrefix = 'resourceRequirements',
 ): void {
-  const types = requirements.map((r) => r.type);
-  if (new Set(types).size !== types.length) {
-    throw new ResourceRequirementInvalidError('duplicate-type');
-  }
+  assertRequirementSetShape(requirements, fieldPrefix);
   for (const requirement of requirements) {
     assertRequirementAvailable(requirement, activeResourceIdsByType);
+  }
+  assertCombinedDemandSatisfiable(requirements, activeResourceIdsByType, fieldPrefix);
+}
+
+// The request positions of each type, in request order.
+function groupIndexesByType(requirements: ResourceRequirement[]): Map<ResourceType, number[]> {
+  const indexesByType = new Map<ResourceType, number[]>();
+  requirements.forEach((requirement, index) => {
+    indexesByType.set(requirement.type, [...(indexesByType.get(requirement.type) ?? []), index]);
+  });
+  return indexesByType;
+}
+
+function rowField(fieldPrefix: string, index: number, property: string): string {
+  return `${fieldPrefix}.${index}.${property}`;
+}
+
+// The rules that need no resource lookup: how many, which type may repeat, and how a repeated
+// type tells its requirements apart.
+function assertRequirementSetShape(requirements: ResourceRequirement[], fieldPrefix: string): void {
+  const indexesByType = groupIndexesByType(requirements);
+  let units = 0;
+  requirements.forEach((requirement, index) => {
+    units += requirement.requiredQuantity;
+    if (units > MAX_REQUIREMENT_UNITS) {
+      throw new ResourceRequirementSetInvalidError(
+        'too-many-units',
+        rowField(fieldPrefix, index, 'requiredQuantity'),
+      );
+    }
+  });
+  for (const [type, indexes] of indexesByType) {
+    if (indexes.length > MAX_REQUIREMENTS_PER_TYPE) {
+      throw new ResourceRequirementSetInvalidError(
+        'too-many-per-type',
+        rowField(fieldPrefix, indexes[MAX_REQUIREMENTS_PER_TYPE], 'type'),
+      );
+    }
+    if (indexes.length < 2) continue;
+    if (type === ResourceType.LOCATION) {
+      throw new ResourceRequirementSetInvalidError(
+        'location-not-repeatable',
+        rowField(fieldPrefix, indexes[1], 'type'),
+      );
+    }
+    assertLabelsTellRequirementsApart(requirements, indexes, fieldPrefix);
+  }
+}
+
+function assertLabelsTellRequirementsApart(
+  requirements: ResourceRequirement[],
+  indexes: number[],
+  fieldPrefix: string,
+): void {
+  const seen = new Set<string>();
+  for (const index of indexes) {
+    const label = requirements[index].label;
+    if (label === null) {
+      throw new ResourceRequirementSetInvalidError(
+        'label-required',
+        rowField(fieldPrefix, index, 'label'),
+      );
+    }
+    const key = label.toLowerCase();
+    if (seen.has(key)) {
+      throw new ResourceRequirementSetInvalidError(
+        'duplicate-label',
+        rowField(fieldPrefix, index, 'label'),
+      );
+    }
+    seen.add(key);
+  }
+}
+
+// Each requirement was checked alone above, but requirements of one type draw on the same
+// resources and one resource fills only one of them: {r1}, {r1}, {r2, r3} has as many candidates
+// as units yet cannot be filled. The same exact assignment the booking engine uses decides it, so
+// a set that saves here is one a booking can be placed on. Types never share resources.
+function assertCombinedDemandSatisfiable(
+  requirements: ResourceRequirement[],
+  activeResourceIdsByType: ActiveResourceIdsByType,
+  fieldPrefix: string,
+): void {
+  for (const [type, indexes] of groupIndexesByType(requirements)) {
+    if (indexes.length < 2) continue;
+    const activeIds = [...(activeResourceIdsByType.get(type) ?? [])];
+    const units = indexes.flatMap((index) => {
+      const requirement = requirements[index];
+      const poolIds = requirement.resourcePoolIds ?? [];
+      const candidateIds = poolIds.length > 0 ? poolIds : activeIds;
+      return Array.from({ length: requirement.requiredQuantity }, (_, position) => ({
+        key: `${index}:${position}`,
+        candidateIds,
+      }));
+    });
+    const result = assignUnits(units);
+    if (!result.assigned) {
+      const failedIndex = Number(result.failedUnitKey.split(':')[0]);
+      throw new ResourceRequirementSetInvalidError(
+        'combined-demand-unsatisfiable',
+        rowField(fieldPrefix, failedIndex, 'requiredQuantity'),
+      );
+    }
   }
 }
 

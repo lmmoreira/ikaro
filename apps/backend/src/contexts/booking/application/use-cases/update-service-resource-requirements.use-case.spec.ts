@@ -7,6 +7,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   BookingServiceHasLegsError,
   BookingServiceResourceTypeUnavailableError,
+  ResourceRequirementSetInvalidError,
   ServiceNotFoundError,
 } from '../../domain/errors/booking-domain.error';
 import { ResourceType } from '../../domain/resource.types';
@@ -101,6 +102,67 @@ describe('UpdateServiceResourceRequirementsUseCase', () => {
     });
 
     expect(result.resourceRequirements).toHaveLength(2);
+  });
+
+  it('saves two labelled requirements of one type and keeps both ids when they are sent again (TD72)', async () => {
+    const service = new ServiceBuilder().withTenantId(TENANT_A).build();
+    await serviceRepo.save(service);
+    for (let count = 0; count < 2; count++) {
+      await resourceRepo.save(
+        new ResourceBuilder().withTenantId(TENANT_A).withType(ResourceType.EQUIPMENT).build(),
+      );
+    }
+    const body = [
+      {
+        type: 'EQUIPMENT' as const,
+        selectionMode: 'CUSTOMER_CHOICE' as const,
+        label: 'Lighting kit',
+      },
+      { type: 'EQUIPMENT' as const, selectionMode: 'CUSTOMER_CHOICE' as const, label: 'Camera' },
+    ];
+
+    const first = await useCase.execute({
+      id: service.id,
+      tenantId: TENANT_A,
+      resourceRequirements: body,
+    });
+    const second = await useCase.execute({
+      id: service.id,
+      tenantId: TENANT_A,
+      resourceRequirements: body.map((item, index) => ({
+        ...item,
+        id: first.resourceRequirements[index].id,
+      })),
+    });
+
+    expect(second.resourceRequirements.map((r) => r.id)).toEqual(
+      first.resourceRequirements.map((r) => r.id),
+    );
+    expect(second.resourceRequirements.map((r) => r.label)).toEqual(['Lighting kit', 'Camera']);
+  });
+
+  it('lets the repeated-type label rule through to the caller and persists nothing (TD72)', async () => {
+    const service = new ServiceBuilder().withTenantId(TENANT_A).build();
+    await serviceRepo.save(service);
+    for (let count = 0; count < 2; count++) {
+      await resourceRepo.save(
+        new ResourceBuilder().withTenantId(TENANT_A).withType(ResourceType.EQUIPMENT).build(),
+      );
+    }
+
+    await expect(
+      useCase.execute({
+        id: service.id,
+        tenantId: TENANT_A,
+        resourceRequirements: [
+          { type: 'EQUIPMENT', selectionMode: 'CUSTOMER_CHOICE' },
+          { type: 'EQUIPMENT', selectionMode: 'CUSTOMER_CHOICE' },
+        ],
+      }),
+    ).rejects.toThrow(ResourceRequirementSetInvalidError);
+    expect((await serviceRepo.findById(service.id, TENANT_A))?.resourceRequirements).toHaveLength(
+      0,
+    );
   });
 
   it('rejects a requirement referencing a type with no active resources (UC-050 A1)', async () => {
