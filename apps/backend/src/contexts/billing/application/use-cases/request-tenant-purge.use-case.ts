@@ -33,7 +33,7 @@ export interface RequestTenantPurgeUseCaseResult {
 
 /**
  * UC-132 step 2: the one way a tenant purge is admitted (every entry point calls it: the daily
- * sweep, the operator delete, a restore re-purge). Under B-R1 the subscription is read fresh and
+ * sweep, the operator delete). Under B-R1 the subscription is read fresh and
  * `Subscription.assertPurgeAdmissible` applies the reason's own rule; then, in the same
  * transaction, the job is inserted `REQUESTED` (B-Q1 is the backstop for a second one),
  * `purge_requested_at` is set and `TenantPurgeRequested` is enqueued in the outbox. From that
@@ -45,9 +45,8 @@ export interface RequestTenantPurgeUseCaseResult {
  * do. Ikaro's own tenant is resolved before the transaction through the existing platform port
  * (a cross-context read, never inside the locked section), like `SetTenantExemptUseCase`.
  *
- * It does not audit and it does not take evidence of authorization: S17 adds the audit argument
- * and S13b the independent evidence; every write stays inside the one callback below so those
- * extensions join the same transaction.
+ * It does not audit: S17 adds the audit argument; every write stays inside the one callback below
+ * so that extension joins the same transaction.
  */
 @Injectable()
 export class RequestTenantPurgeUseCase {

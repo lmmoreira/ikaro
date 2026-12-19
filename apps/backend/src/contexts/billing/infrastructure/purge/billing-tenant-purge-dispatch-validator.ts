@@ -17,7 +17,7 @@ import {
  * Billing's answer to "may this participant run for this job" (M27-S04): the job must exist for
  * the event's own tenant and be `REQUESTED` or `IN_PROGRESS` (never `FAILED` or `COMPLETED`), and
  * PLATFORM, the root, is admitted only once the eight other participants are recorded. Read once
- * per delivery, without a lock. M27-S13b adds the independent authorization evidence here.
+ * per delivery, without a lock.
  */
 @Injectable()
 export class BillingTenantPurgeDispatchValidator implements ITenantPurgeDispatchValidator {
