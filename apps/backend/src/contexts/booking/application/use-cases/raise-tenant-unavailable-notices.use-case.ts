@@ -24,9 +24,9 @@ export interface RaiseTenantUnavailableNoticesUseCaseResult {
   noticesPublished: number;
 }
 
-// An allow-list, not "everything except CANCELED": a CANCELED suspension is a permanent
-// deactivation (UC-142), so telling customers the business is "temporarily" unavailable would be
-// false, and a reason Billing adds later sends nothing until it is listed here.
+// An allow-list, not "everything except CANCELED": a CANCELED suspension is a permanent end of the
+// subscription (the manager's cancel, UC-133), so telling customers the business is "temporarily"
+// unavailable would be false, and a reason Billing adds later sends nothing until it is listed here.
 const NOTIFYING_REASONS: ReadonlySet<string> = new Set([
   'OPERATOR',
   'NON_PAYMENT',

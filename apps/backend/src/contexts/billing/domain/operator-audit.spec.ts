@@ -1,5 +1,6 @@
 import { OperatorAuditInvariantError } from './errors/billing-domain.error';
 import {
+  OPERATOR_AUDIT_ACTIONS,
   OPERATOR_AUDIT_ACTOR_MAX_LENGTH,
   OPERATOR_AUDIT_PAYLOAD_MAX_BYTES,
   OperatorAudit,
@@ -34,15 +35,22 @@ describe('OperatorAudit', () => {
       expect(OperatorAudit.record(input()).id).not.toBe(audit.id);
     });
 
-    it.each(['DELETE_TENANT', 'DEACTIVATE_TENANT'] as const)(
-      'records the %s action the tenant purge audits (M27-S01)',
-      (action) => {
-        const audit = OperatorAudit.record(input({ action }));
+    it('records the DELETE_TENANT action the tenant purge audits (M27-S01)', () => {
+      const audit = OperatorAudit.record(input({ action: 'DELETE_TENANT' }));
 
-        expect(audit.action).toBe(action);
-        expect(audit.payload()).toEqual({ reason: 'abuse report' });
-      },
-    );
+      expect(audit.action).toBe('DELETE_TENANT');
+      expect(audit.payload()).toEqual({ reason: 'abuse report' });
+    });
+
+    it('knows exactly five actions: the operator can no longer deactivate a tenant (M27-S03e)', () => {
+      expect([...OPERATOR_AUDIT_ACTIONS]).toEqual([
+        'GRACE',
+        'SUSPEND',
+        'UNSUSPEND',
+        'SET_EXEMPT',
+        'DELETE_TENANT',
+      ]);
+    });
 
     it('owns its details and timestamp: changing the caller inputs afterwards changes nothing', () => {
       const details: Record<string, string> = { graceUntil: '2026-12-01T00:00:00.000Z' };

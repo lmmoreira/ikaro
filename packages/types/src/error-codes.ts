@@ -419,9 +419,9 @@ export const BillingErrorCode = {
   CYCLE_NOT_AVAILABLE: 'BILLING_CYCLE_NOT_AVAILABLE',
   PRICE_BATCH_CHANGED: 'BILLING_PRICE_BATCH_CHANGED',
   PRICE_ALREADY_EXISTS: 'BILLING_PRICE_ALREADY_EXISTS',
-  // The tenant purge (M27, UC-147 / UC-148): a purge is already requested for the tenant, or a job
+  // The tenant purge (M27, UC-147 / UC-141): a purge is already requested for the tenant, or a job
   // is in flight or failed (409); the tenant's state does not allow it, for example it is still
-  // active and not exempt (409); and Ikaro's own tenant, which is never purged or deactivated (403).
+  // active and not exempt (409); and Ikaro's own tenant, which is never purged (403).
   PURGE_IN_PROGRESS: 'BILLING_PURGE_IN_PROGRESS',
   PURGE_NOT_ALLOWED: 'BILLING_PURGE_NOT_ALLOWED',
   PURGE_PROTECTED: 'BILLING_PURGE_PROTECTED',

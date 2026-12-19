@@ -66,14 +66,18 @@ describe('operator audit mapper', () => {
     expect(operatorAuditToDomain(entity).reason).toBe('');
   });
 
-  it.each(['DELETE_TENANT', 'DEACTIVATE_TENANT'])(
-    'reconstitutes a %s row with an empty {} payload: no reason, no details (M27-S01)',
-    (action) => {
-      const entity = new OperatorAuditEntityBuilder().withAction(action).withPayload({}).build();
+  it('reconstitutes a DELETE_TENANT row with an empty {} payload: no reason, no details (M27-S01)', () => {
+    const entity = new OperatorAuditEntityBuilder()
+      .withAction('DELETE_TENANT')
+      .withPayload({})
+      .build();
 
-      expect(operatorAuditToDomain(entity)).toMatchObject({ action, reason: '', details: {} });
-    },
-  );
+    expect(operatorAuditToDomain(entity)).toMatchObject({
+      action: 'DELETE_TENANT',
+      reason: '',
+      details: {},
+    });
+  });
 });
 
 describe('TypeOrmOperatorAuditRepository', () => {

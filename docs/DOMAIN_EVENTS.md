@@ -782,11 +782,6 @@ Customer clicks "Cancel"
 
 ---
 
-#### **TenantDeactivated** *(dropped 2026-12-19 with M27-S16; the class built in M27-S02 is removed by M27-S03e)*
-- Never emitted: the operator suspends a tenant instead of deactivating it (UC-111), and `Tenant.deactivate()` has no production caller. The event, its Billing consumer and the `Tenant.activate()` reactivation were never built, and the audit-log line, builder, class and Pub/Sub catalog entry go with S03e. This heading stays only until that story deletes the class, whose comment still points here.
-
----
-
 ### **Billing Context Events** (Billing Context)
 
 > **BUILT in M26-S03** (event classes, the `BillingReminderDue` command class, `BillingAuditLogHandler` lines and topics; the use cases that publish them are built in M26-S04–S09 and S12 and the Notification consumers in S12; `SubscriptionCancelled` is raised by `Subscription.scheduleCancel` / `cancelNow` inside `CancelSubscriptionUseCase`, built in M26-S20; only the use case that raises `SubscriptionPriceChangeAnnounced` (the operator price change, UC-112, M26-S38) is still to come). The `billing` schema and the `Subscription` and `BillingAccount` aggregates exist (M25-S03, S08). `SubscriptionSuspended` and `SubscriptionReactivated` were built in M25-S15b; M26-S03 adds `recipientEmail` to both. The `BillingReminderDue` topic is created by S12's `subscribe()`, not by S03.

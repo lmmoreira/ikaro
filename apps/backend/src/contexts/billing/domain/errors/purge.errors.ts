@@ -2,7 +2,7 @@ import { BillingErrorCode } from '@ikaro/types/protocol/errors';
 import type { DomainErrorShape } from '../../../../shared/domain/domain-error-shape';
 import { BillingDomainError } from './billing-domain.error';
 
-// The refusals of the tenant purge (M27, UC-147 / UC-148 / UC-141). They live beside, not inside,
+// The refusals of the tenant purge (M27, UC-147 / UC-141). They live beside, not inside,
 // `billing-domain.error.ts`, which is at its file-length budget. The access decision and the refusal
 // helper throw them (M27-S03); the coordinator and the operator routes do from M27-S13 on.
 
@@ -25,7 +25,7 @@ export class PurgeNotAllowedError extends BillingDomainError implements DomainEr
    *   or `null` when waiting does not help (an exempt or active tenant, a reason no rule admits yet).
    */
   constructor(
-    message = 'The tenant cannot be purged or deactivated in its current state',
+    message = 'The tenant cannot be purged in its current state',
     readonly availableAt: Date | null = null,
   ) {
     super(message);
@@ -33,11 +33,11 @@ export class PurgeNotAllowedError extends BillingDomainError implements DomainEr
   }
 }
 
-/** Ikaro's own tenant is never purged or deactivated. `403`. */
+/** Ikaro's own tenant is never purged. `403`. */
 export class PurgeProtectedError extends BillingDomainError implements DomainErrorShape {
   readonly code = BillingErrorCode.PURGE_PROTECTED;
 
-  constructor(message = 'This tenant is protected and can never be purged or deactivated') {
+  constructor(message = 'This tenant is protected and can never be purged') {
     super(message);
     this.name = 'PurgeProtectedError';
   }

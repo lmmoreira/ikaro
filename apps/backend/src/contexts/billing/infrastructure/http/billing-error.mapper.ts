@@ -177,7 +177,7 @@ function mapPriceChangeRefusal(err: unknown): void {
   }
 }
 
-// The refusals of the tenant purge (M27, UC-147 / UC-148): a purge already requested and a state
+// The refusals of the tenant purge (M27, UC-147 / UC-141): a purge already requested and a state
 // that does not allow it are 409; Ikaro's own tenant is protected, 403. Returns when `err` is none of these.
 function mapPurgeRefusal(err: unknown): void {
   if (err instanceof PurgeProtectedError) {

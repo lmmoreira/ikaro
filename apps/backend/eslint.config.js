@@ -192,6 +192,7 @@ const PERSISTENCE_BYPASS_IGNORES = [
   'src/contexts/billing/infrastructure/migrations/1748500000051-AddAmbiguousCreationIndex.ts',
   'src/contexts/billing/infrastructure/migrations/1748500000052-AddOperatorAuditOccurredAtIndex.ts',
   'src/contexts/billing/infrastructure/migrations/1748500000053-AddPurgeRequestedAtToSubscriptions.ts',
+  'src/contexts/billing/infrastructure/migrations/1748500000058-RemoveDeactivateTenantAuditAction.ts',
   'src/contexts/notification/infrastructure/migrations/1748500000050-SeedBillingTemplates.ts',
   'src/contexts/notification/infrastructure/migrations/1748500000044-AddTenantUnavailableCustomerTemplate.ts',
   'src/contexts/billing/infrastructure/repositories/typeorm-feature-price.repository.ts',

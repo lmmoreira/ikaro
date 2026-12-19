@@ -286,12 +286,6 @@
     ]
   },
   {
-    "event": "TenantDeactivated",
-    "consumers": [
-      "audit-log"
-    ]
-  },
-  {
     "event": "TenantProvisioned",
     "consumers": [
       "audit-log",
