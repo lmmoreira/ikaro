@@ -320,7 +320,7 @@ For `ServiceLeg[]` (domain doc §5). **Corrected from an earlier draft of this d
 | | resource_type | VARCHAR(20) | NOT NULL |
 | | selection_mode | VARCHAR(30) | NOT NULL |
 | | required_quantity | INT | NOT NULL DEFAULT 1 CHECK > 0 |
-| | **UNIQUE** | (tenant_id, leg_id, resource_type) | No `requirement_index` — same reasoning as `service_resource_requirements` (§6 item 19); no leg in any worked example ever needs two resources of the same type. |
+| | **UNIQUE** | (tenant_id, leg_id, resource_type) | Superseded by TD72 (constraint dropped, requirements keyed by `id`) — see the dated note at §6 item 19. No `requirement_index` — same reasoning as `service_resource_requirements` (§6 item 19); no leg in any worked example ever needed two resources of the same type at the time. |
 | | **UNIQUE** | (tenant_id, id) | Composite FK target for `service_leg_resource_requirement_pool` — same fix, one level deeper (§6 item 17). |
 | `service_leg_resource_requirement_pool` | tenant_id | UUID | NOT NULL |
 | | requirement_id | UUID | NOT NULL — FK (tenant_id, requirement_id) → `service_leg_resource_requirements` |

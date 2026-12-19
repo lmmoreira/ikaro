@@ -607,7 +607,7 @@ The remaining customer- and staff-facing surfaces show or replay picks by type. 
 - `apps/web/features/booking/components/dashboard/bookings/recurring/RecurringScheduleApprovalDetail.tsx`, `RecurringScheduleRequestSummary.tsx`
 - `.spec.tsx` for each; E2E helpers `apps/web/e2e/helpers/recurring-schedule.ts`, `scheduling-exceptions.ts`, `booking/detail-seed.ts`; specs `my-account-recurring-schedule-bundle`, `schedule-resource-columns`, plus a new photo-studio spec
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json`
-- `docs/discovery/smart-onboarding/smart-onboarding_PRESETS.md`, `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md`, `docs/USE_CASES.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`, `docs/VALUE_OBJECTS_REFERENCE.md`
+- `docs/discovery/smart-onboarding/smart-onboarding_PRESETS.md`, and the other six smart-onboarding docs that still say a stage carries at most one requirement per type or that `duplicate-type` is rejected: `smart-onboarding_IMPLEMENTATION.md:138`, `_USECASES.md:140`, `_UX.md:168`, `_ARCHITECTURE.md:43`, `_GAP_ANALYSIS.md:36`, `_SCENARIOS.md:104` (found by the Story 4 stale-reference sweep, 2026-12-19; re-grep for `one requirement per|duplicate-type` since line numbers drift), `docs/discovery/tenant-purge/tenant-purge_DATA_MAP.md`, `docs/USE_CASES.md`, `docs/HOTSITE_DYNAMIC_ARCHITECTURE.md`, `docs/VALUE_OBJECTS_REFERENCE.md`
 - `journeys/customer/prototypes/minha-conta/*.html` and `dev-notes.md`, `journeys/staff/prototypes/agenda/*.html` and `dev-notes.md`, `journeys/README.md`
 
 **Carry-over from Story 4 (shipped 2026-12-19, PR #944) — must be handled here:**
