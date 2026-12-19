@@ -55,7 +55,6 @@ describe('HotsiteAdminController', () => {
         name: 'Tenant A',
         slug: Slug.create('tenant-a'),
         settings: TenantSettings.default(),
-        isActive: true,
         createdAt: now,
         updatedAt: now,
       }),

@@ -48,7 +48,7 @@ describe('Platform repositories (integration)', () => {
     await dataSource.destroy();
   });
 
-  it('tenant provisioning and full lifecycle — create, find, update, deactivate', async () => {
+  it('tenant provisioning and full lifecycle — create, find, update', async () => {
     const tenant = new TenantBuilder()
       .withName('Lavacar Estrela')
       .withSlug('lavacar-estrela')
@@ -61,7 +61,6 @@ describe('Platform repositories (integration)', () => {
     expect(bySlug).not.toBeNull();
     expect(bySlug!.id).toBe(tenant.id);
     expect(bySlug!.name).toBe('Lavacar Estrela');
-    expect(bySlug!.isActive).toBe(true);
     expect(bySlug!.settings.loyalty.expiryDays).toBe(180);
     expect(bySlug!.settings.businessHours.timezone).toBe('America/Sao_Paulo');
 
@@ -72,12 +71,6 @@ describe('Platform repositories (integration)', () => {
     // existsBySlug reflects reality
     expect(await tenantRepo.existsBySlug('lavacar-estrela')).toBe(true);
     expect(await tenantRepo.existsBySlug('never-provisioned')).toBe(false);
-
-    // Deactivation persists
-    tenant.deactivate();
-    await tenantRepo.save(tenant);
-    const deactivated = await tenantRepo.findBySlug('lavacar-estrela');
-    expect(deactivated!.isActive).toBe(false);
   });
 
   it('findMany name filter treats a typed % as literal text (TD54-S4)', async () => {
@@ -104,7 +97,6 @@ describe('Platform repositories (integration)', () => {
       name: cachedTenant.name,
       slug: cachedTenant.slug.value,
       settings: cachedTenant.settings.toJSON(),
-      isActive: cachedTenant.isActive,
       createdAt: cachedTenant.createdAt,
       updatedAt: cachedTenant.updatedAt,
     });

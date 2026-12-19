@@ -10,7 +10,7 @@ export class PlatformTenantDirectoryAdapter implements ITenantDirectoryPort {
   constructor(private readonly getTenants: GetTenantsUseCase) {}
 
   async listActiveTenants(): Promise<ActiveTenant[]> {
-    const { items } = await this.getTenants.execute({ status: 'ACTIVE' });
+    const { items } = await this.getTenants.execute();
     return items.map((tenant) => ({ id: tenant.id, timezone: tenant.timezone }));
   }
 }

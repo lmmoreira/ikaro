@@ -1546,17 +1546,15 @@ Tenant {
   name:       String           -- display name (e.g. "AutoWash Pro")
   slug:       String           -- URL-safe identifier (e.g. "autowash-pro"), globally unique
   settings:   TenantSettings   -- JSONB — see docs/TENANTS_SETTINGS_SCHEMA.md for full schema
-  isActive:   Boolean
   createdAt:  DateTime
   updatedAt:  DateTime
 }
 ```
 
 **Key methods:**
-- `updateName(name)` → normalizes and replaces the display name (rejects an empty name or an inactive tenant).
-- `updateSettings(settings)` → validates and replaces the settings blob; refuses an inactive tenant (`TenantInactiveError`) and a changed `businessHours.timezone` (`TenantTimezoneImmutableError`, `PLATFORM_TENANT_TIMEZONE_IMMUTABLE`: the timezone is set at provisioning and only an operator corrects it, TD61); publishes no event (settings are read fresh per request).
-- `deactivate()` → sets `isActive = false`; all tenant data remains intact until a purge (UC-132 / UC-147). It has no production caller today (the operator suspends a tenant instead, UC-111; the S16 deactivation was dropped 2026-12-19). Tenant-scoped crons skip an inactive tenant and `updateSettings` / `updateName` throw `TenantInactiveError`.
-- `activate()` *(M27, planned)* → sets `isActive = true`; called by a Platform handler on `SubscriptionReactivated` only after verifying matching `deactivationId`, current operational state, no purge and an up-to-date transition for the inactive tenant (UC-142 A2). A plain suspend or unsuspend never touches `isActive`.
+- `updateName(name)` → normalizes and replaces the display name (rejects an empty name).
+- `updateSettings(settings)` → validates and replaces the settings blob; refuses a changed `businessHours.timezone` (`TenantTimezoneImmutableError`, `PLATFORM_TENANT_TIMEZONE_IMMUTABLE`: the timezone is set at provisioning and only an operator corrects it, TD61); publishes no event (settings are read fresh per request).
+A tenant has no active/inactive flag (removed in M27-S03e with `platform.tenants.is_active`): the one state that ends its access is a Billing suspension (UC-111, UC-115, UC-133), and a purge (UC-147) ends the tenant itself.
 
 ---
 
@@ -1751,7 +1749,7 @@ LeadFormAnswer {
 ### **Context 7: Billing Context**
 > **PARTLY BUILT** (Billing milestone): the `billing` schema exists (`docs/DATABASE_SCHEMA.md` § Schema: `billing`, M25-S03); the `Subscription` and `BillingAccount` aggregates and their repositories are built (M25-S08: `contexts/billing/domain/subscription.aggregate.ts`, `billing-account.aggregate.ts`, `plan-selection.ts`, with the rule files `trial-eligibility.ts`, `subscription-trial-window.ts` and `merchant-profile-key.ts` beside them; the state-changing methods M25 needs, with the payment-driven transitions added by M26). `Subscription` raises `SubscriptionSuspended` / `SubscriptionReactivated`, and the M25 use cases exist: the trial subscription on `TenantProvisioned`, the access read (`TenantAccessPort`), the operator suspend / unsuspend / grace / exempt / list, the signup registration reservation, release and eligibility read, the price-list reads and the non-production clock. M26 has built the `Charge` aggregate (with `ChargeLine`, the `ProviderEvent` inbox record and `RecoveryChargeFactory`), the payment-provider port, its registry, the config guard and the fake provider, the Asaas event normalizer and the provider webhook, the six cron triggers (`infrastructure/events/*-trigger.handler.ts`, one job or use case each under `application/`) and the manager's read and payment use cases (`GetBillingSummaryUseCase`, `ListBillingChargesUseCase`, `PreviewPlanSelectionUseCase`, `GetOrRegenerateChargePaymentLinkUseCase`, `RecordPaymentReturnUseCase`, and the billing identity read and save with `BillingAccount.updateIdentity`, M26-S16). Built with M26-S37: the real Asaas adapter (`AsaasBillingProvider`; the registry serves it for the sandbox and live Asaas keys while `ASAAS_API_KEY` is set, and the fake still serves `BRL_FAKE`). Still unbuilt: the plan save and confirm use cases (M26-S19b), cancel and reactivate, the signup-confirmation resend, and the tenant purge (slice G); their rules are design only until their stories land.
 
-**Slice-to-milestone mapping:** the deferred slices are the follow-up milestones M27 = slice G (tenant purge and deactivation), M28 = slice E (Stripe/US tax), M29 = slice F (automatic collection, incl. F2 recurring card) and M30 = slice H (annual billing); M25 and M26 deliver the first (BR-only) release.
+**Slice-to-milestone mapping:** the deferred slices are the follow-up milestones M27 = slice G (tenant purge), M28 = slice E (Stripe/US tax), M29 = slice F (automatic collection, incl. F2 recurring card) and M30 = slice H (annual billing); M25 and M26 deliver the first (BR-only) release.
 
 **Purpose:** Ikaro charging its tenants. Today the product is free to every tenant; Billing prices each feature by country, sells features separately, switches each one on only while it is paid for, and stops tenants that do not pay without a hard "login blocked" wall. **The payment provider owns the money** (charging, retries, hosted payment pages, receipts, refunds, chargebacks); Billing stores only the status it needs and owns exactly three policies: the **access ladder**, the **entitlement set** and the **clean-up**. Everything else is mirrored from the provider by webhook plus a reconcile job.
 

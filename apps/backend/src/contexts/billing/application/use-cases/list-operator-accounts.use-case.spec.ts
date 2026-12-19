@@ -14,7 +14,6 @@ function seedTenant(platform: InMemoryBillingPlatformPort, tenantId: string, slu
     countryCode: 'BR',
     timezone: 'America/Sao_Paulo',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
-    isActive: true,
   });
 }
 

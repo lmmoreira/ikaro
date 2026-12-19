@@ -1,8 +1,4 @@
-import {
-  PlatformDomainError,
-  TenantInactiveError,
-  TenantTimezoneImmutableError,
-} from './errors/platform-domain.error';
+import { PlatformDomainError, TenantTimezoneImmutableError } from './errors/platform-domain.error';
 import { TenantProvisioned } from './events/tenant-provisioned.event';
 import { Tenant } from './tenant.aggregate';
 import { TEST_REGISTRATION_ID } from '../../../test/utils/test-registration-id';
@@ -15,7 +11,6 @@ describe('Tenant', () => {
       const tenant = new TenantBuilder().build();
       expect(tenant.name).toBe('BeloAuto');
       expect(tenant.slug.value).toBe('beloauto');
-      expect(tenant.isActive).toBe(true);
       expect(tenant.id).toMatch(/^[0-9a-f-]{36}$/);
       expect(tenant.createdAt).toBeInstanceOf(Date);
     });
@@ -90,21 +85,6 @@ describe('Tenant', () => {
     });
   });
 
-  describe('deactivate()', () => {
-    it('sets isActive to false', () => {
-      const tenant = new TenantBuilder().build();
-      tenant.deactivate();
-      expect(tenant.isActive).toBe(false);
-    });
-
-    it('updates updatedAt', () => {
-      const tenant = new TenantBuilder().build();
-      const before = tenant.updatedAt;
-      tenant.deactivate();
-      expect(tenant.updatedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
-    });
-  });
-
   describe('updateSettings()', () => {
     const withExpiryDays = (tenant: Tenant, expiryDays: number): TenantSettings => {
       const current = tenant.settings.toJSON();
@@ -153,14 +133,6 @@ describe('Tenant', () => {
           code: 'PLATFORM_TENANT_TIMEZONE_IMMUTABLE',
           field: 'settings.businessHours.timezone',
         }),
-      );
-    });
-
-    it('checks the tenant is active before the timezone', () => {
-      const tenant = new TenantBuilder().build();
-      tenant.deactivate();
-      expect(() => tenant.updateSettings(TenantSettings.default('America/Manaus'))).toThrow(
-        TenantInactiveError,
       );
     });
   });

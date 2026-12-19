@@ -15,7 +15,6 @@ export class TenantBuilder {
   private id: string | undefined;
   private settings: TenantSettings | undefined;
   private createdAt: Date | undefined;
-  private isActive = true;
 
   withName(name: string): this {
     this.name = name;
@@ -52,18 +51,8 @@ export class TenantBuilder {
     return this;
   }
 
-  withIsActive(isActive: boolean): this {
-    this.isActive = isActive;
-    return this;
-  }
-
   build(): Tenant {
-    if (
-      this.id === undefined &&
-      this.settings === undefined &&
-      this.createdAt === undefined &&
-      this.isActive
-    ) {
+    if (this.id === undefined && this.settings === undefined && this.createdAt === undefined) {
       const tenant = Tenant.create(
         this.name,
         this.slug,
@@ -82,7 +71,6 @@ export class TenantBuilder {
       name: this.name.trim(),
       slug: Slug.create(this.slug),
       settings: this.settings ?? TenantSettings.default(this.timezone),
-      isActive: this.isActive,
       createdAt: this.createdAt ?? now,
       updatedAt: now,
     });

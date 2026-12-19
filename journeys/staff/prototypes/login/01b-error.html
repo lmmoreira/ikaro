@@ -22,12 +22,11 @@
       invite-not-found           → 01f-error-invite-not-found.html
       account-linked-elsewhere   → 01g-error-account-linked-elsewhere.html
       tenant-not-found           → 01h-error-tenant-not-found.html
-      tenant-deactivated          → 01d-error-tenant-deactivated.html
       no-tenant                   → customer-only, see customer/prototypes/login/01c-fetch-error.html
 
     CTA target: hotsiteHref = tenantSlug ? `/${tenantSlug}` : '/' — goes to the
     tenant's hotsite, NOT back to /dashboard/login. (Corrected 2026-07-31 — this
-    file and its 01c/01d siblings previously linked back to the login page.)
+    file and its 01c siblings previously linked back to the login page.)
   -->
 
   <div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f9fafb;">

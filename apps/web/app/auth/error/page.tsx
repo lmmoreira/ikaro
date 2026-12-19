@@ -59,11 +59,6 @@ export default async function AuthErrorPage({ searchParams }: Props) {
       t('errorTenantNotFoundMessage'),
       ctaSite,
     ),
-    'tenant-deactivated': makeErrorConfig(
-      t('errorTenantDeactivatedHeading'),
-      t('errorTenantDeactivatedMessage'),
-      ctaSite,
-    ),
     'no-tenant': makeErrorConfig(t('errorNoTenantHeading'), t('errorNoTenantMessage'), ctaSite),
   };
 

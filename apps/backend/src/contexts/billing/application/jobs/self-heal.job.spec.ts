@@ -24,7 +24,6 @@ describe('SelfHealJob (UC-140)', () => {
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: new Date(SWEEP_NOW.getTime() - 3_600_000),
-      isActive: true,
     });
     return tenantId;
   };

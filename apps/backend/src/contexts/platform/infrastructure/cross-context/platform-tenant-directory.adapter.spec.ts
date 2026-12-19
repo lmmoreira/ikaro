@@ -25,14 +25,11 @@ describe('PlatformTenantDirectoryAdapter', () => {
     await expect(adapter.listActiveTenants()).resolves.toEqual([]);
   });
 
-  it('lists every active tenant and none that was deactivated', async () => {
+  it('lists every tenant with its timezone', async () => {
     const tenantA = new TenantBuilder().withSlug('tenant-a').build();
     const tenantB = new TenantBuilder().withSlug('tenant-b').withTimezone('UTC').build();
-    const inactive = new TenantBuilder().withSlug('tenant-c').build();
-    inactive.deactivate();
     await repo.save(tenantA);
     await repo.save(tenantB);
-    await repo.save(inactive);
 
     const result = await adapter.listActiveTenants();
 

@@ -1,13 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  ITenantRepository,
-  TENANT_REPOSITORY,
-  TenantStatusFilter,
-} from '../ports/tenant-repository.port';
+import { ITenantRepository, TENANT_REPOSITORY } from '../ports/tenant-repository.port';
 
 export interface GetTenantsUseCaseInput {
   ids?: string[];
-  status?: TenantStatusFilter;
   name?: string;
   slug?: string;
   limit?: number;
@@ -20,7 +15,6 @@ export interface TenantItemResult {
   name: string;
   locale: string;
   timezone: string;
-  isActive: boolean;
 }
 
 export interface GetTenantsUseCaseResult {
@@ -40,7 +34,6 @@ export class GetTenantsUseCase {
         name: t.name,
         locale: t.settings.localization.language,
         timezone: t.settings.businessHours?.timezone ?? 'UTC',
-        isActive: t.isActive,
       })),
     };
   }

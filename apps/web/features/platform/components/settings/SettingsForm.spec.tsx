@@ -353,7 +353,10 @@ describe('SettingsForm', () => {
 
   it('falls back to the pane message when the server field is not one of the form inputs', async () => {
     mockUpdateTenantSettings.mockRejectedValueOnce(
-      new ApiError(422, 'Invalid', { code: 'PLATFORM_TENANT_INACTIVE', field: 'settings.unknown' }),
+      new ApiError(422, 'Invalid', {
+        code: 'PLATFORM_TENANT_NOT_FOUND',
+        field: 'settings.unknown',
+      }),
     );
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
@@ -361,7 +364,7 @@ describe('SettingsForm', () => {
     await submitAfterEdit(user);
 
     expect(await screen.findByTestId('form-feedback')).toHaveTextContent(
-      'Este estabelecimento está inativo e não pode ser modificado.',
+      'Estabelecimento não encontrado.',
     );
     expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
   });
@@ -400,7 +403,7 @@ describe('SettingsForm', () => {
 
   it('shows the specific translated message when the server rejects the save with a known code', async () => {
     mockUpdateTenantSettings.mockRejectedValueOnce(
-      new ApiError(422, 'Invalid', { code: 'PLATFORM_TENANT_INACTIVE' }),
+      new ApiError(422, 'Invalid', { code: 'PLATFORM_TENANT_NOT_FOUND' }),
     );
     const user = userEvent.setup();
     renderWithIntl(<SettingsForm initial={buildTenant()} />);
@@ -408,7 +411,7 @@ describe('SettingsForm', () => {
     await submitAfterEdit(user);
 
     expect(await screen.findByTestId('form-feedback')).toHaveTextContent(
-      'Este estabelecimento está inativo e não pode ser modificado.',
+      'Estabelecimento não encontrado.',
     );
   });
 

@@ -7,7 +7,6 @@ import {
 import { CountryCodeValidationError } from '../../../../shared/value-objects/country-code.vo';
 import {
   PlatformDomainError,
-  TenantInactiveError,
   TenantNotFoundError,
   TenantTimezoneImmutableError,
 } from '../../domain/errors/platform-domain.error';
@@ -310,16 +309,6 @@ describe('UpdateTenantSettingsUseCase', () => {
 
     const reloadedB = await tenantRepo.findById(tenantB.id);
     expect(reloadedB!.settings.loyalty.expiryDays).toBe(180);
-  });
-
-  it('throws TenantInactiveError when updating settings on an inactive tenant', async () => {
-    const tenant = new TenantBuilder().withSlug('inactive-settings').build();
-    tenant.deactivate();
-    await tenantRepo.save(tenant);
-
-    await expect(
-      useCase.execute({ tenantId: tenant.id, settings: { loyalty: { expiryDays: 90 } } }),
-    ).rejects.toThrow(TenantInactiveError);
   });
 
   it('merges a chatbot.knowledgeText update without wiping other settings', async () => {

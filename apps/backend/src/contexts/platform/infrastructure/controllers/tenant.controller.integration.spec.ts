@@ -1,8 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { TenantEntityBuilder } from '../../../../test/builders/platform/index';
-import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { TenantEntity } from '../entities/tenant.entity';
 import { createPlatformIntegrationApp } from '../../../../test/utils/platform-integration-app';
 import { TEST_REGISTRATION_ID } from '../../../../test/utils/test-registration-id';
@@ -108,24 +106,5 @@ describe('TenantController (integration)', () => {
 
     const row = await ds.getRepository(TenantEntity).findOne({ where: { id: otherTenantId } });
     expect(row!.name).toBe('Other Tenant Rename Test');
-  });
-
-  it('returns 409 when the tenant is inactive', async () => {
-    const inactiveTenant = new TenantEntityBuilder()
-      .withId(uuidv7())
-      .withSlug('lavacar-rename-inactive-integ-01')
-      .withIsActive(false)
-      .build();
-    await ds.getRepository(TenantEntity).save(inactiveTenant);
-
-    const { body } = await request(app.getHttpServer())
-      .patch('/tenants')
-      .set('X-Tenant-ID', inactiveTenant.id)
-      .set('X-Actor-Role', 'MANAGER')
-      .send({ name: 'Novo Nome' })
-      .expect(409);
-
-    expect(body.status).toBe(409);
-    expect(body.detail).toContain('inactive');
   });
 });

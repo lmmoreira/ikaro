@@ -209,28 +209,5 @@ describe('InternalTenantReadController (integration)', () => {
         expect(slugs).toContain('read-integ-operational-14');
       });
     });
-
-    it('excludes an inactive tenant even when its hotsite is published', async () => {
-      const tenant = new TenantEntityBuilder()
-        .withId('a1b2c3d4-0000-0000-0000-000000000012')
-        .withSlug('read-integ-inactive-12')
-        .withIsActive(false)
-        .build();
-      await ds.getRepository(TenantEntity).save(tenant);
-      const config = new HotsiteConfigEntityBuilder()
-        .withId('a1b2c3d4-0000-0000-0000-0000000000a2')
-        .withTenantId(tenant.id)
-        .withIsPublished(true)
-        .build();
-      await ds.getRepository(HotsiteConfigEntity).save(config);
-
-      const { body } = await request(app.getHttpServer())
-        .get('/internal/tenants/published-hotsites')
-        .set('X-Internal-Key', INTERNAL_KEY)
-        .expect(200);
-
-      const items = body.items as PublishedHotsiteItem[];
-      expect(items.find((i) => i.slug === 'read-integ-inactive-12')).toBeUndefined();
-    });
   });
 });

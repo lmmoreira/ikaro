@@ -406,7 +406,7 @@ describe('ReactivateSubscriptionUseCase (UC-134)', () => {
       await expect(reactivate(subscription)).rejects.toBeInstanceOf(BillingAddressRequiredError);
     });
 
-    it.each(['PROVIDER_FAILED', 'PROVIDER_UNSUPPORTED', 'TENANT_INACTIVE'])(
+    it.each(['PROVIDER_FAILED', 'PROVIDER_UNSUPPORTED'])(
       '%s → a retryable BILLING_PROVIDER_UNAVAILABLE, the charge stays for the retry',
       async (creation) => {
         const subscription = suspended('NON_PAYMENT');

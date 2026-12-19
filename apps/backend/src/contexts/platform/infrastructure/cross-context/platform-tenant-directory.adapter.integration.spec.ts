@@ -21,7 +21,6 @@ describe('PlatformTenantDirectoryAdapter (integration)', () => {
   let directory: ITenantDirectoryPort;
   const activeTokyo = uuidv7();
   const activeDefault = uuidv7();
-  const inactive = uuidv7();
 
   beforeAll(async () => {
     ({ app, ds } = await createPlatformIntegrationApp());
@@ -38,22 +37,15 @@ describe('PlatformTenantDirectoryAdapter (integration)', () => {
           .withId(activeDefault)
           .withSlug(`directory-${activeDefault}`)
           .build(),
-        new TenantEntityBuilder()
-          .withId(inactive)
-          .withSlug(`directory-${inactive}`)
-          .withIsActive(false)
-          .build(),
       ]);
   });
 
   afterAll(async () => {
-    await ds
-      .getRepository(TenantEntity)
-      .delete([{ id: activeTokyo }, { id: activeDefault }, { id: inactive }]);
+    await ds.getRepository(TenantEntity).delete([{ id: activeTokyo }, { id: activeDefault }]);
     await app.close();
   });
 
-  it('lists active tenants with their id and business-hours timezone, and no inactive tenant', async () => {
+  it('lists tenants with their id and business-hours timezone', async () => {
     const listed = await directory.listActiveTenants();
 
     expect(listed).toEqual(
@@ -62,6 +54,5 @@ describe('PlatformTenantDirectoryAdapter (integration)', () => {
         { id: activeDefault, timezone: TenantSettings.default().toJSON().businessHours.timezone },
       ]),
     );
-    expect(listed.map((tenant) => tenant.id)).not.toContain(inactive);
   });
 });

@@ -4,7 +4,6 @@ import { Slug } from '../../../shared/value-objects/slug.vo';
 import { normalizeText } from '../../../shared/utils/text-normalization';
 import { TenantProvisioned } from './events/tenant-provisioned.event';
 import {
-  TenantInactiveError,
   TenantNameRequiredError,
   TenantSlugInvalidError,
   TenantTimezoneImmutableError,
@@ -16,7 +15,6 @@ export interface TenantProps {
   name: string;
   slug: Slug;
   settings: TenantSettings;
-  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,10 +41,6 @@ export class Tenant extends AggregateRoot {
 
   get settings(): TenantSettings {
     return this.props.settings;
-  }
-
-  get isActive(): boolean {
-    return this.props.isActive;
   }
 
   get createdAt(): Date {
@@ -79,7 +73,6 @@ export class Tenant extends AggregateRoot {
       name: normalizedName,
       slug: Slug.create(slug),
       settings: TenantSettings.default(timezone, countryCode),
-      isActive: true,
       createdAt: now,
       updatedAt: now,
     });
@@ -103,7 +96,6 @@ export class Tenant extends AggregateRoot {
   }
 
   updateSettings(settings: TenantSettings): void {
-    if (!this.props.isActive) throw new TenantInactiveError(this.props.id);
     // Set once at provisioning; Billing's `Subscription.timezone` is an immutable snapshot of it
     // (tenant-billing decision 47), so a change here would drift every Billing date. Only an
     // operator corrects it, by runbook, outside this aggregate (TD61).
@@ -115,17 +107,11 @@ export class Tenant extends AggregateRoot {
   }
 
   updateName(name: string): void {
-    if (!this.props.isActive) throw new TenantInactiveError(this.props.id);
     const normalizedName = normalizeText(name);
     if (!normalizedName) {
       throw new TenantNameRequiredError();
     }
     this.props.name = normalizedName;
-    this.props.updatedAt = new Date();
-  }
-
-  deactivate(): void {
-    this.props.isActive = false;
     this.props.updatedAt = new Date();
   }
 }

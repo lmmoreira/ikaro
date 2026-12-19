@@ -11,7 +11,6 @@ import {
   PlatformDomainError,
   SlugAlreadyTakenError,
   SlugReservedError,
-  TenantInactiveError,
   TenantNotFoundError,
   TenantTimezoneImmutableError,
 } from '../../domain/errors/platform-domain.error';
@@ -109,7 +108,6 @@ export function mapPlatformError(err: unknown): never {
   mapLeadFormError(err);
   mapTenantRuleError(err);
   if (
-    err instanceof TenantInactiveError ||
     err instanceof HotsiteConfigConcurrentModificationError ||
     err instanceof LeadFormConfigConcurrentModificationError
   ) {

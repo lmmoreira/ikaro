@@ -76,8 +76,6 @@
     "errorInviteNotFoundMessage": "No pending invite was found for this establishment.",
     "errorTenantNotFoundHeading": "Establishment not found",
     "errorTenantNotFoundMessage": "The invite link is invalid or the establishment has been removed.",
-    "errorTenantDeactivatedHeading": "Establishment deactivated",
-    "errorTenantDeactivatedMessage": "This establishment is temporarily deactivated.",
     "errorNoTenantHeading": "Could not sign in",
     "errorNoTenantMessage": "No establishment found for your Google account.",
     "errorFallbackHeading": "Authentication error",

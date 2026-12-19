@@ -59,18 +59,6 @@ describe('ListPublishedHotsitesUseCase', () => {
     expect(result.items).toEqual([]);
   });
 
-  it('excludes an inactive tenant even if its hotsite is published', async () => {
-    const tenant = new TenantBuilder().withId(TENANT_B).withSlug('lava-inativo').build();
-    tenant.deactivate();
-    await tenantRepo.save(tenant);
-    const config = new HotsiteConfigBuilder().withTenantId(TENANT_B).buildPublished();
-    await hotsiteConfigRepo.save(config);
-
-    const result = await useCase.execute();
-
-    expect(result.items).toEqual([]);
-  });
-
   it('excludes a suspended tenant with a published hotsite and keeps the others (tenant isolation)', async () => {
     await tenantRepo.save(new TenantBuilder().withId(TENANT_A).withSlug('lava-rapido').build());
     await tenantRepo.save(new TenantBuilder().withId(TENANT_B).withSlug('lava-suspenso').build());

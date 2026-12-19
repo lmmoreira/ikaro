@@ -136,7 +136,7 @@ export function createSweepHarness() {
 
   async function seedTenant(
     subscription: Subscription,
-    options: { billable?: boolean; active?: boolean } = {},
+    options: { billable?: boolean } = {},
   ): Promise<void> {
     await subscriptions.save(subscription);
     const account = new BillingAccountBuilder().withTenantId(subscription.tenantId);
@@ -150,7 +150,6 @@ export function createSweepHarness() {
       countryCode: 'BR',
       timezone: 'America/Sao_Paulo',
       createdAt: SWEEP_NOW,
-      isActive: options.active !== false,
     });
   }
 

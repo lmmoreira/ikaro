@@ -77,12 +77,12 @@ describe('getHotsiteCustomerProfile', () => {
     // makes two separate calls below, and a shared Response's body can only be read once.
     fetchSpy.mockImplementation(
       async () =>
-        new Response(JSON.stringify({ code: 'PLATFORM_TENANT_INACTIVE' }), { status: 500 }),
+        new Response(JSON.stringify({ code: 'PLATFORM_TENANT_NOT_FOUND' }), { status: 500 }),
     );
 
     await expect(getHotsiteCustomerProfile('lavacar-beloauto')).rejects.toMatchObject({
       status: 500,
-      code: 'PLATFORM_TENANT_INACTIVE',
+      code: 'PLATFORM_TENANT_NOT_FOUND',
     });
     await expect(getHotsiteCustomerProfile('lavacar-beloauto')).rejects.toBeInstanceOf(
       FetchCustomerProfileError,

@@ -18,7 +18,6 @@ type TenantCacheRecord = {
   name: string;
   slug: string;
   settings: ReturnType<TenantSettings['toJSON']>;
-  isActive: boolean;
   createdAt: Date | string;
   updatedAt: Date | string;
 };
@@ -71,8 +70,8 @@ export class CachingTenantRepository implements ITenantRepository {
     return this.repo.findMany(filters);
   }
 
-  async findAllActive(): Promise<Tenant[]> {
-    return this.repo.findAllActive();
+  async findAll(): Promise<Tenant[]> {
+    return this.repo.findAll();
   }
 
   // Uncached: a cross-tenant listing by age is a job's read, and the caching decorator stays the
@@ -139,7 +138,6 @@ export class CachingTenantRepository implements ITenantRepository {
       name: entity.name,
       slug: Slug.create(entity.slug),
       settings: TenantSettings.reconstitute(entity.settings),
-      isActive: entity.isActive,
       createdAt: toDate(entity.createdAt),
       updatedAt: toDate(entity.updatedAt),
     });
@@ -151,7 +149,6 @@ export class CachingTenantRepository implements ITenantRepository {
       name: tenant.name,
       slug: tenant.slug.value,
       settings: tenant.settings.toJSON(),
-      isActive: tenant.isActive,
       createdAt: tenant.createdAt,
       updatedAt: tenant.updatedAt,
     };

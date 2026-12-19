@@ -34,19 +34,6 @@ describe('GetTenantsUseCase', () => {
     expect(result.items).toHaveLength(2);
   });
 
-  it('filters by active status', async () => {
-    const active = new TenantBuilder().withSlug('active').build();
-    const inactive = new TenantBuilder().withSlug('inactive').build();
-    inactive.deactivate();
-    await repo.save(active);
-    await repo.save(inactive);
-
-    const result = await useCase.execute({ status: 'ACTIVE' });
-
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0].id).toBe(active.id);
-  });
-
   it('filters by partial name', async () => {
     const match = new TenantBuilder().withSlug('lavacar-bh').withName('Lavacar BH').build();
     const other = new TenantBuilder().withSlug('autospa-sp').withName('AutoSpa SP').build();

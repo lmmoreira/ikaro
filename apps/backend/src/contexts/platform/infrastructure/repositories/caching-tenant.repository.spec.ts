@@ -26,7 +26,6 @@ describe('CachingTenantRepository', () => {
       name: tenant.name,
       slug: tenant.slug.value,
       settings: tenant.settings.toJSON(),
-      isActive: tenant.isActive,
       createdAt: tenant.createdAt.toISOString(),
       updatedAt: tenant.updatedAt.toISOString(),
     });
@@ -37,7 +36,6 @@ describe('CachingTenantRepository', () => {
       id: tenant.id,
       slug: { value: 'cached-slug' },
       name: tenant.name,
-      isActive: true,
     });
   });
 
@@ -171,7 +169,7 @@ describe('CachingTenantRepository', () => {
     await expect(repo.findByIds(['tenant-id-8'])).resolves.toEqual([tenant]);
     await expect(repo.findMany({ slug: 'slug-a' })).resolves.toEqual([tenant]);
     await expect(repo.findMany()).resolves.toEqual([tenant]);
-    await expect(repo.findAllActive()).resolves.toEqual([tenant]);
+    await expect(repo.findAll()).resolves.toEqual([tenant]);
     await expect(repo.existsBySlug('slug-a')).resolves.toBe(true);
     // The age listing (UC-140) is a job's cross-tenant read: forwarded, never cached.
     await expect(

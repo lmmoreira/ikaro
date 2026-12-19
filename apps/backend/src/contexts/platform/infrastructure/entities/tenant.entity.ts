@@ -15,9 +15,6 @@ export class TenantEntity {
   @Column({ type: 'jsonb' })
   settings!: TenantSettingsProps;
 
-  @Column({ name: 'is_active', type: 'boolean', default: true })
-  isActive!: boolean;
-
   @Column({ name: 'created_at', type: 'timestamptz', update: false })
   createdAt!: Date;
 

@@ -189,10 +189,10 @@ async function seedTenants(q: ReturnType<DataSource['createQueryRunner']>): Prom
   const settingsUS = JSON.stringify(TENANT_SETTINGS_US);
   const settingsBR = JSON.stringify(TENANT_SETTINGS_BR);
   await q.query(
-    `INSERT INTO platform.tenants (id, name, slug, settings, is_active) VALUES
-      ($1, 'Ikaro',           'ikaro',            $4, true),
-      ($2, 'Lavacar BeloAuto', 'lavacar-beloauto', $5, true),
-      ($3, 'AutoSpa Premium',  'autospa-premium',  $5, true)
+    `INSERT INTO platform.tenants (id, name, slug, settings) VALUES
+      ($1, 'Ikaro',           'ikaro',            $4),
+      ($2, 'Lavacar BeloAuto', 'lavacar-beloauto', $5),
+      ($3, 'AutoSpa Premium',  'autospa-premium',  $5)
     ON CONFLICT (id) DO NOTHING`,
     [IDS.tenantIkaro, IDS.tenantA, IDS.tenantB, settingsUS, settingsBR],
   );
@@ -404,8 +404,8 @@ async function seedNotificationTemplates(
 // because this also runs against a database that was seeded before the tenant existed.
 async function seedTeamTenant(q: ReturnType<DataSource['createQueryRunner']>): Promise<void> {
   await q.query(
-    `INSERT INTO platform.tenants (id, name, slug, settings, is_active)
-     VALUES ($1, 'Equipe E2E', 'equipe-e2e', $2, true)
+    `INSERT INTO platform.tenants (id, name, slug, settings)
+     VALUES ($1, 'Equipe E2E', 'equipe-e2e', $2)
      ON CONFLICT (id) DO NOTHING`,
     [IDS.tenantTeam, JSON.stringify(TENANT_SETTINGS_BR)],
   );

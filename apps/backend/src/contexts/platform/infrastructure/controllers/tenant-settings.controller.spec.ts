@@ -140,21 +140,6 @@ describe('TenantSettingsController', () => {
     }
   });
 
-  it('maps TenantInactiveError to 409 HttpException', async () => {
-    const tenant = new TenantBuilder().withSlug('ctrl-settings-04').build();
-    tenant.deactivate();
-    await tenantRepo.save(tenant);
-    tenantContext.tenantId = tenant.id;
-
-    expect.assertions(2);
-    try {
-      await controller.updateSettings({ settings: { loyalty: { expiryDays: 90 } } });
-    } catch (err) {
-      expect(err).toBeInstanceOf(HttpException);
-      expect((err as HttpException).getStatus()).toBe(HttpStatus.CONFLICT);
-    }
-  });
-
   describe('getCapStatus', () => {
     it('returns dailyCapReachedToday: false when no conversations happened today', async () => {
       tenantContext.tenantId = 'tenant-cap-status-01';

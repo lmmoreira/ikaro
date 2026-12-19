@@ -31,7 +31,7 @@ export class ListPublishedHotsitesUseCase {
 
   async execute(): Promise<ListPublishedHotsitesUseCaseResult> {
     const suspendedIds = await this.readSuspendedIds();
-    const tenants = (await this.tenantRepo.findAllActive()).filter((t) => !suspendedIds.has(t.id));
+    const tenants = (await this.tenantRepo.findAll()).filter((t) => !suspendedIds.has(t.id));
     const configs = await this.hotsiteConfigRepo.findByTenantIds(tenants.map((t) => t.id));
     const configByTenantId = new Map(configs.map((config) => [config.tenantId, config]));
 

@@ -621,25 +621,6 @@ describe('TenantSettingsController (integration)', () => {
     expect(body.settings.chatbot).toEqual({ knowledgeText: 'texto' });
   });
 
-  it('returns 409 when the tenant is inactive', async () => {
-    const inactiveTenant = new TenantEntityBuilder()
-      .withId('00000000-0000-0000-0000-000000000001')
-      .withSlug('lavacar-inactive-integ-01')
-      .withIsActive(false)
-      .build();
-    await ds.getRepository(TenantEntity).save(inactiveTenant);
-
-    const { body } = await request(app.getHttpServer())
-      .patch('/tenants/settings')
-      .set('X-Tenant-ID', inactiveTenant.id)
-      .set('X-Actor-Role', 'MANAGER')
-      .send({ settings: { loyalty: { expiryDays: 90 } } })
-      .expect(409);
-
-    expect(body.status).toBe(409);
-    expect(body.detail).toContain('inactive');
-  });
-
   describe('GET /tenants/chatbot/cap-status', () => {
     it('returns 403 when X-Actor-Role is STAFF', async () => {
       const { body } = await request(app.getHttpServer())
