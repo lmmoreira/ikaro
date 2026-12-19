@@ -603,12 +603,12 @@ jobs:
         run: |
           HTML=$(curl -f --max-time 15 "https://ikaro.online/")
 
-          if ! echo "$HTML" | grep -qE '"NEXT_PUBLIC_BFF_URL"[[:space:]]*:[[:space:]]*"/v1"'; then
+          if ! grep -qE '"NEXT_PUBLIC_BFF_URL"[[:space:]]*:[[:space:]]*"/v1"' <<<"$HTML"; then
             echo "::error::Served HTML does not reference /v1 in window.__PUBLIC_ENV__ — prod's cloudrun_web runtime env vars may be misconfigured."
             exit 1
           fi
 
-          if echo "$HTML" | grep -q 'run\.app'; then
+          if grep -q 'run\.app' <<<"$HTML"; then
             echo "::error::Served HTML references a run.app origin — a staging/bootstrap value leaked into prod's runtime env."
             exit 1
           fi
