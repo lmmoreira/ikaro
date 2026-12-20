@@ -1357,13 +1357,16 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 **New migration / i18n keys / env vars / feature flags:** none.
 
 **Files to create/modify:**
-- `apps/backend/src/contexts/platform/application/use-cases/purge-tenant-root.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (new)
-- `apps/backend/src/contexts/platform/infrastructure/events/tenant-purge-root-requested-platform.handler.ts` (+ spec) (new)
-- `apps/backend/src/contexts/platform/application/ports/tenant-repository.port.ts` (modify — `delete`), `apps/backend/src/contexts/platform/infrastructure/repositories/typeorm-tenant.repository.ts` (+ spec), `apps/backend/src/contexts/platform/infrastructure/repositories/caching-tenant.repository.ts` (+ spec), `apps/backend/src/test/repositories/platform/in-memory-tenant.repository.ts` (modify)
-- the Platform repositories' batched `deleteByTenantBatch` methods for the seven child tables (modify the existing repositories/ports: chatbot, lead-form, hotsite-config; paths verified at discovery)
-- `apps/backend/src/contexts/platform/platform.module.ts` (modify — providers)
-- `apps/bff/src/shared/guards/active-staff.guard.ts`, `active-staff.guard.spec.ts`, `apps/bff/src/features/staff/staff.controller.component.spec.ts` (modify — correct the stale comment and the two spec titles)
-- `docs/DOMAIN_MODEL.md` (modify only if the Tenant section still says the root is never deleted)
+- `apps/backend/src/contexts/platform/application/use-cases/purge-tenant-root.use-case.ts` (+ `.spec.ts`, `.integration.spec.ts`) (create)
+- `apps/backend/src/contexts/platform/infrastructure/events/tenant-purge-root-requested-platform.handler.ts` (+ `.spec.ts`) (create)
+- `apps/backend/src/contexts/platform/application/ports/tenant-repository.port.ts` (modify — `delete(tenantId): Promise<string | null>`, returns the released slug), `infrastructure/repositories/typeorm-tenant.repository.ts` (+ spec), `infrastructure/repositories/caching-tenant.repository.ts` (+ spec: `scheduleAfterCommit` invalidation), `apps/backend/src/test/repositories/platform/in-memory-tenant.repository.ts` (modify)
+- Batched `deleteByTenantBatch(tenantId, limit)` on the existing Platform ports and their TypeORM adapters + in-memory twins (modify): `chatbot-message`, `chatbot-session`, `lead-form-submission` (question refs, answers, submissions: three methods), `lead-form-config`, `hotsite-config` (`CachingHotsiteConfigRepository` invalidates after commit)
+- `application/ports/frontend-revalidation.port.ts` (modify — add `revalidateOrThrow(slug)`), `infrastructure/adapters/frontend-revalidation.adapter.ts` (+ spec, negative paths: non-2xx, network error, success), `apps/backend/src/test/infrastructure/in-memory-frontend-revalidation.port.ts` (modify)
+- `apps/backend/src/contexts/platform/platform.module.ts` (modify — providers); `platform-settings.module.ts` (modify only if it must provide the changed tenant repository/revalidation port: it provides both, verify at implementation)
+- `apps/backend/src/test/utils/platform-integration-app.ts` (modify — a `withPurgeKit` option: `TenantPurgeKitModule` + a stub `TENANT_PURGE_DISPATCH_VALIDATOR`, a real `billing.tenant_purge_jobs` row through `TenantPurgeJobBuilder`, as `tenant-purge-work-world.ts` does)
+- `infra/terraform/pubsub-catalog.json` (modify, regenerated: new consumer on `TenantPurgeRootRequested`; the PR needs the `infra-app-mix-ok` label)
+- `apps/bff/src/shared/guards/active-staff.guard.ts` (comment at :93), `active-staff.guard.spec.ts` (:177), `apps/bff/src/features/staff/staff.controller.component.spec.ts` (:156) (modify — correct the stale "no hard-delete path" wording)
+- `docs/DOMAIN_EVENTS.md` (verify-only: the root consumer line already names Platform), `docs/DOMAIN_MODEL.md` (verify-only: no "root is never deleted" claim found), `docs/LOCK_CATALOG.md` (verify-only: no new explicit lock)
 
 **Acceptance criteria — product:**
 - [ ] After the purge completes the slug is free: `/{slug}` answers 404 and a new tenant can register the slug immediately (accepted impersonation risk, decision 7).
@@ -1372,17 +1375,32 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 
 **Acceptance criteria — technical:**
 - Unit:
-  - [ ] Child-first order; counts per table; the `tenants` row is deleted last; a re-run on a deleted tenant deletes nothing and still publishes completion
-  - [ ] The handler ignores `TenantPurgeRequested` for Platform (no PLATFORM handler on it) and prefixes errors `[PLATFORM]`
-- Integration:
-  - [ ] A tenant with chatbot sessions, lead forms and hotsite config is fully removed; `chatbot_provider_balance` untouched
-  - [ ] A batch failure rethrows and leaves the tenant row in place (the job stays `IN_PROGRESS`)
-  - [ ] Invalidation runs after commit. Retry failed revalidation without losing the slug. Warm ISR, delete, re-register immediately and confirm neither old content nor old authenticated sessions cross tenants.
+  - [ ] `purge-tenant-root.use-case.spec.ts`: child-first order (messages, sessions, question refs, answers, submissions, lead-form configs, hotsite configs), counts per table, the `tenants` row deleted last; a re-run on a deleted tenant deletes nothing, revalidates from the checkpoint slug and still completes
+  - [ ] `purge-tenant-root.use-case.spec.ts`: the slug captured by the delete survives the terminating zero-row batch (`nextCheckpoint` runs twice; the second call keeps the slug); an already-deleted root with no captured slug completes without revalidating
+  - [ ] `tenant-purge-root-requested-platform.handler.spec.ts`: subscribes only to `TenantPurgeRootRequested` with a literal `{ skipWhenSuspended: false }` (Platform has no handler on `TenantPurgeRequested`), passes `event.correlationId`, prefixes thrown errors `[PLATFORM]`
+  - [ ] `caching-tenant.repository.spec.ts`: `delete` invalidates the id entry after commit and not on rollback; `caching-hotsite-config` `deleteByTenantBatch` invalidates the same way
+  - [ ] `frontend-revalidation.adapter.spec.ts`: `revalidateOrThrow` throws on non-2xx and on a network error, resolves on success; `revalidate()` still swallows (negative guarantee, its 3 callers unchanged)
+  - [ ] Each `deleteByTenantBatch` unit spec respects `limit` and the `tenant_id` filter
+- Integration (`purge-tenant-root.use-case.integration.spec.ts`, real database, `withPurgeKit`):
+  - [ ] A tenant with chatbot sessions and messages, a lead form (config, submissions, answers, question refs) and a hotsite config is fully removed; `chatbot_provider_balance` is untouched
+  - [ ] A batch failure rethrows and leaves the `tenants` row in place (the job stays `IN_PROGRESS`)
+  - [ ] Revalidation runs after the delete commit with the captured slug; a first `revalidateOrThrow` failure nacks, the slug is still in the checkpoint, and the redelivery revalidates and finalizes (checkpoint cleared)
+  - [ ] The root event delivered twice after completion deletes once and re-emits the completion with a new `eventId`
+  - [ ] Re-registering the slug right after the purge gives a new tenant id; the old id's access decision stays denied; backend caches (`platform:tenant:<id>`, `platform:hotsite-config:modules-enabled:<id>`) never serve the old entries
 - Tenant isolation:
-  - [ ] Deleting tenant A's Platform data leaves tenant B's chatbot, lead forms, hotsite config and root untouched
-- E2E: none — covered by integration; spanning path is S24
+  - [ ] Deleting tenant A's Platform data leaves tenant B's chatbot, lead forms, hotsite config and `tenants` row untouched (same integration spec)
+- E2E: none. The warm-ISR and old-session crossing is proved in S24's spanning path (owner decision, 2026-12-20: strict retry, the stale window on a failed revalidation is bounded by the 300 s `HOTSITE_REVALIDATE_SECONDS` and accepted)
+- [ ] Post-merge (cannot run before the merge): the Foundation apply dispatch (`foundation-deploy.yml`, `apply=true`, from `main`) creates the push subscription and its `-dlq` for the new consumer in staging and prod; check the subscription, DLQ and IAM with `gcloud pubsub`
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-20):**
+- **Pattern:** participant kit (S04) + repository-port extension — force: one resumable, lease-protected, bounded erasure with the completion enqueued atomically, without a second protocol.
+- **Decisions:** 1. Revalidation shape → add `revalidateOrThrow(slug)` to the port, `revalidate()` stays best-effort (decided by: user; reviewer preferred an explicit result, user decided). 2. Slug-cache identity → strict retry, accept the stale window bounded by 300 s, no web change; the real crossing moves to S24 (decided by: user). 3. Root delete → `DELETE … WHERE id = :id RETURNING slug` in the same transaction as the checkpoint, no explicit lock (evidence: kit runBatch computes `nextCheckpoint` inside the batch transaction; reviewer-accepted). 4. The checkpoint must keep the slug across the zero-row terminating batch: `nextCheckpoint(0)` returns the existing checkpoint (reviewer-accepted, review Critical 1). 5. Child erasure → extend the existing ports, not a new erasure port, because the hotsite-config decorator owns cache invalidation (evidence: caching-hotsite-config.repository.ts:37-39). 6. Admission of PLATFORM after eight steps is the kit validator's job (billing-tenant-purge-dispatch-validator.ts:34-39), not re-checked in Platform. 7. A revalidation that never succeeds keeps the job `IN_PROGRESS` and stalled after 60 minutes until the web recovers or the operator retries (UC-149): accepted behaviour.
+- **Design review:** `PurgeTenantRootUseCase` → `TenantPurgeWorkService` (kit) · second adapter: in-memory repositories and `InMemoryFrontendRevalidationPort` · provided by `platform.module.ts` (`useClass`) · likely next changes: a new Platform table = one batch method + one `eraseTable` line; another revalidation consumer = none.
+- **Out of scope / Non-goals:** web cache identity binding, the ISR/JWT end-to-end crossing (S24), the Billing completion (S13), Platform data other than the seven tables and the root, a LOCK_CATALOG row (no new explicit lock; P-K1 first, the `DELETE` row lock last).
+- **Independent review:** Codex · 1 round · VERDICT BLOCKED_NEEDS_DECISION (2 critical, 2 important, 1 minor): the slug-overwrite and in-memory-fake findings accepted and reworked; the web-cache and revalidation-API points decided by the user; the DOMAIN_EVENTS minor accepted (verify-only).
+- **Not verified:** test builders for lead-form rows; whether `platform-settings.module.ts` needs the same provider change; whether any BFF/web path trusts a JWT `tenantSlug` alone (S24); the error classifier's handling of a revalidation `fetch` failure (assumed TRANSIENT, tenant-purge-error-classifier.ts:68).
 
 ---
 
