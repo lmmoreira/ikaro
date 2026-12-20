@@ -10,7 +10,7 @@ export type PurgeErrorClass =
 const MAX_CAUSE_DEPTH = 6;
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 // A constraint name is a schema identifier. Anything else (a driver quirk) is dropped, never recorded.
-const IDENTIFIER = /^[A-Za-z0-9_]{1,63}$/;
+const IDENTIFIER = /^\w{1,63}$/;
 
 const CLASS_23_CODES: Readonly<Record<string, PurgeFailureCode>> = {
   '23503': 'FK_VIOLATION',

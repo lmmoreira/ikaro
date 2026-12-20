@@ -21,7 +21,7 @@ export type OperatorAuditAction = (typeof OPERATOR_AUDIT_ACTIONS)[number];
  * Actions that record no reason (M27-S15): a retry is a fact, not a judgement, and a reason typed
  * by an operator is free text that never belongs in a purge audit row. Their payload is `{}`.
  */
-const ACTIONS_WITHOUT_REASON: readonly OperatorAuditAction[] = ['RETRY_PURGE'];
+const ACTIONS_WITHOUT_REASON: ReadonlySet<OperatorAuditAction> = new Set(['RETRY_PURGE']);
 
 /** `actor` is `VARCHAR(100)`. */
 export const OPERATOR_AUDIT_ACTOR_MAX_LENGTH = 100;
@@ -92,7 +92,7 @@ export class OperatorAudit {
         `actor must be at most ${OPERATOR_AUDIT_ACTOR_MAX_LENGTH} characters`,
       );
     }
-    if (ACTIONS_WITHOUT_REASON.includes(input.action)) {
+    if (ACTIONS_WITHOUT_REASON.has(input.action)) {
       if (reason.length > 0) {
         throw new OperatorAuditInvariantError(`${input.action} must not carry a reason`);
       }
@@ -126,7 +126,7 @@ export class OperatorAudit {
   }
 
   payload(): OperatorAuditPayload {
-    if (ACTIONS_WITHOUT_REASON.includes(this.action)) return { ...this.details };
+    if (ACTIONS_WITHOUT_REASON.has(this.action)) return { ...this.details };
     return { ...this.details, reason: this.reason };
   }
 }
