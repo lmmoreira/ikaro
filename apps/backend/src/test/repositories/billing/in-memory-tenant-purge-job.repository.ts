@@ -1,5 +1,6 @@
 import type { ITenantPurgeJobRepository } from '../../../contexts/billing/application/ports/tenant-purge-job-repository.port';
 import { PurgeInProgressError } from '../../../contexts/billing/domain/errors/purge.errors';
+import type { IClock } from '../../../shared/ports/clock.port';
 import type { TenantPurgeJob } from '../../../contexts/billing/domain/tenant-purge-job.aggregate';
 
 /**
@@ -9,6 +10,9 @@ import type { TenantPurgeJob } from '../../../contexts/billing/domain/tenant-pur
  */
 export class InMemoryTenantPurgeJobRepository implements ITenantPurgeJobRepository {
   readonly saved: TenantPurgeJob[] = [];
+
+  /** `clock` stamps `updatedAt` on every save, as the TypeORM adapter does. */
+  constructor(private readonly clock: IClock = { now: () => new Date() }) {}
 
   async findLatestByTenant(tenantId: string): Promise<TenantPurgeJob | null> {
     const jobs = this.saved.filter((job) => job.tenantId === tenantId);
@@ -35,6 +39,6 @@ export class InMemoryTenantPurgeJobRepository implements ITenantPurgeJobReposito
       if (inFlight) throw new PurgeInProgressError();
       this.saved.push(job);
     }
-    job.markPersisted();
+    job.markPersisted(this.clock.now());
   }
 }

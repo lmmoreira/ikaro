@@ -27,6 +27,13 @@ describe('typeorm tenant purge job mapper', () => {
     });
   });
 
+  it('reads updated_at back into the aggregate', () => {
+    const job = new TenantPurgeJobBuilder().build();
+    const entity = tenantPurgeJobToEntity(job, NOW);
+
+    expect(tenantPurgeJobToDomain(entity, []).updatedAt).toEqual(NOW);
+  });
+
   it('update set carries only the mutable columns', () => {
     const job = new TenantPurgeJobBuilder()
       .withStatus('FAILED')

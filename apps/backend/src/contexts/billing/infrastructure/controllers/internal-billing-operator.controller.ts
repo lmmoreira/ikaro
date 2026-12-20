@@ -38,6 +38,10 @@ import {
   ListTenantBillingStatusUseCaseResult,
 } from '../../application/use-cases/list-tenant-billing-status.use-case';
 import {
+  RetryTenantPurgeUseCase,
+  RetryTenantPurgeUseCaseResult,
+} from '../../application/use-cases/retry-tenant-purge.use-case';
+import {
   SetTenantExemptUseCase,
   SetTenantExemptUseCaseResult,
 } from '../../application/use-cases/set-tenant-exempt.use-case';
@@ -68,6 +72,7 @@ export class InternalBillingOperatorController {
     private readonly extendGrace: ExtendGraceUseCase,
     private readonly setTenantExempt: SetTenantExemptUseCase,
     private readonly listTenantBillingStatus: ListTenantBillingStatusUseCase,
+    private readonly retryPurge: RetryTenantPurgeUseCase,
   ) {}
 
   @Post('tenants/:tenantId/billing/suspend')
@@ -107,6 +112,18 @@ export class InternalBillingOperatorController {
     @Headers('x-correlation-id') correlationId: string,
   ): Promise<SetTenantExemptUseCaseResult> {
     return this.setTenantExempt.execute({ tenantId, correlationId, ...dto }).catch(mapBillingError);
+  }
+
+  // UC-149, CLI parity. The body keeps the verb's `{ operator, reason }` shape, but only `operator`
+  // is used: a retry records no reason, so the text is never persisted, emitted or logged.
+  @Post('tenants/:tenantId/billing/purge/retry')
+  @HttpCode(HttpStatus.ACCEPTED)
+  retryTenantPurge(
+    @Param('tenantId', CanonicalParseUUIDPipe) tenantId: string,
+    @Body(new ZodValidationPipe(OperatorActionSchema)) { operator }: OperatorActionDto,
+    @Headers('x-correlation-id') correlationId: string,
+  ): Promise<RetryTenantPurgeUseCaseResult> {
+    return this.retryPurge.execute({ tenantId, correlationId, operator }).catch(mapBillingError);
   }
 
   @Get('billing/tenants')

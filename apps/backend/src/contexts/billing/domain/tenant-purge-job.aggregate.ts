@@ -7,8 +7,9 @@ import {
 import type { PurgeReason } from '../../../shared/purge/purge-reason';
 import { IllegalPurgeJobTransitionError } from './errors/purge.errors';
 import { TenantPurgeStep } from './tenant-purge-step';
-import type {
-  CreateTenantPurgeJobInput,
+import {
+  PURGE_STALL_MINUTES,
+  type CreateTenantPurgeJobInput,
   PurgeJobStatus,
   PurgeStepCounts,
   PurgeStepMetadata,
@@ -36,6 +37,7 @@ export class TenantPurgeJob {
   private _status: PurgeJobStatus;
   private _completedAt: Date | null;
   private _lastError: string | null;
+  private _updatedAt: Date;
   private _isNew: boolean;
 
   private constructor(
@@ -43,13 +45,14 @@ export class TenantPurgeJob {
     readonly tenantId: string,
     readonly reason: PurgeReason,
     readonly requestedAt: Date,
-    props: Pick<TenantPurgeJobProps, 'status' | 'completedAt' | 'lastError'>,
+    props: Pick<TenantPurgeJobProps, 'status' | 'completedAt' | 'lastError' | 'updatedAt'>,
     steps: TenantPurgeStep[],
     isNew: boolean,
   ) {
     this._status = props.status;
     this._completedAt = props.completedAt;
     this._lastError = props.lastError;
+    this._updatedAt = new Date(props.updatedAt);
     this._steps = steps;
     this._pendingSteps = isNew ? [...steps] : [];
     this._isNew = isNew;
@@ -61,7 +64,7 @@ export class TenantPurgeJob {
       input.tenantId,
       input.reason,
       new Date(input.now),
-      { status: 'REQUESTED', completedAt: null, lastError: null },
+      { status: 'REQUESTED', completedAt: null, lastError: null, updatedAt: new Date(input.now) },
       [],
       true,
     );
@@ -91,6 +94,11 @@ export class TenantPurgeJob {
     return this._lastError;
   }
 
+  /** The persisted row's `updated_at`; the repository stamps it from the injected clock on every save. */
+  get updatedAt(): Date {
+    return new Date(this._updatedAt);
+  }
+
   get steps(): readonly TenantPurgeStep[] {
     return [...this._steps];
   }
@@ -105,10 +113,26 @@ export class TenantPurgeJob {
     return this._isNew;
   }
 
-  /** The repository calls this after a save: nothing is pending and the row exists. */
-  markPersisted(): void {
+  /** The repository calls this after a save with the instant it stamped: nothing is pending and the row exists. */
+  markPersisted(savedAt: Date): void {
     this._pendingSteps = [];
     this._isNew = false;
+    this._updatedAt = new Date(savedAt);
+  }
+
+  /**
+   * A job still in flight (`REQUESTED` or `IN_PROGRESS`) whose last progress is older than
+   * `PURGE_STALL_MINUTES`. Progress is the newest of the job row's `updated_at` and the work rows'
+   * `updated_at` (`latestWorkUpdatedAt`, `null` when it has no work yet), so a participant that
+   * keeps committing batches is never stalled. Strictly greater: exactly 60:00 is not stalled.
+   */
+  isStalled(now: Date, latestWorkUpdatedAt: Date | null): boolean {
+    if (this._status !== 'REQUESTED' && this._status !== 'IN_PROGRESS') return false;
+    const lastProgress = Math.max(
+      this._updatedAt.getTime(),
+      latestWorkUpdatedAt?.getTime() ?? Number.NEGATIVE_INFINITY,
+    );
+    return now.getTime() - lastProgress > PURGE_STALL_MINUTES * 60_000;
   }
 
   /**
@@ -132,7 +156,7 @@ export class TenantPurgeJob {
     return { recorded: true, rootRequestDue: this.nonRootStepsRecorded() === 8, completed: false };
   }
 
-  /** `REQUESTED | IN_PROGRESS → FAILED`: the progress monitor gave up (M27-S15 sets `lastError`'s content rules). */
+  /** `REQUESTED | IN_PROGRESS → FAILED`: a participant failed permanently; `lastError` is `[PARTICIPANT] CODE constraint`, never exception text. */
   markFailed(lastError: string): void {
     if (this._status !== 'REQUESTED' && this._status !== 'IN_PROGRESS') {
       throw new IllegalPurgeJobTransitionError(this._status, 'fail');

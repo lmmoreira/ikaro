@@ -1,14 +1,18 @@
 import { Provider, Type } from '@nestjs/common';
 import { TENANT_PURGE_DISPATCH_VALIDATOR } from '../../shared/ports/tenant-purge-dispatch-validator.port';
+import { TENANT_PURGE_FAILURE_RECORDER } from '../../shared/ports/tenant-purge-failure-recorder.port';
 import { OPERATOR_AUDIT_REPOSITORY } from './application/ports/operator-audit-repository.port';
 import { TENANT_PURGE_JOB_REPOSITORY } from './application/ports/tenant-purge-job-repository.port';
+import { RecordTenantPurgeFailureUseCase } from './application/use-cases/record-tenant-purge-failure.use-case';
 import { RecordTenantPurgeStepUseCase } from './application/use-cases/record-tenant-purge-step.use-case';
 import { RequestTenantPurgeUseCase } from './application/use-cases/request-tenant-purge.use-case';
+import { RetryTenantPurgeUseCase } from './application/use-cases/retry-tenant-purge.use-case';
 import { TenantPurgeContextCompletedHandler } from './infrastructure/events/tenant-purge-context-completed.handler';
 import { OperatorAuditEntity } from './infrastructure/entities/operator-audit.entity';
 import { TenantPurgeJobEntity } from './infrastructure/entities/tenant-purge-job.entity';
 import { TenantPurgeStepEntity } from './infrastructure/entities/tenant-purge-step.entity';
 import { BillingTenantPurgeDispatchValidator } from './infrastructure/purge/billing-tenant-purge-dispatch-validator';
+import { BillingTenantPurgeFailureRecorder } from './infrastructure/purge/billing-tenant-purge-failure-recorder';
 import { TypeOrmOperatorAuditRepository } from './infrastructure/repositories/typeorm-operator-audit.repository';
 import { TypeOrmTenantPurgeJobRepository } from './infrastructure/repositories/typeorm-tenant-purge-job.repository';
 
@@ -30,11 +34,22 @@ const providers: Provider[] = [
   // The purge coordinator (M27-S13): admission and step recording. No route calls the first yet.
   RequestTenantPurgeUseCase,
   RecordTenantPurgeStepUseCase,
+  // Failure recording and the operator retry (M27-S15); the handler base reaches the recorder
+  // through its token, the two operator controllers call the retry.
+  { provide: TENANT_PURGE_FAILURE_RECORDER, useClass: BillingTenantPurgeFailureRecorder },
+  RecordTenantPurgeFailureUseCase,
+  RetryTenantPurgeUseCase,
   TenantPurgeContextCompletedHandler,
 ];
 
 // What `BillingModule` exports of this persistence to the rest of the app (the purge kit reads the
-// dispatch validator through its token, M27-S04).
-const moduleExports: symbol[] = [TENANT_PURGE_DISPATCH_VALIDATOR];
+// dispatch validator through its token, M27-S04; every participant handler reads the failure
+// recorder through its token, M27-S15). `RetryTenantPurgeUseCase` is exported for the owner
+// operator controller, which lives in its own module (`BillingOwnerOperatorModule`).
+const moduleExports: (symbol | Type<unknown>)[] = [
+  TENANT_PURGE_DISPATCH_VALIDATOR,
+  TENANT_PURGE_FAILURE_RECORDER,
+  RetryTenantPurgeUseCase,
+];
 
 export const billingOperatorPersistence = { entities, providers, exports: moduleExports };

@@ -77,6 +77,14 @@ Content-Type: application/json
 
 { "reason": "paying on Friday", "graceUntil": "2030-01-01T00:00:00Z" }
 
+### Retry a failed or stalled purge (UC-149). 202; 409 unless the latest purge is FAILED or has made no progress for 60 minutes. No body: a retry records no reason
+POST {{baseUrl}}/billing/operator/accounts/{{accountId}}/purge/retry
+x-tenant-id: {{ownerTenantId}}
+x-actor-id: {{actorId}}
+x-actor-type: STAFF
+x-actor-role: MANAGER
+x-correlation-id: 01980000-0000-7000-8000-0000000000c2
+
 ### Set free access
 PUT {{baseUrl}}/billing/operator/accounts/{{accountId}}/exempt
 x-tenant-id: {{ownerTenantId}}

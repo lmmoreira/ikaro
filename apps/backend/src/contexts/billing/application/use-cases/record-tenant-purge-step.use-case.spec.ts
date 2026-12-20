@@ -168,7 +168,10 @@ describe('RecordTenantPurgeStepUseCase', () => {
       ignoredReason: 'WORK_NOT_COMPLETED',
     });
 
-    await work.createIfAbsent({ tenantId: job.tenantId, jobId: job.id, participant: 'BOOKING' });
+    await work.createIfAbsent(
+      { tenantId: job.tenantId, jobId: job.id, participant: 'BOOKING' },
+      new Date(),
+    );
     await expect(record(job, 'BOOKING')).resolves.toMatchObject({
       recorded: false,
       ignoredReason: 'WORK_NOT_COMPLETED',

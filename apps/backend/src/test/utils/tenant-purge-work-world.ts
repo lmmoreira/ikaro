@@ -18,8 +18,21 @@ import {
   ITenantPurgeWorkRepository,
   TENANT_PURGE_WORK_REPOSITORY,
 } from '../../shared/ports/tenant-purge-work-repository.port';
+import {
+  ITenantPurgeFailureRecorder,
+  TENANT_PURGE_FAILURE_RECORDER,
+} from '../../shared/ports/tenant-purge-failure-recorder.port';
+import { TenantPurgeRequested } from '../../shared/purge/events/tenant-purge-requested.event';
+import type { PurgeParticipant } from '../../shared/purge/purge-participants';
+import {
+  TenantPurgeParticipantHandler,
+  type TenantPurgePhaseEvent,
+} from '../../shared/purge/tenant-purge-participant.handler';
 import { TenantPurgeWorkService } from '../../shared/purge/tenant-purge-work.service';
-import type { TenantPurgeWorkKey } from '../../shared/purge/tenant-purge-work.types';
+import type {
+  ExecuteTenantPurgeWorkInput,
+  TenantPurgeWorkKey,
+} from '../../shared/purge/tenant-purge-work.types';
 import { FailingOnceOutboxPublisher } from '../infrastructure/failing-once-outbox-publisher';
 import type { RoutingInMemoryEventBus } from '../infrastructure/routing-in-memory-event-bus';
 import { createBillingIntegrationApp } from './billing-integration-app';
@@ -49,7 +62,50 @@ export interface TenantPurgeWorkWorld {
   clock: AdvanceableClock;
   /** A real table with a `tenant_id`, for erasure against Postgres. */
   probe(table: string): ProbeTable;
+  /** A participant handler running `work` through the real kit, recording a permanent failure on the real job. */
+  participant(
+    participant: PurgeParticipant,
+    work: ExecuteTenantPurgeWorkInput['work'],
+  ): TestParticipant;
   cleanup(): Promise<void>;
+}
+
+/** A participant handler the way S05-S12 write one, over the real kit and the real Billing recorder. */
+export interface TestParticipant {
+  /** Delivers `TenantPurgeRequested` for the key's job to the handler, as Pub/Sub would. */
+  deliver(key: TenantPurgeWorkKey, correlationId?: string): Promise<void>;
+}
+
+class WorldParticipantHandler extends TenantPurgeParticipantHandler<TenantPurgeWorkKey> {
+  constructor(
+    eventBus: RoutingInMemoryEventBus,
+    recorder: ITenantPurgeFailureRecorder,
+    private readonly service: TenantPurgeWorkService,
+    protected readonly participant: PurgeParticipant,
+    private readonly work: ExecuteTenantPurgeWorkInput['work'],
+  ) {
+    super(eventBus, recorder);
+  }
+
+  // Never subscribed: the world delivers events by hand, so no consumer name enters the catalog.
+  onModuleInit(): void {}
+
+  protected toInput(event: TenantPurgePhaseEvent): TenantPurgeWorkKey & { correlationId: string } {
+    return {
+      tenantId: event.tenantId,
+      jobId: event.data.purgeJobId,
+      participant: this.participant,
+      correlationId: event.correlationId,
+    };
+  }
+
+  protected execute(input: TenantPurgeWorkKey & { correlationId: string }): Promise<unknown> {
+    return this.service.execute({
+      ...input,
+      phase: { kind: 'REQUESTED', reason: 'OPERATOR_REQUEST' },
+      work: this.work,
+    });
+  }
 }
 
 export interface ProbeTable {
@@ -108,6 +164,24 @@ export async function createTenantPurgeWorkWorld(): Promise<TenantPurgeWorkWorld
         return result[0]?.n ?? 0;
       },
     }),
+    participant: (participant, work) => {
+      const handler = new WorldParticipantHandler(
+        eventBus,
+        app.get<ITenantPurgeFailureRecorder>(TENANT_PURGE_FAILURE_RECORDER),
+        app.get(TenantPurgeWorkService),
+        participant,
+        work,
+      );
+      return {
+        deliver: (key, correlationId = 'corr-participant') =>
+          handler.handle(
+            new TenantPurgeRequested(key.tenantId, correlationId, {
+              purgeJobId: key.jobId,
+              reason: 'OPERATOR_REQUEST',
+            }),
+          ),
+      };
+    },
     workRepo: app.get<ITenantPurgeWorkRepository>(TENANT_PURGE_WORK_REPOSITORY),
     jobRepo,
     txManager: app.get<ITransactionManager>(TRANSACTION_MANAGER),

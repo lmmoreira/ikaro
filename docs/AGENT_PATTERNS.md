@@ -1131,7 +1131,9 @@ Each bounded context erases its own tenant data when a purge phase event arrives
 ```ts
 // 1. The handler: extends TenantPurgeParticipantHandler, calls exactly one use case.
 //    It spells out its own literal subscribe() so the Pub/Sub catalog generator and the
-//    suspension detector see it; the base class never subscribes.
+//    suspension detector see it; the base class never subscribes. The base's constructor takes
+//    the event bus and the failure recorder (TENANT_PURGE_FAILURE_RECORDER): a subclass passes both
+//    to super(), and the base records a permanent error on the job and acknowledges (M27-S15).
 onModuleInit(): void {
   this.eventBus.subscribe(TenantPurgeRequested.name, (e) => this.handle(e), CONSUMER_NAME,
     { skipWhenSuspended: false });

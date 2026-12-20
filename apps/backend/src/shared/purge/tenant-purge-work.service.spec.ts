@@ -102,7 +102,6 @@ describe('TenantPurgeWorkService', () => {
     expect(row?.completedAt).not.toBeNull();
     expect(row?.checkpoint).toEqual({});
     expect(row?.leaseExpiresAt).toBeNull();
-    expect(row?.nextDueAt).toBeNull();
     expect(completions(outbox)).toHaveLength(1);
     expect(completions(outbox)[0]?.data).toMatchObject({
       purgeJobId: jobId,
@@ -187,7 +186,6 @@ describe('TenantPurgeWorkService', () => {
     expect(row?.counts).toEqual({ bookings: 10 });
     expect(row?.completedAt).toBeNull();
     expect(row?.leaseExpiresAt).toBeNull();
-    expect(row?.nextDueAt).not.toBeNull();
     expect(completions(outbox)).toHaveLength(0);
     expect(outbox.published).toHaveLength(1);
     const continuation = outbox.published[0] as TenantPurgeRequested;
@@ -253,7 +251,7 @@ describe('TenantPurgeWorkService', () => {
     expect((outbox.published[0] as TenantPurgeRootRequested).data).toEqual({ purgeJobId: jobId });
   });
 
-  it('a delivery with a live lease is BUSY: acknowledged without work, next_due_at stays set', async () => {
+  it('a delivery with a live lease is BUSY: acknowledged without work, the lease stays', async () => {
     const { service, repo, outbox } = build();
     const live = new TenantPurgeWorkRecordBuilder()
       .withTenantId(tenantId)
@@ -261,7 +259,6 @@ describe('TenantPurgeWorkService', () => {
       .withLease(3, 1)
       .build();
     live.leaseExpiresAt = new Date('2026-12-01T10:01:00.000Z');
-    live.nextDueAt = live.leaseExpiresAt;
     repo.seed(live);
     let ran = false;
     const result = await service.execute(
@@ -272,7 +269,7 @@ describe('TenantPurgeWorkService', () => {
     expect(result).toEqual({ status: 'BUSY' });
     expect(ran).toBe(false);
     expect(repo.get(key)?.leaseGeneration).toBe(3);
-    expect(repo.get(key)?.nextDueAt).toEqual(live.leaseExpiresAt);
+    expect(repo.get(key)?.leaseExpiresAt).toEqual(live.leaseExpiresAt);
     expect(outbox.published).toHaveLength(0);
   });
 

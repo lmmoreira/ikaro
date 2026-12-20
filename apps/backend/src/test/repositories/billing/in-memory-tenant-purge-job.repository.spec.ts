@@ -1,6 +1,7 @@
 import { PurgeInProgressError } from '../../../contexts/billing/domain/errors/purge.errors';
 import { TenantPurgeJob } from '../../../contexts/billing/domain/tenant-purge-job.aggregate';
 import { TenantPurgeJobBuilder } from '../../builders/billing';
+import { AdvanceableClock } from '../../infrastructure/advanceable-clock';
 import { InMemoryTenantPurgeJobRepository } from './in-memory-tenant-purge-job.repository';
 
 const NOW = new Date('2026-12-14T12:00:00.000Z');
@@ -10,6 +11,17 @@ describe('InMemoryTenantPurgeJobRepository', () => {
 
   beforeEach(() => {
     repo = new InMemoryTenantPurgeJobRepository();
+  });
+
+  it('stamps updatedAt from the injected clock on every save', async () => {
+    const clock = new AdvanceableClock(NOW);
+    const stamped = new InMemoryTenantPurgeJobRepository(clock);
+    const job = TenantPurgeJob.create({ tenantId: 't-1', reason: 'SUSPENSION_AGE', now: NOW });
+    clock.advanceMs(90_000);
+
+    await stamped.save(job);
+
+    expect(job.updatedAt).toEqual(new Date(NOW.getTime() + 90_000));
   });
 
   it("findById returns the tenant's own job by id and null for another tenant's id", async () => {

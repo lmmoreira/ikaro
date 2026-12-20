@@ -65,6 +65,10 @@ import {
   ListOperatorPricesUseCaseResult,
 } from '../../application/use-cases/list-operator-prices.use-case';
 import {
+  RetryTenantPurgeUseCase,
+  RetryTenantPurgeUseCaseResult,
+} from '../../application/use-cases/retry-tenant-purge.use-case';
+import {
   ScheduleFeaturePriceVersionPreviewResult,
   ScheduleFeaturePriceVersionUseCase,
   ScheduleFeaturePriceVersionUseCaseResult,
@@ -110,6 +114,7 @@ export class BillingOwnerOperatorController {
     private readonly createFeaturePrice: CreateFeaturePriceUseCase,
     private readonly adjustFeaturePrices: AdjustFeaturePricesUseCase,
     private readonly scheduleFeaturePriceVersion: ScheduleFeaturePriceVersionUseCase,
+    private readonly retryPurge: RetryTenantPurgeUseCase,
   ) {}
 
   @Get('accounts')
@@ -163,6 +168,19 @@ export class BillingOwnerOperatorController {
   ): Promise<SetTenantExemptUseCaseResult> {
     return this.setTenantExempt
       .execute({ tenantId, correlationId, ...dto, operator: this.operator() })
+      .catch(mapBillingError);
+  }
+
+  // UC-149: resumes a failed or stalled purge. No body: a retry records no reason, so no free text
+  // can reach the audit row, an event or a log. `202`: the work resumes asynchronously.
+  @Post('accounts/:tenantId/purge/retry')
+  @HttpCode(HttpStatus.ACCEPTED)
+  retryTenantPurge(
+    @Param('tenantId', CanonicalParseUUIDPipe) tenantId: string,
+    @Headers('x-correlation-id') correlationId: string,
+  ): Promise<RetryTenantPurgeUseCaseResult> {
+    return this.retryPurge
+      .execute({ tenantId, correlationId, operator: this.operator() })
       .catch(mapBillingError);
   }
 

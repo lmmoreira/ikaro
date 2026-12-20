@@ -9,11 +9,7 @@ import { ITransactionManager, TRANSACTION_MANAGER } from '../ports/transaction-m
 import { TenantPurgeRequested } from './events/tenant-purge-requested.event';
 import { TenantPurgeRootRequested } from './events/tenant-purge-root-requested.event';
 import { TenantPurgeCompletionPublisher } from './tenant-purge-completion.publisher';
-import {
-  PURGE_CONTINUATION_RESUME_DELAY_MS,
-  PURGE_LEASE_TTL_MS,
-  PURGE_RESULT_MAX_BYTES,
-} from './tenant-purge-kit.constants';
+import { PURGE_LEASE_TTL_MS, PURGE_RESULT_MAX_BYTES } from './tenant-purge-kit.constants';
 import {
   TenantPurgeInvalidWorkValueError,
   TenantPurgeLeaseLostError,
@@ -46,8 +42,8 @@ export class TenantPurgeWorkTransitions {
 
   /**
    * Creates the row if this is the first delivery, then takes the lease. A completed row replays
-   * its stored result with a new event ID; a live lease is `BUSY` (the holder, or the progress
-   * monitor through `next_due_at`, finishes the work).
+   * its stored result with a new event ID; a live lease is `BUSY` (the holder finishes the work, or
+   * the operator's retry resumes it once the job shows as stalled).
    */
   claim(key: TenantPurgeWorkKey, correlationId: string): Promise<ClaimOutcome> {
     return this.txManager.run(async () => {
@@ -64,7 +60,6 @@ export class TenantPurgeWorkTransitions {
       }
       row.leaseGeneration += 1;
       row.leaseExpiresAt = new Date(now.getTime() + PURGE_LEASE_TTL_MS);
-      row.nextDueAt = row.leaseExpiresAt;
       await this.repo.save(row, now);
       return { kind: 'CLAIMED', record: row } as const;
     });
@@ -102,7 +97,6 @@ export class TenantPurgeWorkTransitions {
       row.completedAt = now;
       row.checkpoint = {};
       row.leaseExpiresAt = null;
-      row.nextDueAt = null;
       await this.repo.save(row, now);
       await this.publishCompletion(key, correlationId, row);
     });
@@ -121,7 +115,6 @@ export class TenantPurgeWorkTransitions {
       const now = this.clock.now();
       if (checkpoint) row.checkpoint = checkpoint;
       row.leaseExpiresAt = null;
-      row.nextDueAt = new Date(now.getTime() + PURGE_CONTINUATION_RESUME_DELAY_MS);
       await this.repo.save(row, now);
       await this.outbox.publish(this.phaseEvent(key, correlationId, phase));
     });
@@ -133,7 +126,6 @@ export class TenantPurgeWorkTransitions {
       const row = await this.lockOwned(key, generation);
       const now = this.clock.now();
       row.leaseExpiresAt = null;
-      row.nextDueAt = now;
       await this.repo.save(row, now);
     });
   }

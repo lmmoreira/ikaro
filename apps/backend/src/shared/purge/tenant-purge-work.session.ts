@@ -154,7 +154,6 @@ export class TenantPurgeWorkSessionImpl implements TenantPurgeWorkSession {
       const changed = await change(locked);
       const now = this.deps.clock.now();
       locked.leaseExpiresAt = new Date(now.getTime() + PURGE_LEASE_TTL_MS);
-      locked.nextDueAt = locked.leaseExpiresAt;
       await this.deps.repo.save(locked, now);
       return { result: changed, row: locked };
     });

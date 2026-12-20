@@ -106,7 +106,6 @@ describe('TenantPurgeWorkService (integration)', () => {
     expect(row).toMatchObject({
       checkpoint: {},
       lease_expires_at: null,
-      next_due_at: null,
       result: { counts: {}, metadata: { note: 'ok' } },
     });
     expect(row?.completed_at).toBeInstanceOf(Date);
@@ -194,7 +193,6 @@ describe('TenantPurgeWorkService (integration)', () => {
 
     const row = await world.workRow(key);
     expect(row).toMatchObject({ lease_expires_at: null, completed_at: null });
-    expect(row?.next_due_at).toBeInstanceOf(Date);
     expect(row?.checkpoint).toEqual({ lastBatch: 2 });
     expect(await completions(key)).toHaveLength(0);
     const [continuation] = await continuations(key);
@@ -241,7 +239,7 @@ describe('TenantPurgeWorkService (integration)', () => {
     expect(await completions(key)).toHaveLength(0);
   });
 
-  it('a_duplicate_during_a_live_lease_is_acknowledged_and_next_due_at_stays_set', async () => {
+  it('a_duplicate_during_a_live_lease_is_acknowledged_and_the_lease_stays', async () => {
     const key = await world.seedJob();
     let duplicate: unknown;
     await run(key, async () => {
@@ -249,8 +247,7 @@ describe('TenantPurgeWorkService (integration)', () => {
         throw new Error('the duplicate must not run');
       });
       const row = await world.workRow(key);
-      expect(row?.next_due_at).toEqual(row?.lease_expires_at);
-      expect(row?.next_due_at).not.toBeNull();
+      expect(row?.lease_expires_at).not.toBeNull();
     });
     expect(duplicate).toEqual({ status: 'BUSY' });
   });

@@ -16,7 +16,6 @@ export class TenantPurgeWorkRecordBuilder {
   private checkpoint: Record<string, unknown> = {};
   private leaseGeneration = 0;
   private leaseExpiresAt: Date | null = null;
-  private nextDueAt: Date | null = null;
   private result: TenantPurgeWorkResult | null = null;
   private completedAt: Date | null = null;
 
@@ -58,7 +57,6 @@ export class TenantPurgeWorkRecordBuilder {
   withLease(generation: number, expiresInMs: number): this {
     this.withLeaseGeneration(generation);
     this.leaseExpiresAt = new Date(Date.now() + expiresInMs);
-    this.nextDueAt = this.leaseExpiresAt;
     return this;
   }
 
@@ -66,7 +64,6 @@ export class TenantPurgeWorkRecordBuilder {
     this.result = result;
     this.completedAt = new Date(Date.now() - 1000);
     this.leaseExpiresAt = null;
-    this.nextDueAt = null;
     return this;
   }
 
@@ -80,7 +77,6 @@ export class TenantPurgeWorkRecordBuilder {
       checkpoint: this.checkpoint,
       leaseGeneration: this.leaseGeneration,
       leaseExpiresAt: this.leaseExpiresAt,
-      nextDueAt: this.nextDueAt,
       result: this.result,
       completedAt: this.completedAt,
     };

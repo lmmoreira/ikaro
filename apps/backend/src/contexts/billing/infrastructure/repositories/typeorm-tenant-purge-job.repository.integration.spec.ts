@@ -12,6 +12,8 @@ import {
   TenantPurgeJobEntityBuilder,
   TenantPurgeStepEntityBuilder,
 } from '../../../../test/builders/billing';
+import { AdvanceableClock } from '../../../../shared/infrastructure/clock/advanceable-clock.adapter';
+import { CLOCK } from '../../../../shared/ports/clock.port';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import {
   ITenantPurgeJobRepository,
@@ -63,6 +65,40 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('stamps updated_at from the injected clock on every save, and the aggregate carries it back', async () => {
+    const clock = app.get<AdvanceableClock>(CLOCK);
+    try {
+      const tenantId = newTenant();
+      const job = newJob(tenantId);
+      await repo.save(job);
+      const first = (await repo.findById(tenantId, job.id))!.updatedAt;
+      expect(job.updatedAt).toEqual(first);
+
+      clock.advanceBy(2 * 60 * 60 * 1000);
+      await txManager.run(async () => {
+        const locked = await repo.findByIdForUpdate(tenantId, job.id);
+        await repo.save(locked!);
+      });
+
+      const second = (await repo.findById(tenantId, job.id))!.updatedAt;
+      expect(second.getTime() - first.getTime()).toBeGreaterThanOrEqual(2 * 60 * 60 * 1000);
+    } finally {
+      clock.reset();
+    }
+  });
+
+  it('operator_audit accepts RETRY_PURGE and still refuses an unknown action (migration 1748500000060)', async () => {
+    const tenantId = newTenant();
+    const insert = (action: string) =>
+      ds.query(
+        `INSERT INTO "billing"."operator_audit" ("id", "tenant_id", "actor", "action", "payload", "occurred_at") VALUES ($1, $2, 'ana', $3, '{}'::jsonb, now())`,
+        [uuidv7(), tenantId, action],
+      );
+    await expect(insert('RETRY_PURGE')).resolves.toBeDefined();
+    await expect(insert('DEACTIVATE_TENANT')).rejects.toThrow(/CHK_billing_operator_audit_action/);
+    await ds.query(`DELETE FROM "billing"."operator_audit" WHERE "tenant_id" = $1`, [tenantId]);
   });
 
   it('persists a new job and reads it back as the latest of its tenant', async () => {
@@ -346,6 +382,7 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
           requestedAt: T0,
           completedAt: null,
           lastError: null,
+          updatedAt: T0,
           steps: [],
         });
         stale.recordStep('BOOKING', T0, { counts: { rows: 99 } });
@@ -403,6 +440,7 @@ describe('TypeOrmTenantPurgeJobRepository (integration)', () => {
         requestedAt: T0,
         completedAt: null,
         lastError: null,
+        updatedAt: T0,
         steps: [],
       });
       forged.markFailed('FORGED');

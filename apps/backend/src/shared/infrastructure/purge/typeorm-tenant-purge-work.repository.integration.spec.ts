@@ -38,6 +38,33 @@ describe('TypeOrmTenantPurgeWorkRepository (integration)', () => {
     });
   });
 
+  it('latestUpdatedAt is the maximum across the job participants, null with none, null for another tenant job', async () => {
+    const key = await world.seedJob('BOOKING');
+    const other = { ...key, participant: 'STAFF' as const };
+    expect(await world.workRepo.latestUpdatedAt(key.tenantId, key.jobId)).toBeNull();
+
+    const early = new Date('2026-12-01T10:00:00.000Z');
+    const late = new Date('2026-12-01T11:30:00.000Z');
+    await world.workRepo.createIfAbsent(key, late);
+    await world.workRepo.createIfAbsent(other, early);
+
+    expect(await world.workRepo.latestUpdatedAt(key.tenantId, key.jobId)).toEqual(late);
+    const stranger = await world.seedJob();
+    expect(await world.workRepo.latestUpdatedAt(stranger.tenantId, key.jobId)).toBeNull();
+    expect(await world.workRepo.latestUpdatedAt(key.tenantId, stranger.jobId)).toBeNull();
+  });
+
+  it('the table no longer has next_due_at or its two partial indexes (migration 1748500000061)', async () => {
+    const columns = (await world.ds.query(
+      `SELECT 1 FROM information_schema.columns WHERE table_schema = 'shared' AND table_name = 'tenant_purge_work' AND column_name = 'next_due_at'`,
+    )) as unknown[];
+    const indexes = (await world.ds.query(
+      `SELECT 1 FROM pg_indexes WHERE schemaname = 'shared' AND tablename = 'tenant_purge_work' AND indexname IN ('IDX_shared_tenant_purge_work_due', 'IDX_shared_tenant_purge_work_lease')`,
+    )) as unknown[];
+    expect(columns).toHaveLength(0);
+    expect(indexes).toHaveLength(0);
+  });
+
   it('round-trips every mutable field through findForUpdate and save', async () => {
     const key = await world.seedJob('STORAGE');
     await world.workRepo.createIfAbsent(key, now);
@@ -50,7 +77,6 @@ describe('TypeOrmTenantPurgeWorkRepository (integration)', () => {
       row.checkpoint = { cursor: 'abc' };
       row.leaseGeneration = 4;
       row.leaseExpiresAt = lease;
-      row.nextDueAt = lease;
       await world.workRepo.save(row, now);
     });
     const reread = await world.txManager.run(() => world.workRepo.findForUpdate(key));
@@ -61,7 +87,6 @@ describe('TypeOrmTenantPurgeWorkRepository (integration)', () => {
       checkpoint: { cursor: 'abc' },
       leaseGeneration: 4,
       leaseExpiresAt: lease,
-      nextDueAt: lease,
       result: null,
       completedAt: null,
     });

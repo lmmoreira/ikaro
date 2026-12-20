@@ -32,8 +32,6 @@ export interface TenantPurgeWorkRecord extends TenantPurgeWorkKey {
   checkpoint: Record<string, unknown>;
   leaseGeneration: number;
   leaseExpiresAt: Date | null;
-  /** The next moment the progress monitor (S15) may resume this work; null once completed. */
-  nextDueAt: Date | null;
   result: TenantPurgeWorkResult | null;
   completedAt: Date | null;
 }
@@ -50,6 +48,21 @@ export interface TenantPurgeDispatchRequest extends TenantPurgeWorkKey {
   /** Present for tracing only; the decision never depends on it. */
   correlationId?: string;
 }
+
+/**
+ * Why a participant's work can never succeed as it stands (M27-S15): a short code, never exception
+ * text. `INVARIANT` is a kit shape error (a value the work table refuses, a bad batch result).
+ */
+export const PURGE_FAILURE_CODES = [
+  'DATA_ERROR',
+  'FK_VIOLATION',
+  'CHECK_VIOLATION',
+  'UNIQUE_VIOLATION',
+  'NOT_NULL_VIOLATION',
+  'SCHEMA_ERROR',
+  'INVARIANT',
+] as const;
+export type PurgeFailureCode = (typeof PURGE_FAILURE_CODES)[number];
 
 /** What the participant's work callback returns once every postcondition is verified. */
 export interface TenantPurgeWorkFinal {

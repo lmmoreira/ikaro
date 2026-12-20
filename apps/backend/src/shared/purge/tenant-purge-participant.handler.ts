@@ -1,9 +1,14 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { AppLogger } from '../observability/app-logger';
 import { EVENT_BUS, IEventBus } from '../ports/event-bus.port';
+import {
+  ITenantPurgeFailureRecorder,
+  TENANT_PURGE_FAILURE_RECORDER,
+} from '../ports/tenant-purge-failure-recorder.port';
 import type { TenantPurgeRequested } from './events/tenant-purge-requested.event';
 import type { TenantPurgeRootRequested } from './events/tenant-purge-root-requested.event';
 import type { PurgeParticipant } from './purge-participants';
+import { classifyPurgeError, type PurgeErrorClass } from './tenant-purge-error-classifier';
 import { TenantPurgeParticipantError } from './tenant-purge-work.errors';
 
 export type TenantPurgePhaseEvent = TenantPurgeRequested | TenantPurgeRootRequested;
@@ -16,8 +21,15 @@ export type TenantPurgePhaseEvent = TenantPurgeRequested | TenantPurgeRootReques
  * { skipWhenSuspended: false })` in `onModuleInit()`: the Pub/Sub catalog generator and the
  * `event-handler-suspension-declaration` detector read that exact call site, so this base never
  * subscribes (same reason as `AuditLogHandlerBase`). The handler class name must be unique across
- * the codebase. Errors leave prefixed `[PARTICIPANT]` (discovery decision 16) with the original as
- * `cause`, so Pub/Sub nacks and redelivers.
+ * the codebase.
+ *
+ * A thrown error is classified (`classifyPurgeError`, M27-S15). A **permanent** one (a data,
+ * integrity or schema error, or a kit shape error) can never succeed on redelivery: the handler
+ * records it on the job through `ITenantPurgeFailureRecorder` (Billing owns the job) and
+ * acknowledges, the one purge-specific exception to "handle() rethrows". Every other error is
+ * **transient**: it leaves prefixed `[PARTICIPANT]` (discovery decision 16) with the original as
+ * `cause`, so Pub/Sub nacks and redelivers. If the recorder itself fails, the original error is
+ * rethrown the same way, so nothing is lost. The full exception goes to the log only.
  */
 @Injectable()
 export abstract class TenantPurgeParticipantHandler<TInput> implements OnModuleInit {
@@ -25,7 +37,11 @@ export abstract class TenantPurgeParticipantHandler<TInput> implements OnModuleI
 
   protected abstract readonly participant: PurgeParticipant;
 
-  constructor(@Inject(EVENT_BUS) protected readonly eventBus: IEventBus) {}
+  constructor(
+    @Inject(EVENT_BUS) protected readonly eventBus: IEventBus,
+    @Inject(TENANT_PURGE_FAILURE_RECORDER)
+    private readonly failureRecorder: ITenantPurgeFailureRecorder,
+  ) {}
 
   abstract onModuleInit(): void;
 
@@ -39,12 +55,50 @@ export abstract class TenantPurgeParticipantHandler<TInput> implements OnModuleI
     try {
       await this.execute(this.toInput(event));
     } catch (error) {
-      this.logger.error(
-        `${this.constructor.name} failed — will nack for retry`,
-        error instanceof Error ? error.stack : String(error),
-        { tenantId: event.tenantId, correlationId: event.correlationId },
-      );
+      const context = {
+        tenantId: event.tenantId,
+        purgeJobId: event.data.purgeJobId,
+        correlationId: event.correlationId,
+      };
+      const stack = error instanceof Error ? error.stack : String(error);
+      const classified = classifyPurgeError(error);
+      if (classified.kind === 'PERMANENT' && (await this.recordPermanent(event, classified))) {
+        this.logger.error(
+          `${this.constructor.name} failed permanently — job marked failed`,
+          stack,
+          {
+            ...context,
+            code: classified.code,
+          },
+        );
+        return;
+      }
+      this.logger.error(`${this.constructor.name} failed — will nack for retry`, stack, context);
       throw new TenantPurgeParticipantError(this.participant, error);
+    }
+  }
+
+  /** True once the failure is on the job; false when the recorder failed (the caller rethrows). */
+  private async recordPermanent(
+    event: TenantPurgePhaseEvent,
+    failure: Extract<PurgeErrorClass, { kind: 'PERMANENT' }>,
+  ): Promise<boolean> {
+    try {
+      await this.failureRecorder.record({
+        tenantId: event.tenantId,
+        jobId: event.data.purgeJobId,
+        participant: this.participant,
+        code: failure.code,
+        ...(failure.constraint === undefined ? {} : { constraint: failure.constraint }),
+      });
+      return true;
+    } catch (recorderError) {
+      this.logger.error(
+        `${this.constructor.name} could not record the failure`,
+        recorderError instanceof Error ? recorderError.stack : String(recorderError),
+        { tenantId: event.tenantId, purgeJobId: event.data.purgeJobId },
+      );
+      return false;
     }
   }
 }

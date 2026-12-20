@@ -103,7 +103,8 @@ describe('TypeOrmTenantPurgeWorkRepository', () => {
     expect(params.slice(0, 3)).toEqual([record.tenantId, record.jobId, record.participant]);
     expect(params[3]).toBe('{"t":3}');
     expect(params[6]).toBe(2);
-    expect(params[9]).toBeNull();
-    expect(params[11]).toBe(now);
+    expect(params[8]).toBeNull();
+    expect(params).toHaveLength(11);
+    expect(params[10]).toBe(now);
   });
 });

@@ -42,13 +42,14 @@ describe('OperatorAudit', () => {
       expect(audit.payload()).toEqual({ reason: 'abuse report' });
     });
 
-    it('knows exactly five actions: the operator can no longer deactivate a tenant (M27-S03e)', () => {
+    it('knows exactly six actions: no deactivate (M27-S03e), and a retry of a purge (M27-S15)', () => {
       expect([...OPERATOR_AUDIT_ACTIONS]).toEqual([
         'GRACE',
         'SUSPEND',
         'UNSUSPEND',
         'SET_EXEMPT',
         'DELETE_TENANT',
+        'RETRY_PURGE',
       ]);
     });
 
@@ -117,6 +118,35 @@ describe('OperatorAudit', () => {
       expect(() => OperatorAudit.record(input({ details: { note: multibyte } }))).toThrow(
         OperatorAuditInvariantError,
       );
+    });
+  });
+
+  describe('RETRY_PURGE', () => {
+    it('records with no reason and an empty payload', () => {
+      const audit = OperatorAudit.record({
+        tenantId: 'tenant-1',
+        actor: 'ops@ikaro',
+        action: 'RETRY_PURGE',
+        now: new Date('2026-12-01T10:00:00.000Z'),
+      });
+
+      expect(audit.reason).toBe('');
+      expect(audit.payload()).toEqual({});
+    });
+
+    it('rejects a reason: free text never reaches a purge audit row', () => {
+      expect(() =>
+        OperatorAudit.record(input({ action: 'RETRY_PURGE', reason: 'maria@example.com' })),
+      ).toThrow(OperatorAuditInvariantError);
+    });
+
+    it('every other action still rejects a missing reason', () => {
+      const others = OPERATOR_AUDIT_ACTIONS.filter((action) => action !== 'RETRY_PURGE');
+      for (const action of others) {
+        expect(() => OperatorAudit.record(input({ action, reason: undefined }))).toThrow(
+          OperatorAuditInvariantError,
+        );
+      }
     });
   });
 

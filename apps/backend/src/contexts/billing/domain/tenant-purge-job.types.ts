@@ -10,6 +10,12 @@ export type PurgeStepCounts = Readonly<Record<string, number>>;
 /** A participant-defined, free-form plain object (PROVIDER: `{ warning, chargeIds }`). */
 export type PurgeStepMetadata = Readonly<Record<string, unknown>>;
 
+/**
+ * A purge with no committed progress for this long is shown as stalled and may be retried by the
+ * operator (UC-149). One constant, one file; the comparison is strictly greater.
+ */
+export const PURGE_STALL_MINUTES = 60;
+
 export interface TenantPurgeStepProps {
   participant: PurgeParticipant;
   completedAt: Date;
@@ -25,6 +31,8 @@ export interface TenantPurgeJobProps {
   requestedAt: Date;
   completedAt: Date | null;
   lastError: string | null;
+  /** The job row's `updated_at`: moved by the request, every recorded step and every retry. */
+  updatedAt: Date;
   steps: readonly TenantPurgeStepProps[];
 }
 

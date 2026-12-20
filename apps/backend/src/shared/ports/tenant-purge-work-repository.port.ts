@@ -21,6 +21,13 @@ export interface ITenantPurgeWorkRepository {
   /** `FOR UPDATE`; throws outside a transaction. `null` when no row exists for the key. */
   findForUpdate(key: TenantPurgeWorkKey): Promise<TenantPurgeWorkRecord | null>;
 
+  /**
+   * The newest `updated_at` over the job's work rows (every committed batch, claim and release moves
+   * it), or `null` when the job has none. Read with no lock by the stall predicate (M27-S15). The key
+   * carries the tenant, so another tenant's job answers `null`.
+   */
+  latestUpdatedAt(tenantId: string, jobId: string): Promise<Date | null>;
+
   /** Writes every mutable field of a record loaded with `findForUpdate`, in the same transaction. */
   save(record: TenantPurgeWorkRecord, now: Date): Promise<void>;
 }

@@ -1,3 +1,7 @@
+import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
+import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
+import { InMemoryTenantPurgeWorkRepository } from '../../../../test/infrastructure/in-memory-tenant-purge-work.repository';
+import { RetryTenantPurgeUseCase } from '../../application/use-cases/retry-tenant-purge.use-case';
 import { InMemoryTenantPurgeJobRepository } from '../../../../test/repositories/billing/in-memory-tenant-purge-job.repository';
 import { InternalApiGuard } from '../../../../shared/guards/internal-api.guard';
 import { PlatformAdminGuard } from '../../../../shared/guards/platform-admin.guard';
@@ -24,12 +28,17 @@ const BODY = { operator: 'Ana Souza', reason: 'abuse report' };
 describe('InternalBillingOperatorController', () => {
   let subscriptions: InMemorySubscriptionRepository;
   let controller: InternalBillingOperatorController;
+  let purgeJobs: InMemoryTenantPurgeJobRepository;
+  let audits: InMemoryOperatorAuditRepository;
+  let outbox: InMemoryOutboxPublisher;
 
   beforeEach(() => {
     subscriptions = new InMemorySubscriptionRepository();
-    const audits = new InMemoryOperatorAuditRepository();
+    audits = new InMemoryOperatorAuditRepository();
     const tx = new InMemoryTransactionManager();
     const clock = new AdvanceableClock(NOW);
+    purgeJobs = new InMemoryTenantPurgeJobRepository(clock);
+    outbox = new InMemoryOutboxPublisher(tx);
     controller = new InternalBillingOperatorController(
       new SuspendTenantByOperatorUseCase(
         subscriptions,
@@ -64,6 +73,14 @@ describe('InternalBillingOperatorController', () => {
         { execute: jest.fn() } as unknown as ProviderChargeCancellationService,
       ),
       new ListTenantBillingStatusUseCase(subscriptions, new InMemoryChargeRepository(), clock),
+      new RetryTenantPurgeUseCase(
+        purgeJobs,
+        new InMemoryTenantPurgeWorkRepository(),
+        audits,
+        outbox,
+        tx,
+        clock,
+      ),
     );
   });
 
@@ -142,5 +159,24 @@ describe('InternalBillingOperatorController', () => {
     const page = await controller.list({ limit: 25, offset: 0 });
 
     expect(page.pagination.total).toBe(1);
+  });
+  it('retryTenantPurge audits the operator and never persists, emits or logs the reason text', async () => {
+    const job = new TenantPurgeJobBuilder().withStatus('FAILED').build();
+    purgeJobs.saved.push(job);
+    const body = { operator: 'Ana Souza', reason: 'contact maria@example.com about it' };
+
+    await expect(controller.retryTenantPurge(job.tenantId, body, CORRELATION_ID)).resolves.toEqual({
+      purgeJobId: job.id,
+      phase: 'REQUESTED',
+    });
+
+    expect(audits.saved[0]).toMatchObject({ action: 'RETRY_PURGE', actor: 'Ana Souza' });
+    expect(JSON.stringify([audits.saved, outbox.published])).not.toContain('maria@example.com');
+    expect(
+      Reflect.getMetadata(
+        '__httpCode__',
+        InternalBillingOperatorController.prototype.retryTenantPurge,
+      ),
+    ).toBe(202);
   });
 });
