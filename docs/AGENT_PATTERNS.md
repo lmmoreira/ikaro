@@ -1153,7 +1153,7 @@ return this.workService.execute({ tenantId, jobId, participant: 'LOYALTY', corre
 - **The handler class name is unique across the codebase**, passes `event.correlationId` into the use case and rethrows with the `[PARTICIPANT]` prefix (the base class does it).
 - **Use it when** the context holds tenant data to erase. Admission (is the job active) is the kit's, through the dispatch validator port Billing implements; a participant never reads the Billing job.
 
-Canonical files: `apps/backend/src/shared/purge/{tenant-purge-participant.handler,tenant-purge-work.service,tenant-purge-work.types}.ts`; the test doubles `InMemoryTenantPurgeParticipant` and `tenant-purge-work-world.ts` under `apps/backend/src/test/`; the lock `P-K1` in `docs/LOCK_CATALOG.md`.
+Canonical files: `apps/backend/src/shared/purge/{tenant-purge-participant.handler,tenant-purge-work.service,tenant-purge-work.types,tenant-purge-error-classifier}.ts` and the port `apps/backend/src/shared/ports/tenant-purge-failure-recorder.port.ts` (Billing's `BillingTenantPurgeFailureRecorder` implements it; the in-memory twin is `InMemoryTenantPurgeFailureRecorder`); the test doubles `InMemoryTenantPurgeParticipant` and `tenant-purge-work-world.ts` under `apps/backend/src/test/`; the lock `P-K1` in `docs/LOCK_CATALOG.md`.
 
 ---
 

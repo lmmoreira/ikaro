@@ -1484,8 +1484,8 @@ The trial rule is checked under `pg_advisory_xact_lock(hashtextextended('signup:
 | | `status` | VARCHAR(16) | NOT NULL DEFAULT `'REQUESTED'`, CHECK IN (`REQUESTED`, `IN_PROGRESS`, `FAILED`, `COMPLETED`) |
 | | `requested_at` | TIMESTAMPTZ | NOT NULL |
 | | `completed_at` | TIMESTAMPTZ | NULLABLE |
-| | `last_error` | TEXT | NULLABLE |
-| | `created_at` / `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() |
+| | `last_error` | TEXT | NULLABLE — *(M27-S15)* set with `FAILED` to `[PARTICIPANT] CODE constraint` (at most 200 characters, never exception text; codes in `PURGE_FAILURE_CODES`) |
+| | `created_at` / `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() — *(M27-S15)* the job repository stamps `updated_at` from the injected `CLOCK` on every save (the column default only covers the insert), and the stall predicate reads it: do not write the column from SQL |
 | `tenant_purge_steps` | `tenant_id` | UUID | NOT NULL |
 | | `job_id` | UUID | NOT NULL, composite FK `(tenant_id, job_id)` to `tenant_purge_jobs (tenant_id, id)` |
 | | `participant` | VARCHAR(16) | NOT NULL, CHECK IN (`BOOKING`, `CUSTOMER`, `STAFF`, `LOYALTY`, `NOTIFICATION`, `PLATFORM`, `BILLING`, `STORAGE`, `PROVIDER`) |
