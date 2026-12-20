@@ -1,3 +1,7 @@
+import { TenantPurgeJobBuilder } from '../../../../test/builders/billing';
+import { InMemoryOutboxPublisher } from '../../../../test/infrastructure/in-memory-outbox-publisher';
+import { InMemoryTenantPurgeWorkRepository } from '../../../../test/infrastructure/in-memory-tenant-purge-work.repository';
+import { RetryTenantPurgeUseCase } from '../../application/use-cases/retry-tenant-purge.use-case';
 import { InMemoryTenantPurgeJobRepository } from '../../../../test/repositories/billing/in-memory-tenant-purge-job.repository';
 import { ManagerRoleGuard } from '../../../../shared/guards/manager-role.guard';
 import type { RequestContext } from '../../../../shared/request/request-context';
@@ -40,6 +44,8 @@ describe('BillingOwnerOperatorController', () => {
   let audits: InMemoryOperatorAuditRepository;
   let platform: InMemoryBillingPlatformPort;
   let context: { actorId: string | undefined };
+  let purgeJobs: InMemoryTenantPurgeJobRepository;
+  let outbox: InMemoryOutboxPublisher;
   let controller: BillingOwnerOperatorController;
   const createPrice = { execute: jest.fn() };
   const adjustPrices = { preview: jest.fn(), execute: jest.fn() };
@@ -56,6 +62,8 @@ describe('BillingOwnerOperatorController', () => {
     context = { actorId: ACTOR_ID };
     const tx = new InMemoryTransactionManager();
     const clock = new AdvanceableClock(NOW);
+    purgeJobs = new InMemoryTenantPurgeJobRepository(clock);
+    outbox = new InMemoryOutboxPublisher(tx);
     controller = new BillingOwnerOperatorController(
       context as unknown as RequestContext,
       new ListOperatorAccountsUseCase(
@@ -95,6 +103,14 @@ describe('BillingOwnerOperatorController', () => {
       createPrice as unknown as CreateFeaturePriceUseCase,
       adjustPrices as unknown as AdjustFeaturePricesUseCase,
       schedulePrice as unknown as ScheduleFeaturePriceVersionUseCase,
+      new RetryTenantPurgeUseCase(
+        purgeJobs,
+        new InMemoryTenantPurgeWorkRepository(),
+        audits,
+        outbox,
+        tx,
+        clock,
+      ),
     );
   });
 
@@ -203,6 +219,35 @@ describe('BillingOwnerOperatorController', () => {
       expect.objectContaining({ status: 403 }),
     );
     expect(audits.saved).toHaveLength(0);
+  });
+
+  it('retryTenantPurge resumes a FAILED purge as the session actor and audits it with no reason', async () => {
+    const job = new TenantPurgeJobBuilder().withStatus('FAILED').build();
+    purgeJobs.saved.push(job);
+
+    await expect(controller.retryTenantPurge(job.tenantId, CORRELATION_ID)).resolves.toEqual({
+      purgeJobId: job.id,
+      phase: 'REQUESTED',
+    });
+
+    expect(audits.saved[0]).toMatchObject({ action: 'RETRY_PURGE', actor: ACTOR_ID });
+    expect(audits.saved[0]?.payload()).toEqual({});
+    expect(outbox.published).toHaveLength(1);
+  });
+
+  it('retryTenantPurge answers 202 and refuses a purge that is neither failed nor stalled with a 409', async () => {
+    const job = new TenantPurgeJobBuilder().withStatus('COMPLETED').build();
+    purgeJobs.saved.push(job);
+
+    expect(
+      Reflect.getMetadata(
+        '__httpCode__',
+        BillingOwnerOperatorController.prototype.retryTenantPurge,
+      ),
+    ).toBe(202);
+    await expect(controller.retryTenantPurge(job.tenantId, CORRELATION_ID)).rejects.toMatchObject({
+      status: 409,
+    });
   });
 
   it('accounts answers the enriched page', async () => {

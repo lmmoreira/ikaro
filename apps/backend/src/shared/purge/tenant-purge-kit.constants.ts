@@ -16,9 +16,6 @@ export const PURGE_TIME_BUDGET_MS = 40_000;
 /** How long a claim stays live: the budget plus the push deadline and slack, so a slow holder keeps its lease. */
 export const PURGE_LEASE_TTL_MS = 120_000;
 
-/** The backstop wake-up written with a continuation, in case the continuation envelope is never delivered. */
-export const PURGE_CONTINUATION_RESUME_DELAY_MS = 60_000;
-
 /** The size caps the `shared.tenant_purge_work` CHECK constraints enforce (migration `1748500000054`). */
 export const PURGE_CHECKPOINT_MAX_BYTES = 8192;
 export const PURGE_UNKNOWN_OUTCOMES_MAX_BYTES = 8192;

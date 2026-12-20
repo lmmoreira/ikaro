@@ -16,9 +16,11 @@ const clone = (record: TenantPurgeWorkRecord): TenantPurgeWorkRecord => structur
  */
 export class InMemoryTenantPurgeWorkRepository implements ITenantPurgeWorkRepository {
   private readonly rows = new Map<string, TenantPurgeWorkRecord>();
+  private readonly updatedAt = new Map<string, Date>();
 
-  async createIfAbsent(key: TenantPurgeWorkKey): Promise<void> {
+  async createIfAbsent(key: TenantPurgeWorkKey, now: Date): Promise<void> {
     if (this.rows.has(keyOf(key))) return;
+    this.updatedAt.set(keyOf(key), new Date(now));
     this.rows.set(keyOf(key), {
       ...key,
       counts: {},
@@ -26,7 +28,6 @@ export class InMemoryTenantPurgeWorkRepository implements ITenantPurgeWorkReposi
       checkpoint: {},
       leaseGeneration: 0,
       leaseExpiresAt: null,
-      nextDueAt: null,
       result: null,
       completedAt: null,
     });
@@ -42,13 +43,24 @@ export class InMemoryTenantPurgeWorkRepository implements ITenantPurgeWorkReposi
     return row ? clone(row) : null;
   }
 
-  async save(record: TenantPurgeWorkRecord): Promise<void> {
-    this.rows.set(keyOf(record), clone(record));
+  async latestUpdatedAt(tenantId: string, jobId: string): Promise<Date | null> {
+    let latest: Date | null = null;
+    for (const [key, at] of this.updatedAt) {
+      if (!key.startsWith(`${tenantId}|${jobId}|`)) continue;
+      if (latest === null || at.getTime() > latest.getTime()) latest = at;
+    }
+    return latest ? new Date(latest) : null;
   }
 
-  /** Test seam: seed or read a row without going through the protocol. */
-  seed(record: TenantPurgeWorkRecord): void {
+  async save(record: TenantPurgeWorkRecord, now: Date): Promise<void> {
     this.rows.set(keyOf(record), clone(record));
+    this.updatedAt.set(keyOf(record), new Date(now));
+  }
+
+  /** Test seam: seed or read a row without going through the protocol; `updatedAt` stamps its `updated_at`. */
+  seed(record: TenantPurgeWorkRecord, updatedAt: Date = new Date()): void {
+    this.rows.set(keyOf(record), clone(record));
+    this.updatedAt.set(keyOf(record), new Date(updatedAt));
   }
 
   get(key: TenantPurgeWorkKey): TenantPurgeWorkRecord | undefined {

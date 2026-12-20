@@ -345,7 +345,7 @@ Backend `/internal/` routes bypass `RequestInterceptor` entirely and exist for c
 
 Handlers live in `<context>/infrastructure/events/`. They are **infrastructure**, not application layer.
 
-- **Thin by law:** `handle()` calls exactly one use case and rethrows any error. Zero domain logic inside a handler.
+- **Thin by law:** `handle()` calls exactly one use case and rethrows any error. Zero domain logic inside a handler. **One purge-specific exception (M27-S15):** the tenant-purge participant handler base (`TenantPurgeParticipantHandler`) asks the pure `classifyPurgeError` whether the error can ever succeed on redelivery. A *permanent* one (PostgreSQL class 22, 23 or 42, or a kit shape error) is recorded on the job through `ITenantPurgeFailureRecorder` (Billing owns the job) and the message is acknowledged; every other error is rethrown as before, and a recorder failure rethrows the original error. The exception lives in the base class only, so a concrete participant handler still just calls its one use case.
 - **Subscribe in `onModuleInit()`** via `eventBus.subscribe(eventName, handler, consumerName)`. `consumerName` determines the Pub/Sub subscription name — unique per consumer.
 - **Rethrow errors** — Pub/Sub nacks and retries. Never swallow errors.
 - **Idempotency in the use case, via the shared inbox (TD24-S04)** — `IInboxRepository` (`shared/ports/inbox.port.ts`), backed by `shared.inbox` (`(event_id, consumer_name)`). No in-memory sets (lost on restart, not shared across pods). Two access patterns, pick by whether the consumer's actual write is DB-constraint-guarded:

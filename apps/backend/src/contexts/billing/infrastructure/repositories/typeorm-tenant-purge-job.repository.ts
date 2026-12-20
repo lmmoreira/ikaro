@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, QueryFailedError, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { runInNewTransaction } from '../../../../shared/infrastructure/run-in-new-transaction';
+import { CLOCK, IClock } from '../../../../shared/ports/clock.port';
 import { getActiveEntityManager } from '../../../../shared/infrastructure/transaction-context';
 import { ITenantPurgeJobRepository } from '../../application/ports/tenant-purge-job-repository.port';
 import { PurgeInProgressError } from '../../domain/errors/purge.errors';
@@ -23,6 +24,7 @@ export class TypeOrmTenantPurgeJobRepository implements ITenantPurgeJobRepositor
   constructor(
     @InjectRepository(TenantPurgeJobEntity)
     private readonly repo: Repository<TenantPurgeJobEntity>,
+    @Inject(CLOCK) private readonly clock: IClock,
   ) {}
 
   async findLatestByTenant(tenantId: string): Promise<TenantPurgeJob | null> {
@@ -35,7 +37,7 @@ export class TypeOrmTenantPurgeJobRepository implements ITenantPurgeJobRepositor
   }
 
   // No lock: the participant admission (M27-S04) reads status and steps and takes lock P-K1 on its
-  // own work row afterwards; the monitor's B-J1 recheck is what changes the job's status.
+  // own work row afterwards; the job's status changes only under B-J1.
   async findById(tenantId: string, id: string): Promise<TenantPurgeJob | null> {
     const manager = getActiveEntityManager() ?? this.repo.manager;
     const entity = await manager.findOne(TenantPurgeJobEntity, { where: { tenantId, id } });
@@ -57,17 +59,20 @@ export class TypeOrmTenantPurgeJobRepository implements ITenantPurgeJobRepositor
   }
 
   async save(job: TenantPurgeJob): Promise<void> {
+    // Every save stamps `updated_at` from the injected clock, the same one the work rows use, so the
+    // stall comparison (`TenantPurgeJob.isStalled`) never mixes two time sources.
+    const savedAt = this.clock.now();
     const manager = getActiveEntityManager();
     if (manager) {
-      await this.persist(manager, job);
+      await this.persist(manager, job, savedAt);
     } else {
-      await runInNewTransaction(this.repo.manager, (tx) => this.persist(tx, job));
+      await runInNewTransaction(this.repo.manager, (tx) => this.persist(tx, job, savedAt));
     }
-    job.markPersisted();
+    job.markPersisted(savedAt);
   }
 
-  private async persist(manager: EntityManager, job: TenantPurgeJob): Promise<void> {
-    const entity = tenantPurgeJobToEntity(job, new Date());
+  private async persist(manager: EntityManager, job: TenantPurgeJob, savedAt: Date): Promise<void> {
+    const entity = tenantPurgeJobToEntity(job, savedAt);
     if (job.isNew) {
       await this.insertJob(manager, entity);
     } else {

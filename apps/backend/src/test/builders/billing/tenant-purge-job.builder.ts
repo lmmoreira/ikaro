@@ -16,6 +16,7 @@ export class TenantPurgeJobBuilder {
   private requestedAt = new Date(Date.now() - 60_000);
   private completedAt: Date | null = null;
   private lastError: string | null = null;
+  private updatedAt: Date | null = null;
   private steps: TenantPurgeStepProps[] = [];
 
   withId(id: string): this {
@@ -53,6 +54,12 @@ export class TenantPurgeJobBuilder {
     return this;
   }
 
+  /** The row's `updated_at`; defaults to `requestedAt`. */
+  withUpdatedAt(updatedAt: Date): this {
+    this.updatedAt = updatedAt;
+    return this;
+  }
+
   /** One recorded step per participant, each with an empty tally and no metadata. */
   withSteps(participants: readonly PurgeParticipant[]): this {
     this.steps = participants.map((participant) => ({
@@ -86,6 +93,7 @@ export class TenantPurgeJobBuilder {
       requestedAt: this.requestedAt,
       completedAt: this.completedAt,
       lastError: this.lastError,
+      updatedAt: this.updatedAt ?? this.requestedAt,
       steps: this.steps,
     });
   }

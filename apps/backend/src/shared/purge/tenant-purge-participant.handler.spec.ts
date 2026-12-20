@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { InMemoryEventBus } from '../../test/infrastructure/in-memory-event-bus';
+import { InMemoryTenantPurgeFailureRecorder } from '../../test/infrastructure/in-memory-tenant-purge-failure-recorder';
 import { TenantPurgeRequestedEventBuilder } from '../../test/builders/shared';
 import { TenantPurgeRequested } from './events/tenant-purge-requested.event';
 import type { PurgeParticipant } from './purge-participants';
@@ -8,7 +9,10 @@ import {
   TenantPurgeParticipantHandler,
   type TenantPurgePhaseEvent,
 } from './tenant-purge-participant.handler';
-import { TenantPurgeParticipantError } from './tenant-purge-work.errors';
+import {
+  TenantPurgeInvalidWorkValueError,
+  TenantPurgeParticipantError,
+} from './tenant-purge-work.errors';
 
 interface RecordingInput {
   tenantId: string;
@@ -48,11 +52,13 @@ class TestParticipantHandler extends TenantPurgeParticipantHandler<RecordingInpu
 
 describe('TenantPurgeParticipantHandler', () => {
   let bus: InMemoryEventBus;
+  let recorder: InMemoryTenantPurgeFailureRecorder;
   let handler: TestParticipantHandler;
 
   beforeEach(() => {
     bus = new InMemoryEventBus();
-    handler = new TestParticipantHandler(bus);
+    recorder = new InMemoryTenantPurgeFailureRecorder();
+    handler = new TestParticipantHandler(bus, recorder);
   });
 
   it('test_subclass_passes_skipWhenSuspended_false: the bus receives exactly the literal options', () => {
@@ -82,6 +88,53 @@ describe('TenantPurgeParticipantHandler', () => {
     const thrown = await handler.handle(event).catch((error: unknown) => error);
     expect(thrown).toBeInstanceOf(TenantPurgeParticipantError);
     expect((thrown as Error).message).toBe('[BOOKING] disk full');
+    expect((thrown as Error).cause).toBe(original);
+  });
+
+  it('a_transient_error_is_rethrown_and_the_recorder_is_not_called', async () => {
+    handler.failWith = new Error('connection reset');
+    const event = new TenantPurgeRequestedEventBuilder().build();
+    await expect(handler.handle(event)).rejects.toBeInstanceOf(TenantPurgeParticipantError);
+    expect(recorder.failures).toEqual([]);
+  });
+
+  it('a_permanent_error_is_recorded_once_and_acknowledged', async () => {
+    handler.failWith = Object.assign(new Error('insert violates foreign key for a@b.com'), {
+      code: '23503',
+      constraint: 'FK_booking_customer',
+    });
+    const event = new TenantPurgeRequestedEventBuilder()
+      .withTenantId('tenant-a')
+      .withPurgeJobId('job-1')
+      .build();
+    await expect(handler.handle(event)).resolves.toBeUndefined();
+    expect(recorder.failures).toEqual([
+      {
+        tenantId: 'tenant-a',
+        jobId: 'job-1',
+        participant: 'BOOKING',
+        code: 'FK_VIOLATION',
+        constraint: 'FK_booking_customer',
+      },
+    ]);
+  });
+
+  it('a_kit_shape_error_is_recorded_as_INVARIANT_without_a_constraint', async () => {
+    handler.failWith = new TenantPurgeInvalidWorkValueError('checkpoint too large');
+    await handler.handle(new TenantPurgeRequestedEventBuilder().build());
+    expect(recorder.failures).toHaveLength(1);
+    expect(recorder.failures[0]).toMatchObject({ code: 'INVARIANT' });
+    expect(recorder.failures[0]).not.toHaveProperty('constraint');
+  });
+
+  it('a_recorder_failure_rethrows_the_original_error_so_nothing_is_lost', async () => {
+    const original = Object.assign(new Error('null value'), { code: '23502' });
+    handler.failWith = original;
+    recorder.failWith(new Error('billing is down'));
+    const thrown = await handler
+      .handle(new TenantPurgeRequestedEventBuilder().build())
+      .catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(TenantPurgeParticipantError);
     expect((thrown as Error).cause).toBe(original);
   });
 

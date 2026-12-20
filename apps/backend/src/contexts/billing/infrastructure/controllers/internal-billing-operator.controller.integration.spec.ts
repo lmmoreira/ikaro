@@ -9,6 +9,7 @@ import { InternalApiGuard } from '../../../../shared/guards/internal-api.guard';
 import { TENANT_ACCESS_PORT, TenantAccessPort } from '../../../../shared/ports/tenant-access.port';
 import {
   ChargeEntityBuilder,
+  TenantPurgeJobEntityBuilder,
   SubscriptionEntityBuilder,
   SubscriptionItemEntityBuilder,
 } from '../../../../test/builders/billing';
@@ -17,6 +18,7 @@ import { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import { TenantEntity } from '../../../platform/infrastructure/entities/tenant.entity';
 import { OperatorAuditEntity } from '../entities/operator-audit.entity';
+import { TenantPurgeJobEntity } from '../entities/tenant-purge-job.entity';
 import { ChargeEntity } from '../entities/charge.entity';
 import { SubscriptionItemEntity } from '../entities/subscription-item.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
@@ -111,6 +113,13 @@ describe('InternalBillingOperatorController (integration)', () => {
 
   afterEach(async () => {
     eventBus.published.length = 0;
+    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
+      tenantIds,
+    ]);
+    await ds.query(
+      `DELETE FROM "billing"."tenant_purge_jobs" WHERE "tenant_id" = ANY($1::uuid[])`,
+      [tenantIds],
+    );
     await ds.query(`DELETE FROM "billing"."charges" WHERE "tenant_id" = ANY($1::uuid[])`, [
       tenantIds,
     ]);
@@ -293,6 +302,51 @@ describe('InternalBillingOperatorController (integration)', () => {
 
       expect(body.code).toBe(BillingErrorCode.UNSUSPEND_NOT_ALLOWED);
       expect((await subscriptionOf(tenantId)).status).toBe('SUSPENDED');
+    });
+  });
+
+  describe('POST purge/retry (UC-149)', () => {
+    const retryUrl = (tenantId: string) => `/internal/tenants/${tenantId}/billing/purge/retry`;
+
+    it('resumes a FAILED purge: 202, audited as RETRY_PURGE with an empty payload, the reason text kept out of every row', async () => {
+      const tenantId = newTenantId();
+      const job = new TenantPurgeJobEntityBuilder()
+        .withTenantId(tenantId)
+        .withStatus('FAILED')
+        .withLastError('[BOOKING] FK_VIOLATION FK_x')
+        .build();
+      await ds.getRepository(TenantPurgeJobEntity).insert(job);
+
+      const { body } = await post(retryUrl(tenantId), {
+        operator: 'Ana Souza',
+        reason: 'call maria@example.com',
+      }).expect(202);
+
+      expect(body).toEqual({ purgeJobId: job.id, phase: 'REQUESTED' });
+      const audits = await auditRowsOf(tenantId);
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({
+        actor: 'Ana Souza',
+        action: 'RETRY_PURGE',
+        payload: {},
+      });
+      const outboxText = JSON.stringify(
+        await ds.query(`SELECT "payload" FROM "shared"."outbox" WHERE "tenant_id" = $1`, [
+          tenantId,
+        ]),
+      );
+      expect(outboxText).not.toContain('maria@example.com');
+    });
+
+    it('refuses without both keys (401), and a tenant with no job is 409', async () => {
+      const tenantId = newTenantId();
+      await request(app.getHttpServer())
+        .post(retryUrl(tenantId))
+        .set('X-Internal-Key', INTERNAL_KEY)
+        .send(BODY)
+        .expect(401);
+
+      await post(retryUrl(tenantId)).expect(409);
     });
   });
 

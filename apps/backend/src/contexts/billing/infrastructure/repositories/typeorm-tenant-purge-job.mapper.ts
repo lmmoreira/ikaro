@@ -80,6 +80,7 @@ export function tenantPurgeJobToDomain(
     requestedAt: entity.requestedAt,
     completedAt: entity.completedAt,
     lastError: entity.lastError,
+    updatedAt: entity.updatedAt,
     steps: steps.map((step) => ({
       participant: step.participant as PurgeParticipant,
       completedAt: step.completedAt,

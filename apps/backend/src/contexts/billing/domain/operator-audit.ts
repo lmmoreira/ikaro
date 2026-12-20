@@ -7,15 +7,21 @@ import { OperatorAuditInvariantError } from './errors/billing-domain.error';
  * `closedEnumRegistry` entry). Price-list changes have no tenant and are audited on
  * `feature_price_versions`, never here.
  */
-// M27 adds DELETE_TENANT; RETRY_PURGE follows with M27-S15's own migration.
 export const OPERATOR_AUDIT_ACTIONS = [
   'GRACE',
   'SUSPEND',
   'UNSUSPEND',
   'SET_EXEMPT',
   'DELETE_TENANT',
+  'RETRY_PURGE',
 ] as const;
 export type OperatorAuditAction = (typeof OPERATOR_AUDIT_ACTIONS)[number];
+
+/**
+ * Actions that record no reason (M27-S15): a retry is a fact, not a judgement, and a reason typed
+ * by an operator is free text that never belongs in a purge audit row. Their payload is `{}`.
+ */
+const ACTIONS_WITHOUT_REASON: ReadonlySet<OperatorAuditAction> = new Set(['RETRY_PURGE']);
 
 /** `actor` is `VARCHAR(100)`. */
 export const OPERATOR_AUDIT_ACTOR_MAX_LENGTH = 100;
@@ -33,6 +39,7 @@ export interface OperatorAuditProps {
   tenantId: string;
   actor: string;
   action: OperatorAuditAction;
+  /** Empty for an action that carries none (`RETRY_PURGE`). */
   reason: string;
   /** Action-specific facts (for example `graceUntil`); never carries `reason`. */
   details: OperatorAuditDetails;
@@ -43,7 +50,8 @@ export interface RecordOperatorAuditInput {
   tenantId: string;
   actor: string;
   action: OperatorAuditAction;
-  reason: string;
+  /** Required, except for `RETRY_PURGE`, which must not carry one. */
+  reason?: string;
   details?: OperatorAuditDetails;
   now: Date;
 }
@@ -76,7 +84,7 @@ export class OperatorAudit {
 
   static record(input: RecordOperatorAuditInput): OperatorAudit {
     const actor = input.actor.trim();
-    const reason = input.reason.trim();
+    const reason = (input.reason ?? '').trim();
     const details = input.details ?? {};
     if (actor.length === 0) throw new OperatorAuditInvariantError('actor must not be empty');
     if (actor.length > OPERATOR_AUDIT_ACTOR_MAX_LENGTH) {
@@ -84,7 +92,13 @@ export class OperatorAudit {
         `actor must be at most ${OPERATOR_AUDIT_ACTOR_MAX_LENGTH} characters`,
       );
     }
-    if (reason.length === 0) throw new OperatorAuditInvariantError('reason must not be empty');
+    if (ACTIONS_WITHOUT_REASON.has(input.action)) {
+      if (reason.length > 0) {
+        throw new OperatorAuditInvariantError(`${input.action} must not carry a reason`);
+      }
+    } else if (reason.length === 0) {
+      throw new OperatorAuditInvariantError('reason must not be empty');
+    }
     if (Object.hasOwn(details, 'reason')) {
       throw new OperatorAuditInvariantError('details must not carry a "reason" key');
     }
@@ -112,6 +126,7 @@ export class OperatorAudit {
   }
 
   payload(): OperatorAuditPayload {
+    if (ACTIONS_WITHOUT_REASON.has(this.action)) return { ...this.details };
     return { ...this.details, reason: this.reason };
   }
 }

@@ -30,9 +30,6 @@ export class TenantPurgeWorkEntity {
   @Column({ name: 'lease_expires_at', type: 'timestamptz', nullable: true })
   leaseExpiresAt!: Date | null;
 
-  @Column({ name: 'next_due_at', type: 'timestamptz', nullable: true })
-  nextDueAt!: Date | null;
-
   @Column({ type: 'jsonb', nullable: true })
   result!: TenantPurgeWorkResult | null;
 

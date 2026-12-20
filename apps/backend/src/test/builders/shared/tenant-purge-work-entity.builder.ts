@@ -51,7 +51,6 @@ export class TenantPurgeWorkEntityBuilder {
     entity.checkpoint = {};
     entity.leaseGeneration = this.leaseGeneration;
     entity.leaseExpiresAt = this.leaseExpiresAt;
-    entity.nextDueAt = null;
     entity.result = null;
     entity.completedAt = null;
     return entity;

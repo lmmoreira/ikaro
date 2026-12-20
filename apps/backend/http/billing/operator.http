@@ -61,6 +61,16 @@ Content-Type: application/json
 
 ###
 
+### Retry a failed or stalled purge (UC-149). 202; 409 unless the latest purge is FAILED or has made no progress for 60 minutes. The reason is accepted but never stored, sent or logged
+POST {{baseUrl}}/internal/tenants/{{tenantId}}/billing/purge/retry
+X-Internal-Key: {{internalKey}}
+X-Platform-Admin-Key: {{platformKey}}
+Content-Type: application/json
+
+{ "operator": "Your Name", "reason": "cause fixed" }
+
+###
+
 ### Set exempt (free access); { "exempt": false } clears it into a fresh 14-day trial
 PUT {{baseUrl}}/internal/tenants/{{tenantId}}/billing/exempt
 X-Internal-Key: {{internalKey}}

@@ -64,7 +64,10 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
   beforeAll(async () => {
     world = await createSweepWorld();
     booking = new InMemoryBillingBookingPort();
-    purgeJobs = new TypeOrmTenantPurgeJobRepository(world.ds.getRepository(TenantPurgeJobEntity));
+    purgeJobs = new TypeOrmTenantPurgeJobRepository(
+      world.ds.getRepository(TenantPurgeJobEntity),
+      world.clock,
+    );
     unsuspend = new UnsuspendTenantUseCase(
       world.subscriptions,
       world.accounts,

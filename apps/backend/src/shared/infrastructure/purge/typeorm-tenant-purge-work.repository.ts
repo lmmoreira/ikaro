@@ -25,10 +25,9 @@ const SAVE_SQL = `
     "checkpoint" = $6::jsonb,
     "lease_generation" = $7,
     "lease_expires_at" = $8,
-    "next_due_at" = $9,
-    "result" = $10::jsonb,
-    "completed_at" = $11,
-    "updated_at" = $12
+    "result" = $9::jsonb,
+    "completed_at" = $10,
+    "updated_at" = $11
   WHERE "tenant_id" = $1 AND "job_id" = $2 AND "participant" = $3
 `;
 
@@ -64,6 +63,17 @@ export class TypeOrmTenantPurgeWorkRepository implements ITenantPurgeWorkReposit
     return entity ? toRecord(entity) : null;
   }
 
+  async latestUpdatedAt(tenantId: string, jobId: string): Promise<Date | null> {
+    const manager = getActiveEntityManager() ?? this.repo.manager;
+    const row = await manager
+      .createQueryBuilder(TenantPurgeWorkEntity, 'work')
+      .select('MAX(work.updated_at)', 'latest')
+      .where('work.tenant_id = :tenantId', { tenantId })
+      .andWhere('work.job_id = :jobId', { jobId })
+      .getRawOne<{ latest: Date | null }>();
+    return row?.latest ?? null;
+  }
+
   async save(record: TenantPurgeWorkRecord, now: Date): Promise<void> {
     const manager = getActiveEntityManager() ?? this.repo.manager;
     await manager.query(SAVE_SQL, [
@@ -75,7 +85,6 @@ export class TypeOrmTenantPurgeWorkRepository implements ITenantPurgeWorkReposit
       JSON.stringify(record.checkpoint),
       record.leaseGeneration,
       record.leaseExpiresAt,
-      record.nextDueAt,
       record.result === null ? null : JSON.stringify(record.result),
       record.completedAt,
       now,
@@ -93,7 +102,6 @@ function toRecord(entity: TenantPurgeWorkEntity): TenantPurgeWorkRecord {
     checkpoint: entity.checkpoint,
     leaseGeneration: Number(entity.leaseGeneration),
     leaseExpiresAt: entity.leaseExpiresAt,
-    nextDueAt: entity.nextDueAt,
     result: entity.result,
     completedAt: entity.completedAt,
   };

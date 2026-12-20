@@ -26,6 +26,7 @@ import {
   TENANT_PURGE_JOB_REPOSITORY,
 } from '../ports/tenant-purge-job-repository.port';
 import { RecordTenantPurgeStepUseCase } from './record-tenant-purge-step.use-case';
+import { RetryTenantPurgeUseCase } from './retry-tenant-purge.use-case';
 
 // Lock B-J1 (docs/LOCK_CATALOG.md): the job row serialises the participants' completions, so the
 // transaction that records the eighth non-root step is the only one that enqueues the root request.
@@ -154,6 +155,29 @@ describe('RecordTenantPurgeStepUseCase (integration)', () => {
         payload: expect.objectContaining({ data: { purgeJobId: key.jobId } }),
       }),
     ]);
+  });
+
+  it('a completion for a FAILED job is ignored until the retry, then recorded from the stored result (M27-S15)', async () => {
+    const key = await seedJob([]);
+    await seedWork(key, 'BOOKING', { bookings: 4 });
+    await txManager.run(async () => {
+      const job = await jobs.findByIdForUpdate(key.tenantId, key.jobId);
+      job!.markFailed('[STAFF] FK_VIOLATION FK_x');
+      await jobs.save(job!);
+    });
+
+    await expect(record(key, 'BOOKING')).resolves.toMatchObject({
+      recorded: false,
+      ignoredReason: 'NOT_RECORDED',
+    });
+    expect(await stepsOf(key.jobId)).toHaveLength(0);
+
+    await app
+      .get(RetryTenantPurgeUseCase)
+      .execute({ tenantId: key.tenantId, operator: 'ana', correlationId: 'corr-retry' });
+    await expect(record(key, 'BOOKING')).resolves.toMatchObject({ recorded: true });
+    expect(await stepsOf(key.jobId)).toHaveLength(1);
+    await ds.query(`DELETE FROM "billing"."operator_audit" WHERE "tenant_id" = $1`, [key.tenantId]);
   });
 
   it('the same completion delivered twice records one step and one root request', async () => {

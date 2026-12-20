@@ -25,7 +25,7 @@ describe('RequestTenantPurgeUseCase (integration): lock B-R1 against the writers
 
   beforeAll(async () => {
     world = await createSweepWorld();
-    const jobRepository = new TypeOrmTenantPurgeJobRepository(jobs());
+    const jobRepository = new TypeOrmTenantPurgeJobRepository(jobs(), world.clock);
     request = new RequestTenantPurgeUseCase(
       world.subscriptions,
       jobRepository,

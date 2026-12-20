@@ -5,12 +5,16 @@ import { DataSource } from 'typeorm';
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import { ErrorFilter } from '../../../../shared/filters/error.filter';
 import { TenantAccessGuard } from '../../../../shared/guards/tenant-access.guard';
-import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
+import {
+  SubscriptionEntityBuilder,
+  TenantPurgeJobEntityBuilder,
+} from '../../../../test/builders/billing';
 import { TenantEntityBuilder } from '../../../../test/builders/platform';
 import { actorHeaders } from '../../../../test/utils/actor-headers';
 import { createSuspendedExperienceApp } from '../../../../test/utils/suspended-experience-integration-app';
 import { TenantEntity } from '../../../platform/infrastructure/entities/tenant.entity';
 import { OperatorAuditEntity } from '../entities/operator-audit.entity';
+import { TenantPurgeJobEntity } from '../entities/tenant-purge-job.entity';
 import { FeaturePriceVersionEntity } from '../entities/feature-price-version.entity';
 import { SubscriptionEntity } from '../entities/subscription.entity';
 import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
@@ -61,6 +65,13 @@ describe('BillingOwnerOperatorController (integration)', () => {
   });
 
   afterEach(async () => {
+    await ds.query(`DELETE FROM "shared"."outbox" WHERE "tenant_id" = ANY($1::uuid[])`, [
+      tenantIds,
+    ]);
+    await ds.query(
+      `DELETE FROM "billing"."tenant_purge_jobs" WHERE "tenant_id" = ANY($1::uuid[])`,
+      [tenantIds],
+    );
     await ds.query(`DELETE FROM "billing"."operator_audit" WHERE "tenant_id" = ANY($1::uuid[])`, [
       tenantIds,
     ]);
@@ -196,6 +207,57 @@ describe('BillingOwnerOperatorController (integration)', () => {
     });
   });
 
+  describe('POST purge/retry (UC-149)', () => {
+    const seedJob = async (tenantId: string, status: string): Promise<string> => {
+      const job = new TenantPurgeJobEntityBuilder()
+        .withTenantId(tenantId)
+        .withStatus(status)
+        .withLastError(status === 'FAILED' ? '[BOOKING] FK_VIOLATION FK_x' : null)
+        .build();
+      await ds.getRepository(TenantPurgeJobEntity).insert(job);
+      return job.id;
+    };
+
+    it('resumes a FAILED purge: 202, the job runs again, one audit row for the session actor, no reason', async () => {
+      const target = uuidv7();
+      tenantIds.push(target);
+      const jobId = await seedJob(target, 'FAILED');
+
+      const { body } = await request(app.getHttpServer())
+        .post(`/billing/operator/accounts/${target}/purge/retry`)
+        .set(asOwner())
+        .send({ reason: 'maria@example.com asked', operator: 'Mallory' })
+        .expect(202);
+
+      expect(body).toEqual({ purgeJobId: jobId, phase: 'REQUESTED' });
+      const job = await ds.getRepository(TenantPurgeJobEntity).findOneByOrFail({ id: jobId });
+      expect(job).toMatchObject({ status: 'IN_PROGRESS', lastError: null });
+      const audits = await auditRowsOf(target);
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({ actor: ACTOR_ID, action: 'RETRY_PURGE', payload: {} });
+    });
+
+    it('refuses a purge that is neither FAILED nor stalled with 409 and writes nothing', async () => {
+      const target = uuidv7();
+      tenantIds.push(target);
+      await seedJob(target, 'COMPLETED');
+
+      await request(app.getHttpServer())
+        .post(`/billing/operator/accounts/${target}/purge/retry`)
+        .set(asOwner())
+        .expect(409);
+
+      expect(await auditRowsOf(target)).toHaveLength(0);
+    });
+
+    it('a STAFF caller of the owner tenant is refused (403)', async () => {
+      await request(app.getHttpServer())
+        .post(`/billing/operator/accounts/${uuidv7()}/purge/retry`)
+        .set(asOwner('STAFF'))
+        .expect(403);
+    });
+  });
+
   describe('GET accounts', () => {
     it('carries the name and slug of each tenant of the page', async () => {
       const slug = `listed-${uuidv7().slice(-12)}`;
@@ -304,6 +366,7 @@ describe('BillingOwnerOperatorController (integration)', () => {
       { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/suspend` },
       { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/unsuspend` },
       { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/grace` },
+      { method: 'post', path: () => `/billing/operator/accounts/${uuidv7()}/purge/retry` },
       { method: 'put', path: () => `/billing/operator/accounts/${uuidv7()}/exempt` },
       { method: 'get', path: () => '/billing/operator/prices?countryCode=BR' },
       { method: 'put', path: () => '/billing/operator/prices' },

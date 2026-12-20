@@ -42,7 +42,7 @@ describe('TenantPurgeJob', () => {
       record(job, 'BOOKING');
       expect(job.pendingSteps).toHaveLength(1);
 
-      job.markPersisted();
+      job.markPersisted(NOW);
 
       expect(job.isNew).toBe(false);
       expect(job.pendingSteps).toEqual([]);
@@ -314,6 +314,46 @@ describe('TenantPurgeJob', () => {
       expect(job.isNew).toBe(false);
       expect(job.steps.map((s) => s.participant)).toEqual(['BOOKING', 'STAFF']);
       expect(job.pendingSteps).toEqual([]);
+    });
+  });
+  describe('updatedAt and isStalled', () => {
+    const MINUTE = 60_000;
+    const T0 = new Date('2026-12-14T09:00:00.000Z');
+    const at = (ms: number): Date => new Date(T0.getTime() + ms);
+    const job = (status: PurgeJobStatus = 'IN_PROGRESS'): TenantPurgeJob =>
+      new TenantPurgeJobBuilder().withStatus(status).withUpdatedAt(T0).build();
+
+    it('create stamps updatedAt with the request time and markPersisted carries the saved time', () => {
+      const created = TenantPurgeJob.create({
+        tenantId: 't-1',
+        reason: 'SUSPENSION_AGE',
+        now: NOW,
+      });
+      expect(created.updatedAt).toEqual(NOW);
+      created.markPersisted(at(5 * MINUTE));
+      expect(created.updatedAt).toEqual(at(5 * MINUTE));
+    });
+
+    it('is stalled at 60 minutes and 0.001 s, not at 59:59 or exactly 60:00', () => {
+      expect(job().isStalled(at(60 * MINUTE + 1), null)).toBe(true);
+      expect(job().isStalled(at(60 * MINUTE), null)).toBe(false);
+      expect(job().isStalled(at(60 * MINUTE - 1000), null)).toBe(false);
+    });
+
+    it('the newest of the job and the work rows wins', () => {
+      const later = at(30 * MINUTE);
+      expect(job().isStalled(at(61 * MINUTE), later)).toBe(false);
+      expect(job().isStalled(at(91 * MINUTE), later)).toBe(true);
+      // Work rows older than the job row never pull progress backwards.
+      expect(job().isStalled(at(61 * MINUTE), at(-10 * MINUTE))).toBe(true);
+    });
+
+    it('a job with no work rows is judged on its own updatedAt', () => {
+      expect(job('REQUESTED').isStalled(at(61 * MINUTE), null)).toBe(true);
+    });
+
+    it.each(['FAILED', 'COMPLETED'] as const)('a %s job is never stalled', (status) => {
+      expect(job(status).isStalled(at(24 * 60 * MINUTE), null)).toBe(false);
     });
   });
 });
