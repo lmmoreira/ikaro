@@ -153,7 +153,7 @@ describe('StaffController (component)', () => {
       expect(res.body).toMatchObject({ status: 403, detail: 'Your account has been deactivated' });
     });
 
-    it('fails closed (401) when backend returns 404 — no hard-delete path exists for staff, so a 404 on the caller’s own id means a stale/mismatched JWT', async () => {
+    it('fails closed (401) when backend returns 404 — a staff member is only erased by the tenant purge, so a 404 on the caller’s own id means a stale/mismatched JWT or a purged tenant', async () => {
       const err = new AxiosError();
       err.response = { status: 404, data: {} } as never;
       httpService.get.mockReturnValueOnce(makeObservableError(err));

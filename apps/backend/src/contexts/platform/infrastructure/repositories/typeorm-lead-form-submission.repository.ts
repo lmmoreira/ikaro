@@ -14,6 +14,7 @@ import {
 } from '../../application/ports/lead-form-submission-repository.port';
 import { LeadFormSubmission } from '../../domain/lead-form-submission.aggregate';
 import { LeadFormSubmissionEntity } from '../entities/lead-form-submission.entity';
+import { deleteTenantRowsBatch } from './delete-tenant-rows-batch';
 
 @Injectable()
 export class TypeOrmLeadFormSubmissionRepository implements ILeadFormSubmissionRepository {
@@ -275,5 +276,17 @@ export class TypeOrmLeadFormSubmissionRepository implements ILeadFormSubmissionR
     entity.expiresAt = submission.expiresAt;
     entity.ipAddress = submission.ipAddress;
     return entity;
+  }
+
+  deleteQuestionRefsByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    return deleteTenantRowsBatch('lead_form_submission_question_refs', tenantId, limit);
+  }
+
+  deleteAnswersByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    return deleteTenantRowsBatch('lead_form_answers', tenantId, limit);
+  }
+
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    return deleteTenantRowsBatch('lead_form_submissions', tenantId, limit);
   }
 }

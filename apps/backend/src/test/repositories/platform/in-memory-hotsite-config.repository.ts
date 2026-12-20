@@ -27,4 +27,17 @@ export class InMemoryHotsiteConfigRepository implements IHotsiteConfigRepository
     if (!config) return null;
     return config.layout.find((module) => module.type === moduleType)?.enabled ?? false;
   }
+
+  /** Every purge call, in order; a test may push it into a shared array to assert the cross-table order. */
+  erasureLog: string[] = [];
+
+  async deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    this.erasureLog.push('hotsite_configs');
+    const keys = [...this.store.entries()]
+      .filter(([, row]) => row.tenantId === tenantId)
+      .slice(0, limit)
+      .map(([key]) => key);
+    for (const key of keys) this.store.delete(key);
+    return keys.length;
+  }
 }

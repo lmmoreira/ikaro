@@ -179,4 +179,28 @@ describe('CachingHotsiteConfigRepository', () => {
     await expect(repo.findByTenantIds([TENANT_ID])).resolves.toEqual([config]);
     expect(cache.has(CACHE_KEY)).toBe(false);
   });
+
+  it('deleteByTenantBatch deletes through the inner repository and drops the cached entry after commit', async () => {
+    const config = new HotsiteConfigBuilder()
+      .withTenantId(TENANT_ID)
+      .buildWithContent(undefined, [LEAD_FORM_ENABLED]);
+    await inner.save(config);
+    await repo.isModuleEnabled(TENANT_ID, 'LEAD_FORM');
+    expect(cache.has(CACHE_KEY)).toBe(true);
+    const mockDataSource = {
+      transaction: jest.fn(async (fn: (em: EntityManager) => Promise<number>) => {
+        const result = await fn({ query: jest.fn() } as unknown as EntityManager);
+        expect(cache.has(CACHE_KEY)).toBe(true);
+        return result;
+      }),
+    } as unknown as DataSource;
+
+    const deleted = await new TypeOrmTransactionManager(mockDataSource).run(() =>
+      repo.deleteByTenantBatch(TENANT_ID, 500),
+    );
+
+    expect(deleted).toBe(1);
+    expect(cache.has(CACHE_KEY)).toBe(false);
+    expect(await inner.findByTenantId(TENANT_ID)).toBeNull();
+  });
 });

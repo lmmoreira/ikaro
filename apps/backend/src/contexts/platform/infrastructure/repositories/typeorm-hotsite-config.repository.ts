@@ -7,6 +7,7 @@ import { IHotsiteConfigRepository } from '../../application/ports/hotsite-config
 import { HotsiteConfigConcurrentModificationError } from '../../domain/errors/platform-domain.error';
 import { HotsiteConfig, HotsiteModuleType } from '../../domain/hotsite-config.aggregate';
 import { HotsiteConfigEntity } from '../entities/hotsite-config.entity';
+import { deleteTenantRowsBatch } from './delete-tenant-rows-batch';
 
 @Injectable()
 export class TypeOrmHotsiteConfigRepository implements IHotsiteConfigRepository {
@@ -99,5 +100,9 @@ export class TypeOrmHotsiteConfigRepository implements IHotsiteConfigRepository 
     entity.updatedAt = config.updatedAt;
     if (config.version !== undefined) entity.version = config.version;
     return entity;
+  }
+
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    return deleteTenantRowsBatch('hotsite_configs', tenantId, limit);
   }
 }

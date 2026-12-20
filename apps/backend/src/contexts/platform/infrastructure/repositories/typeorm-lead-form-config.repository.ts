@@ -7,6 +7,7 @@ import { ILeadFormConfigRepository } from '../../application/ports/lead-form-con
 import { LeadFormConfigConcurrentModificationError } from '../../domain/errors/platform-domain.error';
 import { LeadFormConfig } from '../../domain/lead-form-config.aggregate';
 import { LeadFormConfigEntity } from '../entities/lead-form-config.entity';
+import { deleteTenantRowsBatch } from './delete-tenant-rows-batch';
 
 @Injectable()
 export class TypeOrmLeadFormConfigRepository implements ILeadFormConfigRepository {
@@ -78,5 +79,9 @@ export class TypeOrmLeadFormConfigRepository implements ILeadFormConfigRepositor
     entity.questions = config.questions;
     entity.updatedAt = config.updatedAt;
     return entity;
+  }
+
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    return deleteTenantRowsBatch('lead_form_configs', tenantId, limit);
   }
 }

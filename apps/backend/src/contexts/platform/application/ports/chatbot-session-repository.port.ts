@@ -35,4 +35,9 @@ export interface IChatbotSessionRepository {
    * even moments ago is never a delete candidate, regardless of how old `started_at` is.
    */
   deleteOrphanedStartedBefore(cutoff: Date): Promise<number>;
+  /**
+   * Tenant purge (UC-132, M27-S14): deletes at most `limit` of one tenant's sessions (after its
+   * messages) and returns how many it deleted. Runs inside the purge kit's batch transaction.
+   */
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number>;
 }

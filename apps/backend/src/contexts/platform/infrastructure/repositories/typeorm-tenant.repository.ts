@@ -50,6 +50,20 @@ export class TypeOrmTenantRepository implements ITenantRepository {
     return entity ? this.toDomain(entity) : null;
   }
 
+  async delete(tenantId: string): Promise<string | null> {
+    const manager = getActiveEntityManager();
+    if (!manager) {
+      throw new Error('Deleting a tenant must run inside ITransactionManager.run()');
+    }
+    const result = (await manager.query(
+      'DELETE FROM "platform"."tenants" WHERE "id" = $1 RETURNING "slug"',
+      [tenantId],
+    )) as Array<{ slug: string }> | [Array<{ slug: string }>, number];
+    // A transactional EntityManager can return DELETE … RETURNING as [rows, rowCount].
+    const rows = Array.isArray(result[0]) ? result[0] : (result as Array<{ slug: string }>);
+    return rows[0]?.slug ?? null;
+  }
+
   async save(tenant: Tenant): Promise<void> {
     const entity = this.toEntity(tenant);
     const manager = getActiveEntityManager();

@@ -29,6 +29,10 @@ class ThrowingLeadFormConfigRepository implements ILeadFormConfigRepository {
   async save(): Promise<void> {
     throw new Error('forced failure on the second write');
   }
+
+  async deleteByTenantBatch(): Promise<number> {
+    return 0;
+  }
 }
 
 describe('UpdateHotsiteContentUseCase (integration — real Postgres cross-aggregate transaction)', () => {

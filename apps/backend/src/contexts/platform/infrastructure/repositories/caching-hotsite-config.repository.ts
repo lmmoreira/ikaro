@@ -39,6 +39,12 @@ export class CachingHotsiteConfigRepository implements IHotsiteConfigRepository 
     await scheduleAfterCommit(() => this.invalidateCache(config.tenantId));
   }
 
+  async deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    const deleted = await this.repo.deleteByTenantBatch(tenantId, limit);
+    await scheduleAfterCommit(() => this.invalidateCache(tenantId));
+    return deleted;
+  }
+
   async isModuleEnabled(tenantId: string, moduleType: HotsiteModuleType): Promise<boolean | null> {
     const cached = await this.readCache(tenantId);
     if (cached && moduleType in cached) {

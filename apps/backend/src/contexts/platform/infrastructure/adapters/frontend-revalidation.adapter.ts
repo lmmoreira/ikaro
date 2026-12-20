@@ -17,14 +17,8 @@ export class FrontendRevalidationAdapter implements IFrontendRevalidationPort {
   }
 
   async revalidate(slug: string): Promise<void> {
-    const url = new URL('/api/revalidate', this.frontendUrl);
-    url.searchParams.set('slug', slug);
-
     try {
-      const response = await fetch(url, {
-        headers: { 'x-revalidate-secret': this.secret },
-        signal: AbortSignal.timeout(REVALIDATION_TIMEOUT_MS),
-      });
+      const response = await this.send(slug);
       if (!response.ok) {
         this.logger.warn(`Hotsite revalidation request failed for slug '${slug}'`, {
           status: response.status,
@@ -34,5 +28,24 @@ export class FrontendRevalidationAdapter implements IFrontendRevalidationPort {
       const message = err instanceof Error ? err.message : 'unknown error';
       this.logger.warn(`Hotsite revalidation request errored for slug '${slug}': ${message}`);
     }
+  }
+
+  async revalidateOrThrow(slug: string): Promise<void> {
+    const response = await this.send(slug);
+    if (!response.ok) {
+      throw new Error(
+        `Hotsite revalidation request failed for slug '${slug}' with status ${response.status}`,
+      );
+    }
+  }
+
+  /** One request; rejects on a network error or timeout, resolves with any HTTP answer. */
+  private send(slug: string): Promise<Response> {
+    const url = new URL('/api/revalidate', this.frontendUrl);
+    url.searchParams.set('slug', slug);
+    return fetch(url, {
+      headers: { 'x-revalidate-secret': this.secret },
+      signal: AbortSignal.timeout(REVALIDATION_TIMEOUT_MS),
+    });
   }
 }

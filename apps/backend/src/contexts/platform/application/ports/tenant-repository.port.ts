@@ -37,4 +37,11 @@ export interface ITenantRepository {
   findCreatedBefore(cutoff: Date, limit: number, after?: TenantAgeCursor): Promise<Tenant[]>;
   save(tenant: Tenant): Promise<void>;
   existsBySlug(slug: string): Promise<boolean>;
+  /**
+   * Tenant purge (UC-132, M27-S14): deletes the `tenants` row and returns the slug it released, or
+   * `null` when the row is already gone. One statement (`DELETE … RETURNING slug`), so the caller
+   * stores the slug in the same transaction as the delete. Runs inside the purge kit's batch
+   * transaction; the caching decorator drops the id entry after the commit.
+   */
+  delete(tenantId: string): Promise<string | null>;
 }
