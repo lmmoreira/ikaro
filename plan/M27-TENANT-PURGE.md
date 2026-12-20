@@ -778,7 +778,7 @@ The code comments that still said "S13b adds the independent evidence" were corr
 
 ---
 
-### M27-S15 — Failure recording, stall display and manual retry (UC-149)
+### M27-S15 — Failure recording, stall display and manual retry (UC-149) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M

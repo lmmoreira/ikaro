@@ -798,7 +798,7 @@ Only what M25 shipped: the operator-driven part. The charges, the payment-driven
 
 **Status and "operational".** `Subscription.status` is `TRIALING | ACTIVE | PAST_DUE | SUSPENDED` (`subscription.types.ts`). A subscription is *operational* in every status except `SUSPENDED` (`subscription.aggregate.ts`, `operational`): a suspended tenant has nothing entitled and its hotsite is down. Features come from `entitledAt(now)`, the one entitlement formula; no caller re-derives it.
 
-**Operator transitions** (each leaves one `billing.operator_audit` row with `actor` and `payload.reason`; actions `GRACE | SUSPEND | UNSUSPEND | SET_EXEMPT`; the purge flow adds `DELETE_TENANT` (and M27-S15 `RETRY_PURGE`), see `OPERATOR_AUDIT_ACTIONS` in `operator-audit.ts`):
+**Operator transitions** (each leaves one `billing.operator_audit` row with `actor` and `payload.reason`; actions `GRACE | SUSPEND | UNSUSPEND | SET_EXEMPT`; the purge flow adds `DELETE_TENANT` and `RETRY_PURGE` (M27-S15; a retry records no reason, its payload is `{}`), see `OPERATOR_AUDIT_ACTIONS` in `operator-audit.ts`):
 
 | Transition | Rule |
 |---|---|
