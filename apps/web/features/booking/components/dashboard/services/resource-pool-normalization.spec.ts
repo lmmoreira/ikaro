@@ -37,6 +37,19 @@ describe('normalizeResourcePoolIds', () => {
     expect(normalizeResourcePoolIds(open, available)).toBe(open);
   });
 
+  it('keeps the id and the label of a requirement whose pool it narrows (TD72)', () => {
+    const labelled: EditableRequirement = {
+      ...requirement(['room-1', 'gone']),
+      id: 'req-1',
+      label: 'Sala principal',
+    };
+
+    expect(normalizeResourcePoolIds(labelled, available)).toEqual({
+      ...labelled,
+      resourcePoolIds: ['room-1'],
+    });
+  });
+
   it('drops pool ids that are not active resources of the same type', () => {
     expect(normalizeResourcePoolIds(requirement(['room-1', 'gone', 'staff-1']), available)).toEqual(
       requirement(['room-1']),

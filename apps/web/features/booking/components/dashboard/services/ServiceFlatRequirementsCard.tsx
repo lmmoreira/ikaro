@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { ServiceResourceTypeFields } from './ServiceResourceTypeFields';
+import type { RequirementFeedback } from './ServiceRequirementBlock';
 import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 const FLAT_TYPES: ResourceType[] = ['STAFF', 'ROOM', 'EQUIPMENT'];
@@ -13,8 +14,11 @@ interface ServiceFlatRequirementsCardProps {
   readonly requirements: EditableRequirement[];
   readonly availableByType: (type: ResourceType) => ResourceResponse[];
   readonly eligibilityReady: boolean;
+  readonly feedback: RequirementFeedback;
   readonly onToggleType: (type: ResourceType, checked: boolean) => void;
-  readonly onChangeType: (next: EditableRequirement) => void;
+  readonly onAddRequirement: (type: ResourceType) => void;
+  readonly onRemoveRequirement: (index: number) => void;
+  readonly onChangeRequirement: (index: number, next: EditableRequirement) => void;
 }
 
 // Split out of ServiceResourceRequirementsPanel to stay under docs/CODE_STANDARDS.md's
@@ -23,8 +27,11 @@ export function ServiceFlatRequirementsCard({
   requirements,
   availableByType,
   eligibilityReady,
+  feedback,
   onToggleType,
-  onChangeType,
+  onAddRequirement,
+  onRemoveRequirement,
+  onChangeRequirement,
 }: ServiceFlatRequirementsCardProps): React.JSX.Element {
   const t = useTranslations('dashboard.servicesPage');
 
@@ -47,14 +54,16 @@ export function ServiceFlatRequirementsCard({
           <ServiceResourceTypeFields
             key={type}
             type={type}
-            checked={requirements.some((item) => item.type === type)}
-            requirement={requirements.find((item) => item.type === type) ?? null}
+            requirements={requirements}
             availableResources={availableByType(type)}
-            radioGroupName={`selmode-flat-${type}`}
             scope="flat"
+            legIndex={null}
             eligibilityReady={eligibilityReady}
+            feedback={feedback}
             onToggle={(checked) => onToggleType(type, checked)}
-            onChange={onChangeType}
+            onAdd={() => onAddRequirement(type)}
+            onRemove={onRemoveRequirement}
+            onChange={onChangeRequirement}
           />
         ))}
       </CardContent>

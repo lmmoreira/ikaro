@@ -3,9 +3,18 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useState } from 'react';
-import type { ResourceResponse } from '@ikaro/types';
+import type {
+  ResourceRequirementItem,
+  ResourceRequirementRequestItem,
+  ResourceResponse,
+  ServiceLegItem,
+  ServiceLegRequestItem,
+  UpdateServiceLegsRequest,
+  UpdateServiceResourceRequirementsRequest,
+} from '@ikaro/types';
 import type { ServiceTabAction } from '@/features/booking/types/service';
 import { renderWithIntl, TabActionFeedback } from '@/test-utils';
+import { ApiError } from '@/shared/lib/api/errors';
 import { ServiceResourceRequirementsPanel } from './ServiceResourceRequirementsPanel';
 
 // The panel no longer draws its own Save/Publish button — it registers the action with
@@ -31,8 +40,34 @@ function ResourcePanelWithAction(
   );
 }
 
-const resourceRequirementsMutateAsync = vi.fn().mockResolvedValue({});
-const legsMutateAsync = vi.fn().mockResolvedValue({});
+// What the server answers: the rows it was sent, each with an id (kept when sent, minted when not).
+function serverRequirements(
+  requirements: readonly ResourceRequirementRequestItem[],
+  prefix = 'minted',
+): ResourceRequirementItem[] {
+  return requirements.map((requirement, index) => ({
+    id: requirement.id ?? `${prefix}-${index}`,
+    label: requirement.label ?? null,
+    type: requirement.type,
+    selectionMode: requirement.selectionMode,
+    resourcePoolIds: requirement.resourcePoolIds ?? null,
+    requiredQuantity: requirement.requiredQuantity ?? 1,
+  }));
+}
+
+function serverLegs(legs: readonly ServiceLegRequestItem[]): ServiceLegItem[] {
+  return legs.map((leg) => ({
+    id: leg.id ?? `leg-${leg.legIndex}`,
+    legIndex: leg.legIndex,
+    name: leg.name,
+    durationMinutes: leg.durationMinutes,
+    resourceRequirements: serverRequirements(leg.resourceRequirements, `leg${leg.legIndex}-minted`),
+    transitionGapAfterMinutes: leg.transitionGapAfterMinutes ?? 0,
+  }));
+}
+
+const resourceRequirementsMutateAsync = vi.fn();
+const legsMutateAsync = vi.fn();
 const updateServiceMutateAsync = vi.fn().mockResolvedValue({});
 interface UseResourcesMockResult {
   readonly data: { items: unknown[] } | undefined;
@@ -80,8 +115,21 @@ function stubActiveStaff(...ids: string[]): void {
 }
 
 beforeEach(() => {
-  resourceRequirementsMutateAsync.mockClear();
-  legsMutateAsync.mockClear();
+  resourceRequirementsMutateAsync.mockReset();
+  resourceRequirementsMutateAsync.mockImplementation(
+    async ({ id, body }: { id: string; body: UpdateServiceResourceRequirementsRequest }) => ({
+      id,
+      resourceRequirements: serverRequirements(body.resourceRequirements),
+    }),
+  );
+  legsMutateAsync.mockReset();
+  legsMutateAsync.mockImplementation(
+    async ({ id, body }: { id: string; body: UpdateServiceLegsRequest }) => ({
+      id,
+      legs: serverLegs(body.legs),
+      totalSpanMinutes: 0,
+    }),
+  );
   updateServiceMutateAsync.mockClear();
   useResourcesMock.mockReturnValue({ data: { items: [] }, isLoading: false, isError: false });
 });
@@ -196,7 +244,7 @@ describe('ServiceResourceRequirementsPanel', () => {
     const calls: string[] = [];
     resourceRequirementsMutateAsync.mockImplementationOnce(async () => {
       calls.push('requirements');
-      return {};
+      return { id: 'svc-1', resourceRequirements: [] };
     });
     updateServiceMutateAsync.mockImplementationOnce(async () => {
       calls.push('buffer');
@@ -725,6 +773,334 @@ describe('ServiceResourceRequirementsPanel', () => {
 
       expect(screen.getByTestId('resource-type-quantity-error')).toBeInTheDocument();
       expect(screen.getByTestId('resource-requirements-save')).toBeDisabled();
+    });
+  });
+
+  describe('several requirements of one type (TD72 Story 5)', () => {
+    function equipmentRows(): ResourceRequirementItem[] {
+      return [
+        {
+          id: 'req-kit',
+          label: 'Kit de iluminação',
+          type: 'EQUIPMENT',
+          selectionMode: 'AUTO_ANY',
+          resourcePoolIds: ['eq-1', 'eq-2'],
+          requiredQuantity: 1,
+        },
+        {
+          id: 'req-cam',
+          label: 'Câmera',
+          type: 'EQUIPMENT',
+          selectionMode: 'CUSTOMER_CHOICE',
+          resourcePoolIds: ['eq-3'],
+          requiredQuantity: 1,
+        },
+      ];
+    }
+
+    function stubEquipment(): void {
+      useResourcesMock.mockReturnValue({
+        data: {
+          items: ['eq-1', 'eq-2', 'eq-3'].map((id) => ({
+            ...staff(id),
+            type: 'EQUIPMENT',
+            name: `Equipment ${id}`,
+          })),
+        },
+        isLoading: false,
+        isError: false,
+      });
+    }
+
+    function renderFlat(initial: ResourceRequirementItem[] = equipmentRows()) {
+      stubEquipment();
+      return renderWithIntl(
+        <ResourcePanelWithAction
+          serviceId="svc-1"
+          initialResourceRequirements={initial}
+          initialLegs={null}
+          initialBufferAfterMinutes={null}
+          tenantDefaultBufferMinutes={60}
+          onDirtyChange={vi.fn()}
+        />,
+      );
+    }
+
+    function legWith(requirements: ResourceRequirementItem[]) {
+      return [
+        {
+          id: 'leg-a',
+          legIndex: 0,
+          name: 'Preparação',
+          durationMinutes: 20,
+          resourceRequirements: [],
+          transitionGapAfterMinutes: 0,
+        },
+        {
+          id: 'leg-b',
+          legIndex: 1,
+          name: 'Ensaio',
+          durationMinutes: 40,
+          resourceRequirements: requirements,
+          transitionGapAfterMinutes: 0,
+        },
+      ];
+    }
+
+    function renderLegs(requirements: ResourceRequirementItem[] = equipmentRows()) {
+      stubEquipment();
+      return renderWithIntl(
+        <ResourcePanelWithAction
+          serviceId="svc-1"
+          initialResourceRequirements={[]}
+          initialLegs={legWith(requirements)}
+          initialBufferAfterMinutes={null}
+          tenantDefaultBufferMinutes={null}
+          onDirtyChange={vi.fn()}
+        />,
+      );
+    }
+
+    function quantityInputs(): HTMLElement[] {
+      return screen.getAllByTestId('resource-type-quantity');
+    }
+
+    it('saving two untouched same-type requirements sends nothing', async () => {
+      const user = userEvent.setup();
+      renderFlat();
+
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      expect(resourceRequirementsMutateAsync).not.toHaveBeenCalled();
+    });
+
+    it('keeps the id and label of both rows when one of them is edited (flat)', async () => {
+      const user = userEvent.setup();
+      renderFlat();
+
+      await user.click(screen.getAllByTestId('resource-selection-mode-none')[1]!);
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      const body = resourceRequirementsMutateAsync.mock.calls[0]![0].body;
+      expect(body.resourceRequirements).toEqual([
+        expect.objectContaining({ id: 'req-kit', label: 'Kit de iluminação' }),
+        expect.objectContaining({ id: 'req-cam', label: 'Câmera', selectionMode: 'NONE' }),
+      ]);
+    });
+
+    it('keeps the id and label of both rows inside a leg', async () => {
+      const user = userEvent.setup();
+      renderLegs();
+
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      const { legs } = legsMutateAsync.mock.calls[0]![0].body;
+      expect(legs[1].id).toBe('leg-b');
+      expect(legs[1].resourceRequirements).toEqual([
+        expect.objectContaining({ id: 'req-kit', label: 'Kit de iluminação' }),
+        expect.objectContaining({ id: 'req-cam', label: 'Câmera' }),
+      ]);
+    });
+
+    it('adopts the ids the server gave a new row, so the next save names it (flat)', async () => {
+      const user = userEvent.setup();
+      renderFlat([]);
+
+      await user.click(
+        screen
+          .getAllByTestId('resource-type-checkbox')
+          .find((box) => box.getAttribute('data-resource-type') === 'EQUIPMENT')!,
+      );
+      await user.click(screen.getByTestId('requirement-add'));
+      const labels = screen.getAllByTestId('requirement-label');
+      await user.type(labels[0]!, 'Kit');
+      await user.type(labels[1]!, 'Câmera');
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      expect(resourceRequirementsMutateAsync.mock.calls[0]![0].body.resourceRequirements).toEqual([
+        expect.not.objectContaining({ id: expect.anything() }),
+        expect.not.objectContaining({ id: expect.anything() }),
+      ]);
+
+      await user.click(screen.getAllByTestId('resource-selection-mode-none')[0]!);
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      expect(
+        resourceRequirementsMutateAsync.mock.calls[1]![0].body.resourceRequirements.map(
+          (item: { id?: string }) => item.id,
+        ),
+      ).toEqual(['minted-0', 'minted-1']);
+    });
+
+    it('moves focus to the label of a row just added', async () => {
+      const user = userEvent.setup();
+      renderFlat();
+
+      await user.click(screen.getByTestId('requirement-add'));
+
+      expect(screen.getAllByTestId('requirement-label')[2]).toHaveFocus();
+    });
+
+    it('adopts the ids the server gave a new row inside a leg', async () => {
+      const user = userEvent.setup();
+      renderLegs();
+
+      await user.click(screen.getByTestId('requirement-add'));
+      await user.type(screen.getAllByTestId('requirement-label')[2]!, 'Refletor');
+      await user.click(screen.getByTestId('resource-requirements-save'));
+      await user.click(screen.getAllByTestId('resource-selection-mode-none')[0]!);
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      const second = legsMutateAsync.mock.calls[1]![0].body.legs[1].resourceRequirements;
+      expect(second.map((item: { id?: string }) => item.id)).toEqual([
+        'req-kit',
+        'req-cam',
+        'leg1-minted-2',
+      ]);
+    });
+
+    it('blocks the save while a repeated type has a missing or duplicate label, and frees it once fixed', async () => {
+      const user = userEvent.setup();
+      renderFlat();
+
+      await user.click(screen.getByTestId('requirement-add'));
+      expect(screen.getByTestId('resource-requirements-save')).toBeDisabled();
+
+      expect(screen.getByTestId('form-feedback')).toHaveTextContent('Corrija os itens destacados');
+
+      await user.type(screen.getAllByTestId('requirement-label')[2]!, 'camera');
+      expect(screen.getByTestId('resource-requirements-save')).toBeEnabled();
+      expect(screen.queryByTestId('form-feedback')).not.toBeInTheDocument();
+
+      await user.clear(screen.getAllByTestId('requirement-label')[2]!);
+      await user.type(screen.getAllByTestId('requirement-label')[2]!, ' câmera ');
+      expect(screen.getByTestId('resource-requirements-save')).toBeDisabled();
+      expect(screen.getAllByTestId('requirement-label-error')[0]).toBeInTheDocument();
+    });
+
+    it('blocks the save when the pools of a repeated type cannot fill the rows together', () => {
+      const rows = equipmentRows().map((row) => ({ ...row, resourcePoolIds: ['eq-3'] }));
+      renderFlat(rows);
+
+      expect(screen.getByTestId('requirement-demand-error')).toBeInTheDocument();
+      expect(screen.getByTestId('resource-requirements-save')).toBeDisabled();
+    });
+
+    it('unticking is only possible again after removing down to one row', async () => {
+      const user = userEvent.setup();
+      renderFlat();
+      const box = () =>
+        screen
+          .getAllByTestId('resource-type-checkbox')
+          .find((item) => item.getAttribute('data-resource-type') === 'EQUIPMENT')!;
+
+      expect(box()).toBeDisabled();
+      await user.click(screen.getAllByTestId('requirement-remove')[0]!);
+
+      expect(box()).toBeEnabled();
+      expect(screen.queryByTestId('requirement-block')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_REQUIRED', 'resourceRequirements.1.label'],
+      ['BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_DUPLICATE', 'resourceRequirements.1.label'],
+      ['BOOKING_SERVICE_RESOURCE_REQUIREMENT_TYPE_LIMIT_EXCEEDED', 'resourceRequirements.1.type'],
+      ['BOOKING_SERVICE_RESOURCE_REQUIREMENT_ID_REQUIRED', 'resourceRequirements.1.id'],
+      [
+        'BOOKING_SERVICE_RESOURCE_REQUIREMENT_LOCATION_NOT_REPEATABLE',
+        'resourceRequirements.1.type',
+      ],
+    ])('marks the label of the row the API named for %s (flat)', async (code, field) => {
+      const user = userEvent.setup();
+      resourceRequirementsMutateAsync.mockRejectedValueOnce(
+        new ApiError(422, 'detail', { code, field }),
+      );
+      renderFlat();
+
+      await user.click(screen.getAllByTestId('resource-selection-mode-none')[0]!);
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      const errors = await screen.findAllByTestId('requirement-label-error');
+      expect(errors).toHaveLength(1);
+      expect(screen.getAllByTestId('requirement-label')[1]).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByTestId('form-feedback')).toHaveTextContent(errors[0]!.textContent!);
+    });
+
+    it.each([
+      ['BOOKING_SERVICE_RESOURCE_REQUIREMENT_COMBINED_DEMAND_UNSATISFIABLE'],
+      ['BOOKING_SERVICE_RESOURCE_REQUIREMENT_UNIT_LIMIT_EXCEEDED'],
+    ])('marks the quantity of the row the API named for %s', async (code) => {
+      const user = userEvent.setup();
+      resourceRequirementsMutateAsync.mockRejectedValueOnce(
+        new ApiError(422, 'detail', { code, field: 'resourceRequirements.0.requiredQuantity' }),
+      );
+      renderFlat();
+
+      await user.click(screen.getAllByTestId('resource-selection-mode-none')[1]!);
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      const error = await screen.findByTestId('resource-type-quantity-error');
+      expect(quantityInputs()[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(error).toBeInTheDocument();
+    });
+
+    it('marks the row of a leg by its legIndex when the API names it', async () => {
+      const user = userEvent.setup();
+      legsMutateAsync.mockRejectedValueOnce(
+        new ApiError(422, 'detail', {
+          code: 'BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_DUPLICATE',
+          field: 'legs.1.resourceRequirements.0.label',
+        }),
+      );
+      renderLegs();
+
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      await screen.findByTestId('requirement-label-error');
+      expect(screen.getAllByTestId('requirement-label')[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getAllByTestId('requirement-label')[1]).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('shows the unit-limit error of a legacy service already above 8 units when it is re-saved', async () => {
+      const user = userEvent.setup();
+      const legacy = equipmentRows().map((row, index) => ({
+        ...row,
+        requiredQuantity: index === 0 ? 5 : 4,
+        resourcePoolIds: null,
+      }));
+      resourceRequirementsMutateAsync.mockRejectedValueOnce(
+        new ApiError(422, 'detail', {
+          code: 'BOOKING_SERVICE_RESOURCE_REQUIREMENT_UNIT_LIMIT_EXCEEDED',
+          field: 'resourceRequirements.1.requiredQuantity',
+        }),
+      );
+      stubEquipment();
+      useResourcesMock.mockReturnValue({
+        data: {
+          items: Array.from({ length: 9 }, (_, index) => ({
+            ...staff(`eq-${index}`),
+            type: 'EQUIPMENT',
+          })),
+        },
+        isLoading: false,
+        isError: false,
+      });
+      renderWithIntl(
+        <ResourcePanelWithAction
+          serviceId="svc-1"
+          initialResourceRequirements={legacy}
+          initialLegs={null}
+          initialBufferAfterMinutes={null}
+          tenantDefaultBufferMinutes={60}
+          onDirtyChange={vi.fn()}
+        />,
+      );
+
+      await user.click(screen.getAllByTestId('resource-selection-mode-none')[0]!);
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      expect(await screen.findByTestId('resource-type-quantity-error')).toBeInTheDocument();
+      expect(screen.getByTestId('form-feedback')).toBeInTheDocument();
     });
   });
 });

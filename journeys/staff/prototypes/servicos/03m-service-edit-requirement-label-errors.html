@@ -81,11 +81,11 @@
     The three "Como é escolhido" radios and every string below are the BUILT copy (packages/i18n pt-BR dashboard.servicesPage.*); the older
     03-service-edit.html draws only two radios and no "Não se aplica (padrão)" — the code wins.
     State: validation errors on the label — duplicate label within the same type (Equipamento 2) and empty label when the type repeats (Equipamento 3).
-    Backend: 422 SERVICE_RESOURCE_REQUIREMENT_INVALID (reasons duplicate-label / label-required). Inline field errors, summary in the action pane.
+    Built: label-required and duplicate-label are checked in the form (Save disabled, the action pane says "Corrija os itens destacados antes de salvar."); the backend answers 422 BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_REQUIRED / _LABEL_DUPLICATE (field resourceRequirements.<i>.label) for the same cases. Inline field errors on the rows.
   -->
 
   <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
-    Protótipo — TD72 (Story 5, ainda não construído) — rótulo repetido e rótulo vazio
+    Protótipo — TD72 (Story 5, construído) — rótulo repetido e rótulo vazio
   </div>
 
   <div class="dashboard-topbar">
@@ -121,10 +121,10 @@
                 <div style="flex:1;"><div class="radio-row-title">Equipamento</div><div style="font-size:0.8125rem;opacity:0.55;margin-top:0.125rem;">Um equipamento específico é reservado</div></div>
               </label>
               <div class="requirement-block" role="group" aria-label="Equipamento 1">
-              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 1</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 1">Remover</button></div>
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 1 · Kit de iluminação</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 1 · Kit de iluminação">Remover</button></div>
               <div class="form-group" style="margin:0 0 0.25rem;">
                   <label class="form-label" for="eq1-label">Rótulo</label>
-                  <input id="eq1-label" class="form-input" maxlength="40" value="Kit de iluminação">
+                  <input id="eq1-label" class="form-input" maxlength="80" value="Kit de iluminação">
                   <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
                 </div>
               <div class="nested-selmode">
@@ -143,11 +143,11 @@
                   <label><input type="radio" name="selmode-eq1"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq1" checked> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq1"> Sistema atribui automaticamente</label>
                 </div>
             </div><div class="requirement-block" role="group" aria-label="Equipamento 2">
-              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 2</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 2">Remover</button></div>
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 2 · Kit de iluminação</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 2 · Kit de iluminação">Remover</button></div>
               <div class="form-group" style="margin:0 0 0.25rem;">
                   <label class="form-label" for="eq2-label">Rótulo</label>
-                  <input id="eq2-label" class="form-input error" maxlength="40" value="Kit de iluminação" aria-invalid="true" aria-describedby="eq2-label-error">
-                  <p class="form-error" id="eq2-label-error"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Já existe um equipamento chamado "Kit de iluminação" neste serviço. Use rótulos diferentes.</p>
+                  <input id="eq2-label" class="form-input error" maxlength="80" value="Kit de iluminação" aria-invalid="true" aria-describedby="eq2-label-error">
+                  <p class="form-error" id="eq2-label-error"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Dois itens do mesmo tipo não podem ter o mesmo rótulo. Use rótulos diferentes.</p>
                 </div>
               <div class="nested-selmode">
                   <label for="eq2-qty" style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.5;margin-bottom:0.125rem;">Quantidade necessária</label>
@@ -168,7 +168,7 @@
               <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 3</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 3">Remover</button></div>
               <div class="form-group" style="margin:0 0 0.25rem;">
                   <label class="form-label" for="eq3-label">Rótulo</label>
-                  <input id="eq3-label" class="form-input error" maxlength="40" value="" aria-invalid="true" aria-describedby="eq3-label-error">
+                  <input id="eq3-label" class="form-input error" maxlength="80" value="" aria-invalid="true" aria-describedby="eq3-label-error">
                   <p class="form-error" id="eq3-label-error"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Informe um rótulo — este tipo aparece mais de uma vez no serviço.</p>
                 </div>
               <div class="nested-selmode">
@@ -198,7 +198,7 @@
       </div>
       <aside class="detail-aside" aria-label="Ações">
         <div class="card" style="padding:1.25rem;">
-          <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:var(--ba-radius);padding:.75rem;margin-bottom:1rem;font-size:.8125rem;color:#dc2626;">Corrija os rótulos dos equipamentos 2 e 3 antes de salvar.</div>
+          <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:var(--ba-radius);padding:.75rem;margin-bottom:1rem;font-size:.8125rem;color:#dc2626;">Corrija os itens destacados antes de salvar.</div>
           <button class="btn-primary" style="display:block;width:100%;text-align:center;padding:.75rem;margin-bottom:.625rem;opacity:.5;pointer-events:none;" disabled>Salvar recursos</button>
           <a class="btn-secondary" href="01-servicos-list.html" style="display:block;text-align:center;padding:.75rem">Cancelar</a>
         </div>
