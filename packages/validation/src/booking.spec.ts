@@ -194,6 +194,22 @@ describe('ResourceSelectionsQuerySchema', () => {
     ]);
   });
 
+  it('parses the exact two-pick string the web availability fetcher emits (same literal as apps/web schedule.spec.ts)', () => {
+    const kit = '20000000-0000-4000-8000-000000000001';
+    const camera = '20000000-0000-4000-8000-000000000002';
+    const kitA = '30000000-0000-4000-8000-000000000001';
+    const cameraB = '30000000-0000-4000-8000-000000000002';
+    const result = ResourceSelectionsQuerySchema.safeParse(
+      '10000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000001:30000000-0000-4000-8000-000000000001,' +
+        '10000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002:30000000-0000-4000-8000-000000000002',
+    );
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual([
+      { requirementId: kit, resourceId: kitA },
+      { requirementId: camera, resourceId: cameraB },
+    ]);
+  });
+
   it('rejects one list that mixes the requirement-keyed and the legacy grammar', () => {
     const requirementId = '0198a000-0000-7000-8000-000000000009';
     expect(

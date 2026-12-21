@@ -102,8 +102,9 @@ describe('availability flow params (resourceSelections / durationMinutes)', () =
       resourceSelections: picks,
     });
 
-    // The backend reads this grammar with ResourceSelectionsQuerySchema (packages/validation,
-    // pinned in booking.spec.ts); apps/web never imports that package, so the string is pinned here.
+    // The backend reads this grammar with ResourceSelectionsQuerySchema (packages/validation).
+    // apps/web never imports that package, so the exact string is pinned here and the same literal
+    // is parsed in packages/validation/src/booking.spec.ts ("the exact two-pick string").
     const params = new URLSearchParams(mock.history.get?.[0]?.url?.split('?')[1]);
     expect(params.get('resourceSelections')?.split(',')).toEqual([
       `${SERVICE}:${KIT}:${E1}`,
