@@ -121,6 +121,7 @@ What the research changed (a handful of public sources, mostly Sebrae guides, su
 - **Sources blocked or down during the check:** WeWork, Casamentos, ClassPass, Cronoshare, Petz and some Loja do Mecânico pages. Newborn and gestante durations stay ~ for that reason.
 - **Rule kept:** an added room or equipment kind must be used by at least one service, or the services page would warn "usado por nenhum serviço".
 - **Open:** every entry still needs a review by a real owner of that business.
+- **Open, new since TD72 Story 4:** a service may now use several equipment kinds (each its own labelled requirement), so categories such as photo (lighting kit, camera) could get equipment suggestions. Each new kind needs the same research and independent check before it is added; none is added yet.
 
 ## Resource-only service shape
 
@@ -128,7 +129,7 @@ A service created in "Só a sala ou equipamento" mode has this shape. Nothing he
 
 | Aspect | Rule |
 | ------ | ---- |
-| Requirements | One ROOM requirement (the sala), optionally one EQUIPMENT requirement (by default salas go to every service and equipment to none; the manager adds equipment in "Mais opções"). **No STAFF requirement is written** |
+| Requirements | One ROOM requirement (the sala), optionally one labelled EQUIPMENT requirement per equipment kind (TD72 Story 4) (by default salas go to every service and equipment to none; the manager adds equipment in "Mais opções"). **No STAFF requirement is written** |
 | Eligible pool | The sala units the service may use (and equipment, if any). At least one sala must exist; an empty pool blocks the limits page |
 | Capacity | The number of eligible sala units; tenant hours apply |
 | Who picks | The manager chooses per service ("Quem escolhe a sala?", shown when the service has more than one unit): the customer chooses the sala, or the system assigns one |
@@ -146,7 +147,7 @@ Rules that apply to every staged service:
 - Every stage has its own Profissional, Sala and Equipamento (nothing is inherited at run time). A stage is pre-filled once, when it is created, from the catalogue stage's `uses` and `staff` flag, as a starting point ("Sugestão do segmento").
 - A stage needs at least one requirement (`ServiceLeg`). A stage that frees the professional (`staff: false`, such as the colour pause) must therefore hold a sala or equipment.
 - The catalogue variant applies only for a team that has listed at least one sala or equipment kind a stage uses; a solo manager, or a team that answered Não to rooms and equipment, sees one block. A manager who changes the structure by hand is never overridden.
-- At most one requirement per resource type per stage. Staged services are system-assigned. Stage continuity (the same therapist throughout) and larger pools are handled in Serviços → Recursos.
+- A stage may carry several requirements of one resource type (up to 4, each labelled; TD72 Story 4). Staged services are system-assigned. Stage continuity (the same therapist throughout) and larger pools are handled in Serviços → Recursos.
 
 Catalogue content (durations and needs are judgment (~) to confirm with real owners; all transitions are 0):
 

@@ -179,7 +179,7 @@ Per service, one plain question with one example from the category:
 **Every stage has its own who and what**, always visible; there is no "same as the service" mode, since stages use different rooms and equipment. A new stage is pre-filled from the service once. Each stage shows the same control used at service level: three toggles "Profissional", "Sala", "Equipamento" ("usa nesta etapa") and, for each toggle that is on, the eligible chips.
 
 Domain limits the screen respects (source: [service.aggregate.ts](../../../apps/backend/src/contexts/booking/domain/service.aggregate.ts) `setLegs` and the requirement checks):
-- A stage carries **at most one requirement per resource type**. "Two people at the same time in one stage" is a quantity on the professional requirement and is **not** in the wizard.
+- A stage may carry **several requirements of one resource type** (TD72 Story 4: up to 4 per type, each labelled). The wizard still writes one per equipment kind a stage uses and one pooled sala requirement. "Two people at the same time in one stage" is a quantity on the professional requirement and is **not** in the wizard.
 - Saving stages clears the service's flat requirements and its buffer override: a staged service has no service-level buffer; the transitions replace it. The screen does not show a buffer field for it.
 - A staged service never has customer-selected duration (the wizard only writes fixed duration anyway).
 - Staged services are always "O sistema atribui automaticamente". These are handed off to Serviços → Recursos and the copy says so: "O mesmo profissional em todas as etapas, escolha do cliente por etapa e grupos de recursos mais avançados ficam em Serviços → Recursos."

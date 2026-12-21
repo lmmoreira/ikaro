@@ -9,7 +9,7 @@ window.CATALOGUE = {
     "n/a": "sem sugestões"
   },
   "rules": [
-    "uses.room lista alternativas: o serviço usa UMA das salas listadas (ex.: Cabine de tatuagem ou Maca). uses.equip lista o que o serviço precisa.",
+    "uses.room lista alternativas: o serviço usa UMA das salas listadas (ex.: Cabine de tatuagem ou Maca). uses.equip lista o que o serviço precisa. Cada tipo de equipamento em uses.equip vira um requisito próprio com rótulo (TD72, história 4: até 4 por tipo, rótulos únicos, no máximo 8 unidades); os tipos de sala continuam alternativas num único requisito.",
     "uses diz o que o serviço precisa; se isso limita a agenda é resposta do gerente (Não: cada profissional tem o seu).",
     "Nenhum preço. Nenhum fato sobre o negócio do gerente: só 'costuma usar'.",
     "Uma etapa precisa de ao menos um recurso (ServiceLeg: requires-resource-requirement, fonte `service-leg`). Uma etapa com staff=false só vale se o gerente tiver a sala ou o equipamento listado; senão o serviço fica sem etapas.",

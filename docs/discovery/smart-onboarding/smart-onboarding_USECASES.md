@@ -139,7 +139,7 @@ Items marked "recommended" are the main agent's recommendations after an externa
   4. Review the span and check selections against active resources. The capacity meter honours the tightest stage.
   5. The catalogue supplies staged variants for `salon` Coloração (3 stages), `pet` Banho e tosa (2) and `spa` Tratamento completo (3), marked "Sugestão do segmento". A variant applies only for a team that has a sala or equipment kind one of its stages uses (a stage needs at least one requirement); a solo manager or a team with Não/Não sees one block; a manual change of the structure is never overridden.
 - **Alternative Flows:**
-  - **A1:** Zero eligible people never becomes an unrestricted pool. A stage carries at most one requirement per resource type (a duplicate type is rejected). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is **not** in the wizard.
+  - **A1:** Zero eligible people never becomes an unrestricted pool. A stage may carry several requirements of one resource type (TD72 Story 4: up to 4 per type, each labelled). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is **not** in the wizard.
   - **A2:** A staged service has no service-level buffer (stages' transitions replace it) and cannot use the customer-selected duration policy (onboarding uses fixed duration only).
   - **A3:** A staged service is assigned by the system (AUTO). Continuity ("the same therapist follows the guest"), customer choice per stage and pools beyond the toggles are handed off to Serviços → Recursos, and the UI copy says so.
   - **A4:** Lost manager access stops the operation. Never load another tenant's draft.

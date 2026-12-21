@@ -106,7 +106,7 @@ The executable case "Casa Íris" uses a reduced fixture of that spa: two terapeu
 | Descanso | 15 | 5 | ROOM [Sala 1, Sala 2] (no professional) |
 | Finalização | 15 | none | STAFF [Ana, Bia], ROOM [Sala 1, Sala 2] |
 
-A booking at 09:00 runs: Preparação 09:00–09:15, Tratamento 09:20–10:20, Descanso 10:25–10:40, Finalização 10:45–11:00. Each stage needs one of each type listed, so a stage carries at most one requirement per type.
+A booking at 09:00 runs: Preparação 09:00–09:15, Tratamento 09:20–10:20, Descanso 10:25–10:40, Finalização 10:45–11:00. Each stage needs one of each kind listed; the wizard writes one requirement for the sala kinds and one per equipment kind.
 
 | Request | Expected result | Why |
 | ------- | --------------- | --- |
