@@ -433,6 +433,35 @@ describe('BookingForm — chosen resource (M23)', () => {
       );
     });
 
+    it('marks the section that lost its pick when the retry, not the first re-fetch, finds the changed pool', async () => {
+      const user = userEvent.setup();
+      vi.mocked(createBooking).mockRejectedValue(
+        new ApiError(422, 'x', { code: 'BOOKING_RESOURCE_SELECTION_REQUIRED' }),
+      );
+      await toSameTypePicker(user);
+      const [kitSection, cameraSection] = screen.getAllByTestId('picker-section');
+      await user.click(within(kitSection!).getByText('Kit B'));
+      await user.click(within(cameraSection!).getByText('Câmera 1'));
+      await user.click(next());
+      await pickSlot(user);
+      await fillGuest(user);
+      vi.mocked(fetchServiceResourceOptions).mockRejectedValueOnce(new Error('boom'));
+      await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }));
+      await screen.findByTestId('picker-load-error');
+
+      vi.mocked(fetchServiceResourceOptions).mockResolvedValue({
+        requirements: [
+          equipmentOptions('kit', 'Kit de iluminação', 'Kit A'),
+          equipmentOptions('camera', 'Câmera do estúdio', 'Câmera 1', 'Câmera 2'),
+        ],
+      });
+      await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+      const [kitAfter, cameraAfter] = await screen.findAllByTestId('picker-section');
+      expect(within(kitAfter!).getByText('Escolha novamente nesta seção.')).toBeInTheDocument();
+      expect(within(cameraAfter!).getByRole('radio', { name: 'Câmera 1' })).toBeChecked();
+    });
+
     it('re-prompts only the section whose pick left the options and keeps the sibling pick', async () => {
       const user = userEvent.setup();
       vi.mocked(createBooking).mockRejectedValue(

@@ -134,19 +134,24 @@ function usePickerRecovery(state: FormState, marks: RepickMarks) {
   const { selections, data, refetchOptions, flow } = state;
   const [pickerFetchFailed, setPickerFetchFailed] = useState(false);
 
-  async function resolveInvalidPickerStep(): Promise<BookingStepId | null> {
-    const fresh = await refetchOptions();
-    setPickerFetchFailed(fresh === null);
-    const requirements = fresh ?? data.requirements;
+  // Drops the picks the options no longer offer and marks the sections that lost one. Only a
+  // section that HAD a pick which is gone is "choose again": one the customer has not reached yet
+  // was never picked.
+  function dropInvalidPicks(requirements: readonly HotsiteServiceResourceOptionsRequirement[]) {
     const valid = removeInvalidPicks(selections.picks, requirements);
     selections.setPicks(valid);
-    // Only a section that HAD a pick which is gone is "choose again": one the customer has not
-    // reached yet was never picked.
     marks.markRepick(
       requirementsNeedingPick(valid, requirements)
         .map((req) => req.requirementId)
         .filter((id) => selections.picks.some((pick) => pick.requirementId === id)),
     );
+  }
+
+  async function resolveInvalidPickerStep(): Promise<BookingStepId | null> {
+    const fresh = await refetchOptions();
+    setPickerFetchFailed(fresh === null);
+    const requirements = fresh ?? data.requirements;
+    dropInvalidPicks(requirements);
     // A pool with nothing left to offer cannot be re-picked: the service is unbookable, so the
     // customer returns to Step 1 (where it now shows as unavailable) instead of an empty picker.
     if (requirements.some((req) => req.options.length === 0)) return 'services';
@@ -160,7 +165,7 @@ function usePickerRecovery(state: FormState, marks: RepickMarks) {
   async function retryPickerOptions() {
     const fresh = await refetchOptions();
     setPickerFetchFailed(fresh === null);
-    if (fresh) selections.setPicks(removeInvalidPicks(selections.picks, fresh));
+    if (fresh) dropInvalidPicks(fresh);
   }
 
   return { pickerFetchFailed, resolveInvalidPickerStep, retryPickerOptions };
