@@ -397,6 +397,7 @@ describe('ServiceResourceRequirementsPanel', () => {
       />,
     );
 
+    await user.type(screen.getAllByTestId('leg-name')[0]!, 'x');
     await user.click(screen.getByTestId('resource-requirements-save'));
 
     expect(legsMutateAsync).toHaveBeenCalled();
@@ -463,6 +464,7 @@ describe('ServiceResourceRequirementsPanel', () => {
       />,
     );
 
+    await user.type(screen.getAllByTestId('leg-name')[0]!, 'x');
     await user.click(screen.getByTestId('resource-requirements-save'));
 
     expect(onLegsSaved).toHaveBeenCalledWith(80);
@@ -915,10 +917,21 @@ describe('ServiceResourceRequirementsPanel', () => {
       ]);
     });
 
+    it('sends nothing when a legged service with two same-type rows is saved untouched', async () => {
+      const user = userEvent.setup();
+      renderLegs();
+
+      await user.click(screen.getByTestId('resource-requirements-save'));
+
+      expect(legsMutateAsync).not.toHaveBeenCalled();
+      expect(screen.getByTestId('form-feedback')).toBeInTheDocument();
+    });
+
     it('keeps the id and label of both rows inside a leg', async () => {
       const user = userEvent.setup();
       renderLegs();
 
+      await user.type(screen.getAllByTestId('leg-name')[0]!, 'x');
       await user.click(screen.getByTestId('resource-requirements-save'));
 
       const { legs } = legsMutateAsync.mock.calls[0]![0].body;
@@ -1081,6 +1094,7 @@ describe('ServiceResourceRequirementsPanel', () => {
       );
       renderLegs();
 
+      await user.type(screen.getAllByTestId('leg-name')[0]!, 'x');
       await user.click(screen.getByTestId('resource-requirements-save'));
 
       await screen.findByTestId('requirement-label-error');

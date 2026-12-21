@@ -447,10 +447,32 @@ test.describe('M22-S04 — Serviços resource-config tabs', () => {
   test('configures two equipamentos in a flat service, keeps them across reloads and refuses a repeated label', async ({
     page,
   }) => {
-    await createResource(page, { type: 'EQUIPMENT', name: makeUniqueServiceName('e2e-kit') });
-    await createResource(page, { type: 'EQUIPMENT', name: makeUniqueServiceName('e2e-camera') });
+    const kit = await createResource(page, {
+      type: 'EQUIPMENT',
+      name: makeUniqueServiceName('e2e-kit'),
+    });
+    const camera = await createResource(page, {
+      type: 'EQUIPMENT',
+      name: makeUniqueServiceName('e2e-camera'),
+    });
     const tabAction = page.getByTestId('service-desktop-tab-action');
     const labels = page.getByTestId('requirement-label');
+    const blocks = page.getByTestId('requirement-block');
+    // Each row has its own pool: the kit in the first, the camera in the second.
+    const expectPools = async (): Promise<void> => {
+      await expect(blocks.nth(0).getByTestId('resource-type-eligible-chips')).toContainText(
+        kit.name,
+      );
+      await expect(blocks.nth(0).getByTestId('resource-type-eligible-chips')).not.toContainText(
+        camera.name,
+      );
+      await expect(blocks.nth(1).getByTestId('resource-type-eligible-chips')).toContainText(
+        camera.name,
+      );
+      await expect(blocks.nth(1).getByTestId('resource-type-eligible-chips')).not.toContainText(
+        kit.name,
+      );
+    };
 
     const service = await seedService(page);
     await openEditPage(page, service.serviceId);
@@ -465,6 +487,9 @@ test.describe('M22-S04 — Serviços resource-config tabs', () => {
     await expect(tabAction).toBeDisabled();
     await labels.nth(0).fill('Kit de iluminação');
     await labels.nth(1).fill('Câmera do estúdio');
+    await blocks.nth(0).getByTestId('resource-type-add-eligible').selectOption(kit.id);
+    await blocks.nth(1).getByTestId('resource-type-add-eligible').selectOption(camera.id);
+    await expectPools();
     await expect(tabAction).toBeEnabled();
     await tabAction.click();
     await expect(page.getByTestId('form-feedback')).toBeVisible();
@@ -474,6 +499,7 @@ test.describe('M22-S04 — Serviços resource-config tabs', () => {
     await expect(page.getByTestId('requirement-block')).toHaveCount(2);
     await expect(labels.nth(0)).toHaveValue('Kit de iluminação');
     await expect(labels.nth(1)).toHaveValue('Câmera do estúdio');
+    await expectPools();
 
     // Relabelling one row keeps the other, and a label already used on the type is refused inline.
     await labels.nth(1).fill('Câmera principal');
@@ -483,6 +509,7 @@ test.describe('M22-S04 — Serviços resource-config tabs', () => {
     await page.getByRole('tab', { name: 'Recursos' }).click();
     await expect(labels.nth(0)).toHaveValue('Kit de iluminação');
     await expect(labels.nth(1)).toHaveValue('Câmera principal');
+    await expectPools();
 
     await labels.nth(1).fill(' kit de iluminação ');
     await expect(page.getByTestId('requirement-label-error').first()).toBeVisible();
@@ -492,8 +519,14 @@ test.describe('M22-S04 — Serviços resource-config tabs', () => {
   test('configures two equipamentos inside a leg and keeps them across a reload', async ({
     page,
   }) => {
-    await createResource(page, { type: 'EQUIPMENT', name: makeUniqueServiceName('e2e-kit') });
-    await createResource(page, { type: 'EQUIPMENT', name: makeUniqueServiceName('e2e-camera') });
+    const kit = await createResource(page, {
+      type: 'EQUIPMENT',
+      name: makeUniqueServiceName('e2e-kit'),
+    });
+    const camera = await createResource(page, {
+      type: 'EQUIPMENT',
+      name: makeUniqueServiceName('e2e-camera'),
+    });
     await createResource(page, { type: 'ROOM', name: makeUniqueServiceName('e2e-room') });
     const tabAction = page.getByTestId('service-desktop-tab-action');
 
@@ -517,14 +550,32 @@ test.describe('M22-S04 — Serviços resource-config tabs', () => {
     await legEquipment.getByTestId('requirement-add').click();
     await legEquipment.getByTestId('requirement-label').nth(0).fill('Kit');
     await legEquipment.getByTestId('requirement-label').nth(1).fill('Câmera');
+    const legBlocks = legEquipment.getByTestId('requirement-block');
+    await legBlocks.nth(0).getByTestId('resource-type-add-eligible').selectOption(kit.id);
+    await legBlocks.nth(1).getByTestId('resource-type-add-eligible').selectOption(camera.id);
     await tabAction.click();
     await expect(page.getByTestId('form-feedback')).toBeVisible();
 
-    await page.reload();
-    await page.getByRole('tab', { name: 'Recursos' }).click();
-    await expect(legEquipment.getByTestId('requirement-block')).toHaveCount(2);
-    await expect(legEquipment.getByTestId('requirement-label').nth(0)).toHaveValue('Kit');
-    await expect(legEquipment.getByTestId('requirement-label').nth(1)).toHaveValue('Câmera');
+    const expectLegRows = async (secondLabel: string): Promise<void> => {
+      await page.reload();
+      await page.getByRole('tab', { name: 'Recursos' }).click();
+      await expect(legBlocks).toHaveCount(2);
+      await expect(legEquipment.getByTestId('requirement-label').nth(0)).toHaveValue('Kit');
+      await expect(legEquipment.getByTestId('requirement-label').nth(1)).toHaveValue(secondLabel);
+      await expect(legBlocks.nth(0).getByTestId('resource-type-eligible-chips')).toContainText(
+        kit.name,
+      );
+      await expect(legBlocks.nth(1).getByTestId('resource-type-eligible-chips')).toContainText(
+        camera.name,
+      );
+    };
+    await expectLegRows('Câmera');
+
+    // Relabelling one row of the leg keeps the other and both pools.
+    await legEquipment.getByTestId('requirement-label').nth(1).fill('Câmera principal');
+    await tabAction.click();
+    await expect(page.getByTestId('form-feedback')).toBeVisible();
+    await expectLegRows('Câmera principal');
   });
 
   test('blocks the save when every saved eligible resource has been deactivated, and unblocks it once a new one is picked', async ({

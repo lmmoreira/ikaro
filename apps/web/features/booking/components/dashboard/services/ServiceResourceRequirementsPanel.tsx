@@ -90,6 +90,7 @@ export function ServiceResourceRequirementsPanel({
   // which is exactly what it must not be re-sent), and a retry after a half-failed save resends
   // only the part that did not land.
   const [savedRequirements, setSavedRequirements] = useState(initialResourceRequirements);
+  const [savedLegs, setSavedLegs] = useState<EditableLeg[] | null>(initialLegs);
   const [savedBuffer, setSavedBuffer] = useState(bufferToField(initialBufferAfterMinutes));
   const [dirty, setDirty] = useState(false);
   const form = useFormFeedback();
@@ -101,6 +102,8 @@ export function ServiceResourceRequirementsPanel({
   // option immediately, instead of only after a reload re-supplies initialLegs (Codex finding).
   const [legsLockedOnServer, setLegsLockedOnServer] = useState(initialLegs !== null);
   const requirementsChanged = JSON.stringify(requirements) !== JSON.stringify(savedRequirements);
+  // Null until a flat service is first turned into a legged one: that save must always be sent.
+  const legsChanged = JSON.stringify(legs) !== JSON.stringify(savedLegs);
   const bufferChanged = bufferAfterMinutes !== savedBuffer;
   // Only a flat service has a buffer to validate; legs mode disables the field.
   const bufferInvalid = mode === 'flat' && !isValidBufferField(bufferAfterMinutes);
@@ -152,15 +155,19 @@ export function ServiceResourceRequirementsPanel({
     const availableResources = resourcesData?.items ?? [];
     try {
       if (mode === 'legs') {
-        const savedLegs = await updateLegs.mutateAsync({
-          id: serviceId,
-          body: { legs: normalizeLegsResourcePoolIds(legs, availableResources) },
-        });
-        setLegsLockedOnServer(true);
-        // The server's legs carry the ids of the rows this save created: the next save must name
-        // them, or it would delete and recreate them.
-        setLegs(savedLegs.legs);
-        onLegsSaved?.(savedLegs.totalSpanMinutes);
+        if (legsChanged) {
+          const saved = await updateLegs.mutateAsync({
+            id: serviceId,
+            body: { legs: normalizeLegsResourcePoolIds(legs, availableResources) },
+          });
+          setLegsLockedOnServer(true);
+          // The server's legs carry the ids of the rows this save created: the next save must name
+          // them, or it would delete and recreate them. The editor is inert while the save is
+          // pending, so no newer edit can exist to be overwritten.
+          setLegs(saved.legs);
+          setSavedLegs(saved.legs);
+          onLegsSaved?.(saved.totalSpanMinutes);
+        }
       } else {
         // Two independent mutations, each sent only when its own value changed: requirements
         // first, then the buffer.

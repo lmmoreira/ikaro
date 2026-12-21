@@ -4,13 +4,10 @@ import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import type { ResourceResponse, ResourceType } from '@ikaro/types';
 import { Button } from '@/shared/components/ui/button';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
-import { Input } from '@/shared/components/ui/input';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { Label } from '@/shared/components/ui/label';
-import { NumberInput } from '@/shared/components/ui/number-input';
 import { Radio } from '@/shared/components/ui/radio';
 import type { useFormFeedback } from '@/shared/lib/feedback/use-form-feedback';
-import { cn } from '@/shared/utils/cn';
 import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 import {
   type CombinedDemandShortfall,
@@ -21,6 +18,8 @@ import {
 } from '@/features/booking/model/requirement-rows';
 import { countQuantityCandidates, hasStaleEligiblePool } from './resource-requirement-quantity';
 import { EligiblePoolPicker } from './EligiblePoolPicker';
+import { RequirementLabelField } from './RequirementLabelField';
+import { RequirementQuantityField } from './RequirementQuantityField';
 
 // One requirement of a resource type: its quantity, eligible pool and "who picks" radio, plus a
 // label and a Remove button once the type holds several. A lone requirement is drawn with no
@@ -32,8 +31,6 @@ export type RequirementFeedback = Pick<
   ReturnType<typeof useFormFeedback>,
   'fieldProps' | 'fieldErrors' | 'fieldErrorId'
 >;
-
-const LABEL_MAX_LENGTH = 80;
 
 const LABEL_ERROR_KEYS: Record<RequirementLabelError, string> = {
   required: 'requirementLabelRequired',
@@ -127,15 +124,6 @@ interface ServiceRequirementBlockProps {
   readonly onRemove: (index: number) => void;
 }
 
-function mergeRefs<T>(...refs: (React.Ref<T> | undefined)[]): React.RefCallback<T> {
-  return (node) => {
-    refs.forEach((ref) => {
-      if (typeof ref === 'function') ref(node);
-      else if (ref) (ref as React.MutableRefObject<T | null>).current = node;
-    });
-  };
-}
-
 export function ServiceRequirementBlock({
   type,
   typeLabel,
@@ -154,7 +142,6 @@ export function ServiceRequirementBlock({
   onRemove,
 }: ServiceRequirementBlockProps): React.JSX.Element {
   const t = useTranslations('dashboard.servicesPage');
-  const tUnits = useTranslations('common.units');
   const { requirement, index, ordinal } = row;
   const idBase = `${scope}-${type}-${index}`;
   const labelPath = requirementFieldPath(legIndex, index, 'label');
@@ -178,14 +165,6 @@ export function ServiceRequirementBlock({
   const heading = t('requirementHeading', { type: typeLabel, number: ordinal });
   const label = (requirement.label ?? '').trim();
   const labelText = labelError ? t(LABEL_ERROR_KEYS[labelError]) : feedback.fieldErrors[labelPath];
-  const quantityText =
-    feedback.fieldErrors[quantityPath] ??
-    (quantityExceeds
-      ? t('resourceQuantityExceedsCandidates', {
-          quantity: requirement.requiredQuantity,
-          count: candidateCount,
-        })
-      : undefined);
   const demandText =
     demandShortfall && !quantityExceeds && !stalePool
       ? t('requirementDemandError', demandShortfall)
@@ -216,65 +195,25 @@ export function ServiceRequirementBlock({
   const body = (
     <div className="space-y-3">
       {repeated && (
-        <div>
-          <Label
-            htmlFor={`${idBase}-label`}
-            className="mb-1 text-xs uppercase tracking-wide text-gray-500"
-          >
-            {t('requirementLabelField')}
-          </Label>
-          <Input
-            id={`${idBase}-label`}
-            data-testid="requirement-label"
-            value={requirement.label ?? ''}
-            maxLength={LABEL_MAX_LENGTH}
-            onChange={(event) => update({ label: event.target.value })}
-            {...feedback.fieldProps(labelPath)}
-            ref={mergeRefs(feedback.fieldProps(labelPath).ref, labelInputRef)}
-            aria-invalid={labelText ? true : undefined}
-            aria-describedby={labelText ? feedback.fieldErrorId(labelPath) : `${idBase}-label-hint`}
-            className={cn(labelText && FIELD_INVALID_CLASS)}
-          />
-          {labelText ? (
-            <FieldFeedback id={feedback.fieldErrorId(labelPath)} testId="requirement-label-error">
-              {labelText}
-            </FieldFeedback>
-          ) : (
-            <p id={`${idBase}-label-hint`} className="mt-1 text-xs text-gray-500">
-              {t('requirementLabelHint')}
-            </p>
-          )}
-        </div>
-      )}
-
-      <div>
-        <Label
-          htmlFor={`${idBase}-quantity`}
-          className="mb-1 text-xs uppercase tracking-wide text-gray-500"
-        >
-          {t('resourceQuantityLabel')}
-        </Label>
-        <NumberInput
-          id={`${idBase}-quantity`}
-          unit={tUnits('quantity')}
-          min={1}
-          data-testid="resource-type-quantity"
-          value={requirement.requiredQuantity}
-          onChange={(event) => changeQuantity(event.target.value)}
-          {...feedback.fieldProps(quantityPath)}
-          aria-invalid={quantityText || demandText ? true : undefined}
-          aria-describedby={
-            [quantityText && `${idBase}-quantity-error`, demandText && `${idBase}-demand-error`]
-              .filter(Boolean)
-              .join(' ') || undefined
-          }
-          wrapperClassName="w-28"
-          className={cn('py-1.5', quantityText && FIELD_INVALID_CLASS)}
+        <RequirementLabelField
+          idBase={idBase}
+          path={labelPath}
+          value={requirement.label ?? ''}
+          message={labelText}
+          feedback={feedback}
+          inputRef={labelInputRef}
+          onChange={(next) => update({ label: next })}
         />
-        <FieldFeedback id={`${idBase}-quantity-error`} testId="resource-type-quantity-error">
-          {quantityText}
-        </FieldFeedback>
-      </div>
+      )}
+      <RequirementQuantityField
+        idBase={idBase}
+        path={quantityPath}
+        value={requirement.requiredQuantity}
+        exceedsCandidates={quantityExceeds ? candidateCount : null}
+        hasDemandError={demandText !== undefined}
+        feedback={feedback}
+        onChange={changeQuantity}
+      />
 
       <EligiblePoolPicker
         addEligibleId={`${idBase}-add-eligible`}

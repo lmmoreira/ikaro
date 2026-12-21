@@ -199,7 +199,7 @@ export function poolOverlapOf(
   availableResources: readonly ResourceResponse[],
 ): PoolOverlap | null {
   const requirement = requirements[index];
-  if (!requirement || !requirement.resourcePoolIds?.length) return null;
+  if (!requirement?.resourcePoolIds?.length) return null;
   const mine = candidateIds(requirement, availableResources);
   for (const row of rowsOfType(requirements, requirement.type)) {
     if (row.index === index || !row.requirement.resourcePoolIds?.length) continue;
