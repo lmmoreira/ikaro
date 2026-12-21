@@ -281,7 +281,7 @@ cmd_dispatch() {
   # `pgrep -f "codex exec.*PR #<N>"`, so a PR prompt must keep "PR #<N>" after "codex exec".
   local prompt
   if [ "$kind" = pr-review ]; then
-    prompt="Run the pr-review skill (${skill_path}) against GitHub PR #${id} on ${REPO}. Create any review worktree only under .claude/worktrees/review-pr-${id}, keep scratch files in one mktemp -d directory, and remove both before you exit, including when the review fails or you stop early."
+    prompt="Run the pr-review skill (${skill_path}) against GitHub PR #${id} on ${REPO}. Create any review worktree only under .claude/worktrees/review-pr-${id}, keep scratch files in one mktemp -d directory, and remove both before you exit, including when the review fails or you stop early. Write the report file with its own plain command and post it with one plain gh pr comment <N> --body-file <file> call: never build and post it in one compound command (mktemp, heredoc, gh and trap together), because the approval review rejects that and the finished review is never posted."
   else
     prompt="Run the story-discovery-review skill (${skill_path}) for story ${id}. The draft to review is ${draft}. Write your complete report to ${out} and edit no other file. Keep scratch files in one mktemp -d directory and remove it before you exit, including when the review fails or you stop early."
   fi
