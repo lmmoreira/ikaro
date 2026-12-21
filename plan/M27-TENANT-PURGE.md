@@ -1482,7 +1482,7 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 - [ ] `tsc --noEmit` clean, lint clean, `pnpm dep-cruise` clean
 
 **Resolved during story-discovery (2026-12-21):**
-- **Pattern:** thin command use case over an aggregate transition (`Subscription.discard`), mirroring `CancelSubscriptionUseCase`. Force: one decision owner (the aggregate), one reader of the env vars, tests flip flags through `overrideProviders`.
+- **Pattern:** thin command use case over an aggregate transition (`Subscription.discard`), mirroring `CancelSubscriptionUseCase`. Force: one decision owner (the aggregate).
 - **Decisions:** 1. Suspension e-mail and booking notices for `SELF_DISCARD` → none (decided by: user; discovery decision 22 agrees; Notification early return, Booking allow-list unchanged and pinned). 2. Undo → ordinary UC-134 reactivation and payment, nothing new (user); S20's copy may say a discard can be reversed by paying until the purge is requested. 3. A `CANCELED`-suspended never-paid tenant may be discarded (evidence: UC-141 preconditions). 4. Shared reason list (user): one `BILLING_SUSPENSION_REASONS` in a new protocol subpath `@ikaro/types/protocol/billing-suspension` (the backend may import only protocol subpaths, `scripts/dependency-cruiser.config.cjs` `backend-types-protocol-subpaths-only`; reviewer-accepted over a root import); the DB CHECK and the web's exhaustive state map stay separate by nature, each guarded by a test. 5. Web fallout is part of this story (user, reviewer-accepted scope: state, recovery actions, 24-hour retention line, three locale entries); S20 refines. 6. Slug mismatch → new shared `BILLING_SLUG_CONFIRMATION_MISMATCH` (user), reused by S17. 7. `canDiscard` is false for a `SELF_DISCARD` tenant; the POST stays idempotent (author; the product criterion only requires `true` ⇒ accepted). 8. `purgeAt` is reason-aware in the aggregate (24 h for `SELF_DISCARD`); S22 adds the seven-day floor only. 9. S16b owns both env vars; S22 only reads them.
 - **Design review:** no rollout flag (decided 2026-12-21, user). `DiscardTrialUseCase` → one `save()` under B-R1, no new lock (so no `docs/LOCK_CATALOG.md` change beyond confirming B-R1's user list) · next changes: discard for an ever-paid tenant (aggregate predicate), a different wait (`PURGE_MIN_SUSPENSION_HOURS`). Not a hot path.
 - **Out of scope / Non-goals:** the discard page and its copy (S20), the daily sweep and the sweep-skips-a-reactivated-tenant assertion (S22), the operator delete (S17).
@@ -1668,7 +1668,7 @@ Replace the interim "contact Ikaro" line (`discardInterim` in `BillingSummaryNot
 **Acceptance criteria — technical:**
 - Unit (Vitest):
   - [ ] `DiscardTrialPage`: slug mismatch blocks submit; submitting state; each refusal in the action pane; the `200` ends on the closing state without polling
-  - [ ] Notices render the button only when `canDiscard` is `true`; the interim line is removed. Verify existing-account guidance, disabled rollout, tax-only match and ambiguous submit in both locales
+  - [ ] Notices render the button only when `canDiscard` is `true`; the interim line is removed. Verify existing-account guidance, tax-only match and ambiguous submit in both locales
 - E2E:
   - [ ] Playwright: a fresh never-paid tenant discards by typing its slug and lands on the closing message (using the throwaway-tenant helper; the erasure itself is verified in S24)
 - [ ] Negative guarantee: no polling of the billing summary after the `200` (hook spec)
@@ -1859,7 +1859,7 @@ This story owns the **spanning scenarios** and nothing else. **Golden path A (op
 **Complexity:** M
 **Docs to load:** `infra/terraform/README.md` § New-resource PR-sequencing playbook (row "A new plain env var" — the value change, not a new var), § IAM binding review discipline; `docs/RUNBOOKS.md` § Billing "Purge"; `docs/RELEASE_LIFECYCLE_OPERATIONS.md`; `docs/discovery/tenant-purge/tenant-purge.md` decisions 14, 15, 26 and the owner's 2026-12-13 prod-deferral note; `docs/DATA_RETENTION_AND_PRIVACY.md` § Planned: automated tenant erasure (Billing, M27, slice G)
 **Dependencies:** M27-S23, M27-S24
-**Pattern:** Plain composition — flip two switches in the staging env root and verify them live; no code.
+**Pattern:** Plain composition — verify the manual admissions live in staging while the daily scheduler job stays paused; no code.
 
 **Description:**
 Staging only. Split the rollout into S25 and S25b. Manual admissions (the discard, the operator delete) need no switch. Keep automatic selection paused. Verify only disposable tenants. Never target `elviodentista` or `smassagem`. Production remains deferred to M26-S39.
