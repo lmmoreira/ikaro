@@ -465,7 +465,7 @@ This is the story that turns the capability on. After Stories 0–3, every consu
 - **Not verified:** how the assertion receives the input index for `field` (it works on reconciled requirements in input order: confirm at implementation); whether importing `assignUnits` into `resource-requirement-availability.ts` creates a domain import cycle; whether the shared test builders can build two same-type requirements.
 - **Implementation deviations from the locked file list:** the seven new errors are one table-driven class `ResourceRequirementSetInvalidError` in its own file `domain/errors/resource-requirement-set.error.ts` (+ spec), because `booking-service.error.ts` hit the 300-line lint cap; the integration cases are a new `service-same-type-requirements-config.controller.integration.spec.ts` instead of extending the 1023-line existing spec; extra docs touched: `ERROR_CATALOG.md` paragraph, `LOCK_CATALOG.md`; the id-less rule was refined at implementation (new requirement when the request names stored ones of that type by id, `id-required` only when it names none) so the form can still add a row; `ActivateServiceUseCase`, BFF, validation and the entities needed no change. Accepted window: see the Story 5 carry-over (silent drop in the old editor).
 
-### Story 5 — Web: service form with repeatable requirements (flat and per leg)
+### Story 5 — Web: service form with repeatable requirements (flat and per leg) ✅ Done
 
 **Agent:** web-ts
 **Complexity:** L
