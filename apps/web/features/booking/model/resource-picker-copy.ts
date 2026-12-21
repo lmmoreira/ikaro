@@ -1,11 +1,10 @@
 import type {
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
   ResourceType,
 } from '@ikaro/types';
 import type { PickerUnit } from './booking-steps';
-import { findPick } from './resource-picks';
+import { findPick, isSameUnit, orderRequirements, type ResourcePick } from './resource-picks';
 
 // What a resource-picker step says and when it may continue — the decisions, not the markup, so
 // the hotsite's picker and the dashboard's say the same thing whatever they look like.
@@ -21,6 +20,16 @@ export function resourceInitials(name: string): string {
 
 export type PickHint =
   { readonly scope: 'single'; readonly resourceType: ResourceType } | { readonly scope: 'multi' };
+
+/**
+ * What names a requirement on screen: its tenant-entered label, with the resource type as a
+ * caption; a requirement without a label (only the sole one of its type, since the backend asks
+ * for a unique label as soon as two share a type) is named by its type alone.
+ */
+export interface RequirementName {
+  readonly label: string | null;
+  readonly resourceType: ResourceType;
+}
 
 export function pickHintOf(
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
@@ -54,10 +63,13 @@ export function describePickerUnit(
   unit: PickerUnit,
   service: HotsiteServiceResponse,
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
-  picks: readonly ResourceSelectionItem[],
+  picks: readonly ResourcePick[],
 ): PickerUnitDescription {
-  const unitRequirements = requirements.filter(
-    (req) => req.serviceId === unit.serviceId && (req.legIndex ?? null) === unit.legIndex,
+  const unitRequirements = orderRequirements(
+    requirements.filter((req) =>
+      isSameUnit(req, { serviceId: unit.serviceId, legIndex: unit.legIndex }),
+    ),
+    [unit.serviceId],
   );
   const [first] = unitRequirements;
   const isLeg = unit.legName !== null && unit.legIndex !== null;

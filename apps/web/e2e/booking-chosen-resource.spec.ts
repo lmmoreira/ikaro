@@ -12,8 +12,11 @@ import {
   nextButton,
   openBooking,
   pickFirstSlot,
+  SAME_TYPE_LABELS,
   seedChoiceService,
   seedResource,
+  seedSameTypeService,
+  type SeededResource,
   selectService,
   slotsOnDate,
   stepIndicator,
@@ -233,6 +236,64 @@ test.describe('M23-S11a — chosen resource', () => {
       await guest.close();
       await deactivateService(page, service.serviceId);
       for (const id of [staffA.id, staffB.id, room.id]) await deactivateResource(page, id);
+    }
+  });
+
+  test('a service with two equipment requirements shows a labelled section each; a held item moves, and the booking names both', async ({
+    page,
+    browser,
+  }) => {
+    await loginAsStaff(page, MANAGER_EMAIL, TENANT_SLUG);
+    const seeded = await seedSameTypeService(page);
+    const [itemA, itemB] = seeded.equipments as [SeededResource, SeededResource];
+    const guest = await newGuestPage(browser);
+
+    try {
+      await openBooking(guest.page);
+      await selectService(guest.page, seeded.service.serviceId);
+      await nextButton(guest.page).click();
+
+      await expect(stepIndicator(guest.page, 2, 5)).toBeVisible();
+      const sections = guest.page.getByTestId('picker-section');
+      await expect(sections).toHaveCount(2);
+      const first = sections.filter({ hasText: SAME_TYPE_LABELS.first });
+      const second = sections.filter({ hasText: SAME_TYPE_LABELS.second });
+      await expect(first).toHaveCount(1);
+      await expect(second).toHaveCount(1);
+
+      // Both sections are required, and the same item is offered in each, named when held.
+      await first.locator(`[data-resource-id="${itemA.id}"]`).click();
+      await expect(nextButton(guest.page)).toBeDisabled();
+      await expect(second.locator(`[data-resource-id="${itemA.id}"]`)).toContainText(
+        `Já escolhida em ${SAME_TYPE_LABELS.first}`,
+      );
+
+      // Choosing it in the second section moves it: the first section needs a pick again.
+      await second.locator(`[data-resource-id="${itemA.id}"]`).click();
+      await expect(first).toHaveAttribute('aria-describedby', /-repick$/);
+      await expect(nextButton(guest.page)).toBeDisabled();
+
+      await first.locator(`[data-resource-id="${itemB.id}"]`).click();
+      await expect(nextButton(guest.page)).toBeEnabled();
+      await nextButton(guest.page).click();
+
+      await pickFirstSlot(guest.page);
+      await nextButton(guest.page).click();
+      await fillGuestContact(guest.page);
+      await nextButton(guest.page).click();
+      await confirmBooking(guest.page);
+
+      await expect(guest.page.getByTestId('booking-success')).toBeVisible();
+      const rows = guest.page.getByTestId('submitted-resource');
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toContainText(`${SAME_TYPE_LABELS.first}`);
+      await expect(rows.nth(0)).toContainText(seeded.equipments[1]!.name);
+      await expect(rows.nth(1)).toContainText(`${SAME_TYPE_LABELS.second}`);
+      await expect(rows.nth(1)).toContainText(seeded.equipments[0]!.name);
+    } finally {
+      await guest.close();
+      await deactivateService(page, seeded.service.serviceId);
+      for (const id of seeded.resourceIds) await deactivateResource(page, id);
     }
   });
 });

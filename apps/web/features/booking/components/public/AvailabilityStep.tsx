@@ -3,13 +3,14 @@
 import { useTranslations } from 'next-intl';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { utcDateFromISO } from '@/shared/lib/formatting/calendar-day';
-import type { AvailableSlot, ResourceSelectionItem } from '@ikaro/types';
+import type { AvailableSlot } from '@ikaro/types';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import type { StepError } from '@/features/booking/hooks/useBookingFlow';
 import { AvailabilityAlertEntry } from './AvailabilityAlertEntry';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 import { AvailabilityCarousel } from './AvailabilityCarousel';
 import { SlotPicker } from './SlotPicker';
+import type { AvailabilityPick } from '@/features/platform/hotsite/api/schedule';
 
 interface AvailabilityStepProps {
   readonly slug: string;
@@ -23,7 +24,7 @@ interface AvailabilityStepProps {
   readonly timezone: string;
   readonly onSelectDate: (date: string) => void;
   readonly onSelectSlot: (slot: AvailableSlot) => void;
-  readonly resourceSelections?: readonly ResourceSelectionItem[];
+  readonly resourceSelections?: readonly AvailabilityPick[];
   readonly durationMinutes?: number;
   // The "Avise-me quando abrir" link (M23-S31), or null/absent when no alert can be offered.
   readonly alertHref?: string | null;

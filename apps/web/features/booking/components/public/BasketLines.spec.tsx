@@ -65,7 +65,7 @@ function basketOf(
   return composeBasket({
     services,
     serviceIds,
-    picks: [{ serviceId: 'journey', legIndex: 1, resourceType: 'STAFF', resourceId: 'staff-1' }],
+    picks: [{ requirementId: 'requirement-1', resourceId: 'staff-1' }],
     requirements: [
       {
         requirementId: 'requirement-1',
@@ -103,6 +103,43 @@ describe('BasketLines', () => {
     expect(within(fixedRow!).getByText('09:00 – 09:30 · 30 min')).toBeInTheDocument();
     expect(within(journeyRow!).getByText('09:30 – 10:50 · 1h 20min')).toBeInTheDocument();
     expect(within(journeyRow!).getAllByTestId('leg-item')).toHaveLength(2);
+  });
+
+  it('names each own pick with its requirement label, and keeps two same-name picks apart', () => {
+    const equipment = (requirementId: string, label: string) => ({
+      requirementId,
+      label,
+      serviceId: 'photo',
+      legIndex: null,
+      resourceType: 'EQUIPMENT' as const,
+      selectionMode: 'CUSTOMER_CHOICE' as const,
+      requiredQuantity: 1,
+      options: [{ resourceId: `${requirementId}-r`, name: 'Kit A' }],
+    });
+    const photo = makeHotsiteService({
+      id: 'photo',
+      name: 'Ensaio',
+      resourceRequirements: [choiceRequirement('EQUIPMENT'), choiceRequirement('EQUIPMENT')],
+    });
+    const basket = composeBasket({
+      services: [photo],
+      serviceIds: ['photo'],
+      picks: [
+        { requirementId: 'kit', resourceId: 'kit-r' },
+        { requirementId: 'camera', resourceId: 'camera-r' },
+      ],
+      requirements: [equipment('kit', 'Kit de iluminação'), equipment('camera', 'Câmera')],
+      duration: null,
+      slotStart: SLOT,
+    });
+
+    renderWithIntl(<BasketLines basket={basket} variant="confirmation" />);
+
+    const picks = screen.getAllByTestId('line-own-pick');
+    expect(picks.map((pick) => pick.textContent)).toEqual([
+      'Kit de iluminação: com Kit A (sua escolha)',
+      'Câmera: com Kit A (sua escolha)',
+    ]);
   });
 
   it('summary: a journey line is one compact row listing its stages, with no timeline', () => {

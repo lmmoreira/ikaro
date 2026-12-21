@@ -7,7 +7,6 @@ import type {
   BookingResponse,
   CustomerProfileResponse,
   HotsiteAddressSpec,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { createAuthenticatedBooking, createBooking } from '@/features/booking/api/public';
 import { getHotsiteCustomerProfile } from '@/features/platform/hotsite/api/customers';
@@ -19,6 +18,7 @@ import {
 import type { BookingStepId, ResolvedErrorStep } from '@/features/booking/model/booking-steps';
 import type { PersonalInfoValue } from '@/features/booking/model/personal-info';
 import type { SupportedLocale } from '@/shared/lib/i18n/get-messages';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 import type { BookingSubmissionStatus } from '../model/booking-submission-status';
 import { useBookingSubmitRunner } from './useBookingSubmitRunner';
 
@@ -32,7 +32,7 @@ interface UseBookingSubmissionParams {
   readonly requiresPickupAddress: boolean;
   readonly personalInfo: PersonalInfoValue;
   readonly addressSpec: HotsiteAddressSpec;
-  readonly resourcePicks: readonly ResourceSelectionItem[];
+  readonly resourcePicks: readonly ResourcePick[];
   /** The customer-selected duration; undefined when no service in the basket has one. */
   readonly durationMinutes?: number;
   readonly intakeFields: BookingFlowRequestFields | null;

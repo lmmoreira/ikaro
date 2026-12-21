@@ -4,23 +4,26 @@ import type {
   AvailableSlot,
   BookingFlowRequestFields,
   CreateBookingRequest,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { isAddressFilled, sanitizeAddress, type PersonalInfoValue } from './personal-info';
-import { orderPicks } from './resource-picks';
+import type { ResourcePick } from './resource-picks';
 
 export interface BookingPayloadSelections {
   readonly serviceIds: readonly string[];
   readonly slot: AvailableSlot;
   readonly pickupAddress: Address;
   readonly requiresPickupAddress: boolean;
-  readonly resourcePicks: readonly ResourceSelectionItem[];
+  /** Already in submission order (`orderPicks`): one `{ requirementId, resourceId }` per pick. */
+  readonly resourcePicks: readonly ResourcePick[];
   readonly durationMinutes?: number;
   readonly intakeFields: BookingFlowRequestFields | null;
 }
 
 export function buildFlowFields(selections: BookingPayloadSelections): BookingFlowRequestFields {
-  const resourceSelections = orderPicks(selections.resourcePicks, selections.serviceIds);
+  const resourceSelections = selections.resourcePicks.map(({ requirementId, resourceId }) => ({
+    requirementId,
+    resourceId,
+  }));
   return {
     ...(resourceSelections.length > 0 ? { resourceSelections } : {}),
     ...(selections.durationMinutes === undefined

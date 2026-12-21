@@ -8,7 +8,6 @@ import {
   type BookingResponse,
   type HotsiteServiceResourceOptionsRequirement,
   type HotsiteServiceResponse,
-  type ResourceSelectionItem,
 } from '@ikaro/types';
 import { composeBasket, type ChosenDuration } from '@/features/booking/model/basket-lines';
 import { useBasketTotalText } from '@/features/booking/hooks/useBasketText';
@@ -17,6 +16,7 @@ import { BasketLines } from './BasketLines';
 import { BookingSubmittedDetails } from './BookingSubmittedDetails';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 
 interface ConfirmationStepProps {
   readonly slug: string;
@@ -27,7 +27,7 @@ interface ConfirmationStepProps {
   readonly status: BookingSubmissionStatus;
   readonly errorMessage: string | null;
   readonly booking: BookingResponse | null;
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
   readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
   /** The customer-selected duration (with its quote), when the basket has such a service. */
   readonly duration?: ChosenDuration | null;

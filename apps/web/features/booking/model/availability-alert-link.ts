@@ -1,9 +1,10 @@
-import type { HotsiteServiceResponse, ResourceSelectionItem } from '@ikaro/types';
+import type { HotsiteServiceResponse } from '@ikaro/types';
+import type { AvailabilitySelection } from './resource-picks';
 
 interface AvailabilityAlertLinkInput {
   readonly slug: string;
   readonly services: readonly HotsiteServiceResponse[];
-  readonly resourceSelections: readonly ResourceSelectionItem[];
+  readonly resourceSelections: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
 }
 
@@ -35,7 +36,7 @@ export function isCompositeService(service: HotsiteServiceResponse): boolean {
 // fits, with any resources" (docs/BUSINESS_LOGIC_REFERENCE § Availability Alerts).
 function singleResourcePick(
   service: HotsiteServiceResponse,
-  resourceSelections: readonly ResourceSelectionItem[],
+  resourceSelections: readonly AvailabilitySelection[],
 ): string | null {
   if (isCompositeService(service)) return null;
   const own = resourceSelections.filter((pick) => pick.serviceId === service.id);

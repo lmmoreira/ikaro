@@ -26,7 +26,7 @@ const legs: BasketLeg[] = [
     startsAt: at('16:30'),
     endsAt: at('17:20'),
     resources: [
-      { kind: 'chosen', type: 'STAFF', name: 'Renata Souza' },
+      { kind: 'chosen', type: 'STAFF', requirementLabel: null, name: 'Renata Souza' },
       { kind: 'auto', type: 'ROOM' },
     ],
   },
@@ -37,7 +37,14 @@ const legs: BasketLeg[] = [
     transitionGapMinutes: 0,
     startsAt: at('17:25'),
     endsAt: at('17:45'),
-    resources: [{ kind: 'chosen', type: 'EQUIPMENT', name: 'Poltrona de relaxamento 1' }],
+    resources: [
+      {
+        kind: 'chosen',
+        type: 'EQUIPMENT',
+        requirementLabel: null,
+        name: 'Poltrona de relaxamento 1',
+      },
+    ],
   },
 ];
 

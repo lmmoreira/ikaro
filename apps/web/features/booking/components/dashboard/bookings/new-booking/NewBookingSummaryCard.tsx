@@ -5,20 +5,20 @@ import type {
   AvailableSlot,
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { useBasketLinePrice, useBasketTotalText } from '@/features/booking/hooks/useBasketText';
 import { composeBasket, type ChosenDuration } from '@/features/booking/model/basket-lines';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { SectionLabel } from '@/shared/components/ui/section-label';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 
 interface NewBookingSummaryCardProps {
   /** Who the booking is for, as the chooser showed them. */
   readonly recipientName: string;
   readonly services: readonly HotsiteServiceResponse[];
   readonly selectedServiceIds: readonly string[];
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
   readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
   readonly duration: ChosenDuration | null;
   readonly slot: AvailableSlot | null;

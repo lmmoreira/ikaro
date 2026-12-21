@@ -8,7 +8,6 @@ import type {
   HotsiteAddressSpec,
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import type { StepError } from '@/features/booking/hooks/useBookingFlow';
 import type { ChosenDuration } from '@/features/booking/model/basket-lines';
@@ -20,6 +19,7 @@ import { AddressFields } from './AddressFields';
 import { BookingSummaryCard } from './BookingSummaryCard';
 import { ContactInfoFields, type ErrorField, type FieldError } from './ContactInfoFields';
 import { PhotoUpload } from './PhotoUpload';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 
 interface PersonalInfoStepProps {
   readonly slug: string;
@@ -33,7 +33,7 @@ interface PersonalInfoStepProps {
   readonly addressSpec: HotsiteAddressSpec;
   readonly hideContactFields?: boolean;
   /** Feed the summary card: the customer's picks, the options they were picked from, the duration. */
-  readonly picks?: readonly ResourceSelectionItem[];
+  readonly picks?: readonly ResourcePick[];
   readonly requirements?: readonly HotsiteServiceResourceOptionsRequirement[];
   readonly duration?: ChosenDuration | null;
   /** The server's rejection of this step; a `contactAddress` field marks the address. */

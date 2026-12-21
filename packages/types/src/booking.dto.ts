@@ -12,8 +12,8 @@ export interface RequirementResourceSelectionItem {
   resourceId: string;
 }
 
-// The shape that predates requirement ids, still what the web sends and reads until TD72 Story 6
-// moves it over and Story 7 removes it. legIndex is omitted/null for a flat (non-legged)
+// The shape that predates requirement ids, still what the recurring and reschedule
+// flows of the web send and read until TD72 Story 7 moves them over and removes it. legIndex is omitted/null for a flat (non-legged)
 // requirement; resourceType disambiguates within a bundle and is ambiguous (a 422) once a service
 // holds two requirements of one type.
 export interface ResourceSelectionItem {

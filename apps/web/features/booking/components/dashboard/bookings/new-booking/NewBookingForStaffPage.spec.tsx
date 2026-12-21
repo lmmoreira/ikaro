@@ -225,7 +225,7 @@ describe('NewBookingForStaffPage', () => {
     await screen.findByTestId('outcome-banner-title');
     expect(createBookingByStaff).toHaveBeenCalledWith(
       expect.objectContaining({
-        resourceSelections: [expect.objectContaining({ resourceType: 'STAFF', resourceId: 'r-1' })],
+        resourceSelections: [{ requirementId: 'requirement-1', resourceId: 'r-1' }],
       }),
     );
   });
@@ -271,6 +271,64 @@ describe('NewBookingForStaffPage', () => {
     );
 
     expect(screen.getByLabelText('Rua')).toHaveValue('');
+  });
+
+  describe('a refused pick on a service with two same-type requirements', () => {
+    const equipment = (requirementId: string, label: string, ...names: string[]) => ({
+      requirementId,
+      label,
+      serviceId: 'cut',
+      legIndex: null,
+      resourceType: 'EQUIPMENT' as const,
+      selectionMode: 'CUSTOMER_CHOICE' as const,
+      requiredQuantity: 1,
+      options: names.map((name, i) => ({ resourceId: `${requirementId}-${i}`, name })),
+    });
+
+    async function toSubmit() {
+      vi.mocked(fetchServiceResourceOptions).mockResolvedValue({
+        requirements: [
+          equipment('kit', 'Kit de iluminação', 'Kit A', 'Kit B'),
+          equipment('camera', 'Câmera do estúdio', 'Câmera 1', 'Câmera 2'),
+        ],
+      });
+      vi.mocked(createBookingByStaff).mockRejectedValue(
+        new ApiError(422, 'x', { code: BookingErrorCode.RESOURCE_SELECTION_REQUIRED }),
+      );
+      renderPage();
+      await chooseService('Corte');
+      const [kitSection, cameraSection] = await screen.findAllByTestId('picker-section');
+      await userEvent.click(within(kitSection!).getByText('Kit B'));
+      await userEvent.click(within(cameraSection!).getByText('Câmera 1'));
+      await next();
+      await chooseSlot();
+    }
+
+    it('re-fetches the options, keeps the sibling pick and marks only the section that lost its pick', async () => {
+      await toSubmit();
+      vi.mocked(fetchServiceResourceOptions).mockResolvedValue({
+        requirements: [
+          equipment('kit', 'Kit de iluminação', 'Kit A'),
+          equipment('camera', 'Câmera do estúdio', 'Câmera 1', 'Câmera 2'),
+        ],
+      });
+      await next();
+
+      expect(await screen.findByTestId('picker-reselect-error')).toBeInTheDocument();
+      const [kitSection, cameraSection] = screen.getAllByTestId('picker-section');
+      expect(within(kitSection!).getByText('Escolha novamente nesta seção.')).toBeInTheDocument();
+      expect(within(cameraSection!).queryByText(/Escolha novamente/)).toBeNull();
+      expect(within(cameraSection!).getByRole('radio', { name: 'Câmera 1' })).toBeChecked();
+    });
+
+    it('keeps the retry when re-fetching the options fails', async () => {
+      await toSubmit();
+      vi.mocked(fetchServiceResourceOptions).mockRejectedValue(new Error('boom'));
+      await next();
+
+      expect(await screen.findByTestId('picker-load-error')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
+    });
   });
 
   it('sends a taken slot back to the date step with the choices kept', async () => {

@@ -5,12 +5,13 @@ import { pickerUnitKey, type PickerUnit } from './booking-steps';
 import { describePickerUnit, pickHintOf, resourceInitials } from './resource-picker-copy';
 
 function requirement(
-  resourceType: 'STAFF' | 'ROOM',
+  resourceType: 'STAFF' | 'ROOM' | 'EQUIPMENT',
   legIndex: number | null = null,
+  label: string | null = null,
 ): HotsiteServiceResourceOptionsRequirement {
   return {
-    requirementId: 'requirement-1',
-    label: null,
+    requirementId: `${label ?? resourceType}-${legIndex ?? 'flat'}`,
+    label,
     serviceId: 'svc',
     legIndex,
     resourceType,
@@ -40,6 +41,15 @@ describe('pickHintOf', () => {
     expect(pickHintOf([requirement('STAFF')])).toEqual({ scope: 'single', resourceType: 'STAFF' });
     expect(pickHintOf([requirement('STAFF'), requirement('ROOM')])).toEqual({ scope: 'multi' });
   });
+
+  it('is multi for two requirements of the same type, never the single-type wording', () => {
+    expect(
+      pickHintOf([
+        requirement('EQUIPMENT', null, 'Kit de iluminação'),
+        requirement('EQUIPMENT', null, 'Câmera do estúdio'),
+      ]),
+    ).toEqual({ scope: 'multi' });
+  });
 });
 
 describe('describePickerUnit', () => {
@@ -52,13 +62,38 @@ describe('describePickerUnit', () => {
       FLAT_UNIT,
       service,
       [required],
-      [{ serviceId: 'svc', resourceType: 'STAFF', resourceId: 'STAFF-1' }],
+      [{ requirementId: 'STAFF-flat', resourceId: 'STAFF-1' }],
     );
 
     expect(none.heading).toEqual({ kind: 'single', resourceType: 'STAFF' });
     expect(none.leg).toBeNull();
     expect(none.allPicked).toBe(false);
     expect(picked.allPicked).toBe(true);
+  });
+
+  it('is multi for two same-type requirements, ordered by type rank, and gated on both picks', () => {
+    const kit = requirement('EQUIPMENT', null, 'Kit de iluminação');
+    const camera = requirement('EQUIPMENT', null, 'Câmera do estúdio');
+    const photographer = requirement('STAFF', null, 'Fotógrafo');
+    const requirements = [kit, camera, photographer];
+
+    const partial = describePickerUnit(FLAT_UNIT, service, requirements, [
+      { requirementId: kit.requirementId, resourceId: 'EQUIPMENT-1' },
+    ]);
+    const all = describePickerUnit(FLAT_UNIT, service, requirements, [
+      { requirementId: kit.requirementId, resourceId: 'EQUIPMENT-1' },
+      { requirementId: camera.requirementId, resourceId: 'EQUIPMENT-1' },
+      { requirementId: photographer.requirementId, resourceId: 'STAFF-1' },
+    ]);
+
+    expect(partial.heading).toEqual({ kind: 'multi' });
+    expect(partial.requirements.map((req) => req.label)).toEqual([
+      'Fotógrafo',
+      'Kit de iluminação',
+      'Câmera do estúdio',
+    ]);
+    expect(partial.allPicked).toBe(false);
+    expect(all.allPicked).toBe(true);
   });
 
   it('is multi for a bundle and only needs the unit’s own requirements', () => {

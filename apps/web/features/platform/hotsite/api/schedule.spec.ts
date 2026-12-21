@@ -71,10 +71,16 @@ describe('fetchAvailability', () => {
 });
 
 describe('availability flow params (resourceSelections / durationMinutes)', () => {
+  const SERVICE = '10000000-0000-4000-8000-000000000001';
+  const KIT = '20000000-0000-4000-8000-000000000001';
+  const CAMERA = '20000000-0000-4000-8000-000000000002';
+  const E1 = '30000000-0000-4000-8000-000000000001';
+  const E2 = '30000000-0000-4000-8000-000000000002';
   const picks = [
-    { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF', resourceId: 'r-1' },
-    { serviceId: 'svc-1', legIndex: 2, resourceType: 'ROOM', resourceId: 'r-2' },
+    { serviceId: SERVICE, requirementId: KIT, resourceId: E1 },
+    { serviceId: SERVICE, requirementId: CAMERA, resourceId: E2 },
   ] as const;
+  const encoded = `${SERVICE}:${KIT}:${E1},${SERVICE}:${CAMERA}:${E2}`;
 
   it('encodes the picks as one comma-joined param and sends the duration on the day query', async () => {
     mock.onGet().reply(200, { date: '2026-06-15', slots: [], available: false });
@@ -85,8 +91,50 @@ describe('availability flow params (resourceSelections / durationMinutes)', () =
     });
 
     const params = new URLSearchParams(mock.history.get?.[0]?.url?.split('?')[1]);
-    expect(params.get('resourceSelections')).toBe('svc-1:-:STAFF:r-1,svc-1:2:ROOM:r-2');
+    expect(params.get('resourceSelections')).toBe(encoded);
     expect(params.get('durationMinutes')).toBe('90');
+  });
+
+  it('names two same-type requirements apart, one <serviceId>:<requirementId>:<resourceId> each', async () => {
+    mock.onGet().reply(200, { date: '2026-06-15', slots: [], available: false });
+
+    await fetchAvailability('lavacar-beloauto', '2026-06-15', [SERVICE], {
+      resourceSelections: picks,
+    });
+
+    // The backend reads this grammar with ResourceSelectionsQuerySchema (packages/validation,
+    // pinned in booking.spec.ts); apps/web never imports that package, so the string is pinned here.
+    const params = new URLSearchParams(mock.history.get?.[0]?.url?.split('?')[1]);
+    expect(params.get('resourceSelections')?.split(',')).toEqual([
+      `${SERVICE}:${KIT}:${E1}`,
+      `${SERVICE}:${CAMERA}:${E2}`,
+    ]);
+  });
+
+  it('keeps the legacy four-part form for a reschedule of a booking that has no requirement id', async () => {
+    mock.onGet().reply(200, { date: '2026-06-15', slots: [], available: false });
+
+    await fetchAvailability('lavacar-beloauto', '2026-06-15', ['svc-1'], {
+      resourceSelections: [
+        {
+          serviceId: 'svc-1',
+          legIndex: null,
+          resourceType: 'STAFF',
+          resourceId: 'r-1',
+          requirementId: null,
+        },
+        {
+          serviceId: 'svc-1',
+          legIndex: 2,
+          resourceType: 'ROOM',
+          resourceId: 'r-2',
+          requirementId: KIT,
+        },
+      ],
+    });
+
+    const params = new URLSearchParams(mock.history.get?.[0]?.url?.split('?')[1]);
+    expect(params.get('resourceSelections')).toBe('svc-1:-:STAFF:r-1,svc-1:2:ROOM:r-2');
   });
 
   it('sends the same params on the summary query', async () => {
@@ -97,7 +145,7 @@ describe('availability flow params (resourceSelections / durationMinutes)', () =
     });
 
     const params = new URLSearchParams(mock.history.get?.[0]?.url?.split('?')[1]);
-    expect(params.get('resourceSelections')).toBe('svc-1:-:STAFF:r-1,svc-1:2:ROOM:r-2');
+    expect(params.get('resourceSelections')).toBe(encoded);
     expect(params.has('durationMinutes')).toBe(false);
   });
 

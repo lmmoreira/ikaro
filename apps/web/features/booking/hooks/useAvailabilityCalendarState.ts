@@ -6,13 +6,16 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import type { DaySummary, ResourceSelectionItem } from '@ikaro/types';
+import type { DaySummary } from '@ikaro/types';
 import {
   earliestBookableDate,
   lastBookableDate,
   tenantToday,
 } from '@/features/booking/model/booking-window';
-import { fetchAvailabilitySummary } from '@/features/platform/hotsite/api/schedule';
+import {
+  fetchAvailabilitySummary,
+  type AvailabilityPick,
+} from '@/features/platform/hotsite/api/schedule';
 import { localDateFromISO, toLocalISODate } from '@/shared/lib/formatting/calendar-day';
 
 // DayPicker's cells are *local* Dates, so these two stay local-only and are only ever used to read
@@ -87,7 +90,7 @@ function clampFetchRange(month: Date, earliestIso: string, maxDateIso: string): 
 interface RangeFetchParams {
   readonly slug: string;
   readonly serviceIds: readonly string[];
-  readonly resourceSelections?: readonly ResourceSelectionItem[];
+  readonly resourceSelections?: readonly AvailabilityPick[];
   readonly durationMinutes?: number;
   readonly range: FetchRange;
   readonly retryCount: number;
@@ -236,7 +239,7 @@ interface UseAvailabilityCalendarStateParams {
   readonly maxBookingAdvanceDays: number;
   readonly minBookingAdvanceHours?: number;
   readonly timezone: string;
-  readonly resourceSelections?: readonly ResourceSelectionItem[];
+  readonly resourceSelections?: readonly AvailabilityPick[];
   readonly durationMinutes?: number;
 }
 

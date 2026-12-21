@@ -2,12 +2,12 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { DayPicker } from 'react-day-picker';
-import type { ResourceSelectionItem } from '@ikaro/types';
 import { useAvailabilityCalendarState } from '@/features/booking/hooks/useAvailabilityCalendarState';
 import { resolveDayPickerLocale } from '@/shared/lib/i18n/day-picker-locale';
 import { cn } from '@/shared/utils/cn';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import { DAY_PICKER_COMPONENTS } from './AvailabilityCalendarDayPicker';
+import type { AvailabilityPick } from '@/features/platform/hotsite/api/schedule';
 
 interface AvailabilityCalendarProps {
   readonly slug: string;
@@ -17,7 +17,7 @@ interface AvailabilityCalendarProps {
   readonly maxBookingAdvanceDays: number;
   readonly minBookingAdvanceHours?: number;
   readonly timezone: string;
-  readonly resourceSelections?: readonly ResourceSelectionItem[];
+  readonly resourceSelections?: readonly AvailabilityPick[];
   readonly durationMinutes?: number;
 }
 

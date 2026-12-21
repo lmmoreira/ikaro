@@ -3,8 +3,8 @@ import type {
   HotsiteServiceLeg,
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
+import type { ResourcePick } from './resource-picks';
 import { choiceRequirement, makeHotsiteService } from '@/test-utils';
 import { composeBasket, type ComposeBasketInput } from './basket-lines';
 
@@ -12,6 +12,7 @@ const FIXED_ID = '00000000-0000-0000-0000-0000000000b1';
 const JOURNEY_ID = '00000000-0000-0000-0000-0000000000b2';
 const VARIABLE_ID = '00000000-0000-0000-0000-0000000000b3';
 const BUNDLE_ID = '00000000-0000-0000-0000-0000000000b4';
+const PHOTO_ID = '00000000-0000-0000-0000-0000000000b5';
 const SLOT = new Date('2026-08-18T16:00:00.000Z');
 
 const fixed = makeHotsiteService({
@@ -90,6 +91,16 @@ const bundle = makeHotsiteService({
   ],
 });
 
+const photoStudio = makeHotsiteService({
+  id: PHOTO_ID,
+  name: 'Ensaio Fotográfico',
+  resourceRequirements: [
+    choiceRequirement('STAFF'),
+    choiceRequirement('EQUIPMENT'),
+    choiceRequirement('EQUIPMENT'),
+  ],
+});
+
 const requirements: HotsiteServiceResourceOptionsRequirement[] = [
   {
     requirementId: 'requirement-1',
@@ -123,9 +134,9 @@ const requirements: HotsiteServiceResourceOptionsRequirement[] = [
   },
 ];
 
-const journeyPicks: ResourceSelectionItem[] = [
-  { serviceId: JOURNEY_ID, legIndex: 1, resourceType: 'STAFF', resourceId: 'staff-renata' },
-  { serviceId: JOURNEY_ID, legIndex: 2, resourceType: 'EQUIPMENT', resourceId: 'eq-1' },
+const journeyPicks: ResourcePick[] = [
+  { requirementId: 'requirement-1', resourceId: 'staff-renata' },
+  { requirementId: 'requirement-2', resourceId: 'eq-1' },
 ];
 
 function compose(overrides: Partial<ComposeBasketInput> & Pick<ComposeBasketInput, 'serviceIds'>) {
@@ -235,30 +246,35 @@ describe('composeBasket', () => {
     expect(line.legs?.map((leg) => leg.resources)).toEqual([
       [{ kind: 'auto', type: 'ROOM' }],
       [
-        { kind: 'chosen', type: 'STAFF', name: 'Renata Souza' },
+        { kind: 'chosen', type: 'STAFF', requirementLabel: null, name: 'Renata Souza' },
         { kind: 'auto', type: 'ROOM' },
       ],
-      [{ kind: 'chosen', type: 'EQUIPMENT', name: 'Poltrona de relaxamento 1' }],
+      [
+        {
+          kind: 'chosen',
+          type: 'EQUIPMENT',
+          requirementLabel: null,
+          name: 'Poltrona de relaxamento 1',
+        },
+      ],
     ]);
   });
 
   it("names only the customer's own pick on a bundle — the automatic room is never listed", () => {
-    const picks: ResourceSelectionItem[] = [
-      { serviceId: BUNDLE_ID, legIndex: null, resourceType: 'STAFF', resourceId: 'staff-renata' },
-    ];
+    const picks: ResourcePick[] = [{ requirementId: 'requirement-3', resourceId: 'staff-renata' }];
 
     const basket = compose({ serviceIds: [BUNDLE_ID, FIXED_ID], picks, slotStart: null });
 
     expect(basket.lines[0].resources).toEqual([
-      { kind: 'chosen', type: 'STAFF', name: 'Renata Souza' },
+      { kind: 'chosen', type: 'STAFF', requirementLabel: null, name: 'Renata Souza' },
     ]);
     expect(basket).toMatchObject({ amount: 260, durationMinutes: 90, hasJourney: false });
   });
 
   it('composes a journey plus a bundle: the bundle follows the journey, only own picks are named, one total', () => {
-    const picks: ResourceSelectionItem[] = [
+    const picks: ResourcePick[] = [
       ...journeyPicks,
-      { serviceId: BUNDLE_ID, legIndex: null, resourceType: 'STAFF', resourceId: 'staff-renata' },
+      { requirementId: 'requirement-3', resourceId: 'staff-renata' },
     ];
 
     const basket = compose({ serviceIds: [JOURNEY_ID, BUNDLE_ID], picks });
@@ -269,9 +285,125 @@ describe('composeBasket', () => {
     expect(iso(bundleLine!.endsAt)).toBe('2026-08-18T18:45:00.000Z');
     expect(journeyLine!.resources).toEqual([]);
     expect(bundleLine!.resources).toEqual([
-      { kind: 'chosen', type: 'STAFF', name: 'Renata Souza' },
+      { kind: 'chosen', type: 'STAFF', requirementLabel: null, name: 'Renata Souza' },
     ]);
     expect(basket).toMatchObject({ amount: 440, durationMinutes: 165, hasJourney: true });
+  });
+
+  it('labels two same-type picks of a flat service by their requirement, in type-rank then position order', () => {
+    const photoRequirements: HotsiteServiceResourceOptionsRequirement[] = [
+      {
+        requirementId: 'camera',
+        label: 'Câmera do estúdio',
+        serviceId: PHOTO_ID,
+        legIndex: null,
+        resourceType: 'EQUIPMENT',
+        selectionMode: 'CUSTOMER_CHOICE',
+        requiredQuantity: 1,
+        options: [{ resourceId: 'e2', name: 'Câmera full frame A' }],
+      },
+      {
+        requirementId: 'photographer',
+        label: 'Fotógrafo',
+        serviceId: PHOTO_ID,
+        legIndex: null,
+        resourceType: 'STAFF',
+        selectionMode: 'CUSTOMER_CHOICE',
+        requiredQuantity: 1,
+        options: [{ resourceId: 'r1', name: 'Rafael Lima' }],
+      },
+      {
+        requirementId: 'kit',
+        label: 'Kit de iluminação',
+        serviceId: PHOTO_ID,
+        legIndex: null,
+        resourceType: 'EQUIPMENT',
+        selectionMode: 'CUSTOMER_CHOICE',
+        requiredQuantity: 1,
+        options: [{ resourceId: 'e1', name: 'Kit Softbox' }],
+      },
+    ];
+
+    const basket = compose({
+      serviceIds: [PHOTO_ID],
+      services: [photoStudio],
+      requirements: photoRequirements,
+      picks: [
+        { requirementId: 'kit', resourceId: 'e1' },
+        { requirementId: 'camera', resourceId: 'e2' },
+        { requirementId: 'photographer', resourceId: 'r1' },
+      ],
+    });
+
+    expect(basket.lines[0].resources).toEqual([
+      { kind: 'chosen', type: 'STAFF', requirementLabel: 'Fotógrafo', name: 'Rafael Lima' },
+      {
+        kind: 'chosen',
+        type: 'EQUIPMENT',
+        requirementLabel: 'Câmera do estúdio',
+        name: 'Câmera full frame A',
+      },
+      {
+        kind: 'chosen',
+        type: 'EQUIPMENT',
+        requirementLabel: 'Kit de iluminação',
+        name: 'Kit Softbox',
+      },
+    ]);
+  });
+
+  it('maps two same-type choices of one leg to their own requirements, in service order', () => {
+    const twoEquipmentLeg = makeHotsiteService({
+      id: PHOTO_ID,
+      resourceRequirements: [],
+      legs: [
+        {
+          legIndex: 0,
+          name: 'Estúdio',
+          durationMinutes: 60,
+          transitionGapAfterMinutes: 0,
+          resourceRequirements: [choiceRequirement('EQUIPMENT'), choiceRequirement('EQUIPMENT')],
+        },
+      ],
+    });
+    const legRequirement = (id: string, label: string, resourceId: string, name: string) => ({
+      requirementId: id,
+      label,
+      serviceId: PHOTO_ID,
+      legIndex: 0,
+      resourceType: 'EQUIPMENT' as const,
+      selectionMode: 'CUSTOMER_CHOICE' as const,
+      requiredQuantity: 1,
+      options: [{ resourceId, name }],
+    });
+
+    const basket = compose({
+      serviceIds: [PHOTO_ID],
+      services: [twoEquipmentLeg],
+      requirements: [
+        legRequirement('kit', 'Kit de iluminação', 'e1', 'Kit Softbox'),
+        legRequirement('camera', 'Câmera do estúdio', 'e2', 'Câmera full frame A'),
+      ],
+      picks: [
+        { requirementId: 'kit', resourceId: 'e1' },
+        { requirementId: 'camera', resourceId: 'e2' },
+      ],
+    });
+
+    expect(basket.lines[0].legs?.[0].resources).toEqual([
+      {
+        kind: 'chosen',
+        type: 'EQUIPMENT',
+        requirementLabel: 'Kit de iluminação',
+        name: 'Kit Softbox',
+      },
+      {
+        kind: 'chosen',
+        type: 'EQUIPMENT',
+        requirementLabel: 'Câmera do estúdio',
+        name: 'Câmera full frame A',
+      },
+    ]);
   });
 
   it('skips a service id that is not in the catalogue', () => {

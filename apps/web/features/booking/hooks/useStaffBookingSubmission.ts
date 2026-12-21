@@ -5,7 +5,6 @@ import type {
   AvailableSlot,
   BookingFlowRequestFields,
   BookingResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { createBookingByStaff } from '@/features/booking/api/staff-bookings';
 import type { BookingPayloadSelections } from '@/features/booking/model/booking-payload';
@@ -13,6 +12,7 @@ import {
   buildStaffBookingPayload,
   type StaffBookingRecipient,
 } from '@/features/booking/model/staff-booking-payload';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 import type { BookingSubmissionStatus } from '../model/booking-submission-status';
 import { useBookingSubmitRunner, type BookingSubmitRunnerParams } from './useBookingSubmitRunner';
 
@@ -21,7 +21,7 @@ interface UseStaffBookingSubmissionParams extends BookingSubmitRunnerParams {
   readonly selectedServiceIds: readonly string[];
   readonly pickupAddress: Address;
   readonly requiresPickupAddress: boolean;
-  readonly resourcePicks: readonly ResourceSelectionItem[];
+  readonly resourcePicks: readonly ResourcePick[];
   readonly durationMinutes?: number;
   readonly intakeFields: BookingFlowRequestFields | null;
 }

@@ -34,8 +34,12 @@ export function useBasketLinePrice(): (line: BasketLine) => string {
 
 export function useResourceLabelText(): (label: ResourceLabel) => string {
   const t = useTranslations('booking.legs');
-  return (label) =>
-    label.kind === 'chosen'
-      ? t('chosen', { name: label.name })
-      : t(`autoAssigned.${label.type as 'STAFF' | 'ROOM' | 'EQUIPMENT'}`);
+  return (label) => {
+    if (label.kind === 'auto') {
+      return t(`autoAssigned.${label.type as 'STAFF' | 'ROOM' | 'EQUIPMENT'}`);
+    }
+    return label.requirementLabel
+      ? t('chosenLabeled', { label: label.requirementLabel, name: label.name })
+      : t('chosen', { name: label.name });
+  };
 }

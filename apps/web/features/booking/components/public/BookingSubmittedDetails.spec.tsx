@@ -5,8 +5,8 @@ import type {
   AvailableSlot,
   BookingResponse,
   HotsiteServiceResourceOptionsRequirement,
-  ResourceSelectionItem,
 } from '@ikaro/types';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 import { choiceRequirement, makeHotsiteService, renderWithIntl } from '@/test-utils';
 import { BookingSubmittedDetails } from './BookingSubmittedDetails';
 
@@ -51,17 +51,12 @@ const staffRequirement: HotsiteServiceResourceOptionsRequirement = {
   requiredQuantity: 1,
   options: [{ resourceId: 'r-1', name: 'Renata Souza' }],
 };
-const staffPick: ResourceSelectionItem = {
-  serviceId: 'svc-1',
-  legIndex: null,
-  resourceType: 'STAFF',
-  resourceId: 'r-1',
-};
+const staffPick: ResourcePick = { requirementId: 'requirement-1', resourceId: 'r-1' };
 
 function renderDetails(props: {
   booking?: BookingResponse;
   service?: ReturnType<typeof makeHotsiteService>;
-  picks?: ResourceSelectionItem[];
+  picks?: ResourcePick[];
   requirements?: HotsiteServiceResourceOptionsRequirement[];
 }) {
   renderWithIntl(
@@ -148,6 +143,36 @@ describe('BookingSubmittedDetails', () => {
       within(screen.getByTestId('submitted-resource')).getByText('Renata Souza'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('submitted-resource')).toHaveTextContent('Profissional:');
+  });
+
+  it('names two same-type picks by their requirement label, in the order of the service', () => {
+    const equipment = (requirementId: string, label: string, name: string) => ({
+      ...staffRequirement,
+      requirementId,
+      label,
+      resourceType: 'EQUIPMENT' as const,
+      options: [{ resourceId: `${requirementId}-r`, name }],
+    });
+    renderDetails({
+      service: makeHotsiteService({
+        id: 'svc-1',
+        name: 'Ensaio fotográfico',
+        resourceRequirements: [choiceRequirement('EQUIPMENT'), choiceRequirement('EQUIPMENT')],
+      }),
+      picks: [
+        { requirementId: 'camera', resourceId: 'camera-r' },
+        { requirementId: 'kit', resourceId: 'kit-r' },
+      ],
+      requirements: [
+        equipment('kit', 'Kit de iluminação', 'Kit Softbox'),
+        equipment('camera', 'Câmera do estúdio', 'Câmera full frame A'),
+      ],
+    });
+
+    const rows = screen.getAllByTestId('submitted-resource');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('Equipamento · Kit de iluminação: Kit Softbox');
+    expect(rows[1]).toHaveTextContent('Equipamento · Câmera do estúdio: Câmera full frame A');
   });
 
   it('shows the staff name the system assigned for an AUTO_ANY requirement', () => {

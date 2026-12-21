@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import type {
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import { formatDuration } from '@/shared/lib/formatting/format-duration';
@@ -14,12 +13,14 @@ import type { PickerUnit } from '@/features/booking/model/booking-steps';
 import { describePickerUnit } from '@/features/booking/model/resource-picker-copy';
 import { summarizeSelection } from '@/features/booking/model/selection-totals';
 import { ResourcePicker, type ResourcePickerStatus } from './ResourcePicker';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 
 interface ResourcePickerStepProps {
   readonly unit: PickerUnit;
   readonly service: HotsiteServiceResponse;
   readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
+  readonly repickIds?: ReadonlySet<string>;
   readonly status: ResourcePickerStatus;
   readonly reselectMessage: string | null;
   readonly onPick: (
@@ -46,6 +47,7 @@ export function ResourcePickerStep({
   service,
   requirements,
   picks,
+  repickIds,
   status,
   reselectMessage,
   onPick,
@@ -90,6 +92,7 @@ export function ResourcePickerStep({
         status={status}
         requirements={unitRequirements}
         picks={picks}
+        repickIds={repickIds}
         onPick={onPick}
         onRetry={onRetry}
       />

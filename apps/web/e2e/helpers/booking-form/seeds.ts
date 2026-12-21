@@ -157,6 +157,45 @@ export async function seedBundle(page: Page, prefix = 'e2e-pacote'): Promise<See
   return { service, staffs, room, resourceIds: [...staffs.map((s) => s.id), room.id] };
 }
 
+export const SAME_TYPE_LABELS = {
+  first: 'Kit de iluminação',
+  second: 'Câmera do estúdio',
+} as const;
+
+export interface SeededSameTypeService {
+  readonly service: SeededService;
+  /** Both requirements draw on these same two pieces of equipment, so picking both takes both. */
+  readonly equipments: readonly SeededResource[];
+  readonly resourceIds: readonly string[];
+}
+
+// One service with two labelled EQUIPMENT requirements drawing on one pool of exactly two items
+// (the backend asks for a unique label once a type repeats): a customer fills each section from
+// the same two, and a resource held by one section is offered, named, in the other.
+export async function seedSameTypeService(
+  page: Page,
+  prefix = 'e2e-mesmo-tipo',
+): Promise<SeededSameTypeService> {
+  const equipments = [await seedResource(page, 'EQUIPMENT'), await seedResource(page, 'EQUIPMENT')];
+  const service = await newService(page, prefix, 60, 150);
+  const pool = equipments.map((equipment) => equipment.id);
+  await setResourceRequirements(page, service.serviceId, [
+    {
+      label: SAME_TYPE_LABELS.first,
+      type: 'EQUIPMENT',
+      selectionMode: 'CUSTOMER_CHOICE',
+      resourcePoolIds: pool,
+    },
+    {
+      label: SAME_TYPE_LABELS.second,
+      type: 'EQUIPMENT',
+      selectionMode: 'CUSTOMER_CHOICE',
+      resourcePoolIds: pool,
+    },
+  ]);
+  return { service, equipments, resourceIds: pool };
+}
+
 // A plain fixed service (30 min, R$ 80,00) with no resource requirements beyond the default.
 export async function seedFixedService(
   page: Page,

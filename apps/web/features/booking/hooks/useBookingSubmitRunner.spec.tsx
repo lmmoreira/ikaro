@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AvailableSlot, BookingResponse } from '@ikaro/types';
-import { AuthError } from '@/shared/lib/api/errors';
+import { ApiError, AuthError } from '@/shared/lib/api/errors';
 import type { BookingStepId } from '@/features/booking/model/booking-steps';
 import { useBookingSubmitRunner } from './useBookingSubmitRunner';
 
@@ -70,5 +70,44 @@ describe('useBookingSubmitRunner', () => {
       expect.objectContaining({ kind: 'step', stepId: 'confirmation' }),
     );
     expect(result.current.status).toBe('error');
+  });
+
+  it('sends a refused requirement to the first invalid picker step, once, without a loop', async () => {
+    const p = params({
+      steps: ['services', 'picker:svc:-', 'availability', 'confirmation'],
+      resolveInvalidPickerStep: vi.fn().mockResolvedValue('picker:svc:-'),
+    });
+    const { result } = renderHook(() => useBookingSubmitRunner(p));
+
+    await act(() =>
+      result.current.run(() =>
+        Promise.reject(new ApiError(422, 'x', { code: 'BOOKING_RESOURCE_REQUIREMENT_UNKNOWN' })),
+      ),
+    );
+
+    expect(p.resolveInvalidPickerStep).toHaveBeenCalledOnce();
+    expect(p.onRoute).toHaveBeenCalledOnce();
+    expect(p.onRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'step', stepId: 'picker:svc:-' }),
+    );
+  });
+
+  it('falls back to the confirmation step when no picker step remains for the refused requirement', async () => {
+    const p = params({ resolveInvalidPickerStep: vi.fn().mockResolvedValue(null) });
+    const { result } = renderHook(() => useBookingSubmitRunner(p));
+
+    await act(() =>
+      result.current.run(() =>
+        Promise.reject(new ApiError(422, 'x', { code: 'BOOKING_RESOURCE_REQUIREMENT_UNKNOWN' })),
+      ),
+    );
+
+    expect(p.onRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'step',
+        stepId: 'confirmation',
+        message: 'Algo deu errado. Tente novamente.',
+      }),
+    );
   });
 });

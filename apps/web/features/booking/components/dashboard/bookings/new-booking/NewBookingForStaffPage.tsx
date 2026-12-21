@@ -197,6 +197,7 @@ export function NewBookingForStaffPage({
           service={pickerService}
           requirements={formData.requirements}
           picks={picks}
+          repickIds={c.repickIds}
           status={c.pickerStatus}
           reselectMessage={flow.errors[flow.stepId]?.message ?? null}
           onPick={c.pick}
@@ -230,7 +231,7 @@ export function NewBookingForStaffPage({
           maxBookingAdvanceDays={bookingWindow.maxAdvanceDays}
           minBookingAdvanceHours={bookingWindow.minAdvanceHours}
           timezone={timezone}
-          resourceSelections={c.resourceSelections}
+          resourceSelections={c.availabilitySelections}
           durationMinutes={duration?.minutes}
           error={flow.errors.availability ?? null}
           onSelectDate={c.selectDate}

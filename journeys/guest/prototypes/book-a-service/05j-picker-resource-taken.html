@@ -30,19 +30,19 @@
     .rate { font-size:0.8125rem; opacity:0.75; }
     .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
     .section-title small { display:block; margin-bottom:0.125rem; }
-    .staff-card.taken { opacity:0.5; cursor:not-allowed; }
-    .staff-card.taken .hint { margin-top:0.125rem; }
-    .auto-line { font-size:0.8125rem; opacity:0.7; margin-bottom:0.25rem; }
+    .staff-card .hint { margin-top:0.125rem; }
+    .field-message { display:inline-block; margin-top:0.375rem; padding:0 0.375rem; border-radius:0.25rem; font-size:0.8125rem; font-weight:500; color:#b91c1c; background:#ffffff; }
   </style>
 </head>
 <body>
   <!--
-    COMPONENT: ResourcePicker  apps/web/features/booking/components/public/ResourcePicker.tsx  (EXISTS; "already taken" treatment is GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6)
-    VARIANT OF: 05i (same step) and 05f. Sibling for the error box idea: 05e-picker-selecao-invalida.html.
-    SCENARIO: two EQUIPMENT requirements, "Câmera principal" and "Câmera de apoio", SHARING ONE POOL (Câmera A, B, C). One physical resource cannot fill two requirements of the same booking, so a resource picked in one section is shown DISABLED in the other with the short hint "Já escolhida em <label da outra seção>". Here the guest picked Câmera A for "Câmera principal": it is disabled in "Câmera de apoio" (B and C stay selectable). If the guest changes the first pick the other option is released again; a pick is never silently moved.
-    DISABLED STYLE: opacity .5, cursor not-allowed, native disabled radio; the hint reuses the sibling's `.hint`. No new colour.
-    NO ERROR BOX: the UI never lets the guest build a duplicate, so the 422 re-select box of 05e does not belong here (a race against another guest that takes the chosen camera between steps still lands on 05e, unchanged: options are re-fetched, the invalid pick cleared).
-    HEADING: two requirements -> multi wording "Faça suas escolhas"; hint "Escolha uma opção em cada seção para continuar." (the second section is still unpicked, so Próximo is disabled).
+    COMPONENT: ResourcePicker  apps/web/features/booking/components/public/ResourcePicker.tsx  (PickerSection; EXISTS — TD72 Story 6)
+    VARIANT OF: 05i (same step).
+    SCENARIO: two EQUIPMENT requirements, "Câmera principal" and "Câmera de apoio", SHARING ONE POOL (Câmera A, B, C). One physical resource cannot fill two requirements of the same booking. The guest picked Câmera A for "Câmera principal"; in "Câmera de apoio" the same camera stays SELECTABLE and says who holds it: "Já escolhida em Câmera principal" (picker-option-taken, the `.hint` class, no disabled state, no new colour).
+    CHOOSING A HELD RESOURCE MOVES IT: clicking Câmera A in "Câmera de apoio" gives it to that section and "Câmera principal" is left without a pick: that section shows the field message of 05k and Próximo stays disabled. The reason a held resource is not disabled: when the pool is exactly as big as the number of sections, a disabled option would make swapping two picks impossible.
+    SCOPE: the hint appears only between sections of the SAME picker unit (a flat service, or one leg); a resource held in another leg or another service is not named.
+    NO ERROR BOX: nothing is refused here. A pick the backend refuses at submit lands on 05e/05k.
+    HEADING: two requirements -> multi wording "Faça suas escolhas"; hint "Escolha uma opção em cada seção para continuar." (the second section is unpicked, so Próximo is disabled).
     INDICATOR: path "resource choice (no intake)" = "Passo 2 de 5".
   -->
   <div style="background:white;border-bottom:1px solid var(--ba-secondary);padding:0.625rem 1.5rem;display:flex;align-items:center;justify-content:space-between;">
@@ -56,18 +56,18 @@
     <p class="step-indicator">Passo 2 de 5</p>
     <h2 style="font-size:1.5rem;font-weight:700;margin-bottom:0.375rem;color:var(--ba-text)" data-testid="picker-heading">Faça suas escolhas</h2>
     <p style="font-size:0.875rem;opacity:0.7;margin-bottom:1.25rem;" data-testid="picker-subtitle">Gravação em Estúdio — R$ 420,00 — 2h</p>
-    <fieldset style="border:0;padding:0;margin:1.25rem 0 0;" data-testid="picker-section" data-resource-type="EQUIPMENT" data-requirement="main-camera"><legend class="section-title"><small>Equipamento</small>Câmera principal</legend>
+    <fieldset style="border:0;padding:0;margin:1.25rem 0 0;" data-testid="picker-section" data-resource-type="EQUIPMENT" data-requirement-id="main-camera"><legend class="section-title"><small>Equipamento</small>Câmera principal</legend>
     <ul style="display:flex;flex-direction:column;gap:0.75rem;list-style:none;padding:0;">
-      <li><label class="card selected staff-card" data-testid="picker-option" data-resource-id="c1"><input type="radio" name="c-1" class="sr-only" checked><div class="staff-avatar" aria-hidden="true">CA</div><div style="flex:1;"><p class="staff-name">Câmera A</p></div></label></li>
-      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c2"><input type="radio" name="c-1" class="sr-only"><div class="staff-avatar" aria-hidden="true">CB</div><div style="flex:1;"><p class="staff-name">Câmera B</p></div></label></li>
-      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c3"><input type="radio" name="c-1" class="sr-only"><div class="staff-avatar" aria-hidden="true">CC</div><div style="flex:1;"><p class="staff-name">Câmera C</p></div></label></li>
+      <li><label class="card selected staff-card" data-testid="picker-option" data-resource-id="c1"><input type="radio" name="pick-main" class="sr-only" checked><div class="staff-avatar" aria-hidden="true">CA</div><div style="flex:1;"><p class="staff-name">Câmera A</p></div></label></li>
+      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c2"><input type="radio" name="pick-main" class="sr-only"><div class="staff-avatar" aria-hidden="true">CB</div><div style="flex:1;"><p class="staff-name">Câmera B</p></div></label></li>
+      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c3"><input type="radio" name="pick-main" class="sr-only"><div class="staff-avatar" aria-hidden="true">CC</div><div style="flex:1;"><p class="staff-name">Câmera C</p></div></label></li>
     </ul>
     </fieldset>
-    <fieldset style="border:0;padding:0;margin:1.25rem 0 0;" data-testid="picker-section" data-resource-type="EQUIPMENT" data-requirement="support-camera"><legend class="section-title"><small>Equipamento</small>Câmera de apoio</legend>
+    <fieldset style="border:0;padding:0;margin:1.25rem 0 0;" data-testid="picker-section" data-resource-type="EQUIPMENT" data-requirement-id="support-camera"><legend class="section-title"><small>Equipamento</small>Câmera de apoio</legend>
     <ul style="display:flex;flex-direction:column;gap:0.75rem;list-style:none;padding:0;">
-      <li><label class="card staff-card taken" data-testid="picker-option" data-resource-id="c1"><input type="radio" name="c-2" class="sr-only" disabled><div class="staff-avatar" aria-hidden="true">CA</div><div style="flex:1;"><p class="staff-name">Câmera A</p><p class="hint">Já escolhida em Câmera principal</p></div></label></li>
-      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c2"><input type="radio" name="c-2" class="sr-only"><div class="staff-avatar" aria-hidden="true">CB</div><div style="flex:1;"><p class="staff-name">Câmera B</p></div></label></li>
-      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c3"><input type="radio" name="c-2" class="sr-only"><div class="staff-avatar" aria-hidden="true">CC</div><div style="flex:1;"><p class="staff-name">Câmera C</p></div></label></li>
+      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c1"><input type="radio" name="pick-support" class="sr-only"><div class="staff-avatar" aria-hidden="true">CA</div><div style="flex:1;"><p class="staff-name">Câmera A</p><p class="hint" data-testid="picker-option-taken">Já escolhida em Câmera principal</p></div></label></li>
+      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c2"><input type="radio" name="pick-support" class="sr-only"><div class="staff-avatar" aria-hidden="true">CB</div><div style="flex:1;"><p class="staff-name">Câmera B</p></div></label></li>
+      <li><label class="card staff-card" data-testid="picker-option" data-resource-id="c3"><input type="radio" name="pick-support" class="sr-only"><div class="staff-avatar" aria-hidden="true">CC</div><div style="flex:1;"><p class="staff-name">Câmera C</p></div></label></li>
     </ul>
     </fieldset>
     <p class="hint" style="margin-top:1rem;" data-testid="picker-hint">Escolha uma opção em cada seção para continuar.</p>

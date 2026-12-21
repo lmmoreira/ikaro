@@ -308,14 +308,17 @@ describe('BookingForm — chosen resource (M23)', () => {
     await fillGuest(user);
     await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }));
 
-    const pick = { serviceId: SVC, legIndex: null, resourceType: 'STAFF', resourceId: 'staff-1' };
     expect(fetchAvailability).toHaveBeenCalledWith('lavacar-beloauto', '2026-06-15', [SVC], {
-      resourceSelections: [pick],
+      resourceSelections: [
+        { serviceId: SVC, requirementId: 'requirement-2', resourceId: 'staff-1' },
+      ],
       durationMinutes: undefined,
     });
     expect(createBooking).toHaveBeenCalledWith(
       'lavacar-beloauto',
-      expect.objectContaining({ resourceSelections: [pick] }),
+      expect.objectContaining({
+        resourceSelections: [{ requirementId: 'requirement-2', resourceId: 'staff-1' }],
+      }),
     );
     expect(await screen.findByTestId('booking-success')).toBeInTheDocument();
     const resource = await screen.findByTestId('submitted-resource');
@@ -372,6 +375,91 @@ describe('BookingForm — chosen resource (M23)', () => {
     expect(screen.getByTestId('step-service-selection')).toBeInTheDocument();
     expect(screen.queryByTestId('resource-picker')).not.toBeInTheDocument();
     expect(next()).toBeDisabled();
+  });
+
+  describe('a service with two requirements of the same type', () => {
+    const sameTypeService = makeHotsiteService({
+      id: SVC,
+      name: 'Ensaio fotográfico',
+      resourceRequirements: [choiceRequirement('EQUIPMENT'), choiceRequirement('EQUIPMENT')],
+    });
+    const equipmentOptions = (
+      requirementId: string,
+      label: string,
+      ...names: string[]
+    ): HotsiteServiceResourceOptionsRequirement => ({
+      ...staffOptions(),
+      requirementId,
+      label,
+      resourceType: 'EQUIPMENT',
+      options: names.map((name, i) => ({ resourceId: `${requirementId}-${i}`, name })),
+    });
+    const bothSections = () => [
+      equipmentOptions('kit', 'Kit de iluminação', 'Kit A', 'Kit B'),
+      equipmentOptions('camera', 'Câmera do estúdio', 'Câmera 1', 'Câmera 2'),
+    ];
+
+    async function toSameTypePicker(user: ReturnType<typeof userEvent.setup>) {
+      vi.mocked(fetchServiceResourceOptions).mockResolvedValue({ requirements: bothSections() });
+      renderForm([sameTypeService]);
+      await user.click(screen.getByRole('checkbox'));
+      await user.click(next());
+      await screen.findByTestId('resource-picker');
+    }
+
+    it('needs a pick in each section and sends one { requirementId, resourceId } per requirement', async () => {
+      const user = userEvent.setup();
+      vi.mocked(createBooking).mockResolvedValue(bookingFor(SVC));
+      await toSameTypePicker(user);
+      const [kitSection, cameraSection] = screen.getAllByTestId('picker-section');
+
+      await user.click(within(kitSection!).getByText('Kit B'));
+      expect(next()).toBeDisabled();
+      await user.click(within(cameraSection!).getByText('Câmera 1'));
+      expect(next()).toBeEnabled();
+      await user.click(next());
+      await pickSlot(user);
+      await fillGuest(user);
+      await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }));
+
+      expect(createBooking).toHaveBeenCalledWith(
+        'lavacar-beloauto',
+        expect.objectContaining({
+          resourceSelections: [
+            { requirementId: 'kit', resourceId: 'kit-1' },
+            { requirementId: 'camera', resourceId: 'camera-0' },
+          ],
+        }),
+      );
+    });
+
+    it('re-prompts only the section whose pick left the options and keeps the sibling pick', async () => {
+      const user = userEvent.setup();
+      vi.mocked(createBooking).mockRejectedValue(
+        new ApiError(422, 'x', { code: 'BOOKING_RESOURCE_SELECTION_REQUIRED' }),
+      );
+      await toSameTypePicker(user);
+      const [kitSection, cameraSection] = screen.getAllByTestId('picker-section');
+      await user.click(within(kitSection!).getByText('Kit B'));
+      await user.click(within(cameraSection!).getByText('Câmera 1'));
+      await user.click(next());
+      await pickSlot(user);
+      await fillGuest(user);
+      vi.mocked(fetchServiceResourceOptions).mockResolvedValue({
+        requirements: [
+          equipmentOptions('kit', 'Kit de iluminação', 'Kit A'),
+          equipmentOptions('camera', 'Câmera do estúdio', 'Câmera 1', 'Câmera 2'),
+        ],
+      });
+      await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }));
+
+      await screen.findByTestId('picker-reselect-error');
+      const [kitAfter, cameraAfter] = screen.getAllByTestId('picker-section');
+      expect(within(kitAfter!).getByText('Escolha novamente nesta seção.')).toBeInTheDocument();
+      expect(within(cameraAfter!).queryByText(/Escolha novamente nesta seção/)).toBeNull();
+      expect(within(cameraAfter!).getByRole('radio', { name: 'Câmera 1' })).toBeChecked();
+      expect(next()).toBeDisabled();
+    });
   });
 
   it('offers a retry when re-fetching the options after a pick error fails', async () => {
@@ -466,8 +554,8 @@ describe('BookingForm — journey picks and conflicts (M23)', () => {
       'lavacar-beloauto',
       expect.objectContaining({
         resourceSelections: [
-          { serviceId: JOURNEY, legIndex: 1, resourceType: 'STAFF', resourceId: 'leg1-a' },
-          { serviceId: JOURNEY, legIndex: 2, resourceType: 'EQUIPMENT', resourceId: 'leg2-a' },
+          { requirementId: 'requirement-leg1', resourceId: 'leg1-a' },
+          { requirementId: 'requirement-leg2', resourceId: 'leg2-a' },
         ],
       }),
     );

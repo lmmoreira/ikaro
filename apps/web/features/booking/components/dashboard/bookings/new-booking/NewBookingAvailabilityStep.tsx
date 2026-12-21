@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { AvailableSlot, ResourceSelectionItem } from '@ikaro/types';
+import type { AvailableSlot } from '@ikaro/types';
 import type { StepError } from '@/features/booking/hooks/useBookingFlow';
 import { AvailabilityCarousel } from '@/features/booking/components/public/AvailabilityCarousel';
 import { SlotPicker } from '@/features/booking/components/public/SlotPicker';
@@ -10,6 +10,7 @@ import { SECTION_LABEL_CLASS } from './new-booking-styles';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { utcDateFromISO } from '@/shared/lib/formatting/calendar-day';
+import type { AvailabilityPick } from '@/features/platform/hotsite/api/schedule';
 
 const CAROUSEL_DAYS = 14;
 
@@ -22,7 +23,7 @@ interface NewBookingAvailabilityStepProps {
   /** The business's minimum notice: staff may book inside it, and those slots are marked. */
   readonly minBookingAdvanceHours: number;
   readonly timezone: string;
-  readonly resourceSelections: readonly ResourceSelectionItem[];
+  readonly resourceSelections: readonly AvailabilityPick[];
   readonly durationMinutes?: number;
   readonly error: StepError | null;
   readonly onSelectDate: (date: string) => void;

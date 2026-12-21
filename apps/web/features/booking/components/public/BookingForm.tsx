@@ -88,6 +88,7 @@ export function BookingForm({
             service={pickerService}
             requirements={formData.requirements}
             picks={selections.picks}
+            repickIds={c.repickIds}
             status={c.pickerStatus}
             reselectMessage={flow.errors[stepId]?.message ?? null}
             onPick={c.pick}
@@ -123,12 +124,12 @@ export function BookingForm({
             timezone={timezone}
             onSelectDate={c.selectDate}
             onSelectSlot={c.selectSlot}
-            resourceSelections={c.resourceSelections}
+            resourceSelections={c.availabilitySelections}
             durationMinutes={selections.duration?.minutes}
             alertHref={buildAvailabilityAlertLink({
               slug,
               services: selectedServices,
-              resourceSelections: c.resourceSelections,
+              resourceSelections: c.availabilitySelections,
               durationMinutes: selections.duration?.minutes,
             })}
             error={flow.errors.availability ?? null}

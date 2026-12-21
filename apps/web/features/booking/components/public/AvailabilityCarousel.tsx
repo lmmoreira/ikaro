@@ -6,8 +6,11 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { PickerLoadError } from './PickerLoadError';
-import type { DaySummary, ResourceSelectionItem } from '@ikaro/types';
-import { fetchAvailabilitySummary } from '@/features/platform/hotsite/api/schedule';
+import type { DaySummary } from '@ikaro/types';
+import {
+  fetchAvailabilitySummary,
+  type AvailabilityPick,
+} from '@/features/platform/hotsite/api/schedule';
 import {
   addIsoDays,
   earliestBookableDate,
@@ -25,7 +28,7 @@ interface AvailabilityCarouselProps {
   readonly maxBookingAdvanceDays: number;
   readonly minBookingAdvanceHours?: number;
   readonly timezone: string;
-  readonly resourceSelections?: readonly ResourceSelectionItem[];
+  readonly resourceSelections?: readonly AvailabilityPick[];
   readonly durationMinutes?: number;
   readonly variant?: 'hotsite' | 'dashboard';
 }

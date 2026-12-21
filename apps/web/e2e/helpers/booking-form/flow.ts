@@ -171,10 +171,26 @@ export async function seedChoiceService(
   };
 }
 
-function encodeSelections(picks: readonly ResourceSelectionItem[]): string {
+// A pick as the availability query names it: the requirement it fills (TD72). A spec that still
+// pins a pick by service, leg and type sends the legacy form until Story 7 removes it; the two
+// forms never mix in one list.
+export interface RequirementAvailabilityPick {
+  readonly serviceId: string;
+  readonly requirementId: string;
+  readonly resourceId: string;
+}
+
+type AvailabilityPick = ResourceSelectionItem | RequirementAvailabilityPick;
+
+const isRequirementPick = (pick: AvailabilityPick): pick is RequirementAvailabilityPick =>
+  'requirementId' in pick && typeof pick.requirementId === 'string';
+
+function encodeSelections(picks: readonly AvailabilityPick[]): string {
   const selections = picks
-    .map(
-      (pick) => `${pick.serviceId}:${pick.legIndex ?? '-'}:${pick.resourceType}:${pick.resourceId}`,
+    .map((pick) =>
+      isRequirementPick(pick)
+        ? `${pick.serviceId}:${pick.requirementId}:${pick.resourceId}`
+        : `${pick.serviceId}:${pick.legIndex ?? '-'}:${pick.resourceType}:${pick.resourceId}`,
     )
     .join(',');
   return selections ? `&resourceSelections=${encodeURIComponent(selections)}` : '';
@@ -205,7 +221,7 @@ const MIN_SLOTS_LEFT_ON_DAY = 8;
 export async function findFirstSlot(
   page: Page,
   serviceId: string,
-  picks: readonly ResourceSelectionItem[] = [],
+  picks: readonly AvailabilityPick[] = [],
 ): Promise<FoundSlot> {
   const headers = { 'X-Tenant-Slug': TENANT_SLUG, 'X-Web-Internal-Key': WEB_INTERNAL_KEY! };
   const extra = encodeSelections(picks);
@@ -248,7 +264,7 @@ export async function slotsOnDate(
   page: Page,
   serviceId: string,
   date: string,
-  picks: readonly ResourceSelectionItem[] = [],
+  picks: readonly AvailabilityPick[] = [],
 ): Promise<AvailabilityResponse['slots']> {
   const extra = encodeSelections(picks);
   const res = await page.request.get(
@@ -269,7 +285,7 @@ export async function firstSlotOnDate(
   page: Page,
   serviceId: string,
   date: string,
-  picks: readonly ResourceSelectionItem[] = [],
+  picks: readonly AvailabilityPick[] = [],
 ): Promise<FoundSlot> {
   const [slot] = await slotsOnDate(page, serviceId, date, picks);
   if (!slot) throw new Error(`no upcoming slot on ${date} for service ${serviceId}`);

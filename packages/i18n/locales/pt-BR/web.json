@@ -233,7 +233,9 @@
       "loadError": "Não foi possível carregar as opções.",
       "loadErrorHint": "Verifique sua conexão e tente novamente.",
       "reselectHint": "Escolha novamente. Seus serviços e as demais escolhas foram mantidos.",
-      "serviceLine": "{name} — {price} — {duration}"
+      "serviceLine": "{name} — {price} — {duration}",
+      "takenIn": "Já escolhida em {label}",
+      "repickSection": "Escolha novamente nesta seção."
     },
     "intake": {
       "heading": "Dados do serviço",
@@ -260,7 +262,8 @@
     "submitted": {
       "heading": "Detalhes da sua solicitação",
       "confirmedHeading": "Detalhes do seu agendamento",
-      "total": "Total"
+      "total": "Total",
+      "resourceLabeled": "{type} · {label}"
     },
     "duration": {
       "heading": "Por quanto tempo?",
@@ -286,7 +289,8 @@
       },
       "reserved": "{service} de serviço + {transition} de transição = {total} reservados ({start}–{end})",
       "reservedNoTransition": "{total} reservados ({start}–{end})",
-      "stagesList": "{count} etapas: {names}"
+      "stagesList": "{count} etapas: {names}",
+      "chosenLabeled": "{label}: com {name} (sua escolha)"
     },
     "availabilityAlert": {
       "entry": {
