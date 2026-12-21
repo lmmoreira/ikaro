@@ -540,7 +540,7 @@ The service edit form is built around "one card per type" (a checkbox card per t
 - **Not verified:** `TYPE_RANK_SQL`'s exact order (`LOCATION` position) in `migrations/1748500000055-AddRequirementIdentityColumns.ts`; that the PATCH/PUT responses return rows in the submitted `position` order (loader orders by `position, id`, so expected); how the existing E2E testids (`data-scope` + `data-resource-type`) distinguish several rows of one type (a row index attribute is likely needed).
 
 
-### Story 6 — Web: booking pickers keyed by requirement (guest, customer, staff)
+### Story 6 — Web: booking pickers keyed by requirement (guest, customer, staff) ✅ Done
 
 **Agent:** web-ts
 **Complexity:** L
