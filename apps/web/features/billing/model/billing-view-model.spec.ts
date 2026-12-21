@@ -492,6 +492,17 @@ describe('retention, discard and the empty history', () => {
     expect(view.primary).toBe('REACTIVATE');
   });
 
+  it('shows no interim discard line next to the banner of an account that was already discarded', () => {
+    const discarded = makeBillingSummary({
+      status: 'SUSPENDED',
+      suspensionReason: 'SELF_DISCARD',
+      hasEverPaid: false,
+      canDiscard: false,
+    });
+
+    expect(buildBillingView(discarded).discardInterim).toBe(false);
+  });
+
   it('shows the interim discard line only for a never-paid trial or suspended account', () => {
     const trial = makeBillingSummary({ status: 'TRIALING', hasEverPaid: false });
     const suspended = makeBillingSummary({ status: 'SUSPENDED', hasEverPaid: false });

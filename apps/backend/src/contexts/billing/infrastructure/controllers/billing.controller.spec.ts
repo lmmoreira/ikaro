@@ -168,8 +168,32 @@ describe('BillingController', () => {
       expect(result.purgeAt).toBe(
         new Date(lifecycle.clock.now().getTime() + 24 * 60 * 60 * 1000).toISOString(),
       );
-      const other = await lifecycle.subscriptions.findByTenantId(OTHER_TENANT_ID);
-      expect(other).toBeNull();
+    });
+
+    it('never discards another tenant: tenant B typing tenant A’s slug is refused and both subscriptions stay as they were', async () => {
+      for (const tenantId of [TENANT_ID, OTHER_TENANT_ID]) {
+        lifecycle.platform.seed({
+          tenantId,
+          slug: slugOf(tenantId),
+          countryCode: 'BR',
+          timezone: 'America/Sao_Paulo',
+          createdAt: new Date('2026-11-01T00:00:00Z'),
+        });
+        await lifecycle.subscriptions.save(
+          new SubscriptionBuilder().withTenantId(tenantId).withStatus('TRIALING').build(),
+        );
+      }
+
+      // The controller's caller is tenant A (the JWT tenant); the typed slug is tenant B's.
+      await expect(
+        controller.discard({ confirmSlug: slugOf(OTHER_TENANT_ID) }),
+      ).rejects.toMatchObject({
+        status: 400,
+      });
+
+      for (const tenantId of [TENANT_ID, OTHER_TENANT_ID]) {
+        expect((await lifecycle.subscriptions.findByTenantId(tenantId))!.status).toBe('TRIALING');
+      }
     });
 
     it('is_a_POST_route_on_the_manager_billing_class_so_a_suspended_manager_can_still_call_it', () => {

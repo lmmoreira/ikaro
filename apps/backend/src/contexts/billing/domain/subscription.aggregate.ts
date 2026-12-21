@@ -1093,6 +1093,9 @@ export class Subscription extends AggregateRoot {
     if (suspendedAt !== null) {
       this.clearSuspension();
       this._cancelAt = null;
+      // A trial suspended before its end (a discard, a non-payment) has its selection waiting for
+      // that end; paying its invoice ahead makes it `ACTIVE`, so the selection opens at the payment.
+      this.openWaitingItemsForTrialAt(now);
       this.addReactivated(now, suspendedAt, correlationId, recipientEmail);
     }
     return true;

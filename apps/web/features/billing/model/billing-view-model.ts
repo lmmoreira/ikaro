@@ -235,10 +235,12 @@ function chargesEmptyOf(summary: Summary): BillingChargesEmpty {
   return summary.nextInvoiceIssuesAt === null ? 'NONE' : 'SCHEDULED';
 }
 
-// `canDiscard` is `false` until M27 (UC-141), so a never-paid trial or suspended account gets the
-// interim "talk to us" line instead of the button.
+// While `canDiscard` is `false` (the rollout flags are off), a never-paid trial or suspended account
+// gets the interim "talk to us" line instead of the button. A discarded account (`SELF_DISCARD`) has
+// already used it: its banner replaces the line.
 function discardInterimOf(summary: Summary): boolean {
   const never = !summary.hasEverPaid && !summary.exempt;
+  if (summary.suspensionReason === 'SELF_DISCARD') return false;
   return never && !summary.canDiscard && ['TRIALING', 'SUSPENDED'].includes(summary.status);
 }
 

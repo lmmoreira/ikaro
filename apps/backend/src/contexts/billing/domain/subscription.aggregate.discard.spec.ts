@@ -1,4 +1,5 @@
-import { SubscriptionBuilder } from '../../../test/builders/billing';
+import { SubscriptionBuilder, SubscriptionItemBuilder } from '../../../test/builders/billing';
+import { CalendarDate } from '../../../shared/value-objects/calendar-date.vo';
 import { DiscardNotAllowedError, PurgeInProgressError } from './errors/purge.errors';
 import type { SuspensionReason } from './subscription.types';
 
@@ -138,6 +139,31 @@ describe('Subscription — discard (UC-141)', () => {
           .withPurgeRequestedAt(hoursAgo(1)),
       ];
       for (const builder of cases) expect(builder.build().canDiscard).toBe(false);
+    });
+  });
+
+  describe('paying the trial invoice of a discarded trial', () => {
+    it('lifts the discard and opens the selection that waited for the trial end, so the tenant is entitled', () => {
+      const trialEndsAt = new Date(NOW.getTime() + 10 * 24 * HOUR_MS);
+      const subscription = new SubscriptionBuilder()
+        .withStatus('TRIALING')
+        .withTrialEndsAt(trialEndsAt)
+        .withItems([new SubscriptionItemBuilder().withStartsAt(trialEndsAt).build()])
+        .build();
+      subscription.discard(NOW, CORRELATION);
+      expect(subscription.entitledAt(NOW)).toEqual([]);
+
+      subscription.markPeriodPaid(
+        CalendarDate.reconstitute('2026-12-10'),
+        CalendarDate.reconstitute('2027-01-09'),
+        NOW,
+        CORRELATION,
+        null,
+      );
+
+      expect(subscription.status).toBe('ACTIVE');
+      expect(subscription.suspensionReason).toBeNull();
+      expect(subscription.entitledAt(NOW).length).toBeGreaterThan(0);
     });
   });
 

@@ -5,6 +5,12 @@ import { SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { InMemoryTenantPurgeFlag } from '../../../../test/infrastructure/in-memory-tenant-purge-flag';
 import { createSweepWorld, type SweepWorld } from '../../../../test/utils/billing-sweep-world';
 import {
+  databaseNow,
+  holdTransaction,
+  waitForBlockedLock,
+} from '../../../../test/utils/booking-lock-race-world';
+import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
+import {
   DiscardNotAllowedError,
   SlugConfirmationMismatchError,
 } from '../../domain/errors/purge.errors';
@@ -23,6 +29,7 @@ describe('DiscardTrialUseCase (integration): UC-141 and lock B-R1', () => {
   let flag: InMemoryTenantPurgeFlag;
   let discardTrial: DiscardTrialUseCase;
   const tenantIds: string[] = [];
+  const directTenantIds: string[] = [];
 
   beforeAll(async () => {
     world = await createSweepWorld();
@@ -39,6 +46,11 @@ describe('DiscardTrialUseCase (integration): UC-141 and lock B-R1', () => {
   afterEach(async () => {
     flag.set(true, true);
     world.outbox.published.length = 0;
+    // Rows the CHECK test inserted directly are not known to the world: remove them here.
+    await world.ds.query(`DELETE FROM "billing"."subscriptions" WHERE "tenant_id" = ANY($1)`, [
+      directTenantIds,
+    ]);
+    directTenantIds.length = 0;
     tenantIds.length = 0;
     await world.cleanup();
   });
@@ -139,7 +151,7 @@ describe('DiscardTrialUseCase (integration): UC-141 and lock B-R1', () => {
   it('the suspension_reason CHECK accepts every member of the shared reason list', async () => {
     for (const reason of BILLING_SUSPENSION_REASONS) {
       const tenantId = uuidv7();
-      tenantIds.push(tenantId);
+      directTenantIds.push(tenantId);
       await expect(
         world.ds.getRepository(SubscriptionEntity).insert(
           new SubscriptionEntityBuilder()
@@ -149,6 +161,41 @@ describe('DiscardTrialUseCase (integration): UC-141 and lock B-R1', () => {
         ),
       ).resolves.toBeDefined();
     }
+  });
+
+  it('a discard that waits on the subscription row lock reads the payment committed meanwhile and is refused (deterministic B-R1 case)', async () => {
+    const tenant = await seedTrial();
+    // The holder is a first payment: it takes the row lock, records ever-paid and commits last.
+    const holder = await holdTransaction({ txManager: world.txManager }, async () => {
+      const locked = await world.subscriptions.findByTenantIdForUpdate(tenant.tenantId);
+      locked!.markPeriodPaid(
+        CalendarDate.reconstitute(todayUTC()),
+        CalendarDate.reconstitute(addDaysUTC(todayUTC(), 29)),
+        new Date(),
+        'corr-holder',
+        null,
+      );
+      await world.subscriptions.save(locked!);
+    });
+    const since = await databaseNow(world.ds);
+    let discarding: Promise<unknown> = Promise.resolve();
+    let outcome: unknown;
+    try {
+      discarding = discard(tenant.tenantId).then(
+        () => undefined,
+        (err: unknown) => err,
+      );
+      await waitForBlockedLock(world.ds, 'row', since);
+    } finally {
+      await holder.release();
+      outcome = await discarding;
+    }
+
+    // A read taken without the lock would have seen the never-paid trial and suspended it.
+    expect(outcome).toBeInstanceOf(DiscardNotAllowedError);
+    const row = await world.subscriptionRow(tenant.tenantId);
+    expect(row.hasEverPaid).toBe(true);
+    expect(row.suspensionReason).toBeNull();
   });
 
   it(`a discard racing the first payment ends "paid and active" or "discarded, then lifted by payment", never "discarded and paid" (${ROUNDS} rounds)`, async () => {
