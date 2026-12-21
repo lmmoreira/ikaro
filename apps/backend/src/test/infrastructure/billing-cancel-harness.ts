@@ -3,7 +3,6 @@ import { CancelSubscriptionUseCase } from '../../contexts/billing/application/us
 import { ReactivateSubscriptionUseCase } from '../../contexts/billing/application/use-cases/reactivate-subscription.use-case';
 import { RecoveryChargePlanner } from '../../contexts/billing/application/services/recovery-charge-planner.service';
 import { DiscardTrialUseCase } from '../../contexts/billing/application/use-cases/discard-trial.use-case';
-import { InMemoryTenantPurgeFlag } from './in-memory-tenant-purge-flag';
 import { SetTenantExemptUseCase } from '../../contexts/billing/application/use-cases/set-tenant-exempt.use-case';
 import { InMemoryOperatorAuditRepository } from '../repositories/billing/in-memory-operator-audit.repository';
 import { createPlanHarness } from './billing-plan-harness';
@@ -36,14 +35,11 @@ export function createCancelHarness() {
     base.reissue,
     base.issuer,
   );
-  // Both rollout flags on; a spec turns one off with `purgeFlag.set(...)`.
-  const purgeFlag = InMemoryTenantPurgeFlag.allOn();
   const discard = new DiscardTrialUseCase(
     base.subscriptions,
     base.platform,
     base.txManager,
     base.clock,
-    purgeFlag,
   );
   const audits = new InMemoryOperatorAuditRepository();
   const setExempt = new SetTenantExemptUseCase(
@@ -60,7 +56,6 @@ export function createCancelHarness() {
     ...base,
     recoveryPlanner,
     purgeJobs,
-    purgeFlag,
     cancel,
     discard,
     reactivate,

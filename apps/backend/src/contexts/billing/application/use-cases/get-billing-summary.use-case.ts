@@ -20,7 +20,6 @@ import {
   type ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
 } from '../ports/subscription-repository.port';
-import { TENANT_PURGE_FLAG, type TenantPurgeFlag } from '../ports/tenant-purge-flag.port';
 import { readCancelAt } from '../helpers/cancel-at.helper';
 import { priceSelection } from '../helpers/priced-selection.helper';
 import {
@@ -53,7 +52,6 @@ export class GetBillingSummaryUseCase {
     @Inject(CHARGE_REPOSITORY) private readonly charges: IChargeRepository,
     @Inject(FEATURE_PRICE_REPOSITORY) private readonly prices: IFeaturePriceRepository,
     @Inject(CLOCK) private readonly clock: IClock,
-    @Inject(TENANT_PURGE_FLAG) private readonly purgeFlag: TenantPurgeFlag,
   ) {}
 
   async execute(input: GetBillingSummaryUseCaseInput): Promise<GetBillingSummaryUseCaseResult> {
@@ -82,11 +80,7 @@ export class GetBillingSummaryUseCase {
       firstChargePaid,
       addressRequired,
       cancelEffectiveAt,
-      // The rule is the aggregate's; the rollout flags are this layer's (UC-141).
-      canDiscard:
-        this.purgeFlag.isEnabled() &&
-        this.purgeFlag.isAutomaticEnabled() &&
-        subscription.canDiscard,
+      canDiscard: subscription.canDiscard,
       now,
       today: CalendarDate.reconstitute(today),
     });

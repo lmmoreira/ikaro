@@ -751,7 +751,6 @@ export class Subscription extends AggregateRoot {
    *
    * Refused: a purge already requested (`PurgeInProgressError`), an exempt, ever-paid, `ACTIVE`,
    * `PAST_DUE` or `OPERATOR`/`PAYMENT_REVERSED`-suspended subscription (`DiscardNotAllowedError`).
-   * The rollout flags are the caller's (the aggregate never reads configuration).
    */
   discard(now: Date, correlationId: string): boolean {
     if (this._purgeRequestedAt !== null) throw new PurgeInProgressError();
@@ -780,8 +779,7 @@ export class Subscription extends AggregateRoot {
   }
 
   /**
-   * The manager may discard this tenant now, as far as the subscription goes (the rollout flags
-   * are the caller's): the same predicate `discard` enforces. `false` for an already discarded one:
+   * The manager may discard this tenant now, the same predicate `discard` enforces. `false` for an already discarded one:
    * the page shows its banner and the POST stays idempotent.
    */
   get canDiscard(): boolean {

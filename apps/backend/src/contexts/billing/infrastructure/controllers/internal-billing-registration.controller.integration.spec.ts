@@ -398,7 +398,6 @@ describe('InternalBillingRegistrationController (integration)', () => {
       expect(body).toEqual({
         trialAvailable: true,
         existingTenantSlug: null,
-        discardEnabled: false,
         termsVersion: TERMS,
       });
       expect(await rowsOf(googleSub)).toHaveLength(0);
@@ -426,8 +425,6 @@ describe('InternalBillingRegistrationController (integration)', () => {
       expect(body).toEqual({
         trialAvailable: false,
         existingTenantSlug: early.slug,
-        // The rollout flags default to false in the integration app (UC-141).
-        discardEnabled: false,
         termsVersion: TERMS,
       });
     });

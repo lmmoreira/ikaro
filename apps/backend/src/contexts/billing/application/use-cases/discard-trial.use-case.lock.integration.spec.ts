@@ -10,7 +10,6 @@ import { addDaysUTC, todayUTC } from '../../../../shared/utils/calendar-date';
 import { CalendarDate } from '../../../../shared/value-objects/calendar-date.vo';
 import { ChargeBuilder, SubscriptionEntityBuilder } from '../../../../test/builders/billing';
 import { TenantEntityBuilder } from '../../../../test/builders/platform';
-import { InMemoryTenantPurgeFlag } from '../../../../test/infrastructure/in-memory-tenant-purge-flag';
 import type { RoutingInMemoryEventBus } from '../../../../test/infrastructure/routing-in-memory-event-bus';
 import { createBillingIntegrationApp } from '../../../../test/utils/billing-integration-app';
 import {
@@ -25,7 +24,6 @@ import {
 } from '../../domain/errors/purge.errors';
 import { SubscriptionEntity } from '../../infrastructure/entities/subscription.entity';
 import { CHARGE_REPOSITORY, IChargeRepository } from '../ports/charge-repository.port';
-import { TENANT_PURGE_FLAG } from '../ports/tenant-purge-flag.port';
 import {
   ISubscriptionRepository,
   SUBSCRIPTION_REPOSITORY,
@@ -50,13 +48,10 @@ describe('DiscardTrialUseCase (integration): UC-141 and lock B-R1', () => {
   let charges: IChargeRepository;
   let applyFact: ApplyChargeFactService;
   let discardTrial: DiscardTrialUseCase;
-  const flag = InMemoryTenantPurgeFlag.allOn();
   const tenantIds: string[] = [];
 
   beforeAll(async () => {
-    ({ app, ds, eventBus } = await createBillingIntegrationApp({
-      overrideProviders: [{ provide: TENANT_PURGE_FLAG, useValue: flag }],
-    }));
+    ({ app, ds, eventBus } = await createBillingIntegrationApp());
     txManager = app.get<ITransactionManager>(TRANSACTION_MANAGER);
     subscriptions = app.get<ISubscriptionRepository>(SUBSCRIPTION_REPOSITORY);
     charges = app.get<IChargeRepository>(CHARGE_REPOSITORY);
@@ -65,7 +60,6 @@ describe('DiscardTrialUseCase (integration): UC-141 and lock B-R1', () => {
   });
 
   afterEach(async () => {
-    flag.set(true, true);
     for (const table of [
       'charge_lines',
       'charges',
@@ -164,18 +158,6 @@ describe('DiscardTrialUseCase (integration): UC-141 and lock B-R1', () => {
 
     expect((await subscriptionRow(mine.tenantId)).status).toBe('TRIALING');
     expect((await subscriptionRow(other.tenantId)).status).toBe('TRIALING');
-  });
-
-  it.each([
-    ['the purge flag', false, true],
-    ['the automatic purge flag', true, false],
-  ])('is refused while %s is off', async (_name, purge, automatic) => {
-    const tenant = await seedTrial();
-    flag.set(purge, automatic);
-
-    await expect(discard(tenant.tenantId)).rejects.toBeInstanceOf(DiscardNotAllowedError);
-
-    expect((await subscriptionRow(tenant.tenantId)).status).toBe('TRIALING');
   });
 
   it('the suspension_reason CHECK accepts every member of the shared reason list', async () => {

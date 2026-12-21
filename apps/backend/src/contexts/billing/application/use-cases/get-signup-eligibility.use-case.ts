@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CURRENT_TERMS_VERSION } from '@ikaro/types';
 import { BILLING_PLATFORM_PORT, type IBillingPlatformPort } from '../ports/billing-platform.port';
-import { TENANT_PURGE_FLAG, type TenantPurgeFlag } from '../ports/tenant-purge-flag.port';
 import {
   ISignupRegistrationRepository,
   SIGNUP_REGISTRATION_REPOSITORY,
@@ -18,8 +17,6 @@ export interface GetSignupEligibilityUseCaseResult {
   trialAvailable: boolean;
   /** The earliest unpaid self-signup tenant of this `sub`, so the page can offer sign-in. */
   existingTenantSlug: string | null;
-  /** UC-141: the discard is rolled out (both flags on). Rollout availability only, never tenant data. */
-  discardEnabled: boolean;
   /** The Terms version the visitor must accept (`CURRENT_TERMS_VERSION`). */
   termsVersion: string;
 }
@@ -34,7 +31,6 @@ export class GetSignupEligibilityUseCase {
     @Inject(SIGNUP_REGISTRATION_REPOSITORY)
     private readonly registrations: ISignupRegistrationRepository,
     @Inject(BILLING_PLATFORM_PORT) private readonly platform: IBillingPlatformPort,
-    @Inject(TENANT_PURGE_FLAG) private readonly purgeFlag: TenantPurgeFlag,
   ) {}
 
   async execute(
@@ -45,7 +41,6 @@ export class GetSignupEligibilityUseCase {
     return {
       trialAvailable,
       existingTenantSlug: trialAvailable ? null : await this.earliestUnpaidSlug(history),
-      discardEnabled: this.purgeFlag.isEnabled() && this.purgeFlag.isAutomaticEnabled(),
       termsVersion: CURRENT_TERMS_VERSION,
     };
   }

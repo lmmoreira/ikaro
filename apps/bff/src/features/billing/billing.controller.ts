@@ -193,8 +193,8 @@ export class BillingController {
     return toBillingCancelResponse(BackendBillingCancelSchema.parse(raw));
   }
 
-  // UC-141: the manager discards a never-paid tenant. The backend owns every rule (the eligibility,
-  // both rollout flags, the slug check) and its typed errors pass through; this layer adds none.
+  // UC-141: the manager discards a never-paid tenant. The backend owns every rule (the eligibility and
+  // the slug check) and its typed errors pass through; this layer adds none.
   @Post('discard')
   @HttpCode(HttpStatus.OK)
   @Roles('MANAGER')

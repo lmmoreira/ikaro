@@ -50,7 +50,5 @@ export interface BackendSubmitLeadFormBody {
 export interface BackendSignupEligibility {
   trialAvailable: boolean;
   existingTenantSlug: string | null;
-  /** UC-141: the discard is rolled out. Forwarded only alongside `existingTenantSlug`. */
-  discardEnabled: boolean;
   termsVersion: string;
 }

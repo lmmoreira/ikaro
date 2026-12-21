@@ -55,14 +55,7 @@ describe('BillingController', () => {
     const prices = new InMemoryFeaturePriceRepository();
     const clock = new FixedClock(new Date('2026-11-12T15:00:00.000Z'));
     controller = new BillingController(
-      new GetBillingSummaryUseCase(
-        subscriptions,
-        accounts,
-        charges,
-        prices,
-        clock,
-        lifecycle.purgeFlag,
-      ),
+      new GetBillingSummaryUseCase(subscriptions, accounts, charges, prices, clock),
       new ListBillingChargesUseCase(charges),
       new GetPlanCatalogUseCase(subscriptions, charges, prices, clock),
       new PreviewPlanSelectionUseCase(subscriptions, charges, prices, clock),
@@ -132,7 +125,7 @@ describe('BillingController', () => {
       });
     });
 
-    it('answers_400_with_the_slug_mismatch_code_and_409_when_the_flag_is_off', async () => {
+    it('answers_400_with_the_slug_mismatch_code_and_409_for_an_ever_paid_tenant', async () => {
       lifecycle.platform.seed({
         tenantId: TENANT_ID,
         slug: slugOf(TENANT_ID),
@@ -144,7 +137,13 @@ describe('BillingController', () => {
         status: 400,
         response: { code: 'BILLING_SLUG_CONFIRMATION_MISMATCH' },
       });
-      lifecycle.purgeFlag.set(false, false);
+      await lifecycle.subscriptions.save(
+        new SubscriptionBuilder()
+          .withTenantId(TENANT_ID)
+          .withStatus('TRIALING')
+          .withHasEverPaid(true)
+          .build(),
+      );
       await expect(controller.discard({ confirmSlug: slugOf(TENANT_ID) })).rejects.toMatchObject({
         status: 409,
         response: { code: 'BILLING_DISCARD_NOT_ALLOWED' },

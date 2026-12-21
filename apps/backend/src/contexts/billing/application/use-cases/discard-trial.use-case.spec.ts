@@ -72,23 +72,6 @@ describe('DiscardTrialUseCase (UC-141)', () => {
   });
 
   describe('refusals change nothing', () => {
-    it.each([
-      ['the purge flag', false, true],
-      ['the automatic purge flag', true, false],
-    ])(
-      'is_DISCARD_NOT_ALLOWED_when_%s_is_off_even_with_the_right_slug',
-      async (_n, purge, automatic) => {
-        const subscription = trial();
-        await h.seedTenant(subscription);
-        h.purgeFlag.set(purge, automatic);
-
-        await expect(discard(subscription)).rejects.toBeInstanceOf(DiscardNotAllowedError);
-
-        expect((await stored(subscription)).status).toBe('TRIALING');
-        expect(published()).toEqual([]);
-      },
-    );
-
     it('is_a_slug_mismatch_before_any_state_is_read_or_written', async () => {
       const subscription = trial();
       await h.seedTenant(subscription);

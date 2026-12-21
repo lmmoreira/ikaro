@@ -134,12 +134,6 @@ export const schema = z.object({
       message: 'PLATFORM_OWNER_TENANT_SLUG must match ^[a-z0-9-]+$ (a tenant slug)',
     })
     .optional(),
-  // M27-S16b — the tenant purge rollout (decision 26). Default off: nothing is discardable or
-  // deletable until a deploy turns the flag on. The automatic flag lets the daily sweep erase
-  // tenants (M27-S22) and the discard also needs it, so a manager can never suspend a tenant that
-  // nothing will erase. z.stringbool(), not coerce.boolean(): the string "false" must be false.
-  FEATURE_FLAG_TENANT_PURGE: z.stringbool().default(false),
-  FEATURE_FLAG_AUTOMATIC_TENANT_PURGE: z.stringbool().default(false),
 });
 
 export type Env = z.infer<typeof schema>;

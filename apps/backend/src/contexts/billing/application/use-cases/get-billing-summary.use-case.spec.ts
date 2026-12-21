@@ -8,7 +8,6 @@ import {
   SubscriptionItemBuilder,
 } from '../../../../test/builders/billing';
 import { FixedClock } from '../../../../test/infrastructure/fixed-clock';
-import { InMemoryTenantPurgeFlag } from '../../../../test/infrastructure/in-memory-tenant-purge-flag';
 import { InMemoryBillingAccountRepository } from '../../../../test/repositories/billing/in-memory-billing-account.repository';
 import { InMemoryChargeRepository } from '../../../../test/repositories/billing/in-memory-charge.repository';
 import { InMemoryFeaturePriceRepository } from '../../../../test/repositories/billing/in-memory-feature-price.repository';
@@ -38,7 +37,6 @@ describe('GetBillingSummaryUseCase', () => {
   let accounts: InMemoryBillingAccountRepository;
   let charges: InMemoryChargeRepository;
   let prices: InMemoryFeaturePriceRepository;
-  let flag: InMemoryTenantPurgeFlag;
   let useCase: GetBillingSummaryUseCase;
 
   const seedPrice = (
@@ -57,7 +55,6 @@ describe('GetBillingSummaryUseCase', () => {
     new FeaturePriceVersionBuilder().withAmountMinor(amountMinor).withEffectiveFrom(effectiveFrom);
 
   beforeEach(() => {
-    flag = InMemoryTenantPurgeFlag.allOn();
     subscriptions = new InMemorySubscriptionRepository();
     accounts = new InMemoryBillingAccountRepository();
     charges = new InMemoryChargeRepository();
@@ -68,7 +65,6 @@ describe('GetBillingSummaryUseCase', () => {
       charges,
       prices,
       new FixedClock(NOW),
-      flag,
     );
     seedPrice('HOTSITE', 'STANDARD', [version(4900, '2026-01-01')]);
     seedPrice('CHATBOT', 'PLUS', [version(7900, '2026-01-01')]);
@@ -114,16 +110,8 @@ describe('GetBillingSummaryUseCase', () => {
     const trial = () =>
       new SubscriptionBuilder().withStatus('TRIALING').withItems([item('HOTSITE')]);
 
-    it('is_true_for_a_never_paid_trial_with_both_rollout_flags_on', async () => {
+    it('is_true_for_a_never_paid_trial', async () => {
       expect((await readyOf(trial().build())).canDiscard).toBe(true);
-    });
-
-    it.each([
-      ['the purge flag', false, true],
-      ['the automatic purge flag', true, false],
-    ])('is_false_when_%s_is_off_whatever_the_subscription_is', async (_name, purge, automatic) => {
-      flag.set(purge, automatic);
-      expect((await readyOf(trial().build())).canDiscard).toBe(false);
     });
 
     it('is_false_for_an_exempt_an_ever_paid_and_an_already_discarded_tenant', async () => {

@@ -1,6 +1,5 @@
 import { CURRENT_TERMS_VERSION } from '@ikaro/types';
 import { InMemoryBillingPlatformPort } from '../../../../test/infrastructure/in-memory-billing-platform.port';
-import { InMemoryTenantPurgeFlag } from '../../../../test/infrastructure/in-memory-tenant-purge-flag';
 import { InMemorySignupRegistrationRepository } from '../../../../test/repositories/billing/in-memory-signup-registration.repository';
 import { GetSignupEligibilityUseCase } from './get-signup-eligibility.use-case';
 
@@ -20,21 +19,18 @@ function tenant(tenantId: string, slug: string) {
 describe('GetSignupEligibilityUseCase', () => {
   let registrations: InMemorySignupRegistrationRepository;
   let platform: InMemoryBillingPlatformPort;
-  let flag: InMemoryTenantPurgeFlag;
   let useCase: GetSignupEligibilityUseCase;
 
   beforeEach(() => {
     registrations = new InMemorySignupRegistrationRepository();
     platform = new InMemoryBillingPlatformPort();
-    flag = InMemoryTenantPurgeFlag.allOn();
-    useCase = new GetSignupEligibilityUseCase(registrations, platform, flag);
+    useCase = new GetSignupEligibilityUseCase(registrations, platform);
   });
 
   it('is available with no history, and reports the current terms version', async () => {
     await expect(useCase.execute({ googleSub: 'sub-1' })).resolves.toEqual({
       trialAvailable: true,
       existingTenantSlug: null,
-      discardEnabled: true,
       termsVersion: TERMS,
     });
   });
@@ -77,18 +73,7 @@ describe('GetSignupEligibilityUseCase', () => {
     await expect(useCase.execute({ googleSub: 'sub-1' })).resolves.toEqual({
       trialAvailable: false,
       existingTenantSlug: 'lava-early',
-      discardEnabled: true,
       termsVersion: TERMS,
-    });
-  });
-
-  it.each([
-    ['the purge flag', false, true],
-    ['the automatic purge flag', true, false],
-  ])('reports discardEnabled false when %s is off', async (_name, purge, automatic) => {
-    flag.set(purge, automatic);
-    await expect(useCase.execute({ googleSub: 'sub-1' })).resolves.toMatchObject({
-      discardEnabled: false,
     });
   });
 

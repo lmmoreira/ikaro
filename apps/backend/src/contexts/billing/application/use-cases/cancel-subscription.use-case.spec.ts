@@ -433,7 +433,6 @@ describe('CancelSubscriptionUseCase (UC-133)', () => {
         h.charges,
         h.prices,
         h.clock,
-        h.purgeFlag,
       ).execute({ tenantId: subscription.tenantId });
       if (summary.provisioning) throw new Error('the tenant was seeded, so it is not provisioning');
       return summary.cancelEffectiveAt;

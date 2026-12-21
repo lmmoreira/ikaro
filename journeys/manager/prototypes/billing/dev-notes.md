@@ -393,7 +393,7 @@ Mobile: single column, card stacks icon above text.
 | `10-discard-trial-confirm.html` | Confirm | Button released only when the typed text equals the slug. The on-screen state is the confirmation; whether the suspension e-mail is sent for a discard is decided at M27-S16b discovery |
 | `10b-discard-submitting.html` | Submitting | Button "Descartando…" disabled, field read-only, "Voltar" disabled |
 | `10c-discard-slug-mismatch.html` | Slug mismatch | Field message; the button stays blocked on the client. The server re-checks and answers `400` (same status as the operator delete) |
-| `10d-discard-not-allowed.html` | Refused | `409 BILLING_DISCARD_NOT_ALLOWED` (a charge was ever paid, the subscription is exempt or operator-suspended, or the flag is off): the form is replaced by the refusal and "Cancelar assinatura" |
+| `10d-discard-not-allowed.html` | Refused | `409 BILLING_DISCARD_NOT_ALLOWED` (a charge was ever paid, the subscription is exempt or or operator-suspended): the form is replaced by the refusal and "Cancelar assinatura" |
 | `10e-discard-error.html` | Error | Pane message, the form stays filled, nothing was erased; a `409 BILLING_PURGE_IN_PROGRESS` (the operator deleted the tenant a moment earlier) uses the same pane with its own copy |
 | `10f-discarding.html` | "Descartando…" | Client state right after `200 { purgeAt }` (the discard suspends the tenant with `SELF_DISCARD`; the sweep erases it 24 hours later). The tenant is denied from that commit, so the next request already shows the unavailable page: this screen is not a polled status page |
 
@@ -405,7 +405,7 @@ Mobile: single column, card stacks icon above text.
 | `apps/web/features/billing/components/BillingSummaryNotices.tsx` | ✅ EXISTS | Replace the interim "contact Ikaro" line (`discardInterim`, line 254) with the "Descartar este teste" button, shown only when `canDiscard` is `true` |
 | `apps/web/app/dashboard/billing/discard/page.tsx` (thin, sibling of `app/dashboard/billing/cancel/page.tsx`) | ❌ Gap | Create — route of the page |
 | `apps/web/features/billing/api/billing.ts` | ✅ EXISTS | Add the `discardTrial` call over `bffClient` |
-| `packages/types/src/billing.dto.ts`, `apps/bff/src/features/billing/billing.schemas.ts` | ✅ EXISTS | `canDiscard` goes from the literal `false` to `boolean` (flag `FEATURE_FLAG_TENANT_PURGE`) |
+| `packages/types/src/billing.dto.ts`, `apps/bff/src/features/billing/billing.schemas.ts` | ✅ EXISTS | `canDiscard` goes from the literal `false` to `boolean` |
 | `packages/i18n/locales/{pt-BR,en}/web.json` | ✅ EXISTS | New keys in both locales, English key names |
 
 **Props and local state (`DiscardTrialPage`).** Props: `tenantSlug: string`, `tenantName: string`, `onCancel(): void`. Local state: `typedSlug: string`, `phase: 'idle' | 'submitting' | 'discarding' | 'refused' | 'error'`, `fieldError?: string`. The slug and name come from `useTenant()`, never from the URL.
@@ -428,4 +428,4 @@ Mobile: single column, card stacks icon above text.
 | `submitting` | `409 BILLING_PURGE_IN_PROGRESS` / network / `5xx` | `error` (pane message, form stays filled) | `10e` |
 
 
-`POST /v1/billing/discard { confirmSlug }` → `200 { purgeAt }` (`purgeAt = suspended_at + 24 h`; a never-paid tenant already suspended keeps its old `suspended_at`); the route keeps the `MANAGER_BILLING` suspension policy so it stays reachable while suspended; `canDiscard` (summary) is `true` only while `FEATURE_FLAG_TENANT_PURGE` is on. Rules: `docs/USE_CASES.md` UC-141 and `docs/API_CONTRACTS.md` § Billing — Manager API.
+`POST /v1/billing/discard { confirmSlug }` → `200 { purgeAt }` (`purgeAt = suspended_at + 24 h`; a never-paid tenant already suspended keeps its old `suspended_at`); the route keeps the `MANAGER_BILLING` suspension policy so it stays reachable while suspended; `canDiscard` (summary) is computed by the backend from the subscription. Rules: `docs/USE_CASES.md` UC-141 and `docs/API_CONTRACTS.md` § Billing — Manager API.

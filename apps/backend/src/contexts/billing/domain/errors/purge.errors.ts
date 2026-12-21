@@ -35,7 +35,7 @@ export class PurgeNotAllowedError extends BillingDomainError implements DomainEr
 
 /**
  * UC-141: the manager's discard is refused because the tenant ever paid, is exempt, is suspended by
- * the operator (or is not in a state a discard applies to), or the rollout flag is off. `409`.
+ * the operator or is not in a state a discard applies to. `409`.
  */
 export class DiscardNotAllowedError extends BillingDomainError implements DomainErrorShape {
   readonly code = BillingErrorCode.DISCARD_NOT_ALLOWED;

@@ -26,11 +26,6 @@ export interface SignupSessionResponse {
   trialAvailable: boolean;
   /** The earliest unpaid tenant of this Google account, so the page can offer sign-in. */
   existingTenantSlug?: string;
-  /**
-   * UC-141: the discard is rolled out (`FEATURE_FLAG_TENANT_PURGE` and the automatic purge flag are
-   * on). Present only alongside `existingTenantSlug`: rollout availability, never another tenant's data.
-   */
-  discardEnabled?: boolean;
   /** The Terms version the visitor must accept and send back as `acceptedTermsVersion`. */
   termsVersion: string;
 }

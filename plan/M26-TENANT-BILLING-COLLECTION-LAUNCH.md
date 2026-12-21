@@ -19,7 +19,7 @@ M28–M30 have numbers and outlines (§ Reserved follow-ups below) but **no mile
 | **M30** annual billing (UC-144, 145) | When the owner sets the annual prices | The annual price list. No new discovery. |
 | **M28** Stripe / US (no UC of its own) | When a Stripe account exists and the accountant has decided US sales-tax handling | The accountant's decision and real Stripe fees; a short discovery only if the tax decision changes how tax lines work. **M26 hand-offs M28's stories must include:** add `'US'` to `SIGNUP_SUPPORTED_COUNTRIES` (`billing-constants.ts`, owned by M26-S23; the public price list and the signup routes read it); a `USD_FAKE` adapter for the fake provider (it serves `BRL_FAKE` only); `CountrySpec.taxBehavior` is already `EXCLUSIVE` for the US and the provider charge already reads it (M26-S23). |
 
-Until M27 ships (`FEATURE_FLAG_TENANT_PURGE`), `summary.canDiscard` stays `false` and the `billing-tenant-purge` cron stays disabled (see Non-Goals).
+Until M27-S16b ships, `summary.canDiscard` stays `false`, and the `billing-tenant-purge` cron stays disabled until M27 (see Non-Goals).
 
 ---
 

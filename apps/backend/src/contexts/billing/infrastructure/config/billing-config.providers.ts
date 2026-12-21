@@ -13,7 +13,6 @@ import {
   AsaasHttpClient,
 } from '../providers/asaas-http.client';
 import { ASAAS_BILLING_PROVIDER, BILLING_APP_ENV } from '../providers/billing-provider.registry';
-import { TENANT_PURGE_FLAG_PROVIDER } from './tenant-purge-flag.provider';
 
 // A deployment fact that is fixed for the life of the process: one plain value, read once (no port,
 // no adapter), listed here to keep `billing.module.ts` under its line cap.
@@ -59,5 +58,4 @@ export const BILLING_CONFIG_PROVIDERS: Provider[] = [
   BILLING_APP_ENV_PROVIDER,
   BILLING_PROVISIONING_CONFIG_PROVIDER,
   ASAAS_BILLING_PROVIDER_PROVIDER,
-  TENANT_PURGE_FLAG_PROVIDER,
 ];
