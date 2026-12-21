@@ -1,6 +1,6 @@
 # Implementation design
 
-[Smart onboarding](smart-onboarding.md) · Verified against the code on 2026-12-16, corrected after the audit and revised after the second decision batch the same day · Discovery only, nothing here is built or authorized
+[Smart onboarding](smart-onboarding.md) · Verified against the code on 2026-12-16, corrected after the audit and revised after the second decision batch the same day; revised 2026-12-18 for the Serviços re-cut · Discovery only, nothing here is built or authorized
 
 **What this answers.** Where the guided setup lives, what it stores, how the apply works and how it would be built with the patterns the repository already follows. **When to read it.** Before drafting stories or a spike. It is the technical base for the later milestone. Where a statement was read in code it names the file. Where it could not be confirmed it says so, and the item is listed under [Verify at story discovery](#verify-at-story-discovery).
 
@@ -27,7 +27,7 @@ Related: [data model](smart-onboarding_DATA_MODEL.md) (the single home of the dr
 
 | # | Decision | Consequence |
 | - | -------- | ----------- |
-| D1 | **Resource-only businesses are supported in the first release.** | The Serviços step asks "Quem atende?" with three options: *Só eu*, *Uma equipe*, *Só o espaço ou equipamento*. See [Resource-only apply](#resource-only-and-staged-services). |
+| D1 | **Resource-only businesses are supported in the first release.** | The Serviços step asks "Quem atende?" with three options: *Só eu*, *Uma equipe*, *Só a sala ou equipamento*. See [Resource-only apply](#resource-only-and-staged-services). |
 | D2 | **Multi-stage services, the simple way.** | One plain question per service, each stage has its own who and what (pre-filled once from the service, always editable). See [Staged services](#resource-only-and-staged-services). |
 | D3 | **No reconfiguration through the wizard.** | CAND-14 and API A10 are out of scope for this milestone. The draft `mode` column is dropped. After FINISHED the wizard never reopens, and the manager changes anything in the existing screens. A later "Guided Reconfiguration" would be its own discovery. |
 
@@ -54,6 +54,11 @@ Related: [data model](smart-onboarding_DATA_MODEL.md) (the single home of the dr
 | D20 | Retention periods | [Retention](#retention) |
 | D21 | Service field rules (no 720 cap, loyalty default 0) | [Service field rules](#service-field-rules) |
 | D22 | Story cut as a wave table | [Story cut](#proposed-story-cut-before-promotion) |
+| D28 | Naming. **Decided (owner, 2026-12-18):** the wizard says "sala" everywhere (ROOM, as in Recursos), including resource-only; "Local" is the LOCATION type and is not used for rooms. Glossary: sala → ROOM, equipamento → EQUIPMENT, Local → LOCATION (reserved) | [Ownership](#ownership-and-layout) |
+| D29 | Eligibility by kind: Não writes nothing; Sim creates one resource per unit and each service's requirement pool is the units of its ticked kinds (`uses.room` kinds are alternatives; at most one equipment kind per service or stage, because of `duplicate-type`) | [Kind-level apply](#kind-level-apply-2026-12-18) |
+| D30 | One tenant-wide "Seu cliente escolhe o profissional?" (CUSTOMER or AUTO); not applicable to staged services (AUTO). "Todos, por padrão" stored as an unrestricted pool (null = any) | [Kind-level apply](#kind-level-apply-2026-12-18) |
+| D31 | Catalogue-supplied stages, flagged as a suggestion, applied only when a stage kind exists; a manual change is never overridden. Owner confirmation pending | [Kind-level apply](#kind-level-apply-2026-12-18) |
+| D32 | A kind used by no service is a warning, not a blocker; zero-requirement flat services are valid; resource-only limits page requires at least one sala | [Kind-level apply](#kind-level-apply-2026-12-18) |
 | D23–D27 | Accessibility, analytics, scenarios, terminology, banner wording | [Test plan](#test-and-evidence-plan), [Analytics](#analytics) |
 
 ## Ownership and layout
@@ -79,7 +84,7 @@ Everything in code is English: routes (`/dashboard/onboarding`, `/dashboard/how-
 
 | Information | Home | Notes |
 | ----------- | ---- | ----- |
-| Category definitions, synonyms, suggested services (no price), space and equipment kinds, why-sentences, buffer suggestion, recommended template key | `packages/onboarding-catalogue`, one definition file per type plus `copy/{pt-BR,en}` | A test that both locales have the same keys, as in the template package (`copy.spec.ts`). No images, so no asset sync |
+| Category definitions, synonyms, suggested services (no price) with `uses` by kind and optional `stages`, confidence and sources, sala and equipment kinds (English keys), why-sentences, buffer suggestion, recommended template key | `packages/onboarding-catalogue`, one definition file per type plus `copy/{pt-BR,en}`, seeded from `smart-onboarding_CATALOGUE.json` (its pt-BR display strings become copy; kind identity becomes English keys) | A test that both locales have the same keys, as in the template package (`copy.spec.ts`). No images, so no asset sync |
 | Business name (live), category choice, services (name, duration, price, loyalty points), team references, space and equipment units, stages, website description, chosen template key, step progress and revision | `platform.onboarding_drafts`, one JSONB answers document plus typed columns | Prices are the manager's. A draft may hold a blank price while editing. The name is written live through rename, see below |
 | Opening hours, approval mode, buffer | `tenants.settings` (`businessHours`, `booking.autoApproveEnabled`, `booking.serviceBufferMinutes`) | **Live settings, not draft data.** Written when the step is finished. Never copied into the draft: a resume reads the live settings |
 | Phone, e-mail, WhatsApp, address (CEP, street, number, complemento, district, city, estado), Instagram, Facebook | `tenants.settings.businessInfo` | Same: live settings, not draft data, so contact data adds nothing to the purge inventory. The e-mail is also the Reply-To of every tenant e-mail. Estado is required by the backend when an address is set |
@@ -99,7 +104,7 @@ Everything in code is English: routes (`/dashboard/onboarding`, `/dashboard/how-
 
 1. **Landing.** `apps/web/app/dashboard/page.tsx` today only redirects to the bookings page. The first-run check goes there. It is the only place that sees a post-login landing and never a deep link (`auth-staff-login.flow.ts` always sends the manager to `/dashboard`). `dashboard/layout.tsx` only holds `DismissedBannersProvider`, so there is no shared shell and a banner elsewhere would have to be repeated in each section layout. See [Entitlements, permissions and navigation](#entitlements-permissions-and-navigation) for the route obligations.
 2. **Business.** `POST /onboarding/drafts` (idempotent: returns the existing draft). The catalogue is read once for the locale and searched in the browser. A search with no match increments the unmatched counter. The name edit calls rename.
-3. **Services.** Edits save to the draft ([Autosave](#autosave-contract)). The first question is "Quem atende?" (Só eu, Uma equipe, Só o espaço ou equipamento). The team list comes from the staff read. Invitations are not offered in the wizard; a "Convidar equipe" link opens the existing Equipe screen in a new tab, the draft is already saved, and the roster is refetched on return (D16, recommended, its own story). If "Uma equipe" is chosen and only the manager exists, the screen says what that means for capacity.
+3. **Services.** Edits save to the draft ([Autosave](#autosave-contract)). The sub-pages are: solo = who → services; team = who → salas ("Alguma sala limita a agenda?") → equipment ("Algum equipamento limita a agenda?") → services; resource-only = who → limits ("O que o cliente reserva?") → services. The first question is "Quem atende?" (Só eu, Uma equipe, Só a sala ou equipamento). Questions are Não/Sim, nothing is preselected, Não clears with Desfazer. "Seu cliente escolhe o profissional?" is asked once on the team page. The team list comes from the staff read. Invitations are not offered in the wizard; a "Convidar equipe" link opens the existing Equipe screen in a new tab, the draft is already saved, and the roster is refetched on return (D16, recommended, its own story). If "Uma equipe" is chosen and only the manager exists, the screen says what that means for capacity.
 4. **Hours.** The settings schema checks only the HH:MM format of each day. `close` after `open` is enforced by the domain validator, so the wizard validates it in the browser too, or the manager gets a 422 instead of a field message. On Continue the step calls the existing settings update with `businessHours`, `booking.autoApproveEnabled` and `booking.serviceBufferMinutes`. Hours must be saved before any resource carrying working hours is created, because `Resource.assertValid` checks a resource's hours against the tenant's. The tenant hours hold one open and close pair per weekday, so a lunch break is not representable here (open item: where a manager sets a break). Individual staff hours are not in the wizard.
 5. **Contact.** On Continue the step calls the same update with `businessInfo`. "Pular por enquanto" skips it. The note says the information is saved in the business settings and can be changed later. The CEP lookup is the existing one. It is network I/O and stays outside any transaction.
 6. **Site.** The description first, then the optional website text from the model, then the optional template strip (applied locally, saved with the normal hotsite save), then logo and color. Skipping leaves the layout the tenant already has, which for a new tenant is empty, see [Website defaults](#website-without-a-template-and-sample-testimonials).
@@ -129,19 +134,35 @@ Both come from the owner decisions D1 and D2. Domain facts were read in `service
 
 | Case | What the apply writes | What it must not write |
 | ---- | --------------------- | ---------------------- |
-| **Resource-only (D1)** | Space (ROOM) resources and optional EQUIPMENT resources. Each service gets ROOM, and optionally EQUIPMENT, requirements. Who picks the space is set per service: customer chooses or the system assigns. Capacity is the number of eligible space units. Tenant hours apply | **No STAFF requirement.** No staff resource. No `maxCapacity` (open desks serving several people at once are out of scope) |
+| **Resource-only (D1)** | Space (ROOM) resources and optional EQUIPMENT resources. Each service gets ROOM, and optionally EQUIPMENT, requirements. Who picks the sala is set per service (resource-only only): customer chooses or the system assigns. No tenant-wide staff question there (no STAFF). Capacity is the number of eligible space units. Tenant hours apply | **No STAFF requirement.** No staff resource. No `maxCapacity` (open desks serving several people at once are out of scope) |
 | **Flat service** | Flat requirements through the existing requirements operation | Legs |
 | **Staged service (D2)** | Legs through the existing legs operation (`PUT` legs). At least 2 stages, each with name, duration and the transition to the next. Total duration is computed (sum of stages plus transitions), never typed. Assignment mode is AUTO | Flat requirements and a service-level `bufferAfterMinutes` (`setLegs` clears both; transitions replace the buffer). Customer-selected duration policy (not allowed with legs; onboarding uses fixed duration only) |
 
 Rules for a staged service:
 
-- **One requirement per resource type per stage.** A stage may carry at most one requirement per type (`duplicate-type` is rejected). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is not in the wizard.
+- **One requirement per resource type per stage (and per flat service).** A stage may carry at most one requirement per type (`duplicate-type` is rejected). Catalogue `uses.room` kinds are alternatives (one pool); `uses.equip` kinds are read as required together, so the package test asserts at most one equipment kind per service or stage (no entry has two today). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is not in the wizard.
 - **Every stage owns its who and what.** Each stage always shows the Profissional, Espaço and Equipamento switches and the eligible chips, the same control used at service level. A new stage is pre-filled from the service once; there is no "same as the service" mode, because stages typically use different rooms and equipment.
 - **Handed off to Serviços, then Recursos.** Continuity ("the same therapist follows the guest"), customer choice per stage and pools beyond the toggles are not set by the wizard. The UI copy says so.
 - **Requirements and legs are separate calls today.** The Booking apply does both in one transaction.
 - **Executable acceptance.** The Casa Íris spa scenario in [the scenarios](smart-onboarding_SCENARIOS.md) becomes an acceptance test: Preparação (assistente + sala), Tratamento (terapeuta + sala), Descanso (sala), Finalização (terapeuta + sala).
 
 **Wave 0 spike (resource-only).** The only domain evidence that a service without a STAFF requirement books is that `assertResourceRequirementsAvailable` does not require a STAFF type. Prove a booking of such a service completes end to end (request, approval or auto-approval, calendar, notifications, loyalty).
+
+### Kind-level apply (2026-12-18)
+
+Recommended D29–D32, to confirm at story discovery. Verified against `resource-requirement.ts` (selection modes `NONE`, `CUSTOMER_CHOICE`, `AUTO_ANY`, `AUTO_FUNGIBLE_POOL`; `resourcePoolIds` null = any) and `service-leg.ts` (`requires-resource-requirement`).
+
+| Answer | What the apply writes |
+| ------ | --------------------- |
+| Não on salas or equipment | Nothing: no resource and no requirement of that type |
+| Sim | One SALA (ROOM) or EQUIPMENT resource per unit, named "<kind> <n>". Each service gets one requirement of that type (quantity 1) whose pool is the unit ids of the kinds it ticks. An empty tick set on a Sim is rejected. A Sim kind with 0 units is invalid |
+| Tenant-wide customer choice | `CUSTOMER_CHOICE` or `AUTO_ANY` on the STAFF requirement of every flat service. A staged service is system-assigned (legs are AUTO), so it ignores a CUSTOMER answer |
+| "Todos, por padrão" / "Escolher quais" | Pool null (any, new staff join automatically; recommended) / explicit ids (an empty list is rejected) |
+| Resource-only | No STAFF resource or requirement. SALA requirement per service (pool from its ticks), EQUIPMENT optional, selection mode per service from the per-service choice. The limits page requires at least one sala; a service with no sala in `uses` is valid and gets a sala chosen on the services page |
+| Catalogue-supplied stages | Applied (written as legs) only when the manager has a kind a stage uses; each stage needs at least one requirement from its `staff` flag and its kinds; otherwise one block. Flagged as a suggestion, never overrides a manual structure change |
+| A kind used by no service | Review warning `UNUSED_KIND` (not a blocker). Removing the last kind a stage uses blocks the review (`STAGE_REQUIRES_RESOURCE`) |
+| Flat service with no sala, no equipment | Valid (STAFF requirement only). Not yet proven for a service with no requirement at all (Wave 0 spike) |
+| Category change after answering | Not decided (reset, keep or re-suggest); open |
 
 ### The handoff between draft and Booking
 
@@ -323,15 +344,15 @@ Planning estimate (D22, recommended). It replaces the earlier 22–26 stories an
 
 | Wave | Scope | Stories |
 | ---- | ----- | ------- |
-| 0 Spikes | Handoff and apply states · resource-only end to end · lock rule · eligibility and dismissal · multi-stage mapping | 4–5 |
-| 1 Foundation | Catalogue package, draft aggregate, revision, retention | 5–6 |
-| 2 Booking | Booking plan, validation, atomic apply, locks, receipts | 5–6 |
+| 0 Spikes | Handoff and apply states · resource-only end to end · lock rule · eligibility and dismissal · multi-stage mapping · kind-level pools and zero-requirement service validity | 5–6 |
+| 1 Foundation | Catalogue package content (English kind keys, definition files and pt-BR/en copy for 15 types plus Outro, from the JSON) · catalogue package validation test (uses kinds exist, at most one equipment kind, stage needs a requirement, at least 2 stages, minutes, key parity) · draft answers schema v1 (roomAsk, equipAsk, pickStaff, kinds and units, uses, stage origin, in BFF and backend) · draft aggregate, revision, retention. Owner review of the "~" catalogue entries is a launch gate, not a story | 8–10 |
+| 2 Booking | Booking plan builder for kind-level eligibility (units to pools, selection modes, legs, resource-only), `UNUSED_KIND` and `STAGE_REQUIRES_RESOURCE` in the review plan, validation, atomic apply, locks, receipts | 6–7 |
 | 3 Orchestration | Readiness, BFF orchestration, permissions, recovery | 4–5 |
-| 4 Screens | Entry, welcome, resume, business, services, team, resources, hours, contact | 8–10 |
+| 4 Screens | Entry, welcome, resume, business · Serviços sub-pages (solo, team salas and equipment pages with Não/Sim and Desfazer, resource-only limits page) · tenant-wide customer choice and resource-only sala/equipment choice · per-service per-kind checkboxes with unit counts, added-kind propagation and unused-kind warning · catalogue stage suggestions with single-block fallback · wording and i18n (sala, espaço) · hours, contact | 11–14 |
 | 5 Website | Defaults, templates, AI drafting, publication | 5–6 |
 | 6 Close | E2E, accessibility, instrumentation, rollout | 3–4 |
 
-About 34–42 stories, excluding Como fazer (about 8: anchors, player, lesson content, progress, tests).
+About 42–52 stories, excluding Como fazer (about 8: anchors, player, lesson content, progress, tests).
 
 ## Test and evidence plan
 
@@ -351,16 +372,21 @@ About 34–42 stories, excluding Como fazer (about 8: anchors, player, lesson co
 | - | -------- | --------- |
 | 1 | Solo car wash | Só eu, flat service |
 | 2 | Car wash with two bays and three workers | Team, space units, capacity meter |
-| 3 | Barbershop with several professionals | Per-service eligibility |
+| 3 | Barbershop (`barber`) with several professionals | Per-service eligibility, tenant-wide customer choice |
 | 4 | Newly created team with no invited workers | Only the manager exists, capacity message, inline invite form |
 | 5 | Spa with stages | Legs, Casa Íris acceptance |
 | 6 | Court rental (resource-only) | No STAFF requirement, customer or system picks the space |
-| 7 | Clinic with rooms and specialties | Staff plus rooms, per-service eligibility |
+| 7 | Clinic or dentist with salas and specialties | Staff plus salas, per-service eligibility |
 | 8 | Unknown category through Outro | No suggestions, same questions |
 | 9 | Tenant with partial configuration | Eligibility refuses, card instead of wizard |
 | 10 | Two managers at once | Revision conflict, dismissal is per tenant |
 | 11 | AI unavailable | Default copy, setup continues |
 | 12 | Website publication failure after apply | Outcome 5, retry only the website |
+| 13 | Team answering Não to salas and equipment | No resource, STAFF-only services |
+| 14 | Team with a Sim kind no service uses | `UNUSED_KIND` warning, apply allowed |
+| 15 | Salon colour, pet bath and groom, spa full treatment | Catalogue stages applied only with the stage kind; one block otherwise; a manual change not overridden |
+| 16 | Tenant-wide CUSTOMER with a staged service | Staged service stays system-assigned |
+| 17 | Resource-only with a service that has no sala in `uses` | Valid, sala chosen per service |
 
 ### Analytics
 
@@ -386,3 +412,8 @@ Things the review could not settle from the code. None changes the direction, ea
 | 10 | The rollout marker's form (tenant flag versus a rollout date) | D17 |
 | 11 | The exact E.164 parser the settings form uses | D15 |
 | 12 | The handoff shape: APPLYING with compare-and-set versus a Booking-side port | D5, Wave 0 |
+| 13 | How "Todos" maps to `resourcePoolIds` (null recommended) and what happens to a person invited later | D30 |
+| 14 | Tenant-wide CUSTOMER with a staged service, and with a single professional | D30 |
+| 15 | A service with no requirement at all (the resource-only spike proves only the absence of a STAFF requirement) | D32 |
+| 16 | That a ROOM requirement whose pool spans several kinds works with `AUTO_ANY` (versus `AUTO_FUNGIBLE_POOL`) | D29 |
+| 17 | Owner review of every catalogue entry (all marked ✓ or ~, none reviewed) and the lifecycle of the confidence mark (build-time only or shipped) | Launch gate |
