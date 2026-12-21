@@ -164,9 +164,9 @@ export function ServiceRequirementBlock({
     ? availableResources.filter((resource) => poolIds.includes(resource.id))
     : [];
   // Re-derived from `eligible` (never the raw `poolIds`) so a resource that went inactive since
-  // this requirement was saved is dropped on the very next edit instead of resurfacing as an
-  // opaque "pool-id-not-active" 422 on save.
-  const activeEligibleIds = poolIds ? eligible.map((resource) => resource.id) : null;
+  // the save is dropped on the next edit. A pool with no active id (all stale, or resources still
+  // loading) stays as saved: an empty pool would mean "any resource" to the backend.
+  const activeEligibleIds = eligible.length > 0 ? eligible.map((resource) => resource.id) : poolIds;
   const addableResources = availableResources.filter(
     (resource) => !eligible.some((item) => item.id === resource.id),
   );
@@ -188,10 +188,7 @@ export function ServiceRequirementBlock({
       : undefined);
   const demandText =
     demandShortfall && !quantityExceeds && !stalePool
-      ? t('requirementDemandError', {
-          demand: demandShortfall.demand,
-          candidates: demandShortfall.candidates,
-        })
+      ? t('requirementDemandError', demandShortfall)
       : undefined;
 
   function update(patch: Partial<EditableRequirement>): void {
@@ -265,8 +262,12 @@ export function ServiceRequirementBlock({
           value={requirement.requiredQuantity}
           onChange={(event) => changeQuantity(event.target.value)}
           {...feedback.fieldProps(quantityPath)}
-          aria-invalid={quantityText ? true : undefined}
-          aria-describedby={quantityText ? `${idBase}-quantity-error` : undefined}
+          aria-invalid={quantityText || demandText ? true : undefined}
+          aria-describedby={
+            [quantityText && `${idBase}-quantity-error`, demandText && `${idBase}-demand-error`]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
           wrapperClassName="w-28"
           className={cn('py-1.5', quantityText && FIELD_INVALID_CLASS)}
         />

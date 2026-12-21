@@ -157,6 +157,38 @@ describe('ServiceResourceTypeFields — one requirement', () => {
     );
   });
 
+  it('keeps a wholly stale saved pool as saved when an unrelated field is edited', () => {
+    const { onChange } = renderType({
+      requirements: [
+        requirement('STAFF', { id: 'req-1', resourcePoolIds: ['staff-gone'], requiredQuantity: 1 }),
+      ],
+    });
+
+    fireEvent.change(screen.getByTestId('resource-type-quantity'), { target: { value: '2' } });
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      0,
+      expect.objectContaining({ resourcePoolIds: ['staff-gone'], requiredQuantity: 2 }),
+    );
+  });
+
+  it('keeps the saved pool while the active resources are still loading', () => {
+    const { onChange } = renderType({
+      requirements: [
+        requirement('STAFF', { id: 'req-1', resourcePoolIds: ['staff-1'], requiredQuantity: 1 }),
+      ],
+      available: [],
+      eligibilityReady: false,
+    });
+
+    fireEvent.change(screen.getByTestId('resource-type-quantity'), { target: { value: '2' } });
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      0,
+      expect.objectContaining({ resourcePoolIds: ['staff-1'] }),
+    );
+  });
+
   it('derives AUTO_FUNGIBLE_POOL from requiredQuantity > 1 while auto-assign is selected', () => {
     const { onChange } = renderType({
       requirements: [

@@ -65,7 +65,13 @@ export function removeRequirementAt(
   requirements: readonly EditableRequirement[],
   index: number,
 ): EditableRequirement[] {
-  return requirements.filter((_, position) => position !== index);
+  const remaining = requirements.filter((_, position) => position !== index);
+  const type = requirements[index]?.type;
+  const ofType = remaining.filter((item) => item.type === type);
+  // A lone requirement shows no label field, so a blank label left on it could not be edited
+  // away and the backend refuses a supplied blank: it becomes "no label".
+  if (ofType.length !== 1 || ofType[0]?.label?.trim() !== '') return remaining;
+  return remaining.map((item) => (item === ofType[0] ? { ...item, label: null } : item));
 }
 
 export function replaceRequirementAt(
@@ -146,10 +152,11 @@ function candidateIds(
   return new Set(ofType.filter((resource) => poolIds.includes(resource.id)).map((r) => r.id));
 }
 
-export interface CombinedDemandShortfall {
+// A type alias, not an interface, so it is assignable to the message-values record.
+export type CombinedDemandShortfall = {
   readonly demand: number;
   readonly candidates: number;
-}
+};
 
 // A cheap necessary condition for a type that repeats: its rows together ask for more distinct
 // resources than their pools hold in all (one resource fills only one requirement of a booking).

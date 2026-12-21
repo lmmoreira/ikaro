@@ -114,6 +114,28 @@ describe('requirement rows', () => {
     });
   });
 
+  describe('removeRequirementAt blank label', () => {
+    it('clears a blank label left on the row that becomes the lone one of its type', () => {
+      const list = [
+        requirement('EQUIPMENT', { id: 'a', label: '  ' }),
+        requirement('EQUIPMENT', { id: 'b', label: 'Camera' }),
+      ];
+
+      expect(removeRequirementAt(list, 1)[0]?.label).toBeNull();
+    });
+
+    it('keeps a real label, and a blank one while its type still repeats', () => {
+      const labelled = [
+        requirement('EQUIPMENT', { id: 'a', label: 'Kit' }),
+        requirement('EQUIPMENT', { id: 'b', label: 'Camera' }),
+      ];
+      const three = [...labelled, requirement('EQUIPMENT', { id: 'c', label: '' })];
+
+      expect(removeRequirementAt(labelled, 1)[0]?.label).toBe('Kit');
+      expect(removeRequirementAt(three, 1).find((item) => item.id === 'c')?.label).toBe('');
+    });
+  });
+
   describe('removeRequirementAt / replaceRequirementAt', () => {
     it('removes and replaces one row by its index, leaving the others untouched', () => {
       const list = [requirement('EQUIPMENT', { id: 'a' }), requirement('EQUIPMENT', { id: 'b' })];

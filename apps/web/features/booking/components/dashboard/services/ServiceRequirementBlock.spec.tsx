@@ -96,6 +96,15 @@ describe('ServiceRequirementBlock', () => {
     );
   });
 
+  it('announces the combined-demand error through the quantity field', () => {
+    renderBlock({ demandShortfall: { demand: 3, candidates: 2 } });
+
+    const quantity = screen.getByTestId('resource-type-quantity');
+    const error = screen.getByTestId('requirement-demand-error');
+    expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    expect(quantity.getAttribute('aria-describedby')).toContain(error.id);
+  });
+
   it('points the label at its hint, or at its error when it has one', () => {
     const { rerender } = renderBlock();
     expect(screen.getByTestId('requirement-label').getAttribute('aria-describedby')).toMatch(
