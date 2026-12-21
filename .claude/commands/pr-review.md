@@ -379,6 +379,8 @@ Reuse the PR number resolved in Step 0. If none resolved, skip silently.
    ```
    `--body-file`, not `--body` — avoids shell-escaping corruption on a large multi-section markdown body.
 
+   **Write the report with the file-writing tool, then post it with that one plain call.** Never build the report with a shell heredoc or `cat >` in the same command that creates the scratch directory or posts the comment. A headless run's approval review rejects such a compound command (`approval request failed`, no reason given), the review is then finished but never posted, and the round needs a cleanup and a re-dispatch (PR #947: all three rounds; the retry that stated this instruction posted every time).
+
 Keep the `VERDICT:` line as the **last line** of the comment, outside any `<details>` block.
 
 ---
