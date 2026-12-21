@@ -7,6 +7,7 @@ import { toDate } from '../../../../shared/utils/date';
 import { IChatbotMessageRepository } from '../../application/ports/chatbot-message-repository.port';
 import { ChatbotMessage, ChatbotMessageRole } from '../../domain/chatbot-message.aggregate';
 import { ChatbotMessageEntity } from '../entities/chatbot-message.entity';
+import { deleteTenantRowsBatch } from './delete-tenant-rows-batch';
 
 @Injectable()
 export class TypeOrmChatbotMessageRepository implements IChatbotMessageRepository {
@@ -108,5 +109,9 @@ export class TypeOrmChatbotMessageRepository implements IChatbotMessageRepositor
     entity.costUsd = message.costUsd.toFixed(8);
     entity.createdAt = message.createdAt;
     return entity;
+  }
+
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    return deleteTenantRowsBatch('chatbot_messages', tenantId, limit);
   }
 }

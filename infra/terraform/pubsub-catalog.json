@@ -311,7 +311,8 @@
   {
     "event": "TenantPurgeRootRequested",
     "consumers": [
-      "audit-log"
+      "audit-log",
+      "purge-tenant-root-platform"
     ]
   },
   {

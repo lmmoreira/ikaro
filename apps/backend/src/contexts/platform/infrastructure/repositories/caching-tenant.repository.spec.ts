@@ -177,4 +177,61 @@ describe('CachingTenantRepository', () => {
     ).resolves.toEqual([tenant]);
     expect(cache.has('platform:tenant:tenant-id-8')).toBe(false);
   });
+
+  describe('delete (tenant purge, M27-S14)', () => {
+    // TypeOrmTransactionManager only calls `DataSource.transaction(fn)` and hands `fn` an
+    // EntityManager the repository under test never touches (the inner repository is in-memory),
+    // so a typed fake of either interface would only re-declare their full surface.
+    function dataSourceAround(afterWork: () => void): DataSource {
+      return {
+        transaction: jest.fn(async (fn: (em: EntityManager) => Promise<unknown>) => {
+          const result = await fn({ query: jest.fn() } as unknown as EntityManager);
+          afterWork();
+          return result;
+        }),
+      } as unknown as DataSource;
+    }
+
+    function txManagerAround(
+      beforeCommit: () => void = () => undefined,
+    ): TypeOrmTransactionManager {
+      return new TypeOrmTransactionManager(dataSourceAround(beforeCommit));
+    }
+
+    it('returns the released slug and drops the id entry only after the transaction commits', async () => {
+      const tenant = new TenantBuilder().withId('tenant-id-9').withSlug('purged').build();
+      await inner.save(tenant);
+      await repo.findById(tenant.id);
+      const key = `platform:tenant:${tenant.id}`;
+      expect(cache.has(key)).toBe(true);
+      const txManager = txManagerAround(() => expect(cache.has(key)).toBe(true));
+
+      const slug = await txManager.run(() => repo.delete(tenant.id));
+
+      expect(slug).toBe('purged');
+      expect(cache.has(key)).toBe(false);
+      expect(await inner.findById(tenant.id)).toBeNull();
+    });
+
+    it('returns null for a tenant that is already gone', async () => {
+      const txManager = txManagerAround();
+
+      await expect(txManager.run(() => repo.delete('missing-tenant'))).resolves.toBeNull();
+    });
+
+    it('keeps the cache entry when the transaction rolls back', async () => {
+      const tenant = new TenantBuilder().withId('tenant-id-10').withSlug('kept').build();
+      await inner.save(tenant);
+      await repo.findById(tenant.id);
+      const dataSource = dataSourceAround(() => {
+        throw new Error('rollback');
+      });
+
+      await expect(
+        new TypeOrmTransactionManager(dataSource).run(() => repo.delete(tenant.id)),
+      ).rejects.toThrow('rollback');
+
+      expect(cache.has(`platform:tenant:${tenant.id}`)).toBe(true);
+    });
+  });
 });

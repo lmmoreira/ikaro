@@ -72,4 +72,12 @@ export interface ILeadFormSubmissionRepository {
    * `platform.lead_form_answers`' FK carries `ON DELETE CASCADE` (M20-S12) — Postgres removes
    * each expiring submission's answer rows automatically, no separate child delete needed. */
   deleteExpired(now: Date): Promise<number>;
+  /**
+   * Tenant purge (UC-132, M27-S14): each deletes at most `limit` of one tenant's rows and returns
+   * how many it deleted. Order for the caller: question refs, answers, then submissions. Runs
+   * inside the purge kit's batch transaction.
+   */
+  deleteQuestionRefsByTenantBatch(tenantId: string, limit: number): Promise<number>;
+  deleteAnswersByTenantBatch(tenantId: string, limit: number): Promise<number>;
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number>;
 }

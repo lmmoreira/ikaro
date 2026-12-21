@@ -13,4 +13,9 @@ export interface IHotsiteConfigRepository {
   // (not false) when the tenant has no HotsiteConfig row at all, so callers can distinguish
   // "not found" from "found but disabled" (M20-S10 follow-up).
   isModuleEnabled(tenantId: string, moduleType: HotsiteModuleType): Promise<boolean | null>;
+  /**
+   * Tenant purge (UC-132, M27-S14): deletes at most `limit` of one tenant's rows, returns the
+   * count. The caching decorator drops the tenant's module-enabled entry after the commit.
+   */
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number>;
 }

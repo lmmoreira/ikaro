@@ -9,6 +9,8 @@ import { InboxModule } from '../../shared/infrastructure/inbox/inbox.module';
 import { InboxRecordEntity } from '../../shared/infrastructure/inbox/inbox-record.entity';
 import { OutboxEventEntity } from '../../shared/infrastructure/outbox/outbox-event.entity';
 import { OutboxModule } from '../../shared/infrastructure/outbox/outbox.module';
+import { TenantPurgeWorkEntity } from '../../shared/infrastructure/purge/tenant-purge-work.entity';
+import { TenantPurgeKitModule } from '../../shared/infrastructure/purge/tenant-purge-kit.module';
 import { TransactionManagerModule } from '../../shared/infrastructure/transaction-manager.module';
 import { EVENT_BUS, EVENT_BUS_TRANSPORT } from '../../shared/ports/event-bus.port';
 import { OUTBOX_PUBLISHER } from '../../shared/ports/outbox-publisher.port';
@@ -25,6 +27,7 @@ import { LeadFormConfigEntity } from '../../contexts/platform/infrastructure/ent
 import { LeadFormSubmissionEntity } from '../../contexts/platform/infrastructure/entities/lead-form-submission.entity';
 import { TenantEntity } from '../../contexts/platform/infrastructure/entities/tenant.entity';
 import { PlatformModule } from '../../contexts/platform/platform.module';
+import { PlatformPurgeModule } from '../../contexts/platform/platform-purge.module';
 import { InMemoryEventBus } from '../infrastructure/in-memory-event-bus';
 import { InMemoryStorageService } from '../infrastructure/in-memory-storage.service';
 import { InMemoryFrontendRevalidationPort } from '../infrastructure/in-memory-frontend-revalidation.port';
@@ -35,6 +38,7 @@ import { testCacheModule } from './test-cache-module';
 import { testConfigModule } from './test-config-module';
 import { assertRealStorageRunEnvironment } from '../integration-run-guard';
 import { testTenantAccessModule } from './test-tenant-access-module';
+import { testTenantPurgeParticipantModule } from './test-tenant-purge-participant-module';
 
 export interface PlatformIntegrationAppOptions {
   extraProviders?: Provider[];
@@ -54,6 +58,12 @@ export interface PlatformIntegrationAppOptions {
   useRealOutbox?: boolean;
   /** Outbox settings the real publisher and relay read (see `setOutboxEnv`). */
   outboxConfig?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * Boot Platform's tenant-purge root step (M27-S14): the real purge kit (`shared.tenant_purge_work`),
+   * `PlatformPurgeModule`, and in-memory stand-ins for the validator and failure recorder Billing
+   * provides in production. Default false.
+   */
+  withPurgeKit?: boolean;
 }
 
 export async function createPlatformIntegrationApp(
@@ -65,6 +75,7 @@ export async function createPlatformIntegrationApp(
     useRealStorage = false,
     useRealOutbox = false,
     outboxConfig = {},
+    withPurgeKit = false,
   } = options;
   setOutboxEnv(outboxConfig);
   if (useRealStorage) assertRealStorageRunEnvironment(process.env['NODE_OPTIONS']);
@@ -90,6 +101,7 @@ export async function createPlatformIntegrationApp(
           ChatbotSessionEntity,
           ChatbotMessageEntity,
           ChatbotProviderBalanceEntity,
+          ...(withPurgeKit ? [TenantPurgeWorkEntity] : []),
         ],
         synchronize: false,
       }),
@@ -99,6 +111,9 @@ export async function createPlatformIntegrationApp(
       OutboxModule,
       InboxModule,
       PlatformModule,
+      ...(withPurgeKit
+        ? [testTenantPurgeParticipantModule(), TenantPurgeKitModule, PlatformPurgeModule]
+        : []),
     ],
     providers: [{ provide: APP_INTERCEPTOR, useClass: RequestInterceptor }, ...extraProviders],
   })

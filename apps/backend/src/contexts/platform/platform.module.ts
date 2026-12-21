@@ -245,6 +245,14 @@ import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.
     GetHotsiteContentUseCase,
     TENANT_SETTINGS_PORT,
     TENANT_DIRECTORY_PORT,
+    // The tenant purge's root step (`PlatformPurgeModule`, M27-S14) erases these.
+    TENANT_REPOSITORY,
+    CHATBOT_MESSAGE_REPOSITORY,
+    CHATBOT_SESSION_REPOSITORY,
+    LEAD_FORM_SUBMISSION_REPOSITORY,
+    LEAD_FORM_CONFIG_REPOSITORY,
+    HOTSITE_CONFIG_REPOSITORY,
+    FRONTEND_REVALIDATION_PORT,
   ],
 })
 export class PlatformModule {}

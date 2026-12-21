@@ -76,4 +76,11 @@ export class InMemoryTenantRepository implements ITenantRepository {
     }
     return false;
   }
+
+  async delete(tenantId: string): Promise<string | null> {
+    const tenant = this.store.get(tenantId);
+    if (!tenant) return null;
+    this.store.delete(tenantId);
+    return tenant.slug.value;
+  }
 }

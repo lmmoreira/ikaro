@@ -6,6 +6,7 @@ import { toDate } from '../../../../shared/utils/date';
 import { IChatbotSessionRepository } from '../../application/ports/chatbot-session-repository.port';
 import { ChatbotSession, ChatbotSessionStatus } from '../../domain/chatbot-session.aggregate';
 import { ChatbotSessionEntity } from '../entities/chatbot-session.entity';
+import { deleteTenantRowsBatch } from './delete-tenant-rows-batch';
 
 // UC-035 retention purge: a raw parameterized statement (manager.query() escape hatch, same
 // convention as shared/infrastructure/outbox), not the query builder — DeleteQueryBuilder never
@@ -116,5 +117,9 @@ export class TypeOrmChatbotSessionRepository implements IChatbotSessionRepositor
     entity.messageCount = session.messageCount;
     entity.status = session.status;
     return entity;
+  }
+
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    return deleteTenantRowsBatch('chatbot_sessions', tenantId, limit);
   }
 }

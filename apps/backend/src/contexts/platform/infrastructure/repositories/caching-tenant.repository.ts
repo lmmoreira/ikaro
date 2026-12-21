@@ -85,6 +85,16 @@ export class CachingTenantRepository implements ITenantRepository {
     await scheduleAfterCommit(() => this.invalidateCache(tenant.id));
   }
 
+  // Best-effort invalidation after the commit (docs/ENGINEERING_RULES_TESTING.md § Platform tenant
+  // cache); another instance may serve the cached tenant for up to the 60 s TTL, which the access
+  // decision answers with the denied `purging` shape first (M27 decision 23). `findBySlug` is
+  // uncached, so only the id entry exists.
+  async delete(tenantId: string): Promise<string | null> {
+    const slug = await this.repo.delete(tenantId);
+    await scheduleAfterCommit(() => this.invalidateCache(tenantId));
+    return slug;
+  }
+
   async existsBySlug(slug: string): Promise<boolean> {
     return this.repo.existsBySlug(slug);
   }
