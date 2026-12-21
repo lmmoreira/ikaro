@@ -84,8 +84,13 @@ export class SignupPublicController {
       email: session.email,
       name: session.name,
       trialAvailable: eligibility.trialAvailable,
+      // `discardEnabled` rides only with the verified slug of the visitor's own tenant: a rollout
+      // hint is never a reason to reveal anything else (UC-127 A3).
       ...(eligibility.existingTenantSlug
-        ? { existingTenantSlug: eligibility.existingTenantSlug }
+        ? {
+            existingTenantSlug: eligibility.existingTenantSlug,
+            discardEnabled: eligibility.discardEnabled,
+          }
         : {}),
       termsVersion: eligibility.termsVersion,
     };

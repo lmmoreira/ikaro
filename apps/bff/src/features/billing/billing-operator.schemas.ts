@@ -7,6 +7,7 @@ import {
   OwnerSetExemptSchema,
   PlanSelectionItemSchema,
 } from '@ikaro/validation';
+import { BILLING_SUSPENSION_REASONS } from '@ikaro/types';
 import { z } from 'zod';
 import { FEATURE_KEY, MINOR, TIER } from './billing.schemas';
 
@@ -89,7 +90,7 @@ export type OperatorPricePath = z.infer<typeof OperatorPricePathSchema>;
 // backend adds later (a provider reference, a payment URL) can reach the web by accident.
 
 const STATUS = z.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'SUSPENDED']);
-const SUSPENSION_REASON = z.enum(['NON_PAYMENT', 'CANCELED', 'PAYMENT_REVERSED', 'OPERATOR']);
+const SUSPENSION_REASON = z.enum(BILLING_SUSPENSION_REASONS);
 
 export const BackendOperatorContextSchema = z.object({ isPlatformOwner: z.boolean() });
 

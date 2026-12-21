@@ -155,6 +155,18 @@ X-Actor-ID: {{managerId}}
 X-Actor-Type: STAFF
 X-Actor-Role: MANAGER
 
+### Discard a never-paid tenant (UC-141, M27-S16b): suspends it as SELF_DISCARD → 200 { purgeAt } (suspended_at + 24 h).
+### 400 BILLING_SLUG_CONFIRMATION_MISMATCH, 409 BILLING_DISCARD_NOT_ALLOWED (ever paid, exempt, operator-suspended or a
+### rollout flag off), 409 BILLING_PURGE_IN_PROGRESS. A second call answers the same purgeAt.
+POST {{baseUrl}}/billing/discard
+Content-Type: application/json
+X-Tenant-ID: {{tenantId}}
+X-Actor-ID: {{managerId}}
+X-Actor-Type: STAFF
+X-Actor-Role: MANAGER
+
+{ "confirmSlug": "{{tenantSlug}}" }
+
 ### Reactivate (UC-134, M26-S20): undo a scheduled cancel → 200 { cancelAt: null, openCharge: null }; a payment
 ### suspension → 200 { cancelAt: null, openCharge: { kind: "RECOVERY", … } } (never a URL: call payment-link next).
 ### 409 BILLING_REACTIVATE_NOT_ALLOWED (operator suspension, nothing to reactivate), 422 BILLING_ADDRESS_REQUIRED,

@@ -7,6 +7,7 @@ import {
   TRIAL_WINDOW_AHEAD_DAYS,
   TRIAL_WINDOW_BEHIND_DAYS,
 } from './reminder-schedule';
+import type { SuspensionReason } from './subscription.types';
 
 const TODAY = '2026-12-10';
 
@@ -153,7 +154,7 @@ describe('remindersDueToday', () => {
   });
 
   describe('RECOVERY_CHARGE_OPEN', () => {
-    const suspended = (reason: 'NON_PAYMENT' | 'PAYMENT_REVERSED' | 'CANCELED' | 'OPERATOR') =>
+    const suspended = (reason: SuspensionReason) =>
       new ReminderSubscriptionBuilder()
         .withStatus('SUSPENDED')
         .withSuspensionReason(reason)
@@ -210,6 +211,8 @@ describe('remindersDueToday', () => {
       ['PAYMENT_REVERSED', 1],
       ['CANCELED', 0],
       ['OPERATOR', 0],
+      // UC-141: a discarded trial gets no payment-recovery reminders.
+      ['SELF_DISCARD', 0],
     ] as const)('a %s suspension gets %i reminder(s)', (reason, count) => {
       expect(
         remindersDueToday({

@@ -11,6 +11,7 @@ import {
   TenantPurgeJobEntityBuilder,
 } from '../../../../test/builders/billing';
 import { InMemoryBillingBookingPort } from '../../../../test/infrastructure/in-memory-billing-booking.port';
+import { InMemoryTenantPurgeFlag } from '../../../../test/infrastructure/in-memory-tenant-purge-flag';
 import {
   createSweepWorld,
   type SweepTenant,
@@ -678,6 +679,7 @@ describe('CancelSubscriptionUseCase and ReactivateSubscriptionUseCase (integrati
           world.charges,
           world.prices,
           world.clock,
+          new InMemoryTenantPurgeFlag(),
         ).execute({ tenantId: tenant.tenantId });
         if (summary.provisioning)
           throw new Error('the tenant was seeded, so it is not provisioning');

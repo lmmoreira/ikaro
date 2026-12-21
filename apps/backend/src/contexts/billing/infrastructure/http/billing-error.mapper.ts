@@ -49,10 +49,12 @@ import {
   PriceUnchangedError,
 } from '../../domain/errors/feature-price-change.errors';
 import {
+  DiscardNotAllowedError,
   IllegalPurgeJobTransitionError,
   PurgeInProgressError,
   PurgeNotAllowedError,
   PurgeProtectedError,
+  SlugConfirmationMismatchError,
 } from '../../domain/errors/purge.errors';
 import {
   AlreadyCancellingError,
@@ -183,6 +185,9 @@ function mapPurgeRefusal(err: unknown): void {
   if (err instanceof PurgeProtectedError) {
     throw throwProblemDetail(HttpStatus.FORBIDDEN, err.code, err.message);
   }
+  if (err instanceof SlugConfirmationMismatchError) {
+    throw throwProblemDetail(HttpStatus.BAD_REQUEST, err.code, err.message);
+  }
   // A suspension that is merely too young also tells the operator when the tenant becomes eligible.
   if (err instanceof PurgeNotAllowedError && err.availableAt !== null) {
     throw new HttpException(
@@ -193,7 +198,11 @@ function mapPurgeRefusal(err: unknown): void {
       HttpStatus.CONFLICT,
     );
   }
-  if (err instanceof PurgeInProgressError || err instanceof PurgeNotAllowedError) {
+  if (
+    err instanceof PurgeInProgressError ||
+    err instanceof PurgeNotAllowedError ||
+    err instanceof DiscardNotAllowedError
+  ) {
     throw throwProblemDetail(HttpStatus.CONFLICT, err.code, err.message);
   }
 }

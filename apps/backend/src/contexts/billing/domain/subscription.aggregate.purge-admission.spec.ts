@@ -102,6 +102,8 @@ describe('Subscription.assertPurgeAdmissible (UC-132, UC-147)', () => {
       status: 'SUSPENDED',
       suspendedAt: new Date(NOW.getTime() - 72 * HOUR_MS),
       exempt: false,
+      suspensionReason: 'NON_PAYMENT',
+      hasEverPaid: false,
     } as const;
     expect(() => assertPurgeReasonAdmissible('OPERATOR_REQUEST', facts, NOW, {})).toThrow(
       PurgeNotAllowedError,

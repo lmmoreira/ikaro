@@ -300,5 +300,7 @@
   "BILLING_PRICE_ALREADY_EXISTS": "A price already exists for this feature, country, tier and cycle.",
   "BILLING_PURGE_IN_PROGRESS": "This account is being deleted and cannot be changed.",
   "BILLING_PURGE_NOT_ALLOWED": "This action is not allowed for this account in its current state.",
-  "BILLING_PURGE_PROTECTED": "This account is protected and cannot be deleted."
+  "BILLING_PURGE_PROTECTED": "This account is protected and cannot be deleted.",
+  "BILLING_DISCARD_NOT_ALLOWED": "This trial cannot be discarded: it has already had a payment or discarding is not available.",
+  "BILLING_SLUG_CONFIRMATION_MISMATCH": "The address you typed does not match this account's address."
 }

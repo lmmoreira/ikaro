@@ -427,4 +427,20 @@ describe('validateEnv()', () => {
       );
     });
   });
+
+  describe('the tenant purge rollout flags (M27-S16b)', () => {
+    it('defaults both flags to false', () => {
+      const env = validateEnv(valid);
+      expect(env.FEATURE_FLAG_TENANT_PURGE).toBe(false);
+      expect(env.FEATURE_FLAG_AUTOMATIC_TENANT_PURGE).toBe(false);
+    });
+
+    it('parses the string "true" as on and the string "false" as off (not a truthy string)', () => {
+      const on = validateEnv({ ...valid, FEATURE_FLAG_TENANT_PURGE: 'true' });
+      expect(on.FEATURE_FLAG_TENANT_PURGE).toBe(true);
+      expect(on.FEATURE_FLAG_AUTOMATIC_TENANT_PURGE).toBe(false);
+      const off = validateEnv({ ...valid, FEATURE_FLAG_AUTOMATIC_TENANT_PURGE: 'false' });
+      expect(off.FEATURE_FLAG_AUTOMATIC_TENANT_PURGE).toBe(false);
+    });
+  });
 });

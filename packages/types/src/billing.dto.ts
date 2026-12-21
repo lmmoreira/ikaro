@@ -46,7 +46,10 @@ export interface SuspendedTenantIdsResponse {
 // One contract shared by the backend result and the BFF response (docs/API_CONTRACTS.md
 // § Billing — Manager API). Enums and numbers only: the web translates, and no URL appears here.
 
-export type BillingSuspensionReason = 'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR';
+import type { BillingSuspensionReason } from './billing-suspension';
+
+export { BILLING_SUSPENSION_REASONS } from './billing-suspension';
+export type { BillingSuspensionReason } from './billing-suspension';
 export type BillingChargeKind = 'PERIOD' | 'RECOVERY';
 export type BillingChargeStatus =
   'PENDING' | 'PAID' | 'OVERDUE' | 'FAILED' | 'CANCELED' | 'REFUNDED' | 'CHARGEBACK';
@@ -129,7 +132,8 @@ export interface BillingSummaryReadyResponse {
   cancelEffectiveAt: string | null;
   planConfirmationRequired: boolean;
   planConfirmationFallbackAt: string | null;
-  canDiscard: false;
+  /** UC-141: the manager may discard this never-paid tenant now; computed by the backend, only forwarded. */
+  canDiscard: boolean;
   firstChargePaid: boolean;
   addressRequired: boolean;
   items: BillingSummaryItemDto[];
@@ -281,6 +285,11 @@ export interface BillingCancelImmediateResponse {
 }
 
 export type BillingCancelResponse = BillingCancelScheduledResponse | BillingCancelImmediateResponse;
+
+/** `POST /v1/billing/discard` (UC-141): the earliest instant the daily sweep can erase the tenant (`suspended_at + 24 h`). */
+export interface BillingDiscardResponse {
+  purgeAt: string;
+}
 
 /**
  * `POST /v1/billing/reactivate` (UC-134). `openCharge` is the one-month `RECOVERY` charge to pay

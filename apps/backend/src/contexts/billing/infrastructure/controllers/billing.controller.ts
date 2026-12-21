@@ -18,6 +18,8 @@ import {
 } from '@ikaro/nestjs-http';
 import {
   type BillingChargesQuery,
+  type BillingDiscardDto,
+  BillingDiscardSchema,
   BillingChargesQuerySchema,
   type BillingIdentityUpdateDto,
   BillingIdentityUpdateSchema,
@@ -54,6 +56,10 @@ import {
   CancelSubscriptionUseCase,
   CancelSubscriptionUseCaseResult,
 } from '../../application/use-cases/cancel-subscription.use-case';
+import {
+  DiscardTrialUseCase,
+  type DiscardTrialUseCaseResult,
+} from '../../application/use-cases/discard-trial.use-case';
 import {
   ConfirmPlanUseCase,
   ConfirmPlanUseCaseResult,
@@ -94,6 +100,7 @@ export class BillingController {
     private readonly savePlanUseCase: SavePlanUseCase,
     private readonly confirmPlanUseCase: ConfirmPlanUseCase,
     private readonly cancelSubscription: CancelSubscriptionUseCase,
+    private readonly discardTrial: DiscardTrialUseCase,
     private readonly reactivateSubscription: ReactivateSubscriptionUseCase,
     private readonly paymentLink: GetOrRegenerateChargePaymentLinkUseCase,
     private readonly paymentReturn: RecordPaymentReturnUseCase,
@@ -199,6 +206,23 @@ export class BillingController {
       .execute({
         tenantId: this.requestContext.tenantId,
         correlationId: this.requestContext.correlationId,
+      })
+      .catch(mapBillingError);
+  }
+
+  // UC-141: the manager discards a never-paid tenant. A suspension (reason `SELF_DISCARD`), not a
+  // purge request: the response is the earliest instant the daily sweep can erase it. The tenant is
+  // the caller's own; `MANAGER_BILLING` keeps the route reachable once the tenant is suspended.
+  @Post('discard')
+  @HttpCode(HttpStatus.OK)
+  discard(
+    @Body(new ZodValidationPipe(BillingDiscardSchema)) body: BillingDiscardDto,
+  ): Promise<DiscardTrialUseCaseResult> {
+    return this.discardTrial
+      .execute({
+        tenantId: this.requestContext.tenantId,
+        correlationId: this.requestContext.correlationId,
+        confirmSlug: body.confirmSlug,
       })
       .catch(mapBillingError);
   }

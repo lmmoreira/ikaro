@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { CURRENT_TERMS_VERSION, CountryCodeErrorCode, SignupErrorCode } from '@ikaro/types';
 import { FixedClock } from '../../../../test/infrastructure/fixed-clock';
+import { InMemoryTenantPurgeFlag } from '../../../../test/infrastructure/in-memory-tenant-purge-flag';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemorySignupRegistrationLock } from '../../../../test/repositories/billing/in-memory-signup-registration-lock';
 import { InMemorySignupRegistrationRepository } from '../../../../test/repositories/billing/in-memory-signup-registration.repository';
@@ -121,7 +122,11 @@ describe('InternalBillingRegistrationController', () => {
         txManager,
         new FixedClock(new Date('2026-11-11T12:00:00Z')),
       ),
-      new GetSignupEligibilityUseCase(registrations, new InMemoryBillingPlatformPort()),
+      new GetSignupEligibilityUseCase(
+        registrations,
+        new InMemoryBillingPlatformPort(),
+        new InMemoryTenantPurgeFlag(),
+      ),
       new ReleaseSignupRegistrationUseCase(registrations),
     );
   });
@@ -218,6 +223,7 @@ describe('InternalBillingRegistrationController', () => {
     expect(result).toEqual({
       trialAvailable: true,
       existingTenantSlug: null,
+      discardEnabled: false,
       termsVersion: CURRENT_TERMS_VERSION,
     });
     expect(registrations.saved).toHaveLength(0);

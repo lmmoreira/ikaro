@@ -55,13 +55,21 @@ describe('BillingController', () => {
     const prices = new InMemoryFeaturePriceRepository();
     const clock = new FixedClock(new Date('2026-11-12T15:00:00.000Z'));
     controller = new BillingController(
-      new GetBillingSummaryUseCase(subscriptions, accounts, charges, prices, clock),
+      new GetBillingSummaryUseCase(
+        subscriptions,
+        accounts,
+        charges,
+        prices,
+        clock,
+        lifecycle.purgeFlag,
+      ),
       new ListBillingChargesUseCase(charges),
       new GetPlanCatalogUseCase(subscriptions, charges, prices, clock),
       new PreviewPlanSelectionUseCase(subscriptions, charges, prices, clock),
       plan.savePlan,
       plan.confirmPlan,
       lifecycle.cancel,
+      lifecycle.discard,
       lifecycle.reactivate,
       pay.paymentLink,
       pay.recordReturn,
@@ -106,6 +114,69 @@ describe('BillingController', () => {
   it('answers a cancel and a reactivate for a tenant with no subscription as not found, through the error mapper', async () => {
     await expect(controller.cancel()).rejects.toMatchObject({ status: 404 });
     await expect(controller.reactivate()).rejects.toMatchObject({ status: 404 });
+  });
+
+  describe('discard (UC-141)', () => {
+    const slugOf = (tenantId: string): string => `tenant-${tenantId.slice(-6)}`;
+
+    it('answers_not_found_for_a_tenant_with_no_subscription_through_the_error_mapper', async () => {
+      lifecycle.platform.seed({
+        tenantId: TENANT_ID,
+        slug: slugOf(TENANT_ID),
+        countryCode: 'BR',
+        timezone: 'America/Sao_Paulo',
+        createdAt: new Date('2026-11-01T00:00:00Z'),
+      });
+      await expect(controller.discard({ confirmSlug: slugOf(TENANT_ID) })).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it('answers_400_with_the_slug_mismatch_code_and_409_when_the_flag_is_off', async () => {
+      lifecycle.platform.seed({
+        tenantId: TENANT_ID,
+        slug: slugOf(TENANT_ID),
+        countryCode: 'BR',
+        timezone: 'America/Sao_Paulo',
+        createdAt: new Date('2026-11-01T00:00:00Z'),
+      });
+      await expect(controller.discard({ confirmSlug: 'wrong' })).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'BILLING_SLUG_CONFIRMATION_MISMATCH' },
+      });
+      lifecycle.purgeFlag.set(false, false);
+      await expect(controller.discard({ confirmSlug: slugOf(TENANT_ID) })).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'BILLING_DISCARD_NOT_ALLOWED' },
+      });
+    });
+
+    it('discards_the_callers_own_tenant_and_answers_the_purgeAt', async () => {
+      lifecycle.platform.seed({
+        tenantId: TENANT_ID,
+        slug: slugOf(TENANT_ID),
+        countryCode: 'BR',
+        timezone: 'America/Sao_Paulo',
+        createdAt: new Date('2026-11-01T00:00:00Z'),
+      });
+      await lifecycle.subscriptions.save(
+        new SubscriptionBuilder().withTenantId(TENANT_ID).withStatus('TRIALING').build(),
+      );
+
+      const result = await controller.discard({ confirmSlug: slugOf(TENANT_ID) });
+
+      expect(result.purgeAt).toBe(
+        new Date(lifecycle.clock.now().getTime() + 24 * 60 * 60 * 1000).toISOString(),
+      );
+      const other = await lifecycle.subscriptions.findByTenantId(OTHER_TENANT_ID);
+      expect(other).toBeNull();
+    });
+
+    it('is_a_POST_route_on_the_manager_billing_class_so_a_suspended_manager_can_still_call_it', () => {
+      expect(Reflect.getMetadata('path', BillingController.prototype.discard)).toBe('discard');
+      expect(Reflect.getMetadata('method', BillingController.prototype.discard)).toBe(1); // RequestMethod.POST
+      expect(reflector.get(SUSPENSION_ACCESS_KEY, BillingController)).toBe('MANAGER_BILLING');
+    });
   });
 
   it('lists the caller’s own charges for the requested page, never another tenant’s', async () => {

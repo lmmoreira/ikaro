@@ -8,7 +8,7 @@ interface SubscriptionSuspendedData extends Record<string, unknown> {
   suspendedAt: string;
   /**
    * ISO-8601 UTC: the earliest date the clean-up may begin (`suspendedAt` + 90 days for a tenant
-   * that never paid, + 180 for one that did). Informational until M27's purge acts on it.
+   * that never paid, + 180 for one that did, + 24 hours for a `SELF_DISCARD` one, UC-141).
    */
   purgeAt: string;
   /** The billing email, resolved by Billing; `null` when unset or for an exempt subscription. */

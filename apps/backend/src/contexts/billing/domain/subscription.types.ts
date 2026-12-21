@@ -1,3 +1,4 @@
+import type { BillingSuspensionReason } from '@ikaro/types/protocol/billing-suspension';
 import type { FeatureKey } from '@ikaro/validation';
 import type { CalendarDate } from '../../../shared/value-objects/calendar-date.vo';
 import type { CountryCode } from '../../../shared/value-objects/country-code.vo';
@@ -6,7 +7,8 @@ import type { SelectionEntry } from './plan-selection';
 import type { SubscriptionItem } from './subscription-item';
 
 export type SubscriptionStatus = 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED';
-export type SuspensionReason = 'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR';
+/** The one shared list (`@ikaro/types`): the BFF, the web and the access port derive from it too. */
+export type SuspensionReason = BillingSuspensionReason;
 /** `MONTHLY` only in the first schema; `ANNUAL` arrives with slice H. */
 export type SubscriptionCycle = 'MONTHLY';
 

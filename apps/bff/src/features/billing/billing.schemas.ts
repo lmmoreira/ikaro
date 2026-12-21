@@ -1,3 +1,4 @@
+import { BILLING_SUSPENSION_REASONS } from '@ikaro/types';
 import { BILLING_TAX_ID_TYPES, CHATBOT_TIERS, FEATURE_KEYS } from '@ikaro/validation';
 import { z } from 'zod';
 
@@ -61,7 +62,7 @@ const ReadySummarySchema = z.object({
   provisioning: z.literal(false),
   status: STATUS,
   exempt: z.boolean(),
-  suspensionReason: z.enum(['NON_PAYMENT', 'CANCELED', 'PAYMENT_REVERSED', 'OPERATOR']).nullable(),
+  suspensionReason: z.enum(BILLING_SUSPENSION_REASONS).nullable(),
   currency: z.string(),
   countryCode: z.string(),
   timezone: z.string(),
@@ -81,7 +82,7 @@ const ReadySummarySchema = z.object({
   cancelEffectiveAt: z.string().nullable(),
   planConfirmationRequired: z.boolean(),
   planConfirmationFallbackAt: z.string().nullable(),
-  canDiscard: z.literal(false),
+  canDiscard: z.boolean(),
   firstChargePaid: z.boolean(),
   addressRequired: z.boolean(),
   items: z.array(
@@ -241,6 +242,8 @@ export const BackendBillingCancelSchema = z.union([
   z.object({ status: z.literal('SUSPENDED'), cancelAt: z.null() }),
   z.object({ cancelAt: z.string() }),
 ]);
+
+export const BackendBillingDiscardSchema = z.object({ purgeAt: z.string() });
 
 export const BackendBillingReactivateSchema = z.object({
   cancelAt: z.null(),

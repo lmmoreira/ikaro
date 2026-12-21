@@ -4,7 +4,7 @@ export class SendSubscriptionSuspendedNotificationDtoBuilder {
   private tenantId = 'aaaaaaaa-0000-4000-8000-000000002601';
   private eventId = 'eeeeeeee-0000-4000-8000-000000002601';
   private correlationId = 'corr-0000-4000-8000-000000002601';
-  private reason: 'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR' = 'NON_PAYMENT';
+  private reason: SendSubscriptionSuspendedNotificationDto['reason'] = 'NON_PAYMENT';
   private purgeAt: string = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
   private recipientEmail: string | null = 'billing@example.test';
 
@@ -23,7 +23,7 @@ export class SendSubscriptionSuspendedNotificationDtoBuilder {
     return this;
   }
 
-  withReason(reason: 'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR'): this {
+  withReason(reason: SendSubscriptionSuspendedNotificationDto['reason']): this {
     this.reason = reason;
     return this;
   }

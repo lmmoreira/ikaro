@@ -148,6 +148,29 @@ describe('SignupPublicController', () => {
       });
     });
 
+    it('forwards discardEnabled only next to the existing tenant it applies to', async () => {
+      const { controller, get, signupSessions } = build();
+      get.mockResolvedValue({
+        trialAvailable: false,
+        existingTenantSlug: 'lava-1',
+        discardEnabled: true,
+        termsVersion: 'v',
+      });
+      await expect(controller.getSession(reqWithSession(signupSessions))).resolves.toMatchObject({
+        existingTenantSlug: 'lava-1',
+        discardEnabled: true,
+      });
+
+      get.mockResolvedValue({
+        trialAvailable: true,
+        existingTenantSlug: null,
+        discardEnabled: true,
+        termsVersion: 'v',
+      });
+      const withoutTenant = await controller.getSession(reqWithSession(signupSessions));
+      expect(Object.keys(withoutTenant)).not.toContain('discardEnabled');
+    });
+
     it('omits existingTenantSlug when there is none', async () => {
       const { controller, get, signupSessions } = build();
       get.mockResolvedValue({ trialAvailable: true, existingTenantSlug: null, termsVersion: 'v' });

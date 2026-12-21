@@ -19,6 +19,9 @@
       "protocol/media": [
         "dist/protocol/media.d.ts"
       ],
+      "protocol/billing-suspension": [
+        "dist/protocol/billing-suspension.d.ts"
+      ],
       "testing/hotsite-module-contract": [
         "dist/testing/hotsite-module-contract.d.ts"
       ]
@@ -44,6 +47,11 @@
       "import": "./dist/protocol/media.js",
       "require": "./dist/protocol/media.js",
       "types": "./dist/protocol/media.d.ts"
+    },
+    "./protocol/billing-suspension": {
+      "import": "./dist/protocol/billing-suspension.js",
+      "require": "./dist/protocol/billing-suspension.js",
+      "types": "./dist/protocol/billing-suspension.d.ts"
     },
     "./testing/hotsite-module-contract": {
       "import": "./dist/testing/hotsite-module-contract.js",

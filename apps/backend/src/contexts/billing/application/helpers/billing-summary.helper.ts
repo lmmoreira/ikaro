@@ -105,6 +105,8 @@ export interface SummaryParts {
   readonly addressRequired: boolean;
   /** Where a cancel made now takes effect (`readCancelAt`), read only while a cancel is possible. */
   readonly cancelEffectiveAt: Date | null;
+  /** The manager may discard now (UC-141): both rollout flags on and `Subscription.canDiscard`. */
+  readonly canDiscard: boolean;
   readonly now: Date;
   /** `now` as a calendar day in the subscription's own zone. */
   readonly today: CalendarDate;
@@ -161,7 +163,7 @@ export function toReadySummary(
     ...toPageFacts(subscription, parts),
     planConfirmationRequired: subscription.planConfirmationRequired,
     planConfirmationFallbackAt: subscription.planConfirmationFallbackDate,
-    canDiscard: false,
+    canDiscard: parts.canDiscard,
     firstChargePaid: parts.firstChargePaid,
     addressRequired: parts.addressRequired,
     items: toSummaryItems(priced),

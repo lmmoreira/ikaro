@@ -135,6 +135,13 @@ const ROWS: readonly Row[] = [
     primary: 'REACTIVATE',
   },
   {
+    name: 'suspended by the manager discarding a never-paid tenant (UC-141), no charge yet',
+    summary: { status: 'SUSPENDED', suspensionReason: 'SELF_DISCARD', canCancel: false },
+    state: 'SUSPENDED_SELF_DISCARD',
+    badge: 'SUSPENDED',
+    primary: 'REACTIVATE',
+  },
+  {
     name: 'suspended after a cancel with the recovery charge already open',
     summary: {
       status: 'SUSPENDED',
@@ -453,6 +460,36 @@ describe('retention, discard and the empty history', () => {
     expect(paid.retention).toEqual({ days: 180, earliestAt: '2027-05-30T03:00:00.000Z' });
     expect(never.retention).toEqual({ days: 90, earliestAt: '2027-03-01T03:00:00.000Z' });
     expect(buildBillingView(makeBillingSummary()).retention).toBeNull();
+  });
+
+  it('states no retention days for a discarded tenant: the clean-up date is a day away, not a quarter', () => {
+    const discarded = buildBillingView(
+      makeBillingSummary({
+        status: 'SUSPENDED',
+        suspensionReason: 'SELF_DISCARD',
+        purgeAt: '2026-12-22T14:00:00.000Z',
+        hasEverPaid: false,
+      }),
+    );
+
+    expect(discarded.retention).toEqual({ days: null, earliestAt: '2026-12-22T14:00:00.000Z' });
+  });
+
+  it('keeps the reactivation retry for a discarded tenant whose recovery charge has no link yet, like a canceled one', () => {
+    const view = buildBillingView(
+      makeBillingSummary({
+        status: 'SUSPENDED',
+        suspensionReason: 'SELF_DISCARD',
+        openCharge: makeOpenCharge({
+          kind: 'RECOVERY',
+          hasPaymentLink: false,
+          paymentLinkExpiresAt: null,
+        }),
+      }),
+    );
+
+    expect(view.state).toBe('SUSPENDED_SELF_DISCARD');
+    expect(view.primary).toBe('REACTIVATE');
   });
 
   it('shows the interim discard line only for a never-paid trial or suspended account', () => {

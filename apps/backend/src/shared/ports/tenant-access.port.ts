@@ -1,10 +1,10 @@
+import type { BillingSuspensionReason } from '@ikaro/types/protocol/billing-suspension';
 import type { FeatureKey } from '@ikaro/validation';
 
 export const TENANT_ACCESS_PORT = Symbol('TenantAccessPort');
 
 export type TenantAccessStatus = 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED';
-export type TenantAccessSuspensionReason =
-  'NON_PAYMENT' | 'CANCELED' | 'PAYMENT_REVERSED' | 'OPERATOR';
+export type TenantAccessSuspensionReason = BillingSuspensionReason;
 export type TenantAccessTier = 'STANDARD' | 'BASIC' | 'PLUS';
 
 export interface TenantAccessFeature {

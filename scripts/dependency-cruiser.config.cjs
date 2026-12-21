@@ -221,6 +221,7 @@ module.exports = {
           '^@ikaro/types/protocol/errors',
           '^@ikaro/types/protocol/actor',
           '^@ikaro/types/protocol/media',
+          '^@ikaro/types/protocol/billing-suspension',
         ],
       },
     },

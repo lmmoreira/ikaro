@@ -13,6 +13,7 @@ import { CanonicalParseUUIDPipe, ZodValidationPipe } from '@ikaro/nestjs-http';
 import type {
   BillingAccessResponse,
   BillingCancelResponse,
+  BillingDiscardResponse,
   BillingChargesResponse,
   BillingIdentityReadyResponse,
   BillingIdentityResponse,
@@ -28,6 +29,8 @@ import type {
 import {
   type BillingChargesQuery,
   BillingChargesQuerySchema,
+  type BillingDiscardDto,
+  BillingDiscardSchema,
   type BillingIdentityUpdateDto,
   BillingIdentityUpdateSchema,
   type PlanPreviewDto,
@@ -40,6 +43,7 @@ import { AppLogger } from '../../shared/observability/app-logger';
 import {
   toBillingAccessResponse,
   toBillingCancelResponse,
+  toBillingDiscardResponse,
   toBillingChargesResponse,
   toBillingPlanConfirmResponse,
   toBillingPlanPreviewResponse,
@@ -58,6 +62,7 @@ import {
 } from './billing-payment.mapper';
 import {
   BackendBillingCancelSchema,
+  BackendBillingDiscardSchema,
   BackendBillingChargesSchema,
   BackendBillingIdentitySavedSchema,
   BackendBillingIdentitySchema,
@@ -186,6 +191,18 @@ export class BillingController {
   async cancel(): Promise<BillingCancelResponse> {
     const raw = await this.backendHttp.post<unknown>('/billing/cancel', {});
     return toBillingCancelResponse(BackendBillingCancelSchema.parse(raw));
+  }
+
+  // UC-141: the manager discards a never-paid tenant. The backend owns every rule (the eligibility,
+  // both rollout flags, the slug check) and its typed errors pass through; this layer adds none.
+  @Post('discard')
+  @HttpCode(HttpStatus.OK)
+  @Roles('MANAGER')
+  async discard(
+    @Body(new ZodValidationPipe(BillingDiscardSchema)) body: BillingDiscardDto,
+  ): Promise<BillingDiscardResponse> {
+    const raw = await this.backendHttp.post<unknown>('/billing/discard', body);
+    return toBillingDiscardResponse(BackendBillingDiscardSchema.parse(raw));
   }
 
   // UC-134: undo a scheduled cancel or issue the recovery charge. The answer never carries a URL:

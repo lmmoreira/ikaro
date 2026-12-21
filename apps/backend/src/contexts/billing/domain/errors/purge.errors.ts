@@ -33,6 +33,29 @@ export class PurgeNotAllowedError extends BillingDomainError implements DomainEr
   }
 }
 
+/**
+ * UC-141: the manager's discard is refused because the tenant ever paid, is exempt, is suspended by
+ * the operator (or is not in a state a discard applies to), or the rollout flag is off. `409`.
+ */
+export class DiscardNotAllowedError extends BillingDomainError implements DomainErrorShape {
+  readonly code = BillingErrorCode.DISCARD_NOT_ALLOWED;
+
+  constructor(message = 'This tenant cannot be discarded') {
+    super(message);
+    this.name = 'DiscardNotAllowedError';
+  }
+}
+
+/** The typed tenant slug of a discard (UC-141) or an operator delete (UC-147) is not the tenant's own. `400`. */
+export class SlugConfirmationMismatchError extends BillingDomainError implements DomainErrorShape {
+  readonly code = BillingErrorCode.SLUG_CONFIRMATION_MISMATCH;
+
+  constructor(message = 'The typed slug does not match the tenant') {
+    super(message);
+    this.name = 'SlugConfirmationMismatchError';
+  }
+}
+
 /** Ikaro's own tenant is never purged. `403`. */
 export class PurgeProtectedError extends BillingDomainError implements DomainErrorShape {
   readonly code = BillingErrorCode.PURGE_PROTECTED;

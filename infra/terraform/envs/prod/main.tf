@@ -249,6 +249,12 @@ module "cloudrun_backend" {
       # can never be un-exempted. A plain env var (not a secret); the env-contract check requires
       # it in both environment roots so the protection can never be silently off when deployed.
       PLATFORM_OWNER_TENANT_SLUG = "ikaro"
+
+      # M27-S16b: tenant purge rollout flags (plain env vars, not secrets), both off until the
+      # purge is activated. The first gates discard, operator delete and `canDiscard`; the second
+      # lets the daily sweep erase tenants and is also required by the discard.
+      FEATURE_FLAG_TENANT_PURGE           = "false"
+      FEATURE_FLAG_AUTOMATIC_TENANT_PURGE = "false"
     },
     # BREVO_SMTP_LOGIN is optional-with-min-length in the backend schema — a
     # present "" satisfies "not absent" but fails min(1), crashing app boot

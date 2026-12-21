@@ -101,6 +101,11 @@ export const BillingIdentityUpdateSchema = z
 
 export type BillingIdentityUpdateDto = z.infer<typeof BillingIdentityUpdateSchema>;
 
+// UC-141, `POST /v1/billing/discard`: the typed tenant slug. The BFF and the backend share this one
+// shape; whether it equals the tenant's own slug is the use case's decision (`400 BILLING_SLUG_CONFIRMATION_MISMATCH`).
+export const BillingDiscardSchema = z.object({ confirmSlug: z.string().min(1).max(200) });
+export type BillingDiscardDto = z.infer<typeof BillingDiscardSchema>;
+
 // The platform owner's account routes (M26-S42, UC-111 / UC-137): the request bodies and the list
 // query, shared by the BFF and the backend so the two cannot drift. No body carries `operator`: the
 // backend takes the audit actor from the signed-in session, and zod strips one a caller sends.

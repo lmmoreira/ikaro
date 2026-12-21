@@ -149,6 +149,7 @@ import { KeyRecurringAssignmentsByRequirement1748500000057 } from '../contexts/b
 import { RemoveDeactivateTenantAuditAction1748500000058 } from '../contexts/billing/infrastructure/migrations/1748500000058-RemoveDeactivateTenantAuditAction';
 import { AddRetryPurgeAuditAction1748500000060 } from '../contexts/billing/infrastructure/migrations/1748500000060-AddRetryPurgeAuditAction';
 import { DropTenantsIsActive1748500000059 } from '../contexts/platform/infrastructure/migrations/1748500000059-DropTenantsIsActive';
+import { AddSelfDiscardSuspensionReason1748500000062 } from '../contexts/billing/infrastructure/migrations/1748500000062-AddSelfDiscardSuspensionReason';
 import { DropPurgeWorkNextDueAt1748500000061 } from '../shared/infrastructure/migrations/1748500000061-DropPurgeWorkNextDueAt';
 import { CreateSharedTenantPurgeWork1748500000054 } from '../shared/infrastructure/migrations/1748500000054-CreateSharedTenantPurgeWork';
 import { OutboxEventEntity } from '../shared/infrastructure/outbox/outbox-event.entity';
@@ -331,6 +332,7 @@ export default async function globalSetup(): Promise<void> {
       DropTenantsIsActive1748500000059,
       AddRetryPurgeAuditAction1748500000060,
       DropPurgeWorkNextDueAt1748500000061,
+      AddSelfDiscardSuspensionReason1748500000062,
     ],
     synchronize: false,
     migrationsRun: false,
