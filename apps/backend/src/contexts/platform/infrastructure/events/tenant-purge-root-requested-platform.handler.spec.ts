@@ -29,6 +29,7 @@ describe('TenantPurgeRootRequestedPlatformHandler', () => {
     bus = new InMemoryEventBus();
     recorder = new InMemoryTenantPurgeFailureRecorder();
     useCase = new RecordingPurgeTenantRoot();
+    // The handler calls only `execute()`; RecordingPurgeTenantRoot stands in for the class without its seven dependencies.
     handler = new TenantPurgeRootRequestedPlatformHandler(
       useCase as unknown as PurgeTenantRootUseCase,
       bus,

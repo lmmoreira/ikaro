@@ -1,3 +1,4 @@
+import { deleteTenantRowsFromStore } from './delete-in-memory-tenant-rows';
 import { IChatbotSessionRepository } from '../../../contexts/platform/application/ports/chatbot-session-repository.port';
 import { ChatbotSession } from '../../../contexts/platform/domain/chatbot-session.aggregate';
 import { InMemoryChatbotMessageRepository } from './in-memory-chatbot-message.repository';
@@ -74,11 +75,6 @@ export class InMemoryChatbotSessionRepository implements IChatbotSessionReposito
 
   async deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
     this.erasureLog.push('chatbot_sessions');
-    const keys = [...this.store.entries()]
-      .filter(([, row]) => row.tenantId === tenantId)
-      .slice(0, limit)
-      .map(([key]) => key);
-    for (const key of keys) this.store.delete(key);
-    return keys.length;
+    return deleteTenantRowsFromStore(this.store, tenantId, limit);
   }
 }

@@ -1,3 +1,4 @@
+import { deleteTenantRowsFromStore } from './delete-in-memory-tenant-rows';
 import { ILeadFormConfigRepository } from '../../../contexts/platform/application/ports/lead-form-config-repository.port';
 import { LeadFormConfig } from '../../../contexts/platform/domain/lead-form-config.aggregate';
 
@@ -17,11 +18,6 @@ export class InMemoryLeadFormConfigRepository implements ILeadFormConfigReposito
 
   async deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
     this.erasureLog.push('lead_form_configs');
-    const keys = [...this.store.entries()]
-      .filter(([, row]) => row.tenantId === tenantId)
-      .slice(0, limit)
-      .map(([key]) => key);
-    for (const key of keys) this.store.delete(key);
-    return keys.length;
+    return deleteTenantRowsFromStore(this.store, tenantId, limit);
   }
 }

@@ -1,3 +1,4 @@
+import { deleteTenantRowsFromStore } from './delete-in-memory-tenant-rows';
 import { IHotsiteConfigRepository } from '../../../contexts/platform/application/ports/hotsite-config-repository.port';
 import {
   HotsiteConfig,
@@ -33,11 +34,6 @@ export class InMemoryHotsiteConfigRepository implements IHotsiteConfigRepository
 
   async deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
     this.erasureLog.push('hotsite_configs');
-    const keys = [...this.store.entries()]
-      .filter(([, row]) => row.tenantId === tenantId)
-      .slice(0, limit)
-      .map(([key]) => key);
-    for (const key of keys) this.store.delete(key);
-    return keys.length;
+    return deleteTenantRowsFromStore(this.store, tenantId, limit);
   }
 }

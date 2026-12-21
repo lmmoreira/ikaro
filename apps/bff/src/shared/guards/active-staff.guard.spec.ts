@@ -174,7 +174,7 @@ describe('ActiveStaffGuard', () => {
     }
   });
 
-  it('fails closed (401) when backend returns 404 — a staff member is only erased by the tenant purge, so a 404 on the caller’s own id means a stale/mismatched JWT or a purged tenant', async () => {
+  it('fails closed (401) when backend returns 404 — a 404 on the caller’s own id means a stale/mismatched JWT (a purged tenant is denied earlier, with 403)', async () => {
     const http = {
       get: jest.fn().mockReturnValue(
         throwError(() => {

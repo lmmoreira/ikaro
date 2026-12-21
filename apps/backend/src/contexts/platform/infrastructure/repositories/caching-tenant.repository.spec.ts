@@ -179,15 +179,23 @@ describe('CachingTenantRepository', () => {
   });
 
   describe('delete (tenant purge, M27-S14)', () => {
-    function txManagerAround(beforeCommit?: () => void): TypeOrmTransactionManager {
-      const dataSource = {
+    // TypeOrmTransactionManager only calls `DataSource.transaction(fn)` and hands `fn` an
+    // EntityManager the repository under test never touches (the inner repository is in-memory),
+    // so a typed fake of either interface would only re-declare their full surface.
+    function dataSourceAround(afterWork: () => void): DataSource {
+      return {
         transaction: jest.fn(async (fn: (em: EntityManager) => Promise<unknown>) => {
           const result = await fn({ query: jest.fn() } as unknown as EntityManager);
-          beforeCommit?.();
+          afterWork();
           return result;
         }),
       } as unknown as DataSource;
-      return new TypeOrmTransactionManager(dataSource);
+    }
+
+    function txManagerAround(
+      beforeCommit: () => void = () => undefined,
+    ): TypeOrmTransactionManager {
+      return new TypeOrmTransactionManager(dataSourceAround(beforeCommit));
     }
 
     it('returns the released slug and drops the id entry only after the transaction commits', async () => {
@@ -215,12 +223,9 @@ describe('CachingTenantRepository', () => {
       const tenant = new TenantBuilder().withId('tenant-id-10').withSlug('kept').build();
       await inner.save(tenant);
       await repo.findById(tenant.id);
-      const dataSource = {
-        transaction: jest.fn(async (fn: (em: EntityManager) => Promise<unknown>) => {
-          await fn({ query: jest.fn() } as unknown as EntityManager);
-          throw new Error('rollback');
-        }),
-      } as unknown as DataSource;
+      const dataSource = dataSourceAround(() => {
+        throw new Error('rollback');
+      });
 
       await expect(
         new TypeOrmTransactionManager(dataSource).run(() => repo.delete(tenant.id)),

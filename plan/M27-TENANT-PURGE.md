@@ -1061,7 +1061,7 @@ CUSTOMER erases the `customer.customers` rows of the tenant: names, phones, e-ma
 **Pattern:** Port + Adapter (`IStaffTenantEraser`) around the S04 kit.
 
 **Description:**
-STAFF erases the `staff.staff` rows of the tenant (names, e-mails, the tenant-scoped Google identity, invitation and deactivation attribution). Like customers, staff are multi-tenant (`UNIQUE(tenant_id, google_oauth_id)`, invariant 6): the same person who staffs another tenant keeps that row. The table has no foreign keys in or out (verified: no migration references it; Booking's `STAFF`-type resources and `owner_staff_id` are plain UUID columns, erased by BOOKING in the same purge). Bulk deletion: no `Staff` aggregate is loaded and **no `StaffDeactivated` event is published** — that event would trigger Booking's `CascadeStaffDeactivationUseCase` (resources, future-commitment exceptions) against a tenant whose Booking data is being erased in the same purge — and no staff e-mail is sent. After this step, a staff session of the purged tenant fails closed: the BFF `ActiveStaffGuard` answers `401` once `/staff/me/status` returns `404` (its comment in `apps/bff/src/shared/guards/active-staff.guard.ts` is corrected by the PLATFORM story, S14).
+STAFF erases the `staff.staff` rows of the tenant (names, e-mails, the tenant-scoped Google identity, invitation and deactivation attribution). Like customers, staff are multi-tenant (`UNIQUE(tenant_id, google_oauth_id)`, invariant 6): the same person who staffs another tenant keeps that row. The table has no foreign keys in or out (verified: no migration references it; Booking's `STAFF`-type resources and `owner_staff_id` are plain UUID columns, erased by BOOKING in the same purge). Bulk deletion: no `Staff` aggregate is loaded and **no `StaffDeactivated` event is published** — that event would trigger Booking's `CascadeStaffDeactivationUseCase` (resources, future-commitment exceptions) against a tenant whose Booking data is being erased in the same purge — and no staff e-mail is sent. After this step, a staff session of the purged tenant fails closed: the access decision is denied under every policy, so the backend tenant guard answers `403 TENANT_SUSPENDED` on `/staff/me/status` before the staff lookup (the `ActiveStaffGuard` `404` → `401` branch covers a stale JWT, not a purge; owner decision 2026-12-21, M27-S14 round 1; its comment in `apps/bff/src/shared/guards/active-staff.guard.ts` is corrected by the PLATFORM story, S14).
 
 **Backend use case steps:**
 1. Apply S04 admission and durable replay. Resume unfinished work, replay only a verified final result.
@@ -1370,7 +1370,7 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 
 **Acceptance criteria — product:**
 - [ ] After the purge completes the slug is free: `/{slug}` answers 404 and a new tenant can register the slug immediately (accepted impersonation risk, decision 7).
-- [ ] A customer or staff session of the erased tenant fails closed (`403 TENANT_SUSPENDED` for a customer session, `401` for a staff session), never a `500`.
+- [ ] A customer or staff session of the erased tenant fails closed (`403 TENANT_SUSPENDED` for a customer and for a staff session alike, never a `500`; corrected from `401` for staff on 2026-12-21, owner decision at M27-S14 round 1).
 - [ ] Platform deletes nothing until `TenantPurgeRootRequested` arrives.
 
 **Acceptance criteria — technical:**
