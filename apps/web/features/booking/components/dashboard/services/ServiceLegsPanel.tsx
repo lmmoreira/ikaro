@@ -10,6 +10,13 @@ import { Button } from '@/shared/components/ui/button';
 import { FieldFeedback } from '@/shared/components/ui/field-feedback';
 import { legsSpanMinutes } from './legs-span';
 import { ServiceResourceTypeFields } from './ServiceResourceTypeFields';
+import type { RequirementFeedback } from './ServiceRequirementBlock';
+import {
+  addRequirement,
+  removeRequirementAt,
+  replaceRequirementAt,
+  toggleRequirementType,
+} from '@/features/booking/model/requirement-rows';
 import type {
   EditableRequirement,
   EditableLeg,
@@ -35,6 +42,7 @@ interface ServiceLegsPanelProps {
   readonly legs: EditableLeg[];
   readonly availableResourcesByType: (type: ResourceType) => readonly ResourceResponse[];
   readonly eligibilityReady?: boolean;
+  readonly feedback: RequirementFeedback;
   readonly onChange: (legs: EditableLeg[]) => void;
 }
 
@@ -44,6 +52,7 @@ export function ServiceLegsPanel({
   legs,
   availableResourcesByType,
   eligibilityReady = true,
+  feedback,
   onChange,
 }: ServiceLegsPanelProps): React.JSX.Element {
   const t = useTranslations('dashboard.servicesPage');
@@ -64,26 +73,14 @@ export function ServiceLegsPanel({
     onChange(renumber(legs.filter((leg) => leg.legIndex !== legIndex)));
   }
 
-  function toggleLegType(legIndex: number, type: ResourceType, checked: boolean): void {
+  // Every leg-requirement edit goes through the same pure row helpers as the flat checklist.
+  function editLegRequirements(
+    legIndex: number,
+    edit: (requirements: EditableRequirement[]) => EditableRequirement[],
+  ): void {
     const leg = legs.find((item) => item.legIndex === legIndex);
     if (!leg) return;
-    const nextRequirements = checked
-      ? [
-          ...leg.resourceRequirements,
-          { type, selectionMode: 'AUTO_ANY' as const, resourcePoolIds: null, requiredQuantity: 1 },
-        ]
-      : leg.resourceRequirements.filter((item) => item.type !== type);
-    updateLeg(legIndex, { resourceRequirements: nextRequirements });
-  }
-
-  function changeLegRequirement(legIndex: number, next: EditableRequirement): void {
-    const leg = legs.find((item) => item.legIndex === legIndex);
-    if (!leg) return;
-    updateLeg(legIndex, {
-      resourceRequirements: leg.resourceRequirements.map((item) =>
-        item.type === next.type ? next : item,
-      ),
-    });
+    updateLeg(legIndex, { resourceRequirements: edit(leg.resourceRequirements) });
   }
 
   return (
@@ -172,14 +169,28 @@ export function ServiceLegsPanel({
                 <ServiceResourceTypeFields
                   key={type}
                   type={type}
-                  checked={leg.resourceRequirements.some((item) => item.type === type)}
-                  requirement={leg.resourceRequirements.find((item) => item.type === type) ?? null}
+                  requirements={leg.resourceRequirements}
                   availableResources={availableResourcesByType(type)}
-                  radioGroupName={`selmode-leg${leg.legIndex}-${type}`}
                   scope={`leg-${leg.legIndex}`}
+                  legIndex={leg.legIndex}
                   eligibilityReady={eligibilityReady}
-                  onToggle={(checked) => toggleLegType(leg.legIndex, type, checked)}
-                  onChange={(next) => changeLegRequirement(leg.legIndex, next)}
+                  feedback={feedback}
+                  onToggle={(checked) =>
+                    editLegRequirements(leg.legIndex, (list) =>
+                      toggleRequirementType(list, type, checked),
+                    )
+                  }
+                  onAdd={() =>
+                    editLegRequirements(leg.legIndex, (list) => addRequirement(list, type))
+                  }
+                  onRemove={(index) =>
+                    editLegRequirements(leg.legIndex, (list) => removeRequirementAt(list, index))
+                  }
+                  onChange={(index, next) =>
+                    editLegRequirements(leg.legIndex, (list) =>
+                      replaceRequirementAt(list, index, next),
+                    )
+                  }
                 />
               ))}
             </div>

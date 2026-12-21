@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithIntl } from '@/test-utils';
 import { ServiceFlatRequirementsCard } from './ServiceFlatRequirementsCard';
+import { requirementFeedback } from './requirement-feedback.fixture';
 import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
 
 const STAFF_REQUIREMENT: EditableRequirement = {
@@ -16,15 +17,22 @@ const STAFF_REQUIREMENT: EditableRequirement = {
 
 function renderCard(
   requirements: EditableRequirement[],
-  handlers: { onToggleType?: () => void } = {},
+  handlers: {
+    onToggleType?: () => void;
+    onAddRequirement?: (type: string) => void;
+    onRemoveRequirement?: (index: number) => void;
+  } = {},
 ) {
   return renderWithIntl(
     <ServiceFlatRequirementsCard
       requirements={requirements}
       availableByType={() => []}
       eligibilityReady
+      feedback={requirementFeedback()}
       onToggleType={handlers.onToggleType ?? vi.fn()}
-      onChangeType={vi.fn()}
+      onAddRequirement={handlers.onAddRequirement ?? vi.fn()}
+      onRemoveRequirement={handlers.onRemoveRequirement ?? vi.fn()}
+      onChangeRequirement={vi.fn()}
     />,
   );
 }
@@ -54,5 +62,38 @@ describe('ServiceFlatRequirementsCard', () => {
     );
 
     expect(onToggleType).toHaveBeenCalledWith('ROOM', true);
+  });
+
+  it('never offers LOCATION, and keeps a stored LOCATION row out of the cards', () => {
+    renderCard([
+      { type: 'LOCATION', selectionMode: 'NONE', resourcePoolIds: null, requiredQuantity: 1 },
+      STAFF_REQUIREMENT,
+    ]);
+
+    const types = screen
+      .getAllByTestId('resource-type-fields')
+      .map((card) => card.getAttribute('data-resource-type'));
+    expect(types).toEqual(['STAFF', 'ROOM', 'EQUIPMENT']);
+  });
+
+  it('adds a requirement of a type from its card and removes one by its list index', async () => {
+    const user = userEvent.setup();
+    const onAddRequirement = vi.fn();
+    const onRemoveRequirement = vi.fn();
+    renderCard(
+      [
+        { type: 'LOCATION', selectionMode: 'NONE', resourcePoolIds: null, requiredQuantity: 1 },
+        { ...STAFF_REQUIREMENT, id: 'a', label: 'Um' },
+        { ...STAFF_REQUIREMENT, id: 'b', label: 'Dois' },
+      ],
+      { onAddRequirement, onRemoveRequirement },
+    );
+
+    await user.click(screen.getByTestId('requirement-add'));
+    await user.click(screen.getAllByTestId('requirement-remove')[1]!);
+
+    expect(onAddRequirement).toHaveBeenCalledWith('STAFF');
+    // The LOCATION row counts: the second STAFF row is index 2 of the submitted list.
+    expect(onRemoveRequirement).toHaveBeenCalledWith(2);
   });
 });

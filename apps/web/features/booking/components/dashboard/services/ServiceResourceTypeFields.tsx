@@ -1,27 +1,28 @@
 'use client';
 
-import { Checkbox } from '@/shared/components/ui/checkbox';
-import { NumberInput } from '@/shared/components/ui/number-input';
-import { Label } from '@/shared/components/ui/label';
-import { Radio } from '@/shared/components/ui/radio';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ResourceResponse, ResourceType } from '@ikaro/types';
-import { FIELD_INVALID_CLASS, FieldFeedback } from '@/shared/components/ui/field-feedback';
-import { cn } from '@/shared/utils/cn';
-import { countQuantityCandidates, hasStaleEligiblePool } from './resource-requirement-quantity';
-import { EligiblePoolPicker } from './EligiblePoolPicker';
+import { Button } from '@/shared/components/ui/button';
+import { Checkbox } from '@/shared/components/ui/checkbox';
+import { Label } from '@/shared/components/ui/label';
 import type { EditableRequirement } from '@/features/booking/model/editable-service-items';
+import {
+  MAX_REQUIREMENTS_PER_TYPE,
+  MAX_REQUIREMENT_UNITS,
+  canAddRequirement,
+  combinedDemandShortfall,
+  labelErrorAt,
+  poolOverlapOf,
+  rowsOfType,
+} from '@/features/booking/model/requirement-rows';
+import { ServiceRequirementBlock, type RequirementFeedback } from './ServiceRequirementBlock';
 
-// Shared by ServiceResourceRequirementsPanel (flat/bundle mode) and ServiceLegsPanel (per leg,
-// scoped by leg index) — one resource-type row: checkbox → quantity → eligible-pool chips → a
-// 3-way "who picks" radio (NONE/CUSTOMER_CHOICE/AUTO). Uniform across every ResourceType
-// (decided at /story-discovery, 2026-09-18 — neither docs/DOMAIN_MODEL.md nor UC-050 scope
-// selectionMode by resource type, unlike the prototype's Profissional-only CUSTOMER_CHOICE
-// mockup).
-//
-// AUTO_ANY vs. AUTO_FUNGIBLE_POOL is never asked directly — docs/BUSINESS_LOGIC_REFERENCE.md
-// confirms it's a UX signal tied to requiredQuantity, not independent resolution logic, so it's
-// derived on save: requiredQuantity === 1 → AUTO_ANY, > 1 → AUTO_FUNGIBLE_POOL.
+// Shared by ServiceFlatRequirementsCard (flat/bundle mode) and ServiceLegsPanel (per leg): one
+// resource type's card. The checkbox says whether the type is needed at all; the type then holds
+// one requirement (drawn exactly as the form always drew it) or several, each in its own block
+// with a label (TD72 Story 5). Selection modes are offered uniformly for every type (decided at
+// /story-discovery, 2026-09-18).
 
 const TYPE_LABEL_KEYS: Record<ResourceType, string> = {
   LOCATION: 'resourceTypeLocation',
@@ -30,97 +31,85 @@ const TYPE_LABEL_KEYS: Record<ResourceType, string> = {
   EQUIPMENT: 'resourceTypeEquipment',
 };
 
+const ADD_BUTTON_KEYS: Partial<Record<ResourceType, string>> = {
+  STAFF: 'requirementAddStaff',
+  ROOM: 'requirementAddRoom',
+  EQUIPMENT: 'requirementAddEquipment',
+};
+
 interface ServiceResourceTypeFieldsProps {
   readonly type: ResourceType;
-  readonly checked: boolean;
-  readonly requirement: EditableRequirement | null;
+  // The whole requirement list of this scope: a row's index in it is what the backend's `field`
+  // path counts, and the label and demand hints compare a row with its siblings.
+  readonly requirements: readonly EditableRequirement[];
   readonly availableResources: readonly ResourceResponse[];
-  readonly radioGroupName: string;
   // Disambiguates repeated instances of this component (the flat checklist vs. each leg) for
-  // both the `id`/`htmlFor` pairing below and the data-scope query attribute — data-testid itself
-  // must stay a static string (E2E-3, docs/TESTING_STRATEGY.md § Never encode data into
-  // data-testid).
+  // the `id`/`htmlFor` pairing and the data-scope query attribute: data-testid itself must stay a
+  // static string (E2E-3, docs/TESTING_STRATEGY.md § Never encode data into data-testid).
   readonly scope: string;
+  // The leg's own `legIndex`, null for a flat service.
+  readonly legIndex: number | null;
   // False while the active-resource list is still loading (or failed): the eligibility checks
-  // below compare against `availableResources`, which is empty until then and would flash a
-  // false "quantity exceeds"/"stale pool" error.
+  // compare against `availableResources`, which is empty until then, and would flash a false
+  // "quantity exceeds"/"stale pool" error.
   readonly eligibilityReady?: boolean;
+  readonly feedback: RequirementFeedback;
   readonly onToggle: (checked: boolean) => void;
-  readonly onChange: (next: EditableRequirement) => void;
+  readonly onAdd: () => void;
+  readonly onRemove: (index: number) => void;
+  readonly onChange: (index: number, next: EditableRequirement) => void;
 }
 
-function deriveAutoSelectionMode(requiredQuantity: number): EditableRequirement['selectionMode'] {
-  return requiredQuantity > 1 ? 'AUTO_FUNGIBLE_POOL' : 'AUTO_ANY';
-}
+type FocusRequest = 'new-label' | 'add-button';
 
-// The 3 real choices a manager picks from — AUTO_ANY/AUTO_FUNGIBLE_POOL collapse into one radio
-// (derived from requiredQuantity, docs/BUSINESS_LOGIC_REFERENCE.md), but NONE is its own
-// distinct, selectable choice (UC-050 step 2, story-discovery 2026-09-18: "all 4 selectionMode
-// options... are offered uniformly for every resource type") — not a fallback/default value.
-type SelectionModeChoice = 'NONE' | 'CUSTOMER_CHOICE' | 'AUTO';
+// After an add the new row's label takes focus; after a remove the add button does, so the
+// keyboard never lands on a control that just left the page. The request waits in a ref until the
+// row count changes (the new row is then on the page); a remove also focuses the add button at
+// once, which is enough unless the cap had disabled it.
+function useRowFocus(rowCount: number) {
+  const pending = useRef<FocusRequest | null>(null);
+  const labelRef = useRef<HTMLInputElement | null>(null);
+  const addRef = useRef<HTMLButtonElement | null>(null);
 
-function toSelectionModeChoice(
-  selectionMode: EditableRequirement['selectionMode'] | undefined,
-): SelectionModeChoice {
-  if (selectionMode === 'NONE') return 'NONE';
-  if (selectionMode === 'CUSTOMER_CHOICE') return 'CUSTOMER_CHOICE';
-  return 'AUTO';
+  useEffect(() => {
+    if (pending.current === 'new-label') labelRef.current?.focus();
+    if (pending.current === 'add-button') addRef.current?.focus();
+    pending.current = null;
+  }, [rowCount]);
+
+  function request(next: FocusRequest): void {
+    pending.current = next;
+    if (next === 'add-button') addRef.current?.focus();
+  }
+
+  return { labelRef, addRef, request };
 }
 
 export function ServiceResourceTypeFields({
   type,
-  checked,
-  requirement,
+  requirements,
   availableResources,
-  radioGroupName,
   scope,
+  legIndex,
   eligibilityReady = true,
+  feedback,
   onToggle,
+  onAdd,
+  onRemove,
   onChange,
 }: ServiceResourceTypeFieldsProps): React.JSX.Element {
   const t = useTranslations('dashboard.servicesPage');
-  const tUnits = useTranslations('common.units');
+  const rows = rowsOfType(requirements, type);
+  const checked = rows.length > 0;
+  const repeated = rows.length >= 2;
+  const canAdd = canAddRequirement(requirements, type);
   const checkboxId = `${scope}-${type}-checkbox`;
-  const quantityId = `${scope}-${type}-quantity`;
-  const addEligibleId = `${scope}-${type}-add-eligible`;
-  const requiredQuantity = requirement?.requiredQuantity ?? 1;
-  const poolIds = requirement?.resourcePoolIds ?? null;
-  const eligible = poolIds
-    ? availableResources.filter((resource) => poolIds.includes(resource.id))
-    : [];
-  // Re-derived from `eligible` (never the raw `poolIds`) so a resource that went inactive since
-  // this requirement was last saved is silently dropped on the very next edit, instead of
-  // resurfacing as an opaque "pool-id-not-active" 422 on save (CodeRabbit round-1 finding).
-  const activeEligibleIds = poolIds ? eligible.map((resource) => resource.id) : null;
-  const addableResources = availableResources.filter(
-    (resource) => !eligible.some((item) => item.id === resource.id),
-  );
-  const selectionModeChoice = toSelectionModeChoice(requirement?.selectionMode);
-  const candidateCount = requirement
-    ? countQuantityCandidates(requirement, availableResources)
-    : availableResources.length;
-  const stalePool =
-    eligibilityReady &&
-    requirement !== null &&
-    hasStaleEligiblePool(requirement, availableResources);
-  // A stale pool has its own notice — don't stack a second, misleading "0 eligible" quantity error.
-  const quantityExceedsCandidates =
-    eligibilityReady && !stalePool && requiredQuantity > candidateCount;
-
-  function updateRequirement(patch: Partial<EditableRequirement>): void {
-    onChange({
-      type,
-      selectionMode: requirement?.selectionMode ?? 'AUTO_ANY',
-      resourcePoolIds: activeEligibleIds,
-      requiredQuantity,
-      ...patch,
-    });
-  }
-
-  function selectMode(choice: SelectionModeChoice): void {
-    const selectionMode = choice === 'AUTO' ? deriveAutoSelectionMode(requiredQuantity) : choice;
-    updateRequirement({ selectionMode });
-  }
+  const { labelRef, addRef, request } = useRowFocus(rows.length);
+  const shortfall = eligibilityReady
+    ? combinedDemandShortfall(requirements, type, availableResources)
+    : null;
+  const typeLabel = t(TYPE_LABEL_KEYS[type]);
+  const addKey = ADD_BUTTON_KEYS[type];
 
   return (
     <div
@@ -136,98 +125,80 @@ export function ServiceResourceTypeFields({
           data-scope={scope}
           data-resource-type={type}
           checked={checked}
+          disabled={repeated}
+          aria-describedby={repeated ? `${checkboxId}-locked` : undefined}
           onChange={(event) => onToggle(event.target.checked)}
           className="mt-0.5 h-4 w-4 rounded border-gray-300"
         />
-        <Label htmlFor={checkboxId} className="mb-0 flex-1 cursor-pointer">
-          <div className="text-sm font-semibold text-gray-900">{t(TYPE_LABEL_KEYS[type])}</div>
-        </Label>
+        <div className="flex-1">
+          <Label htmlFor={checkboxId} className="mb-0 cursor-pointer">
+            <div className="text-sm font-semibold text-gray-900">{typeLabel}</div>
+          </Label>
+          {repeated && (
+            <p id={`${checkboxId}-locked`} className="mt-0.5 text-xs text-gray-500">
+              {t('requirementTypeLockedHint')}
+            </p>
+          )}
+        </div>
       </div>
 
       {checked && (
         <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
-          <div>
-            <Label
-              htmlFor={quantityId}
-              className="mb-1 text-xs uppercase tracking-wide text-gray-500"
-            >
-              {t('resourceQuantityLabel')}
-            </Label>
-            <NumberInput
-              id={quantityId}
-              unit={tUnits('quantity')}
-              min={1}
-              data-testid="resource-type-quantity"
-              value={requiredQuantity}
-              onChange={(event) => {
-                const nextQuantity = Math.max(1, Number(event.target.value) || 1);
-                updateRequirement(
-                  selectionModeChoice === 'AUTO'
-                    ? {
-                        requiredQuantity: nextQuantity,
-                        selectionMode: deriveAutoSelectionMode(nextQuantity),
-                      }
-                    : { requiredQuantity: nextQuantity },
-                );
+          {rows.map((row, position) => (
+            <ServiceRequirementBlock
+              key={row.index}
+              type={type}
+              typeLabel={typeLabel}
+              row={row}
+              repeated={repeated}
+              availableResources={availableResources}
+              scope={scope}
+              legIndex={legIndex}
+              eligibilityReady={eligibilityReady}
+              feedback={feedback}
+              labelError={labelErrorAt(requirements, row.index)}
+              overlap={poolOverlapOf(requirements, row.index, availableResources)}
+              demandShortfall={position === rows.length - 1 ? shortfall : null}
+              labelInputRef={position === rows.length - 1 ? labelRef : undefined}
+              onChange={onChange}
+              onRemove={(index) => {
+                request('add-button');
+                onRemove(index);
               }}
-              aria-invalid={quantityExceedsCandidates}
-              aria-describedby={quantityExceedsCandidates ? `${quantityId}-error` : undefined}
-              wrapperClassName="w-28"
-              className={cn('py-1.5', quantityExceedsCandidates && FIELD_INVALID_CLASS)}
             />
-            {quantityExceedsCandidates && (
-              <FieldFeedback id={`${quantityId}-error`} testId="resource-type-quantity-error">
-                {t('resourceQuantityExceedsCandidates', {
-                  quantity: requiredQuantity,
-                  count: candidateCount,
-                })}
-              </FieldFeedback>
-            )}
-          </div>
+          ))}
 
-          <EligiblePoolPicker
-            addEligibleId={addEligibleId}
-            eligible={eligible}
-            addableResources={addableResources}
-            stalePool={stalePool}
-            onChange={(resourcePoolIds) => updateRequirement({ resourcePoolIds })}
-            poolIds={poolIds}
-          />
-
-          <div>
-            <Label className="mb-1 text-xs uppercase tracking-wide text-gray-500">
-              {t('resourceSelectionModeLabel')}
-            </Label>
-            <div className="space-y-1.5 text-sm">
-              <label className="flex items-center gap-2">
-                <Radio
-                  name={radioGroupName}
-                  data-testid="resource-selection-mode-none"
-                  checked={selectionModeChoice === 'NONE'}
-                  onChange={() => selectMode('NONE')}
-                />
-                {t('resourceSelectionModeNone')}
-              </label>
-              <label className="flex items-center gap-2">
-                <Radio
-                  name={radioGroupName}
-                  data-testid="resource-selection-mode-customer-choice"
-                  checked={selectionModeChoice === 'CUSTOMER_CHOICE'}
-                  onChange={() => selectMode('CUSTOMER_CHOICE')}
-                />
-                {t('resourceSelectionModeCustomerChoice')}
-              </label>
-              <label className="flex items-center gap-2">
-                <Radio
-                  name={radioGroupName}
-                  data-testid="resource-selection-mode-auto"
-                  checked={selectionModeChoice === 'AUTO'}
-                  onChange={() => selectMode('AUTO')}
-                />
-                {t('resourceSelectionModeAuto')}
-              </label>
+          {addKey && (
+            <div>
+              <Button
+                ref={addRef}
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="requirement-add"
+                disabled={!canAdd}
+                aria-describedby={`${checkboxId}-count-hint`}
+                onClick={() => {
+                  request('new-label');
+                  onAdd();
+                }}
+              >
+                {t(addKey)}
+              </Button>
+              <p
+                id={`${checkboxId}-count-hint`}
+                data-testid="requirement-count-hint"
+                className="mt-1 text-xs text-gray-500"
+              >
+                {canAdd
+                  ? t('requirementCountHint', {
+                      maxPerType: MAX_REQUIREMENTS_PER_TYPE,
+                      maxUnits: MAX_REQUIREMENT_UNITS,
+                    })
+                  : t('requirementLimitReached', { max: MAX_REQUIREMENTS_PER_TYPE })}
+              </p>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

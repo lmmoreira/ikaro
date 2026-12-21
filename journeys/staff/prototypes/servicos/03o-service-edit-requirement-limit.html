@@ -80,11 +80,11 @@
     service/step. Cap: 4 per type, 8 per service/step. One resource only ever fills ONE requirement of a booking, even when pools overlap.
     The three "Como é escolhido" radios and every string below are the BUILT copy (packages/i18n pt-BR dashboard.servicesPage.*); the older
     03-service-edit.html draws only two radios and no "Não se aplica (padrão)" — the code wins.
-    State: 4 equipment requirements = the per-type cap; the add button is disabled with a hint (not an error). The cap is also enforced server-side (422 reason too-many-requirements).
+    State: 4 equipment requirements = the per-type cap; the add button is disabled with a hint (not an error). The cap is also enforced server-side (422 BOOKING_SERVICE_RESOURCE_REQUIREMENT_TYPE_LIMIT_EXCEEDED).
   -->
 
   <div style="background:#fef3c7;border-bottom:1px solid #d97706;padding:0.375rem 1rem;font-size:0.8125rem;text-align:center;color:#92400e;">
-    Protótipo — TD72 (Story 5, ainda não construído) — limite de 4 itens do mesmo tipo atingido
+    Protótipo — TD72 (Story 5, construído) — limite de 4 itens do mesmo tipo atingido
   </div>
 
   <div class="dashboard-topbar">
@@ -120,10 +120,10 @@
                 <div style="flex:1;"><div class="radio-row-title">Equipamento</div><div style="font-size:0.8125rem;opacity:0.55;margin-top:0.125rem;">Um equipamento específico é reservado</div></div>
               </label>
               <div class="requirement-block" role="group" aria-label="Equipamento 1">
-              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 1</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 1">Remover</button></div>
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 1 · Kit de iluminação</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 1 · Kit de iluminação">Remover</button></div>
               <div class="form-group" style="margin:0 0 0.25rem;">
                   <label class="form-label" for="eq1-label">Rótulo</label>
-                  <input id="eq1-label" class="form-input" maxlength="40" value="Kit de iluminação">
+                  <input id="eq1-label" class="form-input" maxlength="80" value="Kit de iluminação">
                   <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
                 </div>
               <div class="nested-selmode">
@@ -142,10 +142,10 @@
                   <label><input type="radio" name="selmode-eq1"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq1"> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq1" checked> Sistema atribui automaticamente</label>
                 </div>
             </div><div class="requirement-block" role="group" aria-label="Equipamento 2">
-              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 2</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 2">Remover</button></div>
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 2 · Câmera do estúdio</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 2 · Câmera do estúdio">Remover</button></div>
               <div class="form-group" style="margin:0 0 0.25rem;">
                   <label class="form-label" for="eq2-label">Rótulo</label>
-                  <input id="eq2-label" class="form-input" maxlength="40" value="Câmera do estúdio">
+                  <input id="eq2-label" class="form-input" maxlength="80" value="Câmera do estúdio">
                   <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
                 </div>
               <div class="nested-selmode">
@@ -164,10 +164,10 @@
                   <label><input type="radio" name="selmode-eq2"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq2"> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq2" checked> Sistema atribui automaticamente</label>
                 </div>
             </div><div class="requirement-block" role="group" aria-label="Equipamento 3">
-              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 3</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 3">Remover</button></div>
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 3 · Fundo infinito</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 3 · Fundo infinito">Remover</button></div>
               <div class="form-group" style="margin:0 0 0.25rem;">
                   <label class="form-label" for="eq3-label">Rótulo</label>
-                  <input id="eq3-label" class="form-input" maxlength="40" value="Fundo infinito">
+                  <input id="eq3-label" class="form-input" maxlength="80" value="Fundo infinito">
                   <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
                 </div>
               <div class="nested-selmode">
@@ -186,10 +186,10 @@
                   <label><input type="radio" name="selmode-eq3"> Não se aplica (padrão)</label><label><input type="radio" name="selmode-eq3"> Cliente escolhe entre os elegíveis</label><label><input type="radio" name="selmode-eq3" checked> Sistema atribui automaticamente</label>
                 </div>
             </div><div class="requirement-block" role="group" aria-label="Equipamento 4">
-              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 4</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 4">Remover</button></div>
+              <div class="requirement-block-head"><span class="requirement-block-title">Equipamento 4 · Refletor</span><button type="button" class="btn-secondary" style="padding:0.25rem 0.625rem;font-size:0.8125rem;" aria-label="Remover Equipamento 4 · Refletor">Remover</button></div>
               <div class="form-group" style="margin:0 0 0.25rem;">
                   <label class="form-label" for="eq4-label">Rótulo</label>
-                  <input id="eq4-label" class="form-input" maxlength="40" value="Refletor">
+                  <input id="eq4-label" class="form-input" maxlength="80" value="Refletor">
                   <p class="form-hint">Aparece para o cliente e nos detalhes da reserva. Obrigatório quando o tipo se repete.</p>
                 </div>
               <div class="nested-selmode">

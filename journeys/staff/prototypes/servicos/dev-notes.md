@@ -427,24 +427,26 @@ When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/services/
 
 ---
 
-## TD72 — several requirements of the same resource type (`03k`–`03o`) — GAP, not built
+## TD72 — several requirements of the same resource type (`03k`–`03o`) — Built (TD72 Story 5)
 
-Fronts `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` **Story 5**. Today a service can have at most one requirement per type; TD72 gives each requirement an id and a tenant-entered label. These screens draw the Recursos tab for that.
+Fronts `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` **Story 5**, built there. A service can hold several requirements of one type; each has an id and a tenant-entered label. These screens draw the Recursos tab for that.
 
 | File | Screen | Real component (`apps/web/features/booking/components/dashboard/services/`) | Status |
 |---|---|---|---|
-| `03k-service-edit-two-equipment.html` | Flat service, Equipamento twice (Kit de iluminação, Câmera do estúdio) | `ServiceResourceRequirementsPanel` → `ServiceFlatRequirementsCard` → `ServiceResourceTypeFields` + `EligiblePoolPicker` | GAP — TD72 Story 5 |
-| `03l-service-edit-legs-two-equipment.html` | "Jornada": step 2 with two equipamentos | `ServiceLegsPanel` (one `ServiceResourceTypeFields` per type per leg) | GAP — TD72 Story 5 |
-| `03m-service-edit-requirement-label-errors.html` | Duplicate / empty rótulo | `FieldFeedback` inside `ServiceResourceTypeFields` | GAP — TD72 Story 5 |
-| `03n-service-edit-requirement-combined-demand.html` | Pools overlap and cannot satisfy both items | same, quantity/pool feedback | GAP — TD72 Story 5 |
-| `03o-service-edit-requirement-limit.html` | 4 items = the per-type limit, add disabled | same | GAP — TD72 Story 5 |
+| `03k-service-edit-two-equipment.html` | Flat service, Equipamento twice (Kit de iluminação, Câmera do estúdio) | `ServiceResourceRequirementsPanel` → `ServiceFlatRequirementsCard` → `ServiceResourceTypeFields` → `ServiceRequirementBlock` + `EligiblePoolPicker` | Built — TD72 Story 5 |
+| `03l-service-edit-legs-two-equipment.html` | "Jornada": step 2 with two equipamentos | `ServiceLegsPanel` (one `ServiceResourceTypeFields` per type per leg, each holding its `ServiceRequirementBlock`s) | Built — TD72 Story 5 |
+| `03m-service-edit-requirement-label-errors.html` | Duplicate / empty rótulo | `FieldFeedback` inside `ServiceRequirementBlock` | Built — TD72 Story 5 |
+| `03n-service-edit-requirement-combined-demand.html` | Pools overlap and cannot satisfy both items | `ServiceRequirementBlock`, quantity/pool feedback | Built — TD72 Story 5 |
+| `03o-service-edit-requirement-limit.html` | 4 items = the per-type limit, add disabled | same | Built — TD72 Story 5 |
 
 **Pattern source (Step 1 of `/prototype`):** the shell, tabs, action pane, model picker, type card (`resource-check-row`), quantity, eligible chips (`eligible-chip`) and mode radios are copied from `03-service-edit.html` / `03d-service-edit-policy-error.html`; the only new classes are `requirement-block`, `requirement-block-head`, `requirement-block-title`, `add-requirement` (a bordered block per requirement and the add row) and `form-warn`.
 
 **Design.** The type card (checkbox) stays. A type with ONE requirement is drawn exactly as today (no label field, no block chrome). When a type has two or more, each requirement is a bordered block with its "Rótulo", quantity, eligible pool and "Como é escolhido dentro do grupo elegível?" radios, plus "Remover"; "+ Adicionar outro <tipo>" appends one. `LOCATION` is never offered. Proposed rules (confirmed at TD72 Story 5 / 4 discovery): the label is required once a type repeats and unique within the type for the service or step, at most 4 per type and 8 per service/step, and one resource only fills one requirement of a booking even when pools overlap.
 
+**Built in TD72 Story 5 (code vs. prototype).** The block heading is "<Tipo> N" and, once the label is typed, "<Tipo> N · <rótulo>" (also in the Remover name); the label allows 80 characters (the backend limit; the first drawing said 40); the label hint and the duplicate/missing-label copy, the overlap note ("X também é elegível em Equipamento N"), the combined-demand message and the action-pane line ("Corrija os itens destacados antes de salvar.") are the built strings; the type's checkbox is disabled while the type holds two or more blocks ("Remova os itens extras para desmarcar este tipo."); a new block takes focus on its label and Remover returns focus to "+ Adicionar outro". The label/duplicate and combined-demand checks are cheap hints in the form (Save disabled); the backend answers the exact 422s (`BOOKING_SERVICE_RESOURCE_REQUIREMENT_LABEL_REQUIRED`, `_LABEL_DUPLICATE`, `_TYPE_LIMIT_EXCEEDED`, `_UNIT_LIMIT_EXCEEDED`, `_COMBINED_DEMAND_UNSATISFIABLE`, `_ID_REQUIRED`, `_LOCATION_NOT_REPEATABLE`) with the row in `field`. `03-service-edit.html` now draws the three "Como é escolhido" options like the built component.
+
 **Code vs. prototype differences found (code wins).**
-- `03-service-edit.html` draws two "Como é escolhido" radios; the built component draws three: "Não se aplica (padrão)", "Cliente escolhe entre os elegíveis", "Sistema atribui automaticamente" (`dashboard.servicesPage.resourceSelectionMode*`). The new files draw all three. `03-service-edit.html` itself is left as is and can be reconciled when TD72 Story 5 lands.
+- `03-service-edit.html` drew two "Como é escolhido" radios; the built component draws three: "Não se aplica (padrão)", "Cliente escolhe entre os elegíveis", "Sistema atribui automaticamente" (`dashboard.servicesPage.resourceSelectionMode*`). The new files draw all three and `03-service-edit.html` was reconciled in TD72 Story 5.
 - The built select placeholder is "+ Adicionar elegível…" (the old prototype says "+ Adicionar profissional elegível…" per type); the new files use the built copy.
 - The quantity input shows the unit `unid.` inside the field (TD51-S3), as drawn.
 
