@@ -81,9 +81,6 @@ describe('PurgeTenantRootUseCase (integration — real Postgres and purge kit)',
     leadFormConfigs = get(LEAD_FORM_CONFIG_REPOSITORY);
     hotsiteConfigs = get(HOTSITE_CONFIG_REPOSITORY);
     balances = get(CHATBOT_PROVIDER_BALANCE_REPOSITORY);
-    await balances.saveBalance(
-      new ChatbotProviderBalanceBuilder().withProvider(BALANCE_PROVIDER).build(),
-    );
   });
 
   afterAll(async () => {
@@ -101,9 +98,6 @@ describe('PurgeTenantRootUseCase (integration — real Postgres and purge kit)',
     }
     await ds.query(`DELETE FROM "platform"."tenants" WHERE "id" = ANY($1::uuid[])`, [
       seededTenantIds,
-    ]);
-    await ds.query(`DELETE FROM "platform"."chatbot_provider_balance" WHERE "provider" = $1`, [
-      BALANCE_PROVIDER,
     ]);
     await app.close();
   });
@@ -176,17 +170,28 @@ describe('PurgeTenantRootUseCase (integration — real Postgres and purge kit)',
   it('removes the tenant with its chatbot, lead-form and hotsite data, keeps the global balance, and leaves tenant B untouched', async () => {
     const a = await seedTenant();
     const b = await seedTenant();
-    const before = await countRows(a.tenantId);
-    expect(Object.values(before).every((n) => n >= 1)).toBe(true);
+    // The balance table is platform-wide and other specs reset it, so this spec seeds its row
+    // right before the purge, under a provider name of its own, and removes it in `finally`.
+    await balances.saveBalance(
+      new ChatbotProviderBalanceBuilder().withProvider(BALANCE_PROVIDER).build(),
+    );
+    try {
+      const before = await countRows(a.tenantId);
+      expect(Object.values(before).every((n) => n >= 1)).toBe(true);
 
-    const result = await run(a.tenantId, a.jobId);
+      const result = await run(a.tenantId, a.jobId);
 
-    expect(result).toEqual({ status: 'COMPLETED' });
-    expect(Object.values(await countRows(a.tenantId)).every((n) => n === 0)).toBe(true);
-    expect(Object.values(await countRows(b.tenantId)).every((n) => n >= 1)).toBe(true);
-    expect(await balances.findByProvider(BALANCE_PROVIDER)).not.toBeNull();
-    const completion = eventBus.published.find((e) => e instanceof TenantPurgeContextCompleted);
-    expect(completion?.data).toMatchObject({ participant: 'PLATFORM', purgeJobId: a.jobId });
+      expect(result).toEqual({ status: 'COMPLETED' });
+      expect(Object.values(await countRows(a.tenantId)).every((n) => n === 0)).toBe(true);
+      expect(Object.values(await countRows(b.tenantId)).every((n) => n >= 1)).toBe(true);
+      expect(await balances.findByProvider(BALANCE_PROVIDER)).not.toBeNull();
+      const completion = eventBus.published.find((e) => e instanceof TenantPurgeContextCompleted);
+      expect(completion?.data).toMatchObject({ participant: 'PLATFORM', purgeJobId: a.jobId });
+    } finally {
+      await ds.query(`DELETE FROM "platform"."chatbot_provider_balance" WHERE "provider" = $1`, [
+        BALANCE_PROVIDER,
+      ]);
+    }
   });
 
   it('revalidates the released slug only after the delete committed', async () => {
