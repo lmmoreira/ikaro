@@ -73,4 +73,35 @@ describe('FrontendRevalidationAdapter', () => {
 
     await expect(adapter.revalidate('tenant-a')).resolves.toBeUndefined();
   });
+
+  describe('revalidateOrThrow', () => {
+    it('sends the same request as revalidate and resolves on a 2xx answer', async () => {
+      fetchSpy.mockResolvedValue({ ok: true, status: 200 } as Response);
+      const adapter = new FrontendRevalidationAdapter(makeConfigService());
+
+      await expect(adapter.revalidateOrThrow('tenant-a')).resolves.toBeUndefined();
+
+      const [calledUrl, calledOptions] = fetchSpy.mock.calls[0] as [URL, RequestInit];
+      expect(calledUrl.toString()).toBe('https://app.example.com/api/revalidate?slug=tenant-a');
+      expect((calledOptions.headers as Record<string, string>)['x-revalidate-secret']).toBe(
+        'top-secret',
+      );
+    });
+
+    it('throws when the response is not ok', async () => {
+      fetchSpy.mockResolvedValue({ ok: false, status: 401 } as Response);
+      const adapter = new FrontendRevalidationAdapter(makeConfigService());
+
+      await expect(adapter.revalidateOrThrow('tenant-a')).rejects.toThrow(
+        "Hotsite revalidation request failed for slug 'tenant-a' with status 401",
+      );
+    });
+
+    it('throws when fetch rejects (network error or timeout)', async () => {
+      fetchSpy.mockRejectedValue(new Error('connect ECONNREFUSED'));
+      const adapter = new FrontendRevalidationAdapter(makeConfigService());
+
+      await expect(adapter.revalidateOrThrow('tenant-a')).rejects.toThrow('connect ECONNREFUSED');
+    });
+  });
 });

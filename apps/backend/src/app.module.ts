@@ -14,6 +14,7 @@ import { CustomerModule } from './contexts/customer/customer.module';
 import { LoyaltyModule } from './contexts/loyalty/loyalty.module';
 import { NotificationModule } from './contexts/notification/notification.module';
 import { PlatformModule } from './contexts/platform/platform.module';
+import { PlatformPurgeModule } from './contexts/platform/platform-purge.module';
 import { StaffModule } from './contexts/staff/staff.module';
 import { HealthController } from './health/health.controller';
 import { EventBusModule } from './shared/infrastructure/event-bus/event-bus.module';
@@ -96,6 +97,7 @@ import {
     TransactionManagerModule,
     RequestModule,
     PlatformModule,
+    PlatformPurgeModule,
     BookingModule,
     CustomerModule,
     LoyaltyModule,

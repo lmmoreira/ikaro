@@ -1,6 +1,6 @@
 # Candidate use cases
 
-[Discovery](smart-onboarding.md) · Review identifiers only, updated 2026-12-16 (second batch). **What this answers:** which use cases the guided setup needs, their flows and acceptance criteria. **When to read it:** before writing or promoting a story; the contracts are in [API](smart-onboarding_API.md) and the storage in [Data model](smart-onboarding_DATA_MODEL.md). Map existing UC-075 and UC-129 before allocating canonical numbers. API references H01 (save the site and templates), H02 (publish), H03 (update tenant settings), H04 (stage a logo) and H05 (rename the business) are existing operations. CAND-18, CAND-19, CAND-21 and CAND-22 are presentation and drafting layers over the same shared draft, not a second setup model. **CAND-20 (Como fazer) is a separate feature with no draft.**
+[Discovery](smart-onboarding.md) · Review identifiers only, updated 2026-12-18. **What this answers:** which use cases the guided setup needs, their flows and acceptance criteria. **When to read it:** before writing or promoting a story; the contracts are in [API](smart-onboarding_API.md) and the storage in [Data model](smart-onboarding_DATA_MODEL.md). Map existing UC-075 and UC-129 before allocating canonical numbers. API references H01 (save the site and templates), H02 (publish), H03 (update tenant settings), H04 (stage a logo) and H05 (rename the business) are existing operations. CAND-18, CAND-19, CAND-21 and CAND-22 are presentation and drafting layers over the same shared draft, not a second setup model. **CAND-20 (Como fazer) is a separate feature with no draft.**
 
 Items marked "recommended" are the main agent's recommendations after an external review (confirm at story discovery). Items marked "owner decision" were decided by the owner.
 
@@ -9,11 +9,11 @@ Items marked "recommended" are the main agent's recommendations after an externa
 | ID | Title | Status |
 | -- | ----- | ------ |
 | CAND-01 | Enter guided setup | Active (first-run rule extended, see CAND-28) |
-| CAND-02 | Choose a starting point | Active |
+| CAND-02 | Choose a starting point | Active (16 catalogue keys; the JSON is an unreviewed draft) |
 | CAND-03 | Resolve relevant questions | Active (three-option who question, see CAND-04/05) |
 | CAND-04 | Build a service catalog | Active (rewritten) |
-| CAND-05 | Resolve people and facilities | Active (rewritten, resource-only added) |
-| CAND-06 | Configure compatibility and stages | Active (rewritten, staged services with inheritance) |
+| CAND-05 | Resolve people and facilities | Active (rewritten, resource-only added, rooms and equip pages) |
+| CAND-06 | Configure compatibility and stages | Active (rewritten, per-stage needs, catalogue variants) |
 | CAND-07 | Set hours and booking policies | Active |
 | CAND-08 | Save, defer and resume | Active (autosave honesty) |
 | CAND-09 | Review and apply initial scheduling | Active |
@@ -59,8 +59,8 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Preconditions:** An editable shared draft exists.
 - **Trigger:** Manager searches for or picks a business category.
 - **Main Flow:**
-  1. Search the 13 catalogue types by name and synonym in the browser (accent-insensitive, no model call). One category only.
-  2. Preview the suggestions and select a type or Outro. The category's examples for the generic space and equipment questions come with it.
+  1. Search the catalogue types (15 plus Outro, see [PRESETS](smart-onboarding_PRESETS.md)) by name and synonym in the browser (accent-insensitive, no model call). One category only.
+  2. Preview the suggestions and select a type or Outro. The category's examples for the generic sala and equipment questions come with it.
   3. Store the **resolved** suggestions (service names, minutes, copy) and the catalogue version in the draft, so a later package release never changes an existing draft (D18, recommended). Retain compatible confirmed answers.
 - **Alternative Flows:**
   - **A1:** A search with no match offers “Usar Outro” and counts the unmatched search (CAND-22). Switching categories clears incompatible values at once and offers "Desfazer" (no dialog). Choosing the already selected category changes nothing.
@@ -69,6 +69,7 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Postconditions:** An editable starting point exists with all new prices blank.
 - **Events Triggered:** None.
 - **Contract reference:** A02/A05/A13
+- **Acceptance criteria:** the suggestions come from the reviewed-suggestions file ([CATALOGUE.json](smart-onboarding_CATALOGUE.json): services, `uses`, stages, sources and a ✓/~ confidence mark). **No entry is owner-reviewed yet.** `barber` and `dentist` are separate from `salon` and `clinic`: "Limpeza" and "Raio-X" appear only for dentists.
 
 ### **CAND-03: Resolve relevant questions**
 
@@ -76,7 +77,7 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Preconditions:** Category or generic entry selected.
 - **Trigger:** Manager describes capacity, people, equipment and stages.
 - **Main Flow:**
-  1. Ask who serves the client: *Só eu*, *Uma equipe* or *Só o espaço ou equipamento* (owner decision, see CAND-04). Then ask what limits concurrent work.
+  1. Ask who serves the client: *Só eu*, *Uma equipe* or *Só a sala ou equipamento* (owner decision, see CAND-04). Then ask what limits concurrent work.
   2. Resolve the next blocks from actual answers and entitled capabilities.
   3. Explain defaults and show exceptions.
 - **Alternative Flows:**
@@ -93,9 +94,9 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Preconditions:** Manager has a draft.
 - **Trigger:** Manager selects suggested or custom appointments in the Serviços step.
 - **Main Flow:**
-  1. Answer the first question, "Como funciona o seu atendimento?" (**owner decision D1**): *Só eu*, *Uma equipe* or *Só o espaço ou equipamento* ("O cliente reserva um espaço ou equipamento, sem escolher um profissional"). The categories "Aluguel de espaço ou quadra" and "Coworking e salas" preselect the third option. Any category may pick it.
+  1. Answer the first question, "Como funciona o seu atendimento?" (**owner decision D1**): *Só eu*, *Uma equipe* or *Só a sala ou equipamento* ("O cliente reserva uma sala ou equipamento, sem escolher um profissional"). The categories "Aluguel de espaço ou quadra" and "Coworking e salas" preselect the third option. Any category may pick it.
   2. Choose services from the catalogue entry's suggestions or add custom ones. Enter name, price (BRL, greater than zero) and duration (a positive whole number of minutes, no maximum: an all-day rental needs 1440). Loyalty points default to 0 (recommended).
-  3. For each service say who or what it uses (CAND-05) and whether it has stages (CAND-06). A staged service shows its total duration computed from its stages, never typed.
+  3. Who or what the services use is confirmed once, on the rooms and equip pages (CAND-05), and shown on each service ("Usa, além do profissional: X e Y" or "Usa só o profissional"); "Mais opções" changes it for one service and holds the stages question (CAND-06). A staged service shows its total duration computed from its stages, never typed.
   4. Preview service cards and save incomplete work.
 - **Alternative Flows:**
   - **A1:** No selection blocks apply. Reject invalid prices, duration or missing service names. Changing a referenced service marks its assignments for review.
@@ -113,18 +114,18 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Trigger:** Manager opens the relevant resource blocks.
 - **Main Flow:**
   1. Read existing same-tenant resources and active staff.
-  2. By the `who` answer. *Só eu*: the manager is the only professional. *Uma equipe*: select existing members. *Só o espaço ou equipamento* (**owner decision D1**): at least one space unit is required, equipment is optional, and each service picks which spaces (and equipment) it uses.
-  3. For a space-only business ask "Quem escolhe o espaço?": the customer chooses, or the system assigns. Apply writes only ROOM (and optional EQUIPMENT) requirements and **no STAFF requirement**. Capacity is the number of eligible space units. Tenant hours apply.
-  4. Show how many clients can be served at once and what limits it. Review shared hours and exceptions.
+  2. By the `who` answer. *Só eu*: the manager is the only professional, and the Serviços step goes who → services. *Uma equipe*: select existing members (and invite, CAND-24), answer once "Seu cliente escolhe o profissional?" for every service, then the rooms page ("Alguma sala limita a agenda?") and the equip page ("Algum equipamento limita a agenda?"): each is Não/Sim with nothing preselected, says to fill it only if it limits appointments and to answer Não if each professional has their own. Sim reveals the category's kinds as chips with unit counts and "Ou digite outro". The page order is who → rooms → equip → services. *Só a sala ou equipamento* (**owner decision D1**): the page order is who → limits ("O que o cliente reserva?") → services; at least one sala is required, equipment is optional.
+  3. Per service, "Mais opções" shows per-kind checkboxes with unit counts, always for rooms and equipment (eligibility by kind, not by unit); only staff keeps "Todos, por padrão / Escolher quais". A kind no service uses raises an "Atenção" warning. For a resource-only business ask "Quem escolhe a sala?" (and the equipment) per service: the customer chooses, or the system assigns; this radio exists only in resource-only mode. Rooms go to every service and equipment to none by default. Apply writes only ROOM (and optional EQUIPMENT) requirements and **no STAFF requirement**. A service with no sala in its `uses` is valid. Capacity is the number of eligible sala units. Tenant hours apply. The wording is "sala" everywhere (the product's ROOM type; "Local" is the LOCATION type, owner decision 2026-12-18).
+  4. Show how many clients can be served at once and what limits it. The last-step review lists, per service, what it uses and its stages, and says "O cliente reserva a sala" for a resource-only business. Review shared hours and exceptions.
 - **Alternative Flows:**
   - **A1:** No active match keeps the draft incomplete. Offer existing member selection and the inline invite (CAND-24). A person invited but not yet logged in is already selectable. Concurrent deactivation or duplicate wrapping forces a refresh.
   - **A2:** Lost manager access stops the operation. Never load another tenant's draft.
   - **A3:** On transport failure read the last acknowledged state before retrying. Keep local edits available for comparison.
-  - **A4:** Space-only with no space unit blocks the step. Out of scope: open desks serving several people at once (`maxCapacity`).
+  - **A4:** Resource-only with no sala blocks the limits page ("Adicione pelo menos uma sala que o cliente reserva."). Out of scope: open desks serving several people at once (`maxCapacity`).
 - **Postconditions:** Each applied staff reference resolves once. Invitations are sent only by the explicit invite button (CAND-24), never by saving the draft.
 - **Events Triggered:** None. Invitations are Equipe's.
 - **Contract reference:** A04/A05/A06
-- **Acceptance criteria:** the court-rental scenario completes with no professional (D25). A booking of a service with no STAFF requirement completes end to end: **verify in the Wave 0 spike** (the only evidence so far is that `assertResourceRequirementsAvailable` does not require a STAFF type).
+- **Acceptance criteria:** the court-rental scenario completes with no professional (D25); the page orders above and the Não/Sim rules are covered by [SCENARIOS](smart-onboarding_SCENARIOS.md) S2, S3, S6, S17 and S18. A booking of a service with no STAFF requirement completes end to end: **verify in the Wave 0 spike** (the only evidence so far is that `assertResourceRequirementsAvailable` does not require a STAFF type).
 
 ### **CAND-06: Configure compatibility and stages**
 
@@ -134,8 +135,9 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Main Flow:**
   1. Answer *Não, uma etapa só* (default) or *Sim, tem etapas*. The help text gives one example for the category.
   2. For a staged service define at least 2 stages (`Service.setLegs` throws below 2), each with a name, a duration and the transition to the next. Total duration is the sum of stages and transitions, computed.
-  3. **Every stage has its own who/what**, always shown (no inheritance; pre-filled once from the service). Each stage shows the toggles *Profissional / Espaço / Equipamento* ("usa nesta etapa") and the eligible chips for each, the same control as at service level.
+  3. **Every stage has its own who/what**, always shown (no inheritance; pre-filled once, from the service or from the catalogue stage). Each stage shows the toggles *Usa profissional / Usa sala / Usa equipamento* ("usa nesta etapa") and the eligible chips for each, the same control as at service level.
   4. Review the span and check selections against active resources. The capacity meter honours the tightest stage.
+  5. The catalogue supplies staged variants for `salon` Coloração (3 stages), `pet` Banho e tosa (2) and `spa` Tratamento completo (3), marked "Sugestão do segmento". A variant applies only for a team that has a sala or equipment kind one of its stages uses (a stage needs at least one requirement); a solo manager or a team with Não/Não sees one block; a manual change of the structure is never overridden.
 - **Alternative Flows:**
   - **A1:** Zero eligible people never becomes an unrestricted pool. A stage carries at most one requirement per resource type (a duplicate type is rejected). "Two people at the same time in one stage" is a quantity on the STAFF requirement and is **not** in the wizard.
   - **A2:** A staged service has no service-level buffer (stages' transitions replace it) and cannot use the customer-selected duration policy (onboarding uses fixed duration only).
@@ -145,7 +147,7 @@ Items marked "recommended" are the main agent's recommendations after an externa
 - **Postconditions:** A reviewable service plan describes valid allocations or identifies missing support. Apply writes stages through the existing legs operation (`PUT` legs) and flat services through the existing requirements operation, both in one Booking transaction.
 - **Events Triggered:** None.
 - **Contract reference:** A05/A06
-- **Acceptance criteria:** the spa scenario is an executable acceptance test: Preparação (assistente + sala), Tratamento (terapeuta + sala), Descanso (sala), Finalização (terapeuta + sala) ([scenarios](smart-onboarding_SCENARIOS.md)). Tabs and advanced sections are keyboard operable (D23).
+- **Acceptance criteria:** the spa scenario is an executable acceptance test: starting from the pre-filled 3-stage variant, the manager edits it by hand to Preparação (assistente + sala), Tratamento (terapeuta + sala), Descanso (sala), Finalização (terapeuta + sala) ([scenarios](smart-onboarding_SCENARIOS.md) S5, S15). Tabs and advanced sections are keyboard operable (D23).
 
 ### **CAND-07: Set hours and booking policies**
 
@@ -310,7 +312,7 @@ See CAND-15.
 - **Trigger:** First dashboard landing after login, choosing "Vamos começar" (or Continuar on the returning welcome).
 - **Main Flow:**
   1. Show six steps inside the dashboard: business (with the rename of CAND-25), services, hours, contact, website, live. Services and the website answers are saved to the shared draft (A05) by autosave and on every step change (CAND-08). Hours, approval mode and buffer, and the contact fields, are **live settings**, saved to the business settings (H03) when their step is finished, hours first. They are not draft data.
-  2. In services, ask who serves (three options, CAND-04), then reveal follow-ups in the same step only when an answer needs them: team or spaces (CAND-05), eligible resources, who is chosen and per-service stages (CAND-06). The team list shows people who already exist and links to Equipe for the rest (CAND-24).
+  2. In services, ask who serves (three options, CAND-04). The step has sub-pages: solo is who → services; a team is who → rooms → equip → services; resource-only is who → limits → services (CAND-05). Per-service eligibility, resources and stages are in "Mais opções" (CAND-06). The team list shows people who already exist and links to Equipe for the rest (CAND-24).
   3. Compute a first free slot and a preview from the answers so far. Mark both as "estimativa".
   4. At the last step review the plan (A06) and **verify readiness (CAND-10)**. One explicit "Colocar no ar" applies the Booking graph once (A07), saves the site and publishes it (H01, H02), then "Verificar agenda" returns one of the seven outcome states. "Salvar sem publicar" applies the Booking graph and leaves publication for the Hotsite page.
 - **Alternative Flows:**

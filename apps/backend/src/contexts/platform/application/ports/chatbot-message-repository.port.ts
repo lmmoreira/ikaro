@@ -31,4 +31,9 @@ export interface IChatbotMessageRepository {
    * tenants in one pass. Returns the number of rows deleted.
    */
   deleteOlderThan(cutoff: Date): Promise<number>;
+  /**
+   * Tenant purge (UC-132, M27-S14): deletes at most `limit` of one tenant's messages and returns
+   * how many it deleted. Runs inside the purge kit's batch transaction.
+   */
+  deleteByTenantBatch(tenantId: string, limit: number): Promise<number>;
 }

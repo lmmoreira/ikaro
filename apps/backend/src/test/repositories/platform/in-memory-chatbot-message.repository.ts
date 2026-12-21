@@ -1,3 +1,4 @@
+import { deleteTenantRowsFromStore } from './delete-in-memory-tenant-rows';
 import { Decimal } from 'decimal.js';
 import { IChatbotMessageRepository } from '../../../contexts/platform/application/ports/chatbot-message-repository.port';
 import { ChatbotMessage } from '../../../contexts/platform/domain/chatbot-message.aggregate';
@@ -46,5 +47,13 @@ export class InMemoryChatbotMessageRepository implements IChatbotMessageReposito
     return [...this.store.values()].some(
       (m) => m.sessionId === sessionId && m.tenantId === tenantId,
     );
+  }
+
+  /** Every purge call, in order; a test may push it into a shared array to assert the cross-table order. */
+  erasureLog: string[] = [];
+
+  async deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    this.erasureLog.push('chatbot_messages');
+    return deleteTenantRowsFromStore(this.store, tenantId, limit);
   }
 }

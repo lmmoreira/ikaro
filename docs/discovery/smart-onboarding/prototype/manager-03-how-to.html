@@ -470,7 +470,7 @@ const LESSONS = [{
 
 const q = new URLSearchParams(location.search);
 /* the lesson steps are the same for every business; only the example wording comes from the category (operator catalog content) */
-const SVC = { wash: 'Lavagem completa', salon: 'Corte', pet: 'Banho e tosa', clinic: 'Consulta', spa: 'Massagem', law: 'Consulta inicial', nails: 'Manicure', tattoo: 'Sessão de tatuagem', photo: 'Ensaio', rental: 'Reserva de 1 hora', garage: 'Revisão', vet: 'Consulta', cowork: 'Sala de reunião (1 hora)' };
+const SVC = { wash: 'Lavagem completa', salon: 'Corte', barber: 'Corte', pet: 'Banho e tosa', clinic: 'Consulta', dentist: 'Avaliação inicial', spa: 'Massagem', law: 'Consulta inicial presencial', nails: 'Esmaltação em gel', tattoo: 'Sessão de tatuagem', photo: 'Ensaio', rental: 'Quadra (1 hora)', garage: 'Troca de óleo', vet: 'Consulta', cowork: 'Sala de reunião (1 hora)', other: 'Atendimento' };
 const svcName = SVC[q.get('category')] || 'um serviço seu';
 const T = (v) => String(v ?? '').replaceAll('{svc}', svcName);
 const el = (id) => document.getElementById(id);

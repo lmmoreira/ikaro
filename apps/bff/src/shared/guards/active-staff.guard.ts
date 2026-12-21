@@ -90,10 +90,11 @@ export class ActiveStaffGuard implements CanActivate {
         );
       }
       if (err.response.status === HttpStatus.NOT_FOUND) {
-        // No hard-delete path exists anywhere in apps/backend/src/contexts/staff/ — a 404 on
-        // the caller's own staffId can only mean a stale/mismatched JWT. Fail closed, not open:
-        // there is no benign case where "allow the request through" is the safe default here
-        // (TD23 Story 11 discovery).
+        // A staff member is never deleted on its own (only deactivated); the one hard delete is
+        // the tenant purge's STAFF step (M27). A purged tenant is denied under every policy, so
+        // its staff get the backend's 403 TENANT_SUSPENDED before this lookup runs; a 404 here
+        // means a stale/mismatched JWT. Fail closed, not open: there is no benign case where
+        // "allow the request through" is the safe default here (TD23 Story 11 discovery).
         throw throwProblemDetail(
           HttpStatus.UNAUTHORIZED,
           AuthErrorCode.UNAUTHORIZED,

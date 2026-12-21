@@ -138,4 +138,29 @@ export class InMemoryLeadFormSubmissionRepository implements ILeadFormSubmission
     const submission = this.store.get(id);
     return submission && submission.tenantId === tenantId ? submission : null;
   }
+
+  /** Every purge call, in order; a test may point it at a shared array to assert the cross-table order. */
+  erasureLog: string[] = [];
+
+  // The answers and question refs are owned by the submission in memory and go with it; the real
+  // FK order and cascade are proven by the use case's integration spec.
+  async deleteQuestionRefsByTenantBatch(): Promise<number> {
+    this.erasureLog.push('lead_form_submission_question_refs');
+    return 0;
+  }
+
+  async deleteAnswersByTenantBatch(): Promise<number> {
+    this.erasureLog.push('lead_form_answers');
+    return 0;
+  }
+
+  async deleteByTenantBatch(tenantId: string, limit: number): Promise<number> {
+    this.erasureLog.push('lead_form_submissions');
+    const keys = [...this.store.entries()]
+      .filter(([, submission]) => submission.tenantId === tenantId)
+      .slice(0, limit)
+      .map(([key]) => key);
+    for (const key of keys) this.store.delete(key);
+    return keys.length;
+  }
 }
