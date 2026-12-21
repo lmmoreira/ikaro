@@ -84,14 +84,28 @@ vi.mock('@/features/booking/hooks/useResources', () => ({
   useResources: () => useResourcesMock(),
 }));
 
-vi.mock('@/features/booking/services/useServices', () => ({
-  useUpdateServiceResourceRequirements: () => ({
-    mutateAsync: resourceRequirementsMutateAsync,
-    isPending: false,
-  }),
-  useUpdateServiceLegs: () => ({ mutateAsync: legsMutateAsync, isPending: false }),
-  useUpdateService: () => ({ mutateAsync: updateServiceMutateAsync, isPending: false }),
-}));
+vi.mock('@/features/booking/services/useServices', async () => {
+  const { useState: useMockState } = await import('react');
+  return {
+    // Like React Query's mutation, `isPending` is true from the call until the promise settles.
+    useUpdateServiceResourceRequirements: () => {
+      const [isPending, setPending] = useMockState(false);
+      return {
+        isPending,
+        mutateAsync: async (args: unknown) => {
+          setPending(true);
+          try {
+            return await resourceRequirementsMutateAsync(args);
+          } finally {
+            setPending(false);
+          }
+        },
+      };
+    },
+    useUpdateServiceLegs: () => ({ mutateAsync: legsMutateAsync, isPending: false }),
+    useUpdateService: () => ({ mutateAsync: updateServiceMutateAsync, isPending: false }),
+  };
+});
 
 function staff(id: string): ResourceResponse {
   return {
@@ -647,7 +661,7 @@ describe('ServiceResourceRequirementsPanel', () => {
     expect(screen.getByTestId('resource-mode-flat')).toBeDisabled();
   });
 
-  it('keeps dirty when a newer edit lands while an earlier save is still pending', async () => {
+  it('is inert while a save is pending, then adopts the server rows and clears dirty', async () => {
     const user = userEvent.setup();
     const onDirtyChange = vi.fn();
     let resolveSave: (value: unknown) => void = () => {};
@@ -656,6 +670,7 @@ describe('ServiceResourceRequirementsPanel', () => {
         resolveSave = resolve;
       }),
     );
+    stubActiveStaff('staff-1');
     const { container } = renderWithIntl(
       <ResourcePanelWithAction
         serviceId="svc-1"
@@ -670,14 +685,26 @@ describe('ServiceResourceRequirementsPanel', () => {
     await user.click(getResourceTypeCheckbox(container, 'STAFF'));
     await user.click(screen.getByTestId('resource-requirements-save'));
 
-    // A second edit lands while the first save is still in flight.
-    await user.click(getResourceTypeCheckbox(container, 'ROOM'));
+    // No edit can land while the first save is in flight: the editor is inert.
+    expect(resourceRequirementsMutateAsync).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[inert]')).not.toBeNull();
 
-    resolveSave({});
-    await screen.findByTestId('resource-requirements-save');
+    resolveSave({
+      id: 'svc-1',
+      resourceRequirements: [
+        {
+          id: 'req-staff',
+          type: 'STAFF',
+          selectionMode: 'AUTO_ANY',
+          resourcePoolIds: null,
+          requiredQuantity: 1,
+        },
+      ],
+    });
+    await screen.findByTestId('form-feedback');
 
-    expect(onDirtyChange).not.toHaveBeenLastCalledWith(false);
-    expect(screen.queryByTestId('form-feedback')).not.toBeInTheDocument();
+    expect(container.querySelector('[inert]')).toBeNull();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
   describe('requiredQuantity vs. eligible resources', () => {

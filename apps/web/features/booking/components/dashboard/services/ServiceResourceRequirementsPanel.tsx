@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ResourceType, ResourceRequirementItem } from '@ikaro/types';
 import { useResources } from '@/features/booking/hooks/useResources';
@@ -100,17 +100,12 @@ export function ServiceResourceRequirementsPanel({
   // initialLegs prop alone) so a flat→legs save *within this same page session* locks the flat
   // option immediately, instead of only after a reload re-supplies initialLegs (Codex finding).
   const [legsLockedOnServer, setLegsLockedOnServer] = useState(initialLegs !== null);
-  // Bumped on every edit — lets a save in flight tell whether a *newer* edit landed while it was
-  // pending, so it never clears dirty for an edit it didn't actually persist (same race fixed for
-  // Detalhes/Políticas/Formulário; this panel was missed the first time — Codex finding).
-  const editRevisionRef = useRef(0);
   const requirementsChanged = JSON.stringify(requirements) !== JSON.stringify(savedRequirements);
   const bufferChanged = bufferAfterMinutes !== savedBuffer;
   // Only a flat service has a buffer to validate; legs mode disables the field.
   const bufferInvalid = mode === 'flat' && !isValidBufferField(bufferAfterMinutes);
 
   function markDirty(): void {
-    editRevisionRef.current += 1;
     if (!dirty) {
       setDirty(true);
       onDirtyChange(true);
@@ -155,7 +150,6 @@ export function ServiceResourceRequirementsPanel({
       return;
     }
     const availableResources = resourcesData?.items ?? [];
-    const revisionAtSubmit = editRevisionRef.current;
     try {
       if (mode === 'legs') {
         const savedLegs = await updateLegs.mutateAsync({
@@ -165,7 +159,7 @@ export function ServiceResourceRequirementsPanel({
         setLegsLockedOnServer(true);
         // The server's legs carry the ids of the rows this save created: the next save must name
         // them, or it would delete and recreate them.
-        if (editRevisionRef.current === revisionAtSubmit) setLegs(savedLegs.legs);
+        setLegs(savedLegs.legs);
         onLegsSaved?.(savedLegs.totalSpanMinutes);
       } else {
         // Two independent mutations, each sent only when its own value changed: requirements
@@ -180,11 +174,10 @@ export function ServiceResourceRequirementsPanel({
             },
           });
           // Adopt the server's rows (they carry the ids of the rows this save created) as both the
-          // form state and the baseline, unless a newer edit landed while the save was pending.
+          // form state and the baseline. The editor is inert while the save is pending, so no
+          // newer edit can exist to be overwritten.
           setSavedRequirements(saved.resourceRequirements);
-          if (editRevisionRef.current === revisionAtSubmit) {
-            setRequirements(saved.resourceRequirements);
-          }
+          setRequirements(saved.resourceRequirements);
           onRequirementsSaved?.(saved.resourceRequirements);
         }
         if (bufferChanged) {
@@ -197,11 +190,9 @@ export function ServiceResourceRequirementsPanel({
           setSavedBuffer(bufferAfterMinutes);
         }
       }
-      if (editRevisionRef.current === revisionAtSubmit) {
-        setDirty(false);
-        onDirtyChange(false);
-        form.setSuccess(t('recursosSavedBody'));
-      }
+      setDirty(false);
+      onDirtyChange(false);
+      form.setSuccess(t('recursosSavedBody'));
     } catch (err) {
       handleSaveError(err);
     }
@@ -255,7 +246,9 @@ export function ServiceResourceRequirementsPanel({
   });
 
   return (
-    <div className="space-y-5">
+    // Inert while a save is pending: an edit made then could not be matched to the ids the save
+    // mints, and the next save would delete and recreate the row.
+    <div className="space-y-5" inert={isSaving}>
       <ServiceResourceModePicker
         mode={mode}
         legsLockedOnServer={legsLockedOnServer}
