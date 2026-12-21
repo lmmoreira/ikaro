@@ -2,17 +2,14 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type {
-  HotsiteServiceLeg,
-  HotsiteServiceResourceOptionsRequirement,
-  ResourceSelectionItem,
-} from '@ikaro/types';
+import type { HotsiteServiceLeg, HotsiteServiceResourceOptionsRequirement } from '@ikaro/types';
 import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
   renderWithIntl,
 } from '@/test-utils';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 import { pickerUnitKey, type PickerUnit } from '@/features/booking/model/booking-steps';
 import { ResourcePickerStep } from './ResourcePickerStep';
 
@@ -23,7 +20,7 @@ function requirement(
   legIndex: number | null,
 ): HotsiteServiceResourceOptionsRequirement {
   return {
-    requirementId: 'requirement-1',
+    requirementId: `requirement-${resourceType}-${legIndex ?? 'f'}`,
     label: null,
     serviceId: SERVICE_ID,
     legIndex,
@@ -58,7 +55,7 @@ const legs: HotsiteServiceLeg[] = [0, 1, 2].map((legIndex) => ({
 function renderStep(
   unit: PickerUnit,
   requirements: HotsiteServiceResourceOptionsRequirement[],
-  picks: ResourceSelectionItem[] = [],
+  picks: ResourcePick[] = [],
   reselectMessage: string | null = null,
 ) {
   const props = {
@@ -141,7 +138,7 @@ describe('ResourcePickerStep', () => {
     renderStep(
       flatUnit,
       [requirement('STAFF', null), requirement('ROOM', null)],
-      [{ serviceId: SERVICE_ID, legIndex: null, resourceType: 'STAFF', resourceId: 'STAFF-f' }],
+      [{ requirementId: 'requirement-STAFF-f', resourceId: 'STAFF-f' }],
     );
 
     expect(screen.getByTestId('step-next')).toBeDisabled();
@@ -152,7 +149,7 @@ describe('ResourcePickerStep', () => {
     const { onNext } = renderStep(
       flatUnit,
       [requirement('STAFF', null)],
-      [{ serviceId: SERVICE_ID, legIndex: null, resourceType: 'STAFF', resourceId: 'STAFF-f' }],
+      [{ requirementId: 'requirement-STAFF-f', resourceId: 'STAFF-f' }],
     );
 
     await user.click(screen.getByTestId('step-next'));

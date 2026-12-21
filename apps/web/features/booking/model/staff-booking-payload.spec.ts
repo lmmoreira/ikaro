@@ -95,14 +95,20 @@ describe('buildStaffBookingPayload', () => {
     const payload = buildStaffBookingPayload(
       { kind: 'customer', customerId: 'cust-1' },
       selections({
-        resourcePicks: [{ serviceId: 'svc-1', resourceType: 'STAFF', resourceId: 'res-1' }],
+        resourcePicks: [
+          { requirementId: 'req-kit', resourceId: 'res-1' },
+          { requirementId: 'req-camera', resourceId: 'res-2' },
+        ],
         durationMinutes: 90,
         intakeFields: { intakeSchemaVersion: 2, intakeAnswers: { q: 'a' } },
       }),
     );
 
     expect(payload).toMatchObject({
-      resourceSelections: [{ serviceId: 'svc-1', resourceType: 'STAFF', resourceId: 'res-1' }],
+      resourceSelections: [
+        { requirementId: 'req-kit', resourceId: 'res-1' },
+        { requirementId: 'req-camera', resourceId: 'res-2' },
+      ],
       durationMinutes: 90,
       intakeSchemaVersion: 2,
       intakeAnswers: { q: 'a' },

@@ -2,10 +2,13 @@
 
 import type React from 'react';
 import { useTranslations } from 'next-intl';
-import type { HotsiteServiceResourceOptionsRequirement, ResourceSelectionItem } from '@ikaro/types';
+import type { HotsiteServiceResourceOptionsRequirement } from '@ikaro/types';
 import { BrandedFeedbackMessage } from '@/shared/components/hotsite/branded-feedback-message';
+import { BrandedFieldFeedback } from '@/shared/components/hotsite/branded-field-feedback';
+import { useRequirementTitle } from '@/features/booking/hooks/useRequirementTitle';
 import { pickHintOf, resourceInitials } from '@/features/booking/model/resource-picker-copy';
-import { findPick } from '@/features/booking/model/resource-picks';
+import { findPick, holderOf } from '@/features/booking/model/resource-picks';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 
 export type ResourcePickerStatus = 'loading' | 'error' | 'ready';
 
@@ -15,7 +18,9 @@ interface ResourcePickerProps {
   readonly summaryLine?: string;
   readonly status: ResourcePickerStatus;
   readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
+  /** Requirement ids whose section must be picked again (a refused or taken pick). */
+  readonly repickIds?: ReadonlySet<string>;
   readonly onPick: (
     requirement: HotsiteServiceResourceOptionsRequirement,
     resourceId: string,
@@ -25,25 +30,48 @@ interface ResourcePickerProps {
 
 interface SectionProps {
   readonly requirement: HotsiteServiceResourceOptionsRequirement;
-  readonly pickedId: string | undefined;
+  readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
+  readonly picks: readonly ResourcePick[];
+  readonly needsPick: boolean;
   readonly onPick: (resourceId: string) => void;
 }
 
-function PickerSection({ requirement, pickedId, onPick }: SectionProps): React.JSX.Element {
+// One section per requirement: the tenant's label as the title with the type as a small caption,
+// or the type alone when the requirement has no label. A resource a sibling section of the unit
+// already holds stays selectable and names its holder; choosing it moves it.
+function PickerSection({
+  requirement,
+  requirements,
+  picks,
+  needsPick,
+  onPick,
+}: SectionProps): React.JSX.Element {
   const t = useTranslations('booking.resourcePicker');
-  const groupName = `pick-${requirement.serviceId}-${requirement.legIndex ?? 'flat'}-${requirement.resourceType}`;
+  const title = useRequirementTitle();
+  const pickedId = findPick(picks, requirement);
+  const groupName = `pick-${requirement.requirementId}`;
+  const messageId = `${groupName}-repick`;
+  const showRepick = needsPick && pickedId === undefined;
   return (
     <fieldset
       className="mt-5 border-0 p-0"
       data-testid="picker-section"
       data-resource-type={requirement.resourceType}
+      data-requirement-id={requirement.requirementId}
+      aria-describedby={showRepick ? messageId : undefined}
     >
       <legend className="mb-2 text-sm font-bold" style={{ color: 'var(--ba-text)' }}>
-        {t(`sectionTitle.${requirement.resourceType}`)}
+        {requirement.label && (
+          <small className="mb-0.5 block text-xs font-normal opacity-70">
+            {t(`sectionTitle.${requirement.resourceType}`)}
+          </small>
+        )}
+        {title(requirement)}
       </legend>
       <div className="flex flex-col gap-3">
         {requirement.options.map((option) => {
           const checked = pickedId === option.resourceId;
+          const holder = holderOf(picks, requirement, option.resourceId, requirements);
           return (
             <label
               key={option.resourceId}
@@ -69,13 +97,27 @@ function PickerSection({ requirement, pickedId, onPick }: SectionProps): React.J
               >
                 {resourceInitials(option.name)}
               </span>
-              <span className="font-semibold" style={{ color: 'var(--ba-text)' }}>
-                {option.name}
+              <span className="flex flex-col">
+                <span className="font-semibold" style={{ color: 'var(--ba-text)' }}>
+                  {option.name}
+                </span>
+                {holder && (
+                  <span
+                    className="text-xs opacity-70"
+                    style={{ color: 'var(--ba-text)' }}
+                    data-testid="picker-option-taken"
+                  >
+                    {t('takenIn', { label: title(holder) })}
+                  </span>
+                )}
               </span>
             </label>
           );
         })}
       </div>
+      {showRepick && (
+        <BrandedFieldFeedback id={messageId}>{t('repickSection')}</BrandedFieldFeedback>
+      )}
     </fieldset>
   );
 }
@@ -98,6 +140,7 @@ export function ResourcePicker({
   status,
   requirements,
   picks,
+  repickIds,
   onPick,
   onRetry,
 }: ResourcePickerProps): React.JSX.Element {
@@ -142,9 +185,11 @@ export function ResourcePicker({
         <>
           {requirements.map((requirement) => (
             <PickerSection
-              key={`${requirement.serviceId}:${requirement.legIndex ?? '-'}:${requirement.resourceType}`}
+              key={requirement.requirementId}
               requirement={requirement}
-              pickedId={findPick(picks, requirement)}
+              requirements={requirements}
+              picks={picks}
+              needsPick={repickIds?.has(requirement.requirementId) ?? false}
               onPick={(resourceId) => onPick(requirement, resourceId)}
             />
           ))}

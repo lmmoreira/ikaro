@@ -130,9 +130,7 @@ describe('useBookingSubmission', () => {
     vi.mocked(createBooking).mockResolvedValue(BOOKING);
     vi.mocked(createAuthenticatedBooking).mockResolvedValue(BOOKING);
     const extra = {
-      resourcePicks: [
-        { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF' as const, resourceId: 'r-1' },
-      ],
+      resourcePicks: [{ requirementId: 'req-1', resourceId: 'r-1' }],
       intakeFields: { intakeSchemaVersion: 2, intakeAnswers: { a: 'b' }, consentAccepted: true },
     };
     const guest = renderHook(() => useBookingSubmission(baseParams(extra)));

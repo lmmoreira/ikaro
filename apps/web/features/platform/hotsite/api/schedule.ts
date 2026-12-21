@@ -5,20 +5,49 @@ import type {
 } from '@ikaro/types';
 import { bffClient } from '@/shared/lib/api/bff-client';
 
+// One pick as the availability query names it: the requirement it fills, the chosen resource and
+// the service the requirement belongs to (the grammar carries it, the backend ignores it).
+export interface AvailabilitySelection {
+  readonly serviceId: string;
+  readonly requirementId: string;
+  readonly resourceId: string;
+}
+
+// The pick the customer reschedule page replays from the booking: it names the requirement when
+// the assignment has one (`requirementId` null for a booking that predates ids) and always carries
+// the legacy type fields. Story 7 moves that page over and removes this shape.
+type RescheduleAvailabilitySelection = ResourceSelectionItem & {
+  readonly requirementId?: string | null;
+};
+
+export type AvailabilityPick = AvailabilitySelection | RescheduleAvailabilitySelection;
+
 // The booking flow's pinned picks and chosen duration (M23-S29). Both are optional: absent, the
 // request is byte-identical to the one the staff reschedule page sends.
 export interface AvailabilityFlowParams {
-  readonly resourceSelections?: readonly ResourceSelectionItem[];
+  readonly resourceSelections?: readonly AvailabilityPick[];
   readonly durationMinutes?: number;
 }
 
-// One comma-joined param, `<serviceId>:<legIndex or ->:<resourceType>:<resourceId>` per pick —
-// the same convention as `serviceIds` (docs/API_CONTRACTS.md § Schedule & Availability).
-function encodeResourceSelections(selections: readonly ResourceSelectionItem[]): string {
+function isRequirementKeyed(pick: AvailabilityPick): pick is AvailabilitySelection {
+  return typeof pick.requirementId === 'string';
+}
+
+// One comma-joined param, `<serviceId>:<requirementId>:<resourceId>` per pick — the same
+// convention as `serviceIds` (docs/API_CONTRACTS.md § Schedule & Availability). The two grammars
+// never mix in one list, so a list holding any pick without a requirement id (a reschedule of an
+// old booking) is sent in the legacy four-part form until Story 7 removes it.
+function encodeResourceSelections(selections: readonly AvailabilityPick[]): string {
+  if (selections.every(isRequirementKeyed)) {
+    return selections
+      .map((pick) => `${pick.serviceId}:${pick.requirementId}:${pick.resourceId}`)
+      .join(',');
+  }
   return selections
-    .map(
-      (pick) => `${pick.serviceId}:${pick.legIndex ?? '-'}:${pick.resourceType}:${pick.resourceId}`,
-    )
+    .map((pick) => {
+      const legacy = pick as RescheduleAvailabilitySelection;
+      return `${legacy.serviceId}:${legacy.legIndex ?? '-'}:${legacy.resourceType}:${legacy.resourceId}`;
+    })
     .join(',');
 }
 

@@ -18,8 +18,10 @@ import {
 import {
   MANAGER_EMAIL,
   openFirstDayWithSlots,
+  SAME_TYPE_LABELS,
   seedChoiceService,
   seedJourney,
+  seedSameTypeService,
   stepIndicator,
 } from './helpers/booking-form';
 import { deactivateService } from './helpers/services';
@@ -155,6 +157,43 @@ test.describe('staff new booking (UC-108)', () => {
     } finally {
       await deactivateService(page, seeded.serviceId);
       for (const id of [...seeded.staffIds, ...seeded.roomIds]) await deactivateResource(page, id);
+    }
+  });
+
+  test('a service with two equipment requirements asks for each, and the booking holds both items', async ({
+    page,
+  }) => {
+    await loginAsStaff(page, MANAGER_EMAIL, STAFF_TENANT_SLUG);
+    const seeded = await seedSameTypeService(page);
+    const [itemA, itemB] = seeded.resourceIds as [string, string];
+    const customerEmail = await seedCustomerForStaffBooking(page);
+    await loginAsStaff(page, MANAGER_EMAIL, STAFF_TENANT_SLUG);
+
+    try {
+      await startNewBooking(page);
+      await chooseRegisteredCustomer(page, customerEmail);
+      await chooseServiceInSteps(page, seeded.service.serviceId);
+
+      await expect(stepIndicator(page, 2, 4)).toBeVisible();
+      const sections = page.getByTestId('picker-section');
+      await expect(sections).toHaveCount(2);
+      const first = sections.filter({ hasText: SAME_TYPE_LABELS.first });
+      const second = sections.filter({ hasText: SAME_TYPE_LABELS.second });
+
+      await first.locator(`[data-resource-id="${itemA}"]`).click();
+      await expect(staffStepNext(page)).toBeDisabled();
+      await expect(second.locator(`[data-resource-id="${itemA}"]`)).toContainText(
+        `Já escolhida em ${SAME_TYPE_LABELS.first}`,
+      );
+      await second.locator(`[data-resource-id="${itemB}"]`).click();
+      await staffStepNext(page).click();
+      const booking = await createStaffBookingOnFirstFreeSlot(page);
+
+      await expect(page.getByTestId('outcome-banner-title')).toHaveText('Agendamento criado');
+      expect(await heldResourceIds(page, booking)).toEqual(expect.arrayContaining([itemA, itemB]));
+    } finally {
+      await deactivateService(page, seeded.service.serviceId);
+      for (const id of seeded.resourceIds) await deactivateResource(page, id);
     }
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ResourceSelectionItem } from '@ikaro/types';
+import type { AvailabilitySelection } from '@/features/platform/hotsite/api/schedule';
 import { choiceRequirement, hotsiteServiceBookingDefaults, makeHotsiteService } from '@/test-utils';
 import {
   availabilityAlertPagePath,
@@ -23,11 +23,11 @@ const eligibleService = (overrides = {}) =>
     ...overrides,
   });
 
-const pick = (serviceId: string, resourceId: string, legIndex?: number): ResourceSelectionItem => ({
+// A pick as the availability query carries it; the requirement id only has to differ per call site.
+const pick = (serviceId: string, resourceId: string, legIndex?: number): AvailabilitySelection => ({
   serviceId,
-  resourceType: 'STAFF',
+  requirementId: `requirement-${legIndex ?? 'flat'}-${resourceId}`,
   resourceId,
-  ...(legIndex === undefined ? {} : { legIndex }),
 });
 
 describe('buildAvailabilityAlertLink()', () => {

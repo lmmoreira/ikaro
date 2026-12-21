@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import type {
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import type { PickerUnit } from '@/features/booking/model/booking-steps';
 import {
@@ -13,10 +12,13 @@ import {
   pickHintOf,
   resourceInitials,
 } from '@/features/booking/model/resource-picker-copy';
-import { findPick } from '@/features/booking/model/resource-picks';
+import { findPick, holderOf } from '@/features/booking/model/resource-picks';
+import { useRequirementTitle } from '@/features/booking/hooks/useRequirementTitle';
 import { NewBookingStepLayout } from './NewBookingStepLayout';
 import { SECTION_LABEL_CLASS } from './new-booking-styles';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
+import { FieldFeedback } from '@/shared/components/ui/field-feedback';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 
 type PickerStatus = 'loading' | 'error' | 'ready';
 
@@ -24,7 +26,8 @@ interface NewBookingResourcePickerStepProps {
   readonly unit: PickerUnit;
   readonly service: HotsiteServiceResponse;
   readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
+  readonly repickIds?: ReadonlySet<string>;
   readonly status: PickerStatus;
   readonly reselectMessage: string | null;
   readonly onPick: (
@@ -39,23 +42,42 @@ interface NewBookingResourcePickerStepProps {
 
 function PickerSection({
   requirement,
-  pickedId,
+  requirements,
+  picks,
+  needsPick,
   onPick,
 }: {
   readonly requirement: HotsiteServiceResourceOptionsRequirement;
-  readonly pickedId: string | undefined;
+  readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
+  readonly picks: readonly ResourcePick[];
+  readonly needsPick: boolean;
   readonly onPick: (resourceId: string) => void;
 }): React.JSX.Element {
   const t = useTranslations('booking.resourcePicker');
-  const groupName = `pick-${requirement.serviceId}-${requirement.legIndex ?? 'flat'}-${requirement.resourceType}`;
+  const title = useRequirementTitle();
+  const pickedId = findPick(picks, requirement);
+  const groupName = `pick-${requirement.requirementId}`;
+  const messageId = `${groupName}-repick`;
+  const showRepick = needsPick && pickedId === undefined;
   return (
-    <fieldset data-testid="picker-section" data-resource-type={requirement.resourceType}>
+    <fieldset
+      data-testid="picker-section"
+      data-resource-type={requirement.resourceType}
+      data-requirement-id={requirement.requirementId}
+      aria-describedby={showRepick ? messageId : undefined}
+    >
       <legend className={SECTION_LABEL_CLASS}>
-        {t(`sectionTitle.${requirement.resourceType}`)}
+        {requirement.label && (
+          <small className="block text-xs font-normal text-gray-500">
+            {t(`sectionTitle.${requirement.resourceType}`)}
+          </small>
+        )}
+        {title(requirement)}
       </legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {requirement.options.map((option) => {
           const checked = pickedId === option.resourceId;
+          const holder = holderOf(picks, requirement, option.resourceId, requirements);
           return (
             <label
               key={option.resourceId}
@@ -79,11 +101,19 @@ function PickerSection({
               >
                 {resourceInitials(option.name)}
               </span>
-              <span className="text-sm font-semibold text-gray-900">{option.name}</span>
+              <span className="flex flex-col">
+                <span className="text-sm font-semibold text-gray-900">{option.name}</span>
+                {holder && (
+                  <span className="text-xs text-gray-500" data-testid="picker-option-taken">
+                    {t('takenIn', { label: title(holder) })}
+                  </span>
+                )}
+              </span>
             </label>
           );
         })}
       </div>
+      {showRepick && <FieldFeedback id={messageId}>{t('repickSection')}</FieldFeedback>}
     </fieldset>
   );
 }
@@ -96,6 +126,7 @@ export function NewBookingResourcePickerStep({
   service,
   requirements,
   picks,
+  repickIds,
   status,
   reselectMessage,
   onPick,
@@ -157,9 +188,11 @@ export function NewBookingResourcePickerStep({
         <>
           {description.requirements.map((requirement) => (
             <PickerSection
-              key={`${requirement.serviceId}:${requirement.legIndex ?? '-'}:${requirement.resourceType}`}
+              key={requirement.requirementId}
               requirement={requirement}
-              pickedId={findPick(picks, requirement)}
+              requirements={description.requirements}
+              picks={picks}
+              needsPick={repickIds?.has(requirement.requirementId) ?? false}
               onPick={(resourceId) => onPick(requirement, resourceId)}
             />
           ))}

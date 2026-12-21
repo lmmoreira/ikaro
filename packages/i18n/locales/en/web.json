@@ -233,7 +233,9 @@
       "loadError": "We could not load the options.",
       "loadErrorHint": "Check your connection and try again.",
       "reselectHint": "Choose again. Your services and your other choices were kept.",
-      "serviceLine": "{name} — {price} — {duration}"
+      "serviceLine": "{name} — {price} — {duration}",
+      "takenIn": "Already chosen in {label}",
+      "repickSection": "Choose again in this section."
     },
     "intake": {
       "heading": "Service details",
@@ -260,7 +262,8 @@
     "submitted": {
       "heading": "Your request details",
       "confirmedHeading": "Your booking details",
-      "total": "Total"
+      "total": "Total",
+      "resourceLabeled": "{type} · {label}"
     },
     "duration": {
       "heading": "For how long?",
@@ -286,7 +289,8 @@
       },
       "reserved": "{service} of service + {transition} of transition = {total} reserved ({start}–{end})",
       "reservedNoTransition": "{total} reserved ({start}–{end})",
-      "stagesList": "{count} stages: {names}"
+      "stagesList": "{count} stages: {names}",
+      "chosenLabeled": "{label}: with {name} (your choice)"
     },
     "availabilityAlert": {
       "entry": {

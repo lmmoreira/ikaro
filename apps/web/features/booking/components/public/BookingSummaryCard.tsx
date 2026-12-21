@@ -6,19 +6,19 @@ import type {
   AvailableSlot,
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { composeBasket, type ChosenDuration } from '@/features/booking/model/basket-lines';
 import { useBasketTotalText } from '@/features/booking/hooks/useBasketText';
 import { BasketLines } from './BasketLines';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 
 interface BookingSummaryCardProps {
   readonly services: readonly HotsiteServiceResponse[];
   readonly selectedServiceIds: readonly string[];
   readonly selectedDate: string;
   readonly selectedSlot: AvailableSlot;
-  readonly picks?: readonly ResourceSelectionItem[];
+  readonly picks?: readonly ResourcePick[];
   readonly requirements?: readonly HotsiteServiceResourceOptionsRequirement[];
   /** The customer-selected duration (with its quote): the total follows it once quoted. */
   readonly duration?: ChosenDuration | null;

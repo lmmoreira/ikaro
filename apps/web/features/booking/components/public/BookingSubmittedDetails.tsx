@@ -10,24 +10,30 @@ import {
   type BookingResponse,
   type HotsiteServiceResourceOptionsRequirement,
   type HotsiteServiceResponse,
-  type ResourceSelectionItem,
   type ResourceType,
 } from '@ikaro/types';
 import { formatDuration } from '@/shared/lib/formatting/format-duration';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
+import {
+  findPick,
+  orderRequirements,
+  type ResourcePick,
+} from '@/features/booking/model/resource-picks';
 
 interface BookingSubmittedDetailsProps {
   readonly services: readonly HotsiteServiceResponse[];
   readonly booking: BookingResponse;
   readonly selectedDate: string;
   readonly selectedSlot: AvailableSlot;
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
   readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
 }
 
 interface ResourceRow {
   readonly key: string;
   readonly type: ResourceType;
+  /** The requirement's tenant-entered label; null for an automatic row or an unlabelled one. */
+  readonly label: string | null;
   readonly name: string;
 }
 
@@ -35,30 +41,26 @@ const labelStyle: React.CSSProperties = { color: 'var(--ba-text)', opacity: 0.7 
 
 function chosenRows(
   line: BookingLineResponse,
-  picks: readonly ResourceSelectionItem[],
+  picks: readonly ResourcePick[],
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
 ): ResourceRow[] {
-  return picks
-    .filter((pick) => pick.serviceId === line.serviceId)
-    .flatMap((pick) => {
-      const name = requirements
-        .find(
-          (req) =>
-            req.serviceId === pick.serviceId &&
-            (req.legIndex ?? null) === (pick.legIndex ?? null) &&
-            req.resourceType === pick.resourceType,
-        )
-        ?.options.find((option) => option.resourceId === pick.resourceId)?.name;
-      return name
-        ? [
-            {
-              key: `${pick.legIndex ?? '-'}:${pick.resourceType}:${pick.resourceId}`,
-              type: pick.resourceType,
-              name,
-            },
-          ]
-        : [];
-    });
+  return orderRequirements(
+    requirements.filter((req) => req.serviceId === line.serviceId),
+    [line.serviceId],
+  ).flatMap((requirement) => {
+    const resourceId = findPick(picks, requirement);
+    const name = requirement.options.find((option) => option.resourceId === resourceId)?.name;
+    return name
+      ? [
+          {
+            key: requirement.requirementId,
+            type: requirement.resourceType,
+            label: requirement.label,
+            name,
+          },
+        ]
+      : [];
+  });
 }
 
 // A flat AUTO_ANY requirement is the only automatic one whose resource the response names; a
@@ -69,7 +71,7 @@ function autoAnyRow(
 ): ResourceRow[] {
   const requirement = service?.resourceRequirements.find((req) => req.selectionMode === 'AUTO_ANY');
   return line.assignedResourceName && requirement
-    ? [{ key: 'auto', type: requirement.type, name: line.assignedResourceName }]
+    ? [{ key: 'auto', type: requirement.type, label: null, name: line.assignedResourceName }]
     : [];
 }
 
@@ -199,7 +201,15 @@ export function BookingSubmittedDetails({
           {itinerary.length > 0 && <ItineraryTimeline legs={itinerary} />}
           {resources.map((row) => (
             <p key={row.key} className="text-sm" data-testid="submitted-resource">
-              <span style={labelStyle}>{t(`resourcePicker.sectionTitle.${row.type}`)}: </span>
+              <span style={labelStyle}>
+                {row.label
+                  ? t('submitted.resourceLabeled', {
+                      type: t(`resourcePicker.sectionTitle.${row.type}`),
+                      label: row.label,
+                    })
+                  : t(`resourcePicker.sectionTitle.${row.type}`)}
+                :{' '}
+              </span>
               <span style={{ color: 'var(--ba-text)' }}>{row.name}</span>
             </p>
           ))}

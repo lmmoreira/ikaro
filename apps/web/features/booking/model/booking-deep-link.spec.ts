@@ -212,9 +212,7 @@ describe('seededResourcePick()', () => {
 
   it('is the pick for the requirement that offers the resource', () => {
     expect(seededResourcePick([requirement()], SERVICE_ID, RESOURCE_ID)).toEqual({
-      serviceId: SERVICE_ID,
-      legIndex: null,
-      resourceType: 'STAFF',
+      requirementId: 'requirement-1',
       resourceId: RESOURCE_ID,
     });
   });
@@ -230,6 +228,19 @@ describe('seededResourcePick()', () => {
       seededResourcePick([requirement({ serviceId: OTHER_SERVICE_ID })], SERVICE_ID, RESOURCE_ID),
     ).toBeNull();
     expect(seededResourcePick([requirement({ legIndex: 1 })], SERVICE_ID, RESOURCE_ID)).toBeNull();
+  });
+
+  it('is nothing for two same-type requirements: a saved link names no requirement to fill', () => {
+    expect(
+      seededResourcePick(
+        [
+          requirement({ requirementId: 'kit', label: 'Kit de iluminação' }),
+          requirement({ requirementId: 'camera', label: 'Câmera do estúdio' }),
+        ],
+        SERVICE_ID,
+        RESOURCE_ID,
+      ),
+    ).toBeNull();
   });
 
   it('is nothing when the service has more than one requirement to pick', () => {

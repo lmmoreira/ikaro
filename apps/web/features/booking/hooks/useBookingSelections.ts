@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { AvailableSlot, HotsiteServiceResponse, ResourceSelectionItem } from '@ikaro/types';
+import type { AvailableSlot, HotsiteServiceResponse } from '@ikaro/types';
 import type { ChosenDuration } from '@/features/booking/model/basket-lines';
 import type { BookingDeepLinkSeed } from '@/features/booking/model/booking-deep-link';
 import {
   emptyIntakeAnswers,
   type IntakeAnswersValue,
 } from '@/features/booking/model/intake-answers';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 import { emptyPersonalInfo, type PersonalInfoValue } from '@/features/booking/model/personal-info';
 
 export interface BookingSelections {
@@ -16,7 +17,7 @@ export interface BookingSelections {
   readonly selectedDate: string | null;
   readonly selectedSlot: AvailableSlot | null;
   readonly personalInfo: PersonalInfoValue;
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
   readonly intake: IntakeAnswersValue;
   /** The customer-selected duration (and its server quote once resolved); null until chosen. */
   readonly duration: ChosenDuration | null;
@@ -31,7 +32,7 @@ export interface BookingSelections {
   readonly selectSlot: (slot: AvailableSlot) => void;
   readonly clearSlot: () => void;
   readonly setPersonalInfo: (value: PersonalInfoValue) => void;
-  readonly setPicks: (picks: readonly ResourceSelectionItem[]) => void;
+  readonly setPicks: (picks: readonly ResourcePick[]) => void;
   readonly setIntake: (value: IntakeAnswersValue) => void;
 }
 
@@ -110,7 +111,7 @@ export function useBookingSelections(
     seed ? [seed.serviceId] : [],
   );
   const [personalInfo, setPersonalInfo] = useState<PersonalInfoValue>(emptyPersonalInfo());
-  const [picks, setPicks] = useState<readonly ResourceSelectionItem[]>([]);
+  const [picks, setPicks] = useState<readonly ResourcePick[]>([]);
   const [intake, setIntake] = useState<IntakeAnswersValue>(emptyIntakeAnswers());
   const { clearDate, ...slot } = useSlotSelection(seed?.date ?? null);
   const { resetDuration, ...chosenDuration } = useChosenDuration(

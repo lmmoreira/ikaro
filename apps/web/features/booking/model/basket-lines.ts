@@ -2,11 +2,10 @@ import type {
   HotsiteServiceLeg,
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
   ResourceType,
 } from '@ikaro/types';
 import { isCustomerSelectedDuration } from './duration-options';
-import { orderPicks } from './resource-picks';
+import { findPick, isSameUnit, orderRequirements, type ResourcePick } from './resource-picks';
 import { isPerTimeService, perTimeFromAmount } from './selection-totals';
 
 /** The customer's chosen duration for the basket's variable-duration service, once quoted. */
@@ -17,7 +16,13 @@ export interface ChosenDuration {
 }
 
 export type ResourceLabel =
-  | { readonly kind: 'chosen'; readonly type: ResourceType; readonly name: string }
+  | {
+      readonly kind: 'chosen';
+      readonly type: ResourceType;
+      /** The requirement's tenant-entered label; null when it has none. */
+      readonly requirementLabel: string | null;
+      readonly name: string;
+    }
   | { readonly kind: 'auto'; readonly type: ResourceType };
 
 export interface BasketLeg {
@@ -65,7 +70,7 @@ export interface ComposeBasketInput {
   readonly services: readonly HotsiteServiceResponse[];
   /** In selection order — the order `POST /bookings` receives them and the backend lays lines out. */
   readonly serviceIds: readonly string[];
-  readonly picks: readonly ResourceSelectionItem[];
+  readonly picks: readonly ResourcePick[];
   readonly requirements: readonly HotsiteServiceResourceOptionsRequirement[];
   readonly duration: ChosenDuration | null;
   readonly slotStart: Date | null;
@@ -77,62 +82,65 @@ function addMinutes(date: Date, minutes: number): Date {
   return new Date(date.getTime() + minutes * MS_PER_MINUTE);
 }
 
-function pickName(
-  pick: ResourceSelectionItem,
-  requirements: readonly HotsiteServiceResourceOptionsRequirement[],
-): string | undefined {
-  return requirements
-    .find(
-      (req) =>
-        req.serviceId === pick.serviceId &&
-        (req.legIndex ?? null) === (pick.legIndex ?? null) &&
-        req.resourceType === pick.resourceType,
-    )
-    ?.options.find((option) => option.resourceId === pick.resourceId)?.name;
+function chosenLabel(
+  requirement: HotsiteServiceResourceOptionsRequirement,
+  picks: readonly ResourcePick[],
+): ResourceLabel[] {
+  const resourceId = findPick(picks, requirement);
+  const name = requirement.options.find((option) => option.resourceId === resourceId)?.name;
+  return name
+    ? [
+        {
+          kind: 'chosen',
+          type: requirement.resourceType,
+          requirementLabel: requirement.label,
+          name,
+        },
+      ]
+    : [];
 }
 
 function chosenLabels(
   serviceId: string,
-  picks: readonly ResourceSelectionItem[],
+  picks: readonly ResourcePick[],
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
 ): ResourceLabel[] {
-  return orderPicks(
-    picks.filter((pick) => pick.serviceId === serviceId),
+  return orderRequirements(
+    requirements.filter((req) => isSameUnit(req, { serviceId, legIndex: null })),
     [serviceId],
-  ).flatMap((pick) => {
-    const name = pickName(pick, requirements);
-    return name ? [{ kind: 'chosen' as const, type: pick.resourceType, name }] : [];
-  });
+  ).flatMap((requirement) => chosenLabel(requirement, picks));
 }
 
 // What a leg shows BEFORE booking: the customer's own pick for a CUSTOMER_CHOICE requirement, the
 // resource TYPE for an automatic one (no assignment preview exists — never a pool or unit name).
+// The service's leg lists its requirements without ids, so its n-th customer-choice requirement of
+// a type is the n-th options requirement of that type for the leg (both come in service order).
 function legLabels(
   serviceId: string,
   leg: HotsiteServiceLeg,
-  picks: readonly ResourceSelectionItem[],
+  picks: readonly ResourcePick[],
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
 ): ResourceLabel[] {
+  const choices = requirements.filter((req) =>
+    isSameUnit(req, { serviceId, legIndex: leg.legIndex }),
+  );
+  const used = new Map<ResourceType, number>();
   return leg.resourceRequirements.flatMap((requirement): ResourceLabel[] => {
     if (requirement.type === 'LOCATION' || requirement.selectionMode === 'NONE') return [];
     if (requirement.selectionMode !== 'CUSTOMER_CHOICE') {
       return [{ kind: 'auto', type: requirement.type }];
     }
-    const pick = picks.find(
-      (candidate) =>
-        candidate.serviceId === serviceId &&
-        candidate.legIndex === leg.legIndex &&
-        candidate.resourceType === requirement.type,
-    );
-    const name = pick ? pickName(pick, requirements) : undefined;
-    return name ? [{ kind: 'chosen', type: requirement.type, name }] : [];
+    const nth = used.get(requirement.type) ?? 0;
+    used.set(requirement.type, nth + 1);
+    const matching = choices.filter((choice) => choice.resourceType === requirement.type)[nth];
+    return matching ? chosenLabel(matching, picks) : [];
   });
 }
 
 function composeLegs(
   service: HotsiteServiceResponse,
   lineStart: Date | null,
-  picks: readonly ResourceSelectionItem[],
+  picks: readonly ResourcePick[],
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
 ): BasketLeg[] | null {
   if (!service.legs || service.legs.length === 0) return null;

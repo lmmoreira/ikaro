@@ -202,6 +202,7 @@ describe('resolveBookingSubmitErrorRoute', () => {
     [BookingErrorCode.DURATION_OUT_OF_RANGE, 'durationMinutes', 'duration'],
     [BookingErrorCode.RESOURCE_SELECTION_REQUIRED, undefined, 'picker'],
     [BookingErrorCode.SERVICE_RESOURCE_TYPE_UNAVAILABLE, undefined, 'picker'],
+    [BookingErrorCode.RESOURCE_REQUIREMENT_UNKNOWN, undefined, 'picker'],
     [BookingErrorCode.INTAKE_ANSWER_MISSING, undefined, 'intake'],
     [BookingErrorCode.INVALID_MULTIPLE_VARIABLE_SERVICES, undefined, 'services'],
     [BookingErrorCode.SERVICE_NOT_ACTIVE, undefined, 'services'],

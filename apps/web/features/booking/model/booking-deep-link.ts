@@ -2,7 +2,6 @@ import type {
   BookingDeepLink,
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { isCompositeService } from './availability-alert-link';
 import {
@@ -11,7 +10,7 @@ import {
   resolveBasketBookingWindow,
 } from './booking-window';
 import { durationOptions, isCustomerSelectedDuration } from './duration-options';
-import { toResourceSelectionItem } from './resource-picks';
+import type { ResourcePick } from './resource-picks';
 
 // A link's pieces that survived validation against the page's own services and booking window.
 export interface BookingDeepLinkSeed {
@@ -73,13 +72,13 @@ export function seededResourcePick(
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
   serviceId: string,
   resourceId: string,
-): ResourceSelectionItem | null {
+): ResourcePick | null {
   const own = requirements.filter(
     (requirement) => requirement.serviceId === serviceId && (requirement.legIndex ?? null) === null,
   );
   if (own.length !== 1) return null;
   const [requirement] = own;
   return requirement.options.some((option) => option.resourceId === resourceId)
-    ? toResourceSelectionItem(requirement, resourceId)
+    ? { requirementId: requirement.requirementId, resourceId }
     : null;
 }

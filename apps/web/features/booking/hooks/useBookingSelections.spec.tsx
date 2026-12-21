@@ -30,9 +30,7 @@ describe('useBookingSelections', () => {
     act(() => {
       result.current.selectDate('2026-06-15');
       result.current.selectSlot(slot);
-      result.current.setPicks([
-        { serviceId: 'a', legIndex: null, resourceType: 'STAFF', resourceId: 'r' },
-      ]);
+      result.current.setPicks([{ requirementId: 'req-a', resourceId: 'r' }]);
       result.current.setIntake({
         answers: { q: 'x' },
         participantCount: '2',

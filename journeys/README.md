@@ -747,7 +747,7 @@ The field border in the real app is `--ba-field-border`, derived by `applyBrandi
 
 | Journey | Folder | Prototype | Status |
 |---|---|---|---|
-| GUEST — Book a Service | `guest/book-a-service.md` | `guest/prototypes/book-a-service/` | Reviewed (M23 extension: ✅ built — `M23-S11a`/`S11b`, incl. combined-basket screens; ✅ built — `M23-S31` alert button on the calendar step; ✅ confirmed success screen for an auto-confirmed booking — `TD65-S2`, `04j`); TD72 (GAP, drawn 2026-12-16, `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 6): `05i` picker with two labelled same-type sections, `05j` resource taken in a sibling section, `04k` success with labelled lines, `04l` review with labelled picks |
+| GUEST — Book a Service | `guest/book-a-service.md` | `guest/prototypes/book-a-service/` | Reviewed (M23 extension: ✅ built — `M23-S11a`/`S11b`, incl. combined-basket screens; ✅ built — `M23-S31` alert button on the calendar step; ✅ confirmed success screen for an auto-confirmed booking — `TD65-S2`, `04j`); TD72 (Built, Story 6): `05i` picker with two labelled same-type sections, `05j` resource held by a sibling section (selectable, moves), `05k` section that needs a new pick, `04k` success with labelled lines, `04l` review with labelled picks |
 | GUEST — Service Detail Page | `guest/service-detail.md` | `guest/prototypes/service-detail/` | Built (TD56-S03) |
 | GUEST — Responder à Solicitação de Informação | `guest/submit-info.md` | `guest/prototypes/submit-info/` | Built (M13-S38/S39/S40) |
 | GUEST — Ask Chatbot | `guest/ask-chatbot.md` | `guest/prototypes/ask-chatbot/` | Built (M19-S11) |

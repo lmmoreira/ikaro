@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type {
-  AvailableSlot,
-  HotsiteServiceResourceOptionsRequirement,
-  ResourceSelectionItem,
-} from '@ikaro/types';
+import type { AvailableSlot, HotsiteServiceResourceOptionsRequirement } from '@ikaro/types';
+import type { ResourcePick } from '@/features/booking/model/resource-picks';
 import { choiceRequirement, makeHotsiteService, renderWithIntl } from '@/test-utils';
 import { NewBookingSummaryCard } from './NewBookingSummaryCard';
 
@@ -78,9 +75,7 @@ describe('NewBookingSummaryCard', () => {
   });
 
   it('shows the resource staff picked, never an automatic one', () => {
-    const picks: ResourceSelectionItem[] = [
-      { serviceId: 'cut', resourceType: 'STAFF', resourceId: 'r-1' },
-    ];
+    const picks: ResourcePick[] = [{ requirementId: 'requirement-1', resourceId: 'r-1' }];
     renderSummary({ selectedServiceIds: ['cut'], picks, requirements: [STAFF_OPTIONS] });
 
     expect(screen.getByText('com Ana Souza')).toBeInTheDocument();

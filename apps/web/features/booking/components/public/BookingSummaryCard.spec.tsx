@@ -150,7 +150,7 @@ describe('BookingSummaryCard', () => {
         selectedServiceIds={[bundle.id, fixed.id]}
         selectedDate="2026-06-18"
         selectedSlot={slot}
-        picks={[{ serviceId: bundle.id, legIndex: null, resourceType: 'STAFF', resourceId: 's1' }]}
+        picks={[{ requirementId: 'requirement-1', resourceId: 's1' }]}
         requirements={[
           {
             requirementId: 'requirement-1',

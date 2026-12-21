@@ -3,7 +3,7 @@
 import type React from 'react';
 import { useTranslations } from 'next-intl';
 import type { BasketComposition, BasketLine } from '@/features/booking/model/basket-lines';
-import { useBasketLinePrice } from '@/features/booking/hooks/useBasketText';
+import { useBasketLinePrice, useResourceLabelText } from '@/features/booking/hooks/useBasketText';
 import { formatDuration } from '@/shared/lib/formatting/format-duration';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { LegItineraryStep } from './LegItineraryStep';
@@ -35,19 +35,19 @@ function ChosenDurationNote({ line }: { readonly line: BasketLine }): React.JSX.
 }
 
 function OwnPicks({ line }: { readonly line: BasketLine }): React.JSX.Element | null {
-  const t = useTranslations('booking.legs');
+  const labelText = useResourceLabelText();
   if (line.resources.length === 0) return null;
   return (
     <>
       {line.resources.map((label) =>
         label.kind === 'chosen' ? (
           <p
-            key={`${label.type}:${label.name}`}
+            key={`${label.type}:${label.requirementLabel ?? ''}:${label.name}`}
             className="text-sm opacity-75"
             style={textStyle}
             data-testid="line-own-pick"
           >
-            {t('chosen', { name: label.name })}
+            {labelText(label)}
           </p>
         ) : null,
       )}

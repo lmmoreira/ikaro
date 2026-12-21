@@ -127,6 +127,7 @@ const CODE_TARGETS: Readonly<Record<string, BookingErrorTarget>> = {
   [BookingErrorCode.DURATION_OUT_OF_RANGE]: 'duration',
   [BookingErrorCode.RESOURCE_SELECTION_REQUIRED]: 'picker',
   [BookingErrorCode.SERVICE_RESOURCE_TYPE_UNAVAILABLE]: 'picker',
+  [BookingErrorCode.RESOURCE_REQUIREMENT_UNKNOWN]: 'picker',
   [BookingErrorCode.INTAKE_ANSWER_MISSING]: 'intake',
   [BookingErrorCode.INVALID_MULTIPLE_VARIABLE_SERVICES]: 'services',
   [BookingErrorCode.SERVICE_NOT_ACTIVE]: 'services',

@@ -43,13 +43,13 @@ describe('buildGuestBookingPayload', () => {
     });
   });
 
-  it('sends resourceSelections in serviceIds order, the duration and the intake fields', () => {
+  it('sends each pick as { requirementId, resourceId } in the order given, the duration and the intake fields', () => {
     const payload = buildGuestBookingPayload(
       info,
       selections({
         resourcePicks: [
-          { serviceId: 's2', legIndex: null, resourceType: 'STAFF', resourceId: 'b' },
-          { serviceId: 's1', legIndex: null, resourceType: 'STAFF', resourceId: 'a' },
+          { requirementId: 'req-kit', resourceId: 'b' },
+          { requirementId: 'req-camera', resourceId: 'a' },
         ],
         durationMinutes: 90,
         intakeFields: {
@@ -60,7 +60,10 @@ describe('buildGuestBookingPayload', () => {
       }),
       true,
     );
-    expect(payload.resourceSelections?.map((p) => p.resourceId)).toEqual(['a', 'b']);
+    expect(payload.resourceSelections).toEqual([
+      { requirementId: 'req-kit', resourceId: 'b' },
+      { requirementId: 'req-camera', resourceId: 'a' },
+    ]);
     expect(payload.durationMinutes).toBe(90);
     expect(payload.intakeSchemaVersion).toBe(2);
     expect(payload.consentAccepted).toBe(true);
@@ -90,14 +93,14 @@ describe('buildAuthenticatedBookingPayload', () => {
     const payload = buildAuthenticatedBookingPayload(
       [],
       selections({
-        resourcePicks: [{ serviceId: 's1', legIndex: 1, resourceType: 'ROOM', resourceId: 'r' }],
+        resourcePicks: [{ requirementId: 'req-kit', resourceId: 'r' }],
         durationMinutes: 60,
       }),
     );
     expect(payload).toEqual({
       scheduledAt: slot.startsAt,
       serviceIds: ['s1', 's2'],
-      resourceSelections: [{ serviceId: 's1', legIndex: 1, resourceType: 'ROOM', resourceId: 'r' }],
+      resourceSelections: [{ requirementId: 'req-kit', resourceId: 'r' }],
       durationMinutes: 60,
     });
   });

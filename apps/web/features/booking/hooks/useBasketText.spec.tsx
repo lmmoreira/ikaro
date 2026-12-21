@@ -59,9 +59,17 @@ describe('useResourceLabelText', () => {
   it('names a resource the customer chose and types one assigned automatically', () => {
     const { result } = renderHook(() => useResourceLabelText(), { wrapper });
 
-    expect(result.current({ kind: 'chosen', type: 'STAFF', name: 'Ana' })).toBe(
-      'com Ana (sua escolha)',
-    );
+    expect(
+      result.current({ kind: 'chosen', type: 'STAFF', requirementLabel: null, name: 'Ana' }),
+    ).toBe('com Ana (sua escolha)');
+    expect(
+      result.current({
+        kind: 'chosen',
+        type: 'EQUIPMENT',
+        requirementLabel: 'Kit de iluminação',
+        name: 'Kit A',
+      }),
+    ).toBe('Kit de iluminação: com Kit A (sua escolha)');
     expect(result.current({ kind: 'auto', type: 'ROOM' })).toBe('Sala atribuída automaticamente');
   });
 });

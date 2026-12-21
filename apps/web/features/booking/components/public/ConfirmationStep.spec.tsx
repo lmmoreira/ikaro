@@ -125,7 +125,7 @@ describe('ConfirmationStep', () => {
         status="idle"
         errorMessage={null}
         booking={null}
-        picks={[{ serviceId: bundle.id, legIndex: null, resourceType: 'STAFF', resourceId: 's1' }]}
+        picks={[{ requirementId: 'requirement-1', resourceId: 's1' }]}
         requirements={[
           {
             requirementId: 'requirement-1',

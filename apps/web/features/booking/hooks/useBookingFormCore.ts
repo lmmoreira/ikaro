@@ -6,7 +6,6 @@ import type {
   Address,
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
-  ResourceSelectionItem,
 } from '@ikaro/types';
 import { filterBookableServices } from '@/features/booking/model/bookable-services';
 import type { BookingDeepLinkSeed } from '@/features/booking/model/booking-deep-link';
@@ -23,8 +22,10 @@ import {
   findPick,
   orderPicks,
   removeInvalidPicks,
+  requirementsNeedingPick,
   setPick,
-  toResourceSelectionItem,
+  toAvailabilitySelections,
+  type ResourcePick,
 } from '@/features/booking/model/resource-picks';
 import { useBookingFlow } from './useBookingFlow';
 import { useBookingFormData } from './useBookingFormData';
@@ -58,7 +59,7 @@ const CLEARS_SLOT = new Set<string>([
 function firstInvalidPickerStep(
   services: readonly HotsiteServiceResponse[],
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
-  picks: readonly ResourceSelectionItem[],
+  picks: readonly ResourcePick[],
 ): BookingStepId | null {
   for (const unit of resolvePickerUnits(services)) {
     const needed = requirements.filter(
@@ -84,25 +85,73 @@ function useBookingFormState({ slug, services, seed, stepPlan }: BookingFormCore
     stepPlan,
   });
   const resourceSelections = useMemo(
-    () => orderPicks(picks, selectedServiceIds),
-    [picks, selectedServiceIds],
+    () => orderPicks(picks, data.requirements, selectedServiceIds),
+    [picks, data.requirements, selectedServiceIds],
   );
-  return { bookable, selections, data, load, refetchOptions, flow, resourceSelections };
+  const availabilitySelections = useMemo(
+    () => toAvailabilitySelections(resourceSelections, data.requirements),
+    [resourceSelections, data.requirements],
+  );
+  return {
+    bookable,
+    selections,
+    data,
+    load,
+    refetchOptions,
+    flow,
+    resourceSelections,
+    availabilitySelections,
+  };
 }
 
 type FormState = ReturnType<typeof useBookingFormState>;
 
-// What "the picker is wrong" means: re-fetch the options, drop the picks no longer offered and
-// find the first step that needs a new one. A failed re-fetch leaves the picker with a retry.
-function usePickerRecovery(state: FormState) {
+// The sections that must be picked again: the ones a refused submit left without a valid pick and
+// the one a resource was taken from. A section shows its message only while it is still unpicked.
+function useRepickMarks() {
+  const [repickIds, setRepickIds] = useState<ReadonlySet<string>>(new Set());
+  return {
+    repickIds,
+    markRepick: (ids: readonly string[]) =>
+      setRepickIds((current) => new Set([...current, ...ids])),
+    unmarkRepick: (id: string) =>
+      setRepickIds((current) => {
+        if (!current.has(id)) return current;
+        const rest = new Set(current);
+        rest.delete(id);
+        return rest;
+      }),
+    clearRepick: () => setRepickIds(new Set()),
+  };
+}
+
+type RepickMarks = ReturnType<typeof useRepickMarks>;
+
+// What "the picker is wrong" means: re-fetch the options, drop the picks no longer offered, mark the
+// sections left without a pick and find the first step that needs a new one. A failed re-fetch
+// leaves the picker with a retry.
+function usePickerRecovery(state: FormState, marks: RepickMarks) {
   const { selections, data, refetchOptions, flow } = state;
   const [pickerFetchFailed, setPickerFetchFailed] = useState(false);
+
+  // Drops the picks the options no longer offer and marks the sections that lost one. Only a
+  // section that HAD a pick which is gone is "choose again": one the customer has not reached yet
+  // was never picked.
+  function dropInvalidPicks(requirements: readonly HotsiteServiceResourceOptionsRequirement[]) {
+    const valid = removeInvalidPicks(selections.picks, requirements);
+    selections.setPicks(valid);
+    marks.markRepick(
+      requirementsNeedingPick(valid, requirements)
+        .map((req) => req.requirementId)
+        .filter((id) => selections.picks.some((pick) => pick.requirementId === id)),
+    );
+  }
 
   async function resolveInvalidPickerStep(): Promise<BookingStepId | null> {
     const fresh = await refetchOptions();
     setPickerFetchFailed(fresh === null);
     const requirements = fresh ?? data.requirements;
-    selections.setPicks(removeInvalidPicks(selections.picks, requirements));
+    dropInvalidPicks(requirements);
     // A pool with nothing left to offer cannot be re-picked: the service is unbookable, so the
     // customer returns to Step 1 (where it now shows as unavailable) instead of an empty picker.
     if (requirements.some((req) => req.options.length === 0)) return 'services';
@@ -116,7 +165,7 @@ function usePickerRecovery(state: FormState) {
   async function retryPickerOptions() {
     const fresh = await refetchOptions();
     setPickerFetchFailed(fresh === null);
-    if (fresh) selections.setPicks(removeInvalidPicks(selections.picks, fresh));
+    if (fresh) dropInvalidPicks(fresh);
   }
 
   return { pickerFetchFailed, resolveInvalidPickerStep, retryPickerOptions };
@@ -191,16 +240,28 @@ type FormSelections = FormState['selections'];
 
 // The handlers that keep the selections and the flow's errors consistent: changing a choice clears
 // the errors that belonged to the previous one.
-function formHandlers(selections: FormSelections, flow: FormState['flow']) {
+function formHandlers(
+  selections: FormSelections,
+  flow: FormState['flow'],
+  requirements: readonly HotsiteServiceResourceOptionsRequirement[],
+  marks: RepickMarks,
+) {
   return {
     toggleService: (serviceId: string) => {
       selections.toggleService(serviceId);
+      marks.clearRepick();
       flow.clearErrors();
     },
     pick: (requirement: HotsiteServiceResourceOptionsRequirement, resourceId: string) => {
-      selections.setPicks(
-        setPick(selections.picks, toResourceSelectionItem(requirement, resourceId)),
+      const next = setPick(selections.picks, requirement, resourceId, requirements);
+      // A resource taken from a sibling section leaves that section to be picked again.
+      marks.markRepick(
+        selections.picks
+          .filter((pick) => !next.some((kept) => kept.requirementId === pick.requirementId))
+          .map((pick) => pick.requirementId),
       );
+      marks.unmarkRepick(requirement.requirementId);
+      selections.setPicks(next);
       flow.clearErrors();
     },
     chooseDuration: (minutes: number) => {
@@ -224,7 +285,8 @@ function formHandlers(selections: FormSelections, flow: FormState['flow']) {
 // useStaffBookingFormController); nothing here knows which flow it serves.
 export function useBookingFormCore(params: BookingFormCoreParams) {
   const state = useBookingFormState(params);
-  const pickerRecovery = usePickerRecovery(state);
+  const marks = useRepickMarks();
+  const pickerRecovery = usePickerRecovery(state, marks);
   const pickup = usePickupAddress(state, params.defaultAddress);
   const onRoute = useErrorRouting(state, params.onLogin);
   const leaveServicesStep = useLeaveServicesStep(state, params);
@@ -237,11 +299,13 @@ export function useBookingFormCore(params: BookingFormCoreParams) {
     bookable: state.bookable,
     formData: state.data,
     resourceSelections: state.resourceSelections,
+    availabilitySelections: state.availabilitySelections,
+    repickIds: marks.repickIds,
     pickerStatus: pickerRecovery.pickerFetchFailed ? ('error' as const) : ('ready' as const),
     retryPickerOptions: pickerRecovery.retryPickerOptions,
     resolveInvalidPickerStep: pickerRecovery.resolveInvalidPickerStep,
     onRoute,
     leaveServicesStep,
-    ...formHandlers(selections, flow),
+    ...formHandlers(selections, flow, state.data.requirements, marks),
   };
 }
