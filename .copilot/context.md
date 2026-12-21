@@ -448,6 +448,7 @@ Pinned Terraform skills live in `.claude/skills/`; refresh them by re-vendoring 
 | `refactor-module` | `.claude/skills/refactor-module/` |
 | `terraform-stacks` | `.claude/skills/terraform-stacks/` |
 | `skill-creator` | `.claude/skills/skill-creator/` |
+| `grilling` | `.claude/skills/grilling/` |
 
 ### Command files
 
@@ -459,7 +460,6 @@ Pinned Terraform skills live in `.claude/skills/`; refresh them by re-vendoring 
 | `/create-td <problem description>` | `.claude/commands/create-td.md` |
 | `/discovery-to-milestone <discovery-doc-path>` | `.claude/commands/discovery-to-milestone.md` |
 | `/docs-audit [UC\|M0X\|TDNN\|path\|changed]` | `.claude/commands/docs-audit.md` |
-| `/grill-me` | `.claude/commands/grill-me.md` |
 | `/implement-story M0X-SYY` | `.claude/commands/implement-story.md` |
 | `/mark-done <story-id>` | `.claude/commands/mark-done.md` |
 | `/pre-pr` | `.claude/commands/pre-pr.md` |
