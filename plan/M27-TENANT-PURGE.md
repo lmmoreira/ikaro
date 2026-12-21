@@ -1339,7 +1339,7 @@ BILLING erases the personal data Billing holds, keeps what tax law requires, and
 
 ---
 
-### M27-S14 — PLATFORM root step: data, tenant root and slug, last (UC-132, CAND-04)
+### M27-S14 — PLATFORM root step: data, tenant root and slug, last (UC-132, CAND-04) ✅ Done
 
 **Agent:** backend-ts
 **Complexity:** M
