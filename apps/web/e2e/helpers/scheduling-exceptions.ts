@@ -1,7 +1,7 @@
 import type { APIResponse, Page } from '@playwright/test';
 import type {
   DayGridResponse,
-  ResourceSelectionItem,
+  RequirementResourceSelectionItem,
   StaffBookingCardResponse,
   StaffBookingDetailResponse,
   StaffBookingListResponse,
@@ -13,6 +13,7 @@ import {
   createService,
   deactivateService,
   makeUniqueServiceName,
+  requirementIdOf,
   setResourceRequirements,
 } from './services';
 
@@ -57,13 +58,6 @@ export interface WorklistSeed {
   readonly cleanup: () => Promise<void>;
 }
 
-const roomPick = (serviceId: string, resourceId: string): ResourceSelectionItem => ({
-  serviceId,
-  legIndex: null,
-  resourceType: 'ROOM',
-  resourceId,
-});
-
 async function approve(page: Page, bookingId: string): Promise<void> {
   const res = await page.request.patch(`${BFF_URL}/bookings/${bookingId}/approve`, {
     data: {},
@@ -86,12 +80,12 @@ async function bookOnResource(
   input: {
     readonly serviceId: string;
     // Pins the room (CUSTOMER_CHOICE). Omitted for AUTO_ANY: the system picks one of the pool.
-    readonly resourceId?: string;
+    readonly pick?: RequirementResourceSelectionItem;
     readonly contactName: string;
     readonly candidates: readonly string[];
   },
 ): Promise<{ readonly bookingId: string; readonly startsAt: string }> {
-  const { serviceId, resourceId, contactName, candidates } = input;
+  const { serviceId, pick, contactName, candidates } = input;
   for (const startsAt of candidates) {
     const res = await page.request.post(`${BFF_URL}/bookings`, {
       headers: { 'X-Tenant-Slug': TENANT_SLUG, ...internalHeaders() },
@@ -101,7 +95,7 @@ async function bookOnResource(
         contactPhone: '+5531999999999',
         scheduledAt: startsAt,
         serviceIds: [serviceId],
-        ...(resourceId ? { resourceSelections: [roomPick(serviceId, resourceId)] } : {}),
+        ...(pick ? { resourceSelections: [pick] } : {}),
       },
     });
     if (res.status() === 409) continue;
@@ -136,7 +130,7 @@ export async function seedWorklistEntries(
     requiresPickupAddress: false,
     isActive: true,
   });
-  await setResourceRequirements(page, service.serviceId, [
+  const saved = await setResourceRequirements(page, service.serviceId, [
     {
       type: 'ROOM',
       selectionMode: autoAny ? 'AUTO_ANY' : 'CUSTOMER_CHOICE',
@@ -145,7 +139,10 @@ export async function seedWorklistEntries(
     },
   ]);
 
-  const picks = autoAny ? [] : [roomPick(service.serviceId, first.id)];
+  const requirementId = requirementIdOf(saved, 'ROOM');
+  const picks = autoAny
+    ? []
+    : [{ serviceId: service.serviceId, requirementId, resourceId: first.id }];
   const firstSlot = await findFirstSlot(page, service.serviceId, picks);
   const free = (await slotsOnDate(page, service.serviceId, firstSlot.date, picks)).map(
     (slot) => slot.startsAt,
@@ -158,7 +155,7 @@ export async function seedWorklistEntries(
     // One hour apart is two slots; skip ahead so two seeded bookings never overlap.
     const created = await bookOnResource(page, {
       serviceId: service.serviceId,
-      ...(autoAny ? {} : { resourceId: first.id }),
+      ...(autoAny ? {} : { pick: { requirementId, resourceId: first.id } }),
       contactName,
       candidates: free.slice(next),
     });

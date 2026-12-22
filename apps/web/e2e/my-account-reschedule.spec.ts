@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { ResourceSelectionItem } from '@ikaro/types';
+import type { ResourceSelectionQueryItem } from '@ikaro/types';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import {
   createApprovedBookingAt,
@@ -9,6 +9,7 @@ import {
   deactivateResource,
 } from './helpers/booking';
 import {
+  bodySelections,
   MANAGER_EMAIL,
   seedChoiceService,
   parseRange,
@@ -60,7 +61,7 @@ const toMinutes = (label: string): number => {
 async function firstSlotFromDay(
   page: Page,
   serviceId: string,
-  picks: readonly ResourceSelectionItem[],
+  picks: readonly ResourceSelectionQueryItem[],
   fromDay: number,
 ): Promise<{ readonly date: string; readonly startsAt: string }> {
   for (let offset = fromDay; offset < fromDay + 10; offset += 1) {
@@ -284,10 +285,9 @@ test.describe('customer my-account: reschedule a booking (M23-S30, UC-069)', () 
     await loginAsStaff(page, MANAGER_EMAIL, TENANT_SLUG);
     const seeded = await seedChoiceService(page);
     const [staffA] = seeded.resourceIds as [string, string];
-    const pick: ResourceSelectionItem = {
+    const pick: ResourceSelectionQueryItem = {
       serviceId: seeded.serviceId,
-      legIndex: null,
-      resourceType: 'STAFF',
+      requirementId: seeded.requirementId,
       resourceId: staffA,
     };
 
@@ -300,7 +300,7 @@ test.describe('customer my-account: reschedule a booking (M23-S30, UC-069)', () 
         contactEmail: customerEmail,
         scheduledAt: slot.startsAt,
         serviceIds: [seeded.serviceId],
-        resourceSelections: [pick],
+        resourceSelections: bodySelections([pick]),
       });
       await loginAsCustomer(page, customerEmail, TENANT_SLUG);
 

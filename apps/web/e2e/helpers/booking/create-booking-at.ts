@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { ResourceSelectionItem } from '@ikaro/types';
+import type { RequirementResourceSelectionItem } from '@ikaro/types';
 import { loginAsCustomer } from '../auth/customer-login';
 import { WEB_INTERNAL_KEY } from '../auth/shared';
 import { completeCustomerProfile } from '../customer';
@@ -13,7 +13,7 @@ export interface CreateApprovedBookingAtOptions {
   readonly contactEmail: string;
   readonly scheduledAt: string;
   readonly serviceIds: readonly string[];
-  readonly resourceSelections?: readonly ResourceSelectionItem[];
+  readonly resourceSelections?: readonly RequirementResourceSelectionItem[];
 }
 
 // An APPROVED customer booking at an exact slot with optional resource picks — the fixed-slot

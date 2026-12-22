@@ -23,28 +23,46 @@ async function expectOk(res: APIResponse, action: string): Promise<void> {
   }
 }
 
+// A requirement as the save returns it: the id a pick names it by (TD72).
+export interface SavedResourceRequirement {
+  readonly id: string;
+  readonly type: string;
+  readonly label: string | null;
+  readonly selectionMode: string;
+}
+
+// Returns the saved requirements, in the order sent, so a spec can pick resources by requirement id.
 export async function setResourceRequirements(
   page: Page,
   serviceId: string,
   resourceRequirements: readonly ResourceRequirementRequestItem[],
-): Promise<void> {
+): Promise<readonly SavedResourceRequirement[]> {
   const res = await page.request.patch(`${BFF_URL}/services/${serviceId}/resource-requirements`, {
     data: { resourceRequirements },
     headers: headers(),
   });
   await expectOk(res, 'set resource requirements');
+  const saved = (await res.json()) as { resourceRequirements: SavedResourceRequirement[] };
+  return saved.resourceRequirements;
 }
 
+export interface SavedServiceLeg {
+  readonly legIndex: number;
+  readonly resourceRequirements: readonly SavedResourceRequirement[];
+}
+
+// Returns the saved legs, so a spec can pick a leg's resource by requirement id.
 export async function setServiceLegs(
   page: Page,
   serviceId: string,
   legs: readonly ServiceLegRequestItem[],
-): Promise<void> {
+): Promise<readonly SavedServiceLeg[]> {
   const res = await page.request.put(`${BFF_URL}/services/${serviceId}/legs`, {
     data: { legs },
     headers: headers(),
   });
   await expectOk(res, 'set service legs');
+  return ((await res.json()) as { legs: SavedServiceLeg[] }).legs;
 }
 
 export async function setBookingPolicy(
@@ -110,4 +128,37 @@ export async function uploadServiceProfileImage(page: Page, fileName: string): P
   });
   await expectOk(upload, 'service-profile image upload');
   return filePath;
+}
+
+// The id of the saved requirement of this type (and label, when a service holds several of one type).
+export function requirementIdOf(
+  saved: readonly SavedResourceRequirement[],
+  type: string,
+  label: string | null = null,
+): string {
+  const match = saved.find((item) => item.type === type && item.label === label);
+  if (!match) throw new Error(`no saved ${type} requirement labelled ${String(label)}`);
+  return match.id;
+}
+
+// The id of the saved requirement of this type inside one leg of a journey.
+export function legRequirementIdOf(
+  legs: readonly SavedServiceLeg[],
+  legIndex: number,
+  type: string,
+): string {
+  const leg = legs.find((candidate) => candidate.legIndex === legIndex);
+  return requirementIdOf(leg?.resourceRequirements ?? [], type);
+}
+
+// The requirements a service holds now (e.g. after the manager saved them through the form), with
+// the ids a pick names them by. Needs an authenticated MANAGER session on page.request.
+export async function readSavedRequirements(
+  page: Page,
+  serviceId: string,
+): Promise<readonly SavedResourceRequirement[]> {
+  const res = await page.request.get(`${BFF_URL}/services/${serviceId}`, { headers: headers() });
+  await expectOk(res, 'read service');
+  const service = (await res.json()) as { resourceRequirements: SavedResourceRequirement[] };
+  return service.resourceRequirements;
 }
