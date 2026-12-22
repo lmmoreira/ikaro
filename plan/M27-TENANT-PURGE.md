@@ -1647,33 +1647,49 @@ Replace the interim "contact Ikaro" line (`discardInterim` in `BillingSummaryNot
 **Prototype references:** `journeys/manager/prototypes/billing/10-discard-trial-confirm.html`, `10b-discard-submitting.html`, `10c-discard-slug-mismatch.html`, `10d-discard-not-allowed.html`, `10e-discard-error.html`, `10f-discarding.html`, `dev-notes.md`.
 **Backend HTTP surface:** none (consumes S16b).
 **BFF endpoint spec:** none new (consumes `POST /v1/billing/discard`).
-**New migration / i18n keys / env vars / feature flags:** i18n keys in both `web.json` files under `dashboard.billing.discard.*` (the sibling is `dashboard.billing.cancel`); the existing `dashboard.billing.summary.discardInterim` key (line 3677 in both `web.json` files) is removed from both locales in the same change, together with `discardInterim` in `billing-view-model.ts` (type at line 96, `discardInterimOf` at line 228, assignment at line 255) and its spec assertions.
+**New migration / i18n keys / env vars / feature flags:** i18n keys in both `web.json` files under `dashboard.billing.discard.*` (the sibling is `dashboard.billing.cancel`); the existing `dashboard.billing.summary.discardInterim` key (line 3698 in both `web.json` files) is removed from both locales in the same change, together with `discardInterim` in `billing-view-model.ts` (type at line 98, `discardInterimOf` at line 242, assignment at line 270; replaced by `showDiscard`) and its spec assertions. The UC-127 A3 copy under `hotsite.ikaroTrial.alreadyUsed` (`restartHint`, line 705 in both files) changes too.
 
 **Files to create/modify:**
 - `apps/web/shared/lib/billing/feature-registry.ts` and spec — register `/dashboard/billing/discard`. Update `apps/web/features/billing/components/public/TrialAlreadyUsedNotice.tsx` and `TrialEntryFlow.tsx`, their specs and both locales for UC-127 A3. Use only the session’s verified `existingTenantSlug` only. Preserve contact-only behaviour for tax-only matches. Test that `TrialFormBanners.tsx` stays generic on an ambiguous submit rejection.
-- `apps/web/app/dashboard/billing/discard/page.tsx` (new; thin)
-- `apps/web/features/billing/components/DiscardTrialPage.tsx` (+ `.spec.tsx`) (new)
-- `apps/web/features/billing/components/BillingSummaryNotices.tsx` (+ spec) (modify — replace `discardInterim`), `apps/web/features/billing/model/billing-view-model.ts` (+ spec) (modify)
-- `apps/web/features/billing/hooks/useDiscardTrial.ts` (+ spec) (new), `apps/web/features/billing/api/billing.ts` (+ spec) (modify — `discardTrial`)
+- `apps/web/app/dashboard/billing/discard/page.tsx` (new; thin, tenant name from the session claims like `cancel/page.tsx`)
+- `apps/web/features/billing/components/DiscardTrialPage.tsx` (+ `.spec.tsx`) (new), with its sub-components `DiscardCopy.tsx`, `DiscardSlugField.tsx`, `DiscardClosing.tsx` (+ specs) (new, split to respect the 200-line `.tsx` function cap)
+- `apps/web/features/billing/components/ConfirmBlock.tsx`, `ConfirmPaneButtons.tsx` (+ specs) and `apps/web/features/billing/hooks/useFirstValue.ts` (+ spec) (new — extracted from `CancelSubscriptionPage.tsx`'s local `Block`, `CancelButtons` and `useFirstValue`), `apps/web/features/billing/components/CancelSubscriptionPage.tsx` (+ spec) (modify — uses them; behaviour unchanged, spec stays green)
+- `apps/web/features/billing/model/billing-summary-actions.ts` (+ spec) (modify — the outlined red "Descartar este teste" pane button after "Cancelar assinatura", `BILLING_DISCARD_HREF`) and `apps/web/features/billing/components/BillingSummaryTab.tsx` (+ spec) (modify — the `discard` label); `apps/web/features/billing/model/billing-view-model.ts` (+ spec) (modify — `discardInterim` replaced by `showDiscard`); `apps/web/features/billing/components/BillingSummaryNotices.tsx` (+ spec) (modify — the interim notice removed). `apps/web/features/billing/test/billing-test-data.ts` (verify-only: `canDiscard` default)
+- `apps/web/features/billing/hooks/useDiscardTrial.ts` (+ spec) (new), `apps/web/features/billing/hooks/useBillingSummary.ts` (+ spec) (modify — `invalidateBillingReads` takes an opt-in `refetch: false`), `apps/web/features/billing/api/billing.ts` (+ spec) (modify — `discardTrial`), `apps/web/features/billing/model/discard-outcome.ts` (+ spec) (new — refusal mapper and slug-equality helper)
 - `packages/i18n/locales/pt-BR/web.json`, `packages/i18n/locales/en/web.json` (modify)
-- `apps/web/e2e/billing-cancel-reactivate.spec.ts` or a new `apps/web/e2e/billing-discard.spec.ts` (new), `apps/web/e2e/helpers/billing/billing-page.ts` (modify — helper)
-- `journeys/manager/prototypes/billing/dev-notes.md`, `journeys/manager/billing.md` (modify — drop the "interim/deferred" notes)
+- `apps/web/e2e/billing-discard.spec.ts` (new; a separate spec because it destroys its throwaway tenant, so it cannot be a `test.step` of `billing-cancel-reactivate.spec.ts`), `apps/web/e2e/helpers/billing/billing-page.ts` (modify — `BillingPaneKey` gains `'discard'`)
+- `apps/web/proxy.ts` (verify-only: the `/dashboard/billing` prefix is already manager-only)
+- `journeys/manager/prototypes/billing/dev-notes.md` (drop the "interim/deferred" notes; correct the `10f` note at line 398 — the billing page stays reachable after the `200`), `journeys/manager/billing.md`, `journeys/guest/prototypes/ikaro-trial/dev-notes.md` (the `03c` "until M27" notes) (modify)
 
 **Acceptance criteria — product:**
-- [ ] A manager of a never-paid trial sees "Descartar este teste", confirms by typing the slug and ends on the "Descartando…" message; the billing page is no longer reachable afterwards.
+- [ ] A manager of a never-paid trial sees "Descartar este teste", confirms by typing the slug and ends on the "Descartando…" message; reopening the billing page shows the suspended page whose `SELF_DISCARD` banner names the erase date.
 - [ ] A tenant that cannot discard sees no button (and, if reached directly, the refusal in the action pane).
 - [ ] The page never promises an e-mail and states the 7-day residuals.
 - [ ] All copy in pt-BR and en; the old interim message is gone.
 
 **Acceptance criteria — technical:**
 - Unit (Vitest):
-  - [ ] `DiscardTrialPage`: slug mismatch blocks submit; submitting state; each refusal in the action pane; the `200` ends on the closing state without polling
-  - [ ] Notices render the button only when `canDiscard` is `true`; the interim line is removed. Verify existing-account guidance, tax-only match and ambiguous submit in both locales
+  - [ ] `DiscardTrialPage.spec.tsx`: a typed slug equal to `useTenant().tenantSlug` enables submit and a different one keeps it blocked with the field message; the submitting state ("Descartando…", field read-only, "Voltar" disabled)
+  - [ ] `DiscardTrialPage.spec.tsx`: `BILLING_DISCARD_NOT_ALLOWED`, `BILLING_PURGE_IN_PROGRESS`, the slug-mismatch `400` and a `5xx` each render in the action pane `FeedbackMessage` (no hand-written `role="alert"`); `canDiscard` false reached directly shows the refusal, not the form; a non-MANAGER session renders nothing and makes no request
+  - [ ] `DiscardTrialPage.spec.tsx` (pt-BR and en): the `200` ends on the static closing message built from the response's `purgeAt` in the tenant timezone, with a sign-out link; the copy never promises an e-mail, states the 7-day residuals, and for a tenant already suspended for more than 24 hours states the `purgeAt` date, never a fresh 24 hours
+  - [ ] `discard-outcome.spec.ts`: each error code maps to its refusal kind; the slug-equality helper
+  - [ ] `billing-summary-actions.spec.ts`, `billing-view-model.spec.ts`, `BillingSummaryNotices.spec.tsx`: the discard pane button exists only when `canDiscard` is `true`, after "Cancelar assinatura"; the interim line and `discardInterim` are gone
+  - [ ] `TrialAlreadyUsedNotice.spec.tsx`, `TrialEntryFlow.spec.tsx` (both locales): the sign-in guidance appears only with the verified `existingTenantSlug`; a tax-only refusal stays contact-only and shows no slug; `TrialFormBanners.spec.tsx`: an ambiguous submit rejection stays generic
+  - [ ] `feature-registry.spec.ts`: `/dashboard/billing/discard` is listed in `UNGATED_ROUTES`; `CancelSubscriptionPage.spec.tsx` stays green after the extraction
+- Hook:
+  - [ ] Negative guarantee (`useDiscardTrial.spec.tsx`): with a mounted `useBillingSummary` observer, no summary request is made after the `200` (the reads are only marked stale, `refetch: false`); reopening the billing page reads fresh
 - E2E:
-  - [ ] Playwright: a fresh never-paid tenant discards by typing its slug and lands on the closing message (using the throwaway-tenant helper; the erasure itself is verified in S24)
-- [ ] Negative guarantee: no polling of the billing summary after the `200` (hook spec)
+  - [ ] Playwright (`billing-discard.spec.ts`): a fresh never-paid tenant opens the Resumo, uses the pane button, types its slug and lands on the closing message (using the throwaway-tenant helper; the erasure itself is verified in S24)
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-22):**
+- **Pattern:** plain composition following `CancelSubscriptionPage` (an action page, a mutation hook, the action pane for feedback) — force: the discard page is the second consumer of the cancel page's `Block`, button pair and `useFirstValue`, so they are extracted inside `features/billing` (decided by: user, option A) instead of copied. No new `ui/` component: three confirm pages exist (`CancelSubscriptionPage`, `DeactivateConfirmPage`, the customer `ConfirmPage`) but are drawn differently, and the UI layer model in `docs/ENGINEERING_RULES_FRONTEND.md` promotes a frame only when 3 or more places draw it the same way.
+- **Decisions:** 1. The "Descartar este teste" button lives in the action pane built by `billing-summary-actions.ts`, beside "Cancelar assinatura", not in `BillingSummaryNotices` (evidence: `journeys/manager/prototypes/billing/dev-notes.md:90`; author). 2. After the `200` the hook marks the billing reads stale without refetching (`refetch: false`); a plain `invalidateBillingReads` would refetch a mounted summary observer and break "no summary request after the 200" (reviewer-accepted, `apps/web/features/billing/hooks/useBillingSummary.ts:39`). 3. The product criterion "the billing page is no longer reachable" is corrected: the page stays reachable under the `MANAGER_BILLING` policy and shows the `SELF_DISCARD` banner (reviewer-accepted; `docs/USE_CASES.md` UC-141). 4. UC-127 A3 stays in this story as sign-in guidance only: the dashboard login accepts only `tenantSlug` (`apps/web/app/dashboard/login/page.tsx:7`), so there is no return path to the discard page and the copy tells the manager to open Assinatura (evidence). 5. The closing copy is built from `purgeAt` ("first daily run at or after 24 hours"), with no e-mail promise and no exact execution time (evidence: this story's description).
+- **Design review:** `DiscardTrialPage` → `useDiscardTrial` + `discard-outcome` → `bffClient` `discardTrial`; no port, plain HTTP through the existing client · second adapter n/a · likely next changes: a third billing confirm page reuses `ConfirmBlock`/`ConfirmPaneButtons` (1 new file); an operator-side delete confirm reuses the slug field (extract it, 2 files). Not a hot path.
+- **Out of scope / Non-goals:** backend and BFF (S16b owns them), the purge sweep, operator screens, a new `ui/` primitive, any polling of the summary, a deep link from sign-in to the discard page (the login has no return path).
+- **Independent review:** Codex, 1 round, `BLOCKED_NEEDS_DECISION` (0 critical, 2 important accepted, 2 questions dropped, the open sign-up navigation point settled by the login evidence above); no second round because the rework was small and backed by code evidence.
+- **Not verified:** the throwaway-tenant helper options in `apps/web/e2e/helpers/billing/provisioning.ts` for a never-paid tenant; which sign-out link component the closing message reuses (`Sidebar.tsx` and `MoreSheet.tsx` have one); whether `docs/API_CONTRACTS.md` needs an edit.
 
 ---
 
