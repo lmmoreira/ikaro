@@ -8,7 +8,7 @@
 - **Created**: 2026-12-16
 - **Discovered**: Product review of the service CRUD resource section: a photo studio service needs "1 lighting kit and 1 camera", and Ikaro can only model "1 equipment among these".
 - **Prototypes**: drawn 2026-12-16 for Stories 2, 5, 6 and 7 (photo studio example, "Lume Studio"), referenced in each story; all eight are now marked built in their journeys.
-- **Decision status**: Stories 0 to 7 are merged and their open decisions resolved; Story 8 (the end-to-end follow-up and the locale cleanup) awaits `/story-discovery`.
+- **Decision status**: Stories 0 to 7 are merged and their open decisions resolved; Story 8 (the end-to-end follow-up and the locale cleanup) was discovered 2026-12-22 and is ready to implement.
 - **Related**: `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` § 6. Historical audit trail, item 19 (the decision this TD reverses), `docs/DOMAIN_MODEL.md` (`ResourceRequirement`, `ServiceLeg`), `docs/BUSINESS_LOGIC_REFERENCE.md` § selectionMode resolution algorithm, `docs/LOCK_CATALOG.md`, `docs/DATABASE_SCHEMA.md` (booking schema requirement, assignment and occupancy tables), `docs/API_CONTRACTS.md` (services, resource-options, bookings, recurring), `docs/USE_CASES.md` UC-050, UC-051, UC-052, UC-056, UC-061, UC-064, UC-065, UC-069, UC-070, UC-071.
 
 ## Problem
@@ -721,24 +721,41 @@ Add the missing same-type steps to the studio journey, then delete the dead loca
 **New migration / i18n keys / env vars / feature flags:** none new; the `booking.detailCards.resourceType` object removed from both locales.
 
 **Files to create/modify:**
-- `apps/web/e2e/photo-studio-journey.spec.ts` (new steps; the spec holds steps only, flows live in helpers)
-- `apps/web/e2e/helpers/recurring-schedule.ts`, `apps/web/e2e/helpers/recurring-staff-create.ts` (a same-type pick helper if the existing form helpers assume one pick per type; grep first, reuse before adding)
-- `apps/web/e2e/helpers/booking/` (the staff new-booking helper, same rule)
-- `packages/i18n/locales/en/web.json`, `packages/i18n/locales/pt-BR/web.json`
+- `apps/web/e2e/photo-studio-journey.spec.ts` (modify: the steps below; the spec holds steps only)
+- `apps/web/e2e/staff-new-booking.spec.ts` (modify: one `test.step` in the same-type test at line 163)
+- `apps/web/e2e/helpers/recurring-schedule.ts` (modify: a group locator by title; `FormPattern.picks` by resource id already serves several groups)
+- `apps/web/e2e/helpers/recurring-staff-create.ts`, `apps/web/e2e/helpers/booking/staff-new-booking.ts` (verify-only: reused as they are)
+- `apps/web/features/booking/components/recurring/NewRecurringScheduleResources.spec.tsx` (verify-only: existing same-type unit coverage, lines 243-269)
+- `packages/i18n/locales/en/web.json`, `packages/i18n/locales/pt-BR/web.json` (remove the object `booking.detailCards.resourceType`)
 
 **Acceptance criteria — product:**
-- [ ] A customer can request a recurring schedule for the studio service with a pick per requirement; a missing pick is shown under its own group and blocks the request.
+- [ ] A customer can request a recurring schedule for the studio service with a pick per requirement.
 - [ ] The renewal of that schedule opens with each pick in its own group.
 - [ ] A staff member can create a recurrence and a one-off booking for the studio service, and both name the two requirements by their labels.
+- [ ] When one requirement's pool is empty, that group says so and blocks the request, and the other group stays usable (the "pick one" message cannot show in a browser: a pick is null only for an empty pool, which disables the review button).
 - [ ] No visible text changes anywhere (the removed keys have no consumer).
 
 **Acceptance criteria — technical:**
+- E2E, `photo-studio-journey.spec.ts`, steps in this order:
+  - "a customer requests a recurring schedule through the form": two `new-schedule-resource` groups titled `Equipamento · <label>`; pick kit B and camera B; `review-resource` and `review-resource-1` name both labelled lines and items; confirm gives `recurring-schedule-pending`; `listMySchedules` shows `resourceAssignments` pairing each `requirementId` with its resource.
+  - "the renewal opens with each pick in its own group": the manager approves (`approveScheduleViaApi`), the customer ends it (`endScheduleViaApi`), `?renewFrom=<id>` opens with kit B checked in the kit group and camera B in the camera group (not the first options, so a first-option fallback fails).
+  - "staff create a recurrence": `startRecurrenceFromMenu`, `chooseCustomerForRecurrence` (customer from `seedCustomerWithPhone`), one group per requirement, kit B and camera B, `createStaffThroughForm`, `staff-schedule-outcome[data-outcome=ACTIVE]` names both labelled rows.
+  - These three run before the existing "deactivating kit A" step; the schedules they create are ended in the `finally`.
+  - Last step, after the guest step: deactivate both cameras; in the staff and customer forms the camera group shows `new-schedule-resource-empty`, the kit group stays selectable, and `new-schedule-create` / `new-schedule-review` are disabled.
+- E2E, `staff-new-booking.spec.ts:163`: a step after the booking is created opens `/dashboard/bookings/<id>` and asserts `booking-resources-card` names both labelled rows with their items.
 - Unit: `locale-key-parity.spec.ts` stays green; a grep of `apps/web` and `packages` finds no `detailCards.resourceType` consumer before and after.
-- E2E: the four named steps above, added to `photo-studio-journey.spec.ts`, each asserting its labelled rows by `data-testid`; the existing specs are not duplicated (grep `apps/web/e2e` for each route and test id before adding a step).
-- Non-goals: the id-less leftover in recurring approval (a stored pick that never had a requirement id; unit-covered, unreachable in a browser without hand-crafted rows); the stale or unknown-requirement refusal (already covered in `booking-chosen-resource.spec.ts`); the kept-pick prefix for a leg pick or several services (covered by `RescheduleKeptPicks.spec.tsx`; add a step to `my-account-reschedule.spec.ts` only if discovery finds a leg seed already in that spec); any production code change.
-- [ ] The extended spec passes twice locally (`pnpm infra:e2e`) and in CI.
+- Non-goals: the "pick one" message (unit-covered, `NewRecurringScheduleResources.spec.tsx:243`); the id-less leftover in recurring approval; the stale or unknown-requirement refusal (`booking-chosen-resource.spec.ts`); the kept-pick prefix for legs or several services (`RescheduleKeptPicks.spec.tsx`); any production code change.
+- [ ] The extended specs pass twice locally (`pnpm infra:e2e`) and in CI; the journey's `test.setTimeout` is raised to what the measured run needs.
 - [ ] Coverage ≥80% on changed code
 - [ ] `tsc --noEmit` clean, lint clean
+
+**Resolved during story-discovery (2026-12-22):**
+- **Pattern:** none: plain composition of the existing E2E helpers as named `test.step`s of one journey; force: the studio seed (two services' requirements, four equipment items, policy) is the only expensive part and exists only there.
+- **Decisions:** 1. The AC "a missing pick is shown under its own group" becomes the empty-pool state (decided by: user; evidence `NewRecurringScheduleResources.tsx:63`, `recurring-pattern-dirty.ts:12`). 2. The staff one-off detail step goes into `staff-new-booking.spec.ts:163`, not the journey (decided by: user; that test already drives the same-type picker). 3. Keep one last empty-pool E2E step, proving only that the real options endpoint drops deactivated resources per requirement (decided by: user; group-level behaviour is unit-covered). 4. Renewal stores kit B and camera B because `renewalPicks` falls back to the first option (author, `recurring-schedule-renewal.ts:14-60`). 5. Order: steps needing kit A and camera A come before the kit A deactivation; the camera deactivation comes after the guest step (author, `photo-studio-journey.spec.ts:241,269`).
+- **Design review:** n/a: test code only. Likely next changes: a third same-type requirement adds a pick id and no helper file; a leg-based same-type journey is a new spec reusing the helpers.
+- **Out of scope / Non-goals:** as listed under technical criteria.
+- **Independent review:** Codex, 2 rounds, both partial (reviewer left items unverified); final VERDICT BLOCKED_NEEDS_DECISION with no Critical or Important finding open; one finding accepted (existing same-type unit coverage, `NewRecurringScheduleResources.spec.tsx:259`).
+- **Not verified:** wording of `journeys/**/dev-notes.md` for 13i/13j/09d; whether the staff form's customer needs a phone beyond `seedCustomerWithPhone`; the journey's total runtime; that schedule cleanup in the `finally` ends the staff-created schedule (`endScheduleViaApi` ends as the signed-in customer).
 
 ## Open decisions (resolved at each story's `/story-discovery`, not here)
 
