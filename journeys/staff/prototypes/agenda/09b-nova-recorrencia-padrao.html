@@ -80,7 +80,6 @@
       #padrao           serviço sem requisito de recurso (ou só o local padrão) → NENHUM campo de recurso (TD49 Story 3)
       #pacote           pacote: 1 CUSTOMER_CHOICE (profissional) + 1 automático (sala) → um grupo + uma linha informativa (13h A)
       #pacote-duas      pacote com dois CUSTOMER_CHOICE (profissional e sala) → dois grupos (13h A2)
-      #pacote-falta     um grupo sem escolha → erro sob o grupo, "Criar recorrência" bloqueado (13h C)
       #opcoes           opções de um grupo carregando / com erro / vazias → bloqueia sem esconder os outros grupos (13h H)
       #erros            validação antes do envio: dia da semana e data final além do prazo (13e A, A3)
       #recusa           primeira ocorrência no passado (422 BOOKING_SCHEDULED_IN_PAST), acima do formulário, padrão mantido (13e A4)
@@ -261,7 +260,7 @@
                 <option>Lavagem completa — 1 hora · R$ 80,00</option>
                 <option>Polimento — 2 horas · R$ 150,00 (requer aprovação)</option>
               </select>
-              <select class="form-input" id="service-pacote" data-v="pacote pacote-duas pacote-falta opcoes">
+              <select class="form-input" id="service-pacote" data-v="pacote pacote-duas opcoes">
                 <option>Consulta com sala — 1 hora · R$ 150,00</option>
                 <option>Sessão de fisioterapia — 1 hora · R$ 120,00 (requer aprovação)</option>
               </select>
@@ -305,19 +304,6 @@
               <label class="choice on"><input type="radio" name="room-b" checked> Sala Aurora</label>
               <label class="choice"><input type="radio" name="room-b"> Sala Horizonte</label>
               <p class="field-hint">Os dois ficam reservados toda semana.</p>
-            </div>
-
-            <!-- Bundle (13h C): a group without a pick -->
-            <div class="field" data-v="pacote-falta">
-              <span class="group-title">Profissional</span>
-              <label class="choice invalid"><input type="radio" name="staff-c"> Dr. Paulo</label>
-              <label class="choice invalid"><input type="radio" name="staff-c"> Dra. Lia</label>
-              <p class="fb-field-msg" id="staff-c-error">Escolha um profissional.</p>
-            </div>
-            <div class="field" data-v="pacote-falta">
-              <span class="group-title">Sala</span>
-              <label class="choice on"><input type="radio" name="room-c" checked> Sala Aurora</label>
-              <label class="choice"><input type="radio" name="room-c"> Sala Horizonte</label>
             </div>
 
             <!-- Bundle (13h H): one group failed to load, another has no options; the rest stays visible -->
@@ -370,7 +356,7 @@
 
           <div class="notice" data-form>
             <strong>Como funciona</strong>
-            <p class="meta">Verificamos todas as ocorrências do período (horário de funcionamento, fechamentos e outras reservas); se alguma não estiver disponível, nada é criado. <span data-v="pacote pacote-duas pacote-falta opcoes">Em um serviço com mais de um recurso, todos precisam estar livres em todas as datas. </span>A recorrência fica na conta de Ana Costa, que poderá pular, reagendar ou encerrar, e ela recebe um e-mail quando a recorrência ficar ativa.</p>
+            <p class="meta">Verificamos todas as ocorrências do período (horário de funcionamento, fechamentos e outras reservas); se alguma não estiver disponível, nada é criado. <span data-v="pacote pacote-duas opcoes">Em um serviço com mais de um recurso, todos precisam estar livres em todas as datas. </span>A recorrência fica na conta de Ana Costa, que poderá pular, reagendar ou encerrar, e ela recebe um e-mail quando a recorrência ficar ativa.</p>
             <p class="meta" data-v="simples recusa sem-ocorrencia erros padrao" style="margin-top:0.5rem;">Mesmo que o serviço exija aprovação (marcado "requer aprovação"), a recorrência criada por você já nasce ativa: a equipe é quem aprova.</p>
           </div>
 
@@ -409,9 +395,9 @@
   </div>
 
   <script>
-    var VARIANTS = ['simples','padrao','pacote','pacote-duas','pacote-falta','opcoes','erros','recusa','sem-ocorrencia','sem-servicos','sem-elegivel'];
+    var VARIANTS = ['simples','padrao','pacote','pacote-duas','opcoes','erros','recusa','sem-ocorrencia','sem-servicos','sem-elegivel'];
     var NO_FORM = ['sem-servicos','sem-elegivel'];       // the explanation replaces the form and the submit button
-    var BLOCKED = ['pacote-falta','opcoes'];             // the form shows but "Criar recorrência" cannot be pressed
+    var BLOCKED = ['opcoes'];             // the form shows but "Criar recorrência" cannot be pressed
     function applyVariant() {
       var h = location.hash.replace('#','');
       var v = VARIANTS.indexOf(h) >= 0 ? h : 'simples';

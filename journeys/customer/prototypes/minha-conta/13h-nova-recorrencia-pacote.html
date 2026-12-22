@@ -104,7 +104,7 @@
         informativa, somente leitura ("escolhida automaticamente").
       - Um serviço tem no máximo UM requisito por tipo de recurso (índice único no banco), então o tipo identifica o requisito: dois
         profissionais, por exemplo, não existem num mesmo serviço e os grupos nunca precisam de número.
-      - Cada grupo é obrigatório: sem escolha, o erro aparece sob o grupo e o envio é bloqueado (estado C).
+      - Todo grupo abre com o primeiro item selecionado, então nenhum fica sem escolha; só um grupo sem opções bloqueia o envio (estado H).
     COMPOSIÇÕES QUE O SERVIDOR ACEITA E O QUE O FORMULÁRIO MOSTRA (todo requisito tem quantidade 1; sem legs, sem endereço de coleta):
       | Requisitos do serviço                                              | Formulário                                                    | Política derivada       |
       | nenhum, ou só o local padrão (NONE)                                | nenhum campo de recurso (tela 13)                             | RESOLVE_PER_OCCURRENCE  |
@@ -234,19 +234,6 @@
           <p class="meta">Todos os requisitos são de escolha do cliente: um grupo para cada, na ordem do serviço. A política é FIXED_ASSIGNMENT e o pedido leva duas escolhas.</p>
         </div>
 
-        <div class="panel" id="sem-escolha">
-          <span class="tag-proposal">Estado C · falta escolher</span>
-          <div class="card">
-            <div class="field" style="margin-bottom:0;">
-              <span class="form-label">Profissional</span>
-              <label class="choice"><input type="radio" name="c-staff" aria-invalid="true" aria-describedby="c-staff-error"> Marina Alves</label>
-              <label class="choice"><input type="radio" name="c-staff" aria-invalid="true" aria-describedby="c-staff-error"> Rafael Costa</label>
-              <p class="fb-field-msg" id="c-staff-error">Escolha o profissional.</p>
-            </div>
-          </div>
-          <p class="meta">Cada grupo é obrigatório: o erro aparece sob o grupo que está sem escolha, o grupo recebe o foco e o botão "Revisar" não avança.</p>
-        </div>
-
         <div class="panel" id="tudo-automatico">
           <span class="tag-proposal">Estado D · tudo automático (profissional e sala escolhidos pelo sistema)</span>
           <div class="card">
@@ -340,7 +327,6 @@
         <div class="proto-only">
           <strong>Variantes (só no protótipo):</strong><br>
           <a href="#duas-escolhas">A2 · dois de escolha</a>
-          <a href="#sem-escolha">C · falta escolher</a>
           <a href="#tudo-automatico">D · tudo automático</a>
           <a href="#equipamento-pool">E · conjunto de unidades</a>
           <a href="#local-profissional">F · local + profissional</a>
