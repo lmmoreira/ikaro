@@ -113,7 +113,7 @@
                fed by booking/components/recurring/resource-recap.ts (buildResourceRecap -> ResourceRecapRow { key, label, value })  (BUILT — TD72 Story 7)
     PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/new/page.tsx  (EXISTS) — step 2 of the same route · UC-070
     BASE:       13b-nova-recorrencia-revisar.html (#pacote). A recap tem UMA linha por requisito visível: o escolhido pelo cliente pelo nome do recurso, o automático como
-                "Escolhida/Escolhido automaticamente". Hoje as chaves são `choice-${type}` / `auto-${type}` e o rótulo é o título do tipo — dois EQUIPMENT colidem.
+                "Escolhida/Escolhido automaticamente". Antes as chaves eram `choice-${type}` / `auto-${type}` e o rótulo era o título do tipo — dois EQUIPMENT colidiam.
                 Com TD72 a chave é o id do requisito e o rótulo "{tipo} · {rótulo}".
     EXAMPLE:    tenant "Lume Studio", serviço "Ensaio Fotográfico" (R$ 350, 60 min), padrão toda terça 10:00, 18 ago -> 10 nov 2026 (13 reservas).
     CODE vs 13b (corrigido só aqui): o código desenha um <dl> de "fatos" (rótulo pequeno em maiúsculas + valor, lado a lado a partir de 640 px), o título com a linha "Passo 2 de 2 · Revisar"

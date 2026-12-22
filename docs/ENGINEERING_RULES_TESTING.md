@@ -501,3 +501,9 @@ A zero-length assertion passes for the wrong reason as easily as the right one. 
 - **Read the same sink the world wires**: `world.outbox.published` for an in-memory outbox, the `shared.outbox` table only where the real `TypeOrmOutboxPublisher` is wired. Check how the world constructs the publisher before writing the query.
 - **Show the assertion can fail**: before trusting an absence check, run it once against a case where the thing is present (or delete the production line and see it go red). A "no X happened" test with no matching "X happens" test beside it is the shape that hides this.
 - Same trap for any "nothing was written" check on a table, a file or a queue the test setup replaces with a fake.
+
+## A web spec that joins by `requirementId` gives both sides the same id — `requirementOf` mints a fresh one on every call
+
+`requirementOf` and `choiceRequirement` (`apps/web/requirement-test-utils.ts`, re-exported from `test-utils.tsx`) return a requirement with a new generated `requirementId` each time, which is right for a spec that only needs a valid one. A spec whose code joins two things by that id (a leg's requirement to its options entry, a pick to its requirement, an assignment to its row) must set the same id on both, for example `{ ...choiceRequirement('STAFF'), requirementId: 'requirement-1' }` beside an options entry named `requirement-1`; otherwise the join finds nothing and the test fails with an empty result, far from its cause. After changing a join to use the id, run the whole `apps/web` suite: the specs that fail are the fixtures that never agreed.
+
+Real incident: TD72-S07, round 3: `BookingForm.s11b.spec.tsx` failed in CI after `basket-lines.ts` joined legs by id, because its leg fixtures and options entries carried unrelated ids; the same fixture mismatch had just been fixed in `basket-lines.spec.ts`, and only the model folder had been run locally.

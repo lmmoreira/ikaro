@@ -41,9 +41,9 @@
                + RescheduleKeptPicks      apps/web/features/customer/components/my-account/RescheduleKeptPicks.tsx  (BUILT — TD72 Story 7)
     PAGE:       apps/web/app/[slug]/my-account/bookings/[id]/reschedule/page.tsx  (EXISTS) — inside CustomerShell (SaaS design system, no --ba-*).
     BASE:       15b-reagendar-escolhas-mantidas.html — same screen, same slots, same action pane. Only the "Mantido no novo horário" card changes.
-    WHAT CHANGES (TD72): a service may now have SEVERAL requirements of one type, each with a tenant-entered LABEL. Today RescheduleKeptPicks keys each row by
-                `${serviceName}-${legIndex}-${resourceType}-${resourceName}` and titles it with the type only (`resourcePicker.sectionTitle.<TYPE>`), so two
-                EQUIPMENT picks would read "Equipamento" twice. Each kept pick is now keyed by its requirement id and titled by its label.
+    WHAT CHANGED (TD72): a service may now have SEVERAL requirements of one type, each with a tenant-entered LABEL. RescheduleKeptPicks used to key each row by
+                `${serviceName}-${legIndex}-${resourceType}-${resourceName}` and to title it with the type only (`resourcePicker.sectionTitle.<TYPE>`), so two
+                EQUIPMENT picks would read "Equipamento" twice. Each kept pick is keyed by its requirement id and titled by its label.
     DATA:       the booking read's `reschedule.keptPicks` entries gain `requirementId` and `requirementLabel` (TD72); the rest of the block is unchanged.
     EXAMPLE:    tenant "Lume Studio", service "Ensaio Fotográfico" (R$ 350, 60 min) with four requirements:
                 Profissional "Fotógrafo" = Rafael Lima (CUSTOMER_CHOICE) · Sala = Estúdio de fotografia (automática, sem escolha do cliente) ·

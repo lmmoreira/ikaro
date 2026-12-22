@@ -76,7 +76,7 @@
     COMPONENT: NewRecurringScheduleForStaff > RecurringScheduleFields > ResourceFields (+ ResourceField / AutoResourceLine)
     FILE:       apps/web/features/booking/components/dashboard/bookings/recurring/NewRecurringScheduleForStaff.tsx  (EXISTS)
                 apps/web/features/booking/components/recurring/RecurringScheduleFields.tsx, NewRecurringScheduleResources.tsx,
-                NewRecurringScheduleServiceFields.tsx, resource-recap.ts  (EXISTS — group per requirement keyed by TYPE)
+                NewRecurringScheduleServiceFields.tsx, resource-recap.ts  (BUILT — group per requirement keyed by requirementId)
     PAGE:       apps/web/app/dashboard/bookings/recurring/new/page.tsx  (EXISTS)
     STATUS:     BUILT — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (TD72-S07)
     UC cobertos: UC-070 (staff variant)
@@ -90,12 +90,12 @@
       #missing-pick   the second equipment group has no pick: error under THAT group, "Criar recorrência" blocked
       #empty-pool     the Câmera pool has no option: the group says so; the other groups stay visible; submit blocked
 
-    WHAT CHANGES FROM TODAY (TD72 Story 7):
+    WHAT CHANGED (TD72 Story 7):
       - Group title = "{type} · {label}" (text.bundleTitle(line) gains the requirement label), not just the type.
-      - Today `optionsForChoice` finds the options by TYPE (`entries.find(e => e.resourceType === line.type)`), so two equipment groups
-        would both show the first equipment pool; after TD72 the options entry is read by requirementId, one pool per group.
-      - React keys `auto-${type}` / `choice-${type}` (ResourceFields, buildResourceRecap) collide for the two equipment lines: key by requirementId.
-      - The body sends resourceSelections: [{ requirementId, resourceId }] (was { resourceType, resourceId }); one per CUSTOMER_CHOICE requirement.
+      - `optionsForChoice` used to find the options by TYPE (`entries.find(e => e.resourceType === line.type)`), so two equipment groups
+        would both have shown the first equipment pool; now the options entry is read by requirementId, one pool per group.
+      - React keys `auto-${type}` / `choice-${type}` (ResourceFields, buildResourceRecap) collided for the two equipment lines: they are keyed by requirementId.
+      - The body sends resourceSelections: [{ requirementId, resourceId }] (it was { resourceType, resourceId }); one per CUSTOMER_CHOICE requirement.
       - The same resource cannot fill two requirements: a resource in both pools is offered in each, and picking it in one disables it in the other
         (server rule, "taken" set in recurring-booking-schedule-eligibility.helpers.ts); the screen shows the pools as disjoint.
     The staff are exempt from the minimum notice (UC-070 A10), never from the past. Direct creation, no review step.

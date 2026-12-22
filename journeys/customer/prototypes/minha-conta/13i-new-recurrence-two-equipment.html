@@ -104,7 +104,7 @@
                ResourceField = PillSelect, AutoResourceLine) · model/recurring-requirements.ts · use-requirement-text.ts  (BUILT — TD72 Story 7)
     PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/new/page.tsx  (EXISTS) · UC-070
     BASE:       13h-nova-recorrencia-pacote.html. Dias, horário, duração e período são idênticos.
-    WHAT CHANGES (TD72): hoje o título de cada grupo é o do TIPO (`booking.resourcePicker.sectionTitle.<TYPE>`), a chave React é `choice-${type}` e o corpo do pedido é
+    WHAT CHANGED (TD72): antes o título de cada grupo era o do TIPO (`booking.resourcePicker.sectionTitle.<TYPE>`), a chave React era `choice-${type}` e o corpo do pedido era
                `{ resourceType, resourceId }` — dois EQUIPMENT colidiriam. Com TD72 cada requisito de escolha do cliente é um grupo, na ordem do serviço, titulado
                "{tipo} · {rótulo}" e identificado pelo id do requisito; o corpo envia `{ requirementId, resourceId }`. O requisito automático continua só uma linha informativa.
     EXAMPLE:   tenant "Lume Studio", serviço "Ensaio Fotográfico" (1 hora · R$ 350,00): Profissional "Fotógrafo" (escolha) · Sala (automática) ·

@@ -83,8 +83,8 @@
   <!--
     COMPONENT: RecurringScheduleApprovalDetail > RecurringScheduleRequestSummary
     FILE:       apps/web/features/booking/components/dashboard/bookings/recurring/RecurringScheduleApprovalDetail.tsx  (EXISTS)
-                apps/web/features/booking/components/dashboard/bookings/recurring/RecurringScheduleRequestSummary.tsx  (EXISTS — one SummaryRow per requirement, labelled by TYPE)
-                apps/web/features/booking/model/recurring-approval.ts  (buildResourceRows: picks consumed per type in requirement order)
+                apps/web/features/booking/components/dashboard/bookings/recurring/RecurringScheduleRequestSummary.tsx  (BUILT — one SummaryRow per requirement, labelled "{type} · {label}")
+                apps/web/features/booking/model/recurring-approval.ts  (buildResourceRows: each pick matched to its requirement by requirementId, then an id-less leftover by type)
     PAGE:       apps/web/app/dashboard/bookings/recurring/[id]/page.tsx  (EXISTS)
     STATUS:     BUILT — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (TD72-S07)
     UC cobertos: UC-071
@@ -93,12 +93,12 @@
     Service "Ensaio Fotográfico": Profissional "Fotógrafo" = Rafael Lima, Sala (automatic), Equipamento "Kit de iluminação" = Kit Softbox,
     Equipamento "Câmera do estúdio" = Câmera full frame A.
 
-    WHAT CHANGES FROM TODAY (TD72 Story 7):
+    WHAT CHANGED (TD72 Story 7):
       - The row label is "{type} · {label}" instead of the bare type, so the two equipment rows are told apart.
       - Each row is built from the schedule's resourceAssignments by requirementId (returned with requirementLabel, TD72 Story 3 item 5),
-        not by consuming the picks per type in requirement order (buildResourceRows' `remaining` queue).
+        no longer by consuming the picks per type in requirement order (buildResourceRows' `remaining` queue); an id-less leftover of the same type is taken only after every exact id.
       - An automatic requirement keeps "Resolvido a cada ocorrência" and its own label (here, Sala has no label of its own to show).
-      - React key `${row.type}-${index}` becomes the requirement id.
+      - React key `${row.type}-${index}` became the requirement id.
     Everything else (banner, customer card, "O que acontece", sheets) is unchanged from 08.
   -->
 

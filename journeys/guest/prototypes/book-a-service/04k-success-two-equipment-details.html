@@ -36,7 +36,7 @@
 </head>
 <body>
   <!--
-    COMPONENT: ConfirmationStep (status = success) + BookingSubmittedDetails  apps/web/features/booking/components/public/BookingSubmittedDetails.tsx  (EXISTS; labelled lines are GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6)
+    COMPONENT: ConfirmationStep (status = success) + BookingSubmittedDetails  apps/web/features/booking/components/public/BookingSubmittedDetails.tsx  (BUILT — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 6)
     VARIANT OF: 04f-success-details-resources.html, redrawn from the built JSX (04f uses a flex-row card; the code is a bordered <section> with an <h3>, the name in bold, the price/duration line in the primary colour, one "Label: name" line per resource and a Total line).
     TD72: the resource lines are keyed by REQUIREMENT, so two same-type lines would be ambiguous ("Equipamento: ...", "Equipamento: ..."). A requirement that has a label reads "<Tipo> · <rótulo>: <recurso>"; one without a label keeps today's "<Tipo>: <recurso>" (the room below). The customer's own picks come from the picker state, the AUTO_ANY room from assignedResourceName; a fungible pool still names nobody.
     DATA: the 201 response (PENDING) — "Ensaio Fotográfico", R$ 350,00 · 1h; picks Rafael Lima, Kit Softbox, Câmera full frame A; room Estúdio de fotografia (AUTO_ANY). Date in the tenant timezone, long form "Terça-feira, 18 de agosto" (formatCalendarDateLong: no year, capitalised) · 10:00–11:00.

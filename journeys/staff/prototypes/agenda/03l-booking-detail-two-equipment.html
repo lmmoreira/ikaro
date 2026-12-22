@@ -79,7 +79,7 @@
 
   <!--
     COMPONENT: BookingDetailPage > BookingDetailMain > StaffBookingExtras > BookingResourcesCard
-    FILE:       apps/web/features/booking/components/booking-detail/BookingResourcesCard.tsx  (EXISTS — renders one row per resource, labelled by TYPE only)
+    FILE:       apps/web/features/booking/components/booking-detail/BookingResourcesCard.tsx  (BUILT — renders one row per resource, labelled "{type} · {label}")
     PAGE:       apps/web/app/dashboard/bookings/[id]/page.tsx  (EXISTS)
     ROUTE:      /dashboard/bookings/:id
     AUTH:       JWT cookie, STAFF or MANAGER role
@@ -92,8 +92,8 @@
       Sala                                       = Estúdio de fotografia (AUTO — assigned by the system)
       Equipamento · label "Kit de iluminação"    = Kit Softbox   (CUSTOMER_CHOICE)
       Equipamento · label "Câmera do estúdio"    = Câmera full frame A (CUSTOMER_CHOICE)
-    Today the card labels a row only by type, so the two equipment rows would both read "Equipamento" and the React key
-    (lineId + type + index) is the only thing keeping them apart. After TD72 the row label is "{type} · {label}"
+    Before TD72 the card labelled a row only by type, so the two equipment rows would both have read "Equipamento" and the React key
+    (lineId + type + index) was the only thing keeping them apart. Now the row label is "{type} · {label}"
     (i18n "{type} · {label}", TD72 Story 7 item "New i18n keys"), read from the requirementLabel the backend returns per resource entry.
     A requirement whose label is the neutral default (or a type that does not repeat and has no label) renders the type alone.
     Origin badge wording follows the built component: "escolhido pelo cliente" / "atribuído pelo sistema" (not gendered).
