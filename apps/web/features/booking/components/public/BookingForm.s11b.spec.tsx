@@ -11,7 +11,7 @@ import type {
   HotsiteServiceResourceOptionsRequirement,
   HotsiteServiceResponse,
 } from '@ikaro/types';
-import { choiceRequirement, makeHotsiteService, renderWithIntl } from '@/test-utils';
+import { choiceRequirement, makeHotsiteService, renderWithIntl, requirementOf } from '@/test-utils';
 import {
   createBooking,
   fetchPublicIntakeSchema,
@@ -118,7 +118,7 @@ const legs: HotsiteServiceLeg[] = [
     name: 'Sauna',
     durationMinutes: 20,
     transitionGapAfterMinutes: 10,
-    resourceRequirements: [{ type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }],
+    resourceRequirements: [requirementOf('ROOM', 'AUTO_ANY', 1)],
   },
   {
     legIndex: 1,
@@ -127,7 +127,7 @@ const legs: HotsiteServiceLeg[] = [
     transitionGapAfterMinutes: 5,
     resourceRequirements: [
       choiceRequirement('STAFF'),
-      { type: 'ROOM', selectionMode: 'AUTO_FUNGIBLE_POOL', requiredQuantity: 1 },
+      requirementOf('ROOM', 'AUTO_FUNGIBLE_POOL', 1),
     ],
   },
   {
@@ -154,10 +154,7 @@ const bundleService = makeHotsiteService({
   name: 'Massagem com sala',
   price: { amount: 180, currency: 'BRL', formatted: 'R$ 180,00' },
   durationMinutes: 60,
-  resourceRequirements: [
-    choiceRequirement('STAFF'),
-    { type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
-  ],
+  resourceRequirements: [choiceRequirement('STAFF'), requirementOf('ROOM', 'AUTO_ANY', 1)],
 });
 
 const OPTIONS: Record<string, HotsiteServiceResourceOptionsRequirement[]> = {
@@ -598,9 +595,7 @@ describe('BookingForm — journey review and success box (M23-S11b)', () => {
     );
     const autoStaffService = {
       ...fixedService,
-      resourceRequirements: [
-        { type: 'STAFF' as const, selectionMode: 'AUTO_ANY' as const, requiredQuantity: 1 },
-      ],
+      resourceRequirements: [requirementOf('STAFF', 'AUTO_ANY', 1)],
     };
     renderForm([autoStaffService, journeyService]);
     await pickServices(user, 'Avaliação Corporal', 'Jornada Spa');

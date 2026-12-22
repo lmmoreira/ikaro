@@ -17,6 +17,7 @@ import {
   intakeFieldError,
   makeHotsiteService,
   renderWithIntl,
+  requirementOf,
 } from '@/test-utils';
 import {
   createAuthenticatedBooking,
@@ -520,7 +521,7 @@ describe('BookingForm — journey picks and conflicts (M23)', () => {
     transitionGapAfterMinutes: 0,
     resourceRequirements:
       legIndex === 0
-        ? [{ type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }]
+        ? [requirementOf('ROOM', 'AUTO_ANY', 1)]
         : [choiceRequirement(legIndex === 1 ? 'STAFF' : 'EQUIPMENT')],
   }));
   const journey = makeHotsiteService({ id: JOURNEY, name: 'Jornada Spa', legs });
@@ -730,7 +731,7 @@ describe('BookingForm — other submit routes (M23)', () => {
     const user = userEvent.setup();
     const auto = makeHotsiteService({
       id: 'svc-auto',
-      resourceRequirements: [{ type: 'STAFF', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }],
+      resourceRequirements: [requirementOf('STAFF', 'AUTO_ANY', 1)],
     });
     vi.mocked(createBooking).mockResolvedValue(
       bookingFor('svc-auto', { assignedResourceName: 'Camila Duarte' }),

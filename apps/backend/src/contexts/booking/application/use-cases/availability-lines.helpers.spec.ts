@@ -4,6 +4,7 @@ import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   BookingDurationOutOfRangeError,
   BookingInvalidMultipleVariableServicesError,
+  BookingResourceRequirementUnknownError,
   BookingServiceResourceTypeUnavailableError,
 } from '../../domain/errors/booking-domain.error';
 import { Resource } from '../../domain/resource.aggregate';
@@ -13,7 +14,7 @@ import { ServiceLeg } from '../../domain/service-leg';
 import { BookingQuoteService } from '../services/booking-quote.service';
 import { buildAvailabilityLines, toPlainAvailabilityLines } from './availability-lines.helpers';
 import { ExternalResourceSelection } from './resource-selection-resolution.helpers';
-import { requirementIdOf } from '../../../../test/utils/requirement-selection';
+import { requirementIdOf, selectionFor } from '../../../../test/utils/requirement-selection';
 
 const TENANT_A = '10000000-0000-4000-8000-0000000029d1';
 const TENANT_B = '10000000-0000-4000-8000-0000000029d2';
@@ -42,13 +43,6 @@ describe('availability-lines.helpers', () => {
     await resourceRepo.save(resource);
     return resource;
   };
-
-  const pick = (
-    serviceId: string,
-    resourceId: string,
-    resourceType: ResourceType = ResourceType.STAFF,
-    legIndex: number | null = null,
-  ): ExternalResourceSelection => ({ serviceId, legIndex, resourceType, resourceId });
 
   const build = (
     services: Parameters<typeof buildAvailabilityLines>[2],
@@ -132,7 +126,7 @@ describe('availability-lines.helpers', () => {
       const staff = await seedStaff();
       const overrides =
         durationMinutes === undefined
-          ? { resourceSelections: [pick('unused', staff.id)] }
+          ? { resourceSelections: [{ requirementId: uuidv7(), resourceId: staff.id }] }
           : { durationMinutes };
 
       await expect(build([service], overrides)).rejects.toBeInstanceOf(
@@ -193,7 +187,9 @@ describe('availability-lines.helpers', () => {
         .withResourceRequirements([choice(ResourceType.STAFF)])
         .build();
 
-      const [line] = await build([service], { resourceSelections: [pick(service.id, ana.id)] });
+      const [line] = await build([service], {
+        resourceSelections: [selectionFor(service, ResourceType.STAFF, ana.id)],
+      });
 
       const key = requirementIdOf(service, ResourceType.STAFF);
       expect(line.pins.get(key)?.map((r) => r.id)).toEqual([ana.id]);
@@ -220,7 +216,7 @@ describe('availability-lines.helpers', () => {
         .build();
 
       const [line] = await build([legged], {
-        resourceSelections: [pick(legged.id, ana.id, ResourceType.STAFF, 1)],
+        resourceSelections: [selectionFor(legged, ResourceType.STAFF, ana.id, 1)],
       });
 
       expect(line.pins.has(requirementIdOf(legged, ResourceType.STAFF, 1))).toBe(true);
@@ -237,9 +233,9 @@ describe('availability-lines.helpers', () => {
 
       const [line] = await build([service], {
         resourceSelections: [
-          pick(service.id, ana.id),
-          pick(service.id, bia.id),
-          pick(service.id, ana.id),
+          selectionFor(service, ResourceType.STAFF, ana.id),
+          selectionFor(service, ResourceType.STAFF, bia.id),
+          selectionFor(service, ResourceType.STAFF, ana.id),
         ],
       });
 
@@ -256,7 +252,7 @@ describe('availability-lines.helpers', () => {
       const plain = new ServiceBuilder().withTenantId(TENANT_A).build();
 
       const lines = await build([withChoice, plain], {
-        resourceSelections: [pick(withChoice.id, ana.id)],
+        resourceSelections: [selectionFor(withChoice, ResourceType.STAFF, ana.id)],
       });
 
       expect(lines[0].pins.size).toBe(1);
@@ -272,10 +268,34 @@ describe('availability-lines.helpers', () => {
       const findById = jest.spyOn(resourceRepo, 'findById');
 
       await build([service], {
-        resourceSelections: [pick(service.id, ana.id), pick(service.id, ana.id)],
+        resourceSelections: [
+          selectionFor(service, ResourceType.STAFF, ana.id),
+          selectionFor(service, ResourceType.STAFF, ana.id),
+        ],
       });
 
       expect(findById).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a pick naming a requirement no requested service holds with a 422, another tenant included', async () => {
+      const ana = await seedStaff();
+      const service = new ServiceBuilder()
+        .withTenantId(TENANT_A)
+        .withResourceRequirements([choice(ResourceType.STAFF)])
+        .build();
+      const otherTenantService = new ServiceBuilder()
+        .withTenantId(TENANT_B)
+        .withResourceRequirements([choice(ResourceType.STAFF)])
+        .build();
+
+      await expect(
+        build([service], {
+          resourceSelections: [
+            selectionFor(otherTenantService, ResourceType.STAFF, ana.id),
+            { requirementId: uuidv7(), resourceId: ana.id },
+          ],
+        }),
+      ).rejects.toBeInstanceOf(BookingResourceRequirementUnknownError);
     });
 
     describe('rejects with BookingServiceResourceTypeUnavailableError', () => {
@@ -287,16 +307,6 @@ describe('availability-lines.helpers', () => {
           BookingServiceResourceTypeUnavailableError,
         );
       };
-
-      it('a pick for a service that was not requested', async () => {
-        const ana = await seedStaff();
-        const service = new ServiceBuilder()
-          .withTenantId(TENANT_A)
-          .withResourceRequirements([choice(ResourceType.STAFF)])
-          .build();
-
-        await expectRejected([service], [pick(uuidv7(), ana.id)]);
-      });
 
       it('a pick that matches no CUSTOMER_CHOICE requirement (automatic requirement)', async () => {
         const ana = await seedStaff();
@@ -310,17 +320,7 @@ describe('availability-lines.helpers', () => {
           ])
           .build();
 
-        await expectRejected([service], [pick(service.id, ana.id)]);
-      });
-
-      it('a pick addressed to a leg index the service does not have', async () => {
-        const ana = await seedStaff();
-        const service = new ServiceBuilder()
-          .withTenantId(TENANT_A)
-          .withResourceRequirements([choice(ResourceType.STAFF)])
-          .build();
-
-        await expectRejected([service], [pick(service.id, ana.id, ResourceType.STAFF, 3)]);
+        await expectRejected([service], [selectionFor(service, ResourceType.STAFF, ana.id)]);
       });
 
       it('an unknown resource', async () => {
@@ -329,7 +329,7 @@ describe('availability-lines.helpers', () => {
           .withResourceRequirements([choice(ResourceType.STAFF)])
           .build();
 
-        await expectRejected([service], [pick(service.id, uuidv7())]);
+        await expectRejected([service], [selectionFor(service, ResourceType.STAFF, uuidv7())]);
       });
 
       it('an inactive resource', async () => {
@@ -341,7 +341,7 @@ describe('availability-lines.helpers', () => {
           .withResourceRequirements([choice(ResourceType.STAFF)])
           .build();
 
-        await expectRejected([service], [pick(service.id, ana.id)]);
+        await expectRejected([service], [selectionFor(service, ResourceType.STAFF, ana.id)]);
       });
 
       it('a resource outside the requirement pool', async () => {
@@ -352,7 +352,7 @@ describe('availability-lines.helpers', () => {
           .withResourceRequirements([choice(ResourceType.STAFF, [inPool.id])])
           .build();
 
-        await expectRejected([service], [pick(service.id, outside.id)]);
+        await expectRejected([service], [selectionFor(service, ResourceType.STAFF, outside.id)]);
       });
 
       it('a resource of the wrong type', async () => {
@@ -366,7 +366,7 @@ describe('availability-lines.helpers', () => {
           .withResourceRequirements([choice(ResourceType.STAFF)])
           .build();
 
-        await expectRejected([service], [pick(service.id, room.id, ResourceType.STAFF)]);
+        await expectRejected([service], [selectionFor(service, ResourceType.STAFF, room.id)]);
       });
 
       it("a resource of another tenant (tenant isolation) — even one inside the requirement's own pool", async () => {
@@ -376,7 +376,7 @@ describe('availability-lines.helpers', () => {
           .withResourceRequirements([choice(ResourceType.STAFF, [foreign.id])])
           .build();
 
-        await expectRejected([service], [pick(service.id, foreign.id)]);
+        await expectRejected([service], [selectionFor(service, ResourceType.STAFF, foreign.id)]);
       });
     });
   });

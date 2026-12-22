@@ -1,8 +1,5 @@
 import { ServiceBuilder } from '../../../../test/builders/booking/index';
-import {
-  BookingResourceRequirementUnknownError,
-  BookingServiceResourceTypeUnavailableError,
-} from '../../domain/errors/booking-domain.error';
+import { BookingResourceRequirementUnknownError } from '../../domain/errors/booking-domain.error';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
 import { ServiceLeg } from '../../domain/service-leg';
@@ -30,20 +27,45 @@ describe('resolveResourceSelections()', () => {
     const result = resolveResourceSelections(
       [{ requirementId: camera.id, resourceId: RESOURCE }],
       [kit],
-      { unmatchedLegacy: 'ignore' },
     );
 
     expect(result).toEqual([{ requirementId: camera.id, resourceId: RESOURCE }]);
   });
 
+  it('keeps the picks of two same-type requirements apart', () => {
+    const lighting = choice(ResourceType.EQUIPMENT, 'Lighting');
+    const camera = choice(ResourceType.EQUIPMENT, 'Camera');
+    const kit = service([lighting, camera]);
+    const lightingResource = '10000000-0000-4000-8000-0000000072c2';
+
+    const result = resolveResourceSelections(
+      [
+        { requirementId: lighting.id, resourceId: lightingResource },
+        { requirementId: camera.id, resourceId: RESOURCE },
+      ],
+      [kit],
+    );
+
+    expect(result).toEqual([
+      { requirementId: lighting.id, resourceId: lightingResource },
+      { requirementId: camera.id, resourceId: RESOURCE },
+    ]);
+  });
+
   it('rejects an id no requested service holds, which also covers another tenant', () => {
     const kit = service([choice(ResourceType.STAFF)]);
+    const otherTenantRequirement = service([choice(ResourceType.STAFF)]).resourceRequirements[0];
 
+    expect(() =>
+      resolveResourceSelections(
+        [{ requirementId: otherTenantRequirement.id, resourceId: RESOURCE }],
+        [kit],
+      ),
+    ).toThrow(BookingResourceRequirementUnknownError);
     expect(() =>
       resolveResourceSelections(
         [{ requirementId: '10000000-0000-4000-8000-0000000072d1', resourceId: RESOURCE }],
         [kit],
-        { unmatchedLegacy: 'ignore' },
       ),
     ).toThrow(BookingResourceRequirementUnknownError);
   });
@@ -56,110 +78,69 @@ describe('resolveResourceSelections()', () => {
     const room = service([automatic]);
 
     expect(
-      resolveResourceSelections([{ requirementId: automatic.id, resourceId: RESOURCE }], [room], {
-        unmatchedLegacy: 'ignore',
-      }),
+      resolveResourceSelections([{ requirementId: automatic.id, resourceId: RESOURCE }], [room]),
     ).toEqual([{ requirementId: automatic.id, resourceId: RESOURCE }]);
   });
 
-  describe('the legacy { serviceId, legIndex, resourceType } pick', () => {
-    it('resolves to the one CUSTOMER_CHOICE requirement of that service and type', () => {
-      const staff = choice(ResourceType.STAFF);
-      const kit = service([staff, choice(ResourceType.EQUIPMENT)]);
+  it('finds a legged requirement by its id', () => {
+    const first = choice(ResourceType.STAFF);
+    const second = choice(ResourceType.STAFF);
+    const journey = new ServiceBuilder()
+      .withTenantId(TENANT)
+      .withLegs([
+        ServiceLeg.create({
+          legIndex: 0,
+          name: 'One',
+          durationMinutes: 30,
+          resourceRequirements: [first],
+        }),
+        ServiceLeg.create({
+          legIndex: 1,
+          name: 'Two',
+          durationMinutes: 30,
+          resourceRequirements: [second],
+        }),
+      ])
+      .build();
 
-      const result = resolveResourceSelections(
-        [{ serviceId: kit.id, resourceType: ResourceType.STAFF, resourceId: RESOURCE }],
-        [kit],
-        { unmatchedLegacy: 'ignore' },
-      );
-
-      expect(result).toEqual([{ requirementId: staff.id, resourceId: RESOURCE }]);
-    });
-
-    it('resolves a legged pick to the requirement of its own leg only', () => {
-      const first = choice(ResourceType.STAFF);
-      const second = choice(ResourceType.STAFF);
-      const journey = new ServiceBuilder()
-        .withTenantId(TENANT)
-        .withLegs([
-          ServiceLeg.create({
-            legIndex: 0,
-            name: 'One',
-            durationMinutes: 30,
-            resourceRequirements: [first],
-          }),
-          ServiceLeg.create({
-            legIndex: 1,
-            name: 'Two',
-            durationMinutes: 30,
-            resourceRequirements: [second],
-          }),
-        ])
-        .build();
-
-      const result = resolveResourceSelections(
-        [
-          {
-            serviceId: journey.id,
-            legIndex: 1,
-            resourceType: ResourceType.STAFF,
-            resourceId: RESOURCE,
-          },
-        ],
-        [journey],
-        { unmatchedLegacy: 'ignore' },
-      );
-
-      expect(result).toEqual([{ requirementId: second.id, resourceId: RESOURCE }]);
-    });
-
-    it('is ambiguous, a 422, when the service holds two choices of that type', () => {
-      const kit = service([
-        choice(ResourceType.EQUIPMENT, 'Lighting'),
-        choice(ResourceType.EQUIPMENT, 'Camera'),
-      ]);
-
-      expect(() =>
-        resolveResourceSelections(
-          [{ serviceId: kit.id, resourceType: ResourceType.EQUIPMENT, resourceId: RESOURCE }],
-          [kit],
-          { unmatchedLegacy: 'ignore' },
-        ),
-      ).toThrow(BookingResourceRequirementUnknownError);
-    });
-
-    it('matching nothing is ignored on a write and rejected on an availability read', () => {
-      const kit = service([choice(ResourceType.STAFF)]);
-      const pick = { serviceId: kit.id, resourceType: ResourceType.ROOM, resourceId: RESOURCE };
-
-      expect(resolveResourceSelections([pick], [kit], { unmatchedLegacy: 'ignore' })).toEqual([]);
-      expect(() => resolveResourceSelections([pick], [kit], { unmatchedLegacy: 'reject' })).toThrow(
-        BookingServiceResourceTypeUnavailableError,
-      );
-    });
+    expect(
+      resolveResourceSelections([{ requirementId: second.id, resourceId: RESOURCE }], [journey]),
+    ).toEqual([{ requirementId: second.id, resourceId: RESOURCE }]);
   });
 
   it('returns nothing for an absent or empty list', () => {
     const kit = service([choice(ResourceType.STAFF)]);
 
-    expect(resolveResourceSelections(undefined, [kit], { unmatchedLegacy: 'reject' })).toEqual([]);
-    expect(resolveResourceSelections([], [kit], { unmatchedLegacy: 'reject' })).toEqual([]);
+    expect(resolveResourceSelections(undefined, [kit])).toEqual([]);
+    expect(resolveResourceSelections([], [kit])).toEqual([]);
   });
 });
 
 describe('resolveWriteSelections()', () => {
-  it('ignores a legacy pick that matches no choice, as a booking write always has', () => {
+  it('resolves the picks against the services of the booking', () => {
+    const staff = choice(ResourceType.STAFF);
+    const kit = new ServiceBuilder().withTenantId(TENANT).withResourceRequirements([staff]).build();
+
+    expect(
+      resolveWriteSelections(
+        [{ requirementId: staff.id, resourceId: RESOURCE }],
+        new Map([[kit.id, kit]]),
+      ),
+    ).toEqual([{ requirementId: staff.id, resourceId: RESOURCE }]);
+  });
+
+  it('rejects an id none of the booking services holds', () => {
     const kit = new ServiceBuilder()
       .withTenantId(TENANT)
       .withResourceRequirements([choice(ResourceType.STAFF)])
       .build();
 
-    expect(
+    expect(() =>
       resolveWriteSelections(
-        [{ serviceId: kit.id, resourceType: ResourceType.ROOM, resourceId: RESOURCE }],
+        [{ requirementId: '10000000-0000-4000-8000-0000000072d1', resourceId: RESOURCE }],
         new Map([[kit.id, kit]]),
       ),
-    ).toEqual([]);
+    ).toThrow(BookingResourceRequirementUnknownError);
   });
 });
 

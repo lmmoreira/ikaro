@@ -14,7 +14,7 @@ import {
 } from '@/features/booking/model/booking-window';
 import {
   fetchAvailabilitySummary,
-  type AvailabilityPick,
+  type AvailabilitySelection,
 } from '@/features/platform/hotsite/api/schedule';
 import { localDateFromISO, toLocalISODate } from '@/shared/lib/formatting/calendar-day';
 
@@ -90,7 +90,7 @@ function clampFetchRange(month: Date, earliestIso: string, maxDateIso: string): 
 interface RangeFetchParams {
   readonly slug: string;
   readonly serviceIds: readonly string[];
-  readonly resourceSelections?: readonly AvailabilityPick[];
+  readonly resourceSelections?: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
   readonly range: FetchRange;
   readonly retryCount: number;
@@ -239,7 +239,7 @@ interface UseAvailabilityCalendarStateParams {
   readonly maxBookingAdvanceDays: number;
   readonly minBookingAdvanceHours?: number;
   readonly timezone: string;
-  readonly resourceSelections?: readonly AvailabilityPick[];
+  readonly resourceSelections?: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
 }
 

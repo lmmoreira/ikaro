@@ -10,7 +10,7 @@ import { SECTION_LABEL_CLASS } from './new-booking-styles';
 import { FeedbackMessage } from '@/shared/components/ui/feedback-message';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { utcDateFromISO } from '@/shared/lib/formatting/calendar-day';
-import type { AvailabilityPick } from '@/features/platform/hotsite/api/schedule';
+import type { AvailabilitySelection } from '@/features/platform/hotsite/api/schedule';
 
 const CAROUSEL_DAYS = 14;
 
@@ -23,7 +23,7 @@ interface NewBookingAvailabilityStepProps {
   /** The business's minimum notice: staff may book inside it, and those slots are marked. */
   readonly minBookingAdvanceHours: number;
   readonly timezone: string;
-  readonly resourceSelections: readonly AvailabilityPick[];
+  readonly resourceSelections: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
   readonly error: StepError | null;
   readonly onSelectDate: (date: string) => void;

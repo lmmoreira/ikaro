@@ -380,7 +380,7 @@ describe('AvailabilityCarousel', () => {
       { date: '2026-06-15', available: true, slotCount: 1 } satisfies DaySummary,
     ]);
     const pick = (resourceId: string) => [
-      { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF' as const, resourceId },
+      { serviceId: 'svc-1', requirementId: 'req-1', resourceId },
     ];
     const element = (resourceId: string) => (
       <AvailabilityCarousel

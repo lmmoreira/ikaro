@@ -1,6 +1,5 @@
 import { BookingResourceSelectionRequiredError } from '../../domain/errors/booking-service.error';
 import { ResourceRequirement } from '../../domain/resource-requirement';
-import { ResourceType } from '../../domain/resource.types';
 import { Service } from '../../domain/service.aggregate';
 import { DEGENERATE_LOCATION_REQUIREMENT } from './resource-occupancy-candidate-builders.helpers';
 import { resolveResourceSelections } from './resource-selection-resolution.helpers';
@@ -8,19 +7,12 @@ import { resolveResourceSelections } from './resource-selection-resolution.helpe
 export type RecurringAssignmentPolicy = 'FIXED_ASSIGNMENT' | 'RESOLVE_PER_OCCURRENCE';
 
 // One pick, as the rest of a recurring request handles it: the resource a customer chose for the
-// requirement with this id (TD72 Story 3). A request's legacy { resourceType } entry is turned into
-// this by resolveRecurringSelections() before anything else sees it.
+// requirement with this id (TD72 Story 3), as it arrives on the wire and as the rest of a recurring
+// request handles it.
 export interface RecurringResourceSelection {
   requirementId: string;
   resourceId: string;
 }
-
-// A pick as it arrives on the wire: by requirement id, or by resource type (the shape that predates
-// requirement ids, accepted until TD72 Story 7 removes it).
-export type ExternalRecurringSelection =
-  | RecurringResourceSelection
-  // The wire value (the request schema's string union); a ResourceType member is assignable to it.
-  | { resourceType: `${ResourceType}`; resourceId: string };
 
 // A stored assignment row, as far as replaying it is concerned.
 export interface StoredRecurringAssignment {
@@ -55,29 +47,14 @@ export function deriveAssignmentPolicy(service: Service): RecurringAssignmentPol
     : 'RESOLVE_PER_OCCURRENCE';
 }
 
-// A request's picks keyed by requirement id, through the resolver every booking write uses
+// A request's picks, through the resolver every booking write uses
 // (resource-selection-resolution.helpers.ts): an id the service does not hold (another tenant's
-// included) and a { resourceType } entry that matches several CUSTOMER_CHOICE requirements are a
-// 422; a { resourceType } entry that matches none is ignored, as it always was. A recurring
-// service is flat, so the legacy entry addresses leg null of the requested service.
+// included) is a 422.
 export function resolveRecurringSelections(
   service: Service,
-  selections: readonly ExternalRecurringSelection[],
+  selections: readonly RecurringResourceSelection[],
 ): RecurringResourceSelection[] {
-  return resolveResourceSelections(
-    selections.map((selection) =>
-      'requirementId' in selection
-        ? selection
-        : {
-            serviceId: service.id,
-            legIndex: null,
-            resourceType: selection.resourceType,
-            resourceId: selection.resourceId,
-          },
-    ),
-    [service],
-    { unmatchedLegacy: 'ignore' },
-  );
+  return resolveResourceSelections(selections, [service]);
 }
 
 // The picks an approval replays: the stored rows whose requirement the service still declares. A

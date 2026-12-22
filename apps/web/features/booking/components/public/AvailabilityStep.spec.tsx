@@ -272,9 +272,7 @@ describe('AvailabilityStep', () => {
   it('forwards the resource picks and the duration to the summary and the slot queries', async () => {
     vi.mocked(fetchAvailabilitySummary).mockResolvedValue([day]);
     vi.mocked(fetchAvailability).mockResolvedValue(availability);
-    const picks = [
-      { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF' as const, resourceId: 'r-1' },
-    ];
+    const picks = [{ serviceId: 'svc-1', requirementId: 'req-1', resourceId: 'r-1' }];
     renderWithIntl(
       <AvailabilityStep
         {...baseProps()}
@@ -307,7 +305,7 @@ describe('AvailabilityStep', () => {
     vi.mocked(fetchAvailabilitySummary).mockResolvedValue([day]);
     vi.mocked(fetchAvailability).mockResolvedValue(availability);
     const pick = (resourceId: string) => [
-      { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF' as const, resourceId },
+      { serviceId: 'svc-1', requirementId: 'req-1', resourceId },
     ];
     const props = {
       ...baseProps(),

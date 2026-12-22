@@ -1,60 +1,27 @@
-import type {
-  AvailabilityResponse,
-  AvailabilitySummaryResponse,
-  ResourceSelectionItem,
+import {
+  encodeResourceSelectionsQuery,
+  type AvailabilityResponse,
+  type AvailabilitySummaryResponse,
+  type ResourceSelectionQueryItem,
 } from '@ikaro/types';
 import { bffClient } from '@/shared/lib/api/bff-client';
 
 // One pick as the availability query names it: the requirement it fills, the chosen resource and
-// the service the requirement belongs to (the grammar carries it, the backend ignores it).
-export interface AvailabilitySelection {
-  readonly serviceId: string;
-  readonly requirementId: string;
-  readonly resourceId: string;
-}
-
-// The pick the customer reschedule page replays from the booking: it names the requirement when
-// the assignment has one (`requirementId` null for a booking that predates ids) and always carries
-// the legacy type fields. Story 7 moves that page over and removes this shape.
-type RescheduleAvailabilitySelection = ResourceSelectionItem & {
-  readonly requirementId?: string | null;
-};
-
-export type AvailabilityPick = AvailabilitySelection | RescheduleAvailabilitySelection;
+// the service the requirement belongs to (the grammar carries it, the backend ignores it). The
+// query string itself is built by `@ikaro/types`, the one place that also defines how it is read.
+export type AvailabilitySelection = ResourceSelectionQueryItem;
 
 // The booking flow's pinned picks and chosen duration (M23-S29). Both are optional: absent, the
 // request is byte-identical to the one the staff reschedule page sends.
 export interface AvailabilityFlowParams {
-  readonly resourceSelections?: readonly AvailabilityPick[];
+  readonly resourceSelections?: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
-}
-
-function isRequirementKeyed(pick: AvailabilityPick): pick is AvailabilitySelection {
-  return typeof pick.requirementId === 'string';
-}
-
-// One comma-joined param, `<serviceId>:<requirementId>:<resourceId>` per pick — the same
-// convention as `serviceIds` (docs/API_CONTRACTS.md § Schedule & Availability). The two grammars
-// never mix in one list, so a list holding any pick without a requirement id (a reschedule of an
-// old booking) is sent in the legacy four-part form until Story 7 removes it.
-function encodeResourceSelections(selections: readonly AvailabilityPick[]): string {
-  if (selections.every(isRequirementKeyed)) {
-    return selections
-      .map((pick) => `${pick.serviceId}:${pick.requirementId}:${pick.resourceId}`)
-      .join(',');
-  }
-  return selections
-    .map((pick) => {
-      const legacy = pick as RescheduleAvailabilitySelection;
-      return `${legacy.serviceId}:${legacy.legIndex ?? '-'}:${legacy.resourceType}:${legacy.resourceId}`;
-    })
-    .join(',');
 }
 
 function flowQuery(flow: AvailabilityFlowParams | undefined): Record<string, string> {
   return {
     ...(flow?.resourceSelections && flow.resourceSelections.length > 0
-      ? { resourceSelections: encodeResourceSelections(flow.resourceSelections) }
+      ? { resourceSelections: encodeResourceSelectionsQuery(flow.resourceSelections) }
       : {}),
     ...(flow?.durationMinutes === undefined
       ? {}

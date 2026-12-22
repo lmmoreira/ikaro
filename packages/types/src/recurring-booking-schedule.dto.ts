@@ -1,5 +1,6 @@
 import type { ResourceType } from './enums';
 import type { Pagination } from './pagination';
+import type { RequirementResourceSelectionItem } from './booking.dto';
 
 export type RecurringScheduleWeekday =
   'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
@@ -65,11 +66,8 @@ export interface RecurringBookingScheduleListResponse {
   pagination: Pagination;
 }
 
-// A pick on the request: by the id of the requirement it fills (TD72) or, until Story 7 removes
-// it, by resource type.
-export type RecurringScheduleResourceSelection =
-  | { requirementId: string; resourceId: string }
-  | { resourceType: 'LOCATION' | 'STAFF' | 'ROOM' | 'EQUIPMENT'; resourceId: string };
+// A pick on the request: by the id of the requirement it fills (TD72).
+export type RecurringScheduleResourceSelection = RequirementResourceSelectionItem;
 
 // POST /recurring-booking-schedules — mirrors RequestRecurringBookingScheduleBodySchema in
 // @ikaro/validation (apps/web never consumes that package). `resourceSelections` has one entry per

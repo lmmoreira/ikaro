@@ -14,7 +14,7 @@ import { TenantSettings } from '../../../platform/domain/value-objects/tenant-se
 import { uuidv7 } from '../../../../shared/domain/uuid-v7';
 import {
   BookingDurationOutOfRangeError,
-  BookingServiceResourceTypeUnavailableError,
+  BookingResourceRequirementUnknownError,
 } from '../../domain/errors/booking-domain.error';
 import { ResourceNotActiveError, ResourceNotFoundError } from '../../domain/errors/resource.error';
 import { ResourceRequirement } from '../../domain/resource-requirement';
@@ -573,31 +573,23 @@ describe('GetAvailabilitySummaryUseCase', () => {
         .withRefId(uuidv7())
         .build();
       await resourceRepo.save(ana);
+      const requirement = ResourceRequirement.create({
+        type: ResourceType.STAFF,
+        selectionMode: 'CUSTOMER_CHOICE',
+      });
       const service = new ServiceBuilder()
         .withTenantId(TENANT_ID)
         .withDurationMinutes(60)
         .withBufferAfterMinutes(0)
-        .withResourceRequirements([
-          ResourceRequirement.create({
-            type: ResourceType.STAFF,
-            selectionMode: 'CUSTOMER_CHOICE',
-          }),
-        ])
+        .withResourceRequirements([requirement])
         .build();
       await serviceRepo.save(service);
-      return { ana, service };
+      return { ana, service, requirement };
     };
 
     it('counts only the days/slots where the chosen resource is free, matching the single-day answer', async () => {
-      const { ana, service } = await seedPinnableService();
-      const selections = [
-        {
-          serviceId: service.id,
-          legIndex: null,
-          resourceType: ResourceType.STAFF,
-          resourceId: ana.id,
-        },
-      ];
+      const { ana, service, requirement } = await seedPinnableService();
+      const selections = [{ requirementId: requirement.id, resourceId: ana.id }];
       const [free] = await run(service.id, { resourceSelections: selections });
       // Ana is busy for the whole local business day.
       bookingPort.setSlots([
@@ -614,23 +606,16 @@ describe('GetAvailabilitySummaryUseCase', () => {
       expect(busy).toEqual({ date: monday, available: false, slotCount: 0 });
     });
 
-    it('rejects a selection that is not a CUSTOMER_CHOICE requirement of the service', async () => {
-      const { ana } = await seedPinnableService();
+    it('rejects a selection naming a requirement the requested service does not hold', async () => {
+      const { ana, requirement } = await seedPinnableService();
       const other = new ServiceBuilder().withTenantId(TENANT_ID).build();
       await serviceRepo.save(other);
 
       await expect(
         run(other.id, {
-          resourceSelections: [
-            {
-              serviceId: other.id,
-              legIndex: null,
-              resourceType: ResourceType.STAFF,
-              resourceId: ana.id,
-            },
-          ],
+          resourceSelections: [{ requirementId: requirement.id, resourceId: ana.id }],
         }),
-      ).rejects.toBeInstanceOf(BookingServiceResourceTypeUnavailableError);
+      ).rejects.toBeInstanceOf(BookingResourceRequirementUnknownError);
     });
 
     it('uses the chosen duration for a CUSTOMER_SELECTED service and validates its range', async () => {

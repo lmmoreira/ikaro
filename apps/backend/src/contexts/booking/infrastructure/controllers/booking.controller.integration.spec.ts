@@ -18,6 +18,7 @@ import { BookingEntity } from '../entities/booking.entity';
 import { BookingLineEntity } from '../entities/booking-line.entity';
 import { BookingLineResourceAssignmentEntity } from '../entities/booking-line-resource-assignment.entity';
 import { ResourceOccupancyEntity } from '../entities/resource-occupancy.entity';
+import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
 import { BookingQuoteRevisionEntity } from '../entities/booking-quote-revision.entity';
 import { StaffEntityBuilder } from '../../../../test/builders/staff';
 import { StaffEntity } from '../../../staff/infrastructure/entities/staff.entity';
@@ -284,6 +285,7 @@ describe('BookingController (integration)', () => {
     const resolutionScheduledAt = openSlotAt(20, 13);
     let staffResourceId: string;
     let customerChoiceServiceId: string;
+    let customerChoiceRequirementId: string;
     let autoAnyServiceId: string;
     let poolServiceId: string;
     let leggedServiceId: string;
@@ -343,6 +345,11 @@ describe('BookingController (integration)', () => {
         .set(actorHeaders(tenantAId, ACTOR_ID))
         .send({ resourceRequirements: [{ type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE' }] })
         .expect(200);
+      customerChoiceRequirementId = (
+        await ds
+          .getRepository(ServiceResourceRequirementEntity)
+          .findOneByOrFail({ tenantId: tenantAId, serviceId: customerChoiceServiceId })
+      ).id;
 
       autoAnyServiceId = await createService('Corte Rápido');
       await request(app.getHttpServer())
@@ -414,12 +421,7 @@ describe('BookingController (integration)', () => {
           scheduledAt: resolutionScheduledAt,
           serviceIds: [customerChoiceServiceId],
           resourceSelections: [
-            {
-              serviceId: customerChoiceServiceId,
-              legIndex: null,
-              resourceType: 'STAFF',
-              resourceId: staffResourceId,
-            },
+            { requirementId: customerChoiceRequirementId, resourceId: staffResourceId },
           ],
         })
         .expect(201);
@@ -441,17 +443,53 @@ describe('BookingController (integration)', () => {
           scheduledAt: openSlotAt(21, 13),
           serviceIds: [customerChoiceServiceId],
           resourceSelections: [
-            {
-              serviceId: customerChoiceServiceId,
-              legIndex: null,
-              resourceType: 'STAFF',
-              resourceId: otherTenantResourceId,
-            },
+            { requirementId: customerChoiceRequirementId, resourceId: otherTenantResourceId },
           ],
         })
         .expect(422);
 
       expect(body.code).toBe('BOOKING_SERVICE_RESOURCE_TYPE_UNAVAILABLE');
+    });
+
+    it('CUSTOMER_CHOICE: rejects a requirement id no requested service holds with 422', async () => {
+      const otherServiceRequirement = await ds
+        .getRepository(ServiceResourceRequirementEntity)
+        .findOneByOrFail({ tenantId: tenantAId, serviceId: autoAnyServiceId });
+
+      const { body } = await request(app.getHttpServer())
+        .post('/bookings')
+        .set(guestHeaders(tenantAId))
+        .send({
+          ...validBody(),
+          scheduledAt: openSlotAt(21, 13),
+          serviceIds: [customerChoiceServiceId],
+          resourceSelections: [
+            { requirementId: otherServiceRequirement.id, resourceId: staffResourceId },
+          ],
+        })
+        .expect(422);
+
+      expect(body.code).toBe('BOOKING_RESOURCE_REQUIREMENT_UNKNOWN');
+    });
+
+    it('CUSTOMER_CHOICE: rejects the removed by-type pick with a 400', async () => {
+      await request(app.getHttpServer())
+        .post('/bookings')
+        .set(guestHeaders(tenantAId))
+        .send({
+          ...validBody(),
+          scheduledAt: openSlotAt(21, 13),
+          serviceIds: [customerChoiceServiceId],
+          resourceSelections: [
+            {
+              serviceId: customerChoiceServiceId,
+              legIndex: null,
+              resourceType: 'STAFF',
+              resourceId: staffResourceId,
+            },
+          ],
+        })
+        .expect(400);
     });
 
     it('CUSTOMER_CHOICE: rejects with no resourceSelections entry for the requirement', async () => {
@@ -565,12 +603,7 @@ describe('BookingController (integration)', () => {
             scheduledAt: openSlotAt(41, 13),
             serviceIds: [customerChoiceServiceId],
             resourceSelections: [
-              {
-                serviceId: customerChoiceServiceId,
-                legIndex: null,
-                resourceType: 'STAFF',
-                resourceId: staffResourceId,
-              },
+              { requirementId: customerChoiceRequirementId, resourceId: staffResourceId },
             ],
           })
           .expect(201);
@@ -598,12 +631,7 @@ describe('BookingController (integration)', () => {
             scheduledAt: openSlotAt(44, 13),
             serviceIds: [customerChoiceServiceId],
             resourceSelections: [
-              {
-                serviceId: customerChoiceServiceId,
-                legIndex: null,
-                resourceType: 'STAFF',
-                resourceId: staffResourceId,
-              },
+              { requirementId: customerChoiceRequirementId, resourceId: staffResourceId },
             ],
           })
           .expect(201);

@@ -20,6 +20,7 @@ import {
   resourceLockIsFree,
   waitForBlockedLock,
 } from '../../../../test/utils/booking-lock-race-world';
+import { ServiceResourceRequirementEntity } from '../../infrastructure/entities/service-resource-requirement.entity';
 import { openSlot } from '../../../../test/utils/date-helpers';
 import { DEFAULT_TEST_BUSINESS_HOURS } from '../../../../test/utils/business-hours-fixtures';
 import { occupiedResourceIds } from '../../../../test/utils/future-commitment-db-fixture';
@@ -303,6 +304,9 @@ describe('booking lock order (integration)', () => {
         // the replayed pick is replaced by the override: only the lock on the resources the
         // booking holds now keeps a deactivation of the old room ordered against the move.
         const { bookingId, entryIds } = await onRoomA(world);
+        const requirement = await ds
+          .getRepository(ServiceResourceRequirementEntity)
+          .findOneByOrFail({ tenantId: world.tenantId, serviceId: world.serviceId });
         return {
           entryId: entryIds[0],
           tenantId: world.tenantId,
@@ -316,9 +320,7 @@ describe('booking lock order (integration)', () => {
               timezone: TIMEZONE,
               businessHours: DEFAULT_TEST_BUSINESS_HOURS,
               tenantServiceBufferMinutes: 60,
-              resourceSelections: [
-                { serviceId: world.serviceId, resourceType: 'ROOM', resourceId: world.roomB.id },
-              ],
+              resourceSelections: [{ requirementId: requirement.id, resourceId: world.roomB.id }],
             }),
           verify: async () => {
             expect(await entryStatus(ds, world.tenantId, entryIds[0])).toBe('DISMISSED');
