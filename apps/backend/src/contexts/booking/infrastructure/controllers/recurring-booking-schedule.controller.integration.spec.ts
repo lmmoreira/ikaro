@@ -946,16 +946,17 @@ describe('RecurringBookingScheduleController (integration)', () => {
         const busy = await saveResource(type);
         await seedOccupancy(busy, fridayOccurrence(3), { resourceType: type });
 
+        const requirementId = requirementIdByServiceId.get(serviceId)!;
         await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: type, resourceId: busy }],
+          resourceSelections: [{ requirementId, resourceId: busy }],
         }).expect(409);
         expect(await scheduleCount(serviceId)).toBe(0);
 
         const free = await saveResource(type);
         const { body } = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: type, resourceId: free }],
+          resourceSelections: [{ requirementId, resourceId: free }],
         }).expect(201);
 
         expect(body.status).toBe('ACTIVE');
