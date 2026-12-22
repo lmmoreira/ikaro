@@ -235,6 +235,7 @@
       "reselectHint": "Choose again. Your services and your other choices were kept.",
       "serviceLine": "{name} — {price} — {duration}",
       "takenIn": "Already chosen in {label}",
+      "rowLabeled": "{type} · {label}",
       "repickSection": "Choose again in this section."
     },
     "intake": {
@@ -262,8 +263,7 @@
     "submitted": {
       "heading": "Your request details",
       "confirmedHeading": "Your booking details",
-      "total": "Total",
-      "resourceLabeled": "{type} · {label}"
+      "total": "Total"
     },
     "duration": {
       "heading": "For how long?",
@@ -2961,6 +2961,7 @@
       "resourceTypeSTAFF": "Staff member",
       "resourceTypeROOM": "Room",
       "resourceTypeEQUIPMENT": "Equipment",
+      "resourceRowLabeled": "{type} · {label}",
       "resolvedPerOccurrence": "Resolved for each booking",
       "resourceNameUnknown": "Name unavailable",
       "whatHappens": "What happens",

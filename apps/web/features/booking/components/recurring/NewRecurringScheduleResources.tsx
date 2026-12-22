@@ -99,7 +99,7 @@ export function ResourceFields({
         if (!isChoiceLine(line)) {
           return bundle ? (
             <AutoResourceLine
-              key={`auto-${line.type}`}
+              key={`auto-${line.requirementId}`}
               title={text.bundleTitle(line)}
               text={text.autoLine(line)}
             />
@@ -108,7 +108,7 @@ export function ResourceFields({
         const picked = draft.resourceIds[line.choiceIndex] ?? null;
         return (
           <ResourceField
-            key={`choice-${line.type}`}
+            key={`choice-${line.requirementId}`}
             query={picks.query}
             title={bundle ? text.bundleTitle(line) : text.singleTitle()}
             options={picks.options === undefined ? [] : optionsForChoice(picks.options, line)}

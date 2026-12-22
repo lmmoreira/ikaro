@@ -2,7 +2,14 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CreateRecurringBookingScheduleResponse } from '@ikaro/types';
-import { makeHotsiteService, renderWithIntl } from '@/test-utils';
+import { axe } from '@/axe-helper';
+import {
+  autoRequirement,
+  choiceRequirement,
+  makeHotsiteService,
+  optionsEntryOf,
+  renderWithIntl,
+} from '@/test-utils';
 import {
   NewRecurringScheduleForStaffResult,
   type StaffScheduleCustomer,
@@ -152,4 +159,52 @@ describe('NewRecurringScheduleForStaffResult', () => {
       }
     },
   );
+
+  describe('the recap of a service with two requirements of one type (TD72)', () => {
+    const kit = choiceRequirement('EQUIPMENT', 'Lighting kit');
+    const camera = choiceRequirement('EQUIPMENT', 'Studio camera');
+    const rig = autoRequirement('EQUIPMENT', 'AUTO_ANY', 'Backup rig');
+    const studio = makeHotsiteService({
+      name: 'Photo studio',
+      durationMinutes: 60,
+      resourceRequirements: [kit, camera, rig],
+    });
+    const studioOptions = [
+      optionsEntryOf(camera, [{ resourceId: 'camera-1', name: 'Camera A' }], studio.id),
+      optionsEntryOf(kit, [{ resourceId: 'kit-1', name: 'Softbox' }], studio.id),
+    ];
+
+    function renderStudio() {
+      return renderWithIntl(
+        <NewRecurringScheduleForStaffResult
+          outcome={{ kind: 'FAILURE' }}
+          customer={CUSTOMER}
+          service={studio}
+          draft={{ ...DRAFT, resourceIds: ['kit-1', 'camera-1'] }}
+          resourceOptions={studioOptions}
+          onChangePattern={vi.fn()}
+        />,
+        { locale: 'en' },
+      );
+    }
+
+    it('shows one "{type} · {label}" line per requirement with its own pick', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      renderStudio();
+
+      const kitLine = screen.getByText('Equipment · Lighting kit').parentElement as HTMLElement;
+      const cameraLine = screen.getByText('Equipment · Studio camera').parentElement as HTMLElement;
+      expect(within(kitLine).getByText('Softbox')).toBeInTheDocument();
+      expect(within(cameraLine).getByText('Camera A')).toBeInTheDocument();
+      expect(screen.getByText('Equipment · Backup rig')).toBeInTheDocument();
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
+
+    it('has no axe violations', async () => {
+      const { container } = renderStudio();
+
+      expect(await axe(container)).toHaveNoViolations();
+    });
+  });
 });

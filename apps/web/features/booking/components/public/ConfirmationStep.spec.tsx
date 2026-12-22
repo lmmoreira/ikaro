@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderWithIntl, hotsiteServiceBookingDefaults } from '@/test-utils';
+import { renderWithIntl, hotsiteServiceBookingDefaults, requirementOf } from '@/test-utils';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -109,8 +109,8 @@ describe('ConfirmationStep', () => {
       name: 'Massagem com sala',
       price: { amount: 180, currency: 'BRL', formatted: 'R$ 180,00' },
       resourceRequirements: [
-        { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', requiredQuantity: 1 },
-        { type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
+        requirementOf('STAFF', 'CUSTOMER_CHOICE', 1),
+        requirementOf('ROOM', 'AUTO_ANY', 1),
       ],
     });
     const fixed = makeService();

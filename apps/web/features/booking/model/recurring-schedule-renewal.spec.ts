@@ -85,7 +85,7 @@ describe('buildRenewalDraft', () => {
     expect(buildRenewalDraft(schedule(), [service], '2026-10-01')?.resourceIds).toEqual([]);
   });
 
-  // TD49 Story 2: a bundle renews like any other service, picks matched by type and order.
+  // TD49 Story 2: a bundle renews like any other service, picks matched by requirement.
   describe('a bundle', () => {
     const bundle = eligibleService({
       resourceRequirements: [
@@ -101,7 +101,7 @@ describe('buildRenewalDraft', () => {
         '2026-10-01',
       );
 
-    it('pre-fills each pick from the stored assignment of its resource type, whatever the order', () => {
+    it('pre-fills each pick from the stored assignment of its requirement, whatever the order', () => {
       expect(
         renewing({
           resourceAssignments: [
@@ -140,6 +140,80 @@ describe('buildRenewalDraft', () => {
     it('stays eligible for renewal', () => {
       expect(renewing({ resourceAssignments: [] })).not.toBeNull();
     });
+  });
+
+  describe('a service with two requirements of one type (TD72)', () => {
+    const kit = choiceRequirement('EQUIPMENT', 'Lighting kit');
+    const camera = choiceRequirement('EQUIPMENT', 'Studio camera');
+    const studio = eligibleService({ resourceRequirements: [kit, camera] });
+    const renewing = (
+      resourceAssignments: RecurringBookingScheduleListItem['resourceAssignments'],
+    ) =>
+      buildRenewalDraft(
+        schedule({
+          serviceId: studio.id,
+          assignmentPolicy: 'FIXED_ASSIGNMENT',
+          resourceAssignments,
+        }),
+        [studio],
+        '2026-10-01',
+      )?.resourceIds;
+
+    it('gives each requirement its own stored pick by requirement id, whatever the stored order', () => {
+      expect(
+        renewing([
+          {
+            resourceType: 'EQUIPMENT',
+            resourceId: 'camera-1',
+            requirementId: camera.requirementId,
+            requirementLabel: 'Studio camera',
+          },
+          {
+            resourceType: 'EQUIPMENT',
+            resourceId: 'kit-1',
+            requirementId: kit.requirementId,
+            requirementLabel: 'Lighting kit',
+          },
+        ]),
+      ).toEqual(['kit-1', 'camera-1']);
+    });
+
+    it('leaves a pick empty rather than guessing by type when the stored picks name no requirement', () => {
+      expect(
+        renewing([
+          {
+            resourceType: 'EQUIPMENT',
+            resourceId: 'kit-1',
+            requirementId: null,
+            requirementLabel: null,
+          },
+        ]),
+      ).toEqual([null, null]);
+    });
+  });
+
+  it('falls back to the resource type for a stored pick without a requirement id only when one choice has that type', () => {
+    const sole = eligibleService({
+      resourceRequirements: [choiceRequirement('STAFF'), choiceRequirement('EQUIPMENT')],
+    });
+    const renewed = buildRenewalDraft(
+      schedule({
+        serviceId: sole.id,
+        assignmentPolicy: 'FIXED_ASSIGNMENT',
+        resourceAssignments: [
+          {
+            resourceType: 'EQUIPMENT',
+            resourceId: 'equip-1',
+            requirementId: null,
+            requirementLabel: null,
+          },
+        ],
+      }),
+      [sole],
+      '2026-10-01',
+    );
+
+    expect(renewed?.resourceIds).toEqual([null, 'equip-1']);
   });
 
   it('renews a schedule that is still running', () => {

@@ -26,7 +26,9 @@ describe('ServicesPublicController', () => {
       const mockList: HotsiteServiceListResponse = { items: [mockServiceResponse] };
       const backendHttp = makeBackendHttp({
         get: jest.fn().mockResolvedValue(tenantInfo),
-        getForPublic: jest.fn().mockResolvedValue(mockList),
+        getForPublic: jest
+          .fn()
+          .mockResolvedValue({ items: [new HotsiteServiceBuilder().buildBackendResponse()] }),
       });
       const controller = new ServicesPublicController(backendHttp);
 

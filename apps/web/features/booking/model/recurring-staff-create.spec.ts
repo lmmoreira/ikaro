@@ -99,17 +99,39 @@ describe('buildStaffCreateRequest', () => {
     });
   });
 
-  it('sends one resourceSelections entry per customer-chosen requirement, keyed by type, and no resourceIds or assignmentPolicy', () => {
+  it('sends one resourceSelections entry per customer-chosen requirement, keyed by its id, and no resourceIds or assignmentPolicy', () => {
+    const staff = choiceRequirement('STAFF');
     const bundle = makeHotsiteService({
       bookingPolicy: SERVICE.bookingPolicy,
-      resourceRequirements: [choiceRequirement('STAFF'), autoRequirement('ROOM')],
+      resourceRequirements: [staff, autoRequirement('ROOM')],
     });
     const body = buildStaffCreateRequest(draft({ resourceIds: ['staff-1'] }), bundle, 'cust-1');
 
-    expect(body.resourceSelections).toEqual([{ resourceType: 'STAFF', resourceId: 'staff-1' }]);
+    expect(body.resourceSelections).toEqual([
+      { requirementId: staff.requirementId, resourceId: 'staff-1' },
+    ]);
     expect(body).not.toHaveProperty('resourceIds');
     expect(body).not.toHaveProperty('assignmentPolicy');
     expect(body.customerId).toBe('cust-1');
+  });
+
+  it('keys two same-type picks by their own requirement ids when staff create the schedule', () => {
+    const kit = choiceRequirement('EQUIPMENT', 'Lighting kit');
+    const camera = choiceRequirement('EQUIPMENT', 'Studio camera');
+    const studio = makeHotsiteService({
+      bookingPolicy: SERVICE.bookingPolicy,
+      resourceRequirements: [kit, camera],
+    });
+    const body = buildStaffCreateRequest(
+      draft({ resourceIds: ['kit-1', 'camera-1'] }),
+      studio,
+      'cust-1',
+    );
+
+    expect(body.resourceSelections).toEqual([
+      { requirementId: kit.requirementId, resourceId: 'kit-1' },
+      { requirementId: camera.requirementId, resourceId: 'camera-1' },
+    ]);
   });
 
   it('sends none for a service without a customer-chosen requirement', () => {

@@ -102,40 +102,14 @@ describe('availability flow params (resourceSelections / durationMinutes)', () =
       resourceSelections: picks,
     });
 
-    // The backend reads this grammar with ResourceSelectionsQuerySchema (packages/validation).
-    // apps/web never imports that package, so the exact string is pinned here and the same literal
-    // is parsed in packages/validation/src/booking.spec.ts ("the exact two-pick string").
+    // The string is built by encodeResourceSelectionsQuery (@ikaro/types), the codec the backend's
+    // ResourceSelectionsQuerySchema reads through; packages/validation/src/booking.spec.ts parses
+    // the codec's output, so the two ends are pinned against each other.
     const params = new URLSearchParams(mock.history.get?.[0]?.url?.split('?')[1]);
     expect(params.get('resourceSelections')?.split(',')).toEqual([
       `${SERVICE}:${KIT}:${E1}`,
       `${SERVICE}:${CAMERA}:${E2}`,
     ]);
-  });
-
-  it('keeps the legacy four-part form for a reschedule of a booking that has no requirement id', async () => {
-    mock.onGet().reply(200, { date: '2026-06-15', slots: [], available: false });
-
-    await fetchAvailability('lavacar-beloauto', '2026-06-15', ['svc-1'], {
-      resourceSelections: [
-        {
-          serviceId: 'svc-1',
-          legIndex: null,
-          resourceType: 'STAFF',
-          resourceId: 'r-1',
-          requirementId: null,
-        },
-        {
-          serviceId: 'svc-1',
-          legIndex: 2,
-          resourceType: 'ROOM',
-          resourceId: 'r-2',
-          requirementId: KIT,
-        },
-      ],
-    });
-
-    const params = new URLSearchParams(mock.history.get?.[0]?.url?.split('?')[1]);
-    expect(params.get('resourceSelections')).toBe('svc-1:-:STAFF:r-1,svc-1:2:ROOM:r-2');
   });
 
   it('sends the same params on the summary query', async () => {

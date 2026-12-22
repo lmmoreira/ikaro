@@ -12,6 +12,7 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  optionsEntryOf,
   renderWithIntl,
   storedLocationRequirement,
 } from '@/test-utils';
@@ -202,14 +203,14 @@ describe('NewRecurringScheduleForm', () => {
 
 // TD49 Story 2 — one pick group per CUSTOMER_CHOICE requirement; the automatic ones are a line.
 describe('NewRecurringScheduleForm — resource requirements', () => {
-  const entry = (type: 'STAFF' | 'ROOM' | 'EQUIPMENT', names: readonly string[]) => ({
-    serviceId: SERVICE.id,
-    legIndex: null,
-    resourceType: type,
-    selectionMode: 'CUSTOMER_CHOICE' as const,
-    requiredQuantity: 1,
-    options: names.map((name) => ({ resourceId: `id-${name}`, name })),
-  });
+  const STAFF_REQ = choiceRequirement('STAFF');
+  const ROOM_REQ = choiceRequirement('ROOM');
+  const entry = (requirement: ReturnType<typeof choiceRequirement>, names: readonly string[]) =>
+    optionsEntryOf(
+      requirement,
+      names.map((name) => ({ resourceId: `id-${name}`, name })),
+      SERVICE.id,
+    );
 
   function withRequirements(
     resourceRequirements: ReturnType<typeof makeHotsiteService>['resourceRequirements'],
@@ -243,9 +244,9 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   it('A2: shows a titled group for each of two customer-chosen requirements', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [entry('STAFF', ['Marina', 'Rafael']), entry('ROOM', ['Sala Aurora'])],
+      requirements: [entry(STAFF_REQ, ['Marina', 'Rafael']), entry(ROOM_REQ, ['Sala Aurora'])],
     });
-    renderBundle(withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]));
+    renderBundle(withRequirements([STAFF_REQ, ROOM_REQ]));
 
     expect(await screen.findByRole('radiogroup', { name: 'Profissional' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Sala' })).toBeInTheDocument();
@@ -255,8 +256,8 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
   });
 
   it('A: shows a group for the chosen requirement and a line for the automatic one', async () => {
-    fetchServiceResourceOptions.mockResolvedValue({ requirements: [entry('STAFF', ['Marina'])] });
-    renderBundle(withRequirements([choiceRequirement('STAFF'), autoRequirement('ROOM')]));
+    fetchServiceResourceOptions.mockResolvedValue({ requirements: [entry(STAFF_REQ, ['Marina'])] });
+    renderBundle(withRequirements([STAFF_REQ, autoRequirement('ROOM')]));
 
     expect(await screen.findByRole('radiogroup', { name: 'Profissional' })).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: 'Sala' })).not.toBeInTheDocument();
@@ -267,11 +268,9 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   it('writes a pick into its own slot and keeps the others', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [entry('STAFF', ['Marina', 'Rafael']), entry('ROOM', ['Sala Aurora'])],
+      requirements: [entry(STAFF_REQ, ['Marina', 'Rafael']), entry(ROOM_REQ, ['Sala Aurora'])],
     });
-    const { onChange } = renderBundle(
-      withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]),
-    );
+    const { onChange } = renderBundle(withRequirements([STAFF_REQ, ROOM_REQ]));
 
     fireEvent.click(await screen.findByRole('radio', { name: 'Rafael' }));
 
@@ -280,12 +279,11 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   it('preselects the first option of every group that has no pick', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [entry('STAFF', ['Marina', 'Rafael']), entry('ROOM', ['Sala Aurora'])],
+      requirements: [entry(STAFF_REQ, ['Marina', 'Rafael']), entry(ROOM_REQ, ['Sala Aurora'])],
     });
-    const { onChange } = renderBundle(
-      withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]),
-      { draft: { ...DRAFT, resourceIds: [] } },
-    );
+    const { onChange } = renderBundle(withRequirements([STAFF_REQ, ROOM_REQ]), {
+      draft: { ...DRAFT, resourceIds: [] },
+    });
 
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith({ resourceIds: ['id-Marina', 'id-Sala Aurora'] }),
@@ -293,8 +291,8 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
   });
 
   it('replaces a pick that is no longer offered with the first option', async () => {
-    fetchServiceResourceOptions.mockResolvedValue({ requirements: [entry('STAFF', ['Marina'])] });
-    const { onChange } = renderBundle(withRequirements([choiceRequirement('STAFF')]), {
+    fetchServiceResourceOptions.mockResolvedValue({ requirements: [entry(STAFF_REQ, ['Marina'])] });
+    const { onChange } = renderBundle(withRequirements([STAFF_REQ]), {
       draft: { ...DRAFT, resourceIds: ['id-gone'] },
     });
 
@@ -303,9 +301,9 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   it('C: names the group that still has no pick and leaves the others alone', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [entry('STAFF', ['Marina']), entry('ROOM', ['Sala Aurora'])],
+      requirements: [entry(STAFF_REQ, ['Marina']), entry(ROOM_REQ, ['Sala Aurora'])],
     });
-    renderBundle(withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]), {
+    renderBundle(withRequirements([STAFF_REQ, ROOM_REQ]), {
       draft: { ...DRAFT, resourceIds: [null, 'id-Sala Aurora'] },
       issues: ['RESOURCE_REQUIRED'],
     });
@@ -341,8 +339,8 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
   });
 
   it('F: an older location + staff service shows the staff group and nothing for the location', async () => {
-    fetchServiceResourceOptions.mockResolvedValue({ requirements: [entry('STAFF', ['Marina'])] });
-    renderBundle(withRequirements([storedLocationRequirement(), choiceRequirement('STAFF')]));
+    fetchServiceResourceOptions.mockResolvedValue({ requirements: [entry(STAFF_REQ, ['Marina'])] });
+    renderBundle(withRequirements([storedLocationRequirement(), STAFF_REQ]));
 
     const group = await screen.findByRole('radiogroup', { name: 'Recurso' });
     expect(group).toBeInTheDocument();
@@ -351,9 +349,9 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   it('keeps the plain "Recurso" field for a single customer-chosen requirement', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [entry('ROOM', ['Sala Aurora'])],
+      requirements: [entry(ROOM_REQ, ['Sala Aurora'])],
     });
-    renderBundle(withRequirements([choiceRequirement('ROOM')]));
+    renderBundle(withRequirements([ROOM_REQ]));
 
     expect(await screen.findByRole('radiogroup', { name: 'Recurso' })).toBeInTheDocument();
     expect(screen.queryByText(/Se algum dos recursos não estiver livre/)).not.toBeInTheDocument();
@@ -367,9 +365,9 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   it('H: a group with no options says so and blocks the review without hiding the others', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [entry('STAFF', ['Marina']), entry('ROOM', [])],
+      requirements: [entry(STAFF_REQ, ['Marina']), entry(ROOM_REQ, [])],
     });
-    renderBundle(withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]));
+    renderBundle(withRequirements([STAFF_REQ, ROOM_REQ]));
 
     expect(await screen.findByTestId('new-schedule-resource-empty')).toHaveTextContent(
       'Nenhuma sala está disponível para este serviço no momento.',
@@ -380,14 +378,14 @@ describe('NewRecurringScheduleForm — resource requirements', () => {
 
   it('H: blocks the review while the options load and when they fail', async () => {
     fetchServiceResourceOptions.mockReturnValue(new Promise(() => undefined));
-    renderBundle(withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]));
+    renderBundle(withRequirements([STAFF_REQ, ROOM_REQ]));
     expect(screen.getAllByTestId('new-schedule-review')[0]).toBeDisabled();
     expect(screen.getAllByText('Carregando recursos…').length).toBeGreaterThan(0);
   });
 
   it('H: says the options could not be loaded', async () => {
     fetchServiceResourceOptions.mockRejectedValue(new Error('network'));
-    renderBundle(withRequirements([choiceRequirement('STAFF'), choiceRequirement('ROOM')]));
+    renderBundle(withRequirements([STAFF_REQ, ROOM_REQ]));
 
     expect(
       (await screen.findAllByText('Não foi possível carregar os recursos. Tente novamente.'))

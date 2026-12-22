@@ -2,13 +2,14 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { HotsiteServiceResourceOptionsRequirement } from '@ikaro/types';
-import { choiceRequirement, makeHotsiteService } from '@/test-utils';
+import { choiceRequirement, makeHotsiteService, optionsEntryOf } from '@/test-utils';
 import type { RecurringScheduleDraft } from '@/features/booking/model/recurring-schedule-form';
 import { useRecurringPatternDirty } from './useRecurringPatternDirty';
 
+const ROOM = choiceRequirement('ROOM');
 const SERVICE = makeHotsiteService({
   id: 's-1',
-  resourceRequirements: [choiceRequirement('ROOM')],
+  resourceRequirements: [ROOM],
 });
 
 const INITIAL: RecurringScheduleDraft = {
@@ -22,16 +23,11 @@ const INITIAL: RecurringScheduleDraft = {
 
 function options(ids: readonly string[]): HotsiteServiceResourceOptionsRequirement[] {
   return [
-    {
-      requirementId: 'requirement-1',
-      label: null,
-      serviceId: 's-1',
-      legIndex: null,
-      resourceType: 'ROOM',
-      selectionMode: 'CUSTOMER_CHOICE',
-      requiredQuantity: 1,
-      options: ids.map((resourceId) => ({ resourceId, name: resourceId })),
-    },
+    optionsEntryOf(
+      ROOM,
+      ids.map((resourceId) => ({ resourceId, name: resourceId })),
+      's-1',
+    ),
   ];
 }
 

@@ -37,7 +37,7 @@ export function buildResourceRecap(
       return bundle
         ? [
             {
-              key: `auto-${line.type}`,
+              key: `auto-${line.requirementId}`,
               label: text.bundleTitle(line),
               value: text.autoChosen(line),
             },
@@ -53,7 +53,7 @@ export function buildResourceRecap(
       ? []
       : [
           {
-            key: `choice-${line.type}`,
+            key: `choice-${line.requirementId}`,
             label: bundle ? text.bundleTitle(line) : text.singleTitle(),
             value: name,
           },

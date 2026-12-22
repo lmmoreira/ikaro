@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { HotsiteServiceLeg, HotsiteServiceResponse } from '@ikaro/types';
 import { composeBasket, type ChosenDuration } from '@/features/booking/model/basket-lines';
-import { choiceRequirement, makeHotsiteService, renderWithIntl } from '@/test-utils';
+import { choiceRequirement, makeHotsiteService, renderWithIntl, requirementOf } from '@/test-utils';
 import { useBasketTotalText } from '@/features/booking/hooks/useBasketText';
 import { BasketLines } from './BasketLines';
 
@@ -23,7 +23,7 @@ const legs: HotsiteServiceLeg[] = [
     name: 'Sauna',
     durationMinutes: 20,
     transitionGapAfterMinutes: 10,
-    resourceRequirements: [{ type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }],
+    resourceRequirements: [requirementOf('ROOM', 'AUTO_ANY', 1)],
   },
   {
     legIndex: 1,

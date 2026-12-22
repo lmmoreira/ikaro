@@ -314,7 +314,7 @@ describe('toPublicServiceResponse() (M23-S29)', () => {
     resourceRequirements: [
       {
         id: 'req-1',
-        label: null,
+        label: 'Fotógrafo',
         type: 'STAFF',
         selectionMode: 'CUSTOMER_CHOICE',
         resourcePoolIds: ['pool-1', 'pool-2'],
@@ -359,14 +359,28 @@ describe('toPublicServiceResponse() (M23-S29)', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       bookingModel: 'APPOINTMENT',
       resourceRequirements: [
-        { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', requiredQuantity: 1 },
+        {
+          requirementId: 'req-1',
+          label: 'Fotógrafo',
+          type: 'STAFF',
+          selectionMode: 'CUSTOMER_CHOICE',
+          requiredQuantity: 1,
+        },
       ],
       legs: [
         {
           legIndex: 0,
           name: 'Etapa',
           durationMinutes: 30,
-          resourceRequirements: [{ type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 2 }],
+          resourceRequirements: [
+            {
+              requirementId: 'leg-req-1',
+              label: null,
+              type: 'ROOM',
+              selectionMode: 'AUTO_ANY',
+              requiredQuantity: 2,
+            },
+          ],
           transitionGapAfterMinutes: 5,
         },
       ],

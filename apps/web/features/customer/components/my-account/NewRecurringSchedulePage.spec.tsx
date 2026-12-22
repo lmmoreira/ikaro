@@ -14,6 +14,7 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  optionsEntryOf,
   makeTestQueryClient,
   renderWithIntl,
 } from '@/test-utils';
@@ -374,22 +375,20 @@ describe('NewRecurringSchedulePage — the outcomes', () => {
 });
 
 describe('NewRecurringSchedulePage — a service with a customer-chosen resource', () => {
-  const roomService = eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] });
+  const room = choiceRequirement('ROOM');
+  const roomService = eligibleService({ resourceRequirements: [room] });
 
   it('preselects the first resource and sends FIXED_ASSIGNMENT with exactly that one', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
       requirements: [
-        {
-          serviceId: roomService.id,
-          legIndex: null,
-          resourceType: 'ROOM',
-          selectionMode: 'CUSTOMER_CHOICE',
-          requiredQuantity: 1,
-          options: [
+        optionsEntryOf(
+          room,
+          [
             { resourceId: 'room-a', name: 'Sala Aurora' },
             { resourceId: 'room-b', name: 'Sala Horizonte' },
           ],
-        },
+          roomService.id,
+        ),
       ],
     });
     createRecurringScheduleAsCustomer.mockResolvedValue({
@@ -404,7 +403,7 @@ describe('NewRecurringSchedulePage — a service with a customer-chosen resource
 
     await screen.findByTestId('new-schedule-created');
     expect(createRecurringScheduleAsCustomer.mock.calls[0]![0]).toMatchObject({
-      resourceSelections: [{ resourceType: 'ROOM', resourceId: 'room-b' }],
+      resourceSelections: [{ requirementId: room.requirementId, resourceId: 'room-b' }],
     });
   });
 
@@ -558,17 +557,11 @@ describe('NewRecurringSchedulePage — a renewal', () => {
 
 describe('NewRecurringSchedulePage — a renewal whose fixed resource is no longer offered', () => {
   it('replaces the stale resource with the first one offered, so the request names a real resource', async () => {
-    const roomService = eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] });
+    const room = choiceRequirement('ROOM');
+    const roomService = eligibleService({ resourceRequirements: [room] });
     fetchServiceResourceOptions.mockResolvedValue({
       requirements: [
-        {
-          serviceId: roomService.id,
-          legIndex: null,
-          resourceType: 'ROOM',
-          selectionMode: 'CUSTOMER_CHOICE',
-          requiredQuantity: 1,
-          options: [{ resourceId: 'room-a', name: 'Sala Aurora' }],
-        },
+        optionsEntryOf(room, [{ resourceId: 'room-a', name: 'Sala Aurora' }], roomService.id),
       ],
     });
     createRecurringScheduleAsCustomer.mockResolvedValue({
@@ -586,7 +579,7 @@ describe('NewRecurringSchedulePage — a renewal whose fixed resource is no long
 
     await screen.findByTestId('new-schedule-created');
     expect(createRecurringScheduleAsCustomer.mock.calls[0]![0]).toMatchObject({
-      resourceSelections: [{ resourceType: 'ROOM', resourceId: 'room-a' }],
+      resourceSelections: [{ requirementId: room.requirementId, resourceId: 'room-a' }],
     });
   });
 });
@@ -595,25 +588,19 @@ describe('NewRecurringSchedulePage — a renewal whose fixed resource is no long
 describe('NewRecurringSchedulePage — a service with several resource requirements', () => {
   const entry = (
     serviceId: string,
-    resourceType: 'STAFF' | 'ROOM',
+    requirement: ReturnType<typeof choiceRequirement>,
     options: readonly { resourceId: string; name: string }[],
-  ) => ({
-    serviceId,
-    legIndex: null,
-    resourceType,
-    selectionMode: 'CUSTOMER_CHOICE' as const,
-    requiredQuantity: 1,
-    options: [...options],
-  });
+  ) => optionsEntryOf(requirement, options, serviceId);
 
   it('sends the staff pick, lists both resources in the review and leaves the automatic room to the system', async () => {
+    const staff = choiceRequirement('STAFF');
     const bundle = eligibleService({
       name: 'Aula particular',
-      resourceRequirements: [choiceRequirement('STAFF'), autoRequirement('ROOM')],
+      resourceRequirements: [staff, autoRequirement('ROOM')],
     });
     fetchServiceResourceOptions.mockResolvedValue({
       requirements: [
-        entry(bundle.id, 'STAFF', [
+        entry(bundle.id, staff, [
           { resourceId: 'staff-a', name: 'Marina Alves' },
           { resourceId: 'staff-b', name: 'Rafael Costa' },
         ]),
@@ -637,18 +624,18 @@ describe('NewRecurringSchedulePage — a service with several resource requireme
     press('new-schedule-confirm');
     await screen.findByTestId('new-schedule-created');
     expect(createRecurringScheduleAsCustomer.mock.calls[0]![0]).toMatchObject({
-      resourceSelections: [{ resourceType: 'STAFF', resourceId: 'staff-b' }],
+      resourceSelections: [{ requirementId: staff.requirementId, resourceId: 'staff-b' }],
     });
   });
 
   it('sends one selection per chosen requirement when both are chosen by the customer', async () => {
-    const bundle = eligibleService({
-      resourceRequirements: [choiceRequirement('STAFF'), choiceRequirement('ROOM')],
-    });
+    const staff = choiceRequirement('STAFF');
+    const room = choiceRequirement('ROOM');
+    const bundle = eligibleService({ resourceRequirements: [staff, room] });
     fetchServiceResourceOptions.mockResolvedValue({
       requirements: [
-        entry(bundle.id, 'STAFF', [{ resourceId: 'staff-a', name: 'Marina Alves' }]),
-        entry(bundle.id, 'ROOM', [
+        entry(bundle.id, staff, [{ resourceId: 'staff-a', name: 'Marina Alves' }]),
+        entry(bundle.id, room, [
           { resourceId: 'room-a', name: 'Sala Aurora' },
           { resourceId: 'room-b', name: 'Sala Horizonte' },
         ]),
@@ -667,8 +654,40 @@ describe('NewRecurringSchedulePage — a service with several resource requireme
     await screen.findByTestId('new-schedule-created');
     expect(createRecurringScheduleAsCustomer.mock.calls[0]![0]).toMatchObject({
       resourceSelections: [
-        { resourceType: 'STAFF', resourceId: 'staff-a' },
-        { resourceType: 'ROOM', resourceId: 'room-b' },
+        { requirementId: staff.requirementId, resourceId: 'staff-a' },
+        { requirementId: room.requirementId, resourceId: 'room-b' },
+      ],
+    });
+  });
+
+  it('sends one selection per same-type requirement, each under its own requirement id', async () => {
+    const kit = choiceRequirement('EQUIPMENT', 'Lighting kit');
+    const camera = choiceRequirement('EQUIPMENT', 'Studio camera');
+    const studio = eligibleService({ resourceRequirements: [kit, camera] });
+    fetchServiceResourceOptions.mockResolvedValue({
+      requirements: [
+        entry(studio.id, camera, [
+          { resourceId: 'camera-a', name: 'Camera A' },
+          { resourceId: 'camera-b', name: 'Camera B' },
+        ]),
+        entry(studio.id, kit, [{ resourceId: 'kit-a', name: 'Softbox' }]),
+      ],
+    });
+    createRecurringScheduleAsCustomer.mockResolvedValue({
+      id: 's-11',
+      status: 'ACTIVE',
+      approvalHoldExpiresAt: null,
+    });
+    renderPage({ services: [studio], initialDraft: READY });
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Camera B' }));
+    await reviewAndConfirm();
+
+    await screen.findByTestId('new-schedule-created');
+    expect(createRecurringScheduleAsCustomer.mock.calls[0]![0]).toMatchObject({
+      resourceSelections: [
+        { requirementId: kit.requirementId, resourceId: 'kit-a' },
+        { requirementId: camera.requirementId, resourceId: 'camera-b' },
       ],
     });
   });
@@ -717,12 +736,13 @@ describe('NewRecurringSchedulePage — a service with several resource requireme
   });
 
   it('pre-fills the staff pick when a bundle schedule is renewed', async () => {
+    const staff = choiceRequirement('STAFF');
     const bundle = eligibleService({
-      resourceRequirements: [choiceRequirement('STAFF'), autoRequirement('ROOM')],
+      resourceRequirements: [staff, autoRequirement('ROOM')],
     });
     fetchServiceResourceOptions.mockResolvedValue({
       requirements: [
-        entry(bundle.id, 'STAFF', [
+        entry(bundle.id, staff, [
           { resourceId: 'staff-a', name: 'Marina Alves' },
           { resourceId: 'staff-b', name: 'Rafael Costa' },
         ]),

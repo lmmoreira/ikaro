@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HotsiteServiceResponse } from '@ikaro/types';
 import type {
@@ -12,6 +12,7 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  optionsEntryOf,
   renderWithIntl,
 } from '@/test-utils';
 import { useResourcePicks } from './NewRecurringScheduleResources';
@@ -202,6 +203,38 @@ describe('RecurringScheduleFields', () => {
     present();
 
     expect(await screen.findByText('Escolha um recurso.')).toBeInTheDocument();
+  });
+
+  it('marks only the same-type group that still has no pick, titled by its label', async () => {
+    const kit = choiceRequirement('EQUIPMENT', 'Lighting kit');
+    const camera = choiceRequirement('EQUIPMENT', 'Studio camera');
+    const studio = makeHotsiteService({
+      resourceRequirements: [kit, camera],
+      bookingPolicy: {
+        ...hotsiteServiceBookingDefaults.bookingPolicy,
+        recurrenceEligible: true,
+        recurringHorizonDays: 90,
+      },
+    });
+    fetchServiceResourceOptions.mockResolvedValue({
+      requirements: [
+        optionsEntryOf(kit, [{ resourceId: 'kit-1', name: 'Softbox' }], studio.id),
+        optionsEntryOf(camera, [{ resourceId: 'camera-1', name: 'Camera A' }], studio.id),
+      ],
+    });
+    renderFields({
+      service: studio,
+      draft: { ...DRAFT, serviceId: studio.id, resourceIds: ['kit-1', null] },
+      issues: ['RESOURCE_REQUIRED'],
+    });
+    await screen.findByRole('radio', { name: 'Camera A' });
+
+    present();
+
+    const [kitGroup, cameraGroup] = screen.getAllByTestId('new-schedule-resource');
+    expect(within(kitGroup).queryByText('Escolha o equipamento')).not.toBeInTheDocument();
+    expect(within(cameraGroup).getByText('Escolha o equipamento')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Equipamento · Studio camera' })).toBeVisible();
   });
 
   it('shows no pane message when nothing was refused', () => {
