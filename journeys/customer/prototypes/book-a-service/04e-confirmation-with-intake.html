@@ -27,7 +27,7 @@
           pickupAddress?:          Address,    // optional, only if requiresPickupAddress
           beforeServicePhotoUrls?: string[],   // GCS keys, optional
           // M23 (all optional; same shape and rules as the guest endpoint, docs/API_CONTRACTS.md):
-          resourceSelections?:     { serviceId, legIndex, resourceType, resourceId }[],
+          resourceSelections?:     { requirementId, resourceId }[],
           durationMinutes?:        number,
           participantCount?:       number,
           intakeSchemaVersion?:    number,

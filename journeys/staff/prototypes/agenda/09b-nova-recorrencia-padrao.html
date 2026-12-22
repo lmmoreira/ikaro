@@ -100,7 +100,7 @@
       Serviços: endpoint já existente. Opções de recurso por serviço: GET /public/services/:id/resource-options (uma entrada por requisito CUSTOMER_CHOICE).
       POST /recurring-booking-schedules
         Body: { customerId, serviceId, recurrence: { frequency: "WEEKLY", daysOfWeek, startTime, durationMinutes },
-                resourceSelections?: [{ resourceType, resourceId }] (um por requisito CUSTOMER_CHOICE; a política é derivada pelo servidor),
+                resourceSelections?: [{ requirementId, resourceId }] (um por requisito CUSTOMER_CHOICE; a política é derivada pelo servidor),
                 startsOn, endsOn }  — endsOn OBRIGATÓRIO, no máximo startsOn + prazo máximo do serviço (90 dias por padrão)
         customerId é obrigatório para STAFF|MANAGER (404 BOOKING_CUSTOMER_NOT_FOUND se faltar ou não existir).
         Response 201: { id, status: "ACTIVE", approvalHoldExpiresAt: null }  — para a equipe sempre ACTIVE, mesmo com aprovação manual (M23-S19, 2026-10-16)
