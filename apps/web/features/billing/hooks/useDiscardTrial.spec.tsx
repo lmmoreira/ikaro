@@ -57,8 +57,10 @@ describe('useDiscardTrial', () => {
   it('reads no summary after the 200, with an observer mounted, and marks the reads stale', async () => {
     api.discardTrial.mockResolvedValue({ purgeAt: '2026-12-23T14:30:00.000Z' });
     const { result } = setup();
+    client.setQueryData(CHARGES_KEY, { items: [], nextCursor: null });
     await waitFor(() => expect(result.current.summary.isSuccess).toBe(true));
     expect(api.getBillingSummary).toHaveBeenCalledTimes(1);
+    expect(client.getQueryState(CHARGES_KEY)?.isInvalidated).toBe(false);
 
     await act(async () => {
       await result.current.discard.mutateAsync('lavacar');
@@ -66,7 +68,7 @@ describe('useDiscardTrial', () => {
 
     expect(api.getBillingSummary).toHaveBeenCalledTimes(1);
     expect(client.getQueryState(SUMMARY_KEY)?.isInvalidated).toBe(true);
-    expect(client.getQueryState(CHARGES_KEY)?.isInvalidated ?? true).toBe(true);
+    expect(client.getQueryState(CHARGES_KEY)?.isInvalidated).toBe(true);
   });
 
   it('reads the summary again after a refusal, because the real state may differ from the page read', async () => {

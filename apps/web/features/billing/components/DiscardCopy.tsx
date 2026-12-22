@@ -30,6 +30,9 @@ export function DiscardCopy({
         <p className="mt-2" data-testid="discard-timing">
           {t.rich('timing', values)}
         </p>
+        <p className="mt-2" data-testid="discard-undo">
+          {t('undo')}
+        </p>
       </ConfirmBlock>
       <ConfirmBlock title={t('keptTitle')}>
         <ul className="list-disc space-y-1 pl-5" data-testid="discard-kept">

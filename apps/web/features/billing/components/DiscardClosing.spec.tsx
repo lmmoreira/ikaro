@@ -15,7 +15,7 @@ const CLOSING = {
 };
 
 describe('DiscardClosing', () => {
-  it('states the erase date from the response in the subscription zone, and that it cannot be undone', () => {
+  it('states the erase date from the response in the subscription zone, and that the discard can still be undone', () => {
     renderWithIntl(
       <DiscardClosing {...CLOSING} tenantName="Lavacar BeloAuto" tenantSlug="lavacar" />,
     );
@@ -23,7 +23,10 @@ describe('DiscardClosing', () => {
     const when = screen.getByTestId('discard-closing-when');
     expect(when).toHaveTextContent('Lavacar BeloAuto');
     expect(when).toHaveTextContent('23/12/2026');
-    expect(when).toHaveTextContent('Isso não pode ser desfeito.');
+    expect(when).not.toHaveTextContent('não pode ser desfeito');
+    expect(screen.getByTestId('discard-closing-undo')).toHaveTextContent(
+      'ainda pode desfazer o descarte',
+    );
     expect(screen.getByTestId('discard-closing')).toHaveTextContent('por até 7 dias');
   });
 

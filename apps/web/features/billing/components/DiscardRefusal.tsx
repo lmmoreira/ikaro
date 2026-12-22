@@ -39,7 +39,7 @@ function RefusalButtons({
       )}
       <Button asChild variant="outline" className="w-full">
         <Link href={BILLING_PAGE} data-testid={backTestId}>
-          {t('back')}
+          {t('refusalBack')}
         </Link>
       </Button>
     </div>

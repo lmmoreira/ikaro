@@ -3806,7 +3806,8 @@
           "data": "Serviços, horários, equipe, clientes, agendamentos e pontos de fidelidade cadastrados neste teste.",
           "settings": "Configurações, imagens enviadas e os dados de cobrança guardados na Ikaro."
         },
-        "timing": "A exclusão é <strong>irreversível</strong> e acontece em etapas. Sua conta é bloqueada agora e os dados são apagados automaticamente no primeiro processamento diário a partir de 24 horas depois do bloqueio. Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias antes de sumir de vez. Como nada foi pago, não há valor a reembolsar.",
+        "timing": "A exclusão é <strong>irreversível</strong> depois que começa e acontece em etapas. Sua conta é bloqueada agora e os dados são apagados automaticamente no primeiro processamento diário a partir de 24 horas depois do bloqueio; se a conta já estava bloqueada, a contagem segue o bloqueio original, o descarte não a reinicia. Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias antes de sumir de vez. Como nada foi pago, não há valor a reembolsar.",
+        "undo": "Até a exclusão começar, você ainda pode desfazer o descarte: reativar a assinatura, pagando, cancela a exclusão.",
         "keptTitle": "O que fica",
         "kept": {
           "provider": "O cadastro no provedor de pagamento, que processa os dados de cobrança e o guarda por obrigação fiscal.",
@@ -3814,7 +3815,7 @@
         },
         "afterTitle": "E depois?",
         "after": {
-          "slug": "O endereço <strong>{slug}</strong> volta a ficar disponível para um novo cadastro só depois da exclusão, cerca de um dia depois do descarte.",
+          "slug": "O endereço <strong>{slug}</strong> volta a ficar disponível para um novo cadastro só depois da exclusão: cerca de um dia depois do descarte, ou no próximo processamento diário se a conta já estava bloqueada há mais de um dia.",
           "trial": "Sua conta Google volta a poder iniciar um <strong>novo teste</strong> só depois da exclusão."
         },
         "confirmTitle": "Confirme digitando o endereço",
@@ -3824,7 +3825,8 @@
         "submittingHint": "Enviando o pedido… não feche a página.",
         "confirm": "Descartar definitivamente",
         "confirming": "Descartando…",
-        "back": "Voltar",
+        "back": "Cancelar",
+        "refusalBack": "Voltar",
         "failureTitle": "Não foi possível descartar o teste",
         "notAllowed": {
           "title": "Não é possível descartar esta conta",
@@ -3833,8 +3835,9 @@
         },
         "closing": {
           "title": "Descartando…",
-          "when": "Os dados de <strong>{name}</strong> serão apagados no primeiro processamento diário a partir de <strong>{date}</strong>. Isso não pode ser desfeito.",
-          "whenAnonymous": "Os dados serão apagados no primeiro processamento diário a partir de <strong>{date}</strong>. Isso não pode ser desfeito.",
+          "when": "Os dados de <strong>{name}</strong> serão apagados no primeiro processamento diário a partir de <strong>{date}</strong>.",
+          "whenAnonymous": "Os dados serão apagados no primeiro processamento diário a partir de <strong>{date}</strong>.",
+          "undo": "Até lá, você ainda pode desfazer o descarte: entre de novo, abra Assinatura e reative pagando.",
           "blocked": "A conta já está bloqueada para uso. Quando a exclusão terminar, o endereço <strong>{slug}</strong> e o teste voltam a ficar disponíveis.",
           "residual": "Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias.",
           "signOut": "Sair da conta"

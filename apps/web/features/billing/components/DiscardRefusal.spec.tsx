@@ -13,6 +13,7 @@ describe('DiscardRefusal', () => {
     );
     const pane = within(screen.getByTestId('action-pane-desktop'));
     expect(pane.getByTestId('discard-refusal-back')).toHaveAttribute('href', '/dashboard/billing');
+    expect(pane.getByTestId('discard-refusal-back')).toHaveTextContent('Voltar');
     expect(pane.getByTestId('discard-refusal-cancel')).toHaveAttribute(
       'href',
       '/dashboard/billing/cancel',

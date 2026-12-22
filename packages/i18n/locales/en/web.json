@@ -3806,7 +3806,8 @@
           "data": "Services, hours, team, customers, bookings and loyalty points registered in this trial.",
           "settings": "Settings, uploaded images and the billing data kept at Ikaro."
         },
-        "timing": "The deletion is <strong>irreversible</strong> and happens in steps. Your account is blocked now and the data is erased automatically in the first daily run from 24 hours after the block. Backups and storage trash may keep copies for up to 7 days before they are gone for good. Since nothing was paid, there is nothing to refund.",
+        "timing": "The deletion is <strong>irreversible</strong> once it starts and happens in steps. Your account is blocked now and the data is erased automatically in the first daily run from 24 hours after the block; if the account was already blocked, the count follows the original block and the discard does not restart it. Backups and storage trash may keep copies for up to 7 days before they are gone for good. Since nothing was paid, there is nothing to refund.",
+        "undo": "Until the deletion starts you can still undo the discard: reactivating the subscription by paying cancels the deletion.",
         "keptTitle": "What stays",
         "kept": {
           "provider": "The record at the payment provider, which processes the billing data and keeps it under a fiscal duty.",
@@ -3814,7 +3815,7 @@
         },
         "afterTitle": "And then?",
         "after": {
-          "slug": "The address <strong>{slug}</strong> becomes available for a new sign-up only after the deletion, about a day after the discard.",
+          "slug": "The address <strong>{slug}</strong> becomes available for a new sign-up only after the deletion: about a day after the discard, or in the next daily run if the account was already blocked for more than a day.",
           "trial": "Your Google account can start a <strong>new trial</strong> again only after the deletion."
         },
         "confirmTitle": "Confirm by typing the address",
@@ -3824,7 +3825,8 @@
         "submittingHint": "Sending the request… do not close the page.",
         "confirm": "Discard for good",
         "confirming": "Discarding…",
-        "back": "Back",
+        "back": "Cancel",
+        "refusalBack": "Back",
         "failureTitle": "Could not discard the trial",
         "notAllowed": {
           "title": "This account cannot be discarded",
@@ -3833,8 +3835,9 @@
         },
         "closing": {
           "title": "Discarding…",
-          "when": "The data of <strong>{name}</strong> will be erased in the first daily run from <strong>{date}</strong>. This cannot be undone.",
-          "whenAnonymous": "The data will be erased in the first daily run from <strong>{date}</strong>. This cannot be undone.",
+          "when": "The data of <strong>{name}</strong> will be erased in the first daily run from <strong>{date}</strong>.",
+          "whenAnonymous": "The data will be erased in the first daily run from <strong>{date}</strong>.",
+          "undo": "Until then you can still undo the discard: sign in again, open Assinatura and reactivate by paying.",
           "blocked": "The account is already blocked from use. When the deletion finishes, the address <strong>{slug}</strong> and the trial become available again.",
           "residual": "Backups and storage trash may keep copies for up to 7 days.",
           "signOut": "Sign out"

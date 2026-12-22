@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmPaneButtons } from './ConfirmPaneButtons';
 
 function renderButtons(props: Partial<React.ComponentProps<typeof ConfirmPaneButtons>> = {}) {
   const onConfirm = vi.fn();
-  render(
+  const { container } = render(
     <ConfirmPaneButtons
       confirmLabel="Confirmar"
       pendingLabel="Confirmando…"
@@ -19,12 +20,12 @@ function renderButtons(props: Partial<React.ComponentProps<typeof ConfirmPaneBut
       {...props}
     />,
   );
-  return onConfirm;
+  return { onConfirm, container };
 }
 
 describe('ConfirmPaneButtons', () => {
   it('confirms on click and links back to the billing page', async () => {
-    const onConfirm = renderButtons();
+    const { onConfirm } = renderButtons();
 
     await userEvent.click(screen.getByTestId('confirm'));
 
@@ -48,5 +49,14 @@ describe('ConfirmPaneButtons', () => {
 
     expect((screen.getByTestId('confirm') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('back').getAttribute('href')).toBe('/dashboard/billing');
+  });
+
+  it.each([
+    ['ready', {}],
+    ['pending', { pending: true }],
+  ])('has no axe violations while %s', async (_state, props) => {
+    const { container } = renderButtons(props);
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

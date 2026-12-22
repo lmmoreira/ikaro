@@ -45,6 +45,9 @@ export function DiscardClosing({
           {t.rich(tenantName === '' ? 'whenAnonymous' : 'when', values)}
         </p>
         <p className="text-sm leading-6 text-gray-700">{t.rich('blocked', values)}</p>
+        <p className="text-sm leading-6 text-gray-700" data-testid="discard-closing-undo">
+          {t('undo')}
+        </p>
         <p className="text-sm leading-6 text-gray-700">{t('residual')}</p>
         <Button asChild variant="outline">
           <a href={logoutUrl} data-testid="discard-sign-out">

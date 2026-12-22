@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/test-utils';
 import { DiscardSlugField } from './DiscardSlugField';
@@ -21,6 +22,19 @@ function renderField(props: Partial<React.ComponentProps<typeof DiscardSlugField
 }
 
 describe('DiscardSlugField', () => {
+  it.each([
+    ['idle', { value: '', disabled: false, mismatch: false }],
+    ['mismatch', { value: 'lava', disabled: false, mismatch: true }],
+    ['submitting', { value: 'lavacar', disabled: true, mismatch: false }],
+  ])('points aria-describedby at a line that is on screen while %s', async (_state, props) => {
+    renderField(props);
+
+    const field = screen.getByTestId('discard-slug');
+    const target = document.getElementById(field.getAttribute('aria-describedby') ?? '');
+    expect(target).not.toBeNull();
+    expect(await axe(field.closest('div') as HTMLElement)).toHaveNoViolations();
+  });
+
   it('asks for the tenant address and reports what is typed', async () => {
     const onChange = renderField();
 

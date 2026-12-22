@@ -24,6 +24,19 @@ describe('DiscardCopy', () => {
     },
   );
 
+  it.each([
+    ['pt-BR', 'cancela a exclusão', 'bloqueio original'],
+    ['en', 'cancels the deletion', 'original block'],
+  ])(
+    'says the discard can be undone until the deletion starts, and that it does not restart the wait, in %s',
+    (locale, undo, original) => {
+      renderWithIntl(<DiscardCopy tenantName="Lavacar" tenantSlug="lavacar" />, { locale });
+
+      expect(screen.getByTestId('discard-undo')).toHaveTextContent(undo);
+      expect(screen.getByTestId('discard-timing')).toHaveTextContent(original);
+    },
+  );
+
   it('never promises an e-mail (named)', () => {
     renderWithIntl(<DiscardCopy tenantName="Lavacar BeloAuto" tenantSlug="lavacar" />);
 
