@@ -87,7 +87,6 @@
 
     VARIANTS (hash; default #two-equipment):
       #two-equipment  four requirements: three pick groups (Profissional, Kit de iluminação, Câmera do estúdio) + one read-only line (Sala)
-      #missing-pick   the second equipment group has no pick: error under THAT group, "Criar recorrência" blocked
       #empty-pool     the Câmera pool has no option: the group says so; the other groups stay visible; submit blocked
 
     WHAT CHANGED (TD72 Story 7):
@@ -274,17 +273,6 @@
               <p class="field-hint">Este é o recurso que ficará reservado toda semana.</p>
             </div>
 
-            <!-- #missing-pick: the group without a pick; the message sits under THIS group -->
-            <div class="field" data-testid="new-schedule-resource" data-requirement="studio-camera" data-v="missing-pick">
-              <span class="group-title">Equipamento · Câmera do estúdio</span>
-              <div class="pills" role="radiogroup" aria-label="Equipamento · Câmera do estúdio" aria-invalid="true">
-                <label class="pill invalid"><input type="radio" name="studio-camera-x"> Câmera full frame A</label>
-                <label class="pill invalid"><input type="radio" name="studio-camera-x"> Câmera full frame B</label>
-              </div>
-              <p class="fb-field-msg">Escolha o equipamento.</p>
-              <p class="field-hint">Este é o recurso que ficará reservado toda semana.</p>
-            </div>
-
             <!-- #empty-pool: this group has no option; the other groups stay visible -->
             <div class="field" data-testid="new-schedule-resource" data-requirement="studio-camera" data-v="empty-pool">
               <span class="group-title">Equipamento · Câmera do estúdio</span>
@@ -365,8 +353,8 @@
   </div>
 
   <script>
-    var VARIANTS = ['two-equipment', 'missing-pick', 'empty-pool'];
-    var BLOCKED = ['missing-pick', 'empty-pool'];   // the form shows but "Criar recorrência" cannot be pressed
+    var VARIANTS = ['two-equipment', 'empty-pool'];
+    var BLOCKED = ['empty-pool'];   // the form shows but "Criar recorrência" cannot be pressed
     function applyVariant() {
       var h = location.hash.replace('#', '');
       var v = VARIANTS.indexOf(h) >= 0 ? h : 'two-equipment';

@@ -491,7 +491,7 @@ The pattern step (service, resources, weekdays, time, dates) moves to the shared
 ### What each screen shows
 
 - **`02i`:** the "Recursos reservados" section: four rows, each with the origin badge ("escolhido pelo cliente" / "atribuído pelo sistema") — `Profissional · Fotógrafo`, `Sala` (automatic, no label drawn), `Equipamento · Kit de iluminação`, `Equipamento · Câmera do estúdio` — and the card's note below. `BookingLineResourceEntry` gains `requirementId` and `requirementLabel`.
-- **`13i`:** one `PillSelect` group per `CUSTOMER_CHOICE` requirement in the service's order (3 groups) and the automatic Sala as a read-only line; the bundle hint after the groups. State C (`#sem-escolha` inside the file) shows the required error under the one equipment group that has no pick, the other group unaffected.
+- **`13i`:** one `PillSelect` group per `CUSTOMER_CHOICE` requirement in the service's order (3 groups) and the automatic Sala as a read-only line; the bundle hint after the groups. State C (`#sem-equipamento` inside the file) shows the empty pool of one equipment group (`FeedbackMessage`, `new-schedule-resource-empty`) with "Revisar" disabled, the other group unaffected. A group never lacks a pick otherwise: each opens with its first option chosen, so the "pick one" error cannot show in a browser.
 - **`13j`:** the step-2 recap, one fact per requirement (4 resource lines) between "Serviço" and "Padrão". Drawn as the code draws it, which differs from `13b` (see below), so it is a separate file instead of a `#` variant.
 - **`15l`:** the "Mantido no novo horário" card lists the three customer-choice picks by label: "Profissional · Fotógrafo — Rafael Lima", "Equipamento · Kit de iluminação — Kit Softbox", "Equipamento · Câmera do estúdio — Câmera full frame A". The automatic room is not a kept pick. `reschedule.keptPicks` entries gain `requirementId` and `requirementLabel`.
 
@@ -500,7 +500,7 @@ The pattern step (service, resources, weekdays, time, dates) moves to the shared
 | State | Screen |
 |---|---|
 | Happy path, two same-type requirements | `02i`, `13i`, `13j`, `15l` |
-| A group without a pick (required error under that requirement only) | `13i#sem-escolha` |
+| A group with no option to pick (empty pool under that requirement only; review disabled) | `13i#sem-equipamento` |
 | Loading / load error / no options per group | as `13h#opcoes` (unchanged; each group fails alone) |
 | Reschedule loading, empty, error, sending, done, conflicts, deadline, send error | `15c`–`15k` (unchanged) |
 

@@ -222,24 +222,20 @@
           <p class="meta">Todas as reservas do período são verificadas e criadas de uma vez, com todos os recursos do serviço, e o horário fica garantido até a data final. Você pode pular, reagendar ou encerrar a recorrência quando quiser.</p>
         </div>
 
-        <div class="panel" id="sem-escolha">
-          <span class="tag-proposal">Estado C · falta escolher em um dos dois equipamentos</span>
+        <div class="panel" id="sem-equipamento">
+          <span class="tag-proposal">Estado C · um dos dois equipamentos não tem opção disponível</span>
           <div class="card">
             <div class="field" style="margin-bottom:0;">
               <span class="group-title">Equipamento · Câmera do estúdio</span>
-              <div class="pill-group" role="radiogroup" aria-label="Equipamento · Câmera do estúdio" aria-invalid="true" aria-describedby="c-camera-error">
-                <button type="button" class="pill invalid" role="radio" aria-checked="false">Câmera full frame A</button>
-                <button type="button" class="pill invalid" role="radio" aria-checked="false">Câmera full frame B</button>
-              </div>
-              <p class="fb-field-msg" id="c-camera-error">Escolha o equipamento.</p>
+              <div class="fb fb-error" data-testid="new-schedule-resource-empty"><span class="fb-title">Nenhum equipamento está disponível para este serviço no momento.</span></div>
             </div>
           </div>
-          <p class="meta">O erro aparece sob o grupo sem escolha, identificado pelo requisito (não pelo tipo): o outro equipamento, já escolhido, não é afetado. O texto da mensagem segue o grupo de cada requisito (construído na TD72 Story 7).</p>
+          <p class="meta">O grupo sem opção avisa no lugar dos botões e o botão "Revisar" fica desativado; o outro equipamento continua com as suas opções. Como todo grupo já abre com a primeira opção escolhida, o formulário nunca fica com um grupo sem escolha: só um grupo sem opções bloqueia o pedido.</p>
         </div>
 
         <div class="proto-only">
           <strong>Variantes (só no protótipo):</strong><br>
-          <a href="#sem-escolha">C · falta escolher um equipamento</a>
+          <a href="#sem-equipamento">C · um equipamento sem opção disponível</a>
           <a href="13j-new-recurrence-review-two-equipment.html">Revisar (dois equipamentos)</a>
           <a href="13h-nova-recorrencia-pacote.html">13h — pacote com um grupo por tipo (construído)</a>
         </div>
