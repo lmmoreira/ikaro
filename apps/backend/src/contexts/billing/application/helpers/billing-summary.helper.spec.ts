@@ -276,9 +276,16 @@ describe('toReadySummary', () => {
     firstChargePaid: false,
     addressRequired: false,
     cancelEffectiveAt: null,
+    canDiscard: false,
     now: NOW,
     today: date('2026-06-10'),
     ...overrides,
+  });
+
+  it('forwards the canDiscard the use case decided, true or false', () => {
+    const subscription = new SubscriptionBuilder().build();
+    expect(toReadySummary(subscription, parts({ canDiscard: true })).canDiscard).toBe(true);
+    expect(toReadySummary(subscription, parts({ canDiscard: false })).canDiscard).toBe(false);
   });
 
   it('sums the items and passes the read facts through', () => {

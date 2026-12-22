@@ -106,6 +106,22 @@ describe('GetBillingSummaryUseCase', () => {
     });
   });
 
+  describe('canDiscard (UC-141)', () => {
+    const trial = () =>
+      new SubscriptionBuilder().withStatus('TRIALING').withItems([item('HOTSITE')]);
+
+    it('is_true_for_a_never_paid_trial', async () => {
+      expect((await readyOf(trial().build())).canDiscard).toBe(true);
+    });
+
+    it('is_false_for_an_exempt_an_ever_paid_and_an_already_discarded_tenant', async () => {
+      expect((await readyOf(trial().withExempt(true).build())).canDiscard).toBe(false);
+      expect((await readyOf(trial().withHasEverPaid(true).build())).canDiscard).toBe(false);
+      const discarded = new SubscriptionBuilder().withSuspension('SELF_DISCARD', LONG_AGO).build();
+      expect((await readyOf(discarded)).canDiscard).toBe(false);
+    });
+  });
+
   describe('an ACTIVE tenant', () => {
     it('lists the items at the version in force today and sums them; a future version is only an upcoming change', async () => {
       prices.clear();

@@ -180,10 +180,12 @@ function SuspendedNotices({ summary, view, f }: Omit<NoticeProps, 'now'>) {
       )}
       {view.retention !== null && (
         <p data-testid="billing-retention">
-          {t('retention', {
-            days: view.retention.days,
-            date: f.instant(view.retention.earliestAt),
-          })}
+          {view.retention.days === null
+            ? t('retentionDiscard', { date: f.instant(view.retention.earliestAt) })
+            : t('retention', {
+                days: view.retention.days,
+                date: f.instant(view.retention.earliestAt),
+              })}
         </p>
       )}
     </Notice>

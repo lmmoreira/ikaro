@@ -355,6 +355,50 @@ describe('BillingController', () => {
     });
   });
 
+  describe('discard (M27-S16b, UC-141)', () => {
+    const reflector = new Reflector();
+
+    it('is manager-only and carries no tenant-access annotation, so the backend owns every rule', () => {
+      const handler = BillingController.prototype.discard;
+      expect(reflector.get(ROLES_KEY, handler)).toEqual(['MANAGER']);
+      expect(reflector.get(SUSPENSION_ACCESS_KEY, handler)).toBeUndefined();
+      expect(reflector.get(REQUIRES_FEATURE_KEY, handler)).toBeUndefined();
+    });
+
+    it('forwards only the typed slug to POST /billing/discard and maps the purgeAt', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.post.mockResolvedValueOnce({
+        purgeAt: '2026-12-22T14:00:00.000Z',
+        internal: 'not declared',
+      });
+      const controller = new BillingController(backendHttp);
+
+      await expect(controller.discard({ confirmSlug: 'lava-rapido' })).resolves.toEqual({
+        purgeAt: '2026-12-22T14:00:00.000Z',
+      });
+      expect(backendHttp.post).toHaveBeenCalledWith('/billing/discard', {
+        confirmSlug: 'lava-rapido',
+      });
+    });
+
+    it('passes a backend refusal through untouched: the BFF decides nothing', async () => {
+      const backendHttp = makeBackendHttp();
+      const refusal = Object.assign(new Error('refused'), { status: 409 });
+      backendHttp.post.mockRejectedValueOnce(refusal);
+      const controller = new BillingController(backendHttp);
+
+      await expect(controller.discard({ confirmSlug: 'lava-rapido' })).rejects.toBe(refusal);
+    });
+
+    it('rejects a backend answer that is not the documented shape instead of passing it on', async () => {
+      const backendHttp = makeBackendHttp();
+      backendHttp.post.mockResolvedValueOnce({ purgeAt: 7 });
+      const controller = new BillingController(backendHttp);
+
+      await expect(controller.discard({ confirmSlug: 'lava-rapido' })).rejects.toThrow();
+    });
+  });
+
   describe('paying a charge (M26-S15, UC-119)', () => {
     const reflector = new Reflector();
     const CHARGE_ID = '50000000-0000-4000-8000-000000000001';

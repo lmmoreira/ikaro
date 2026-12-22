@@ -237,6 +237,20 @@ describe('BillingSummaryNotices', () => {
     );
   });
 
+  it('states the clean-up date alone for a discarded tenant, with no 90 or 180 days', () => {
+    renderNotices({
+      status: 'SUSPENDED',
+      suspensionReason: 'SELF_DISCARD',
+      purgeAt: '2027-02-01T03:00:00.000Z',
+      hasEverPaid: false,
+    });
+
+    const retention = screen.getByTestId('billing-retention');
+    expect(retention).toHaveTextContent('apagados automaticamente a partir de 01/02/2027');
+    expect(retention).not.toHaveTextContent('90');
+    expect(retention).not.toHaveTextContent('180');
+  });
+
   // An operator can announce more than one price: the notice lists each, not the first only.
   it('lists every announced price change in one notice', () => {
     renderNotices({

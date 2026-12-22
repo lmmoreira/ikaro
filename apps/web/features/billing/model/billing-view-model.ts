@@ -21,6 +21,7 @@ export type BillingStateKey =
   | 'SUSPENDED_CANCELED'
   | 'SUSPENDED_PAYMENT_REVERSED'
   | 'SUSPENDED_OPERATOR'
+  | 'SUSPENDED_SELF_DISCARD'
   | 'EXEMPT';
 
 export type BillingBadgeKey =
@@ -51,8 +52,9 @@ export type BillingPrimaryKind =
 export type BillingChargesEmpty = 'AWAITING_CONFIRMATION' | 'SCHEDULED' | 'NONE';
 
 export interface BillingRetention {
-  // The retention promise before M27: at least this many days, from the earliest clean-up date.
-  readonly days: 90 | 180;
+  // At least this many days, from the earliest clean-up date; `null` for a discarded tenant (UC-141),
+  // which is erased automatically from `earliestAt` (24 hours after the discard), with no waiting period.
+  readonly days: 90 | 180 | null;
   readonly earliestAt: string;
 }
 
@@ -103,6 +105,7 @@ const SUSPENDED_STATE: Readonly<Record<BillingSuspensionReason, BillingStateKey>
   CANCELED: 'SUSPENDED_CANCELED',
   PAYMENT_REVERSED: 'SUSPENDED_PAYMENT_REVERSED',
   OPERATOR: 'SUSPENDED_OPERATOR',
+  SELF_DISCARD: 'SUSPENDED_SELF_DISCARD',
 };
 
 const LINK_PRIMARY: Readonly<Record<ChargeLinkState, BillingPrimaryKind>> = {
@@ -123,6 +126,7 @@ const BADGE_BY_STATE: Readonly<Record<BillingStateKey, BillingBadgeKey>> = {
   SUSPENDED_CANCELED: 'SUSPENDED',
   SUSPENDED_PAYMENT_REVERSED: 'SUSPENDED',
   SUSPENDED_OPERATOR: 'SUSPENDED',
+  SUSPENDED_SELF_DISCARD: 'SUSPENDED',
   EXEMPT: 'EXEMPT',
 };
 
@@ -179,11 +183,17 @@ function isPaymentPending(summary: Summary, flow: BillingPaymentFlow): boolean {
 // its creation again, and the click then opens the hosted page. Without this the refreshed summary
 // would swap the button for a disabled "Preparando o link…" and the retry would vanish. Not while the
 // billing address is missing (the Dados tab is the way forward, `linkNeedsAddress`) and only for the
-// canceled suspension: the other payment suspensions pay the charge the sweep issued.
+// canceled or discarded suspension: the other payment suspensions pay the charge the sweep issued.
+// A manager's own cancel and a discard (UC-141) are suspensions the manager ends by reactivating:
+// nothing issued a charge for them, so the click creates the recovery charge.
+function isReactivatableSuspension(state: BillingStateKey): boolean {
+  return state === 'SUSPENDED_CANCELED' || state === 'SUSPENDED_SELF_DISCARD';
+}
+
 function isRecoveryCreationRetry(summary: Summary, state: BillingStateKey): boolean {
   const { openCharge } = summary;
   return (
-    state === 'SUSPENDED_CANCELED' &&
+    isReactivatableSuspension(state) &&
     openCharge !== null &&
     chargeLinkState(openCharge) === 'PREPARING' &&
     !summary.addressRequired
@@ -209,12 +219,14 @@ function primaryKind(
   if (state === 'CANCELING') return cancelWindowEnded ? null : 'REACTIVATE';
   if (isRecoveryCreationRetry(summary, state)) return 'REACTIVATE';
   if (openCharge) return LINK_PRIMARY[chargeLinkState(openCharge)];
-  if (state === 'SUSPENDED_CANCELED') return 'REACTIVATE';
+  if (isReactivatableSuspension(state)) return 'REACTIVATE';
   return state === 'TRIAL_UNCONFIRMED' ? 'CONFIRM_PLAN' : null;
 }
 
 function retentionOf(summary: Summary): BillingRetention | null {
   if (summary.status !== 'SUSPENDED' || summary.purgeAt === null) return null;
+  if (summary.suspensionReason === 'SELF_DISCARD')
+    return { days: null, earliestAt: summary.purgeAt };
   return { days: summary.hasEverPaid ? 180 : 90, earliestAt: summary.purgeAt };
 }
 
@@ -223,10 +235,13 @@ function chargesEmptyOf(summary: Summary): BillingChargesEmpty {
   return summary.nextInvoiceIssuesAt === null ? 'NONE' : 'SCHEDULED';
 }
 
-// `canDiscard` is `false` until M27 (UC-141), so a never-paid trial or suspended account gets the
-// interim "talk to us" line instead of the button.
+// While `canDiscard` is `false`, a never-paid trial or suspended account the discard does not
+// apply to (operator-suspended, a purge in flight) gets the interim "talk to us" line instead of
+// the button. A discarded account (`SELF_DISCARD`) has
+// already used it: its banner replaces the line.
 function discardInterimOf(summary: Summary): boolean {
   const never = !summary.hasEverPaid && !summary.exempt;
+  if (summary.suspensionReason === 'SELF_DISCARD') return false;
   return never && !summary.canDiscard && ['TRIALING', 'SUSPENDED'].includes(summary.status);
 }
 

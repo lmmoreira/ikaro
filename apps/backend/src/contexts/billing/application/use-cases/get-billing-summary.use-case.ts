@@ -80,6 +80,7 @@ export class GetBillingSummaryUseCase {
       firstChargePaid,
       addressRequired,
       cancelEffectiveAt,
+      canDiscard: subscription.canDiscard,
       now,
       today: CalendarDate.reconstitute(today),
     });

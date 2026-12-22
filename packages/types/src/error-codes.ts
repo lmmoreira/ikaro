@@ -424,6 +424,10 @@ export const BillingErrorCode = {
   PURGE_IN_PROGRESS: 'BILLING_PURGE_IN_PROGRESS',
   PURGE_NOT_ALLOWED: 'BILLING_PURGE_NOT_ALLOWED',
   PURGE_PROTECTED: 'BILLING_PURGE_PROTECTED',
+  // UC-141: the manager's self-service discard is refused (ever paid, exempt or operator-suspended, 409); the typed tenant slug of a discard or an operator delete does
+  // not match the tenant's own (400).
+  DISCARD_NOT_ALLOWED: 'BILLING_DISCARD_NOT_ALLOWED',
+  SLUG_CONFIRMATION_MISMATCH: 'BILLING_SLUG_CONFIRMATION_MISMATCH',
 } as const;
 export type BillingErrorCode = (typeof BillingErrorCode)[keyof typeof BillingErrorCode];
 

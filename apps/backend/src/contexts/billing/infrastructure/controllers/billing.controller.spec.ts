@@ -62,6 +62,7 @@ describe('BillingController', () => {
       plan.savePlan,
       plan.confirmPlan,
       lifecycle.cancel,
+      lifecycle.discard,
       lifecycle.reactivate,
       pay.paymentLink,
       pay.recordReturn,
@@ -106,6 +107,99 @@ describe('BillingController', () => {
   it('answers a cancel and a reactivate for a tenant with no subscription as not found, through the error mapper', async () => {
     await expect(controller.cancel()).rejects.toMatchObject({ status: 404 });
     await expect(controller.reactivate()).rejects.toMatchObject({ status: 404 });
+  });
+
+  describe('discard (UC-141)', () => {
+    const slugOf = (tenantId: string): string => `tenant-${tenantId.slice(-6)}`;
+
+    it('answers_not_found_for_a_tenant_with_no_subscription_through_the_error_mapper', async () => {
+      lifecycle.platform.seed({
+        tenantId: TENANT_ID,
+        slug: slugOf(TENANT_ID),
+        countryCode: 'BR',
+        timezone: 'America/Sao_Paulo',
+        createdAt: new Date('2026-11-01T00:00:00Z'),
+      });
+      await expect(controller.discard({ confirmSlug: slugOf(TENANT_ID) })).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it('answers_400_with_the_slug_mismatch_code_and_409_for_an_ever_paid_tenant', async () => {
+      lifecycle.platform.seed({
+        tenantId: TENANT_ID,
+        slug: slugOf(TENANT_ID),
+        countryCode: 'BR',
+        timezone: 'America/Sao_Paulo',
+        createdAt: new Date('2026-11-01T00:00:00Z'),
+      });
+      await expect(controller.discard({ confirmSlug: 'wrong' })).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'BILLING_SLUG_CONFIRMATION_MISMATCH' },
+      });
+      await lifecycle.subscriptions.save(
+        new SubscriptionBuilder()
+          .withTenantId(TENANT_ID)
+          .withStatus('TRIALING')
+          .withHasEverPaid(true)
+          .build(),
+      );
+      await expect(controller.discard({ confirmSlug: slugOf(TENANT_ID) })).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'BILLING_DISCARD_NOT_ALLOWED' },
+      });
+    });
+
+    it('discards_the_callers_own_tenant_and_answers_the_purgeAt', async () => {
+      lifecycle.platform.seed({
+        tenantId: TENANT_ID,
+        slug: slugOf(TENANT_ID),
+        countryCode: 'BR',
+        timezone: 'America/Sao_Paulo',
+        createdAt: new Date('2026-11-01T00:00:00Z'),
+      });
+      await lifecycle.subscriptions.save(
+        new SubscriptionBuilder().withTenantId(TENANT_ID).withStatus('TRIALING').build(),
+      );
+
+      const result = await controller.discard({ confirmSlug: slugOf(TENANT_ID) });
+
+      expect(result.purgeAt).toBe(
+        new Date(lifecycle.clock.now().getTime() + 24 * 60 * 60 * 1000).toISOString(),
+      );
+    });
+
+    it('never discards another tenant: tenant B typing tenant A’s slug is refused and both subscriptions stay as they were', async () => {
+      for (const tenantId of [TENANT_ID, OTHER_TENANT_ID]) {
+        lifecycle.platform.seed({
+          tenantId,
+          slug: slugOf(tenantId),
+          countryCode: 'BR',
+          timezone: 'America/Sao_Paulo',
+          createdAt: new Date('2026-11-01T00:00:00Z'),
+        });
+        await lifecycle.subscriptions.save(
+          new SubscriptionBuilder().withTenantId(tenantId).withStatus('TRIALING').build(),
+        );
+      }
+
+      // The controller's caller is tenant A (the JWT tenant); the typed slug is tenant B's.
+      await expect(
+        controller.discard({ confirmSlug: slugOf(OTHER_TENANT_ID) }),
+      ).rejects.toMatchObject({
+        status: 400,
+      });
+
+      for (const tenantId of [TENANT_ID, OTHER_TENANT_ID]) {
+        expect((await lifecycle.subscriptions.findByTenantId(tenantId))!.status).toBe('TRIALING');
+      }
+    });
+
+    it('is_a_POST_route_on_the_manager_billing_class_so_a_suspended_manager_can_still_call_it', () => {
+      expect(Reflect.getMetadata('path', BillingController.prototype.discard)).toBe('discard');
+      expect(Reflect.getMetadata('method', BillingController.prototype.discard)).toBe(1); // RequestMethod.POST
+      expect(reflector.get(SUSPENSION_ACCESS_KEY, BillingController)).toBe('MANAGER_BILLING');
+    });
   });
 
   it('lists the caller’s own charges for the requested page, never another tenant’s', async () => {

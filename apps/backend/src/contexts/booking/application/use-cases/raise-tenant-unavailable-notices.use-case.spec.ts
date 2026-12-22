@@ -175,7 +175,8 @@ describe('RaiseTenantUnavailableNoticesUseCase', () => {
     },
   );
 
-  it.each(['CANCELED', 'SOMETHING_ADDED_LATER'])(
+  // UC-141: a discarded trial is about to be erased on purpose; its customers are told nothing.
+  it.each(['CANCELED', 'SELF_DISCARD', 'SOMETHING_ADDED_LATER'])(
     'publishes nothing for the %s reason',
     async (reason) => {
       await seed(CUSTOMER_1);

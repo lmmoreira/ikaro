@@ -43,7 +43,6 @@ import { TypeOrmProviderEventRepository } from './infrastructure/repositories/ty
 import { TypeOrmFeaturePriceRepository } from './infrastructure/repositories/typeorm-feature-price.repository';
 import { CachingSubscriptionRepository } from './infrastructure/repositories/caching-subscription.repository';
 import { TypeOrmSubscriptionRepository } from './infrastructure/repositories/typeorm-subscription.repository';
-import { resolveAppEnv } from '../../shared/database/resolve-app-env';
 import { ApplicationConfigModule } from '../../shared/infrastructure/application-config.module';
 import { AuditLogModule } from '../../shared/infrastructure/audit-log/audit-log.module';
 import { SharedCacheModule } from '../../shared/infrastructure/cache/shared-cache.module';
@@ -122,15 +121,13 @@ import { PreviewPlanSelectionUseCase } from './application/use-cases/preview-pla
 import { SavePlanUseCase } from './application/use-cases/save-plan.use-case';
 import { ConfirmPlanUseCase } from './application/use-cases/confirm-plan.use-case';
 import { CancelSubscriptionUseCase } from './application/use-cases/cancel-subscription.use-case';
+import { DiscardTrialUseCase } from './application/use-cases/discard-trial.use-case';
 import { ReactivateSubscriptionUseCase } from './application/use-cases/reactivate-subscription.use-case';
 import { PlanChangeChargePlanner } from './application/services/plan-change-charge-planner.service';
 import { ProviderChargeReissueService } from './application/services/provider-charge-reissue.service';
 import { BookableUntilLockModule } from '../../shared/infrastructure/bookable-until-lock.module';
 import { BILLING_PROVIDER_REGISTRY } from './application/ports/billing-provider.port';
-import {
-  BILLING_APP_ENV,
-  BillingProviderRegistry,
-} from './infrastructure/providers/billing-provider.registry';
+import { BillingProviderRegistry } from './infrastructure/providers/billing-provider.registry';
 import { FakeBillingProvider } from './infrastructure/providers/fake-billing.provider';
 
 // Billing context (Ikaro charging its tenants). Each aggregate story registers its own
@@ -201,7 +198,6 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ...billingOperatorPersistence.providers,
     // Platform-wide read-only counts for the daily `billing_kpi_daily` line (M26-S36).
     { provide: BILLING_KPI_REPOSITORY, useClass: TypeOrmBillingKpiRepository },
-    { provide: BILLING_APP_ENV, useFactory: () => resolveAppEnv(process.env) },
     FakeBillingProvider,
     { provide: BILLING_PROVIDER_REGISTRY, useClass: BillingProviderRegistry },
     GetFeaturePriceAtUseCase,
@@ -282,6 +278,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     SavePlanUseCase,
     ConfirmPlanUseCase,
     CancelSubscriptionUseCase,
+    DiscardTrialUseCase,
     ReactivateSubscriptionUseCase,
     // Paying a charge (M26-S15).
     GetOrRegenerateChargePaymentLinkUseCase,
@@ -314,6 +311,7 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     SavePlanUseCase,
     ConfirmPlanUseCase,
     CancelSubscriptionUseCase,
+    DiscardTrialUseCase,
     ReactivateSubscriptionUseCase,
     GetOrRegenerateChargePaymentLinkUseCase,
     RecordPaymentReturnUseCase,

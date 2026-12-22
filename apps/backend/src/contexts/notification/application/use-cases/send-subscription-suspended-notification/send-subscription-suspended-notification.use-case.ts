@@ -17,13 +17,14 @@ export interface SendSubscriptionSuspendedNotificationUseCaseInput {
 export type SendSubscriptionSuspendedNotificationUseCaseResult = BillingEmailResult;
 
 // The suspension email (UC-124), by reason. CANCELED sends nothing: the manager already gets the
-// cancellation email. OPERATOR has no payment link and no reactivation steps: only Ikaro can lift it.
+// cancellation email. SELF_DISCARD sends nothing: the manager discarded the tenant on purpose (UC-141)
+// and the purge erases the notification log. OPERATOR has no payment link and no reactivation steps: only Ikaro can lift it.
 @Injectable()
 export class SendSubscriptionSuspendedNotificationUseCase extends BaseBillingNotificationUseCase {
   async execute(
     input: SendSubscriptionSuspendedNotificationUseCaseInput,
   ): Promise<SendSubscriptionSuspendedNotificationUseCaseResult> {
-    if (input.reason === 'CANCELED') return { emailSent: false };
+    if (input.reason === 'CANCELED' || input.reason === 'SELF_DISCARD') return { emailSent: false };
     const emailSent =
       input.reason === 'OPERATOR'
         ? await this.sendOperator(input)

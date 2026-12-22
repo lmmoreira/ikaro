@@ -3656,16 +3656,19 @@
           "NON_PAYMENT": "Account suspended for non-payment",
           "CANCELED": "Account suspended after cancellation",
           "PAYMENT_REVERSED": "Account suspended: payment reversed",
-          "OPERATOR": "Account suspended by Ikaro"
+          "OPERATOR": "Account suspended by Ikaro",
+          "SELF_DISCARD": "Trial discarded"
         },
         "suspendedBody": {
           "NON_PAYMENT": "Pay 1 month to reactivate the account. This is the only page available while it is suspended.",
           "CANCELED": "Reactivate the subscription to use the dashboard again. This is the only page available while it is suspended.",
           "PAYMENT_REVERSED": "The last payment was reversed or disputed. Pay 1 month to reactivate the account.",
-          "OPERATOR": "The suspension was made by our team and only it can lift it. Talk to us."
+          "OPERATOR": "The suspension was made by our team and only it can lift it. Talk to us.",
+          "SELF_DISCARD": "You discarded this trial and its data will be erased automatically. To undo it before then, pay 1 month to reactivate the account."
         },
         "suspendedOn": "Suspended on {date}.",
         "retention": "Your data is kept for at least {days} days; after that date (from {date}) it may be erased.",
+        "retentionDiscard": "Your data will be erased automatically from {date}.",
         "canceling": "Canceled — access until {date}",
         "cancelingBody": "Nothing will be refunded and no new charge will be issued. You can reactivate the subscription until that date, at no cost. After it the account is suspended, your data is kept for at least 90 days (180 if you have ever paid) and reactivating costs 1 month.",
         "cancelingEndedBody": "Access has ended and the account will be suspended shortly. After that you can reactivate by paying 1 month.",
@@ -3857,7 +3860,8 @@
             "OPERATOR": "by Ikaro",
             "NON_PAYMENT": "non-payment. Only payment reactivates it.",
             "CANCELED": "subscription canceled. Only payment reactivates it.",
-            "PAYMENT_REVERSED": "payment reversed. Only payment reactivates it."
+            "PAYMENT_REVERSED": "payment reversed. Only payment reactivates it.",
+            "SELF_DISCARD": "trial discarded by the manager. Only payment reactivates it."
           },
           "recoveryOpen": "Open recovery charge: {amount}",
           "noCharge": "No charge yet",

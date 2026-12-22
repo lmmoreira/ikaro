@@ -3656,16 +3656,19 @@
           "NON_PAYMENT": "Conta suspensa por falta de pagamento",
           "CANCELED": "Conta suspensa por cancelamento",
           "PAYMENT_REVERSED": "Conta suspensa: pagamento estornado",
-          "OPERATOR": "Conta suspensa pela Ikaro"
+          "OPERATOR": "Conta suspensa pela Ikaro",
+          "SELF_DISCARD": "Teste descartado"
         },
         "suspendedBody": {
           "NON_PAYMENT": "Pague 1 mês para reativar a conta. Esta é a única página disponível enquanto ela estiver suspensa.",
           "CANCELED": "Reative a assinatura para voltar a usar o painel. Esta é a única página disponível enquanto ela estiver suspensa.",
           "PAYMENT_REVERSED": "O último pagamento foi estornado ou contestado. Pague 1 mês para reativar a conta.",
-          "OPERATOR": "A suspensão foi feita pela nossa equipe e só pode ser retirada por ela. Fale com a gente."
+          "OPERATOR": "A suspensão foi feita pela nossa equipe e só pode ser retirada por ela. Fale com a gente.",
+          "SELF_DISCARD": "Você descartou este teste e os dados serão apagados automaticamente. Para voltar atrás antes disso, pague 1 mês para reativar a conta."
         },
         "suspendedOn": "Suspensa em {date}.",
         "retention": "Seus dados são mantidos por pelo menos {days} dias; depois dessa data (a partir de {date}) podem ser apagados.",
+        "retentionDiscard": "Os dados serão apagados automaticamente a partir de {date}.",
         "canceling": "Cancelada — acesso até {date}",
         "cancelingBody": "Nenhum valor será reembolsado e nenhuma nova cobrança será gerada. Você pode reativar a assinatura até essa data, sem pagar nada. Depois dela a conta é suspensa, seus dados são mantidos por pelo menos 90 dias (180 se já houve pagamento) e reativar passa a custar 1 mês.",
         "cancelingEndedBody": "O acesso terminou e a conta será suspensa em instantes. Depois disso você poderá reativar pagando 1 mês.",
@@ -3857,7 +3860,8 @@
             "OPERATOR": "pelo Ikaro",
             "NON_PAYMENT": "falta de pagamento. Só o pagamento reativa.",
             "CANCELED": "assinatura cancelada. Só o pagamento reativa.",
-            "PAYMENT_REVERSED": "pagamento estornado. Só o pagamento reativa."
+            "PAYMENT_REVERSED": "pagamento estornado. Só o pagamento reativa.",
+            "SELF_DISCARD": "teste descartado pelo gerente. Só o pagamento reativa."
           },
           "recoveryOpen": "Cobrança de recuperação em aberto: {amount}",
           "noCharge": "Sem cobrança ainda",

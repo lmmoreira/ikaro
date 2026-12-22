@@ -2,6 +2,7 @@ import { InMemoryTenantPurgeJobRepository } from '../repositories/billing/in-mem
 import { CancelSubscriptionUseCase } from '../../contexts/billing/application/use-cases/cancel-subscription.use-case';
 import { ReactivateSubscriptionUseCase } from '../../contexts/billing/application/use-cases/reactivate-subscription.use-case';
 import { RecoveryChargePlanner } from '../../contexts/billing/application/services/recovery-charge-planner.service';
+import { DiscardTrialUseCase } from '../../contexts/billing/application/use-cases/discard-trial.use-case';
 import { SetTenantExemptUseCase } from '../../contexts/billing/application/use-cases/set-tenant-exempt.use-case';
 import { InMemoryOperatorAuditRepository } from '../repositories/billing/in-memory-operator-audit.repository';
 import { createPlanHarness } from './billing-plan-harness';
@@ -34,6 +35,12 @@ export function createCancelHarness() {
     base.reissue,
     base.issuer,
   );
+  const discard = new DiscardTrialUseCase(
+    base.subscriptions,
+    base.platform,
+    base.txManager,
+    base.clock,
+  );
   const audits = new InMemoryOperatorAuditRepository();
   const setExempt = new SetTenantExemptUseCase(
     base.subscriptions,
@@ -45,5 +52,14 @@ export function createCancelHarness() {
     base.charges,
     base.cancellation,
   );
-  return { ...base, recoveryPlanner, purgeJobs, cancel, reactivate, setExempt, audits };
+  return {
+    ...base,
+    recoveryPlanner,
+    purgeJobs,
+    cancel,
+    discard,
+    reactivate,
+    setExempt,
+    audits,
+  };
 }

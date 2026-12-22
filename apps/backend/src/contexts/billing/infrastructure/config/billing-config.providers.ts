@@ -1,6 +1,6 @@
 import type { Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type AppEnv } from '../../../../shared/database/resolve-app-env';
+import { type AppEnv, resolveAppEnv } from '../../../../shared/database/resolve-app-env';
 import {
   BILLING_PROVISIONING_CONFIG,
   type BillingProvisioningConfig,
@@ -16,6 +16,12 @@ import { ASAAS_BILLING_PROVIDER, BILLING_APP_ENV } from '../providers/billing-pr
 
 // A deployment fact that is fixed for the life of the process: one plain value, read once (no port,
 // no adapter), listed here to keep `billing.module.ts` under its line cap.
+
+/** The deployment environment, resolved once from the process environment (the registry's guards read it). */
+export const BILLING_APP_ENV_PROVIDER: Provider = {
+  provide: BILLING_APP_ENV,
+  useFactory: (): AppEnv => resolveAppEnv(process.env),
+};
 
 /**
  * What a new subscription is created from. `appEnv` is the module's own `BILLING_APP_ENV`, so Billing
@@ -49,6 +55,7 @@ export const ASAAS_BILLING_PROVIDER_PROVIDER: Provider = {
 
 /** Every provider this file defines: the module registers them as one group. */
 export const BILLING_CONFIG_PROVIDERS: Provider[] = [
+  BILLING_APP_ENV_PROVIDER,
   BILLING_PROVISIONING_CONFIG_PROVIDER,
   ASAAS_BILLING_PROVIDER_PROVIDER,
 ];

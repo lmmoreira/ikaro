@@ -45,6 +45,16 @@ describe('SendSubscriptionSuspendedNotificationUseCase', () => {
     expect(message!.body).not.toContain('href=');
   });
 
+  it('a SELF_DISCARD suspension sends nothing and writes no log row: the manager discarded the tenant on purpose (UC-141)', async () => {
+    const result = await useCase.execute(
+      dto().withReason('SELF_DISCARD').withRecipientEmail('billing@example.test').build(),
+    );
+
+    expect(result).toEqual({ emailSent: false });
+    expect(fixture.dispatcher.dispatched).toEqual([]);
+    expect(fixture.logRepo.all).toEqual([]);
+  });
+
   it('a CANCELED suspension sends nothing and writes no log row: the cancellation email already told the manager', async () => {
     const result = await useCase.execute(
       dto().withReason('CANCELED').withRecipientEmail(null).build(),

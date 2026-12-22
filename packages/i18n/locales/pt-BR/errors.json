@@ -300,5 +300,7 @@
   "BILLING_PRICE_ALREADY_EXISTS": "Já existe um preço para este recurso, país, plano e ciclo.",
   "BILLING_PURGE_IN_PROGRESS": "Esta conta está em processo de exclusão e não pode ser alterada.",
   "BILLING_PURGE_NOT_ALLOWED": "Esta ação não é permitida para esta conta no estado atual.",
-  "BILLING_PURGE_PROTECTED": "Esta conta é protegida e não pode ser excluída."
+  "BILLING_PURGE_PROTECTED": "Esta conta é protegida e não pode ser excluída.",
+  "BILLING_DISCARD_NOT_ALLOWED": "Este teste não pode ser descartado: ele já teve um pagamento ou não está disponível para descarte.",
+  "BILLING_SLUG_CONFIRMATION_MISMATCH": "O endereço digitado não confere com o desta conta."
 }

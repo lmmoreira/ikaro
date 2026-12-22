@@ -395,7 +395,11 @@ describe('InternalBillingRegistrationController (integration)', () => {
 
       const { body } = await get('/eligibility').query({ googleSub }).expect(200);
 
-      expect(body).toEqual({ trialAvailable: true, existingTenantSlug: null, termsVersion: TERMS });
+      expect(body).toEqual({
+        trialAvailable: true,
+        existingTenantSlug: null,
+        termsVersion: TERMS,
+      });
       expect(await rowsOf(googleSub)).toHaveLength(0);
     });
 

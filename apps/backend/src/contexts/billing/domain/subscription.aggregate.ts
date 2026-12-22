@@ -12,7 +12,7 @@ import {
   utcDateToLocalDate,
 } from '../../../shared/utils/calendar-date';
 import type { PurgeReason } from '../../../shared/purge/purge-reason';
-import { PLAN_CONFIRM_FALLBACK_DAYS } from './billing-constants';
+import { PLAN_CONFIRM_FALLBACK_DAYS, PURGE_MIN_SUSPENSION_HOURS } from './billing-constants';
 import {
   ExemptProtectedError,
   GraceNotAllowedError,
@@ -26,7 +26,11 @@ import {
   CancelNotAllowedError,
   ReactivateNotAllowedError,
 } from './errors/subscription-lifecycle.errors';
-import { PurgeInProgressError, PurgeProtectedError } from './errors/purge.errors';
+import {
+  DiscardNotAllowedError,
+  PurgeInProgressError,
+  PurgeProtectedError,
+} from './errors/purge.errors';
 import { PlanChanged } from './events/plan-changed.event';
 import { SubscriptionPriceChangeAnnounced } from './events/subscription-price-change-announced.event';
 import { SubscriptionCancelled } from './events/subscription-cancelled.event';
@@ -636,7 +640,13 @@ export class Subscription extends AggregateRoot {
     if (this._purgeRequestedAt !== null) throw new PurgeInProgressError();
     assertPurgeReasonAdmissible(
       reason,
-      { status: this._status, suspendedAt: this._suspendedAt, exempt: this._exempt },
+      {
+        status: this._status,
+        suspendedAt: this._suspendedAt,
+        exempt: this._exempt,
+        suspensionReason: this._suspensionReason,
+        hasEverPaid: this._hasEverPaid,
+      },
       now,
     );
   }
@@ -729,6 +739,57 @@ export class Subscription extends AggregateRoot {
     if (this._status === 'SUSPENDED') return false;
     this.suspend('CANCELED', now, correlationId, recipientEmail);
     return true;
+  }
+
+  /**
+   * UC-141: the manager discards a never-paid tenant. A suspension, never a purge request: a
+   * `TRIALING` tenant is suspended with `SELF_DISCARD` at `now`; a never-paid tenant already
+   * suspended for `NON_PAYMENT` or `CANCELED` keeps its `suspended_at` and only its reason changes
+   * (it is denied already, so a new wait would protect nothing). `SubscriptionSuspended` is raised
+   * with no recipient: a discard sends no e-mail. A `SELF_DISCARD` tenant is already discarded:
+   * no change, no event, returns `false` (the use case answers the same `purgeAt`).
+   *
+   * Refused: a purge already requested (`PurgeInProgressError`), an exempt, ever-paid, `ACTIVE`,
+   * `PAST_DUE` or `OPERATOR`/`PAYMENT_REVERSED`-suspended subscription (`DiscardNotAllowedError`).
+   */
+  discard(now: Date, correlationId: string): boolean {
+    if (this._purgeRequestedAt !== null) throw new PurgeInProgressError();
+    if (this._exempt || this._hasEverPaid || !this.discardableState) {
+      throw new DiscardNotAllowedError();
+    }
+    if (this._suspensionReason === 'SELF_DISCARD') return false;
+    if (this._status === 'TRIALING') {
+      this.suspend('SELF_DISCARD', now, correlationId, null);
+      return true;
+    }
+    this._suspensionReason = 'SELF_DISCARD';
+    this.addSuspended(this._suspendedAt ?? now, correlationId, null);
+    return true;
+  }
+
+  /** Whether the state is one a discard applies to: an unpaid trial, or a payment or cancel suspension (or already discarded). */
+  private get discardableState(): boolean {
+    if (this._status === 'TRIALING') return true;
+    return (
+      this._status === 'SUSPENDED' &&
+      (this._suspensionReason === 'NON_PAYMENT' ||
+        this._suspensionReason === 'CANCELED' ||
+        this._suspensionReason === 'SELF_DISCARD')
+    );
+  }
+
+  /**
+   * The manager may discard this tenant now, the same predicate `discard` enforces. `false` for an already discarded one:
+   * the page shows its banner and the POST stays idempotent.
+   */
+  get canDiscard(): boolean {
+    return (
+      this._purgeRequestedAt === null &&
+      !this._exempt &&
+      !this._hasEverPaid &&
+      this.discardableState &&
+      this._suspensionReason !== 'SELF_DISCARD'
+    );
   }
 
   /**
@@ -1030,6 +1091,9 @@ export class Subscription extends AggregateRoot {
     if (suspendedAt !== null) {
       this.clearSuspension();
       this._cancelAt = null;
+      // A trial suspended before its end (a discard, a non-payment) has its selection waiting for
+      // that end; paying its invoice ahead makes it `ACTIVE`, so the selection opens at the payment.
+      this.openWaitingItemsForTrialAt(now);
       this.addReactivated(now, suspendedAt, correlationId, recipientEmail);
     }
     return true;
@@ -1303,18 +1367,31 @@ export class Subscription extends AggregateRoot {
     this._status = 'SUSPENDED';
     this._suspensionReason = reason;
     this._suspendedAt = now;
+    this.addSuspended(now, correlationId, recipientEmail);
+  }
+
+  private addSuspended(
+    suspendedAt: Date,
+    correlationId: string,
+    recipientEmail: string | null,
+  ): void {
     this.addDomainEvent(
       new SubscriptionSuspended(this.tenantId, correlationId, {
         subscriptionId: this.id,
-        reason,
-        suspendedAt: now.toISOString(),
-        purgeAt: this.purgeAtFrom(now).toISOString(),
+        reason: this._suspensionReason as SuspensionReason,
+        suspendedAt: suspendedAt.toISOString(),
+        purgeAt: this.purgeAtFrom(suspendedAt).toISOString(),
         recipientEmail,
       }),
     );
   }
 
+  // A discarded tenant is erased `PURGE_MIN_SUSPENSION_HOURS` after the suspension (UC-141); every
+  // other reason waits 90 days (never paid) or 180 (paid at least once).
   private purgeAtFrom(suspendedAt: Date): Date {
+    if (this._suspensionReason === 'SELF_DISCARD') {
+      return new Date(suspendedAt.getTime() + PURGE_MIN_SUSPENSION_HOURS * 60 * 60 * 1000);
+    }
     const days = this._hasEverPaid ? PURGE_DAYS_PAID : PURGE_DAYS_NEVER_PAID;
     return DateTime.fromJSDate(suspendedAt, { zone: 'utc' }).plus({ days }).toJSDate();
   }

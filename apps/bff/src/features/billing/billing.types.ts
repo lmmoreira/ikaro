@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { BackendPublicPricesSchema } from './billing.public.schemas';
 import type {
   BackendBillingCancelSchema,
+  BackendBillingDiscardSchema,
   BackendBillingChargesSchema,
   BackendBillingIdentitySavedSchema,
   BackendBillingIdentitySchema,
@@ -39,6 +40,7 @@ export type BackendBillingPlanConfirm = z.infer<typeof BackendBillingPlanConfirm
 
 /** The backend's cancel answer after the boundary parse (UC-133). */
 export type BackendBillingCancel = z.infer<typeof BackendBillingCancelSchema>;
+export type BackendBillingDiscard = z.infer<typeof BackendBillingDiscardSchema>;
 
 /** The backend's reactivate answer after the boundary parse (UC-134): the recovery charge, never a URL. */
 export type BackendBillingReactivate = z.infer<typeof BackendBillingReactivateSchema>;

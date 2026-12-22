@@ -4,6 +4,7 @@ import {
   type ActorRole,
   type BillingAccessResponse,
   type BillingCancelResponse,
+  type BillingDiscardResponse,
   type BillingChargesResponse,
   type BillingOpenChargeDto,
   type BillingPlanConfirmResponse,
@@ -19,6 +20,7 @@ import { FEATURE_KEYS } from '@ikaro/validation';
 import { ZodError } from 'zod';
 import type {
   BackendBillingCancel,
+  BackendBillingDiscard,
   BackendBillingCharges,
   BackendBillingPlan,
   BackendBillingPlanConfirm,
@@ -288,6 +290,10 @@ export function toBillingCancelResponse(backend: BackendBillingCancel): BillingC
   return 'status' in backend
     ? { status: backend.status, cancelAt: null }
     : { cancelAt: backend.cancelAt };
+}
+
+export function toBillingDiscardResponse(backend: BackendBillingDiscard): BillingDiscardResponse {
+  return { purgeAt: backend.purgeAt };
 }
 
 export function toBillingReactivateResponse(
