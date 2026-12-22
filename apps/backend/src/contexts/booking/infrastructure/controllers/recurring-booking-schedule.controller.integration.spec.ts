@@ -128,6 +128,13 @@ describe('RecurringBookingScheduleController (integration)', () => {
     await app.close();
   });
 
+  // The requirement seedService() writes for each service, so a pick can name it.
+  const requirementIdByServiceId = new Map<string, string>();
+  const pickFor = (serviceId: string, resourceId: string) => ({
+    requirementId: requirementIdByServiceId.get(serviceId)!,
+    resourceId,
+  });
+
   async function seedService(
     defaultApprovalMode: 'AUTO_CONFIRM' | 'MANUAL_APPROVAL',
     selectionMode:
@@ -161,6 +168,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       .withSelectionMode(selectionMode)
       .build();
     await ds.getRepository(ServiceResourceRequirementEntity).save(requirement);
+    requirementIdByServiceId.set(saved.id, requirement.id);
     if (options.poolResourceIds?.length) {
       await ds
         .getRepository(ServiceResourceRequirementPoolEntity)
@@ -191,7 +199,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
           startTime: '10:00',
           durationMinutes: 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: nextWeekday(2),
         endsOn: addDays(nextWeekday(2), 28),
       })
@@ -222,7 +230,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
           startTime: '15:00',
           durationMinutes: 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: nextWeekday(4),
         endsOn: addDays(nextWeekday(4), 14),
       })
@@ -249,7 +257,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
           startTime: '11:00',
           durationMinutes: 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: nextWeekday(5),
         endsOn: addDays(nextWeekday(5), 14),
       })
@@ -311,7 +319,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
           startTime: '11:00',
           durationMinutes: 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: nextWeekday(3),
         endsOn: addDays(nextWeekday(3), 28),
       })
@@ -376,7 +384,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
             startTime,
             durationMinutes: 60,
           },
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+          resourceSelections: [pickFor(serviceId, resourceId)],
           startsOn,
           endsOn: addDays(startsOn, 28),
         })
@@ -615,10 +623,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
     ...body
   }: {
     serviceId: string;
-    resourceSelections?: {
-      resourceType: 'ROOM' | 'LOCATION' | 'STAFF' | 'EQUIPMENT';
-      resourceId: string;
-    }[];
+    resourceSelections?: Record<string, unknown>[];
     daysOfWeek?: string[];
     endsOn?: string;
     startTime?: string;
@@ -650,7 +655,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const res = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
       });
 
       expect(res.status).toBe(409);
@@ -670,7 +675,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const { body } = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
       }).expect(201);
 
       expect(body.status).toBe('ACTIVE');
@@ -747,23 +752,29 @@ describe('RecurringBookingScheduleController (integration)', () => {
         },
       );
 
-      it('ignores a pick sent for a default-shape service: RESOLVE_PER_OCCURRENCE, no assignment row', async () => {
+      it('refuses a pick sent for a default-shape service with a 422: it has no requirement to name', async () => {
         const serviceId = await seedDefault(shapes[0]);
 
         const { body } = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'LOCATION', resourceId: locationId }],
-        }).expect(201);
+          resourceSelections: [{ requirementId: uuidv7(), resourceId: locationId }],
+        }).expect(422);
 
-        const saved = await ds
-          .getRepository(RecurringBookingScheduleEntity)
-          .findOneByOrFail({ tenantId, id: body.id as string });
-        expect(saved.assignmentPolicy).toBe('RESOLVE_PER_OCCURRENCE');
+        expect(body.code).toBe('BOOKING_RESOURCE_REQUIREMENT_UNKNOWN');
         expect(
           await ds
-            .getRepository(RecurringBookingScheduleResourceAssignmentEntity)
-            .count({ where: { tenantId, recurringScheduleId: body.id as string } }),
+            .getRepository(RecurringBookingScheduleEntity)
+            .count({ where: { tenantId, serviceId } }),
         ).toBe(0);
+      });
+
+      it('refuses the removed { resourceType } pick with a 400', async () => {
+        const serviceId = await seedDefault(shapes[0]);
+
+        await postFridayPattern({
+          serviceId,
+          resourceSelections: [{ resourceType: 'LOCATION', resourceId: locationId }],
+        }).expect(400);
       });
     });
 
@@ -935,16 +946,17 @@ describe('RecurringBookingScheduleController (integration)', () => {
         const busy = await saveResource(type);
         await seedOccupancy(busy, fridayOccurrence(3), { resourceType: type });
 
+        const requirementId = requirementIdByServiceId.get(serviceId)!;
         await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: type, resourceId: busy }],
+          resourceSelections: [{ requirementId, resourceId: busy }],
         }).expect(409);
         expect(await scheduleCount(serviceId)).toBe(0);
 
         const free = await saveResource(type);
         const { body } = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: type, resourceId: free }],
+          resourceSelections: [{ requirementId, resourceId: free }],
         }).expect(201);
 
         expect(body.status).toBe('ACTIVE');
@@ -1044,7 +1056,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'STAFF', resourceId: inactive }],
+        resourceSelections: [pickFor(serviceId, inactive)],
       }).expect(422);
 
       expect(await scheduleCount(serviceId)).toBe(0);
@@ -1083,7 +1095,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
         const { body } = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'STAFF', resourceId: staff }],
+          resourceSelections: [pickFor(serviceId, staff)],
         }).expect(201);
 
         const saved = await ds
@@ -1113,7 +1125,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
         const res = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'STAFF', resourceId: staff }],
+          resourceSelections: [pickFor(serviceId, staff)],
         });
 
         expect(res.status).toBe(409);
@@ -1134,7 +1146,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
         await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'STAFF', resourceId: staff }],
+          resourceSelections: [pickFor(serviceId, staff)],
         }).expect(409);
 
         expect(await scheduleCount(serviceId)).toBe(0);
@@ -1161,7 +1173,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'EQUIPMENT', resourceId: equipment }],
+        resourceSelections: [pickFor(serviceId, equipment)],
       }).expect(409);
 
       await ds.getRepository(ResourceOccupancyEntity).delete({ tenantId });
@@ -1171,7 +1183,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       });
       const { body } = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'EQUIPMENT', resourceId: equipment }],
+        resourceSelections: [pickFor(serviceId, equipment)],
       }).expect(201);
 
       expect(body.status).toBe('ACTIVE');
@@ -1194,11 +1206,11 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const blocked = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'EQUIPMENT', resourceId: withTurnover }],
+        resourceSelections: [pickFor(serviceId, withTurnover)],
       });
       const accepted = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'EQUIPMENT', resourceId: withoutTurnover }],
+        resourceSelections: [pickFor(serviceId, withoutTurnover)],
       });
 
       expect(blocked.status).toBe(409);
@@ -1216,7 +1228,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'EQUIPMENT', resourceId: busy }],
+        resourceSelections: [pickFor(serviceId, busy)],
         daysOfWeek: OPEN_DAYS,
         endsOn: addDays(nextWeekday(5), 90),
       }).expect(409);
@@ -1225,7 +1237,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       const free = await saveResource(ResourceType.EQUIPMENT);
       await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'EQUIPMENT', resourceId: free }],
+        resourceSelections: [pickFor(serviceId, free)],
         daysOfWeek: OPEN_DAYS,
         endsOn: addDays(nextWeekday(5), 90),
       }).expect(201);
@@ -1239,7 +1251,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       const equipment = await saveResource(ResourceType.EQUIPMENT);
       const body = {
         serviceId,
-        resourceSelections: [{ resourceType: 'EQUIPMENT' as const, resourceId: equipment }],
+        resourceSelections: [pickFor(serviceId, equipment)],
       };
 
       const [first, second] = await Promise.all([postFridayPattern(body), postFridayPattern(body)]);
@@ -1320,7 +1332,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const { body } = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(serviceId, room)],
       }).expect(409);
 
       expect(body.code).toBe('BOOKING_RECURRING_SCHEDULE_CONFLICT');
@@ -1337,7 +1349,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(serviceId, room)],
       }).expect(201);
       expect(await scheduleCount(serviceId)).toBe(1);
     });
@@ -1350,11 +1362,11 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const refused = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: closedRoom }],
+        resourceSelections: [pickFor(serviceId, closedRoom)],
       });
       const accepted = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: otherRoom }],
+        resourceSelections: [pickFor(serviceId, otherRoom)],
       });
 
       expect(refused.status).toBe(409);
@@ -1373,7 +1385,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const res = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(serviceId, room)],
       });
 
       expect(res.status).toBe(409);
@@ -1390,7 +1402,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const { body } = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(serviceId, room)],
       }).expect(409);
 
       expect(body.conflicts).toEqual([
@@ -1404,7 +1416,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const { body } = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(serviceId, room)],
         startTime: '07:00',
         endsOn: fridayDate(2),
       }).expect(409);
@@ -1427,13 +1439,13 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const refused = await postFridayPattern({
         serviceId: runsPastClosing,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(runsPastClosing, room)],
         startTime: '17:00',
         endsOn: fridayDate(1),
       });
       const accepted = await postFridayPattern({
         serviceId: endsAtClosing,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(endsAtClosing, room)],
         startTime: '17:00',
         endsOn: fridayDate(1),
       });
@@ -1463,7 +1475,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
               startTime: '10:00',
               durationMinutes: 60,
             },
-            resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+            resourceSelections: [pickFor(serviceId, room)],
             startsOn: sunday,
             endsOn: sunday,
           });
@@ -1494,7 +1506,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const { body } = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(serviceId, room)],
       }).expect(409);
 
       expect(body.conflicts).toEqual([
@@ -1511,7 +1523,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
       const res = await postFridayPattern({
         serviceId,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+        resourceSelections: [pickFor(serviceId, room)],
       });
 
       expect(res.status).toBe(201);
@@ -1545,7 +1557,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
             startTime: '10:00',
             durationMinutes: 60,
           },
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+          resourceSelections: [pickFor(serviceId, room)],
           startsOn: sunday,
           endsOn: sunday,
         });
@@ -1573,7 +1585,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
               startTime: '15:00',
               durationMinutes: 60,
             },
-            resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+            resourceSelections: [pickFor(serviceId, room)],
             startsOn: nextWeekday(5),
           })
           .expect(400);
@@ -1586,7 +1598,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
         const { body } = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+          resourceSelections: [pickFor(serviceId, room)],
           endsOn: addDays(nextWeekday(5), -7),
         }).expect(422);
 
@@ -1599,7 +1611,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
         const { body } = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+          resourceSelections: [pickFor(serviceId, room)],
           endsOn: addDays(nextWeekday(5), 91),
         }).expect(422);
 
@@ -1617,13 +1629,13 @@ describe('RecurringBookingScheduleController (integration)', () => {
 
         const atMaximum = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: room }],
+          resourceSelections: [pickFor(serviceId, room)],
           endsOn: addDays(nextWeekday(5), 90),
         });
         const otherRoom = await newRoom();
         const sameDay = await postFridayPattern({
           serviceId,
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: otherRoom }],
+          resourceSelections: [pickFor(serviceId, otherRoom)],
           endsOn: nextWeekday(5),
         });
 
@@ -1689,7 +1701,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       const { body } = await post({
         serviceId,
         recurrence: TUESDAY_10,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: nextWeekday(2),
         endsOn: addDays(nextWeekday(2), 28),
       }).expect(422);
@@ -1705,7 +1717,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       const { body } = await post({
         serviceId,
         recurrence: TUESDAY_10,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: nextWeekday(2),
         endsOn: addDays(nextWeekday(2), 28),
       }).expect(422);
@@ -1722,7 +1734,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       const { body } = await post({
         serviceId,
         recurrence: EVERY_DAY,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: pastDate(5),
         endsOn: futureDate(10),
       }).expect(422);
@@ -1740,7 +1752,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
       const { body } = await post({
         serviceId,
         recurrence: TUESDAY_10,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+        resourceSelections: [pickFor(serviceId, resourceId)],
         startsOn: wednesday,
         endsOn: wednesday,
       }).expect(422);
@@ -1774,7 +1786,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
         const body = {
           serviceId,
           recurrence: TUESDAY_10,
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: ownResourceId }],
+          resourceSelections: [pickFor(serviceId, ownResourceId)],
           startsOn: nextWeekday(2),
           endsOn: addDays(nextWeekday(2), 28),
         };
@@ -1812,7 +1824,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
         const { body } = await post({
           serviceId,
           recurrence: TUESDAY_10,
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+          resourceSelections: [pickFor(serviceId, resourceId)],
           startsOn: nextWeekday(2),
           endsOn: addDays(nextWeekday(2), 28),
           renewsScheduleId: previous.id,
@@ -1857,7 +1869,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
         const body = {
           serviceId,
           recurrence: TUESDAY_10,
-          resourceSelections: [{ resourceType: 'ROOM', resourceId: resourceId }],
+          resourceSelections: [pickFor(serviceId, resourceId)],
           startsOn: nextWeekday(2),
           endsOn: addDays(nextWeekday(2), 28),
         };
@@ -2086,7 +2098,7 @@ describe('RecurringBookingScheduleController (integration)', () => {
     ) => ({
       serviceId,
       recurrence: TUESDAY_10_FOR_AN_HOUR,
-      resourceSelections: [{ resourceType: 'ROOM', resourceId: roomId }],
+      resourceSelections: [pickFor(serviceId, roomId)],
       startsOn,
       endsOn,
       ...extra,

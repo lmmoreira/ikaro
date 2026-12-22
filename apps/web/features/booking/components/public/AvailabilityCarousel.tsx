@@ -9,7 +9,7 @@ import { PickerLoadError } from './PickerLoadError';
 import type { DaySummary } from '@ikaro/types';
 import {
   fetchAvailabilitySummary,
-  type AvailabilityPick,
+  type AvailabilitySelection,
 } from '@/features/platform/hotsite/api/schedule';
 import {
   addIsoDays,
@@ -28,7 +28,7 @@ interface AvailabilityCarouselProps {
   readonly maxBookingAdvanceDays: number;
   readonly minBookingAdvanceHours?: number;
   readonly timezone: string;
-  readonly resourceSelections?: readonly AvailabilityPick[];
+  readonly resourceSelections?: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
   readonly variant?: 'hotsite' | 'dashboard';
 }

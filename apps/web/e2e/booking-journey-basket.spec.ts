@@ -1,15 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import type { ResourceSelectionItem } from '@ikaro/types';
+import type { ResourceSelectionQueryItem } from '@ikaro/types';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
 import { completeCustomerProfile } from './helpers/customer';
 import { deactivateResource } from './helpers/booking';
 import {
   applyDarkHotsitePalette,
+  bodySelections,
   bookAsGuest,
   confirmBooking,
   fillGuestContact,
   firstSlotOnDate,
+  journeyPicks,
   MANAGER_EMAIL,
   nextButton,
   openBooking,
@@ -30,6 +32,7 @@ import {
   createService,
   deactivateService,
   makeUniqueServiceName,
+  requirementIdOf,
   setResourceRequirements,
 } from './helpers/services';
 
@@ -92,23 +95,6 @@ async function ranges(items: Locator, inner: string): Promise<{ start: number; e
   return texts.map(parseRange);
 }
 
-function journeyPicks(journey: SeededJourney): ResourceSelectionItem[] {
-  return [
-    {
-      serviceId: journey.service.serviceId,
-      legIndex: 1,
-      resourceType: 'STAFF',
-      resourceId: journey.staffs[0]!.id,
-    },
-    {
-      serviceId: journey.service.serviceId,
-      legIndex: 2,
-      resourceType: 'EQUIPMENT',
-      resourceId: journey.equipments[0]!.id,
-    },
-  ];
-}
-
 test.describe('M23-S11b — bundle', () => {
   test('a bundle asks only for its staff member, names that pick in the review and the details box, and never a room', async ({
     page,
@@ -163,13 +149,21 @@ test.describe('M23-S11b — bundle', () => {
       durationMinutes: 60,
       loyaltyPointsValue: 10,
     });
-    await setResourceRequirements(page, service.serviceId, [
+    const saved = await setResourceRequirements(page, service.serviceId, [
       { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', resourcePoolIds: [staff.id] },
       { type: 'ROOM', selectionMode: 'CUSTOMER_CHOICE', resourcePoolIds: [room.id] },
     ]);
-    const picks: ResourceSelectionItem[] = [
-      { serviceId: service.serviceId, legIndex: null, resourceType: 'STAFF', resourceId: staff.id },
-      { serviceId: service.serviceId, legIndex: null, resourceType: 'ROOM', resourceId: room.id },
+    const picks: ResourceSelectionQueryItem[] = [
+      {
+        serviceId: service.serviceId,
+        requirementId: requirementIdOf(saved, 'STAFF'),
+        resourceId: staff.id,
+      },
+      {
+        serviceId: service.serviceId,
+        requirementId: requirementIdOf(saved, 'ROOM'),
+        resourceId: room.id,
+      },
     ];
     const guest = await newGuestPage(browser);
 
@@ -188,7 +182,7 @@ test.describe('M23-S11b — bundle', () => {
         await bookAsGuest(page, {
           serviceIds: [service.serviceId],
           scheduledAt: chosen.startsAt,
-          resourceSelections: picks,
+          resourceSelections: bodySelections(picks),
         }),
       ).toBe(201);
       await confirmBooking(guest.page);

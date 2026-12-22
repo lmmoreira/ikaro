@@ -9,6 +9,7 @@ import { openSlotAt } from '../../../../test/utils/date-helpers';
 import { CustomerEntity } from '../../../customer/infrastructure/entities/customer.entity';
 import { PlatformModule } from '../../../platform/platform.module';
 import { StaffEntity } from '../../../staff/infrastructure/entities/staff.entity';
+import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
 import { TEST_REGISTRATION_ID } from '../../../../test/utils/test-registration-id';
 
 const TEST_KEY = 'booking-integ-test-key-reschedule-xx'; // 36 chars
@@ -23,6 +24,7 @@ describe('GET /bookings/:id — reschedule block (integration)', () => {
   let otherCustomerId: string;
   let staffResourceId: string;
   let serviceId: string;
+  let requirementId: string;
 
   const scheduledAtOn = (daysAhead: number) => openSlotAt(daysAhead, 10);
 
@@ -59,9 +61,7 @@ describe('GET /bookings/:id — reschedule block (integration)', () => {
       .send({
         scheduledAt: scheduledAtOn(daysAhead),
         serviceIds: [serviceId],
-        resourceSelections: [
-          { serviceId, legIndex: null, resourceType: 'STAFF', resourceId: staffResourceId },
-        ],
+        resourceSelections: [{ requirementId, resourceId: staffResourceId }],
       })
       .expect(201);
     return body.bookingId as string;
@@ -115,6 +115,10 @@ describe('GET /bookings/:id — reschedule block (integration)', () => {
       .set(actorHeaders(tenantAId, MANAGER_ID))
       .send({ resourceRequirements: [{ type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE' }] })
       .expect(200);
+    const requirement = await ds
+      .getRepository(ServiceResourceRequirementEntity)
+      .findOneByOrFail({ tenantId: tenantAId, serviceId });
+    requirementId = requirement.id;
   });
 
   afterAll(async () => {
@@ -132,14 +136,7 @@ describe('GET /bookings/:id — reschedule block (integration)', () => {
 
     expect(body.reschedule.serviceIds).toEqual([serviceId]);
     expect(body.reschedule.resourceSelections).toEqual([
-      {
-        serviceId,
-        legIndex: null,
-        resourceType: 'STAFF',
-        resourceId: staffResourceId,
-        requirementId: expect.any(String),
-        requirementLabel: null,
-      },
+      { serviceId, requirementId, resourceId: staffResourceId },
     ]);
     expect(body.reschedule.keptPicks).toEqual([
       expect.objectContaining({ resourceType: 'STAFF', resourceName: 'Renata Souza' }),

@@ -11,6 +11,7 @@ export * from './schedule.dto';
 export * from './resource.dto';
 export * from './booking.dto';
 export * from './booking-deep-link';
+export * from './resource-selection-query';
 export * from './recurring-renewal-link';
 export * from './availability-alert.dto';
 export * from './recurring-booking-schedule.dto';

@@ -144,6 +144,8 @@ function toHotsiteResourceRequirement(
   item: ResourceRequirementDetail,
 ): HotsiteServiceResourceRequirement {
   return {
+    requirementId: item.id,
+    label: item.label,
     type: item.type as HotsiteServiceResourceRequirement['type'],
     selectionMode: item.selectionMode,
     requiredQuantity: item.requiredQuantity,

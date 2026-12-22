@@ -222,6 +222,36 @@ describe('CustomerReschedulePage', () => {
     expect(screen.getByTestId('reschedule-kept-picks')).toHaveTextContent('Renata Souza');
   });
 
+  describe('kept pick titles (TD72)', () => {
+    const keptPick = (serviceName: string) => ({
+      serviceName,
+      legName: null,
+      legIndex: null,
+      resourceType: 'EQUIPMENT' as const,
+      requirementId: '30000000-0000-4000-8000-000000000001',
+      requirementLabel: 'Kit de iluminação',
+      resourceName: 'Kit LED painel',
+    });
+
+    it('names the pick by its label alone when the booking is one flat service', () => {
+      renderPage(makeReschedule({ serviceIds: ['svc-1'], keptPicks: [keptPick('Ensaio')] }));
+
+      const picks = screen.getByTestId('reschedule-kept-picks');
+      expect(picks).toHaveTextContent('Equipamento · Kit de iluminação');
+      expect(picks).not.toHaveTextContent('Ensaio');
+    });
+
+    it('keeps the service name in front of the pick when the booking holds several services', () => {
+      renderPage(
+        makeReschedule({ serviceIds: ['svc-1', 'svc-2'], keptPicks: [keptPick('Ensaio')] }),
+      );
+
+      expect(screen.getByTestId('reschedule-kept-picks')).toHaveTextContent(
+        'Ensaio · Equipamento · Kit de iluminação',
+      );
+    });
+  });
+
   it('syncs the booking status and the back link to the shared topbar', () => {
     renderPage(makeReschedule(), '/lavacar-bh/my-account/loyalty');
 

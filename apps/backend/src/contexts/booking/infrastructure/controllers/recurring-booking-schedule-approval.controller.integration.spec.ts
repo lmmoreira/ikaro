@@ -152,7 +152,7 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
           .withBufferAfterMinutes(0)
           .build(),
       );
-    await ds
+    const requirement = await ds
       .getRepository(ServiceResourceRequirementEntity)
       .save(
         new ServiceResourceRequirementEntityBuilder()
@@ -162,11 +162,11 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
           .withSelectionMode('CUSTOMER_CHOICE')
           .build(),
       );
-    return { resourceId: resource.id, serviceId: service.id };
+    return { resourceId: resource.id, serviceId: service.id, requirementId: requirement.id };
   }
 
   function requestSchedule(
-    fixture: { resourceId: string; serviceId: string },
+    fixture: { resourceId: string; serviceId: string; requirementId: string },
     overrides: { customerId?: string; startTime?: string; durationMinutes?: number } = {},
   ) {
     return request(app.getHttpServer())
@@ -180,7 +180,9 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
           startTime: overrides.startTime ?? '10:00',
           durationMinutes: overrides.durationMinutes ?? 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId: fixture.resourceId }],
+        resourceSelections: [
+          { requirementId: fixture.requirementId, resourceId: fixture.resourceId },
+        ],
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
       });
@@ -299,11 +301,7 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
             scheduledAt: `${STARTS_ON}T17:00:00.000Z`,
             serviceIds: [fixture.serviceId],
             resourceSelections: [
-              {
-                serviceId: fixture.serviceId,
-                resourceType: 'ROOM',
-                resourceId: fixture.resourceId,
-              },
+              { requirementId: fixture.requirementId, resourceId: fixture.resourceId },
             ],
           }),
       ]);
@@ -554,7 +552,11 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
       return { serviceId: service.id, staff, room, staffRequirementId: staffRequirement.id };
     }
 
-    async function requestBundle(bundle: { serviceId: string; staff: string }): Promise<string> {
+    async function requestBundle(bundle: {
+      serviceId: string;
+      staff: string;
+      staffRequirementId: string;
+    }): Promise<string> {
       const res = await request(app.getHttpServer())
         .post('/recurring-booking-schedules')
         .set(actorHeaders(tenantId, CUSTOMER_ID, 'CUSTOMER'))
@@ -566,7 +568,9 @@ describe('Recurring schedule approval, materialization and expiry (integration)'
             startTime: '10:00',
             durationMinutes: 60,
           },
-          resourceSelections: [{ resourceType: 'STAFF', resourceId: bundle.staff }],
+          resourceSelections: [
+            { requirementId: bundle.staffRequirementId, resourceId: bundle.staff },
+          ],
           startsOn: STARTS_ON,
           endsOn: ENDS_ON,
         })

@@ -271,7 +271,7 @@ describe('Same-type requirements — booking and availability (integration)', ()
     expect(await occupancy(tenantAId, [resourceIds[1]], scheduledAt)).toHaveLength(0);
   });
 
-  it('refuses a legacy pick by type, a 422, when the service holds two choices of that type', async () => {
+  it('refuses a legacy pick by type, a 400, whatever the service holds', async () => {
     const { serviceId, resourceIds } = await createSameTypeService(tenantAId, 2, 'CUSTOMER_CHOICE');
     const scheduledAt = nextSlot();
 
@@ -279,8 +279,7 @@ describe('Same-type requirements — booking and availability (integration)', ()
       { serviceId, legIndex: null, resourceType: 'EQUIPMENT', resourceId: resourceIds[0] },
     ]);
 
-    expect(refused.status).toBe(422);
-    expect(refused.body.code).toBe('BOOKING_RESOURCE_REQUIREMENT_UNKNOWN');
+    expect(refused.status).toBe(400);
     expect(await occupancy(tenantAId, resourceIds, scheduledAt)).toHaveLength(0);
   });
 
@@ -801,16 +800,17 @@ describe('Same-type requirements — booking and availability (integration)', ()
         .set(asCustomer())
         .expect(200);
 
-      expect(
-        body.reschedule.resourceSelections.map((s: Record<string, unknown>) => [
-          s['requirementId'],
-          s['requirementLabel'],
-          s['resourceId'],
-          s['resourceType'],
-        ]),
-      ).toEqual([
-        [service.requirementIds[0], 'Lighting kit', service.resourceIds[0], 'EQUIPMENT'],
-        [service.requirementIds[1], 'Camera', service.resourceIds[1], 'EQUIPMENT'],
+      expect(body.reschedule.resourceSelections).toEqual([
+        {
+          serviceId: service.serviceId,
+          requirementId: service.requirementIds[0],
+          resourceId: service.resourceIds[0],
+        },
+        {
+          serviceId: service.serviceId,
+          requirementId: service.requirementIds[1],
+          resourceId: service.resourceIds[1],
+        },
       ]);
       expect(
         body.reschedule.keptPicks.map((p: { requirementLabel: string }) => p.requirementLabel),

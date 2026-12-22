@@ -515,28 +515,20 @@ describe('CreateBookingByStaffUseCase', () => {
         new ResourceBuilder().withTenantId(TENANT_A).withType(ResourceType.ROOM).build(),
       ];
       for (const room of rooms) await resourceRepo.save(room);
+      const roomRequirement = ResourceRequirement.create({
+        type: ResourceType.ROOM,
+        selectionMode: 'CUSTOMER_CHOICE',
+      });
       const roomService = new ServiceBuilder()
         .withTenantId(TENANT_A)
-        .withResourceRequirements([
-          ResourceRequirement.create({
-            type: ResourceType.ROOM,
-            selectionMode: 'CUSTOMER_CHOICE',
-          }),
-        ])
+        .withResourceRequirements([roomRequirement])
         .build();
       await serviceRepo.save(roomService);
 
       const result = await useCase.execute({
         ...customerInput(),
         serviceIds: [roomService.id],
-        resourceSelections: [
-          {
-            serviceId: roomService.id,
-            legIndex: null,
-            resourceType: ResourceType.ROOM,
-            resourceId: rooms[1].id,
-          },
-        ],
+        resourceSelections: [{ requirementId: roomRequirement.id, resourceId: rooms[1].id }],
       });
 
       const occupancy = await occupancyRepo.findOccupancyByBookingLines(

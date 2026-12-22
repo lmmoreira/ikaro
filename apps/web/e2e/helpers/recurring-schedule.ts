@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { RecurringBookingScheduleListItem } from '@ikaro/types';
+import type {
+  RecurringBookingScheduleListItem,
+  RequirementResourceSelectionItem,
+} from '@ikaro/types';
 import { TENANT_SLUG } from './booking-form';
 import { setBookingPolicy, setResourceRequirements } from './services';
 import { seedResource } from './booking-form/flow';
@@ -167,10 +170,7 @@ export interface ScheduleTerm {
   /** Start times to try, in order; defaults to a working day in half-hour steps. */
   readonly startTimes?: readonly string[];
   /** The picks of a service with customer-chosen requirements (TD49 Story 2). */
-  readonly resourceSelections?: readonly {
-    readonly resourceType: string;
-    readonly resourceId: string;
-  }[];
+  readonly resourceSelections?: readonly RequirementResourceSelectionItem[];
 }
 
 // A weekday schedule over a four-week term (about 20 occurrences — four pages of five), created

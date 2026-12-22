@@ -3,7 +3,7 @@ import {
   AddressShapeSchema,
   BookingAttendeeInputSchema,
   BookingIntakeAnswersSchema,
-  ResourceSelectionSchema,
+  RequirementResourceSelectionSchema,
 } from '@ikaro/validation';
 import { BookingTmpPhotoPathsSchema } from '../../../../shared/utils/tmp-path-regex';
 
@@ -15,7 +15,7 @@ export const RequestAuthenticatedBookingSchema = z.object({
   notes: z.string().trim().min(1).max(1000).optional(),
   beforeServicePhotoUrls: BookingTmpPhotoPathsSchema.optional(),
   // CUSTOMER_CHOICE picks — see request-booking.dto.ts's identical comment.
-  resourceSelections: z.array(ResourceSelectionSchema).max(100).optional(),
+  resourceSelections: z.array(RequirementResourceSelectionSchema).max(100).optional(),
   // M23-S02 (UC-067/UC-068) — see request-booking.dto.ts's identical fields for semantics.
   durationMinutes: z.number().int().positive().optional(),
   participantCount: z.number().int().positive().optional(),

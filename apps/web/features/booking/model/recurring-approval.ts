@@ -60,9 +60,16 @@ export function sortByDecisionDeadline(
   return [...schedules].sort((a, b) => deadline(a) - deadline(b));
 }
 
+interface RecurringResourceRowBase {
+  readonly type: ResourceType;
+  /** The requirement's id and its label; both null for a requirement a stored row never named. */
+  readonly requirementId: string | null;
+  readonly label: string | null;
+}
+
 export type RecurringResourceRow =
-  | { readonly kind: 'picked'; readonly type: ResourceType; readonly resourceId: string }
-  | { readonly kind: 'automatic'; readonly type: ResourceType };
+  | (RecurringResourceRowBase & { readonly kind: 'picked'; readonly resourceId: string })
+  | (RecurringResourceRowBase & { readonly kind: 'automatic' });
 
 /**
  * One row per resource requirement of the service, in the service's own order. A requirement the
@@ -70,29 +77,49 @@ export type RecurringResourceRow =
  * occurrence and exists at no schedule level, so it reads "resolved on each reservation". A
  * requirement with no resource at all (`NONE`, the default location) draws no row.
  *
- * `resourceAssignments` holds only the customer's picks, keyed by resource type; two requirements of
- * the same type consume them in requirement order.
+ * `resourceAssignments` holds only the customer's picks. A pick belongs to the requirement it names
+ * by id (TD72, so two requirements of one type each find their own); a pick with no id (its
+ * requirement was removed since) is matched by type only when no other requirement of that type
+ * claims one by id.
  */
 export function buildResourceRows(
   requirements: readonly EditableRequirement[],
   assignments: readonly RecurringScheduleResourceAssignment[],
 ): RecurringResourceRow[] {
   const remaining = [...assignments];
-  const rows: RecurringResourceRow[] = [];
+  const choices = requirements.filter(
+    (requirement) => requirement.selectionMode === 'CUSTOMER_CHOICE',
+  );
+  const picks = new Map<EditableRequirement, RecurringScheduleResourceAssignment>();
+  const take = (
+    requirement: EditableRequirement,
+    matches: (assignment: RecurringScheduleResourceAssignment) => boolean,
+  ): void => {
+    const index = remaining.findIndex(matches);
+    if (index >= 0) picks.set(requirement, remaining.splice(index, 1)[0]!);
+  };
 
-  for (const requirement of requirements) {
-    if (requirement.selectionMode === 'NONE') continue;
-
-    if (requirement.selectionMode === 'CUSTOMER_CHOICE') {
-      const index = remaining.findIndex((a) => a.resourceType === requirement.type);
-      const [pick] = index >= 0 ? remaining.splice(index, 1) : [];
-      if (pick) {
-        rows.push({ kind: 'picked', type: requirement.type, resourceId: pick.resourceId });
-        continue;
-      }
+  // Exact ids first: an id-less leftover must never take the pick of a requirement that names it.
+  for (const requirement of choices) {
+    if (requirement.id) take(requirement, (a) => a.requirementId === requirement.id);
+  }
+  for (const requirement of choices) {
+    if (!picks.has(requirement)) {
+      take(requirement, (a) => a.requirementId === null && a.resourceType === requirement.type);
     }
-    rows.push({ kind: 'automatic', type: requirement.type });
   }
 
-  return rows;
+  return requirements
+    .filter((requirement) => requirement.selectionMode !== 'NONE')
+    .map((requirement) => {
+      const identity = {
+        type: requirement.type,
+        requirementId: requirement.id ?? null,
+        label: requirement.label ?? null,
+      };
+      const pick = picks.get(requirement);
+      return pick
+        ? { kind: 'picked', ...identity, resourceId: pick.resourceId }
+        : { kind: 'automatic', ...identity };
+    });
 }

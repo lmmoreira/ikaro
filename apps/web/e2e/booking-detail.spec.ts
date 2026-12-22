@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { loginAsCustomer, loginAsStaff, uniqueTestEmail } from './helpers/auth';
-import { seedJourney, findFirstSlot } from './helpers/booking-form';
+import { bodySelections, journeyPicks, seedJourney, findFirstSlot } from './helpers/booking-form';
 import {
   approveBookingAsStaff,
   bookAsNewCustomer,
@@ -71,12 +71,12 @@ test.describe('full booking detail (staff and customer)', () => {
   }) => {
     await loginAsStaff(page, STAFF_EMAIL, TENANT_SLUG);
     const seeded = await seedBundleWithIntake(page);
-    const pick = roomPick(seeded.serviceId, seeded.room.id);
+    const pick = roomPick(seeded.serviceId, seeded.roomRequirementId, seeded.room.id);
     const slot = await findFirstSlot(page, seeded.serviceId, [pick]);
     const customer = await bookAsNewCustomer(browser, 'detail-bundle', TENANT_SLUG, {
       scheduledAt: slot.startsAt,
       serviceIds: [seeded.serviceId],
-      resourceSelections: [pick],
+      resourceSelections: bodySelections([pick]),
       participantCount: 2,
       attendees: [{ name: 'Maria Souza' }, { name: 'Pedro Souza', isMinor: true }],
       intakeAnswers: { level: 'Iniciante', injury: true },
@@ -144,25 +144,12 @@ test.describe('full booking detail (staff and customer)', () => {
     await loginAsStaff(page, STAFF_EMAIL, TENANT_SLUG);
     const journey = await seedJourney(page, 'e2e-detalhe-jornada');
     const serviceId = journey.service.serviceId;
-    const picks = [
-      {
-        serviceId,
-        legIndex: 1,
-        resourceType: 'STAFF' as const,
-        resourceId: journey.staffs[0]!.id,
-      },
-      {
-        serviceId,
-        legIndex: 2,
-        resourceType: 'EQUIPMENT' as const,
-        resourceId: journey.equipments[0]!.id,
-      },
-    ];
+    const picks = journeyPicks(journey);
     const slot = await findFirstSlot(page, serviceId, picks);
     const customer = await bookAsNewCustomer(browser, 'detail-journey', TENANT_SLUG, {
       scheduledAt: slot.startsAt,
       serviceIds: [serviceId],
-      resourceSelections: picks,
+      resourceSelections: bodySelections(picks),
     });
 
     try {

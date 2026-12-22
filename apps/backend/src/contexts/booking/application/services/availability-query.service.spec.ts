@@ -17,6 +17,7 @@ import {
   BookingInvalidMultipleVariableServicesError,
   BookingServiceResourceTypeUnavailableError,
 } from '../../domain/errors/booking-domain.error';
+import { selectionFor } from '../../../../test/utils/requirement-selection';
 import { ResourceNotActiveError, ResourceNotFoundError } from '../../domain/errors/resource.error';
 import { ResourceRequirement } from '../../domain/resource-requirement';
 import { ResourceType } from '../../domain/resource.types';
@@ -841,14 +842,7 @@ describe('AvailabilityQueryService', () => {
       await serviceRepo.save(service);
 
       const { slots } = await run([service.id], {
-        resourceSelections: [
-          {
-            serviceId: service.id,
-            legIndex: null,
-            resourceType: ResourceType.STAFF,
-            resourceId: staffResource.id,
-          },
-        ],
+        resourceSelections: [selectionFor(service, ResourceType.STAFF, staffResource.id)],
       });
 
       expect(slots.length).toBeGreaterThan(0);
@@ -909,12 +903,6 @@ describe('AvailabilityQueryService', () => {
       ResourceRequirement.create({ type, selectionMode: 'CUSTOMER_CHOICE' });
     const auto = (type: ResourceType, extra: { requiredQuantity?: number } = {}) =>
       ResourceRequirement.create({ type, selectionMode: 'AUTO_FUNGIBLE_POOL', ...extra });
-    const pick = (serviceId: string, resourceType: ResourceType, resourceId: string) => ({
-      serviceId,
-      legIndex: null,
-      resourceType,
-      resourceId,
-    });
     const run = (
       serviceIds: string[],
       overrides: Partial<Parameters<AvailabilityQueryService['query']>[0]> = {},
@@ -956,10 +944,10 @@ describe('AvailabilityQueryService', () => {
 
       const unpinned = await run([service.id]);
       const pinnedAna = await run([service.id], {
-        resourceSelections: [pick(service.id, ResourceType.STAFF, ana.id)],
+        resourceSelections: [selectionFor(service, ResourceType.STAFF, ana.id)],
       });
       const pinnedBia = await run([service.id], {
-        resourceSelections: [pick(service.id, ResourceType.STAFF, bia.id)],
+        resourceSelections: [selectionFor(service, ResourceType.STAFF, bia.id)],
       });
 
       expect(starts(unpinned)).toContain(at('12:00:00'));
@@ -993,12 +981,8 @@ describe('AvailabilityQueryService', () => {
         .build();
       await serviceRepo.save(legged);
       bookingPort.setSlots([busy(ana.id, '12:00:00', '12:30:00')]);
-      const legPick = (resourceId: string) => ({
-        serviceId: legged.id,
-        legIndex: 0,
-        resourceType: ResourceType.STAFF,
-        resourceId,
-      });
+      const legPick = (resourceId: string) =>
+        selectionFor(legged, ResourceType.STAFF, resourceId, 0);
 
       const withAna = await run([legged.id], { resourceSelections: [legPick(ana.id)] });
       const withBia = await run([legged.id], { resourceSelections: [legPick(bia.id)] });
@@ -1022,7 +1006,7 @@ describe('AvailabilityQueryService', () => {
         .build();
       await serviceRepo.save(service);
       bookingPort.setSlots([busy(salaB.id, '12:00:00', '13:00:00')]);
-      const selections = [pick(service.id, ResourceType.STAFF, ana.id)];
+      const selections = [selectionFor(service, ResourceType.STAFF, ana.id)];
 
       const oneRoomFree = await run([service.id], { resourceSelections: selections });
       bookingPort.setSlots([]);
@@ -1044,7 +1028,7 @@ describe('AvailabilityQueryService', () => {
       await serviceRepo.save(service);
 
       const result = await run([service.id], {
-        resourceSelections: [pick(service.id, ResourceType.STAFF, ana.id)],
+        resourceSelections: [selectionFor(service, ResourceType.STAFF, ana.id)],
       });
 
       expect(starts(result)).toContain(at('12:00:00'));
@@ -1079,12 +1063,12 @@ describe('AvailabilityQueryService', () => {
         .build();
       await serviceRepo.save(service);
       const selections = {
-        'auto-room': [pick(service.id, ResourceType.ROOM, salaA.id)],
-        'out-of-pool': [pick(service.id, ResourceType.STAFF, other.id)],
-        inactive: [pick(service.id, ResourceType.STAFF, inactive.id)],
-        'other-tenant': [pick(service.id, ResourceType.STAFF, foreign.id)],
-        'wrong-type': [pick(service.id, ResourceType.STAFF, salaA.id)],
-        unknown: [pick(service.id, ResourceType.STAFF, uuidv7())],
+        'auto-room': [selectionFor(service, ResourceType.ROOM, salaA.id)],
+        'out-of-pool': [selectionFor(service, ResourceType.STAFF, other.id)],
+        inactive: [selectionFor(service, ResourceType.STAFF, inactive.id)],
+        'other-tenant': [selectionFor(service, ResourceType.STAFF, foreign.id)],
+        'wrong-type': [selectionFor(service, ResourceType.STAFF, salaA.id)],
+        unknown: [selectionFor(service, ResourceType.STAFF, uuidv7())],
       }[kind]!;
 
       await expect(run([service.id], { resourceSelections: selections })).rejects.toBeInstanceOf(
@@ -1146,7 +1130,9 @@ describe('AvailabilityQueryService', () => {
         await serviceRepo.save(service);
 
         await expect(
-          run([service.id], { resourceSelections: [pick(service.id, ResourceType.STAFF, ana.id)] }),
+          run([service.id], {
+            resourceSelections: [selectionFor(service, ResourceType.STAFF, ana.id)],
+          }),
         ).rejects.toBeInstanceOf(BookingDurationOutOfRangeError);
       });
 

@@ -258,6 +258,73 @@ describe('RecurringScheduleApprovalDetail — a pending request', () => {
     expect(within(rows).getByText('Resolvido a cada ocorrência')).toBeInTheDocument();
   });
 
+  describe('two requirements of the same type (TD72)', () => {
+    const studioAssignments = [
+      {
+        resourceType: 'EQUIPMENT' as const,
+        resourceId: 'camera-1',
+        resourceName: 'Camera A',
+        requirementId: 'req-camera',
+        requirementLabel: 'Studio camera',
+      },
+      {
+        resourceType: 'EQUIPMENT' as const,
+        resourceId: 'kit-1',
+        resourceName: 'Softbox',
+        requirementId: 'req-kit',
+        requirementLabel: 'Lighting kit',
+      },
+    ];
+
+    it('draws one labelled row per requirement, each with its own pick, whatever the stored order', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      ready(schedule({ resourceAssignments: studioAssignments }));
+      mockServiceQuery.mockReturnValue({
+        data: {
+          resourceRequirements: [
+            {
+              id: 'req-kit',
+              label: 'Lighting kit',
+              type: 'EQUIPMENT',
+              selectionMode: 'CUSTOMER_CHOICE',
+              resourcePoolIds: null,
+              requiredQuantity: 1,
+            },
+            {
+              id: 'req-camera',
+              label: 'Studio camera',
+              type: 'EQUIPMENT',
+              selectionMode: 'CUSTOMER_CHOICE',
+              resourcePoolIds: null,
+              requiredQuantity: 1,
+            },
+          ],
+        },
+      });
+      renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />, { locale: 'en' });
+
+      const rows = screen.getByTestId('recurring-request-rows');
+      const kitRow = within(rows).getByText('Equipment · Lighting kit')
+        .parentElement as HTMLElement;
+      const cameraRow = within(rows).getByText('Equipment · Studio camera')
+        .parentElement as HTMLElement;
+      expect(within(kitRow).getByText('Softbox')).toBeInTheDocument();
+      expect(within(cameraRow).getByText('Camera A')).toBeInTheDocument();
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
+
+    it('keeps the stored labels when the service could not be read', () => {
+      ready(schedule({ resourceAssignments: studioAssignments }));
+      mockServiceQuery.mockReturnValue({ data: undefined, isError: true });
+      renderWithIntl(<RecurringScheduleApprovalDetail scheduleId="sched-1" />, { locale: 'en' });
+
+      const rows = screen.getByTestId('recurring-request-rows');
+      expect(within(rows).getByText('Equipment · Studio camera')).toBeInTheDocument();
+      expect(within(rows).getByText('Equipment · Lighting kit')).toBeInTheDocument();
+    });
+  });
+
   it('draws no resource row for a service with no resource (#simples)', () => {
     ready(schedule({ resourceAssignments: [] }));
     mockServiceQuery.mockReturnValue({

@@ -5,7 +5,7 @@ import type {
   HotsiteServiceResponse,
 } from '@ikaro/types';
 import type { ResourcePick } from './resource-picks';
-import { choiceRequirement, makeHotsiteService } from '@/test-utils';
+import { choiceRequirement, makeHotsiteService, requirementOf } from '@/test-utils';
 import { composeBasket, type ComposeBasketInput } from './basket-lines';
 
 const FIXED_ID = '00000000-0000-0000-0000-0000000000b1';
@@ -22,13 +22,19 @@ const fixed = makeHotsiteService({
   durationMinutes: 30,
 });
 
+// A leg's requirement carries the id its options entry names, so the basket joins them by id.
+const withId = <T extends { requirementId: string }>(requirement: T, requirementId: string): T => ({
+  ...requirement,
+  requirementId,
+});
+
 const legs: HotsiteServiceLeg[] = [
   {
     legIndex: 0,
     name: 'Sauna',
     durationMinutes: 20,
     transitionGapAfterMinutes: 10,
-    resourceRequirements: [{ type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }],
+    resourceRequirements: [requirementOf('ROOM', 'AUTO_ANY', 1)],
   },
   {
     legIndex: 1,
@@ -36,8 +42,8 @@ const legs: HotsiteServiceLeg[] = [
     durationMinutes: 50,
     transitionGapAfterMinutes: 5,
     resourceRequirements: [
-      choiceRequirement('STAFF'),
-      { type: 'ROOM', selectionMode: 'AUTO_FUNGIBLE_POOL', requiredQuantity: 1 },
+      withId(choiceRequirement('STAFF'), 'requirement-1'),
+      requirementOf('ROOM', 'AUTO_FUNGIBLE_POOL', 1),
     ],
   },
   {
@@ -46,8 +52,8 @@ const legs: HotsiteServiceLeg[] = [
     durationMinutes: 20,
     transitionGapAfterMinutes: 99,
     resourceRequirements: [
-      choiceRequirement('EQUIPMENT'),
-      { type: 'LOCATION', selectionMode: 'NONE', requiredQuantity: 1 },
+      withId(choiceRequirement('EQUIPMENT'), 'requirement-2'),
+      requirementOf('LOCATION', 'NONE', 1),
     ],
   },
 ];
@@ -85,10 +91,7 @@ const bundle = makeHotsiteService({
   name: 'Massagem com sala',
   price: { amount: 180, currency: 'BRL', formatted: 'R$ 180,00' },
   durationMinutes: 60,
-  resourceRequirements: [
-    choiceRequirement('STAFF'),
-    { type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
-  ],
+  resourceRequirements: [choiceRequirement('STAFF'), requirementOf('ROOM', 'AUTO_ANY', 1)],
 });
 
 const photoStudio = makeHotsiteService({
@@ -352,7 +355,7 @@ describe('composeBasket', () => {
     ]);
   });
 
-  it('maps two same-type choices of one leg to their own requirements, in service order', () => {
+  it('maps two same-type choices of one leg to their own requirements by id, whatever order the options list them in', () => {
     const twoEquipmentLeg = makeHotsiteService({
       id: PHOTO_ID,
       resourceRequirements: [],
@@ -362,7 +365,10 @@ describe('composeBasket', () => {
           name: 'Estúdio',
           durationMinutes: 60,
           transitionGapAfterMinutes: 0,
-          resourceRequirements: [choiceRequirement('EQUIPMENT'), choiceRequirement('EQUIPMENT')],
+          resourceRequirements: [
+            withId(choiceRequirement('EQUIPMENT'), 'kit'),
+            withId(choiceRequirement('EQUIPMENT'), 'camera'),
+          ],
         },
       ],
     });
@@ -381,8 +387,8 @@ describe('composeBasket', () => {
       serviceIds: [PHOTO_ID],
       services: [twoEquipmentLeg],
       requirements: [
-        legRequirement('kit', 'Kit de iluminação', 'e1', 'Kit Softbox'),
         legRequirement('camera', 'Câmera do estúdio', 'e2', 'Câmera full frame A'),
+        legRequirement('kit', 'Kit de iluminação', 'e1', 'Kit Softbox'),
       ],
       picks: [
         { requirementId: 'kit', resourceId: 'e1' },

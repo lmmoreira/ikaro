@@ -129,9 +129,7 @@ async function resolvePins(
   services: Service[],
   externalSelections: ExternalResourceSelection[],
 ): Promise<Map<string, Map<string, Resource[]>>> {
-  const selections = resolveResourceSelections(externalSelections, services, {
-    unmatchedLegacy: 'reject',
-  });
+  const selections = resolveResourceSelections(externalSelections, services);
   const requirementsById = new Map<string, LocatedRequirement>();
   const serviceIdByRequirementId = new Map<string, string>();
   for (const service of services) {

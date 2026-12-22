@@ -203,7 +203,7 @@ export function BookingSubmittedDetails({
             <p key={row.key} className="text-sm" data-testid="submitted-resource">
               <span style={labelStyle}>
                 {row.label
-                  ? t('submitted.resourceLabeled', {
+                  ? t('resourcePicker.rowLabeled', {
                       type: t(`resourcePicker.sectionTitle.${row.type}`),
                       label: row.label,
                     })

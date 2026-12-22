@@ -10,7 +10,7 @@ import { AvailabilityAlertEntry } from './AvailabilityAlertEntry';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 import { AvailabilityCarousel } from './AvailabilityCarousel';
 import { SlotPicker } from './SlotPicker';
-import type { AvailabilityPick } from '@/features/platform/hotsite/api/schedule';
+import type { AvailabilitySelection } from '@/features/platform/hotsite/api/schedule';
 
 interface AvailabilityStepProps {
   readonly slug: string;
@@ -24,7 +24,7 @@ interface AvailabilityStepProps {
   readonly timezone: string;
   readonly onSelectDate: (date: string) => void;
   readonly onSelectSlot: (slot: AvailableSlot) => void;
-  readonly resourceSelections?: readonly AvailabilityPick[];
+  readonly resourceSelections?: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
   // The "Avise-me quando abrir" link (M23-S31), or null/absent when no alert can be offered.
   readonly alertHref?: string | null;

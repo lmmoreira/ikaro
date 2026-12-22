@@ -13,7 +13,7 @@ import {
   CorrectBookingNoShowSchema,
   isValidPhoneNumber,
   MarkBookingNoShowSchema,
-  ResourceSelectionSchema,
+  RequirementResourceSelectionSchema,
 } from '@ikaro/validation';
 
 // Split out of bookings.controller.ts to keep it under the file-length cap — request/query Zod
@@ -41,7 +41,7 @@ export const RequestBookingBodySchema = z.object({
   serviceIds: z.array(z.uuid()).min(1).max(20),
   beforeServicePhotoUrls: z.array(z.string().regex(TMP_PHOTO_PATH_REGEX)).optional(),
   // CUSTOMER_CHOICE picks (M23-S01, UC-061/064/065) — mirrors the backend's identical field.
-  resourceSelections: z.array(ResourceSelectionSchema).max(100).optional(),
+  resourceSelections: z.array(RequirementResourceSelectionSchema).max(100).optional(),
   // M23-S02 (UC-067/UC-068) — mirrors the backend's identical fields.
   durationMinutes: z.number().int().positive().optional(),
   participantCount: z.number().int().positive().optional(),
@@ -57,7 +57,7 @@ export const AuthenticatedBookingBodySchema = z.object({
   pickupAddress: AddressShapeSchema.optional(),
   notes: z.string().trim().min(1).max(1000).optional(),
   beforeServicePhotoUrls: z.array(z.string().regex(TMP_PHOTO_PATH_REGEX)).optional(),
-  resourceSelections: z.array(ResourceSelectionSchema).max(100).optional(),
+  resourceSelections: z.array(RequirementResourceSelectionSchema).max(100).optional(),
   durationMinutes: z.number().int().positive().optional(),
   participantCount: z.number().int().positive().optional(),
   intakeSchemaVersion: z.number().int().positive().optional(),
@@ -84,7 +84,7 @@ export const CancelAsAdminBodySchema = z
 export const RescheduleBookingBodySchema = z.object({
   scheduledAt: z.iso.datetime(),
   adminNotes: z.string().trim().min(1).max(500).optional(),
-  resourceSelections: z.array(ResourceSelectionSchema).max(100).optional(),
+  resourceSelections: z.array(RequirementResourceSelectionSchema).max(100).optional(),
   durationMinutes: z.number().int().positive().optional(),
 });
 

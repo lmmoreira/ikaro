@@ -325,7 +325,7 @@ describe('AvailabilityCalendar', () => {
   it('forwards the resource picks and the duration to the summary query and re-fetches when they change', async () => {
     vi.mocked(fetchAvailabilitySummary).mockResolvedValue([]);
     const pick = (resourceId: string) => [
-      { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF' as const, resourceId },
+      { serviceId: 'svc-1', requirementId: 'req-1', resourceId },
     ];
     const { rerender } = renderCalendar({ resourceSelections: pick('r-1'), durationMinutes: 90 });
     await screen.findAllByTestId('calendar-day');

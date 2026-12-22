@@ -768,14 +768,7 @@ describe('GetBookingByIdUseCase', () => {
         eligibleUntil: new Date(SCHEDULED_AT.getTime() - 48 * 3_600_000).toISOString(),
         serviceIds: [service.id],
         resourceSelections: [
-          {
-            serviceId: service.id,
-            legIndex: null,
-            resourceType: ResourceType.STAFF,
-            resourceId: STAFF_ID,
-            requirementId: expect.any(String),
-            requirementLabel: null,
-          },
+          { serviceId: service.id, requirementId: expect.any(String), resourceId: STAFF_ID },
         ],
         durationMinutes: null,
         window: { minAdvanceHours: 2, maxAdvanceDays: 90 },

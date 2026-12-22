@@ -37,7 +37,9 @@ describe('ServicesPublicController (component)', () => {
     it('returns active services list without a JWT', async () => {
       const tenantInfo = { id: 'tenant-uuid', slug: 'lavacar-bh', name: 'Lavacar BH' };
       backendHttpService.get.mockResolvedValueOnce(tenantInfo);
-      backendHttpService.getForPublic = jest.fn().mockResolvedValueOnce(mockListResponse);
+      backendHttpService.getForPublic = jest.fn().mockResolvedValueOnce({
+        items: [new HotsiteServiceBuilder().buildBackendResponse()],
+      });
 
       const res = await request(app.getHttpServer())
         .get('/v1/public/services')

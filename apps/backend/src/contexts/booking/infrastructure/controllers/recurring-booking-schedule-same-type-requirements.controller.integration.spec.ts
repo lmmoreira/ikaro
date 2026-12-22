@@ -260,15 +260,15 @@ describe('Recurring schedules — requirements of the same type (integration)', 
     expect(await occupancyOf(others)).toHaveLength(8);
   });
 
-  it('refuses a pick by resource type, which two requirements make ambiguous, writing nothing', async () => {
+  it('refuses a pick by resource type with a 400, writing nothing', async () => {
     const { serviceId, resourceIds } = await seedService();
 
     const res = await requestSchedule(serviceId, [
       { resourceType: 'EQUIPMENT', resourceId: resourceIds[0] },
       { resourceType: 'EQUIPMENT', resourceId: resourceIds[1] },
-    ]).expect(422);
+    ]).expect(400);
 
-    expect(res.body.code).toBe('BOOKING_RESOURCE_REQUIREMENT_UNKNOWN');
+    expect(res.status).toBe(400);
     const [{ count }] = await ds.query(
       `SELECT count(*)::int AS count FROM booking.recurring_booking_schedules WHERE tenant_id = $1 AND service_id = $2`,
       [tenantId, serviceId],
@@ -550,34 +550,6 @@ describe('Recurring schedules — requirements of the same type (integration)', 
         { resource_id: resourceIds[1], requirement_id: requirementIds[1] },
       ]),
     );
-  });
-
-  it('accepts the legacy resource-type pick while the type names exactly one requirement', async () => {
-    const { serviceId, requirementIds, resourceIds } = await seedService();
-    await request(app.getHttpServer())
-      .patch(`/services/${serviceId}/resource-requirements`)
-      .set(actorHeaders(tenantId, MANAGER_ID, 'MANAGER'))
-      .send({
-        resourceRequirements: [
-          {
-            id: requirementIds[0],
-            type: 'EQUIPMENT',
-            selectionMode: 'CUSTOMER_CHOICE',
-            resourcePoolIds: resourceIds,
-            requiredQuantity: 1,
-            label: 'Lighting kit',
-          },
-        ],
-      })
-      .expect(200);
-
-    const { body } = await requestSchedule(serviceId, [
-      { resourceType: 'EQUIPMENT', resourceId: resourceIds[0] },
-    ]).expect(201);
-
-    expect(await storedPicks(body.id)).toEqual([
-      { resource_id: resourceIds[0], requirement_id: requirementIds[0] },
-    ]);
   });
 
   it('serves three automatic requirements whose pools overlap, which a first-fit pass refuses', async () => {

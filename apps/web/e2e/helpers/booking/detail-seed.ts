@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import type { ResourceSelectionItem } from '@ikaro/types';
+import type { ResourceSelectionQueryItem } from '@ikaro/types';
 import { BFF_URL, WEB_INTERNAL_KEY } from '../auth/shared';
 import { loginAsCustomer } from '../auth/customer-login';
 import { uniqueTestEmail } from '../auth';
@@ -9,6 +9,7 @@ import {
   createService,
   makeUniqueServiceName,
   publishIntakeSchema,
+  requirementIdOf,
   setResourceRequirements,
 } from '../services';
 
@@ -24,6 +25,8 @@ export const INTAKE_QUESTIONS = [
 export interface SeededBundleWithIntake {
   readonly serviceId: string;
   readonly room: { readonly id: string; readonly name: string };
+  // The id of the room requirement the customer's pick names (TD72).
+  readonly roomRequirementId: string;
   readonly staff: { readonly id: string; readonly name: string };
 }
 
@@ -41,7 +44,7 @@ export async function seedBundleWithIntake(page: Page): Promise<SeededBundleWith
     requiresPickupAddress: false,
     isActive: true,
   });
-  await setResourceRequirements(page, service.serviceId, [
+  const saved = await setResourceRequirements(page, service.serviceId, [
     { type: 'ROOM', selectionMode: 'CUSTOMER_CHOICE', resourcePoolIds: [room.id] },
     { type: 'STAFF', selectionMode: 'AUTO_ANY', resourcePoolIds: [staff.id] },
   ]);
@@ -51,15 +54,19 @@ export async function seedBundleWithIntake(page: Page): Promise<SeededBundleWith
     requiresNamedAttendees: true,
     participantCountRequired: true,
   });
-  return { serviceId: service.serviceId, room, staff };
+  return {
+    serviceId: service.serviceId,
+    room,
+    roomRequirementId: requirementIdOf(saved, 'ROOM'),
+    staff,
+  };
 }
 
-export const roomPick = (serviceId: string, roomId: string): ResourceSelectionItem => ({
-  serviceId,
-  legIndex: null,
-  resourceType: 'ROOM',
-  resourceId: roomId,
-});
+export const roomPick = (
+  serviceId: string,
+  requirementId: string,
+  roomId: string,
+): ResourceSelectionQueryItem => ({ serviceId, requirementId, resourceId: roomId });
 
 export interface CustomerBooking {
   readonly bookingId: string;

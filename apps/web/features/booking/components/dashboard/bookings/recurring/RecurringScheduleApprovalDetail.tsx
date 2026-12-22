@@ -76,6 +76,8 @@ export function RecurringScheduleApprovalDetail({
       : assignments.map((a) => ({
           kind: 'picked' as const,
           type: a.resourceType,
+          requirementId: a.requirementId,
+          label: a.requirementLabel,
           resourceId: a.resourceId,
         }));
   }, [schedule, serviceQuery.data]);

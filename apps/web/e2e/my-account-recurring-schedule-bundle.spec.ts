@@ -108,7 +108,9 @@ test.describe('customer my-account: recurring reservation of a bundle (TD49-S02,
     try {
       // The holder takes the bundle's only room with the second staff member.
       await createRecurringScheduleViaApi(holder.page, bundle.service.serviceId, {
-        resourceSelections: [{ resourceType: 'STAFF', resourceId: bundle.staffs[1]!.id }],
+        resourceSelections: [
+          { requirementId: bundle.staffRequirementId, resourceId: bundle.staffs[1]!.id },
+        ],
       });
       const [held] = await listMySchedules(holder.page);
       const startTime = held!.recurrence.startTime;

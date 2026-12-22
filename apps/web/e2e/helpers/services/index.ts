@@ -6,7 +6,10 @@ export {
   updateService,
 } from './service-api';
 export {
+  legRequirementIdOf,
   publishIntakeSchema,
+  readSavedRequirements,
+  requirementIdOf,
   setBookingPolicy,
   setResourceRequirements,
   setServiceLegs,

@@ -98,10 +98,10 @@
 <body>
 
   <!--
-    GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (the two same-type groups are not built yet; 13h is the built look, one group per type).
+    BUILT — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (TD72-S07).
     COMPONENT: NewRecurringScheduleForm — variante de PACOTE com DOIS requisitos do MESMO tipo
                apps/web/features/customer/components/my-account/NewRecurringScheduleForm.tsx -> booking/components/recurring/NewRecurringScheduleResources.tsx (ResourceFields,
-               ResourceField = PillSelect, AutoResourceLine) · model/recurring-requirements.ts · use-requirement-text.ts  (EXISTS — change in TD72 Story 7)
+               ResourceField = PillSelect, AutoResourceLine) · model/recurring-requirements.ts · use-requirement-text.ts  (BUILT — TD72 Story 7)
     PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/new/page.tsx  (EXISTS) · UC-070
     BASE:       13h-nova-recorrencia-pacote.html. Dias, horário, duração e período são idênticos.
     WHAT CHANGES (TD72): hoje o título de cada grupo é o do TIPO (`booking.resourcePicker.sectionTitle.<TYPE>`), a chave React é `choice-${type}` e o corpo do pedido é
@@ -234,7 +234,7 @@
               <p class="fb-field-msg" id="c-camera-error">Escolha o equipamento.</p>
             </div>
           </div>
-          <p class="meta">O erro aparece sob o grupo sem escolha, identificado pelo requisito (não pelo tipo): o outro equipamento, já escolhido, não é afetado. O texto exato da mensagem por rótulo é decidido na TD72 Story 7 (hoje: <code>booking.resourcePicker.headingSingle.&lt;TIPO&gt;</code>).</p>
+          <p class="meta">O erro aparece sob o grupo sem escolha, identificado pelo requisito (não pelo tipo): o outro equipamento, já escolhido, não é afetado. O texto da mensagem segue o grupo de cada requisito (construído na TD72 Story 7).</p>
         </div>
 
         <div class="proto-only">

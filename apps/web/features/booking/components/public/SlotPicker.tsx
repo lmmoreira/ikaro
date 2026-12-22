@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AvailableSlot } from '@ikaro/types';
 import { isSlotBookable } from '@/features/booking/model/booking-window';
-import { fetchAvailability, type AvailabilityPick } from '@/features/platform/hotsite/api/schedule';
+import {
+  fetchAvailability,
+  type AvailabilitySelection,
+} from '@/features/platform/hotsite/api/schedule';
 import { useFormatting } from '@/shared/lib/formatting/use-formatting';
 import { cn } from '@/shared/utils/cn';
 import { PickerLoadError } from './PickerLoadError';
@@ -15,7 +18,7 @@ interface SlotPickerProps {
   readonly date: string;
   readonly selectedSlot: AvailableSlot | null;
   readonly onSelectSlot: (slot: AvailableSlot) => void;
-  readonly resourceSelections?: readonly AvailabilityPick[];
+  readonly resourceSelections?: readonly AvailabilitySelection[];
   readonly durationMinutes?: number;
   readonly minBookingAdvanceHours?: number;
   /** Marks (does not hide) a slot starting inside this many hours — the staff flow's notice dot. */

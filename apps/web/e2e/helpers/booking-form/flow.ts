@@ -1,11 +1,18 @@
 import { expect, type APIResponse, type Locator, type Page } from '@playwright/test';
-import type {
-  AvailabilityResponse,
+import {
+  encodeResourceSelectionsQuery,
+  type AvailabilityResponse,
   AvailabilitySummaryResponse,
-  ResourceSelectionItem,
+  type RequirementResourceSelectionItem,
+  type ResourceSelectionQueryItem,
 } from '@ikaro/types';
 import { BFF_URL, WEB_INTERNAL_KEY } from '../auth/shared';
-import { createService, makeUniqueServiceName, setResourceRequirements } from '../services';
+import {
+  createService,
+  makeUniqueServiceName,
+  requirementIdOf,
+  setResourceRequirements,
+} from '../services';
 import { createResource } from '../booking/resource-api';
 import { uniqueTestEmail } from '../auth';
 import { inviteStaff } from '../staff';
@@ -134,6 +141,8 @@ export interface SeededChoiceService {
   readonly serviceId: string;
   readonly name: string;
   readonly resourceIds: readonly string[];
+  // The id of the single CUSTOMER_CHOICE requirement a pick names (TD72).
+  readonly requirementId: string;
 }
 
 // A fixed-duration service whose single STAFF requirement is CUSTOMER_CHOICE, restricted to
@@ -156,7 +165,7 @@ export async function seedChoiceService(
     requiresPickupAddress: false,
     isActive: true,
   });
-  await setResourceRequirements(page, service.serviceId, [
+  const saved = await setResourceRequirements(page, service.serviceId, [
     {
       type,
       selectionMode: 'CUSTOMER_CHOICE',
@@ -168,31 +177,21 @@ export async function seedChoiceService(
     serviceId: service.serviceId,
     name: service.name,
     resourceIds: resources.map((resource) => resource.id),
+    requirementId: requirementIdOf(saved, type),
   };
 }
 
-// A pick as the availability query names it: the requirement it fills (TD72). A spec that still
-// pins a pick by service, leg and type sends the legacy form until Story 7 removes it; the two
-// forms never mix in one list.
-export interface RequirementAvailabilityPick {
-  readonly serviceId: string;
-  readonly requirementId: string;
-  readonly resourceId: string;
-}
+// A pick as the availability query names it: the requirement it fills (TD72).
+type AvailabilityPick = ResourceSelectionQueryItem;
 
-type AvailabilityPick = ResourceSelectionItem | RequirementAvailabilityPick;
-
-const isRequirementPick = (pick: AvailabilityPick): pick is RequirementAvailabilityPick =>
-  'requirementId' in pick && typeof pick.requirementId === 'string';
+// The same picks as a booking request body names them (the service is the request's own).
+export const bodySelections = (
+  picks: readonly ResourceSelectionQueryItem[],
+): RequirementResourceSelectionItem[] =>
+  picks.map(({ requirementId, resourceId }) => ({ requirementId, resourceId }));
 
 function encodeSelections(picks: readonly AvailabilityPick[]): string {
-  const selections = picks
-    .map((pick) =>
-      isRequirementPick(pick)
-        ? `${pick.serviceId}:${pick.requirementId}:${pick.resourceId}`
-        : `${pick.serviceId}:${pick.legIndex ?? '-'}:${pick.resourceType}:${pick.resourceId}`,
-    )
-    .join(',');
+  const selections = encodeResourceSelectionsQuery(picks);
   return selections ? `&resourceSelections=${encodeURIComponent(selections)}` : '';
 }
 
@@ -298,7 +297,7 @@ export async function bookAsGuest(
   body: {
     readonly serviceIds: readonly string[];
     readonly scheduledAt: string;
-    readonly resourceSelections?: readonly ResourceSelectionItem[];
+    readonly resourceSelections?: readonly RequirementResourceSelectionItem[];
   },
 ): Promise<number> {
   const res = await page.request.post(`${BFF_URL}/bookings`, {

@@ -5,6 +5,7 @@ import {
   MIN_RECURRING_HORIZON_DAYS,
   PhoneErrorCode,
   TimeOfDayErrorCode,
+  parseResourceSelectionsQuery,
 } from '@ikaro/types';
 import { AddressShapeSchema } from './address';
 import { isValidTimeOfDay } from './date';
@@ -132,58 +133,24 @@ export const RequirementResourceSelectionSchema = z.object({
   resourceId: z.uuid(),
 });
 
-// The shape that predates requirement ids, accepted until TD72 Story 7 removes it: serviceId
-// addresses the booking line (a basket can hold up to 20 services); legIndex is set only for a
-// legged service's per-leg choice; resourceType says which requirement of that service or leg.
-export const LegacyResourceSelectionSchema = z.object({
-  serviceId: z.uuid(),
-  legIndex: z.number().int().min(0).nullable().optional(),
-  resourceType: ResourceTypeSchema,
-  resourceId: z.uuid(),
-});
-
-export const ResourceSelectionSchema = z.union([
-  RequirementResourceSelectionSchema,
-  LegacyResourceSelectionSchema,
-]);
-
-// M23-S29 — the same selection items as ResourceSelectionSchema, encoded for a GET query string as
-// one comma-joined param (the `serviceIds` convention; a repeated param would be serialized as
-// `key[]=` by axios in the BFF). Two grammars, never mixed in one list:
-//   `<serviceId>:<requirementId>:<resourceId>,…`                      (current)
-//   `<serviceId>:<legIndex or ->:<resourceType>:<resourceId>,…`       (legacy, until Story 7)
-const RESOURCE_SELECTION_QUERY_MAX_ITEMS = 100;
+// M23-S29 — the same selection items, encoded for a GET query string as one comma-joined param (the
+// `serviceIds` convention; a repeated param would be serialized as `key[]=` by axios in the BFF):
+// `<serviceId>:<requirementId>:<resourceId>,…`. The grammar and the item cap live in `@ikaro/types`
+// (the web builds the same string); this schema adds the UUID checks. The service id is redundant (a
+// requirement belongs to exactly one service) but part of the grammar, so a malformed one is still
+// rejected; it is not carried into the parsed pick.
 const RESOURCE_SELECTION_QUERY_MESSAGE =
-  'resourceSelections must be comma-separated <serviceId>:<requirementId>:<resourceId> items (or, for the legacy form, <serviceId>:<legIndex or ->:<resourceType>:<resourceId>), not both';
+  'resourceSelections must be comma-separated <serviceId>:<requirementId>:<resourceId> items';
 
 export const ResourceSelectionsQuerySchema = z.preprocess((raw, ctx) => {
   if (typeof raw !== 'string') return raw;
-  const items = raw.split(',').map((item) => item.split(':'));
-  const partCount = items[0].length;
-  if (
-    items.length > RESOURCE_SELECTION_QUERY_MAX_ITEMS ||
-    (partCount !== 3 && partCount !== 4) ||
-    items.some((p) => p.length !== partCount)
-  ) {
+  const items = parseResourceSelectionsQuery(raw);
+  if (items === null || items.some(({ serviceId }) => !z.uuid().safeParse(serviceId).success)) {
     ctx.issues.push({ code: 'custom', message: RESOURCE_SELECTION_QUERY_MESSAGE, input: raw });
     return z.NEVER;
   }
-  if (partCount === 3) {
-    // The service id is redundant (a requirement belongs to exactly one service) but part of the
-    // grammar, so a malformed one is still rejected; it is not carried into the parsed pick.
-    if (items.some(([serviceId]) => !z.uuid().safeParse(serviceId).success)) {
-      ctx.issues.push({ code: 'custom', message: RESOURCE_SELECTION_QUERY_MESSAGE, input: raw });
-      return z.NEVER;
-    }
-    return items.map(([, requirementId, resourceId]) => ({ requirementId, resourceId }));
-  }
-  return items.map(([serviceId, legIndex, resourceType, resourceId]) => ({
-    serviceId,
-    legIndex: legIndex === '-' ? null : Number(legIndex),
-    resourceType,
-    resourceId,
-  }));
-}, z.array(ResourceSelectionSchema));
+  return items.map(({ requirementId, resourceId }) => ({ requirementId, resourceId }));
+}, z.array(RequirementResourceSelectionSchema));
 
 // The chosen duration of a CUSTOMER_SELECTED service as a GET query param (availability) — coerced
 // from its query string. Domain range validation (min/max/increment) stays in BookingQuoteService.
@@ -216,7 +183,7 @@ export function isResourceIdExclusiveOfSelections(query: {
 }
 
 // M23-S02 (UC-067/068) — shared by the backend DTOs and the BFF's identical bookings.schemas.ts
-// shape (same direct-reuse pattern as ResourceSelectionSchema above). At most one service in a
+// shape (same direct-reuse pattern as RequirementResourceSelectionSchema above). At most one service in a
 // request's basket may be CUSTOMER_SELECTED/intake-bearing (enforced at the use-case level, not
 // here — it depends on which Service each field's owning line resolves to).
 // intakeAnswers keys are ServiceIntakeQuestion.fieldKey; values are free text or a yes/no answer,
@@ -368,14 +335,7 @@ export const RecurrenceRuleSchema = z.object({
 // backend instead of being rejected consistently at the BFF boundary (bad-smell-audit finding,
 // same direct-reuse pattern as RecurrenceRuleSchema above).
 // TD72 Story 3 — a recurring pick names the requirement it fills by id (the service is the
-// request's own, so no serviceId or legIndex). The { resourceType } entry predates requirement ids
-// and is accepted until Story 7 removes it (the web still sends it); the backend resolves it only
-// when exactly one CUSTOMER_CHOICE requirement of the service has that type.
-export const RecurringResourceSelectionSchema = z.union([
-  RequirementResourceSelectionSchema,
-  z.object({ resourceType: ResourceTypeSchema, resourceId: z.uuid() }),
-]);
-
+// request's own, so no serviceId or legIndex).
 export const RequestRecurringBookingScheduleBodySchema = z.object({
   serviceId: z.uuid(),
   recurrence: RecurrenceRuleSchema,
@@ -384,7 +344,7 @@ export const RequestRecurringBookingScheduleBodySchema = z.object({
   // requirement is ignored, an id the service does not hold is a 422; a service with no
   // CUSTOMER_CHOICE requirement (the default shape, or only automatic requirements) sends none. The
   // assignment policy is not part of the request: the server derives it from the service.
-  resourceSelections: z.array(RecurringResourceSelectionSchema).max(20).optional(),
+  resourceSelections: z.array(RequirementResourceSelectionSchema).max(20).optional(),
   startsOn: z.iso.date(),
   // Required: a schedule is a fixed term, never open-ended. The upper bound (the service's
   // maximum term) depends on the service, so the aggregate enforces it, not this schema.
@@ -486,7 +446,7 @@ const staffBookingShape = {
   serviceIds: z.array(z.uuid()).min(1).max(20),
   pickupAddress: AddressShapeSchema.optional(),
   notes: z.string().trim().min(1).max(1000).optional(),
-  resourceSelections: z.array(ResourceSelectionSchema).max(100).optional(),
+  resourceSelections: z.array(RequirementResourceSelectionSchema).max(100).optional(),
   durationMinutes: z.number().int().positive().optional(),
   participantCount: z.number().int().positive().optional(),
   intakeSchemaVersion: z.number().int().positive().optional(),

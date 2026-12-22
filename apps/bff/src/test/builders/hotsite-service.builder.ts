@@ -58,10 +58,40 @@ export class HotsiteServiceBuilder {
       isActive: this.isActive,
       createdAt: '2026-01-01T00:00:00.000Z',
       bookingModel: 'APPOINTMENT',
-      resourceRequirements: [{ type: 'LOCATION', selectionMode: 'NONE', requiredQuantity: 1 }],
+      resourceRequirements: [
+        {
+          requirementId: '30000000-0000-4000-8000-000000000001',
+          label: null,
+          type: 'LOCATION',
+          selectionMode: 'NONE',
+          requiredQuantity: 1,
+        },
+      ],
       legs: null,
       bookingPolicy: { ...this.bookingPolicy },
       publicSlug: this.publicSlug,
+    };
+  }
+
+  /** What the backend sends for the same service: a requirement carries `id` and its pool, not `requirementId`. */
+  buildBackendResponse(): Omit<HotsiteServiceResponse, 'resourceRequirements'> & {
+    resourceRequirements: Array<
+      Omit<HotsiteServiceResponse['resourceRequirements'][number], 'requirementId'> & {
+        id: string;
+        resourcePoolIds: string[] | null;
+      }
+    >;
+  } {
+    const service = this.build();
+    return {
+      ...service,
+      resourceRequirements: service.resourceRequirements.map(
+        ({ requirementId, ...requirement }) => ({
+          ...requirement,
+          id: requirementId,
+          resourcePoolIds: null,
+        }),
+      ),
     };
   }
 }

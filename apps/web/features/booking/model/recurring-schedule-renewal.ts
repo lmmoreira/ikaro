@@ -7,9 +7,10 @@ import { isRecurrenceEligibleService } from './recurring-service-eligibility';
 // The pure pre-fill of a renewal: no React, no shell or my-account imports.
 
 /**
- * The previous schedule's picks, matched to the service's `CUSTOMER_CHOICE` requirements by resource
- * type (a service has one requirement per type, so the stored pick of that type is the one). A
- * response from before `resourceAssignments` existed only has `resourceIds`, which is enough for a
+ * The previous schedule's picks, matched to the service's `CUSTOMER_CHOICE` requirements by
+ * requirement id (TD72). A stored pick without an id (its requirement was removed since, or it
+ * predates ids) is matched by resource type only when exactly one choice requirement has that type.
+ * A response from before `resourceAssignments` existed only has `resourceIds`, which is enough for a
  * single choice. A pick the form no longer offers is replaced by its first option there.
  */
 function renewalPicks(
@@ -21,10 +22,18 @@ function renewalPicks(
   if (stored === undefined) {
     return choices.map((_, index) => (index === 0 ? (schedule.resourceIds?.[0] ?? null) : null));
   }
-  return choices.map(
-    (choice) =>
-      stored.find((assignment) => assignment.resourceType === choice.type)?.resourceId ?? null,
-  );
+  return choices.map((choice) => {
+    const byId = stored.find((assignment) => assignment.requirementId === choice.requirementId);
+    if (byId !== undefined) return byId.resourceId;
+    const soleOfType = choices.filter((other) => other.type === choice.type).length === 1;
+    if (!soleOfType) return null;
+    return (
+      stored.find(
+        (assignment) =>
+          assignment.requirementId === null && assignment.resourceType === choice.type,
+      )?.resourceId ?? null
+    );
+  });
 }
 
 /**

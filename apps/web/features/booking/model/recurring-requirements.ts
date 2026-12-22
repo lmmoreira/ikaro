@@ -11,11 +11,13 @@ import type {
 
 /**
  * One resource requirement of a service as the form needs it (TD49 Story 2). A bundle has several;
- * only the `CUSTOMER_CHOICE` ones carry a pick, the rest are resolved per occurrence. A flat service
- * has at most one requirement per resource type (unique index on service + type), so the type
- * identifies a requirement and no numbering or ordering among same-type ones is ever needed.
+ * only the `CUSTOMER_CHOICE` ones carry a pick, the rest are resolved per occurrence. A service can
+ * hold several requirements of one type (TD72), so the requirement id, not the type, identifies it;
+ * the label is the tenant's own name for it, null when it has none.
  */
 export interface ResourceRequirementLine {
+  readonly requirementId: string;
+  readonly label: string | null;
   readonly type: ResourceType;
   readonly selectionMode: ResourceRequirementSelectionMode;
   /** Position among the service's `CUSTOMER_CHOICE` requirements (the index into the draft's picks); null otherwise. */
@@ -29,7 +31,13 @@ export function requirementLines(service: HotsiteServiceResponse): ResourceRequi
     const isChoice = requirement.selectionMode === 'CUSTOMER_CHOICE';
     const choiceIndex = isChoice ? choiceCount : null;
     if (isChoice) choiceCount += 1;
-    return { type: requirement.type, selectionMode: requirement.selectionMode, choiceIndex };
+    return {
+      requirementId: requirement.requirementId,
+      label: requirement.label,
+      type: requirement.type,
+      selectionMode: requirement.selectionMode,
+      choiceIndex,
+    };
   });
 }
 
@@ -64,12 +72,12 @@ export function isBundleForm(service: HotsiteServiceResponse): boolean {
   return visibleRequirementLines(service).length > 1;
 }
 
-/** The options the customer may pick for one choice requirement: the entry of its resource type. */
+/** The options the customer may pick for one choice requirement: the entry of its requirement id. */
 export function optionsForChoice(
   requirements: readonly HotsiteServiceResourceOptionsRequirement[],
   line: ChoiceRequirementLine,
 ): readonly HotsiteServiceResourceOption[] {
-  return requirements.find((entry) => entry.resourceType === line.type)?.options ?? [];
+  return requirements.find((entry) => entry.requirementId === line.requirementId)?.options ?? [];
 }
 
 /** Only a `CUSTOMER_CHOICE` requirement shows a resource control (and makes the schedule FIXED_ASSIGNMENT). */

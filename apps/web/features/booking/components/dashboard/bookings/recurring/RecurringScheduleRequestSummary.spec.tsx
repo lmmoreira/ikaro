@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CustomerProfileResponse, RecurringBookingScheduleListItem } from '@ikaro/types';
+import { axe } from '@/axe-helper';
 import { renderWithIntl } from '@/test-utils';
 import type { RecurringResourceRow } from '@/features/booking/model/recurring-approval';
 import { RecurringScheduleRequestSummary } from './RecurringScheduleRequestSummary';
@@ -97,7 +98,9 @@ describe('RecurringScheduleRequestSummary', () => {
   });
 
   it('shows a picked resource by name, labelled by its type (#um)', () => {
-    const picked: RecurringResourceRow[] = [{ kind: 'picked', type: 'ROOM', resourceId: 'room-1' }];
+    const picked: RecurringResourceRow[] = [
+      { kind: 'picked', type: 'ROOM', requirementId: null, label: null, resourceId: 'room-1' },
+    ];
     renderSummary({ resourceRows: picked, resourceNames: new Map([['room-1', 'Sala Aurora']]) });
 
     expect(within(rows()).getByText('Sala')).toBeInTheDocument();
@@ -106,9 +109,9 @@ describe('RecurringScheduleRequestSummary', () => {
 
   it('draws one row per requirement of a bundle, with "Resolvido a cada ocorrência" for the automatic one (#pacote)', () => {
     const bundle: RecurringResourceRow[] = [
-      { kind: 'picked', type: 'ROOM', resourceId: 'room-1' },
-      { kind: 'picked', type: 'EQUIPMENT', resourceId: 'eq-1' },
-      { kind: 'automatic', type: 'STAFF' },
+      { kind: 'picked', type: 'ROOM', requirementId: null, label: null, resourceId: 'room-1' },
+      { kind: 'picked', type: 'EQUIPMENT', requirementId: null, label: null, resourceId: 'eq-1' },
+      { kind: 'automatic', type: 'STAFF', requirementId: null, label: null },
     ];
     renderSummary({
       resourceRows: bundle,
@@ -125,9 +128,82 @@ describe('RecurringScheduleRequestSummary', () => {
     expect(within(rows()).getByText('Resolvido a cada ocorrência')).toBeInTheDocument();
   });
 
+  it('labels two same-type requirements "{type} · {label}" with a unique key each (no key warning)', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const studio: RecurringResourceRow[] = [
+      {
+        kind: 'picked',
+        type: 'EQUIPMENT',
+        requirementId: 'req-kit',
+        label: 'Lighting kit',
+        resourceId: 'kit-1',
+      },
+      {
+        kind: 'picked',
+        type: 'EQUIPMENT',
+        requirementId: 'req-camera',
+        label: 'Studio camera',
+        resourceId: 'camera-1',
+      },
+      { kind: 'automatic', type: 'ROOM', requirementId: 'req-room', label: null },
+    ];
+    renderWithIntl(
+      <RecurringScheduleRequestSummary
+        schedule={schedule()}
+        customer={CUSTOMER}
+        customerFailed={false}
+        resourceRows={studio}
+        resourceNames={
+          new Map([
+            ['kit-1', 'Softbox'],
+            ['camera-1', 'Camera A'],
+          ])
+        }
+      />,
+      { locale: 'en' },
+    );
+
+    expect(within(rows()).getByText('Equipment · Lighting kit')).toBeInTheDocument();
+    expect(within(rows()).getByText('Softbox')).toBeInTheDocument();
+    expect(within(rows()).getByText('Equipment · Studio camera')).toBeInTheDocument();
+    expect(within(rows()).getByText('Camera A')).toBeInTheDocument();
+    expect(within(rows()).getByText('Room')).toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('has no axe violations with labelled same-type rows', async () => {
+    const { container } = renderSummary({
+      resourceRows: [
+        {
+          kind: 'picked',
+          type: 'EQUIPMENT',
+          requirementId: 'req-kit',
+          label: 'Lighting kit',
+          resourceId: 'kit-1',
+        },
+        {
+          kind: 'picked',
+          type: 'EQUIPMENT',
+          requirementId: 'req-camera',
+          label: 'Studio camera',
+          resourceId: 'camera-1',
+        },
+      ],
+      resourceNames: new Map([
+        ['kit-1', 'Softbox'],
+        ['camera-1', 'Camera A'],
+      ]),
+    });
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it('says "Nome indisponível" for a pick whose name the read did not carry', () => {
     renderSummary({
-      resourceRows: [{ kind: 'picked', type: 'ROOM', resourceId: 'gone' }],
+      resourceRows: [
+        { kind: 'picked', type: 'ROOM', requirementId: null, label: null, resourceId: 'gone' },
+      ],
       resourceNames: new Map(),
     });
 

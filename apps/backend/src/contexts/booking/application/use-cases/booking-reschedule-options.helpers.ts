@@ -27,15 +27,11 @@ export interface BookingRescheduleKeptPickDetail {
 export interface BookingRescheduleOptionsDetail {
   eligibleUntil: string;
   serviceIds: string[];
-  // The legacy by-type fields stay until the web sends requirement ids (TD72 Story 6 moves it,
-  // Story 7 deletes them); requirementId and requirementLabel are added next to them.
+  // The kept picks as an availability request names them: service line, requirement and resource.
   resourceSelections: {
     serviceId: string;
-    legIndex: number | null;
-    resourceType: ResourceType;
+    requirementId: string;
     resourceId: string;
-    requirementId: string | null;
-    requirementLabel: string | null;
   }[];
   durationMinutes: number | null;
   window: { minAdvanceHours: number; maxAdvanceDays: number };
@@ -94,11 +90,8 @@ export function buildRescheduleOptions(
     serviceIds: [...new Set(booking.lines.map((line) => line.serviceId))],
     resourceSelections: picks.map(({ line, row, requirement }) => ({
       serviceId: line.serviceId,
-      legIndex: row.legIndex,
-      resourceType: row.resourceType,
-      resourceId: row.resourceId,
       requirementId: requirement.id,
-      requirementLabel: requirement.label,
+      resourceId: row.resourceId,
     })),
     durationMinutes: selectedDurationLine?.durationMinsAtBooking ?? null,
     window: resolveEffectiveBookingWindow(tenantBookingWindow, serviceMap.values()),

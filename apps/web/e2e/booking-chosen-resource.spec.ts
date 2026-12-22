@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import type { ResourceSelectionItem } from '@ikaro/types';
+import type { ResourceSelectionQueryItem } from '@ikaro/types';
 import { loginAsStaff } from './helpers/auth';
 import { deactivateResource } from './helpers/booking';
 import {
+  bodySelections,
   bookAsGuest,
   confirmBooking,
   fillGuestContact,
@@ -23,7 +24,7 @@ import {
   TENANT_SLUG,
 } from './helpers/booking-form';
 import { createService, deactivateService, makeUniqueServiceName } from './helpers/services';
-import { setResourceRequirements } from './helpers/services';
+import { requirementIdOf, setResourceRequirements } from './helpers/services';
 
 // M23-S11a — UC-061/064/066: the customer chooses the resource(s) of a service. Seeded with
 // freshly created resources restricted into the requirement's pool, so the shared tenant's other
@@ -36,12 +37,11 @@ async function newGuestPage(browser: Browser): Promise<{ page: Page; close: () =
   return { page: await context.newPage(), close: () => context.close() };
 }
 
-const staffPick = (serviceId: string, resourceId: string): ResourceSelectionItem => ({
-  serviceId,
-  legIndex: null,
-  resourceType: 'STAFF',
-  resourceId,
-});
+const pickOf = (
+  serviceId: string,
+  requirementId: string,
+  resourceId: string,
+): ResourceSelectionQueryItem => ({ serviceId, requirementId, resourceId });
 
 test.describe('M23-S11a — chosen resource', () => {
   test('guest picks a staff member: nothing pre-selected, only that staff member’s slots, details box names the pick', async ({
@@ -51,12 +51,13 @@ test.describe('M23-S11a — chosen resource', () => {
     await loginAsStaff(page, MANAGER_EMAIL, TENANT_SLUG);
     const seeded = await seedChoiceService(page);
     const [staffA, staffB] = seeded.resourceIds as [string, string];
-    const slot = await findFirstSlot(page, seeded.serviceId, [staffPick(seeded.serviceId, staffA)]);
+    const staffAPick = pickOf(seeded.serviceId, seeded.requirementId, staffA);
+    const slot = await findFirstSlot(page, seeded.serviceId, [staffAPick]);
     expect(
       await bookAsGuest(page, {
         serviceIds: [seeded.serviceId],
         scheduledAt: slot.startsAt,
-        resourceSelections: [staffPick(seeded.serviceId, staffA)],
+        resourceSelections: bodySelections([staffAPick]),
       }),
     ).toBe(201);
     const guest = await newGuestPage(browser);
@@ -195,13 +196,13 @@ test.describe('M23-S11a — chosen resource', () => {
       durationMinutes: 60,
       loyaltyPointsValue: 10,
     });
-    await setResourceRequirements(page, service.serviceId, [
+    const saved = await setResourceRequirements(page, service.serviceId, [
       { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', resourcePoolIds: [staffA.id, staffB.id] },
       { type: 'ROOM', selectionMode: 'CUSTOMER_CHOICE', resourcePoolIds: [room.id] },
     ]);
-    const picksFor = (staffId: string): ResourceSelectionItem[] => [
-      staffPick(service.serviceId, staffId),
-      { serviceId: service.serviceId, legIndex: null, resourceType: 'ROOM', resourceId: room.id },
+    const picksFor = (staffId: string): ResourceSelectionQueryItem[] => [
+      pickOf(service.serviceId, requirementIdOf(saved, 'STAFF'), staffId),
+      pickOf(service.serviceId, requirementIdOf(saved, 'ROOM'), room.id),
     ];
     const slot = await findFirstSlot(page, service.serviceId, picksFor(staffA.id));
     // Staff A takes the room for that slot: staff B is free but the room is not, so the
@@ -210,7 +211,7 @@ test.describe('M23-S11a — chosen resource', () => {
       await bookAsGuest(page, {
         serviceIds: [service.serviceId],
         scheduledAt: slot.startsAt,
-        resourceSelections: picksFor(staffA.id),
+        resourceSelections: bodySelections(picksFor(staffA.id)),
       }),
     ).toBe(201);
     const expected = await slotsOnDate(page, service.serviceId, slot.date, picksFor(staffB.id));

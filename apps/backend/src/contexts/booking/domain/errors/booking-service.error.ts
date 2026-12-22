@@ -230,15 +230,12 @@ export class BookingResourceSelectionRequiredError extends BookingDomainError {
   }
 }
 
-// A pick names a requirement that no requested service holds, or a legacy { resourceType } pick
-// that matches more than one CUSTOMER_CHOICE requirement of its service or leg (TD72). One code:
-// both mean "this choice does not identify a requirement; reload the page and choose again".
+// A pick names a requirement id that no requested service holds (another tenant's included):
+// the choice does not identify a requirement; reload the page and choose again.
 export class BookingResourceRequirementUnknownError extends BookingDomainError {
-  constructor(reason: 'unknown' | 'ambiguous') {
+  constructor() {
     super(
-      reason === 'unknown'
-        ? 'A resourceSelections entry names a requirement that none of the requested services has'
-        : 'A resourceSelections entry by resourceType matches more than one requirement; use the requirement id',
+      'A resourceSelections entry names a requirement that none of the requested services has',
       BookingErrorCode.RESOURCE_REQUIREMENT_UNKNOWN,
       'resourceSelections',
     );

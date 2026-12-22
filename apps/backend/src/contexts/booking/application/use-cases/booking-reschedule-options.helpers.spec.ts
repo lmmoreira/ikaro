@@ -88,11 +88,13 @@ describe('buildRescheduleOptions', () => {
 
     expect(result.serviceIds).toEqual([service.id]);
     expect(result.resourceSelections).toHaveLength(1);
-    expect(result.resourceSelections[0]).toMatchObject({
-      serviceId: service.id,
-      legIndex: null,
-      resourceType: ResourceType.STAFF,
-    });
+    expect(result.resourceSelections).toEqual([
+      {
+        serviceId: service.id,
+        requirementId: result.keptPicks[0].requirementId,
+        resourceId: expect.any(String),
+      },
+    ]);
     expect(result.keptPicks).toEqual([
       {
         serviceName: service.name,
@@ -166,7 +168,7 @@ describe('buildRescheduleOptions', () => {
 
     expect(result.keptPicks).toHaveLength(1);
     expect(result.keptPicks[0]).toMatchObject({ legName: 'Massagem', legIndex: 0 });
-    expect(result.resourceSelections[0].legIndex).toBe(0);
+    expect(result.resourceSelections).toHaveLength(1);
   });
 
   it('pins the kept duration only for a customer-selected duration line', () => {
@@ -233,19 +235,16 @@ describe('buildRescheduleOptions', () => {
         }),
       ]);
 
-      expect(result.resourceSelections.map((s) => [s.requirementId, s.requirementLabel])).toEqual([
-        [camera.id, 'Câmera'],
-        [kit.id, 'Kit de iluminação'],
-      ]);
+      expect(result.resourceSelections.map((s) => s.requirementId)).toEqual([camera.id, kit.id]);
       expect(result.keptPicks.map((p) => [p.requirementLabel, p.resourceName])).toEqual([
         ['Câmera', 'Câmera A'],
         ['Kit de iluminação', 'Kit LED painel'],
       ]);
-      // The legacy fields stay for the web until Story 6.
-      expect(result.resourceSelections[0]).toMatchObject({
+      // An availability request names each pick by its requirement, never by type.
+      expect(result.resourceSelections[0]).toEqual({
         serviceId: service.id,
-        legIndex: null,
-        resourceType: ResourceType.EQUIPMENT,
+        requirementId: camera.id,
+        resourceId: expect.any(String),
       });
     });
 

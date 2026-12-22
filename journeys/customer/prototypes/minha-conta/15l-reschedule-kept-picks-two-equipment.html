@@ -36,9 +36,9 @@
 <body>
 
   <!--
-    GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (nothing of this screen is built yet; 15b is the built look with one pick per type).
+    BUILT — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (TD72-S07).
     COMPONENT: CustomerReschedulePage  apps/web/features/customer/components/my-account/CustomerReschedulePage.tsx  (EXISTS)
-               + RescheduleKeptPicks      apps/web/features/customer/components/my-account/RescheduleKeptPicks.tsx  (EXISTS — changes in TD72 Story 7)
+               + RescheduleKeptPicks      apps/web/features/customer/components/my-account/RescheduleKeptPicks.tsx  (BUILT — TD72 Story 7)
     PAGE:       apps/web/app/[slug]/my-account/bookings/[id]/reschedule/page.tsx  (EXISTS) — inside CustomerShell (SaaS design system, no --ba-*).
     BASE:       15b-reagendar-escolhas-mantidas.html — same screen, same slots, same action pane. Only the "Mantido no novo horário" card changes.
     WHAT CHANGES (TD72): a service may now have SEVERAL requirements of one type, each with a tenant-entered LABEL. Today RescheduleKeptPicks keys each row by
@@ -49,9 +49,9 @@
                 Profissional "Fotógrafo" = Rafael Lima (CUSTOMER_CHOICE) · Sala = Estúdio de fotografia (automática, sem escolha do cliente) ·
                 Equipamento "Kit de iluminação" = Kit Softbox (CUSTOMER_CHOICE) · Equipamento "Câmera do estúdio" = Câmera full frame A (CUSTOMER_CHOICE).
                 Only the three CUSTOMER_CHOICE picks are listed; the automatic room is re-resolved for the new window (so it may change) and is not a kept pick.
-    OPEN QUESTION (for TD72 Story 7 discovery): the built row title is "{service or leg name} · {type}". This screen draws the label as the row title
-                ("Profissional · Fotógrafo", "Equipamento · Kit de iluminação", "Equipamento · Câmera do estúdio"); whether the type prefix shows only when a type repeats, and what
-                happens to the service-name prefix, is decided there.
+    DECIDED (TD72 Story 7): the row title is "{type} · {label}" for a labelled pick, the plain type title for an unlabelled one. The
+                "{service or leg name} ·" prefix shows ONLY when the booking has several services or the pick belongs to a leg; this screen is a single
+                flat service, so no prefix is drawn (with two services a row would read "Ensaio Fotográfico · Equipamento · Kit de iluminação").
     Everything else (endpoint PATCH /bookings/:id/reschedule with { scheduledAt } only, the slot query pinned by the kept picks, the window, the states 15c–15k)
     is exactly as in 15b.
   -->

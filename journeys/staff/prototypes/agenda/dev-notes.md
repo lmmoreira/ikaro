@@ -446,7 +446,7 @@ Added 2026-09-29 as a deliberately small first pass in the same staff dashboard 
 ```
 POST /recurring-booking-schedules
   Body: { customerId, serviceId, recurrence: { frequency: "WEEKLY", daysOfWeek, startTime, durationMinutes },
-          resourceSelections?: [{ resourceType, resourceId }], startsOn, endsOn, renewsScheduleId? }   // the server derives the assignment policy (TD49 Story 0)
+          resourceSelections?: [{ requirementId, resourceId }], startsOn, endsOn, renewsScheduleId? }   // the server derives the assignment policy (TD49 Story 0)
   Response 201: { id, status: "ACTIVE" | "PENDING_APPROVAL", approvalHoldExpiresAt }
 ```
 `endsOn` is **required** and at most `startsOn` + the service's maximum term (`recurringHorizonDays`, 90 days by default) — a `422` `BOOKING_RECURRING_SCHEDULE_INVALID_DATE_RANGE` otherwise. The schedule is fixed-term: every occurrence of the term is checked and created once (immediately, or when staff approve in `08`); there is no rolling generation and no Pause. `customerId` is required for a staff actor: the backend returns `404` `BOOKING_CUSTOMER_NOT_FOUND` when it is missing, unknown, or the actor is not an active staff member.
@@ -615,18 +615,18 @@ When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/bookings/
 
 ---
 
-## TD72 — two requirements of the same type (GAP — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7)
+## TD72 — two requirements of the same type (built — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7)
 
-Prototypes drawn 2026-12-16 for a photo studio ("Lume Studio", service "Ensaio Fotográfico", R$ 350, 60 min). The service has four requirements: Profissional "Fotógrafo" = Rafael Lima (customer's choice), Sala "Estúdio de fotografia" (automatic), Equipamento "Kit de iluminação" = Kit Softbox and Equipamento "Câmera do estúdio" = Câmera full frame A (both customer's choice, each with its own pool). The row/group label everywhere is **"{type} · {label}"**, the i18n shape Story 7 names; a requirement that has no label of its own shows the bare type (`Sala`). Open: whether the label is required for a type that never repeats and what a migrated row's default label is (TD72 "Open decisions" 1).
+Prototypes drawn 2026-12-16 for a photo studio ("Lume Studio", service "Ensaio Fotográfico", R$ 350, 60 min). The service has four requirements: Profissional "Fotógrafo" = Rafael Lima (customer's choice), Sala "Estúdio de fotografia" (automatic), Equipamento "Kit de iluminação" = Kit Softbox and Equipamento "Câmera do estúdio" = Câmera full frame A (both customer's choice, each with its own pool). The row/group label everywhere is **"{type} · {label}"**, the i18n shape Story 7 names; a requirement that has no label of its own shows the bare type (`Sala`).
 
 ### File map
 
 | Prototype | Real component (`apps/web/...`) | Status |
 |---|---|---|
-| `03l-booking-detail-two-equipment.html` | `features/booking/components/booking-detail/BookingResourcesCard.tsx` (via `dashboard/bookings/detail/StaffBookingExtras.tsx` ← `BookingDetailMain.tsx`); the shared frame is `BookingDetailSection`/`BookingDetailRow`; `dashboard/schedule/BookingResourceSummaryLine.tsx` (timeline block, not drawn) | EXISTS for one row per type; GAP — TD72 Story 7 for the labelled rows |
-| `03m-reassign-two-equipment.html` | `features/booking/components/dashboard/bookings/detail/BookingDecisionPanel.tsx` + `dashboard/scheduling-exceptions/ReassignSheet.tsx` (`buildReassignChoices` in `model/scheduling-exception-view.ts`) | EXISTS (sheet unchanged); GAP — TD72 Story 2 (candidates per requirement, backend `resource-reassignment.helpers.ts`) + Story 7 |
-| `08c-recurring-approval-two-equipment.html` | `features/booking/components/dashboard/bookings/recurring/RecurringScheduleApprovalDetail.tsx` + `RecurringScheduleRequestSummary.tsx`; `model/recurring-approval.ts` (`buildResourceRows`) | EXISTS for one row per requirement keyed by type; GAP — TD72 Story 7 |
-| `09d-new-recurrence-two-equipment.html` | `features/booking/components/dashboard/bookings/recurring/NewRecurringScheduleForStaff.tsx` → `recurring/RecurringScheduleFields.tsx` → `recurring/NewRecurringScheduleResources.tsx` (`ResourceFields`), `NewRecurringScheduleServiceFields.tsx` (`ResourceField`, `AutoResourceLine`), `recurring/resource-recap.ts`, `use-requirement-text.ts`; `model/recurring-requirements.ts` | EXISTS for one group per type; GAP — TD72 Story 7 |
+| `03l-booking-detail-two-equipment.html` | `features/booking/components/booking-detail/BookingResourcesCard.tsx` (via `dashboard/bookings/detail/StaffBookingExtras.tsx` ← `BookingDetailMain.tsx`); the shared frame is `BookingDetailSection`/`BookingDetailRow`; `dashboard/schedule/BookingResourceSummaryLine.tsx` (timeline block, not drawn) | Built — TD72 Story 7 (labelled rows) |
+| `03m-reassign-two-equipment.html` | `features/booking/components/dashboard/bookings/detail/BookingDecisionPanel.tsx` + `dashboard/scheduling-exceptions/ReassignSheet.tsx` (`buildReassignChoices` in `model/scheduling-exception-view.ts`) | Built — sheet unchanged; TD72 Story 2 (candidates per requirement) + Story 7 (labels) |
+| `08c-recurring-approval-two-equipment.html` | `features/booking/components/dashboard/bookings/recurring/RecurringScheduleApprovalDetail.tsx` + `RecurringScheduleRequestSummary.tsx`; `model/recurring-approval.ts` (`buildResourceRows`) | Built — TD72 Story 7 (rows keyed by requirement id) |
+| `09d-new-recurrence-two-equipment.html` | `features/booking/components/dashboard/bookings/recurring/NewRecurringScheduleForStaff.tsx` → `recurring/RecurringScheduleFields.tsx` → `recurring/NewRecurringScheduleResources.tsx` (`ResourceFields`), `NewRecurringScheduleServiceFields.tsx` (`ResourceField`, `AutoResourceLine`), `recurring/resource-recap.ts`, `use-requirement-text.ts`; `model/recurring-requirements.ts` | Built — TD72 Story 7 (group per requirement id) |
 
 ### Screens, states and what changes from today
 

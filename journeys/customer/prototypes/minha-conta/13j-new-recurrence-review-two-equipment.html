@@ -108,9 +108,9 @@
 <body>
 
   <!--
-    GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (one labelled line per requirement is not built yet; 13b#pacote is the built look, one line per type).
+    BUILT — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (TD72-S07).
     COMPONENT: NewRecurringScheduleReview  apps/web/features/customer/components/my-account/NewRecurringScheduleReview.tsx  (EXISTS)
-               fed by booking/components/recurring/resource-recap.ts (buildResourceRecap -> ResourceRecapRow { key, label, value })  (EXISTS — change in TD72 Story 7)
+               fed by booking/components/recurring/resource-recap.ts (buildResourceRecap -> ResourceRecapRow { key, label, value })  (BUILT — TD72 Story 7)
     PAGE:       apps/web/app/[slug]/my-account/recurring-schedules/new/page.tsx  (EXISTS) — step 2 of the same route · UC-070
     BASE:       13b-nova-recorrencia-revisar.html (#pacote). A recap tem UMA linha por requisito visível: o escolhido pelo cliente pelo nome do recurso, o automático como
                 "Escolhida/Escolhido automaticamente". Hoje as chaves são `choice-${type}` / `auto-${type}` e o rótulo é o título do tipo — dois EQUIPMENT colidem.

@@ -9,6 +9,7 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  optionsEntryOf,
   registeredTopbarBack,
   renderWithIntl,
 } from '@/test-utils';
@@ -242,17 +243,16 @@ describe('NewRecurringScheduleForStaff — the pattern', () => {
   });
 });
 
+const ROOM = choiceRequirement('ROOM');
+const STAFF = choiceRequirement('STAFF');
+
 describe('NewRecurringScheduleForStaff — the shapes of service', () => {
   const ROOMS = {
     requirements: [
-      {
-        legIndex: null,
-        resourceType: 'ROOM',
-        options: [
-          { resourceId: 'room-1', name: 'Sala Lótus' },
-          { resourceId: 'room-2', name: 'Sala Horizonte' },
-        ],
-      },
+      optionsEntryOf(ROOM, [
+        { resourceId: 'room-1', name: 'Sala Lótus' },
+        { resourceId: 'room-2', name: 'Sala Horizonte' },
+      ]),
     ],
   };
 
@@ -262,7 +262,7 @@ describe('NewRecurringScheduleForStaff — the shapes of service', () => {
     expect(screen.queryByTestId('new-schedule-resource')).not.toBeInTheDocument();
   });
 
-  it('sends the room the staff member picked as one resourceSelections entry keyed by type', async () => {
+  it('sends the room the staff member picked as one resourceSelections entry keyed by requirement id', async () => {
     fetchServiceResourceOptions.mockResolvedValue(ROOMS);
     createRecurringScheduleAsStaff.mockResolvedValue({
       id: 's-1',
@@ -270,7 +270,7 @@ describe('NewRecurringScheduleForStaff — the shapes of service', () => {
       approvalHoldExpiresAt: null,
     });
     renderForm({
-      services: [eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] })],
+      services: [eligibleService({ resourceRequirements: [ROOM] })],
     });
 
     await waitFor(() => expect(screen.getAllByTestId('new-schedule-create')[0]).toBeEnabled());
@@ -279,20 +279,14 @@ describe('NewRecurringScheduleForStaff — the shapes of service', () => {
     await outcomePanel('ACTIVE');
 
     expect(createRecurringScheduleAsStaff.mock.calls[0]![0].resourceSelections).toEqual([
-      { resourceType: 'ROOM', resourceId: 'room-1' },
+      { requirementId: ROOM.requirementId, resourceId: 'room-1' },
     ]);
     expect(screen.getByText('Sala Lótus')).toBeInTheDocument();
   });
 
   it('for a bundle sends one pick for the customer-chosen requirement and none for the automatic one', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [
-        {
-          legIndex: null,
-          resourceType: 'STAFF',
-          options: [{ resourceId: 'staff-1', name: 'Dr. Paulo' }],
-        },
-      ],
+      requirements: [optionsEntryOf(STAFF, [{ resourceId: 'staff-1', name: 'Dr. Paulo' }])],
     });
     createRecurringScheduleAsStaff.mockResolvedValue({
       id: 's-1',
@@ -302,7 +296,7 @@ describe('NewRecurringScheduleForStaff — the shapes of service', () => {
     renderForm({
       services: [
         eligibleService({
-          resourceRequirements: [choiceRequirement('STAFF'), autoRequirement('ROOM')],
+          resourceRequirements: [STAFF, autoRequirement('ROOM')],
         }),
       ],
     });
@@ -313,17 +307,46 @@ describe('NewRecurringScheduleForStaff — the shapes of service', () => {
     await outcomePanel('ACTIVE');
 
     expect(createRecurringScheduleAsStaff.mock.calls[0]![0].resourceSelections).toEqual([
-      { resourceType: 'STAFF', resourceId: 'staff-1' },
+      { requirementId: STAFF.requirementId, resourceId: 'staff-1' },
     ]);
     expect(screen.getByText('Dr. Paulo')).toBeInTheDocument();
   });
 
+  it('sends one pick per same-type requirement, each under its own requirement id', async () => {
+    const kit = choiceRequirement('EQUIPMENT', 'Lighting kit');
+    const camera = choiceRequirement('EQUIPMENT', 'Studio camera');
+    fetchServiceResourceOptions.mockResolvedValue({
+      requirements: [
+        optionsEntryOf(camera, [{ resourceId: 'camera-1', name: 'Camera A' }]),
+        optionsEntryOf(kit, [{ resourceId: 'kit-1', name: 'Softbox' }]),
+      ],
+    });
+    createRecurringScheduleAsStaff.mockResolvedValue({
+      id: 's-1',
+      status: 'ACTIVE',
+      approvalHoldExpiresAt: null,
+    });
+    renderForm({ services: [eligibleService({ resourceRequirements: [kit, camera] })] });
+
+    await waitFor(() => expect(screen.getAllByTestId('new-schedule-create')[0]).toBeEnabled());
+    fillPattern();
+    press('new-schedule-create');
+    await outcomePanel('ACTIVE');
+
+    expect(createRecurringScheduleAsStaff.mock.calls[0]![0].resourceSelections).toEqual([
+      { requirementId: kit.requirementId, resourceId: 'kit-1' },
+      { requirementId: camera.requirementId, resourceId: 'camera-1' },
+    ]);
+    expect(screen.getByText('Equipamento · Lighting kit')).toBeInTheDocument();
+    expect(screen.getByText('Equipamento · Studio camera')).toBeInTheDocument();
+  });
+
   it('blocks the create button while a group has nothing to offer, without hiding the other fields', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
-      requirements: [{ legIndex: null, resourceType: 'ROOM', options: [] }],
+      requirements: [optionsEntryOf(ROOM, [])],
     });
     renderForm({
-      services: [eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] })],
+      services: [eligibleService({ resourceRequirements: [ROOM] })],
     });
 
     await waitFor(() => expect(screen.getAllByTestId('new-schedule-create')[0]).toBeDisabled());
@@ -666,21 +689,14 @@ describe('NewRecurringScheduleForStaff — the unsaved-changes guard', () => {
   it('treats the resource the form preselects as untouched, and a different pick as an edit', async () => {
     fetchServiceResourceOptions.mockResolvedValue({
       requirements: [
-        {
-          serviceId: 's-1',
-          legIndex: null,
-          resourceType: 'ROOM',
-          selectionMode: 'CUSTOMER_CHOICE',
-          requiredQuantity: 1,
-          options: [
-            { resourceId: 'room-a', name: 'Sala A' },
-            { resourceId: 'room-b', name: 'Sala B' },
-          ],
-        },
+        optionsEntryOf(ROOM, [
+          { resourceId: 'room-a', name: 'Sala A' },
+          { resourceId: 'room-b', name: 'Sala B' },
+        ]),
       ],
     });
     renderForm({
-      services: [eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] })],
+      services: [eligibleService({ resourceRequirements: [ROOM] })],
     });
     await waitFor(() => expect(screen.getAllByTestId('new-schedule-create')[0]).toBeEnabled());
 
@@ -695,14 +711,10 @@ describe('NewRecurringScheduleForStaff — the unsaved-changes guard', () => {
   it('keeps the picked resource an edit when a refetch makes it the first one offered', async () => {
     const requirement = (names: readonly string[]) => ({
       requirements: [
-        {
-          serviceId: 's-1',
-          legIndex: null,
-          resourceType: 'ROOM',
-          selectionMode: 'CUSTOMER_CHOICE',
-          requiredQuantity: 1,
-          options: names.map((name) => ({ resourceId: name, name: `Sala ${name}` })),
-        },
+        optionsEntryOf(
+          ROOM,
+          names.map((name) => ({ resourceId: name, name: `Sala ${name}` })),
+        ),
       ],
     });
     fetchServiceResourceOptions.mockResolvedValue(requirement(['A', 'B']));
@@ -710,7 +722,7 @@ describe('NewRecurringScheduleForStaff — the unsaved-changes guard', () => {
     renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <NewRecurringScheduleForStaff
-          services={[eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] })]}
+          services={[eligibleService({ resourceRequirements: [ROOM] })]}
           emptyReason="NONE_ENABLED"
           tenantSlug="lavacar-bh"
           customer={CUSTOMER}

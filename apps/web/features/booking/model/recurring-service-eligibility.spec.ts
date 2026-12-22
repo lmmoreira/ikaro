@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hotsiteServiceBookingDefaults, makeHotsiteService } from '@/test-utils';
+import { hotsiteServiceBookingDefaults, makeHotsiteService, requirementOf } from '@/test-utils';
 import {
   filterRecurrenceEligibleServices,
   isRecurrenceEligibleService,
@@ -51,8 +51,8 @@ describe('isRecurrenceEligibleService', () => {
         {},
         {
           resourceRequirements: [
-            { type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
-            { type: 'STAFF', selectionMode: 'AUTO_ANY', requiredQuantity: 2 },
+            requirementOf('ROOM', 'AUTO_ANY', 1),
+            requirementOf('STAFF', 'AUTO_ANY', 2),
           ],
         },
       ),
@@ -63,8 +63,8 @@ describe('isRecurrenceEligibleService', () => {
         {},
         {
           resourceRequirements: [
-            { type: 'ROOM', selectionMode: 'NONE', requiredQuantity: 1 },
-            { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', requiredQuantity: 1 },
+            requirementOf('ROOM', 'NONE', 1),
+            requirementOf('STAFF', 'CUSTOMER_CHOICE', 1),
           ],
         },
       ),
@@ -74,7 +74,7 @@ describe('isRecurrenceEligibleService', () => {
       eligibleService(
         {},
         {
-          resourceRequirements: [{ type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 2 }],
+          resourceRequirements: [requirementOf('ROOM', 'AUTO_ANY', 2)],
         },
       ),
     ],
@@ -90,7 +90,7 @@ describe('isRecurrenceEligibleService', () => {
       eligibleService(
         {},
         {
-          resourceRequirements: [{ type: 'LOCATION', selectionMode: 'NONE', requiredQuantity: 1 }],
+          resourceRequirements: [requirementOf('LOCATION', 'NONE', 1)],
         },
       ),
     ],
@@ -101,10 +101,7 @@ describe('isRecurrenceEligibleService', () => {
   it.each([
     [
       'a NONE requirement on a room',
-      eligibleService(
-        {},
-        { resourceRequirements: [{ type: 'ROOM', selectionMode: 'NONE', requiredQuantity: 1 }] },
-      ),
+      eligibleService({}, { resourceRequirements: [requirementOf('ROOM', 'NONE', 1)] }),
     ],
     [
       'a service that requires a pickup address',
@@ -118,24 +115,15 @@ describe('isRecurrenceEligibleService', () => {
   it.each([
     [
       'a staff + room bundle',
-      [
-        { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', requiredQuantity: 1 },
-        { type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
-      ],
+      [requirementOf('STAFF', 'CUSTOMER_CHOICE', 1), requirementOf('ROOM', 'AUTO_ANY', 1)],
     ],
     [
       'an older location + staff service',
-      [
-        { type: 'LOCATION', selectionMode: 'NONE', requiredQuantity: 1 },
-        { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', requiredQuantity: 1 },
-      ],
+      [requirementOf('LOCATION', 'NONE', 1), requirementOf('STAFF', 'CUSTOMER_CHOICE', 1)],
     ],
     [
       'a bundle of automatic requirements only',
-      [
-        { type: 'STAFF', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
-        { type: 'EQUIPMENT', selectionMode: 'AUTO_FUNGIBLE_POOL', requiredQuantity: 1 },
-      ],
+      [requirementOf('STAFF', 'AUTO_ANY', 1), requirementOf('EQUIPMENT', 'AUTO_FUNGIBLE_POOL', 1)],
     ],
   ] as const)('accepts %s', (_label, resourceRequirements) => {
     const service = eligibleService({}, { resourceRequirements: [...resourceRequirements] });
@@ -159,8 +147,8 @@ describe('noRecurrenceServicesReason', () => {
       {},
       {
         resourceRequirements: [
-          { type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
-          { type: 'STAFF', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
+          requirementOf('ROOM', 'AUTO_ANY', 1),
+          requirementOf('STAFF', 'AUTO_ANY', 1),
         ],
       },
     );

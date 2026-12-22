@@ -144,7 +144,9 @@ describe('ScheduleAvailabilityController (component)', () => {
 
   describe('resourceSelections / durationMinutes', () => {
     const RESOURCE_ID = '00000000-0000-4000-8000-000000000002';
-    const SELECTIONS = `${SERVICE_ID}:-:STAFF:${RESOURCE_ID}`;
+    const REQUIREMENT_ID = '00000000-0000-4000-8000-0000000000a1';
+    const SELECTIONS = `${SERVICE_ID}:${REQUIREMENT_ID}:${RESOURCE_ID}`;
+    const LEGACY_SELECTIONS = `${SERVICE_ID}:-:STAFF:${RESOURCE_ID}`;
 
     it('forwards the comma-joined resourceSelections string verbatim and the duration as a number', async () => {
       backendHttpService.get.mockResolvedValueOnce({ id: TENANT_ID });
@@ -160,6 +162,17 @@ describe('ScheduleAvailabilityController (component)', () => {
         TENANT_ID,
         expect.objectContaining({ resourceSelections: SELECTIONS, durationMinutes: 90 }),
       );
+    });
+
+    it('returns 400 for the removed four-part by-type grammar, alone or mixed in a list', async () => {
+      for (const legacy of [LEGACY_SELECTIONS, `${SELECTIONS},${LEGACY_SELECTIONS}`]) {
+        const res = await request(app.getHttpServer())
+          .get(`${availabilityUrl}&resourceSelections=${legacy}`)
+          .set('x-tenant-slug', TENANT_SLUG);
+
+        expect(res.status).toBe(400);
+      }
+      expect(backendHttpService.getForPublic).not.toHaveBeenCalled();
     });
 
     it('returns 400 when resourceId and resourceSelections are combined', async () => {

@@ -242,16 +242,13 @@ describe('mapBookingError', () => {
     expect(err.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
   });
 
-  it.each(['unknown', 'ambiguous'] as const)(
-    'maps BookingResourceRequirementUnknownError (%s) to 422 with one code',
-    (reason) => {
-      const err = call(new BookingResourceRequirementUnknownError(reason));
-      expect(err.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
-      expect(JSON.stringify(err.getResponse())).toContain(
-        BookingErrorCode.RESOURCE_REQUIREMENT_UNKNOWN,
-      );
-    },
-  );
+  it('maps BookingResourceRequirementUnknownError to 422 with its own code', () => {
+    const err = call(new BookingResourceRequirementUnknownError());
+    expect(err.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
+    expect(JSON.stringify(err.getResponse())).toContain(
+      BookingErrorCode.RESOURCE_REQUIREMENT_UNKNOWN,
+    );
+  });
 
   it('maps ResourceRequirementInvalidError to 422', () => {
     const err = call(new ResourceRequirementInvalidError('quantity-must-be-positive'));

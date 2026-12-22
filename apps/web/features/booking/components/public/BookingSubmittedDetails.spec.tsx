@@ -7,7 +7,7 @@ import type {
   HotsiteServiceResourceOptionsRequirement,
 } from '@ikaro/types';
 import type { ResourcePick } from '@/features/booking/model/resource-picks';
-import { choiceRequirement, makeHotsiteService, renderWithIntl } from '@/test-utils';
+import { choiceRequirement, makeHotsiteService, renderWithIntl, requirementOf } from '@/test-utils';
 import { BookingSubmittedDetails } from './BookingSubmittedDetails';
 
 const slot: AvailableSlot = {
@@ -181,7 +181,7 @@ describe('BookingSubmittedDetails', () => {
       service: makeHotsiteService({
         id: 'svc-1',
         name: 'Corte + Escova',
-        resourceRequirements: [{ type: 'STAFF', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }],
+        resourceRequirements: [requirementOf('STAFF', 'AUTO_ANY', 1)],
       }),
     });
 

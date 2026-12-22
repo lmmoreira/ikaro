@@ -322,7 +322,7 @@ describe('SlotPicker', () => {
       ],
     });
     const pick = (resourceId: string) => [
-      { serviceId: 'svc-1', legIndex: null, resourceType: 'STAFF' as const, resourceId },
+      { serviceId: 'svc-1', requirementId: 'req-1', resourceId },
     ];
     const element = (resourceId: string) => (
       <SlotPicker

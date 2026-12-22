@@ -60,7 +60,15 @@ export const hotsiteServiceBookingDefaults: Pick<
   bookingModel: 'APPOINTMENT',
   // No published detail page unless a spec says so (a service card then keeps its booking action).
   publicSlug: null,
-  resourceRequirements: [{ type: 'LOCATION', selectionMode: 'NONE', requiredQuantity: 1 }],
+  resourceRequirements: [
+    {
+      requirementId: '30000000-0000-4000-8000-000000000001',
+      label: null,
+      type: 'LOCATION',
+      selectionMode: 'NONE',
+      requiredQuantity: 1,
+    },
+  ],
   legs: null,
   bookingPolicy: {
     effectiveMinBookingAdvanceHours: 0,
@@ -102,24 +110,13 @@ export function intakeFieldError(fieldKey: string): HTMLElement | null {
   );
 }
 
-export function choiceRequirement(
-  type: 'STAFF' | 'ROOM' | 'EQUIPMENT',
-): HotsiteServiceResponse['resourceRequirements'][number] {
-  return { type, selectionMode: 'CUSTOMER_CHOICE', requiredQuantity: 1 };
-}
-
-/** A requirement the system resolves every week (`AUTO_ANY` unless a pool is asked for). */
-export function autoRequirement(
-  type: 'STAFF' | 'ROOM' | 'EQUIPMENT',
-  selectionMode: 'AUTO_ANY' | 'AUTO_FUNGIBLE_POOL' = 'AUTO_ANY',
-): HotsiteServiceResponse['resourceRequirements'][number] {
-  return { type, selectionMode, requiredQuantity: 1 };
-}
-
-/** The unrestricted default-location requirement an older service stores (mode `NONE`). */
-export function storedLocationRequirement(): HotsiteServiceResponse['resourceRequirements'][number] {
-  return { type: 'LOCATION', selectionMode: 'NONE', requiredQuantity: 1 };
-}
+export {
+  autoRequirement,
+  choiceRequirement,
+  optionsEntryOf,
+  requirementOf,
+  storedLocationRequirement,
+} from './requirement-test-utils';
 
 // A complete HotsiteServiceResponse; `overrides` replace whole fields (booking-flow defaults are a
 // plain fixed-duration, LOCATION-only service).
