@@ -1417,7 +1417,7 @@ Platform is the ninth participant and runs only on `TenantPurgeRootRequested` (n
 
 ---
 
-### M27-S16b — Manager discards a never-paid tenant (UC-141)
+### M27-S16b — Manager discards a never-paid tenant (UC-141) ✅ Done
 
 **Agent:** `backend-ts + bff-ts`
 **Complexity:** M
