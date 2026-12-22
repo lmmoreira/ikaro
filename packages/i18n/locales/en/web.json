@@ -402,12 +402,6 @@
     },
     "detailCards": {
       "resourcesTitle": "Reserved resources",
-      "resourceType": {
-        "ROOM": "Room",
-        "STAFF": "Professional",
-        "EQUIPMENT": "Equipment",
-        "LOCATION": "Location"
-      },
       "originChosen": "chosen by the customer",
       "originAssigned": "assigned by the system",
       "poolLabel": "From the pool",

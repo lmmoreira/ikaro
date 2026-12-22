@@ -191,6 +191,15 @@ test.describe('staff new booking (UC-108)', () => {
 
       await expect(page.getByTestId('outcome-banner-title')).toHaveText('Agendamento criado');
       expect(await heldResourceIds(page, booking)).toEqual(expect.arrayContaining([itemA, itemB]));
+
+      await test.step('the created booking names both requirements by their labels', async () => {
+        await page.goto(`/dashboard/bookings/${booking.bookingId}`);
+        const card = page.getByTestId('booking-resources-card');
+        await expect(card).toContainText(`Equipamento · ${SAME_TYPE_LABELS.first}`);
+        await expect(card).toContainText(seeded.equipments[0]!.name);
+        await expect(card).toContainText(`Equipamento · ${SAME_TYPE_LABELS.second}`);
+        await expect(card).toContainText(seeded.equipments[1]!.name);
+      });
     } finally {
       await deactivateService(page, seeded.service.serviceId);
       for (const id of seeded.resourceIds) await deactivateResource(page, id);

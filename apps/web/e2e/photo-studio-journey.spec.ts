@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
 import { approveBookingAsStaff, bookAsNewCustomer, deactivateResource } from './helpers/booking';
 import {
@@ -16,7 +16,29 @@ import {
   TENANT_SLUG,
   type SeededResource,
 } from './helpers/booking-form';
-import { tenantDate } from './helpers/recurring-schedule';
+import { newLoggedInCustomerPage } from './helpers/availability-alert';
+import { markScheduleEnded } from './helpers/db/e2e-db';
+import {
+  approveScheduleViaApi,
+  chooseRecurringService,
+  desktopPane,
+  endScheduleViaApi,
+  fillRecurringForm,
+  listMySchedules,
+  NEW_SCHEDULE_PATH,
+  readMySchedule,
+  resourceGroup,
+  tenantDate,
+  termDate,
+  type FormPattern,
+} from './helpers/recurring-schedule';
+import {
+  chooseCustomerForRecurrence,
+  createStaffThroughForm,
+  endAllSchedules,
+  outcome,
+  startRecurrenceFromMenu,
+} from './helpers/recurring-staff-create';
 import {
   createPendingRequest,
   decide,
@@ -36,7 +58,8 @@ import {
 // camera, both EQUIPMENT), end to end in the browser. The manager configures the two requirements
 // through the Serviços form (no API seed); then a customer and a guest book with a pick for each,
 // the details, the customer's reschedule, a recurring request and a bulk "Reatribuir" all name the
-// two requirements by their labels.
+// two requirements by their labels. TD72-S08 adds the same-type flows of the recurring form (a
+// customer's request, its renewal, a staff member's recurrence) and the empty-pool state.
 
 const KIT_LABEL = 'Kit de iluminação';
 const CAMERA_LABEL = 'Câmera do estúdio';
@@ -139,6 +162,49 @@ async function firstSlotFromDay(
   throw new Error(`no slot found for service ${serviceId} from day +${fromDay}`);
 }
 
+// The term of the schedules the steps below create: Tuesdays over three weeks (the tenant is
+// closed on Sundays), far enough out to clear the booking window. The kit and the camera picked are the SECOND of each pool, so a form
+// that fell back to the first option of a group (what a lost requirement id would do) fails.
+const TERM_START = termDate(5);
+const TERM_END = termDate(19);
+
+function formPattern(studio: Studio, picks: readonly string[]): Omit<FormPattern, 'startTime'> {
+  return {
+    service: { serviceId: studio.serviceId, name: studio.serviceName },
+    weekdays: ['tuesday'],
+    startsOn: TERM_START,
+    endsOn: TERM_END,
+    picks,
+  };
+}
+
+// A recap row (a `dl` row of the review or of the staff result) holds the labelled requirement and
+// the item picked for it side by side; asserting the pair is what tells two same-type rows apart.
+async function expectRecapRow(recap: Locator, rowLabel: string, itemName: string): Promise<void> {
+  await expect(recap.locator('dl > div').filter({ hasText: rowLabel })).toContainText(itemName);
+}
+
+async function expectGroupTitles(page: Page): Promise<void> {
+  await expect(resourceGroup(page, 0).getByRole('radiogroup', { name: KIT_ROW })).toBeVisible();
+  await expect(resourceGroup(page, 1).getByRole('radiogroup', { name: CAMERA_ROW })).toBeVisible();
+}
+
+// The item checked in the group of a requirement.
+async function expectChecked(page: Page, choiceIndex: number, resourceId: string): Promise<void> {
+  await expect(
+    resourceGroup(page, choiceIndex).locator(
+      '[data-testid="new-schedule-resource-option"][aria-checked="true"]',
+    ),
+  ).toHaveAttribute('data-value', resourceId);
+}
+
+// The camera group has no resource to offer, so it says so; the kit group still has its pick.
+async function expectOnlyCameraGroupEmpty(page: Page): Promise<void> {
+  await expect(resourceGroup(page, 1).getByTestId('new-schedule-resource-empty')).toBeVisible();
+  await expect(resourceGroup(page, 0).getByTestId('new-schedule-resource-empty')).toHaveCount(0);
+  await expect(resourceGroup(page, 0).getByRole('radio').first()).toBeVisible();
+}
+
 async function newGuestPage(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
   const context = await browser.newContext({
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
@@ -157,6 +223,10 @@ test.describe('TD72-S07 — a photo studio with a lighting kit and a camera', ()
     const [kitA, kitB] = studio.kits;
     const [cameraA, cameraB] = studio.cameras;
     let customer: Awaited<ReturnType<typeof bookAsNewCustomer>> | undefined;
+    // The two customers of the recurring-form steps, and the schedule the first one asks for.
+    let formCustomer: Awaited<ReturnType<typeof newLoggedInCustomerPage>> | undefined;
+    let staffCustomer: Awaited<ReturnType<typeof newLoggedInCustomerPage>> | undefined;
+    let formScheduleId = '';
 
     try {
       // The customer takes kit A and camera A.
@@ -213,6 +283,77 @@ test.describe('TD72-S07 — a photo studio with a lighting kit and a camera', ()
           .getByRole('button', { name: 'Confirmar novo horário' })
           .click();
         await expect(customer!.page.getByTestId('reschedule-success')).toBeVisible();
+      });
+
+      await test.step('a customer requests a recurring schedule through the form, one group per requirement', async () => {
+        formCustomer = await newLoggedInCustomerPage(browser);
+        const customerPage = formCustomer.page;
+        await customerPage.goto(NEW_SCHEDULE_PATH);
+        await fillRecurringForm(customerPage, {
+          ...formPattern(studio, [kitB.id, cameraB.id]),
+          startTime: '11:00',
+        });
+        await expectGroupTitles(customerPage);
+        await expectChecked(customerPage, 0, kitB.id);
+        await expectChecked(customerPage, 1, cameraB.id);
+
+        await desktopPane(customerPage).getByTestId('new-schedule-review').click();
+        const review = customerPage.getByTestId('new-schedule-review');
+        await expectRecapRow(review, KIT_ROW, kitB.name);
+        await expectRecapRow(review, CAMERA_ROW, cameraB.name);
+        await desktopPane(customerPage).getByTestId('new-schedule-confirm').click();
+        await expect(customerPage.getByTestId('recurring-schedule-pending')).toBeVisible();
+
+        const schedule = (await listMySchedules(customerPage)).find(
+          (candidate) => candidate.serviceId === studio.serviceId,
+        );
+        expect(schedule, 'the request is on the customer list').toBeDefined();
+        formScheduleId = schedule!.id;
+      });
+
+      await test.step('the renewal opens with each pick in its own group', async () => {
+        const customerPage = formCustomer!.page;
+        await approveScheduleViaApi(page, formScheduleId);
+        // What the backend stored once approved: each pick against its own requirement id.
+        const approved = await readMySchedule(customerPage, formScheduleId);
+        expect(approved.resourceAssignments).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              requirementId: studio.kitRequirementId,
+              resourceId: kitB.id,
+            }),
+            expect.objectContaining({
+              requirementId: studio.cameraRequirementId,
+              resourceId: cameraB.id,
+            }),
+          ]),
+        );
+        // Ending releases the kit and the camera; the product marks a schedule ENDED only after its
+        // last day, so the status is flipped in the database, as the renewal spec does.
+        await endScheduleViaApi(customerPage, formScheduleId);
+        await markScheduleEnded(formScheduleId);
+
+        await customerPage.goto(`${NEW_SCHEDULE_PATH}?renewFrom=${formScheduleId}`);
+        await expect(customerPage.getByTestId('new-schedule-renewal-banner')).toBeVisible();
+        await expectGroupTitles(customerPage);
+        await expectChecked(customerPage, 0, kitB.id);
+        await expectChecked(customerPage, 1, cameraB.id);
+      });
+
+      await test.step('a staff member creates a recurrence; the result names both labelled lines', async () => {
+        staffCustomer = await newLoggedInCustomerPage(browser);
+        await startRecurrenceFromMenu(page);
+        await chooseCustomerForRecurrence(page, staffCustomer.email);
+        await chooseRecurringService(page, studio.serviceName);
+        await expectGroupTitles(page);
+
+        await createStaffThroughForm(page, formPattern(studio, [kitB.id, cameraB.id]));
+        await expect(outcome(page, 'ACTIVE')).toBeVisible();
+        const result = page.getByTestId('staff-schedule-result');
+        await expectRecapRow(result, KIT_ROW, kitB.name);
+        await expectRecapRow(result, CAMERA_ROW, cameraB.name);
+        // Release the kit and the camera: the next steps book and reassign the same pools.
+        await endAllSchedules(staffCustomer.page);
       });
 
       await test.step('a recurring request names one labelled line per requirement and is approved', async () => {
@@ -299,7 +440,28 @@ test.describe('TD72-S07 — a photo studio with a lighting kit and a camera', ()
           await guest.close();
         }
       });
+
+      await test.step('with the cameras gone, the camera group says so and blocks while the kit group stays usable', async () => {
+        for (const camera of studio.cameras) await deactivateResource(page, camera.id);
+
+        await startRecurrenceFromMenu(page);
+        await chooseCustomerForRecurrence(page, staffCustomer!.email);
+        await chooseRecurringService(page, studio.serviceName);
+        await expectOnlyCameraGroupEmpty(page);
+        await expect(desktopPane(page).getByTestId('new-schedule-create')).toBeDisabled();
+
+        const customerPage = formCustomer!.page;
+        await customerPage.goto(NEW_SCHEDULE_PATH);
+        await chooseRecurringService(customerPage, studio.serviceName);
+        await expectOnlyCameraGroupEmpty(customerPage);
+        await expect(desktopPane(customerPage).getByTestId('new-schedule-review')).toBeDisabled();
+      });
     } finally {
+      for (const recurrenceCustomer of [formCustomer, staffCustomer]) {
+        if (recurrenceCustomer === undefined) continue;
+        await endAllSchedules(recurrenceCustomer.page).catch(() => undefined);
+        await recurrenceCustomer.close();
+      }
       await customer?.close();
       await loginAsStaff(page, MANAGER_EMAIL, TENANT_SLUG);
       await deactivateService(page, studio.serviceId);
