@@ -1633,7 +1633,7 @@ The dashboard operator surface gains the M27 actions, following the built siblin
 
 ---
 
-### M27-S20 — Manager discard page: "Descartar este teste" replaces the interim message (UC-141, UC-127 A3)
+### M27-S20 — Manager discard page: "Descartar este teste" replaces the interim message (UC-141, UC-127 A3) ✅ Done
 
 **Agent:** `frontend-ts`
 **Complexity:** M
