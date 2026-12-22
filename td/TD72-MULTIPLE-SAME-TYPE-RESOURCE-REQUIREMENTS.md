@@ -7,8 +7,8 @@
 - **Context**: Booking bounded context (backend), Notification context (the REASSIGN email), BFF `features/booking`, `packages/validation`, `packages/types`, `packages/i18n`, web dashboard service form, guest/customer/staff booking flows, booking detail, recurring schedules, prototypes and journeys.
 - **Created**: 2026-12-16
 - **Discovered**: Product review of the service CRUD resource section: a photo studio service needs "1 lighting kit and 1 camera", and Ikaro can only model "1 equipment among these".
-- **Prototypes**: drawn 2026-12-16 for Stories 2, 5, 6 and 7 (photo studio example, "Lume Studio"), referenced in each story and awaiting the owner's review; they are marked GAP in their journeys until built.
-- **Decision status**: Ready for story discovery in the dependency order below. Each story still begins with `/story-discovery`; the open decisions listed at the end are resolved there, not here.
+- **Prototypes**: drawn 2026-12-16 for Stories 2, 5, 6 and 7 (photo studio example, "Lume Studio"), referenced in each story; all eight are now marked built in their journeys.
+- **Decision status**: Complete: Stories 0 to 7 are merged; the open decisions at the end were resolved in each story's discovery.
 - **Related**: `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` § 6. Historical audit trail, item 19 (the decision this TD reverses), `docs/DOMAIN_MODEL.md` (`ResourceRequirement`, `ServiceLeg`), `docs/BUSINESS_LOGIC_REFERENCE.md` § selectionMode resolution algorithm, `docs/LOCK_CATALOG.md`, `docs/DATABASE_SCHEMA.md` (booking schema requirement, assignment and occupancy tables), `docs/API_CONTRACTS.md` (services, resource-options, bookings, recurring), `docs/USE_CASES.md` UC-050, UC-051, UC-052, UC-056, UC-061, UC-064, UC-065, UC-069, UC-070, UC-071.
 
 ## Problem
@@ -617,7 +617,7 @@ The customer, guest and staff **one-off** booking pickers keep a pick per `(serv
 - **Independent review:** Codex, 1 round, `VERDICT: BLOCKED_NEEDS_DECISION` (1 Critical, 4 Important, 1 Minor, all accepted and settled above or by the user's answers; legacy-query acceptance is verify-only in `packages/validation`).
 - **Not verified:** whether a same-type service already exists on staging; bookmarked external URLs that carry an API `resourceSelections` query; the exact existing assertions of `BookingForm.m23.spec.tsx` and `NewBookingForStaffPage.spec.tsx` that the refused-pick scenarios extend.
 
-### Story 7 — Web: detail, reschedule and recurring; docs, presets and end-to-end sweep
+### Story 7 — Web: detail, reschedule and recurring; docs, presets and end-to-end sweep ✅ Done
 
 **Agent:** web-ts
 **Complexity:** L
