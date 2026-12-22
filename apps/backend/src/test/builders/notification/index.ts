@@ -23,3 +23,4 @@ export { SendSubscriptionCancelledNotificationDtoBuilder } from './send-subscrip
 export { SendPlanChangedNotificationDtoBuilder } from './send-plan-changed-notification-dto.builder';
 export { SendBillingReminderNotificationDtoBuilder } from './send-billing-reminder-notification-dto.builder';
 export { SendPriceChangeAnnouncedNotificationDtoBuilder } from './send-price-change-announced-notification-dto.builder';
+export { SendTenantPurgeWarningNotificationDtoBuilder } from './send-tenant-purge-warning-notification-dto.builder';

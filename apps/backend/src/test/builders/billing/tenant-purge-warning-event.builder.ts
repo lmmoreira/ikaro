@@ -5,11 +5,9 @@ import { uuidv7 } from '../../../shared/domain/uuid-v7';
 export class TenantPurgeWarningEventBuilder {
   private tenantId = uuidv7();
   private correlationId = 'corr-purge-warning-1';
-  private noticeId = uuidv7();
   private subscriptionId = uuidv7();
-  private suspendedAt = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
-  private daysBefore = 30;
-  private purgeAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  private daysBefore = 7;
+  private purgeAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   private suspensionReason: SuspensionReason | null = 'NON_PAYMENT';
   private recipientEmail: string | null = 'billing@example.test';
 
@@ -23,18 +21,8 @@ export class TenantPurgeWarningEventBuilder {
     return this;
   }
 
-  withNoticeId(noticeId: string): this {
-    this.noticeId = noticeId;
-    return this;
-  }
-
   withSubscriptionId(subscriptionId: string): this {
     this.subscriptionId = subscriptionId;
-    return this;
-  }
-
-  withSuspendedAt(suspendedAt: Date): this {
-    this.suspendedAt = suspendedAt;
     return this;
   }
 
@@ -60,9 +48,7 @@ export class TenantPurgeWarningEventBuilder {
 
   build(): TenantPurgeWarning {
     return new TenantPurgeWarning(this.tenantId, this.correlationId, {
-      noticeId: this.noticeId,
       subscriptionId: this.subscriptionId,
-      suspendedAt: this.suspendedAt.toISOString(),
       daysBefore: this.daysBefore,
       purgeAt: this.purgeAt.toISOString(),
       suspensionReason: this.suspensionReason,

@@ -63,9 +63,6 @@ export class SubscriptionEntity {
   @Column({ name: 'suspended_at', type: 'timestamptz', nullable: true })
   suspendedAt!: Date | null;
 
-  @Column({ name: 'purge_warning_30_sent_at', type: 'timestamptz', nullable: true })
-  purgeWarning30SentAt!: Date | null;
-
   @Column({ name: 'purge_warning_7_sent_at', type: 'timestamptz', nullable: true })
   purgeWarning7SentAt!: Date | null;
 

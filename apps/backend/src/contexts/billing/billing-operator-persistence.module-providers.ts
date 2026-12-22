@@ -7,6 +7,8 @@ import { RecordTenantPurgeFailureUseCase } from './application/use-cases/record-
 import { RecordTenantPurgeStepUseCase } from './application/use-cases/record-tenant-purge-step.use-case';
 import { RequestTenantPurgeUseCase } from './application/use-cases/request-tenant-purge.use-case';
 import { RetryTenantPurgeUseCase } from './application/use-cases/retry-tenant-purge.use-case';
+import { TenantPurgeRequesterService } from './application/services/tenant-purge-requester.service';
+import { BillingAuditLogHandler } from './infrastructure/events/billing-audit-log.handler';
 import { TenantPurgeContextCompletedHandler } from './infrastructure/events/tenant-purge-context-completed.handler';
 import { OperatorAuditEntity } from './infrastructure/entities/operator-audit.entity';
 import { TenantPurgeJobEntity } from './infrastructure/entities/tenant-purge-job.entity';
@@ -40,6 +42,8 @@ const providers: Provider[] = [
   RecordTenantPurgeFailureUseCase,
   RetryTenantPurgeUseCase,
   TenantPurgeContextCompletedHandler,
+  BillingAuditLogHandler,
+  TenantPurgeRequesterService,
 ];
 
 // What `BillingModule` exports of this persistence to the rest of the app (the purge kit reads the

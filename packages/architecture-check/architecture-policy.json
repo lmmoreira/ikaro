@@ -464,6 +464,16 @@
         "reviewBy": "2027-05-31"
       },
       {
+        "source": "apps/backend/src/contexts/notification/infrastructure/events/tenant-purge-warning.handler.ts",
+        "target": "billing",
+        "targetPaths": [
+          "apps/backend/src/contexts/billing/domain/events/tenant-purge-warning.event.ts"
+        ],
+        "rationale": "Notification sends Ikaro's seven-day purge warning to the manager (UC-132) from the TenantPurgeWarning event; it reads no Billing data beyond the payload.",
+        "owner": "notification",
+        "reviewBy": "2027-05-31"
+      },
+      {
         "source": "apps/backend/src/contexts/notification/infrastructure/events/subscription-reactivated-notification.handler.ts",
         "target": "billing",
         "targetPaths": [

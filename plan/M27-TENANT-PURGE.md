@@ -1736,9 +1736,10 @@ The same job also selects a tenant suspended with the reason `SELF_DISCARD` once
 - `apps/backend/src/test/builders/billing/subscription*.builder.ts` and `integration-global-setup.ts` as listed; `docs/DOMAIN_EVENTS.md` § TenantPurgeWarning, `docs/USE_CASES.md` UC-132 header, `docs/DATABASE_SCHEMA.md`, `docs/BOUNDED_CONTEXTS.md` (modify — the "built"/"planned" wording and the dropped column)
 - Billing and Notification modules (no env or Terraform change); the Notification use case injects the shared `TenantAccessPort` (verify `pnpm dep-cruise` accepts the import before writing it). The integration spec also asserts the sweep skips a `SELF_DISCARD` tenant that paid and was reactivated before the purge request (moved here from S16b, whose sweep does not exist yet).
 
-**IAM / permissions:** none. The event and its topic and subscription already exist from M27-S02 (`TenantPurgeWarning` has its audit-log line), so there is no Pub/Sub catalog change and no Foundation apply.
-**PR sequence:** one PR; no environment-root change.
-**Live-verification check:** with the scheduler job paused, confirm in staging that no daily run happens and nobody is warned or purged.
+**IAM / permissions:** the event and its topic exist from M27-S02, but the new `send-tenant-purge-warning-notification` consumer is a **new subscription**: `pubsub-catalog.json` is regenerated (found at implementation: the original text said no catalog change), so the PR carries the `infra-app-mix-ok` label and, after the merge, the **Foundation apply** (dispatch `foundation-deploy.yml` with `apply=true` from `main`, review both plans, approve `staging-foundation` then `production-foundation`; check the IAM on the new subscription and its `-dlq` topic).
+**PR sequence:** one PR (label `infra-app-mix-ok`), then the post-merge Foundation apply.
+**Live-verification check (post-merge):** the Foundation apply logs show `Creation complete` for the new subscription and its IAM members in staging and production. The scheduler job does not exist until S23, so nobody is warned or purged before then.
+**Deviation recorded at implementation:** the selector is `findPurgeCandidatesForJob(now, limit, after?)`, a keyset on `(suspended_at, tenant_id)` like its sibling and ordered like `IDX_billing_subscriptions_suspended_at`, not `findPurgeCandidates(afterId, limit, now)`. `RequestTenantPurgeUseCase` and the sweep share `TenantPurgeRequesterService` because a use case never imports another use case.
 
 **Acceptance criteria — product:**
 - [ ] Age alone never suffices. At the 90/180-day boundary a tenant is purged only when its warning is at least seven full days old, including a tenant already overdue when the job first runs (warned that day, purged seven days later).

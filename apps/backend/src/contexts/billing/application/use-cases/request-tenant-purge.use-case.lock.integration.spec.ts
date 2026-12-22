@@ -6,6 +6,7 @@ import { OperatorAuditEntity } from '../../infrastructure/entities/operator-audi
 import { TenantPurgeJobEntity } from '../../infrastructure/entities/tenant-purge-job.entity';
 import { TypeOrmOperatorAuditRepository } from '../../infrastructure/repositories/typeorm-operator-audit.repository';
 import { TypeOrmTenantPurgeJobRepository } from '../../infrastructure/repositories/typeorm-tenant-purge-job.repository';
+import { TenantPurgeRequesterService } from '../services/tenant-purge-requester.service';
 import { RequestTenantPurgeUseCase } from './request-tenant-purge.use-case';
 import { UnsuspendTenantUseCase } from './unsuspend-tenant.use-case';
 
@@ -27,12 +28,14 @@ describe('RequestTenantPurgeUseCase (integration): lock B-R1 against the writers
     world = await createSweepWorld();
     const jobRepository = new TypeOrmTenantPurgeJobRepository(jobs(), world.clock);
     request = new RequestTenantPurgeUseCase(
-      world.subscriptions,
-      jobRepository,
-      world.outbox,
-      world.platform,
-      world.txManager,
-      world.clock,
+      new TenantPurgeRequesterService(
+        world.subscriptions,
+        jobRepository,
+        world.outbox,
+        world.platform,
+        world.txManager,
+        world.clock,
+      ),
     );
     unsuspend = new UnsuspendTenantUseCase(
       world.subscriptions,

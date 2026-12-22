@@ -15,6 +15,8 @@ const suspendedFor = (hours: number): PurgeAdmissionFacts => ({
   exempt: false,
   suspensionReason: 'NON_PAYMENT',
   hasEverPaid: false,
+  nominalPurgeAt: new Date(NOW.getTime() + 90 * 24 * HOUR_MS - hours * HOUR_MS),
+  purgeWarnedAt: null,
 });
 const discardedFor = (hours: number): PurgeAdmissionFacts => ({
   ...suspendedFor(hours),
@@ -26,6 +28,8 @@ const activeFacts: PurgeAdmissionFacts = {
   exempt: false,
   suspensionReason: null,
   hasEverPaid: false,
+  nominalPurgeAt: null,
+  purgeWarnedAt: null,
 };
 
 describe('purge admission rules (UC-132 step 1)', () => {
@@ -64,7 +68,7 @@ describe('purge admission rules (UC-132 step 1)', () => {
     }
   });
 
-  it('fails closed for SUSPENSION_AGE until its owning story registers the real rule', () => {
+  it('refuses SUSPENSION_AGE for a tenant that was never warned however old it is', () => {
     expect(() =>
       assertPurgeReasonAdmissible('SUSPENSION_AGE', suspendedFor(24 * 365), NOW),
     ).toThrow(PurgeNotAllowedError);

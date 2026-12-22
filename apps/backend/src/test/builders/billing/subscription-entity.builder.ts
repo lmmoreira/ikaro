@@ -22,8 +22,7 @@ export class SubscriptionEntityBuilder {
   private cancelAt: Date | null = null;
   private planConfirmedAt: Date | null = null;
   private suspendedAt: Date | null = null;
-  private readonly purgeWarning30SentAt: Date | null = null;
-  private readonly purgeWarning7SentAt: Date | null = null;
+  private purgeWarning7SentAt: Date | null = null;
   private purgeRequestedAt: Date | null = null;
   private hasEverPaid = false;
   private exempt = false;
@@ -101,6 +100,11 @@ export class SubscriptionEntityBuilder {
     return this;
   }
 
+  withPurgeWarnedAt(purgeWarning7SentAt: Date | null): this {
+    this.purgeWarning7SentAt = purgeWarning7SentAt;
+    return this;
+  }
+
   withPurgeRequestedAt(purgeRequestedAt: Date | null): this {
     this.purgeRequestedAt = purgeRequestedAt;
     return this;
@@ -142,7 +146,6 @@ export class SubscriptionEntityBuilder {
     e.cancelAt = this.cancelAt;
     e.planConfirmedAt = this.planConfirmedAt;
     e.suspendedAt = this.suspendedAt;
-    e.purgeWarning30SentAt = this.purgeWarning30SentAt;
     e.purgeWarning7SentAt = this.purgeWarning7SentAt;
     e.purgeRequestedAt = this.purgeRequestedAt;
     e.hasEverPaid = this.hasEverPaid;

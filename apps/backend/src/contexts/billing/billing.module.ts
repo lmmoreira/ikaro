@@ -65,7 +65,6 @@ import { ListTenantBillingStatusUseCase } from './application/use-cases/list-ten
 import { SetTenantExemptUseCase } from './application/use-cases/set-tenant-exempt.use-case';
 import { SuspendTenantByOperatorUseCase } from './application/use-cases/suspend-tenant-by-operator.use-case';
 import { UnsuspendTenantUseCase } from './application/use-cases/unsuspend-tenant.use-case';
-import { BillingAuditLogHandler } from './infrastructure/events/billing-audit-log.handler';
 import { InternalBillingOperatorController } from './infrastructure/controllers/internal-billing-operator.controller';
 import { ApplyChargeFactService } from './application/services/apply-charge-fact.service';
 import { ProcessProviderWebhookUseCase } from './application/use-cases/process-provider-webhook.use-case';
@@ -78,6 +77,8 @@ import { ProviderChargeCreationService } from './application/services/provider-c
 import { PeriodChargeIssuer } from './application/services/period-charge-issuer.service';
 import { CronBillingController } from './infrastructure/controllers/cron-billing.controller';
 import { IssueNextChargesTriggerHandler } from './infrastructure/events/issue-next-charges-trigger.handler';
+import { StatusSweepTriggerHandler } from './infrastructure/events/status-sweep-trigger.handler';
+import { RunTenantPurgeSweepJob } from './application/jobs/run-tenant-purge-sweep.job';
 import { PROVIDER_HEALTH_REPOSITORY } from './application/ports/provider-health-repository.port';
 import { SweepSubscriptionStatusesJob } from './application/jobs/sweep-subscription-statuses.job';
 import { ProviderChargeCancellationService } from './application/services/provider-charge-cancellation.service';
@@ -85,9 +86,9 @@ import { SweepOneSubscriptionUseCase } from './application/use-cases/sweep-one-s
 import { PurgeProviderEventsUseCase } from './application/use-cases/purge-provider-events.use-case';
 import { PublishSubscriptionRemindersUseCase } from './application/use-cases/publish-subscription-reminders.use-case';
 import { RecoveryChargePlanner } from './application/services/recovery-charge-planner.service';
-import { SubscriptionSweepRules } from './application/services/subscription-sweep-rules.service';
 import { ProviderHealthEntity } from './infrastructure/entities/provider-health.entity';
-import { StatusSweepTriggerHandler } from './infrastructure/events/status-sweep-trigger.handler';
+import { SubscriptionSweepRules } from './application/services/subscription-sweep-rules.service';
+import { SweepTenantPurgeUseCase } from './application/use-cases/sweep-tenant-purge.use-case';
 import { ReconcileChargesJob } from './application/jobs/reconcile-charges.job';
 import { PublishBillingRemindersJob } from './application/jobs/publish-billing-reminders.job';
 import { SelfHealJob } from './application/jobs/self-heal.job';
@@ -223,7 +224,6 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     ExtendGraceUseCase,
     SetTenantExemptUseCase,
     ListTenantBillingStatusUseCase,
-    BillingAuditLogHandler,
     // The provider webhook (M26-S04): the use case the controller calls and the shared service
     // that writes a verified paid / refunded / charged-back fact.
     RecoveryChargePlanner,
@@ -238,13 +238,16 @@ import { FakeBillingProvider } from './infrastructure/providers/fake-billing.pro
     RetryPendingChargeCreationUseCase,
     IssueNextChargesJob,
     IssueNextChargesTriggerHandler,
+    StatusSweepTriggerHandler,
     // The status sweep (M26-S06): the rules for one subscription, the provider-side cancel the
     // later cancel stories share, the per-subscription use case, the hourly job and its trigger.
     SubscriptionSweepRules,
     ProviderChargeCancellationService,
     SweepOneSubscriptionUseCase,
     SweepSubscriptionStatusesJob,
-    StatusSweepTriggerHandler,
+    // The daily purge sweep (M27-S22); its cron route and trigger are S23.
+    SweepTenantPurgeUseCase,
+    RunTenantPurgeSweepJob,
     ChargeProviderSyncService,
     ReconcileOneChargeUseCase,
     RecordReconcilePassUseCase,

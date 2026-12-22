@@ -171,6 +171,16 @@ export interface ISubscriptionRepository {
   findCancelDueForJob(now: Date, limit: number, after?: SweepDueRef): Promise<SweepDueRef[]>;
 
   /**
+   * Cross-tenant job selector (UC-132, M27-S22): one page of the `SUSPENDED`, non-exempt
+   * subscriptions with no purge requested that the daily clean-up may have something to do on: a
+   * `SELF_DISCARD` one suspended for 24 hours, any other once `now` reaches its nominal clean-up
+   * deadline minus seven days. Ordered by `(suspended_at, tenant_id)`, after the `after` row; a row
+   * the sweep leaves (warned and waiting) stays selected. Served by
+   * `IDX_billing_subscriptions_suspended_at`.
+   */
+  findPurgeCandidatesForJob(now: Date, limit: number, after?: SweepDueRef): Promise<SweepDueRef[]>;
+
+  /**
    * Cross-tenant system read (UC-116): the distinct merchant profile keys subscriptions use, one
    * per provider account, in key order. Reconcile reads each account's health through it. Keys
    * only, never a tenant's state.

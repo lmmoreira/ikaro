@@ -56,7 +56,6 @@ interface SubscriptionCacheRecord {
   cancelAt: string | null;
   planConfirmedAt: string | null;
   suspendedAt: string | null;
-  purgeWarning30SentAt: string | null;
   purgeWarning7SentAt: string | null;
   purgeRequestedAt: string | null;
   hasEverPaid: boolean;
@@ -157,6 +156,10 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
     return this.repo.findGraceExpiredForJob(now, limit, after);
   }
 
+  findPurgeCandidatesForJob(now: Date, limit: number, after?: SweepDueRef): Promise<SweepDueRef[]> {
+    return this.repo.findPurgeCandidatesForJob(now, limit, after);
+  }
+
   findCancelDueForJob(now: Date, limit: number, after?: SweepDueRef): Promise<SweepDueRef[]> {
     return this.repo.findCancelDueForJob(now, limit, after);
   }
@@ -254,7 +257,6 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
       cancelAt: toIso(subscription.cancelAt),
       planConfirmedAt: toIso(subscription.planConfirmedAt),
       suspendedAt: toIso(subscription.suspendedAt),
-      purgeWarning30SentAt: toIso(subscription.purgeWarning30SentAt),
       purgeWarning7SentAt: toIso(subscription.purgeWarning7SentAt),
       purgeRequestedAt: toIso(subscription.purgeRequestedAt),
       hasEverPaid: subscription.hasEverPaid,
@@ -293,7 +295,6 @@ export class CachingSubscriptionRepository implements ISubscriptionRepository {
       cancelAt: fromIso(record.cancelAt),
       planConfirmedAt: fromIso(record.planConfirmedAt),
       suspendedAt: fromIso(record.suspendedAt),
-      purgeWarning30SentAt: fromIso(record.purgeWarning30SentAt),
       purgeWarning7SentAt: fromIso(record.purgeWarning7SentAt),
       purgeRequestedAt: fromIso(record.purgeRequestedAt),
       hasEverPaid: record.hasEverPaid,

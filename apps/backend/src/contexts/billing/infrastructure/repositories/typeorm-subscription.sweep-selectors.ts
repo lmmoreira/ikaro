@@ -4,6 +4,7 @@ import { SubscriptionEntity } from '../entities/subscription.entity';
 import {
   buildCancelDueQuery,
   buildGraceExpiredQuery,
+  buildPurgeCandidatesQuery,
   buildTrialEndedQuery,
   buildTrialEndingQuery,
 } from './typeorm-subscription.sweep-queries';
@@ -34,6 +35,10 @@ export abstract class SubscriptionSweepSelectors {
 
   findGraceExpiredForJob(now: Date, limit: number, after?: SweepDueRef): Promise<SweepDueRef[]> {
     return buildGraceExpiredQuery(this.repo, now, limit, after).getRawMany<SweepDueRef>();
+  }
+
+  findPurgeCandidatesForJob(now: Date, limit: number, after?: SweepDueRef): Promise<SweepDueRef[]> {
+    return buildPurgeCandidatesQuery(this.repo, now, limit, after).getRawMany<SweepDueRef>();
   }
 
   findCancelDueForJob(now: Date, limit: number, after?: SweepDueRef): Promise<SweepDueRef[]> {

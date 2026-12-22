@@ -318,7 +318,8 @@
   {
     "event": "TenantPurgeWarning",
     "consumers": [
-      "audit-log"
+      "audit-log",
+      "send-tenant-purge-warning-notification"
     ]
   },
   {

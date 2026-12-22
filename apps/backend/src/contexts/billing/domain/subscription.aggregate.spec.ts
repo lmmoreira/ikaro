@@ -461,7 +461,7 @@ describe('Subscription', () => {
       const subscription = new SubscriptionBuilder()
         .withSuspension('OPERATOR', at('2026-02-20T00:00:00Z'))
         .withTrialEndsAt(at('2026-01-15T03:00:00Z'))
-        .withPurgeWarnings(at('2026-02-25T00:00:00Z'), at('2026-02-27T00:00:00Z'))
+        .withPurgeWarnedAt(at('2026-02-27T00:00:00Z'))
         .build();
 
       subscription.unsuspendOperator(now, 'corr-1', null);
@@ -470,7 +470,6 @@ describe('Subscription', () => {
       expect(subscription.suspensionReason).toBeNull();
       expect(subscription.suspendedAt).toBeNull();
       expect(subscription.purgeAt).toBeNull();
-      expect(subscription.purgeWarning30SentAt).toBeNull();
       expect(subscription.purgeWarning7SentAt).toBeNull();
       expect(subscription.operational).toBe(true);
     });
@@ -645,7 +644,7 @@ describe('Subscription', () => {
     it('reactivates a suspended subscription without payment and clears the clean-up clock (UC-137 A3)', () => {
       const subscription = new SubscriptionBuilder()
         .withSuspension('NON_PAYMENT', at('2026-02-01T00:00:00Z'))
-        .withPurgeWarnings(at('2026-02-25T00:00:00Z'), null)
+        .withPurgeWarnedAt(null)
         .build();
 
       subscription.setExempt(now, 'operator-7', 'corr-1');
@@ -653,7 +652,6 @@ describe('Subscription', () => {
       expect(subscription.status).toBe('ACTIVE');
       expect(subscription.suspensionReason).toBeNull();
       expect(subscription.suspendedAt).toBeNull();
-      expect(subscription.purgeWarning30SentAt).toBeNull();
       expect(subscription.operational).toBe(true);
     });
 

@@ -107,7 +107,7 @@ describe('Subscription — payment facts (UC-114)', () => {
         const subscription = new SubscriptionBuilder()
           .withStatus('SUSPENDED')
           .withSuspension(reason, suspendedAt)
-          .withPurgeWarnings(at('2026-03-02T03:00:00Z'), null)
+          .withPurgeWarnedAt(null)
           .withCurrentPeriod(startOfLocalDay('2026-01-10'), endOfLocalDay('2026-02-09'))
           .build();
 
@@ -122,7 +122,6 @@ describe('Subscription — payment facts (UC-114)', () => {
         expect(subscription.status).toBe('ACTIVE');
         expect(subscription.suspensionReason).toBeNull();
         expect(subscription.suspendedAt).toBeNull();
-        expect(subscription.purgeWarning30SentAt).toBeNull();
         expect(subscription.currentPeriodEnd).toEqual(endOfLocalDay('2026-04-09'));
         expect(subscription.domainEvents).toHaveLength(1);
         expect(subscription.domainEvents[0]).toMatchObject({
@@ -191,7 +190,7 @@ describe('Subscription — payment facts (UC-114)', () => {
         const subscription = new SubscriptionBuilder()
           .withStatus('SUSPENDED')
           .withSuspension(reason, suspendedAt)
-          .withPurgeWarnings(at('2026-03-02T03:00:00Z'), at('2026-03-05T03:00:00Z'))
+          .withPurgeWarnedAt(at('2026-03-05T03:00:00Z'))
           .build();
 
         const changed = subscription.reactivateOnPayment(paidAt, NOW, CORRELATION, EMAIL);
@@ -200,7 +199,6 @@ describe('Subscription — payment facts (UC-114)', () => {
         expect(subscription.status).toBe('ACTIVE');
         expect(subscription.suspensionReason).toBeNull();
         expect(subscription.suspendedAt).toBeNull();
-        expect(subscription.purgeWarning30SentAt).toBeNull();
         expect(subscription.purgeWarning7SentAt).toBeNull();
         expect(subscription.cancelAt).toBeNull();
         expect(subscription.currentPeriodStart).toEqual(paidAt);

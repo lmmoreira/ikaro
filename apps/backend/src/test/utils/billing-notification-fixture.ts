@@ -15,6 +15,7 @@ import { InMemoryNotificationDispatcher } from '../infrastructure/in-memory-noti
 import { InMemoryNotificationPlatformPort } from '../infrastructure/in-memory-notification-platform.port';
 import { InMemoryNotificationStaffPort } from '../infrastructure/in-memory-notification-staff.port';
 import { InMemoryTransactionManager } from '../infrastructure/in-memory-transaction-manager';
+import { InMemoryTenantAccessPort } from '../infrastructure/in-memory-tenant-access.port';
 import { InMemoryNotificationLogRepository } from '../repositories/notification/in-memory-notification-log.repository';
 import { InMemoryNotificationTemplateRepository } from '../repositories/notification/in-memory-notification-template.repository';
 import { fakeConfig } from './fake-config';
@@ -23,7 +24,7 @@ export const BILLING_FIXTURE_TENANT_ID = 'aaaaaaaa-0026-4000-8000-000000000001';
 export const BILLING_FIXTURE_OTHER_TENANT_ID = 'aaaaaaaa-0026-4000-8000-000000000002';
 export const BILLING_FIXTURE_FRONTEND_URL = 'https://app.example.com';
 
-type BillingUseCaseConstructor<T> = new (
+type BillingUseCaseConstructor<T, E extends unknown[] = []> = new (
   logRepo: INotificationLogRepository,
   inboxRepo: IInboxRepository,
   dispatcher: INotificationDispatcher,
@@ -33,6 +34,7 @@ type BillingUseCaseConstructor<T> = new (
   templateRepo: INotificationTemplateRepository,
   localizationPort: ILocalizationPort,
   config: IApplicationConfig,
+  ...extra: E
 ) => T;
 
 // The ports a Billing send use case is built from, in memory, with the real localization catalog (so a
@@ -45,6 +47,9 @@ export class BillingNotificationFixture {
   readonly tenantPort = new InMemoryNotificationPlatformPort();
   readonly templateRepo = new InMemoryNotificationTemplateRepository();
   readonly localization = new JsonLocalizationAdapter();
+  // Billing's access answer, for the one send that reads it (the purge warning, UC-132): a tenant
+  // nobody seeded is operational.
+  readonly access = new InMemoryTenantAccessPort();
 
   // seedTemplates = false leaves the platform template table empty: every lookup misses.
   constructor(locale = 'pt-BR', seedTemplates = true) {
@@ -81,7 +86,7 @@ export class BillingNotificationFixture {
     }
   }
 
-  build<T>(useCase: BillingUseCaseConstructor<T>): T {
+  build<T, E extends unknown[] = []>(useCase: BillingUseCaseConstructor<T, E>, ...extra: E): T {
     return new useCase(
       this.logRepo,
       this.inboxRepo,
@@ -92,6 +97,7 @@ export class BillingNotificationFixture {
       this.templateRepo,
       this.localization,
       fakeConfig({ FRONTEND_URL: BILLING_FIXTURE_FRONTEND_URL }),
+      ...extra,
     );
   }
 }
