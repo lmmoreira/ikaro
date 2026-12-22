@@ -1,6 +1,7 @@
 import type {
   BillingCancelResponse,
   BillingChargesResponse,
+  BillingDiscardResponse,
   BillingIdentityReadyResponse,
   BillingIdentityResponse,
   BillingIdentityUpdateRequest,
@@ -113,5 +114,14 @@ export async function cancelBillingSubscription(): Promise<BillingCancelResponse
 // or issues the one-month recovery charge. It never returns a URL: the web then calls `payment-link`.
 export async function reactivateBillingSubscription(): Promise<BillingReactivateResponse> {
   const res = await bffClient.post<BillingReactivateResponse>('/billing/reactivate');
+  return res.data;
+}
+
+// POST /v1/billing/discard (UC-141, MANAGER): the manager discards a never-paid tenant by typing its slug.
+// The backend owns every rule (eligibility, the slug check): a suspension with the reason `SELF_DISCARD`
+// answers `{ purgeAt }`, the earliest instant the daily sweep can erase the tenant. A refusal is a typed
+// `409` (`BILLING_DISCARD_NOT_ALLOWED`, `BILLING_PURGE_IN_PROGRESS`) or the slug-mismatch `400`.
+export async function discardTrial(confirmSlug: string): Promise<BillingDiscardResponse> {
+  const res = await bffClient.post<BillingDiscardResponse>('/billing/discard', { confirmSlug });
   return res.data;
 }

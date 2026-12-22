@@ -253,11 +253,6 @@ function FooterNotices({ summary, view, f }: Omit<NoticeProps, 'now'>) {
           {t('nextInvoice', { date: f.day(summary.nextInvoiceIssuesAt) })}
         </Notice>
       )}
-      {view.discardInterim && (
-        <Notice variant="neutral" testId="billing-notice-discard">
-          {t('discardInterim')}
-        </Notice>
-      )}
     </>
   );
 }

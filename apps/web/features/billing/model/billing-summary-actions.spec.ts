@@ -16,6 +16,7 @@ const labels: SummaryActionLabels = {
   identity: 'Dados de cobrança',
   reactivate: 'Reativar assinatura',
   cancel: 'Cancelar assinatura',
+  discard: 'Descartar este teste',
 };
 
 const TALK = '/ikaro/booking';
@@ -282,6 +283,21 @@ describe('buildSummaryButtons', () => {
       });
       expect(cancel?.onClick).toBeUndefined();
     }
+  });
+
+  it('draws "Descartar este teste" after "Cancelar assinatura", outlined red, as a link to the discard page, only when the summary says it can be discarded (named)', () => {
+    const discardable = buttonsFor({ status: 'TRIALING', hasEverPaid: false, canDiscard: true });
+
+    expect(discardable.map((button) => button.key).slice(-2)).toEqual(['cancel', 'discard']);
+    expect(discardable.at(-1)).toMatchObject({
+      key: 'discard',
+      label: 'Descartar este teste',
+      variant: 'destructive-outline',
+      href: '/dashboard/billing/discard',
+    });
+    expect(discardable.at(-1)?.onClick).toBeUndefined();
+    const refused = buttonsFor({ status: 'TRIALING', canDiscard: false });
+    expect(refused.some((button) => button.key === 'discard')).toBe(false);
   });
 
   it('draws no cancel button when the summary says a cancel is not possible (exempt, suspended, already scheduled)', () => {

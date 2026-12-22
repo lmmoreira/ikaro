@@ -13,10 +13,14 @@ export interface SummaryActionLabels {
   readonly identity: string;
   readonly reactivate: string;
   readonly cancel: string;
+  readonly discard: string;
 }
 
 // The cancel confirmation page (M26-S31), reached only from the Resumo's "Cancelar assinatura" button.
 export const BILLING_CANCEL_HREF = '/dashboard/billing/cancel';
+
+// The discard confirmation page (M27-S20, UC-141), reached only from the Resumo's "Descartar este teste".
+export const BILLING_DISCARD_HREF = '/dashboard/billing/discard';
 
 interface SummaryActionContext {
   readonly labels: SummaryActionLabels;
@@ -130,7 +134,9 @@ function secondaryButtons(view: BillingView, ctx: SummaryActionContext): Billing
 //
 // "Reativar assinatura" is the filled primary of a scheduled cancel (while its date is ahead) and of a
 // canceled suspension; the outlined red "Cancelar assinatura" (`view.showCancel`) opens the cancel page:
-// the pane draws a rule above it, and the summary decides whether a cancel is possible.
+// the pane draws a rule above it, and the summary decides whether a cancel is possible. "Descartar este
+// teste" (`view.showDiscard`, only a never-paid tenant the backend says can be discarded) is the second
+// destructive button, after the cancel.
 export function buildSummaryButtons(
   view: BillingView,
   ctx: SummaryActionContext,
@@ -149,5 +155,20 @@ export function buildSummaryButtons(
         },
       ]
     : [];
-  return [...(primary === null ? [] : [primary]), ...secondaryButtons(view, ctx), ...cancel];
+  const discard: BillingPaneButton[] = view.showDiscard
+    ? [
+        {
+          key: 'discard',
+          label: ctx.labels.discard,
+          variant: 'destructive-outline',
+          href: BILLING_DISCARD_HREF,
+        },
+      ]
+    : [];
+  return [
+    ...(primary === null ? [] : [primary]),
+    ...secondaryButtons(view, ctx),
+    ...cancel,
+    ...discard,
+  ];
 }

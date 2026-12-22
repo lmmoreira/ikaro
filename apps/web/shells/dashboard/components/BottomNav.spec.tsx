@@ -113,6 +113,10 @@ describe('BottomNav', () => {
       '/dashboard/billing/cancel',
     ],
     [
+      'the billing discard confirmation page (its action bar owns the bottom edge)',
+      '/dashboard/billing/discard',
+    ],
+    [
       'an owner account action page (its action bar owns the bottom edge)',
       '/dashboard/platform/accounts/0197b0a0-0000-7000-8000-0000000000a1/suspend',
     ],

@@ -1,22 +1,23 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { BillingSummaryReadyResponse } from '@ikaro/types';
 import { ActionPane } from '@/shared/components/ui/action-pane';
-import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { FeedbackMessage, type FeedbackModel } from '@/shared/components/ui/feedback-message';
+import type { FeedbackModel } from '@/shared/components/ui/feedback-message';
 import { resolveErrorMessageFromApiError } from '@/shared/lib/i18n/resolve-error-message';
 import { useResolvedLocale } from '@/shared/lib/i18n/use-resolved-locale';
 import { useTenant } from '@/providers/tenant-provider';
 import { useBillingFormatters } from '../hooks/useBillingFormatters';
-import { useBillingSummary } from '../hooks/useBillingSummary';
 import { useCancelSubscription } from '../hooks/useCancelSubscription';
+import { useFirstFreshSummary } from '../hooks/useFirstFreshSummary';
 import { cancelFailureOf } from '../model/billing-subscription-outcome';
 import { cancelWordingOf, type CancelWording } from '../model/cancel-wording';
+import { ConfirmBlock, renderConfirmStrong } from './ConfirmBlock';
+import { ConfirmPaneButtons } from './ConfirmPaneButtons';
+import { ConfirmLoadError, ConfirmSkeleton } from './ConfirmPageStates';
 
 const BILLING_PAGE = '/dashboard/billing';
 
@@ -33,31 +34,6 @@ const WORDING_KEY: Readonly<Record<CancelWording, string>> = {
   IMMEDIATE_NEUTRAL: 'immediateNeutral',
 };
 
-function renderStrong(chunks: React.ReactNode): React.JSX.Element {
-  return <strong className="font-semibold text-gray-900">{chunks}</strong>;
-}
-
-// The first summary the page saw, kept for good. The wording is chosen BEFORE the click so the page
-// states what will happen; the refetch that follows the cancel must not rewrite it under the manager's
-// eyes (the page is gone by then, but a retry after a failure meets the same text).
-function useFirstValue<T>(value: T | undefined): T | undefined {
-  const [first, setFirst] = useState(value);
-  if (first === undefined && value !== undefined) setFirst(value);
-  return first;
-}
-
-function Block({
-  title,
-  children,
-}: Readonly<{ title: string; children: React.ReactNode }>): React.JSX.Element {
-  return (
-    <section className="space-y-1.5 border-t border-gray-100 pt-4">
-      <h3 className="text-[0.8125rem] font-semibold text-gray-900">{title}</h3>
-      <div className="text-sm leading-6 text-gray-700">{children}</div>
-    </section>
-  );
-}
-
 // Which copy a summary gets. A paid trial prints its end date too; without one (it always has one)
 // the plain scheduled copy is the honest fallback.
 function wordingOfSummary(summary: BillingSummaryReadyResponse): CancelWording {
@@ -73,7 +49,7 @@ function CancelCopy({
   const f = useBillingFormatters(summary.currency, summary.timezone);
   const key = WORDING_KEY[wordingOfSummary(summary)];
   const values = {
-    strong: renderStrong,
+    strong: renderConfirmStrong,
     date: summary.cancelEffectiveAt === null ? '' : f.instant(summary.cancelEffectiveAt),
     trialEnd: summary.trialEndsAt === null ? '' : f.instant(summary.trialEndsAt),
   };
@@ -85,18 +61,18 @@ function CancelCopy({
         </h2>
         <p className="text-sm text-gray-500">{t('subtitle')}</p>
       </div>
-      <Block title={t('whenTitle')}>
+      <ConfirmBlock title={t('whenTitle')}>
         <p data-testid="cancel-when">{t.rich(`when.${key}`, values)}</p>
-      </Block>
-      <Block title={t('refundTitle')}>
+      </ConfirmBlock>
+      <ConfirmBlock title={t('refundTitle')}>
         <p data-testid="cancel-refund">{t.rich(`refund.${key}`, values)}</p>
-      </Block>
-      <Block title={t('dataTitle')}>
+      </ConfirmBlock>
+      <ConfirmBlock title={t('dataTitle')}>
         <ul className="list-disc space-y-1 pl-5" data-testid="cancel-data">
           <li>{t.rich('data.retention', values)}</li>
           <li>{t.rich('data.reactivate', values)}</li>
         </ul>
-      </Block>
+      </ConfirmBlock>
     </>
   );
 }
@@ -117,37 +93,16 @@ function CancelButtons({
 }: Readonly<CancelButtonsProps>): React.JSX.Element {
   const t = useTranslations('dashboard.billing.cancel');
   return (
-    <div className="flex flex-col gap-2">
-      <Button
-        type="button"
-        variant="destructive"
-        className="w-full"
-        disabled={pending}
-        onClick={onConfirm}
-        data-testid={confirmTestId}
-      >
-        {pending ? t('confirming') : t('confirm')}
-      </Button>
-      {/* A link cannot be disabled: while the request runs "Voltar" is a disabled button, so the manager
-          cannot leave before the answer and miss a failure or the outcome. */}
-      {pending ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          disabled
-          data-testid={backTestId}
-        >
-          {t('back')}
-        </Button>
-      ) : (
-        <Button asChild variant="outline" className="w-full">
-          <Link href={BILLING_PAGE} data-testid={backTestId}>
-            {t('back')}
-          </Link>
-        </Button>
-      )}
-    </div>
+    <ConfirmPaneButtons
+      confirmLabel={t('confirm')}
+      pendingLabel={t('confirming')}
+      backLabel={t('back')}
+      backHref={BILLING_PAGE}
+      pending={pending}
+      onConfirm={onConfirm}
+      confirmTestId={confirmTestId}
+      backTestId={backTestId}
+    />
   );
 }
 
@@ -224,49 +179,9 @@ function CancelContent({
   );
 }
 
-// `ui/` has no skeleton primitive: inline `animate-pulse` blocks, like the billing page's own.
-function CancelSkeleton(): React.JSX.Element {
-  const t = useTranslations('dashboard.billing.page');
-  return (
-    <div
-      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
-      aria-busy="true"
-      data-testid="billing-cancel-skeleton"
-    >
-      <p className="sr-only">{t('loading')}</p>
-      <div className="h-72 animate-pulse rounded-lg bg-gray-100" />
-      <div className="hidden h-32 animate-pulse rounded-lg bg-gray-100 lg:block" />
-    </div>
-  );
-}
-
-function CancelLoadError({ onRetry }: Readonly<{ onRetry: () => void }>): React.JSX.Element {
-  const t = useTranslations('dashboard.billing.page');
-  return (
-    <Card>
-      <CardContent className="p-5 lg:p-6">
-        <FeedbackMessage
-          title={t('loadErrorTitle')}
-          onRetry={onRetry}
-          retryLabel={t('retry')}
-          testId="billing-cancel-load-error"
-        >
-          {t('loadErrorBody')}
-        </FeedbackMessage>
-      </CardContent>
-    </Card>
-  );
-}
-
 function CancelPageContent({ tenantName }: CancelSubscriptionPageProps): React.JSX.Element | null {
   const router = useRouter();
-  const query = useBillingSummary();
-  // The wording must come from a reading taken after this page opened and that SUCCEEDED, never from a
-  // cache that an earlier visit left behind: a failed refetch keeps the old data and sets `isError`, and
-  // an old reading can state terms that are no longer true (a payment landed since). So the page waits
-  // for the refetch, and when it fails it shows the load error with a retry instead of a confirmation.
-  const reading = query.isFetchedAfterMount && !query.isError ? query.data : undefined;
-  const summary = useFirstValue(reading);
+  const { summary, isError, refetch } = useFirstFreshSummary();
   const nothingToCancel = summary !== undefined && (summary.provisioning || !summary.canCancel);
 
   // A visit with nothing to cancel (suspended, exempt, already scheduled, the account still being
@@ -276,8 +191,9 @@ function CancelPageContent({ tenantName }: CancelSubscriptionPageProps): React.J
   }, [nothingToCancel, router]);
 
   if (summary === undefined) {
-    if (query.isError) return <CancelLoadError onRetry={() => void query.refetch()} />;
-    return <CancelSkeleton />;
+    if (isError)
+      return <ConfirmLoadError testId="billing-cancel-load-error" onRetry={() => void refetch()} />;
+    return <ConfirmSkeleton testId="billing-cancel-skeleton" />;
   }
   if (summary.provisioning || !summary.canCancel) return null;
   return <CancelContent summary={summary} tenantName={tenantName} />;

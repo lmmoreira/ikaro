@@ -32,6 +32,13 @@ export function useBillingSummary() {
   return useQuery(billingSummaryQueryOptions(tenantId));
 }
 
+export interface InvalidateBillingReadsOptions {
+  // `false` marks the reads stale without refetching the ones on screen: the discard page ends on a
+  // static message from the `200` itself and must not read the summary again, while the next visit to
+  // the billing page (`staleTime: 0`) still reads it fresh. Every other mutation refetches.
+  readonly refetch?: boolean;
+}
+
 // What every billing mutation (pay, identity, plan, cancel, reactivate) refreshes: the summary the
 // Resumo and the tabs read, and the charge history of the Cobranças tab. A payment changes both (the
 // charge becomes PAID and gains its receipt), and a history cached by an earlier visit would keep
@@ -39,13 +46,16 @@ export function useBillingSummary() {
 export function invalidateBillingReads(
   queryClient: QueryClient,
   tenantId: string,
+  { refetch = true }: InvalidateBillingReadsOptions = {},
 ): Promise<unknown> {
+  // The default call is exactly the one every billing mutation always made; only the opt-out adds an option.
+  const quiet = refetch ? {} : ({ refetchType: 'none' } as const);
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: billingSummaryKey(tenantId) }),
-    queryClient.invalidateQueries({ queryKey: ['billing', 'charges', tenantId] }),
+    queryClient.invalidateQueries({ queryKey: billingSummaryKey(tenantId), ...quiet }),
+    queryClient.invalidateQueries({ queryKey: ['billing', 'charges', tenantId], ...quiet }),
     // The plan's read-only reason and what is scheduled follow the subscription (a payment lifts
     // `PAST_DUE`, an identity save can lift the address block). Only the plan read itself: the quotes
     // of a selection being edited live under the same prefix and are not refreshed behind the screen.
-    queryClient.invalidateQueries({ queryKey: billingPlanKey(tenantId), exact: true }),
+    queryClient.invalidateQueries({ queryKey: billingPlanKey(tenantId), exact: true, ...quiet }),
   ]);
 }

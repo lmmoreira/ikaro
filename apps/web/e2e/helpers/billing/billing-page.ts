@@ -19,6 +19,7 @@ export type BillingPaneKey =
   | 'refresh'
   | 'talk-to-us'
   | 'cancel'
+  | 'discard'
   | 'save'
   | 'revert';
 

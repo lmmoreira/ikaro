@@ -702,7 +702,7 @@
         "refusedBody": "Não podemos iniciar um novo teste com estes dados. Fale com a gente para ver como continuar.",
         "signInExisting": "Entrar na conta existente",
         "contactUs": "Falar com a gente",
-        "restartHint": "Para recomeçar um teste não pago, fale com a gente."
+        "restartHint": "Para recomeçar do zero, entre na conta existente, abra Assinatura e escolha “Descartar este teste”. Isso só vale enquanto nunca houve pagamento, e o endereço e o teste voltam a ficar disponíveis cerca de um dia depois."
       },
       "form": {
         "title": "Conte sobre o seu negócio",
@@ -3436,6 +3436,7 @@
         "confirmPlan": "Confirmar plano",
         "talkToUs": "Falar com a gente",
         "cancel": "Cancelar assinatura",
+        "discard": "Descartar este teste",
         "reactivate": "Reativar assinatura"
       },
       "pay": {
@@ -3696,7 +3697,6 @@
         "priceChangeTitle": "Aviso de reajuste",
         "priceChangeBody": "O valor de {feature} passa de {current} para {next} a partir de {date}.",
         "nextInvoice": "A próxima cobrança será gerada em {date}.",
-        "discardInterim": "Para descartar este teste, fale com a gente.",
         "chargeStatus": "Situação",
         "trialEnded": "Seu teste terminou",
         "trialConfirmedTitle": "Plano confirmado",
@@ -3795,6 +3795,54 @@
         "confirming": "Cancelando…",
         "back": "Voltar",
         "failureTitle": "Não foi possível cancelar a assinatura"
+      },
+      "discard": {
+        "pageTitle": "Descartar este teste",
+        "heading": "Descartar este teste?",
+        "subtitle": "Disponível apenas enquanto a conta nunca pagou. Revise o que será apagado antes de confirmar.",
+        "erasedTitle": "O que será apagado",
+        "erased": {
+          "business": "O negócio e o hotsite, no endereço <strong>{slug}</strong>.",
+          "businessNamed": "O negócio <strong>{name}</strong> e o hotsite, no endereço <strong>{slug}</strong>.",
+          "data": "Serviços, horários, equipe, clientes, agendamentos e pontos de fidelidade cadastrados neste teste.",
+          "settings": "Configurações, imagens enviadas e os dados de cobrança guardados na Ikaro."
+        },
+        "timing": "A exclusão é <strong>irreversível</strong> depois que começa e acontece em etapas. Sua conta é bloqueada agora e os dados são apagados automaticamente no primeiro processamento diário a partir de 24 horas depois do bloqueio; se a conta já estava bloqueada, a contagem segue o bloqueio original, o descarte não a reinicia. Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias antes de sumir de vez. Como nada foi pago, não há valor a reembolsar.",
+        "undo": "Até a exclusão começar, você ainda pode desfazer o descarte: reativar a assinatura, pagando, cancela a exclusão.",
+        "keptTitle": "O que fica",
+        "kept": {
+          "provider": "O cadastro no provedor de pagamento, que processa os dados de cobrança e o guarda por obrigação fiscal.",
+          "audit": "O registro desta exclusão na auditoria da Ikaro."
+        },
+        "afterTitle": "E depois?",
+        "after": {
+          "slug": "O endereço <strong>{slug}</strong> volta a ficar disponível para um novo cadastro só depois da exclusão: cerca de um dia depois do descarte, ou no próximo processamento diário se a conta já estava bloqueada há mais de um dia.",
+          "trial": "Sua conta Google volta a poder iniciar um <strong>novo teste</strong> só depois da exclusão."
+        },
+        "confirmTitle": "Confirme digitando o endereço",
+        "confirmPrompt": "Digite <strong>{slug}</strong> para confirmar.",
+        "confirmHint": "O botão é liberado quando o endereço digitado é igual ao do negócio.",
+        "slugMismatch": "O texto não confere com o endereço do negócio.",
+        "submittingHint": "Enviando o pedido… não feche a página.",
+        "confirm": "Descartar definitivamente",
+        "confirming": "Descartando…",
+        "back": "Cancelar",
+        "refusalBack": "Voltar",
+        "failureTitle": "Não foi possível descartar o teste",
+        "notAllowed": {
+          "title": "Não é possível descartar esta conta",
+          "feedbackTitle": "Descarte não disponível",
+          "body": "Só dá para descartar um teste que nunca pagou, que não seja isento nem esteja suspenso pela Ikaro. Se já houve pagamento, cancele a assinatura: os dados ficam guardados pelo prazo da política e podem ser apagados a seu pedido."
+        },
+        "closing": {
+          "title": "Descartando…",
+          "when": "Os dados de <strong>{name}</strong> serão apagados no primeiro processamento diário a partir de <strong>{date}</strong>.",
+          "whenAnonymous": "Os dados serão apagados no primeiro processamento diário a partir de <strong>{date}</strong>.",
+          "undo": "Até lá, você ainda pode desfazer o descarte: entre de novo, abra Assinatura e reative pagando.",
+          "blocked": "A conta já está bloqueada para uso. Quando a exclusão terminar, o endereço <strong>{slug}</strong> e o teste voltam a ficar disponíveis.",
+          "residual": "Cópias de segurança e arquivos em lixeira do armazenamento podem permanecer por até 7 dias.",
+          "signOut": "Sair da conta"
+        }
       },
       "reactivate": {
         "failureTitle": "Não foi possível reativar a assinatura"

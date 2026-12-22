@@ -37,6 +37,14 @@ describe('TrialFormBanners', () => {
     );
   });
 
+  it('stays generic on an ambiguous trial refusal: no discard guidance, no slug (UC-127 A3)', () => {
+    renderBanners({ phase: 'trial-unavailable' });
+
+    const banner = screen.getByTestId('trial-unavailable');
+    expect(banner).not.toHaveTextContent(/Descartar|descartar/);
+    expect(banner.innerHTML).not.toContain('tenantSlug');
+  });
+
   it('names both causes of the trial refusal and offers to talk to us (the 409)', () => {
     renderBanners({ phase: 'trial-unavailable' });
 

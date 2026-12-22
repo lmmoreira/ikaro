@@ -50,6 +50,17 @@ describe('resolveTopbarRouteState: the billing section (M26-S27)', () => {
     },
   );
 
+  it.each(['/dashboard/billing/discard', '/dashboard/billing/discard/'])(
+    'gives the discard page %s its own title and a back link to the billing page',
+    (pathname) => {
+      const state = resolve(pathname);
+
+      expect(state.pageTitle).toBe('billing.discard.pageTitle');
+      expect(state.backHref).toBe('/dashboard/billing');
+      expect(state.backLabel).toBe('nav.billing');
+    },
+  );
+
   it('keeps a page-provided return link only where the route has none of its own', () => {
     expect(resolve('/dashboard/billing', '/dashboard/bookings').backHref).toBe(
       '/dashboard/bookings',

@@ -732,7 +732,7 @@ describe('BillingSummaryTab content', () => {
     );
     expect(screen.getByTestId('billing-notice-confirm-plan')).toHaveTextContent('27/11/2026');
     expect(screen.getByTestId('billing-notice-first-charge')).toHaveTextContent('R$ 245,00');
-    expect(screen.getByTestId('billing-notice-discard')).toHaveTextContent('fale com a gente');
+    expect(screen.queryByTestId('billing-notice-discard')).not.toBeInTheDocument();
     expect(screen.getByTestId('billing-row-date')).toHaveTextContent('01/12/2026');
   });
 

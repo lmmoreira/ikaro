@@ -702,7 +702,7 @@
         "refusedBody": "We cannot start a new trial with these details. Talk to us to see how to continue.",
         "signInExisting": "Sign in to the existing account",
         "contactUs": "Talk to us",
-        "restartHint": "To start over with an unpaid trial, talk to us."
+        "restartHint": "To start over, sign in to the existing account, open Subscription and choose “Discard this trial”. This only works while nothing has ever been paid, and the address and the trial become available again about a day later."
       },
       "form": {
         "title": "Tell us about your business",
@@ -3436,6 +3436,7 @@
         "confirmPlan": "Confirm plan",
         "talkToUs": "Talk to us",
         "cancel": "Cancel subscription",
+        "discard": "Discard this trial",
         "reactivate": "Reactivate subscription"
       },
       "pay": {
@@ -3696,7 +3697,6 @@
         "priceChangeTitle": "Price change notice",
         "priceChangeBody": "The price of {feature} goes from {current} to {next} from {date}.",
         "nextInvoice": "The next charge will be generated on {date}.",
-        "discardInterim": "To discard this trial, talk to us.",
         "chargeStatus": "Status",
         "trialEnded": "Your trial has ended",
         "trialConfirmedTitle": "Plan confirmed",
@@ -3795,6 +3795,54 @@
         "confirming": "Cancelling…",
         "back": "Back",
         "failureTitle": "Could not cancel the subscription"
+      },
+      "discard": {
+        "pageTitle": "Discard this trial",
+        "heading": "Discard this trial?",
+        "subtitle": "Available only while the account has never paid. Review what will be erased before you confirm.",
+        "erasedTitle": "What will be erased",
+        "erased": {
+          "business": "The business and its hotsite, at the address <strong>{slug}</strong>.",
+          "businessNamed": "The business <strong>{name}</strong> and its hotsite, at the address <strong>{slug}</strong>.",
+          "data": "Services, hours, team, customers, bookings and loyalty points registered in this trial.",
+          "settings": "Settings, uploaded images and the billing data kept at Ikaro."
+        },
+        "timing": "The deletion is <strong>irreversible</strong> once it starts and happens in steps. Your account is blocked now and the data is erased automatically in the first daily run from 24 hours after the block; if the account was already blocked, the count follows the original block and the discard does not restart it. Backups and storage trash may keep copies for up to 7 days before they are gone for good. Since nothing was paid, there is nothing to refund.",
+        "undo": "Until the deletion starts you can still undo the discard: reactivating the subscription by paying cancels the deletion.",
+        "keptTitle": "What stays",
+        "kept": {
+          "provider": "The record at the payment provider, which processes the billing data and keeps it under a fiscal duty.",
+          "audit": "The record of this deletion in Ikaro's audit log."
+        },
+        "afterTitle": "And then?",
+        "after": {
+          "slug": "The address <strong>{slug}</strong> becomes available for a new sign-up only after the deletion: about a day after the discard, or in the next daily run if the account was already blocked for more than a day.",
+          "trial": "Your Google account can start a <strong>new trial</strong> again only after the deletion."
+        },
+        "confirmTitle": "Confirm by typing the address",
+        "confirmPrompt": "Type <strong>{slug}</strong> to confirm.",
+        "confirmHint": "The button is enabled when the typed address equals the business's.",
+        "slugMismatch": "The text does not match the business's address.",
+        "submittingHint": "Sending the request… do not close the page.",
+        "confirm": "Discard for good",
+        "confirming": "Discarding…",
+        "back": "Cancel",
+        "refusalBack": "Back",
+        "failureTitle": "Could not discard the trial",
+        "notAllowed": {
+          "title": "This account cannot be discarded",
+          "feedbackTitle": "Discard not available",
+          "body": "Only a trial that never paid, is not exempt and is not suspended by Ikaro can be discarded. If a payment was made, cancel the subscription: the data is kept for the policy period and can be erased on request."
+        },
+        "closing": {
+          "title": "Discarding…",
+          "when": "The data of <strong>{name}</strong> will be erased in the first daily run from <strong>{date}</strong>.",
+          "whenAnonymous": "The data will be erased in the first daily run from <strong>{date}</strong>.",
+          "undo": "Until then you can still undo the discard: sign in again, open Subscription and reactivate by paying.",
+          "blocked": "The account is already blocked from use. When the deletion finishes, the address <strong>{slug}</strong> and the trial become available again.",
+          "residual": "Backups and storage trash may keep copies for up to 7 days.",
+          "signOut": "Sign out"
+        }
       },
       "reactivate": {
         "failureTitle": "Could not reactivate the subscription"

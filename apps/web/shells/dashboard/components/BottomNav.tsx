@@ -13,7 +13,10 @@ import {
   isBookingCreateRoute,
   matchBookingDetailRoute,
 } from '@/shells/dashboard/model/booking-route';
-import { isBillingCancelRoute } from '@/shells/dashboard/model/billing-route';
+import {
+  isBillingCancelRoute,
+  isBillingDiscardRoute,
+} from '@/shells/dashboard/model/billing-route';
 import { isPlatformDrillDownRoute } from '@/shells/dashboard/model/platform-route';
 import {
   isRecurringScheduleCreateRoute,
@@ -73,6 +76,7 @@ export function BottomNav({
       isResourceDetailRoute ||
       isSchedulingExceptionReschedule ||
       isBillingCancelRoute(pathname) ||
+      isBillingDiscardRoute(pathname) ||
       isPlatformDrillDownRoute(pathname))
   )
     return null;

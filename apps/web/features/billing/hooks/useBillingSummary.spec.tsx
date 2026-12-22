@@ -77,6 +77,37 @@ describe('invalidateBillingReads', () => {
   });
 });
 
+describe('invalidateBillingReads refetch option', () => {
+  function mountObserver() {
+    getBillingSummary.mockResolvedValue(makeBillingSummary());
+    const { client, wrapper } = setup();
+    renderHook(() => useBillingSummary(), { wrapper });
+    return client;
+  }
+
+  it('refetches the summary a screen is reading, by default', async () => {
+    const client = mountObserver();
+    await waitFor(() => expect(getBillingSummary).toHaveBeenCalledTimes(1));
+
+    await invalidateBillingReads(client, 't-1');
+
+    expect(getBillingSummary).toHaveBeenCalledTimes(2);
+  });
+
+  it('with refetch false marks the reads stale and reads nothing, even with an observer mounted', async () => {
+    const client = mountObserver();
+    await waitFor(() => expect(getBillingSummary).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(client.getQueryState(['billing', 'summary', 't-1'])?.status).toBe('success'),
+    );
+
+    await invalidateBillingReads(client, 't-1', { refetch: false });
+
+    expect(getBillingSummary).toHaveBeenCalledTimes(1);
+    expect(client.getQueryState(['billing', 'summary', 't-1'])?.isInvalidated).toBe(true);
+  });
+});
+
 describe('useBillingSummary', () => {
   it('stores the answer under the shared key of the current tenant', async () => {
     const summary = makeBillingSummary();

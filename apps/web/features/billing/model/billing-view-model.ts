@@ -95,7 +95,8 @@ export interface BillingView {
   // with no link is only blamed on it when the address is the reason, `linkNeedsAddress`.
   readonly addressRequired: boolean;
   readonly linkNeedsAddress: boolean;
-  readonly discardInterim: boolean;
+  // The pane offers "Descartar este teste" (UC-141): the backend's own `canDiscard`, only forwarded.
+  readonly showDiscard: boolean;
   readonly retention: BillingRetention | null;
   readonly chargesEmpty: BillingChargesEmpty;
 }
@@ -235,16 +236,6 @@ function chargesEmptyOf(summary: Summary): BillingChargesEmpty {
   return summary.nextInvoiceIssuesAt === null ? 'NONE' : 'SCHEDULED';
 }
 
-// While `canDiscard` is `false`, a never-paid trial or suspended account the discard does not
-// apply to (operator-suspended, a purge in flight) gets the interim "talk to us" line instead of
-// the button. A discarded account (`SELF_DISCARD`) has
-// already used it: its banner replaces the line.
-function discardInterimOf(summary: Summary): boolean {
-  const never = !summary.hasEverPaid && !summary.exempt;
-  if (summary.suspensionReason === 'SELF_DISCARD') return false;
-  return never && !summary.canDiscard && ['TRIALING', 'SUSPENDED'].includes(summary.status);
-}
-
 export function buildBillingView(
   summary: Summary,
   flow: BillingPaymentFlow = NO_PAYMENT_FLOW,
@@ -267,7 +258,7 @@ export function buildBillingView(
     cancelWindowEnded: state === 'CANCELING' && cancelWindowEnded,
     addressRequired,
     linkNeedsAddress: addressRequired && linkState === 'PREPARING',
-    discardInterim: discardInterimOf(summary),
+    showDiscard: summary.canDiscard,
     retention: retentionOf(summary),
     chargesEmpty: chargesEmptyOf(summary),
   };

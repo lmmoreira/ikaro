@@ -25,6 +25,35 @@ describe('TrialAlreadyUsedNotice', () => {
     expect(screen.getByText('maria@example.com')).toBeInTheDocument();
   });
 
+  it.each([
+    ['pt-BR', 'Descartar este teste'],
+    ['en', 'Discard this trial'],
+  ])(
+    'guides the same Google account to discard the unpaid trial from its own billing page (%s)',
+    (locale, action) => {
+      renderWithIntl(
+        <TrialAlreadyUsedNotice
+          existingTenantSlug="lavacar-beloauto"
+          talkToUsHref="/ikaro/booking"
+        />,
+        { locale },
+      );
+
+      expect(screen.getByTestId('trial-restart-hint')).toHaveTextContent(action);
+      expect(screen.getByTestId('trial-restart-hint')).not.toHaveTextContent(
+        /talk to us|fale com a gente/,
+      );
+    },
+  );
+
+  it('gives a tax-id-only refusal no discard guidance and no slug: contact only (UC-127 A3)', () => {
+    renderWithIntl(<TrialAlreadyUsedNotice talkToUsHref="/ikaro/booking" />);
+
+    expect(screen.queryByTestId('trial-restart-hint')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('trial-sign-in-existing')).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('Descartar este teste');
+  });
+
   it('offers "fale com a gente" only, and no sign-in link, when there is no existing tenant', () => {
     renderWithIntl(<TrialAlreadyUsedNotice talkToUsHref="/ikaro/booking" />);
 
