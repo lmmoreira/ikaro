@@ -113,8 +113,8 @@ function chosenLabels(
 
 // What a leg shows BEFORE booking: the customer's own pick for a CUSTOMER_CHOICE requirement, the
 // resource TYPE for an automatic one (no assignment preview exists — never a pool or unit name).
-// The service's leg lists its requirements without ids, so its n-th customer-choice requirement of
-// a type is the n-th options requirement of that type for the leg (both come in service order).
+// A leg's customer-choice requirement finds its options entry by requirement id, so two requirements
+// of one type never swap picks whatever order the options response lists them in.
 function legLabels(
   serviceId: string,
   leg: HotsiteServiceLeg,
@@ -124,15 +124,12 @@ function legLabels(
   const choices = requirements.filter((req) =>
     isSameUnit(req, { serviceId, legIndex: leg.legIndex }),
   );
-  const used = new Map<ResourceType, number>();
   return leg.resourceRequirements.flatMap((requirement): ResourceLabel[] => {
     if (requirement.type === 'LOCATION' || requirement.selectionMode === 'NONE') return [];
     if (requirement.selectionMode !== 'CUSTOMER_CHOICE') {
       return [{ kind: 'auto', type: requirement.type }];
     }
-    const nth = used.get(requirement.type) ?? 0;
-    used.set(requirement.type, nth + 1);
-    const matching = choices.filter((choice) => choice.resourceType === requirement.type)[nth];
+    const matching = choices.find((choice) => choice.requirementId === requirement.requirementId);
     return matching ? chosenLabel(matching, picks) : [];
   });
 }

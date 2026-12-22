@@ -22,6 +22,12 @@ const fixed = makeHotsiteService({
   durationMinutes: 30,
 });
 
+// A leg's requirement carries the id its options entry names, so the basket joins them by id.
+const withId = <T extends { requirementId: string }>(requirement: T, requirementId: string): T => ({
+  ...requirement,
+  requirementId,
+});
+
 const legs: HotsiteServiceLeg[] = [
   {
     legIndex: 0,
@@ -36,7 +42,7 @@ const legs: HotsiteServiceLeg[] = [
     durationMinutes: 50,
     transitionGapAfterMinutes: 5,
     resourceRequirements: [
-      choiceRequirement('STAFF'),
+      withId(choiceRequirement('STAFF'), 'requirement-1'),
       requirementOf('ROOM', 'AUTO_FUNGIBLE_POOL', 1),
     ],
   },
@@ -45,7 +51,10 @@ const legs: HotsiteServiceLeg[] = [
     name: 'Relaxamento',
     durationMinutes: 20,
     transitionGapAfterMinutes: 99,
-    resourceRequirements: [choiceRequirement('EQUIPMENT'), requirementOf('LOCATION', 'NONE', 1)],
+    resourceRequirements: [
+      withId(choiceRequirement('EQUIPMENT'), 'requirement-2'),
+      requirementOf('LOCATION', 'NONE', 1),
+    ],
   },
 ];
 
@@ -346,7 +355,7 @@ describe('composeBasket', () => {
     ]);
   });
 
-  it('maps two same-type choices of one leg to their own requirements, in service order', () => {
+  it('maps two same-type choices of one leg to their own requirements by id, whatever order the options list them in', () => {
     const twoEquipmentLeg = makeHotsiteService({
       id: PHOTO_ID,
       resourceRequirements: [],
@@ -356,7 +365,10 @@ describe('composeBasket', () => {
           name: 'Estúdio',
           durationMinutes: 60,
           transitionGapAfterMinutes: 0,
-          resourceRequirements: [choiceRequirement('EQUIPMENT'), choiceRequirement('EQUIPMENT')],
+          resourceRequirements: [
+            withId(choiceRequirement('EQUIPMENT'), 'kit'),
+            withId(choiceRequirement('EQUIPMENT'), 'camera'),
+          ],
         },
       ],
     });
@@ -375,8 +387,8 @@ describe('composeBasket', () => {
       serviceIds: [PHOTO_ID],
       services: [twoEquipmentLeg],
       requirements: [
-        legRequirement('kit', 'Kit de iluminação', 'e1', 'Kit Softbox'),
         legRequirement('camera', 'Câmera do estúdio', 'e2', 'Câmera full frame A'),
+        legRequirement('kit', 'Kit de iluminação', 'e1', 'Kit Softbox'),
       ],
       picks: [
         { requirementId: 'kit', resourceId: 'e1' },

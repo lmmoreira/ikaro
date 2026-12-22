@@ -10,9 +10,8 @@ export interface RequestRecurringBookingScheduleUseCaseInput {
   recurrence: RecurrenceRule;
   startsOn: string;
   endsOn: string;
-  // One entry per CUSTOMER_CHOICE requirement of the service, by requirement id (or, until TD72
-  // Story 7, by resource type); the assignment policy is derived from the service, never taken from
-  // the caller (TD49 Story 0).
+  // One entry per CUSTOMER_CHOICE requirement of the service, by requirement id; the assignment
+  // policy is derived from the service, never taken from the caller (TD49 Story 0).
   resourceSelections: RecurringResourceSelection[];
   actorType: 'CUSTOMER' | 'STAFF';
   actorId: string;

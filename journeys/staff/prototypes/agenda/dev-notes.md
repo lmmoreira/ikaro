@@ -617,7 +617,7 @@ When the tenant's plan does not hold `BOOKING`, the routes `/dashboard/bookings/
 
 ## TD72 — two requirements of the same type (built — `td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md` Story 7)
 
-Prototypes drawn 2026-12-16 for a photo studio ("Lume Studio", service "Ensaio Fotográfico", R$ 350, 60 min). The service has four requirements: Profissional "Fotógrafo" = Rafael Lima (customer's choice), Sala "Estúdio de fotografia" (automatic), Equipamento "Kit de iluminação" = Kit Softbox and Equipamento "Câmera do estúdio" = Câmera full frame A (both customer's choice, each with its own pool). The row/group label everywhere is **"{type} · {label}"**, the i18n shape Story 7 names; a requirement that has no label of its own shows the bare type (`Sala`). Open: whether the label is required for a type that never repeats and what a migrated row's default label is (TD72 "Open decisions" 1).
+Prototypes drawn 2026-12-16 for a photo studio ("Lume Studio", service "Ensaio Fotográfico", R$ 350, 60 min). The service has four requirements: Profissional "Fotógrafo" = Rafael Lima (customer's choice), Sala "Estúdio de fotografia" (automatic), Equipamento "Kit de iluminação" = Kit Softbox and Equipamento "Câmera do estúdio" = Câmera full frame A (both customer's choice, each with its own pool). The row/group label everywhere is **"{type} · {label}"**, the i18n shape Story 7 names; a requirement that has no label of its own shows the bare type (`Sala`).
 
 ### File map
 

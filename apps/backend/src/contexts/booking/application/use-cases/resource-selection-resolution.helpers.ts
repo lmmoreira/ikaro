@@ -36,7 +36,7 @@ export function resolveResourceSelections(
   );
   return selections.map((selection) => {
     if (!knownIds.has(selection.requirementId)) {
-      throw new BookingResourceRequirementUnknownError('unknown');
+      throw new BookingResourceRequirementUnknownError();
     }
     return { requirementId: selection.requirementId, resourceId: selection.resourceId };
   });
