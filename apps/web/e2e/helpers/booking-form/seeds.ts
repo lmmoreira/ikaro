@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test';
+import type { ResourceSelectionQueryItem } from '@ikaro/types';
 import {
   createService,
   makeUniqueServiceName,
   setBookingPolicy,
   setResourceRequirements,
+  legRequirementIdOf,
+  requirementIdOf,
   setServiceLegs,
 } from '../services';
 import { seedResource } from './flow';
@@ -74,6 +77,9 @@ export interface SeededJourney {
   readonly staffs: readonly SeededResource[];
   readonly equipments: readonly SeededResource[];
   readonly resourceIds: readonly string[];
+  // The ids the chosen-staff (leg 1) and chosen-equipment (leg 2) picks name (TD72).
+  readonly staffRequirementId: string;
+  readonly equipmentRequirementId: string;
 }
 
 // Sauna (20, automatic room) +10 · Massagem (30, chosen staff + a fungible-pool room) +5 ·
@@ -85,7 +91,7 @@ export async function seedJourney(page: Page, prefix = 'e2e-jornada'): Promise<S
   const staffs = [await seedResource(page, 'STAFF'), await seedResource(page, 'STAFF')];
   const equipments = [await seedResource(page, 'EQUIPMENT'), await seedResource(page, 'EQUIPMENT')];
   const service = await newService(page, prefix, 85, 260);
-  await setServiceLegs(page, service.serviceId, [
+  const legs = await setServiceLegs(page, service.serviceId, [
     {
       legIndex: 0,
       name: 'Sauna',
@@ -128,6 +134,8 @@ export async function seedJourney(page: Page, prefix = 'e2e-jornada'): Promise<S
     poolRoom,
     staffs,
     equipments,
+    staffRequirementId: legRequirementIdOf(legs, 1, 'STAFF'),
+    equipmentRequirementId: legRequirementIdOf(legs, 2, 'EQUIPMENT'),
     resourceIds: [
       autoRoom.id,
       poolRoom.id,
@@ -137,11 +145,26 @@ export async function seedJourney(page: Page, prefix = 'e2e-jornada'): Promise<S
   };
 }
 
+// The chosen-staff (leg 1) and chosen-equipment (leg 2) picks of a seeded journey, first of each.
+export function journeyPicks(journey: SeededJourney): ResourceSelectionQueryItem[] {
+  const serviceId = journey.service.serviceId;
+  return [
+    { serviceId, requirementId: journey.staffRequirementId, resourceId: journey.staffs[0]!.id },
+    {
+      serviceId,
+      requirementId: journey.equipmentRequirementId,
+      resourceId: journey.equipments[0]!.id,
+    },
+  ];
+}
+
 export interface SeededBundle {
   readonly service: SeededService;
   readonly staffs: readonly SeededResource[];
   readonly room: SeededResource;
   readonly resourceIds: readonly string[];
+  // The id of the chosen-staff requirement a pick names (TD72).
+  readonly staffRequirementId: string;
 }
 
 // A bundle: a chosen staff member plus an automatic (fungible-pool) room — the customer is asked
@@ -150,11 +173,17 @@ export async function seedBundle(page: Page, prefix = 'e2e-pacote'): Promise<See
   const staffs = [await seedResource(page, 'STAFF'), await seedResource(page, 'STAFF')];
   const room = await seedResource(page, 'ROOM');
   const service = await newService(page, prefix, 60, 180);
-  await setResourceRequirements(page, service.serviceId, [
+  const saved = await setResourceRequirements(page, service.serviceId, [
     { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', resourcePoolIds: staffs.map((s) => s.id) },
     { type: 'ROOM', selectionMode: 'AUTO_FUNGIBLE_POOL', resourcePoolIds: [room.id] },
   ]);
-  return { service, staffs, room, resourceIds: [...staffs.map((s) => s.id), room.id] };
+  return {
+    service,
+    staffs,
+    room,
+    staffRequirementId: requirementIdOf(saved, 'STAFF'),
+    resourceIds: [...staffs.map((s) => s.id), room.id],
+  };
 }
 
 export const SAME_TYPE_LABELS = {

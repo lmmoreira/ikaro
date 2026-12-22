@@ -109,7 +109,9 @@ describe('ScheduleAvailabilitySummaryController (component)', () => {
 
   describe('resourceSelections / durationMinutes', () => {
     const RESOURCE_ID = '00000000-0000-4000-8000-000000000002';
-    const SELECTIONS = `${SERVICE_ID}:-:STAFF:${RESOURCE_ID}`;
+    const REQUIREMENT_ID = '00000000-0000-4000-8000-0000000000a1';
+    const SELECTIONS = `${SERVICE_ID}:${REQUIREMENT_ID}:${RESOURCE_ID}`;
+    const LEGACY_SELECTIONS = `${SERVICE_ID}:-:STAFF:${RESOURCE_ID}`;
 
     it('forwards the comma-joined resourceSelections string verbatim and the duration as a number', async () => {
       backendHttpService.get.mockResolvedValueOnce({ id: TENANT_ID });
@@ -127,31 +129,14 @@ describe('ScheduleAvailabilitySummaryController (component)', () => {
       );
     });
 
-    it('forwards the requirement-keyed grammar verbatim (TD72)', async () => {
-      const requirementKeyed = `${SERVICE_ID}:00000000-0000-4000-8000-0000000000a1:${RESOURCE_ID}`;
-      backendHttpService.get.mockResolvedValueOnce({ id: TENANT_ID });
-      backendHttpService.getForPublic.mockResolvedValueOnce(mockSummary);
+    it('returns 400 for the removed four-part by-type grammar, alone or mixed in a list', async () => {
+      for (const legacy of [LEGACY_SELECTIONS, `${SELECTIONS},${LEGACY_SELECTIONS}`]) {
+        const res = await request(app.getHttpServer())
+          .get(`${summaryUrl}&resourceSelections=${legacy}`)
+          .set('x-tenant-slug', TENANT_SLUG);
 
-      const res = await request(app.getHttpServer())
-        .get(`${summaryUrl}&resourceSelections=${requirementKeyed}`)
-        .set('x-tenant-slug', TENANT_SLUG);
-
-      expect(res.status).toBe(200);
-      expect(backendHttpService.getForPublic).toHaveBeenCalledWith(
-        '/schedule/availability/summary',
-        TENANT_ID,
-        expect.objectContaining({ resourceSelections: requirementKeyed }),
-      );
-    });
-
-    it('returns 400 for a list that mixes the requirement-keyed and the legacy grammar', async () => {
-      const mixed = `${SERVICE_ID}:00000000-0000-4000-8000-0000000000a1:${RESOURCE_ID},${SELECTIONS}`;
-
-      const res = await request(app.getHttpServer())
-        .get(`${summaryUrl}&resourceSelections=${mixed}`)
-        .set('x-tenant-slug', TENANT_SLUG);
-
-      expect(res.status).toBe(400);
+        expect(res.status).toBe(400);
+      }
       expect(backendHttpService.getForPublic).not.toHaveBeenCalled();
     });
 

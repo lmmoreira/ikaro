@@ -4,6 +4,17 @@ import { ListOpeningsUseCase } from './list-openings.use-case';
 
 const TENANT_ID = '00000000-0000-7000-8000-000000000001';
 
+// An opening cannot be dated in the past, so every date is computed from the clock the aggregate
+// reads, never a calendar literal.
+const dayFromNow = (days: number): string =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const RANGE_FROM = dayFromNow(1);
+const RANGE_TO = dayFromNow(60);
+const FIRST_DAY = dayFromNow(7);
+const SECOND_DAY = dayFromNow(14);
+const BEFORE_RANGE_FROM = dayFromNow(61);
+const BEFORE_RANGE_TO = dayFromNow(90);
+
 describe('ListOpeningsUseCase', () => {
   let repo: InMemoryScheduleOpeningRepository;
   let useCase: ListOpeningsUseCase;
@@ -15,27 +26,27 @@ describe('ListOpeningsUseCase', () => {
 
   it('returns items within the requested date range', async () => {
     await repo.save(
-      new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate('2026-12-28').build(),
+      new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate(SECOND_DAY).build(),
     );
     await repo.save(
-      new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate('2026-12-21').build(),
+      new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate(FIRST_DAY).build(),
     );
 
     const result = await useCase.execute({
-      from: '2026-12-01',
-      to: '2026-12-31',
+      from: RANGE_FROM,
+      to: RANGE_TO,
       tenantId: TENANT_ID,
     });
 
     expect(result.items).toHaveLength(2);
-    expect(result.items[0].date).toBe('2026-12-21');
-    expect(result.items[1].date).toBe('2026-12-28');
+    expect(result.items[0].date).toBe(FIRST_DAY);
+    expect(result.items[1].date).toBe(SECOND_DAY);
   });
 
   it('returns empty list when no openings in range', async () => {
     const result = await useCase.execute({
-      from: '2026-11-01',
-      to: '2026-11-30',
+      from: BEFORE_RANGE_FROM,
+      to: BEFORE_RANGE_TO,
       tenantId: TENANT_ID,
     });
     expect(result.items).toHaveLength(0);
@@ -45,13 +56,13 @@ describe('ListOpeningsUseCase', () => {
     await repo.save(
       new ScheduleOpeningBuilder()
         .withTenantId('00000000-0000-7000-8000-000000000099')
-        .withDate('2026-12-28')
+        .withDate(SECOND_DAY)
         .build(),
     );
 
     const result = await useCase.execute({
-      from: '2026-12-01',
-      to: '2026-12-31',
+      from: RANGE_FROM,
+      to: RANGE_TO,
       tenantId: TENANT_ID,
     });
     expect(result.items).toHaveLength(0);
@@ -62,19 +73,19 @@ describe('ListOpeningsUseCase', () => {
 
     it('omitting resourceId returns only tenant-wide openings', async () => {
       await repo.save(
-        new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate('2026-12-28').build(),
+        new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate(SECOND_DAY).build(),
       );
       await repo.save(
         new ScheduleOpeningBuilder()
           .withTenantId(TENANT_ID)
           .withResourceId(RESOURCE_ID)
-          .withDate('2026-12-28')
+          .withDate(SECOND_DAY)
           .build(),
       );
 
       const result = await useCase.execute({
-        from: '2026-12-01',
-        to: '2026-12-31',
+        from: RANGE_FROM,
+        to: RANGE_TO,
         tenantId: TENANT_ID,
       });
 
@@ -84,19 +95,19 @@ describe('ListOpeningsUseCase', () => {
 
     it("providing resourceId returns only that resource's openings", async () => {
       await repo.save(
-        new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate('2026-12-28').build(),
+        new ScheduleOpeningBuilder().withTenantId(TENANT_ID).withDate(SECOND_DAY).build(),
       );
       await repo.save(
         new ScheduleOpeningBuilder()
           .withTenantId(TENANT_ID)
           .withResourceId(RESOURCE_ID)
-          .withDate('2026-12-21')
+          .withDate(FIRST_DAY)
           .build(),
       );
 
       const result = await useCase.execute({
-        from: '2026-12-01',
-        to: '2026-12-31',
+        from: RANGE_FROM,
+        to: RANGE_TO,
         tenantId: TENANT_ID,
         resourceId: RESOURCE_ID,
       });

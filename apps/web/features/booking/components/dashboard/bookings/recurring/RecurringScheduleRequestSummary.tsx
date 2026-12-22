@@ -95,9 +95,16 @@ export function RecurringScheduleRequestSummary({
             <SummaryRow label={t('rowService')} value={schedule.serviceName} />
             {resourceRows.map((row, index) => (
               <SummaryRow
-                // A bundle can list two requirements of one type, so the position is part of the key.
-                key={`${row.type}-${index}`}
-                label={t(`resourceType${row.type}`)}
+                // A requirement without an id (a stored row that never named one) falls back to its position.
+                key={row.requirementId ?? `${row.type}-${index}`}
+                label={
+                  row.label === null
+                    ? t(`resourceType${row.type}`)
+                    : t('resourceRowLabeled', {
+                        type: t(`resourceType${row.type}`),
+                        label: row.label,
+                      })
+                }
                 value={
                   row.kind === 'picked'
                     ? (resourceNames.get(row.resourceId) ?? t('resourceNameUnknown'))

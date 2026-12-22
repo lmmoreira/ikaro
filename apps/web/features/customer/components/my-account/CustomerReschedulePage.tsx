@@ -189,7 +189,10 @@ export function CustomerReschedulePage({
             />
           </Card>
 
-          <RescheduleKeptPicks keptPicks={reschedule.keptPicks} />
+          <RescheduleKeptPicks
+            keptPicks={reschedule.keptPicks}
+            showServiceName={reschedule.serviceIds.length > 1}
+          />
 
           <ReschedulePicker
             key={reloadKey}

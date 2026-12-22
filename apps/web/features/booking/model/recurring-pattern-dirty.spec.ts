@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HotsiteServiceResourceOptionsRequirement } from '@ikaro/types';
-import { choiceRequirement, makeHotsiteService } from '@/test-utils';
+import { choiceRequirement, makeHotsiteService, optionsEntryOf } from '@/test-utils';
 import {
   isRecurringPatternDirty,
   preselectedResourceIds,
@@ -17,25 +17,22 @@ const INITIAL: RecurringScheduleDraft = {
   endsOn: '',
 };
 
+const ROOM = choiceRequirement('ROOM');
+
 const SERVICE = makeHotsiteService({
   id: 's-1',
-  resourceRequirements: [choiceRequirement('ROOM')],
+  resourceRequirements: [ROOM],
 });
 
 const OPTIONS: HotsiteServiceResourceOptionsRequirement[] = [
-  {
-    requirementId: 'requirement-1',
-    label: null,
-    serviceId: 's-1',
-    legIndex: null,
-    resourceType: 'ROOM',
-    selectionMode: 'CUSTOMER_CHOICE',
-    requiredQuantity: 1,
-    options: [
+  optionsEntryOf(
+    ROOM,
+    [
       { resourceId: 'room-a', name: 'Sala A' },
       { resourceId: 'room-b', name: 'Sala B' },
     ],
-  },
+    's-1',
+  ),
 ];
 
 describe('resolveResourcePicks', () => {

@@ -82,9 +82,9 @@
 <body>
 
   <!--
-    GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (the labelled rows are not built yet; 02-agendamento-detail?forma=pacote is the built look with one row per type).
+    BUILT — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 (TD72-S07).
     COMPONENT: BookingDetailMain + CustomerBookingExtras  apps/web/features/customer/components/my-account/{BookingDetailMain,CustomerBookingExtras}.tsx  (EXISTS)
-               -> BookingResourcesCard  apps/web/features/booking/components/booking-detail/BookingResourcesCard.tsx  (EXISTS — changes in TD72 Story 7)
+               -> BookingResourcesCard  apps/web/features/booking/components/booking-detail/BookingResourcesCard.tsx  (BUILT — TD72 Story 7)
     PAGE:       apps/web/app/[slug]/my-account/bookings/[id]/page.tsx  (EXISTS) · UC-006 step 5 · status APPROVED
     DATA:       GET /v1/bookings/:id -> `resources: BookingLineResourceEntry[]` (one entry per assignment). TD72 adds `requirementId` and `requirementLabel` to each entry.
     WHAT CHANGES (TD72): a service may have SEVERAL requirements of one type, each with a tenant-entered label. The row title was `resourceType.<TYPE>` ("Equipamento")

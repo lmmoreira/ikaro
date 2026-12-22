@@ -5,7 +5,7 @@ import {
   ListRecurringBookingSchedulesQuerySchema,
   RequestRecurringBookingScheduleBodySchema,
   ResourceRequirementSchema,
-  ResourceSelectionSchema,
+  RequirementResourceSelectionSchema,
   ResourceSelectionsQuerySchema,
   ResourceSelectionsQueryStringSchema,
   ScheduleClosuresRangeQuerySchema,
@@ -17,6 +17,7 @@ import {
   MarkBookingNoShowSchema,
   CorrectBookingNoShowSchema,
 } from './booking';
+import { encodeResourceSelectionsQuery } from '@ikaro/types';
 
 describe('UpdateServiceBookingPolicySchema — recurringHorizonDays', () => {
   it.each([1, 90, 180, null])('accepts %j', (recurringHorizonDays) => {
@@ -170,20 +171,9 @@ describe('ResourceSelectionsQuerySchema', () => {
   const serviceId = '0198a000-0000-7000-8000-000000000001';
   const staffId = '0198a000-0000-7000-8000-000000000002';
   const roomId = '0198a000-0000-7000-8000-000000000003';
+  const requirementId = '0198a000-0000-7000-8000-000000000009';
 
-  it('parses comma-joined items, mapping "-" to a null legIndex', () => {
-    const result = ResourceSelectionsQuerySchema.safeParse(
-      `${serviceId}:-:STAFF:${staffId},${serviceId}:2:ROOM:${roomId}`,
-    );
-    expect(result.success).toBe(true);
-    expect(result.data).toEqual([
-      { serviceId, legIndex: null, resourceType: 'STAFF', resourceId: staffId },
-      { serviceId, legIndex: 2, resourceType: 'ROOM', resourceId: roomId },
-    ]);
-  });
-
-  it('parses the requirement-keyed grammar <serviceId>:<requirementId>:<resourceId> (TD72)', () => {
-    const requirementId = '0198a000-0000-7000-8000-000000000009';
+  it('parses the grammar <serviceId>:<requirementId>:<resourceId> into requirement picks', () => {
     const result = ResourceSelectionsQuerySchema.safeParse(
       `${serviceId}:${requirementId}:${staffId},${serviceId}:${requirementId}:${roomId}`,
     );
@@ -194,15 +184,19 @@ describe('ResourceSelectionsQuerySchema', () => {
     ]);
   });
 
-  it('parses the exact two-pick string the web availability fetcher emits (same literal as apps/web schedule.spec.ts)', () => {
+  it('parses what the shared codec encodes, two requirements of one service apart', () => {
     const kit = '20000000-0000-4000-8000-000000000001';
     const camera = '20000000-0000-4000-8000-000000000002';
     const kitA = '30000000-0000-4000-8000-000000000001';
     const cameraB = '30000000-0000-4000-8000-000000000002';
-    const result = ResourceSelectionsQuerySchema.safeParse(
-      '10000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000001:30000000-0000-4000-8000-000000000001,' +
-        '10000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002:30000000-0000-4000-8000-000000000002',
-    );
+    const svc = '10000000-0000-4000-8000-000000000001';
+    const encoded = encodeResourceSelectionsQuery([
+      { serviceId: svc, requirementId: kit, resourceId: kitA },
+      { serviceId: svc, requirementId: camera, resourceId: cameraB },
+    ]);
+
+    const result = ResourceSelectionsQuerySchema.safeParse(encoded);
+
     expect(result.success).toBe(true);
     expect(result.data).toEqual([
       { requirementId: kit, resourceId: kitA },
@@ -210,47 +204,34 @@ describe('ResourceSelectionsQuerySchema', () => {
     ]);
   });
 
-  it('rejects one list that mixes the requirement-keyed and the legacy grammar', () => {
-    const requirementId = '0198a000-0000-7000-8000-000000000009';
-    expect(
-      ResourceSelectionsQuerySchema.safeParse(
-        `${serviceId}:${requirementId}:${staffId},${serviceId}:-:STAFF:${staffId}`,
-      ).success,
-    ).toBe(false);
-  });
-
   it.each([
     ['a non-uuid requirementId', `${serviceId}:nope:${staffId}`],
-    ['a non-uuid serviceId', `nope:0198a000-0000-7000-8000-000000000009:${staffId}`],
+    ['a non-uuid serviceId', `nope:${requirementId}:${staffId}`],
+    ['a non-uuid resourceId', `${serviceId}:${requirementId}:x`],
+    ['the removed four-part by-type grammar', `${serviceId}:-:STAFF:${staffId}`],
     [
-      'a non-uuid resourceId in the new grammar',
-      `${serviceId}:0198a000-0000-7000-8000-000000000009:x`,
+      'one list that mixes the four-part grammar in',
+      `${serviceId}:${requirementId}:${staffId},${serviceId}:-:STAFF:${staffId}`,
     ],
+    ['too few segments', `${serviceId}:${requirementId}`],
+    ['an empty item', `${serviceId}:${requirementId}:${staffId},`],
+    ['an empty string', ''],
   ])('rejects %s', (_label, raw) => {
     expect(ResourceSelectionsQuerySchema.safeParse(raw).success).toBe(false);
   });
 
-  it.each([
-    ['too few segments', `${serviceId}:-:STAFF`],
-    ['too many segments', `${serviceId}:-:STAFF:${staffId}:x`],
-    ['an empty item', `${serviceId}:-:STAFF:${staffId},`],
-    ['a non-numeric legIndex', `${serviceId}:x:STAFF:${staffId}`],
-    ['a negative legIndex', `${serviceId}:-1:STAFF:${staffId}`],
-    ['an unknown resourceType', `${serviceId}:-:WIZARD:${staffId}`],
-    ['a non-uuid resourceId', `${serviceId}:-:STAFF:not-a-uuid`],
-  ])('rejects %s', (_label, raw) => {
-    expect(ResourceSelectionsQuerySchema.safeParse(raw).success).toBe(false);
-  });
-
-  it('rejects more than 100 items', () => {
-    const item = `${serviceId}:-:STAFF:${staffId}`;
+  it('accepts exactly 100 items and rejects 101', () => {
+    const item = `${serviceId}:${requirementId}:${staffId}`;
+    expect(ResourceSelectionsQuerySchema.safeParse(Array(100).fill(item).join(',')).success).toBe(
+      true,
+    );
     expect(ResourceSelectionsQuerySchema.safeParse(Array(101).fill(item).join(',')).success).toBe(
       false,
     );
   });
 });
 
-describe('ResourceSelectionSchema', () => {
+describe('RequirementResourceSelectionSchema', () => {
   const ids = {
     requirementId: '0198a000-0000-7000-8000-000000000009',
     serviceId: '0198a000-0000-7000-8000-000000000001',
@@ -259,25 +240,23 @@ describe('ResourceSelectionSchema', () => {
 
   it('accepts a pick by requirement id', () => {
     const pick = { requirementId: ids.requirementId, resourceId: ids.resourceId };
-    expect(ResourceSelectionSchema.parse(pick)).toEqual(pick);
-  });
-
-  it('still accepts the legacy pick by service, leg and type until TD72 Story 7', () => {
-    const pick = {
-      serviceId: ids.serviceId,
-      legIndex: null,
-      resourceType: 'STAFF',
-      resourceId: ids.resourceId,
-    };
-    expect(ResourceSelectionSchema.parse(pick)).toEqual(pick);
+    expect(RequirementResourceSelectionSchema.parse(pick)).toEqual(pick);
   });
 
   it.each([
-    ['a pick naming neither', { resourceId: ids.resourceId }],
+    ['a pick naming no requirement', { resourceId: ids.resourceId }],
     ['a non-uuid requirementId', { requirementId: 'x', resourceId: ids.resourceId }],
-    ['a legacy pick without a type', { serviceId: ids.serviceId, resourceId: ids.resourceId }],
+    [
+      'the removed by-type pick (service, leg and type)',
+      {
+        serviceId: ids.serviceId,
+        legIndex: null,
+        resourceType: 'STAFF',
+        resourceId: ids.resourceId,
+      },
+    ],
   ])('rejects %s', (_label, pick) => {
-    expect(ResourceSelectionSchema.safeParse(pick).success).toBe(false);
+    expect(RequirementResourceSelectionSchema.safeParse(pick).success).toBe(false);
   });
 });
 
@@ -297,7 +276,8 @@ describe('ResourceSelectionsQueryStringSchema', () => {
   const resourceId = '0198a000-0000-7000-8000-000000000002';
 
   it('keeps a valid value as the original string (no re-serialization needed by a proxy)', () => {
-    const raw = `${serviceId}:-:STAFF:${resourceId},${serviceId}:1:ROOM:${resourceId}`;
+    const requirementId = '0198a000-0000-7000-8000-000000000009';
+    const raw = `${serviceId}:${requirementId}:${resourceId},${serviceId}:${requirementId}:${resourceId}`;
 
     const result = ResourceSelectionsQueryStringSchema.safeParse(raw);
 
@@ -305,7 +285,7 @@ describe('ResourceSelectionsQueryStringSchema', () => {
     expect(result.data).toBe(raw);
   });
 
-  it.each(['nope', `${serviceId}:-:WIZARD:${resourceId}`, `${serviceId}:-:STAFF:x`])(
+  it.each(['nope', `${serviceId}:-:STAFF:${resourceId}`, `${serviceId}:${resourceId}:x`])(
     'rejects %s',
     (raw) => {
       expect(ResourceSelectionsQueryStringSchema.safeParse(raw).success).toBe(false);
@@ -342,6 +322,22 @@ describe('RequestRecurringBookingScheduleBodySchema renewsScheduleId (M23-S35)',
     startsOn: '2026-11-03',
     endsOn: '2026-12-01',
   };
+
+  it('rejects the removed by-type pick { resourceType, resourceId }', () => {
+    const resourceId = '0198a000-0000-7000-8000-000000000002';
+    expect(
+      RequestRecurringBookingScheduleBodySchema.safeParse({
+        ...body,
+        resourceSelections: [{ resourceType: 'STAFF', resourceId }],
+      }).success,
+    ).toBe(false);
+    expect(
+      RequestRecurringBookingScheduleBodySchema.safeParse({
+        ...body,
+        resourceSelections: [{ requirementId: '0198a000-0000-7000-8000-000000000009', resourceId }],
+      }).success,
+    ).toBe(true);
+  });
 
   it('accepts a body without renewsScheduleId', () => {
     expect(RequestRecurringBookingScheduleBodySchema.safeParse(body).success).toBe(true);

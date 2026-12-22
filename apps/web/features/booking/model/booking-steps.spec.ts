@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BookingErrorCode } from '@ikaro/types';
 import type { HotsiteServiceLeg, HotsiteServiceResponse } from '@ikaro/types';
 import { ApiError, AuthError } from '@/shared/lib/api/errors';
-import { choiceRequirement, makeHotsiteService } from '@/test-utils';
+import { choiceRequirement, makeHotsiteService, requirementOf } from '@/test-utils';
 import {
   DEFAULT_BOOKING_STEPS,
   pickerUnitKey,
@@ -23,13 +23,11 @@ const chosenStaff = makeHotsiteService({
   resourceRequirements: [choiceRequirement('STAFF')],
 });
 const autoAny = makeHotsiteService({
-  resourceRequirements: [{ type: 'STAFF', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }],
+  resourceRequirements: [requirementOf('STAFF', 'AUTO_ANY', 1)],
 });
 const pool = makeHotsiteService({
   id: POOL_ID,
-  resourceRequirements: [
-    { type: 'ROOM', selectionMode: 'AUTO_FUNGIBLE_POOL', requiredQuantity: 2 },
-  ],
+  resourceRequirements: [requirementOf('ROOM', 'AUTO_FUNGIBLE_POOL', 2)],
 });
 const bundle = makeHotsiteService({
   id: BUNDLE_ID,
@@ -51,8 +49,8 @@ function leg(
     durationMinutes: 30,
     transitionGapAfterMinutes: 0,
     resourceRequirements: choices.length
-      ? choices.map(choiceRequirement)
-      : [{ type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 }],
+      ? choices.map((type) => choiceRequirement(type))
+      : [requirementOf('ROOM', 'AUTO_ANY', 1)],
   };
 }
 

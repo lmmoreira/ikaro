@@ -223,4 +223,28 @@ describe('StaffBookingExtras', () => {
     expect(screen.getByTestId('booking-resources-card')).toBeInTheDocument();
     expect(screen.getByTestId('booking-itinerary-card')).toBeInTheDocument();
   });
+
+  it('passes a labelled resource entry through to the resources card', () => {
+    renderWithIntl(
+      <StaffBookingExtras
+        booking={makeBooking({
+          resources: [
+            {
+              lineId: 'l-1',
+              serviceName: 'Ensaio',
+              resourceType: 'EQUIPMENT',
+              requirementId: '30000000-0000-4000-8000-000000000001',
+              requirementLabel: 'Kit de iluminação',
+              resourceName: 'Kit Softbox',
+              origin: 'CUSTOMER_CHOICE',
+              quantity: null,
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('booking-resources-card')).toHaveTextContent('Kit de iluminação');
+    expect(screen.getByTestId('booking-resources-card')).toHaveTextContent('Kit Softbox');
+  });
 });

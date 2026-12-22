@@ -25,16 +25,7 @@ vi.mock('@/features/booking/components/public/SlotPicker', () => ({
 const RESCHEDULE: BookingRescheduleOptions = {
   eligibleUntil: '2030-06-18T13:00:00.000Z',
   serviceIds: ['svc-1'],
-  resourceSelections: [
-    {
-      serviceId: 'svc-1',
-      legIndex: null,
-      resourceType: 'STAFF',
-      resourceId: 'res-1',
-      requirementId: null,
-      requirementLabel: null,
-    },
-  ],
+  resourceSelections: [{ serviceId: 'svc-1', requirementId: 'req-1', resourceId: 'res-1' }],
   durationMinutes: 90,
   window: { minAdvanceHours: 12, maxAdvanceDays: 30 },
   keptPicks: [],

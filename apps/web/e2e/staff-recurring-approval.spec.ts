@@ -90,7 +90,7 @@ test.describe('staff agenda: recurring-schedule requests (M23-S13, UC-071)', () 
     const bundle = await seedRecurringBundle(page, { approvalMode: 'MANUAL_APPROVAL' });
     const staff = bundle.staffs[0]!;
     const request = await createPendingRequest(browser, bundle.service.serviceId, {
-      resourceSelections: [{ resourceType: 'STAFF', resourceId: staff.id }],
+      resourceSelections: [{ requirementId: bundle.staffRequirementId, resourceId: staff.id }],
     });
     const { id } = request.schedule;
     // The reviewer for the STAFF-role step below: a plain STAFF user in a context of their own.

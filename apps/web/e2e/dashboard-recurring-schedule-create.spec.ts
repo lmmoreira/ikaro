@@ -244,7 +244,9 @@ test.describe('staff dashboard: creating a recurring reservation for a customer 
       // The holder takes the only room with the second staff member; the other customer asks for
       // the free one at the same time, so only the room collides.
       await createRecurringScheduleViaApi(holder.page, bundle.service.serviceId, {
-        resourceSelections: [{ resourceType: 'STAFF', resourceId: bundle.staffs[1]!.id }],
+        resourceSelections: [
+          { requirementId: bundle.staffRequirementId, resourceId: bundle.staffs[1]!.id },
+        ],
       });
       const [held] = await listMySchedules(holder.page);
 

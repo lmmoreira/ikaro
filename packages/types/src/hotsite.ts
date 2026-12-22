@@ -560,8 +560,11 @@ export interface FeatureBookingPhotoResponse {
 
 // Public counterpart of ResourceRequirementItem — never carries resourcePoolIds (which resources a
 // tenant restricts a requirement to is not a public fact; see HotsiteServiceResourceOptionsResponse
-// for what a customer may actually pick).
+// for what a customer may actually pick). The id and the tenant-entered label (null when none) say
+// which requirement a pick or a recap line is about when a service holds several of one type.
 export interface HotsiteServiceResourceRequirement {
+  requirementId: string;
+  label: string | null;
   type: ResourceType;
   selectionMode: ResourceRequirementSelectionMode;
   requiredQuantity: number;

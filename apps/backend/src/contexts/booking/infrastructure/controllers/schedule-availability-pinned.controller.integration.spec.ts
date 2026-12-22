@@ -1,3 +1,4 @@
+import { ServiceResourceRequirementEntity } from '../entities/service-resource-requirement.entity';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -25,6 +26,8 @@ describe('Availability with pinned selections and a chosen duration (integration
   let tenantA: string;
   let tenantB: string;
   let serviceId: string;
+  let roomRequirementId: string;
+  let equipmentRequirementId: string;
   let roomOne: string;
   let roomTwo: string;
   let equipment: string;
@@ -57,7 +60,8 @@ describe('Availability with pinned selections and a chosen duration (integration
   const availability = (query: string, tenantId = tenantA) =>
     request(app.getHttpServer()).get(`/schedule/availability?${query}`).set(guest(tenantId));
   const startsAt = (body: { slots: { startsAt: string }[] }) => body.slots.map((s) => s.startsAt);
-  const pin = (type: string, resourceId: string) => `${serviceId}:-:${type}:${resourceId}`;
+  const pin = (requirementId: string, resourceId: string) =>
+    `${serviceId}:${requirementId}:${resourceId}`;
 
   beforeAll(async () => {
     process.env['PLATFORM_ADMIN_KEY'] = TEST_KEY;
@@ -93,6 +97,13 @@ describe('Availability with pinned selections and a chosen duration (integration
         ],
       })
       .expect(200);
+    const requirements = await ds
+      .getRepository(ServiceResourceRequirementEntity)
+      .find({ where: { tenantId: tenantA, serviceId } });
+    roomRequirementId = requirements.find((r) => r.resourceType === ResourceType.ROOM)!.id;
+    equipmentRequirementId = requirements.find(
+      (r) => r.resourceType === ResourceType.EQUIPMENT,
+    )!.id;
     await request(app.getHttpServer())
       .patch(`/services/${serviceId}`)
       .set(actorHeaders(tenantA, MANAGER_ID))
@@ -128,10 +139,10 @@ describe('Availability with pinned selections and a chosen duration (integration
   it('a pinned room removes only the slots where that room conflicts', async () => {
     const unpinned = await availability(`date=${MONDAY}&serviceIds=${serviceId}`).expect(200);
     const pinnedBusyRoom = await availability(
-      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin('ROOM', roomOne)}`,
+      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin(roomRequirementId, roomOne)}`,
     ).expect(200);
     const pinnedFreeRoom = await availability(
-      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin('ROOM', roomTwo)}`,
+      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin(roomRequirementId, roomTwo)}`,
     ).expect(200);
 
     expect(startsAt(unpinned.body)).toContain(at('12:00:00'));
@@ -141,7 +152,7 @@ describe('Availability with pinned selections and a chosen duration (integration
 
   it('still intersects with the automatic bundle resource — a conflict on the equipment removes the slot for any pinned room', async () => {
     const pinnedFreeRoom = await availability(
-      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin('ROOM', roomTwo)}`,
+      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin(roomRequirementId, roomTwo)}`,
     ).expect(200);
 
     expect(startsAt(pinnedFreeRoom.body)).not.toContain(at('13:00:00'));
@@ -158,7 +169,7 @@ describe('Availability with pinned selections and a chosen duration (integration
 
   it('returns 400 when resourceId and resourceSelections are combined', async () => {
     const { body } = await availability(
-      `date=${MONDAY}&serviceIds=${serviceId}&resourceId=${roomOne}&resourceSelections=${pin('ROOM', roomTwo)}`,
+      `date=${MONDAY}&serviceIds=${serviceId}&resourceId=${roomOne}&resourceSelections=${pin(roomRequirementId, roomTwo)}`,
     ).expect(400);
 
     expect(body.status).toBe(400);
@@ -172,9 +183,17 @@ describe('Availability with pinned selections and a chosen duration (integration
     expect(body.status).toBe(400);
   });
 
+  it('returns 400 for the removed four-part by-type grammar', async () => {
+    const { body } = await availability(
+      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${serviceId}:-:ROOM:${roomOne}`,
+    ).expect(400);
+
+    expect(body.status).toBe(400);
+  });
+
   it('returns 422 for a selection that is not a CUSTOMER_CHOICE requirement of the service', async () => {
     const { body } = await availability(
-      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin('EQUIPMENT', equipment)}`,
+      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin(equipmentRequirementId, equipment)}`,
     ).expect(422);
 
     expect(body.code ?? body.type).toBeDefined();
@@ -182,7 +201,7 @@ describe('Availability with pinned selections and a chosen duration (integration
 
   it('tenant isolation: another tenant’s resource in resourceSelections is rejected with 422', async () => {
     const { body } = await availability(
-      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin('ROOM', foreignRoom)}`,
+      `date=${MONDAY}&serviceIds=${serviceId}&resourceSelections=${pin(roomRequirementId, foreignRoom)}`,
     ).expect(422);
 
     expect(body.status).toBe(422);
@@ -206,7 +225,9 @@ describe('Availability with pinned selections and a chosen duration (integration
       .set(guest(tenantA))
       .expect(200);
     const pinned = await request(app.getHttpServer())
-      .get(`/schedule/availability/summary?${range}&resourceSelections=${pin('ROOM', blockedRoom)}`)
+      .get(
+        `/schedule/availability/summary?${range}&resourceSelections=${pin(roomRequirementId, blockedRoom)}`,
+      )
       .set(guest(tenantA))
       .expect(200);
 

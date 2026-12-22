@@ -80,6 +80,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
   let guardParts: ReturnType<typeof createTestBookableUntilGuard>;
   let tenantLock: InMemoryTenantLock;
   let resourceId: string;
+  let roomRequirementId: string;
 
   async function seedService(
     overrides: {
@@ -92,16 +93,17 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       maxBookingAdvanceDaysOverride?: number;
     } = {},
   ): Promise<string> {
+    const defaultRoomRequirement = ResourceRequirement.create({
+      type: ResourceType.ROOM,
+      selectionMode: 'CUSTOMER_CHOICE',
+    });
+    if (!overrides.resourceRequirements) roomRequirementId = defaultRoomRequirement.id;
     const service = new ServiceBuilder()
       .withTenantId(TENANT)
       .withName('Sala Aurora')
       .withBookingModel(overrides.bookingModel ?? 'APPOINTMENT')
       .withRequiresPickupAddress(overrides.requiresPickupAddress ?? false)
-      .withResourceRequirements(
-        overrides.resourceRequirements ?? [
-          ResourceRequirement.create({ type: ResourceType.ROOM, selectionMode: 'CUSTOMER_CHOICE' }),
-        ],
-      )
+      .withResourceRequirements(overrides.resourceRequirements ?? [defaultRoomRequirement])
       .withBookingPolicy({
         recurrenceEligible: overrides.recurrenceEligible ?? true,
         defaultApprovalMode: overrides.defaultApprovalMode ?? 'AUTO_CONFIRM',
@@ -175,7 +177,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       },
       startsOn: STARTS_ON,
       endsOn: ENDS_ON,
-      resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+      resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
       actorType: 'CUSTOMER',
       actorId: CUSTOMER_ID,
     });
@@ -205,7 +207,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       },
       startsOn: STARTS_ON,
       endsOn: ENDS_ON,
-      resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+      resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
       actorType: 'CUSTOMER',
       actorId: CUSTOMER_ID,
     });
@@ -232,7 +234,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       },
       startsOn: STARTS_ON,
       endsOn: ENDS_ON,
-      resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+      resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
       actorType: 'STAFF',
       actorId: STAFF_ID,
       bodyCustomerId: CUSTOMER_ID,
@@ -276,7 +278,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
       }),
@@ -336,7 +338,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
       }),
@@ -361,7 +363,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
       }),
@@ -386,7 +388,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
       }),
@@ -492,16 +494,6 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       expect(windows.filter((w) => w.resourceId === cameraId)).toHaveLength(5);
     });
 
-    it('refuses a pick by resource type, which two requirements make ambiguous', async () => {
-      await expect(
-        requestWith([
-          { resourceType: 'EQUIPMENT', resourceId: kitId },
-          { resourceType: 'EQUIPMENT', resourceId: cameraId },
-        ]),
-      ).rejects.toThrow(BookingResourceRequirementUnknownError);
-      expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
-    });
-
     it('refuses a requirement id that the service does not hold, writing nothing', async () => {
       await expect(
         requestWith([
@@ -521,6 +513,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
 
   describe('a bundle (several resourceRequirements)', () => {
     let equipmentId: string;
+    let bundleRoomRequirementId: string;
 
     async function seedBundle(): Promise<string> {
       const equipment = new ResourceBuilder()
@@ -529,9 +522,14 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         .build();
       await resourceRepo.save(equipment);
       equipmentId = equipment.id;
+      const roomRequirement = ResourceRequirement.create({
+        type: ResourceType.ROOM,
+        selectionMode: 'CUSTOMER_CHOICE',
+      });
+      bundleRoomRequirementId = roomRequirement.id;
       return seedService({
         resourceRequirements: [
-          ResourceRequirement.create({ type: ResourceType.ROOM, selectionMode: 'CUSTOMER_CHOICE' }),
+          roomRequirement,
           ResourceRequirement.create({ type: ResourceType.EQUIPMENT, selectionMode: 'AUTO_ANY' }),
         ],
       });
@@ -555,7 +553,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: bundleRoomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
         ...overrides,
@@ -691,7 +689,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
       }),
@@ -796,16 +794,15 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
       expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
     });
 
-    it('ignores a pick sent for a default-shape service: nothing is stored, the policy is derived', async () => {
+    it('refuses a pick sent for a default-shape service, which has no requirement to name', async () => {
       const serviceId = await seedService({ resourceRequirements: [] });
 
-      const result = await requestDefault(serviceId, {
-        resourceSelections: [{ resourceType: 'LOCATION', resourceId: locationId }],
-      });
-
-      const saved = await scheduleRepo.findById(result.id, TENANT);
-      expect(saved?.assignmentPolicy).toBe('RESOLVE_PER_OCCURRENCE');
-      expect(saved?.resourceAssignments).toEqual([]);
+      await expect(
+        requestDefault(serviceId, {
+          resourceSelections: [{ requirementId: uuidv7(), resourceId: locationId }],
+        }),
+      ).rejects.toThrow(BookingResourceRequirementUnknownError);
+      expect(await bookingRepo.findAllByTenant(TENANT)).toHaveLength(0);
     });
 
     it('counts against the per-service RESOLVE_PER_OCCURRENCE cap of 50', async () => {
@@ -859,7 +856,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         recurrence: { frequency: 'WEEKLY', daysOfWeek: ['tuesday'], startTime, durationMinutes },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
         ...overrides,
@@ -1011,7 +1008,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         },
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
         ...overrides,
@@ -1252,7 +1249,7 @@ describe('RequestRecurringBookingScheduleUseCase', () => {
         recurrence: TUESDAY_10_LOCAL,
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: roomRequirementId, resourceId }],
         actorType: 'CUSTOMER',
         actorId: CUSTOMER_ID,
         ...overrides,

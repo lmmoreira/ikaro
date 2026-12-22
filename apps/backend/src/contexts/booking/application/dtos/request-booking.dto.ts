@@ -4,7 +4,7 @@ import {
   AddressShapeSchema,
   BookingAttendeeInputSchema,
   BookingIntakeAnswersSchema,
-  ResourceSelectionSchema,
+  RequirementResourceSelectionSchema,
 } from '@ikaro/validation';
 import { PhoneNumber } from '../../../../shared/value-objects/phone-number.vo';
 import { BookingTmpPhotoPathsSchema } from '../../../../shared/utils/tmp-path-regex';
@@ -29,7 +29,7 @@ export const RequestBookingSchema = z.object({
   beforeServicePhotoUrls: BookingTmpPhotoPathsSchema.optional(),
   // CUSTOMER_CHOICE picks (M23-S01, UC-061/064/065) — bounded generously above serviceIds' own
   // cap since a bundle/legged service can need more than one entry per line.
-  resourceSelections: z.array(ResourceSelectionSchema).max(100).optional(),
+  resourceSelections: z.array(RequirementResourceSelectionSchema).max(100).optional(),
   // M23-S02 (UC-067) — required only when the basket includes a durationPolicy=CUSTOMER_SELECTED
   // service (domain-level 422, not a Zod-level requirement — see BookingQuoteService); ignored
   // otherwise.

@@ -15,6 +15,7 @@ import {
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
   makeTestQueryClient,
+  optionsEntryOf,
   renderWithIntl,
 } from '@/test-utils';
 import {
@@ -56,6 +57,9 @@ const READY: Partial<RecurringScheduleDraft> = {
   startsOn: tomorrow,
   endsOn: addIsoDays(tomorrow, 6),
 };
+
+// The one customer-chosen room requirement every service in this spec that has one shares.
+const ROOM = choiceRequirement('ROOM');
 
 function eligibleService(overrides: Partial<HotsiteServiceResponse> = {}): HotsiteServiceResponse {
   return makeHotsiteService({
@@ -120,14 +124,11 @@ const dialogTitle = (): HTMLElement | null => screen.queryByText('Descartar alte
 function roomOptions(names: readonly [string, string][]): void {
   fetchServiceResourceOptions.mockResolvedValue({
     requirements: [
-      {
-        serviceId: eligibleService().id,
-        legIndex: null,
-        resourceType: 'ROOM',
-        selectionMode: 'CUSTOMER_CHOICE',
-        requiredQuantity: 1,
-        options: names.map(([resourceId, name]) => ({ resourceId, name })),
-      },
+      optionsEntryOf(
+        ROOM,
+        names.map(([resourceId, name]) => ({ resourceId, name })),
+        eligibleService().id,
+      ),
     ],
   });
 }
@@ -356,7 +357,7 @@ describe('NewRecurringSchedulePage — unsaved changes, the review step and the 
 });
 
 describe('NewRecurringSchedulePage — the resources the form picks itself', () => {
-  const roomService = eligibleService({ resourceRequirements: [choiceRequirement('ROOM')] });
+  const roomService = eligibleService({ resourceRequirements: [ROOM] });
 
   it('resource_autopick_after_options_load_is_not_an_edit', async () => {
     roomOptions([
@@ -418,14 +419,7 @@ describe('NewRecurringSchedulePage — the resources the form picks itself', () 
     await act(async () => {
       resolveOptions({
         requirements: [
-          {
-            serviceId: roomService.id,
-            legIndex: null,
-            resourceType: 'ROOM',
-            selectionMode: 'CUSTOMER_CHOICE',
-            requiredQuantity: 1,
-            options: [{ resourceId: 'room-a', name: 'Sala Aurora' }],
-          },
+          optionsEntryOf(ROOM, [{ resourceId: 'room-a', name: 'Sala Aurora' }], roomService.id),
         ],
       });
     });

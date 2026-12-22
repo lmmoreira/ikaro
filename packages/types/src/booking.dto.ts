@@ -12,20 +12,6 @@ export interface RequirementResourceSelectionItem {
   resourceId: string;
 }
 
-// The shape that predates requirement ids, still what the recurring and reschedule
-// flows of the web send and read until TD72 Story 7 moves them over and removes it. legIndex is omitted/null for a flat (non-legged)
-// requirement; resourceType disambiguates within a bundle and is ambiguous (a 422) once a service
-// holds two requirements of one type.
-export interface ResourceSelectionItem {
-  serviceId: string;
-  legIndex?: number | null;
-  resourceType: ResourceType;
-  resourceId: string;
-}
-
-// What a booking or availability request accepts: either shape.
-export type ResourceSelectionRequestItem = RequirementResourceSelectionItem | ResourceSelectionItem;
-
 export interface BookingAttendeeInput {
   name: string;
   isMinor?: boolean;
@@ -37,7 +23,7 @@ export type BookingIntakeAnswers = Record<string, string | boolean>;
 // Request fields shared by the guest and authenticated booking requests (M23): resource picks, the
 // chosen duration, capacity, and the intake form submission.
 export interface BookingFlowRequestFields {
-  resourceSelections?: ResourceSelectionRequestItem[];
+  resourceSelections?: RequirementResourceSelectionItem[];
   durationMinutes?: number;
   participantCount?: number;
   intakeSchemaVersion?: number;
@@ -396,9 +382,12 @@ export interface StaffBookingDetailResponse {
   hasOpenException: boolean;
 }
 
-export interface RescheduleResourceSelection extends ResourceSelectionItem {
-  requirementId: string | null;
-  requirementLabel: string | null;
+// One kept pick as an availability request names it (`resourceSelections` of the availability query):
+// the service line, the requirement it fills and the resource, the three parts of the query grammar.
+export interface RescheduleResourceSelection {
+  serviceId: string;
+  requirementId: string;
+  resourceId: string;
 }
 
 export interface BookingRescheduleKeptPick {
@@ -417,8 +406,6 @@ export interface BookingRescheduleKeptPick {
 export interface BookingRescheduleOptions {
   eligibleUntil: string;
   serviceIds: string[];
-  // The legacy by-type fields stay until Story 6 moves the web to requirement ids and Story 7
-  // removes them; the requirement id and label are added next to them.
   resourceSelections: RescheduleResourceSelection[];
   durationMinutes: number | null;
   window: { minAdvanceHours: number; maxAdvanceDays: number };

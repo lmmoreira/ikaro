@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { RecurringBookingScheduleListItem } from '@ikaro/types';
+import type {
+  RecurringBookingScheduleListItem,
+  RecurringScheduleResourceAssignment,
+} from '@ikaro/types';
 import {
   buildResourceRows,
   isApprovalHoldExpired,
@@ -11,8 +14,18 @@ import type { EditableRequirement } from '@/features/booking/model/editable-serv
 function requirement(
   type: EditableRequirement['type'],
   selectionMode: EditableRequirement['selectionMode'],
+  identity: { id?: string; label?: string | null } = {},
 ): EditableRequirement {
-  return { type, selectionMode, resourcePoolIds: null, requiredQuantity: 1 };
+  return { type, selectionMode, resourcePoolIds: null, requiredQuantity: 1, ...identity };
+}
+
+function pick(
+  resourceType: RecurringScheduleResourceAssignment['resourceType'],
+  resourceId: string,
+  requirementId: string | null = null,
+  requirementLabel: string | null = null,
+): RecurringScheduleResourceAssignment {
+  return { resourceType, resourceId, requirementId, requirementLabel };
 }
 
 function schedule(
@@ -127,71 +140,125 @@ describe('buildResourceRows', () => {
   it('draws the picked resource for a CUSTOMER_CHOICE requirement', () => {
     const rows = buildResourceRows(
       [requirement('ROOM', 'CUSTOMER_CHOICE')],
-      [{ resourceType: 'ROOM', resourceId: 'room-1', requirementId: null, requirementLabel: null }],
+      [pick('ROOM', 'room-1')],
     );
 
-    expect(rows).toEqual([{ kind: 'picked', type: 'ROOM', resourceId: 'room-1' }]);
+    expect(rows).toEqual([
+      {
+        kind: 'picked',
+        type: 'ROOM',
+        requirementId: null,
+        label: null,
+        resourceId: 'room-1',
+      },
+    ]);
   });
 
   it('draws one row per requirement of a bundle, in the service order', () => {
     const rows = buildResourceRows(
       [
-        requirement('ROOM', 'CUSTOMER_CHOICE'),
-        requirement('EQUIPMENT', 'CUSTOMER_CHOICE'),
-        requirement('STAFF', 'AUTO_ANY'),
+        requirement('ROOM', 'CUSTOMER_CHOICE', { id: 'req-room', label: null }),
+        requirement('EQUIPMENT', 'CUSTOMER_CHOICE', { id: 'req-eq', label: 'Lighting kit' }),
+        requirement('STAFF', 'AUTO_ANY', { id: 'req-staff', label: null }),
       ],
-      [
-        {
-          resourceType: 'EQUIPMENT',
-          resourceId: 'eq-1',
-          requirementId: null,
-          requirementLabel: null,
-        },
-        { resourceType: 'ROOM', resourceId: 'room-1', requirementId: null, requirementLabel: null },
-      ],
+      [pick('EQUIPMENT', 'eq-1', 'req-eq', 'Lighting kit'), pick('ROOM', 'room-1', 'req-room')],
     );
 
     expect(rows).toEqual([
-      { kind: 'picked', type: 'ROOM', resourceId: 'room-1' },
-      { kind: 'picked', type: 'EQUIPMENT', resourceId: 'eq-1' },
-      { kind: 'automatic', type: 'STAFF' },
+      {
+        kind: 'picked',
+        type: 'ROOM',
+        requirementId: 'req-room',
+        label: null,
+        resourceId: 'room-1',
+      },
+      {
+        kind: 'picked',
+        type: 'EQUIPMENT',
+        requirementId: 'req-eq',
+        label: 'Lighting kit',
+        resourceId: 'eq-1',
+      },
+      { kind: 'automatic', type: 'STAFF', requirementId: 'req-staff', label: null },
     ]);
   });
 
   it('marks an AUTO_FUNGIBLE_POOL requirement as automatic', () => {
     expect(buildResourceRows([requirement('EQUIPMENT', 'AUTO_FUNGIBLE_POOL')], [])).toEqual([
-      { kind: 'automatic', type: 'EQUIPMENT' },
+      { kind: 'automatic', type: 'EQUIPMENT', requirementId: null, label: null },
     ]);
   });
 
-  it('gives two requirements of the same type their picks in requirement order', () => {
+  it('gives two same-type requirements each its own pick by requirement id, whatever the order', () => {
     const rows = buildResourceRows(
-      [requirement('STAFF', 'CUSTOMER_CHOICE'), requirement('STAFF', 'CUSTOMER_CHOICE')],
       [
-        {
-          resourceType: 'STAFF',
-          resourceId: 'staff-1',
-          requirementId: null,
-          requirementLabel: null,
-        },
-        {
-          resourceType: 'STAFF',
-          resourceId: 'staff-2',
-          requirementId: null,
-          requirementLabel: null,
-        },
+        requirement('EQUIPMENT', 'CUSTOMER_CHOICE', { id: 'req-kit', label: 'Lighting kit' }),
+        requirement('EQUIPMENT', 'CUSTOMER_CHOICE', { id: 'req-camera', label: 'Studio camera' }),
+      ],
+      [
+        pick('EQUIPMENT', 'camera-1', 'req-camera', 'Studio camera'),
+        pick('EQUIPMENT', 'kit-1', 'req-kit', 'Lighting kit'),
       ],
     );
 
-    expect(rows).toEqual([
-      { kind: 'picked', type: 'STAFF', resourceId: 'staff-1' },
-      { kind: 'picked', type: 'STAFF', resourceId: 'staff-2' },
+    expect(rows.map((row) => [row.requirementId, row.label, row.kind])).toEqual([
+      ['req-kit', 'Lighting kit', 'picked'],
+      ['req-camera', 'Studio camera', 'picked'],
     ]);
+    expect(rows.map((row) => (row.kind === 'picked' ? row.resourceId : null))).toEqual([
+      'kit-1',
+      'camera-1',
+    ]);
+  });
+
+  it('gives an exact-id pick to its own requirement before an id-less leftover of the same type', () => {
+    const rows = buildResourceRows(
+      [
+        requirement('EQUIPMENT', 'CUSTOMER_CHOICE', { id: 'req-kit', label: 'Lighting kit' }),
+        requirement('EQUIPMENT', 'CUSTOMER_CHOICE', { id: 'req-camera', label: 'Studio camera' }),
+      ],
+      [pick('EQUIPMENT', 'old-1'), pick('EQUIPMENT', 'camera-1', 'req-camera', 'Studio camera')],
+    );
+
+    expect(rows.map((row) => [row.requirementId, row.kind])).toEqual([
+      ['req-kit', 'picked'],
+      ['req-camera', 'picked'],
+    ]);
+    expect(rows.map((row) => (row.kind === 'picked' ? row.resourceId : null))).toEqual([
+      'old-1',
+      'camera-1',
+    ]);
+  });
+
+  it('matches a pick that names no requirement by its type', () => {
+    const rows = buildResourceRows(
+      [requirement('ROOM', 'CUSTOMER_CHOICE', { id: 'req-room', label: 'Studio room' })],
+      [pick('ROOM', 'room-1')],
+    );
+
+    expect(rows).toEqual([
+      {
+        kind: 'picked',
+        type: 'ROOM',
+        requirementId: 'req-room',
+        label: 'Studio room',
+        resourceId: 'room-1',
+      },
+    ]);
+  });
+
+  it('never gives a pick of another type to a requirement with no id', () => {
+    const rows = buildResourceRows(
+      [requirement('STAFF', 'CUSTOMER_CHOICE')],
+      [pick('ROOM', 'room-1')],
+    );
+
+    expect(rows).toEqual([{ kind: 'automatic', type: 'STAFF', requirementId: null, label: null }]);
   });
 
   it('falls back to automatic when a CUSTOMER_CHOICE requirement has no stored pick', () => {
     expect(buildResourceRows([requirement('ROOM', 'CUSTOMER_CHOICE')], [])).toEqual([
-      { kind: 'automatic', type: 'ROOM' },
+      { kind: 'automatic', type: 'ROOM', requirementId: null, label: null },
     ]);
   });
 });

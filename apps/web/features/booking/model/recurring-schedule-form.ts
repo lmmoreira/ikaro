@@ -172,8 +172,8 @@ export function earliestStartDate(now: Date, timezone: string): string {
 /**
  * The exact `POST /recurring-booking-schedules` body. The server derives the assignment policy from
  * the service, so the body only carries the customer's picks for the `CUSTOMER_CHOICE`
- * requirements, one entry each, keyed by that requirement's resource type (a flat service has one
- * requirement per type, so the type identifies it; TD49 Story 0 and 2).
+ * requirements, one entry each, keyed by that requirement's id (a service can hold several
+ * requirements of one type; TD49 Story 0 and 2, TD72).
  */
 export function buildCreateRequest(
   draft: RecurringScheduleDraft,
@@ -182,11 +182,11 @@ export function buildCreateRequest(
 ): CreateRecurringBookingScheduleRequest {
   // All picks or none: the request never carries a partial set.
   const picks = choiceRequirements(service).map((line) => ({
-    resourceType: line.type,
+    requirementId: line.requirementId,
     resourceId: draft.resourceIds[line.choiceIndex] ?? null,
   }));
-  const resourceSelections = picks.flatMap(({ resourceType, resourceId }) =>
-    resourceId === null ? [] : [{ resourceType, resourceId }],
+  const resourceSelections = picks.flatMap(({ requirementId, resourceId }) =>
+    resourceId === null ? [] : [{ requirementId, resourceId }],
   );
   const complete = resourceSelections.length === picks.length;
   return {

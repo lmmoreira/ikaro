@@ -23,8 +23,8 @@ flowchart TD
     Detail --> StatusBranch{"Status?"}
     Detail -->|"has an open 'Reservas a resolver' entry (M23-S46)"| Marked["banner 'Precisa de decisão' (03j / 03k):<br/>MANAGER → decision panel Reatribuir · Reagendar · Cancelar<br/>STAFF → 'Peça a um gerente', no actions<br/>(see manager/scheduling-exceptions.md)"]
 
-    Detail -->|"service with two requirements of one type (TD72 Story 7)"| TwoEq["resources card: one labelled row per requirement<br/>(03l-booking-detail-two-equipment — gap, td/TD72 Story 7)"]:::gap
-    Marked -->|"MANAGER → Reatribuir (TD72 Story 2 + 7)"| ReassignTwo["sheet lists only the pool of the requirement the source resource filled<br/>(03m-reassign-two-equipment — gap)"]:::gap
+    Detail -->|"service with two requirements of one type (TD72 Story 7)"| TwoEq["resources card: one labelled row per requirement<br/>(03l-booking-detail-two-equipment — built, TD72 Story 7)"]:::existing
+    Marked -->|"MANAGER → Reatribuir (TD72 Story 2 + 7)"| ReassignTwo["sheet lists only the pool of the requirement the source resource filled<br/>(03m-reassign-two-equipment — built)"]:::existing
 
     StatusBranch -->|"PENDING / INFO_REQUESTED"| ActionChoice{"Ação"}
 
@@ -97,10 +97,10 @@ flowchart TD
 | Admin cancel bottom sheet | `AdminCancelBookingSheet` within `BookingDetailPage` | M13 | ✅ Done |
 | Reschedule screen | `RescheduleBookingPage` (reuses UC-011 availability calendar) | M13 | ✅ Done |
 | Reschedule slot-conflict state | inline within `RescheduleBookingPage` | M13 | ✅ Done |
-| Booking detail, two same-type resources | `BookingResourcesCard` (rows labelled `{type} · {label}`) — prototype `03l` | TD72 Story 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
-| Reassign sheet, two same-type requirements | `ReassignSheet` (candidates from the source requirement's pool) — prototype `03m` | TD72 Story 2 + 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
-| Recurring request approval, two same-type requirements | `RecurringScheduleRequestSummary` / `buildResourceRows` (by requirement id) — prototype `08c` | TD72 Story 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
-| New recurring schedule, two same-type requirements | `NewRecurringScheduleResources` / `ResourceFields` / `buildResourceRecap` (by requirement id) — prototype `09d` | TD72 Story 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| Booking detail, two same-type resources | `BookingResourcesCard` (rows labelled `{type} · {label}`) — prototype `03l` | TD72 Story 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| Reassign sheet, two same-type requirements | `ReassignSheet` (candidates from the source requirement's pool) — prototype `03m` | TD72 Story 2 + 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| Recurring request approval, two same-type requirements | `RecurringScheduleRequestSummary` / `buildResourceRows` (by requirement id) — prototype `08c` | TD72 Story 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| New recurring schedule, two same-type requirements | `NewRecurringScheduleResources` / `ResourceFields` / `buildResourceRecap` (by requirement id) — prototype `09d` | TD72 Story 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
 
 ## Open questions / gaps
 
@@ -117,7 +117,7 @@ flowchart TD
 - [x] **Reschedule calendar reuse** — does `RescheduleBookingPage` reuse the guest/customer booking flow's `AvailabilityCarousel` + `SlotPicker` (UC-011), or does staff need a simplified version? — **Resolved.** Confirmed reused; reschedule duration is frozen at the existing booking's `totalDurationMins` (no basket/duration recompute) (`M13-S19`).
 - [x] **Admin cancel reason validation** — backend `CancelBookingAsAdminBody.reason` is optional with no minimum length (unlike UC-004 Reject's required ≥10 chars). — **Resolved.** Genuinely optional, no minimum length, confirmed against `CancelBookingAsAdminBody` (`M13-S19`).
 - [ ] **Cancel vs. Reschedule entry point** — does the Detail page show both "Cancelar" and "Reagendar" as equally-weighted buttons, or is one primary and the other a secondary/menu action (to avoid accidental cancellation of a confirmed booking)?
-- [x] **TD72 — row label format (settled 2026-12-16).** Every screen and the TD use "{type} · {label}" when a requirement has a label, and only the type otherwise; whether the type prefix shows only when a type repeats stays open for TD72 Story 7 discovery.
+- [x] **TD72 — row label format (settled 2026-12-16).** Every screen and the TD use "{type} · {label}" when a requirement has a label, and only the type otherwise; the type prefix is always shown on a labelled row (decided at TD72 Story 7 discovery, 2026-12-22).
 - [ ] **TD72 — the Reatribuir sheet does not name the requirement.** `03m` draws the built `ReassignSheet` unchanged. With two same-type requirements and several open entries on one booking, the decision panel button reads "Reatribuir {resource}" from `entry.booking.resourceName`, which two same-type resources may not tell apart; decide at Story 2/7 whether the entry carries the requirement label.
 
 ## Prototype
@@ -160,10 +160,10 @@ Folder: `staff/prototypes/agenda/`
 | `00d-agenda-precisa-decisao.html` | A fila com o selo "Precisa de decisão" em três cards (Precisa de ação, Hoje, Próximos dias); a reserva continua na fila, ganha o selo e **perde as ações rápidas** (Aprovar, Marcar concluído); a barra lateral do gerente mostra "Reservas a resolver" logo abaixo de "Agenda" | UC-073 · UC-077 | M23-S46 | ✅ Criado |
 | `03j-booking-detail-precisa-decisao.html` | Detalhe de uma reserva aprovada com o aviso laranja "Esta reserva precisa de uma decisão" e, ao lado (barra no celular), o **painel de decisão** do gerente: Reatribuir, Reagendar e Cancelar (as mesmas três ações de Reservas a resolver, para esta reserva); as ações normais (concluir, não compareceu) não aparecem. Redesenhada em 2026-10-15: o botão "Abrir Reservas a resolver" foi removido | UC-073 · UC-077 | M23-S46 | ✅ Criado |
 | `03k-booking-detail-precisa-decisao-staff.html` | O mesmo aviso para a equipe: sem link e sem painel de decisão (a ação é do gerente), "Peça a um gerente para resolver" | UC-073 · UC-077 | M23-S46 | ✅ Criado |
-| `03l-booking-detail-two-equipment.html` | Booking detail APPROVED for a service with two `EQUIPMENT` requirements: the "Recursos reservados" card shows one row per requirement, labelled "{type} · {label}" (Profissional · Fotógrafo, Sala, Equipamento · Kit de iluminação, Equipamento · Câmera do estúdio) | UC-008 · UC-009 | TD72 Story 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
-| `03m-reassign-two-equipment.html` | The booking-detail decision panel with the Reatribuir sheet open: candidates are the pool of the requirement the deactivated resource filled (Kit LED painel), never the other requirement's pool | UC-073 · UC-077 | TD72 Story 2 + 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
-| `08c-recurring-approval-two-equipment.html` | Detail of a recurring-schedule request whose service has two `EQUIPMENT` requirements: one resource row per requirement under its label | UC-071 | TD72 Story 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
-| `09d-new-recurrence-two-equipment.html` | Staff new recurring pattern for a service with two `EQUIPMENT` requirements, each with its own pool (variants `#two-equipment`, `#missing-pick`, `#empty-pool`); pills as built | UC-070 | TD72 Story 7 | GAP — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| `03l-booking-detail-two-equipment.html` | Booking detail APPROVED for a service with two `EQUIPMENT` requirements: the "Recursos reservados" card shows one row per requirement, labelled "{type} · {label}" (Profissional · Fotógrafo, Sala, Equipamento · Kit de iluminação, Equipamento · Câmera do estúdio) | UC-008 · UC-009 | TD72 Story 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| `03m-reassign-two-equipment.html` | The booking-detail decision panel with the Reatribuir sheet open: candidates are the pool of the requirement the deactivated resource filled (Kit LED painel), never the other requirement's pool | UC-073 · UC-077 | TD72 Story 2 + 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| `08c-recurring-approval-two-equipment.html` | Detail of a recurring-schedule request whose service has two `EQUIPMENT` requirements: one resource row per requirement under its label | UC-071 | TD72 Story 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
+| `09d-new-recurrence-two-equipment.html` | Staff new recurring pattern for a service with two `EQUIPMENT` requirements, each with its own pool (variants `#two-equipment`, `#missing-pick`, `#empty-pool`); pills as built | UC-070 | TD72 Story 7 | Built — td/TD72-MULTIPLE-SAME-TYPE-RESOURCE-REQUIREMENTS.md Story 7 |
 | `11-filtro-flutuante.html` | The floating filter movable to any of the four corners: `#cantos` (the pill in each corner, popover toward the centre, drag demo), `#posicao` (the "Posição" row in the popover), `#mobile` (bottom corners clear the bottom nav). Drawn for the Agenda's "Filtrar agenda"; Horários' stacked pair is `horarios/10-filtros-flutuantes.html` | — | M23-S50 | ✅ Criado (M23-S50) |
 | `01e-acao-falhou.html` | **TD57-S12.** Approve, reject, request-info or cancel fails: the message sits **under the buttons in the action pane** (desktop sticky; the fixed mobile bar carries it above its buttons), replacing today's red card at the top of the page. A validation error from a sheet stays inside the sheet | UC-003/004/005/008 | TD57-S12 | ✅ Criado |
 | `04c-concluir-erro.html` | **TD57-S12.** Mark-complete failure under the buttons of the action rail (`MarkCompleteActionRail`) | UC-009 | TD57-S12 | ✅ Criado |
@@ -177,7 +177,7 @@ When this audit was written the staff detail (`BookingDetailMain.tsx`) rendered 
 
 | Card (screen) | Fields | Where the data comes from |
 |---|---|---|
-| Recursos reservados (`?forma=recurso\|pacote`) | One row per requirement, labelled by resource type; name when there is a resource (tag "escolhido pelo cliente" / "atribuído pelo sistema"), "Do conjunto" for a fungible pool | `resources` (`BookingLineResourceEntry[]`) in `StaffBookingDetailResponse`; the list card has `assignedResources`. Source for every status, a cancelled or rejected booking included: the latest `booking_line_resource_assignments` row per slot (the audit table a cancel does not delete), through a query beside `LATEST_RESOURCE_ASSIGNMENTS_SQL` that also returns line, leg and quantity position (M23-S47 decision 2) |
+| Recursos reservados (`?forma=recurso\|pacote`) | One row per requirement, labelled by resource type, or "{type} · {label}" when the requirement has a label (TD72 Story 7); name when there is a resource (tag "escolhido pelo cliente" / "atribuído pelo sistema"), "Do conjunto" for a fungible pool | `resources` (`BookingLineResourceEntry[]`) in `StaffBookingDetailResponse`; the list card has `assignedResources`. Source for every status, a cancelled or rejected booking included: the latest `booking_line_resource_assignments` row per slot (the audit table a cancel does not delete), through a query beside `LATEST_RESOURCE_ASSIGNMENTS_SQL` that also returns line, leg and quantity position (M23-S47 decision 2) |
 | Trajeto (`?forma=trajeto`) | One numbered step per leg: leg name, start–end, and every resource of the leg beneath it | `itinerary` (`BookingItineraryLeg[]`, one entry per resource of a leg) in `StaffBookingDetailResponse`; the web groups the entries by `lineId` + `legIndex` into one step per leg (`groupItineraryByLeg`, TD51-S04). Leg order and resources come from the assignments; the leg times come from `resource_occupancy` and exist only while those rows do (never after a cancel or reject, and not after the 90-day purge): such a leg is drawn without a time (`03i`) |
 | Participantes (`?forma=formulario`) | `participantCount`, `attendees` (name, minor) | `participantCount` and `attendees` in `StaffBookingDetailResponse` |
 | Formulário de entrada (`?forma=formulario\|equipe`) | Answers by question, schema version, consent date; "não coletado" for a staff-created booking | `intake` (`StaffBookingDetailIntake`, with the consent data) in `StaffBookingDetailResponse` |
@@ -210,6 +210,7 @@ Built by M23-S47 (the "Cobrança" and "Duração escolhida" rows excluded, see t
 ```mermaid
 flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
+    classDef existing fill:#e6ffe6,stroke:#3a3
 
     Fila["/dashboard/bookings<br/>Agenda — 'Precisa de ação'<br/>cards 'Recorrência' + balão 'Filtrar agenda'<br/>(00-agenda)"] -->|"'Ver pedido'"| Pedido["✅ detalhe do pedido<br/>(08-recurring-schedule-approval)"]
     Pedido -->|"'Aprovar recorrência' → confirmar"| ApAprova(("POST …/approve"))
@@ -222,16 +223,17 @@ flowchart TD
     ApRecusa -->|"200"| R2["✅ recusada (08b #recusada)"]
     ApRecusa -->|"409 / rede"| R4
     R3 -->|"'Voltar ao pedido'"| Pedido
-    Pedido -->|"serviço com dois requisitos do mesmo tipo (TD72 Story 7)"| PedidoDois["linha por requisito, sob o rótulo<br/>(08c-recurring-approval-two-equipment — gap)"]:::gap
+    Pedido -->|"serviço com dois requisitos do mesmo tipo (TD72 Story 7)"| PedidoDois["linha por requisito, sob o rótulo<br/>(08c-recurring-approval-two-equipment — built)"]:::existing
 ```
 
 ```mermaid
 flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
+    classDef existing fill:#e6ffe6,stroke:#3a3
 
     Agenda["/dashboard/bookings<br/>Agenda — botão '+ Novo' (real, shipped)"] -->|"menu: Recorrência"| Cliente["escolher cliente<br/>(09-escolher-cliente ?type=recurring, M23-S40)"]
     Cliente -->|"busca e seleciona (só cliente cadastrado)"| Padrao["padrão para o cliente<br/>(09b-nova-recorrencia-padrao — variantes por forma de serviço)"]
-    Padrao -->|"serviço com dois requisitos do mesmo tipo (TD72 Story 7)"| PadraoDois["um grupo por requisito, título 'Equipamento · rótulo'<br/>(09d-new-recurrence-two-equipment — gap; #missing-pick, #empty-pool)"]:::gap
+    Padrao -->|"serviço com dois requisitos do mesmo tipo (TD72 Story 7)"| PadraoDois["um grupo por requisito, título 'Equipamento · rótulo'<br/>(09d-new-recurrence-two-equipment — built; #missing-pick, #empty-pool)"]:::existing
     Padrao -->|"nenhum serviço qualifica"| SemServ["lista vazia<br/>(09b #sem-servicos / #sem-elegivel)"]
     Padrao -->|"'Criar recorrência'"| Envio(("POST /recurring-booking-schedules<br/>com customerId"))
     Padrao -->|"'Trocar cliente'"| Cliente
@@ -257,6 +259,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
+    classDef existing fill:#e6ffe6,stroke:#3a3
 
     Agenda["/dashboard/bookings<br/>Agenda — botão '+ Novo'<br/>(00-agenda)"] -->|"menu: Agendamento"| Quem["escolher o cliente<br/>Cliente cadastrado | Novo contato<br/>(09-escolher-cliente)"]
     Agenda -->|"menu: Recorrência"| Quem
@@ -277,6 +280,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
+    classDef existing fill:#e6ffe6,stroke:#3a3
 
     Det["/dashboard/bookings/:id<br/>Detalhe APPROVED (real, shipped)<br/>03-booking-detail-approved"] -->|"Antes do fim do atendimento"| Desat["ação desativada + dica<br/>(03c)"]
     Det -->|"'Marcar não compareceu' (após o fim)"| Sheet["bottom sheet, motivo opcional<br/>(03 — sheet)"]
@@ -335,6 +339,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     classDef gap stroke:#f00,stroke-dasharray: 5 5,fill:#fee
+    classDef existing fill:#e6ffe6,stroke:#3a3
 
     Pill["Pill 'Filtrar agenda'<br/>(bottom-right by default)"] -->|"click / tap"| Pop["Popover opens toward the centre<br/>(11 #cantos)"]
     Pill -->|"drag past threshold, release"| Snap["Snaps to the nearest corner<br/>(11 #cantos)"]

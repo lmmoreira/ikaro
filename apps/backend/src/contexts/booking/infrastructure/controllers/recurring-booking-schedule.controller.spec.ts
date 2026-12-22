@@ -1,6 +1,7 @@
 import { createTestBookableUntilGuard } from '../../../../test/infrastructure/test-bookable-until-guard';
 import { InMemoryFutureCommitmentExceptionRepository } from '../../../../test/repositories/booking/in-memory-future-commitment-exception.repository';
-import { HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
+import { ZodValidationPipe } from '@ikaro/nestjs-http';
 import { InMemoryEventBus } from '../../../../test/infrastructure/in-memory-event-bus';
 import { InMemoryTransactionManager } from '../../../../test/infrastructure/in-memory-transaction-manager';
 import { InMemoryTenantLock } from '../../../../test/infrastructure/in-memory-tenant-lock';
@@ -29,6 +30,7 @@ import { GetRecurringBookingScheduleUseCase } from '../../application/use-cases/
 import { EndRecurringBookingScheduleUseCase } from '../../application/use-cases/end-recurring-booking-schedule.use-case';
 import { ApproveRecurringBookingScheduleUseCase } from '../../application/use-cases/approve-recurring-booking-schedule.use-case';
 import { RejectRecurringBookingScheduleUseCase } from '../../application/use-cases/reject-recurring-booking-schedule.use-case';
+import { RequestRecurringBookingScheduleSchema } from '../../application/dtos/request-recurring-booking-schedule.dto';
 import { RecurringBookingScheduleController } from './recurring-booking-schedule.controller';
 
 const TENANT_ID = '00000000-0000-7000-8000-000000000001';
@@ -45,7 +47,9 @@ describe('RecurringBookingScheduleController', () => {
   let bookingRepo: InMemoryBookingRepository;
   let controller: RecurringBookingScheduleController;
   let pendingServiceId: string;
+  let pendingRequirementId: string;
   let resourceId: string;
+  let requirementId: string;
   let serviceId: string;
 
   beforeEach(async () => {
@@ -69,21 +73,27 @@ describe('RecurringBookingScheduleController', () => {
     await resourceRepo.save(resource);
     resourceId = resource.id;
 
+    const roomRequirement = ResourceRequirement.create({
+      type: ResourceType.ROOM,
+      selectionMode: 'CUSTOMER_CHOICE',
+    });
+    requirementId = roomRequirement.id;
     const service = new ServiceBuilder()
       .withTenantId(TENANT_ID)
-      .withResourceRequirements([
-        ResourceRequirement.create({ type: ResourceType.ROOM, selectionMode: 'CUSTOMER_CHOICE' }),
-      ])
+      .withResourceRequirements([roomRequirement])
       .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'AUTO_CONFIRM' })
       .build();
     await serviceRepo.save(service);
     serviceId = service.id;
 
+    const manualRequirement = ResourceRequirement.create({
+      type: ResourceType.ROOM,
+      selectionMode: 'CUSTOMER_CHOICE',
+    });
+    pendingRequirementId = manualRequirement.id;
     const manualService = new ServiceBuilder()
       .withTenantId(TENANT_ID)
-      .withResourceRequirements([
-        ResourceRequirement.create({ type: ResourceType.ROOM, selectionMode: 'CUSTOMER_CHOICE' }),
-      ])
+      .withResourceRequirements([manualRequirement])
       .withBookingPolicy({ recurrenceEligible: true, defaultApprovalMode: 'MANUAL_APPROVAL' })
       .build();
     await serviceRepo.save(manualService);
@@ -164,7 +174,7 @@ describe('RecurringBookingScheduleController', () => {
           startTime: '10:00',
           durationMinutes: 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId, resourceId }],
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
       });
@@ -182,7 +192,7 @@ describe('RecurringBookingScheduleController', () => {
             startTime: '10:00',
             durationMinutes: 60,
           },
-          resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+          resourceSelections: [{ requirementId, resourceId }],
           startsOn: STARTS_ON,
           endsOn: ENDS_ON,
         })
@@ -190,6 +200,36 @@ describe('RecurringBookingScheduleController', () => {
 
       expect(err).toBeInstanceOf(HttpException);
       expect((err as HttpException).getStatus()).toBe(400);
+    });
+  });
+
+  describe('the request body pipe', () => {
+    const pipe = new ZodValidationPipe(RequestRecurringBookingScheduleSchema);
+    const body = (resourceSelections: unknown[]) => ({
+      serviceId: '00000000-0000-7000-8000-000000000099',
+      recurrence: {
+        frequency: 'WEEKLY',
+        daysOfWeek: ['tuesday'],
+        startTime: '10:00',
+        durationMinutes: 60,
+      },
+      resourceSelections,
+      startsOn: STARTS_ON,
+      endsOn: ENDS_ON,
+    });
+
+    it('accepts a pick by requirement id', () => {
+      expect(() =>
+        pipe.transform(
+          body([{ requirementId: '00000000-0000-7000-8000-000000000098', resourceId }]),
+        ),
+      ).not.toThrow();
+    });
+
+    it('rejects the legacy { resourceType, resourceId } pick with a 400', () => {
+      const attempt = () => pipe.transform(body([{ resourceType: 'ROOM', resourceId }]));
+
+      expect(attempt).toThrow(BadRequestException);
     });
   });
 
@@ -268,7 +308,7 @@ describe('RecurringBookingScheduleController', () => {
         startTime: '10:00',
         durationMinutes: 60,
       },
-      resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+      resourceSelections: [{ requirementId, resourceId }],
       startsOn: STARTS_ON,
       endsOn: ENDS_ON,
     });
@@ -331,7 +371,7 @@ describe('RecurringBookingScheduleController', () => {
           startTime: '10:00',
           durationMinutes: 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId, resourceId }],
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
       });
@@ -351,7 +391,7 @@ describe('RecurringBookingScheduleController', () => {
           startTime: '10:00',
           durationMinutes: 60,
         },
-        resourceSelections: [{ resourceType: 'ROOM', resourceId }],
+        resourceSelections: [{ requirementId: pendingRequirementId, resourceId }],
         startsOn: STARTS_ON,
         endsOn: ENDS_ON,
       });

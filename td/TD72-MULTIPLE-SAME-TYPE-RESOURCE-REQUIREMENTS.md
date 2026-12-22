@@ -701,7 +701,7 @@ Locked at discovery (2026-12-22); commit order inside the one PR: (1) public pro
 
 ## Open decisions (resolved at each story's `/story-discovery`, not here)
 
-1. **Label rules:** the display form is settled as "<tipo> · <rótulo>" when a label exists and the type alone otherwise (whether the type prefix shows only when a type repeats stays open); required for every requirement, or only when a type repeats; the default label for a migrated row (a neutral per-type name vs. the tenant's locale); a uniqueness scope.
+1. **Label rules (closed):** the display form is "<tipo> · <rótulo>" whenever a label exists, the type alone otherwise, and the type always shows on a labelled row (Story 7 discovery); the label is required only when a type repeats and optional for a lone requirement (Story 4); a migrated row gets no label (Story 0, no backfill); uniqueness is per service-or-leg and type, trimmed and case-insensitive (Story 4).
 2. **Caps:** the proposed 4 per type and 8 per service or leg.
 3. **Legacy pick window:** how many releases the type-based pick and availability grammar are still accepted, and whether an ambiguous one is a 422.
 4. **Assignment snapshot:** whether `resource_occupancy` also carries `requirement_id`, and whether `booking_line_resource_assignments.requirement_id` is a plain denormalised column or has a composite FK (edited-away requirements must not break old bookings).

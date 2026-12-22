@@ -3,7 +3,8 @@ import { GetAvailabilitySummarySchema } from './get-availability-summary.dto';
 
 const serviceId = '0198a000-0000-7000-8000-000000000001';
 const resourceId = '0198a000-0000-7000-8000-000000000002';
-const selections = `${serviceId}:-:STAFF:${resourceId}`;
+const requirementId = '0198a000-0000-7000-8000-000000000003';
+const selections = `${serviceId}:${requirementId}:${resourceId}`;
 
 describe('availability query schemas (M23-S29)', () => {
   describe.each([
@@ -26,7 +27,7 @@ describe('availability query schemas (M23-S29)', () => {
       expect(result.success).toBe(true);
       expect(result.data).toMatchObject({
         durationMinutes: 90,
-        resourceSelections: [{ serviceId, legIndex: null, resourceType: 'STAFF', resourceId }],
+        resourceSelections: [{ requirementId, resourceId }],
       });
     });
 
@@ -42,6 +43,12 @@ describe('availability query schemas (M23-S29)', () => {
       const result = schema.safeParse({ ...base, resourceId, resourceSelections: selections });
 
       expect(result.success).toBe(false);
+    });
+
+    it('rejects the removed four-part by-type grammar', () => {
+      const legacy = `${serviceId}:-:STAFF:${resourceId}`;
+
+      expect(schema.safeParse({ ...base, resourceSelections: legacy }).success).toBe(false);
     });
 
     it('rejects a malformed resourceSelections item and a non-positive duration', () => {

@@ -235,6 +235,7 @@
       "reselectHint": "Escolha novamente. Seus serviços e as demais escolhas foram mantidos.",
       "serviceLine": "{name} — {price} — {duration}",
       "takenIn": "Já escolhida em {label}",
+      "rowLabeled": "{type} · {label}",
       "repickSection": "Escolha novamente nesta seção."
     },
     "intake": {
@@ -262,8 +263,7 @@
     "submitted": {
       "heading": "Detalhes da sua solicitação",
       "confirmedHeading": "Detalhes do seu agendamento",
-      "total": "Total",
-      "resourceLabeled": "{type} · {label}"
+      "total": "Total"
     },
     "duration": {
       "heading": "Por quanto tempo?",
@@ -2961,6 +2961,7 @@
       "resourceTypeSTAFF": "Profissional",
       "resourceTypeROOM": "Sala",
       "resourceTypeEQUIPMENT": "Equipamento",
+      "resourceRowLabeled": "{type} · {label}",
       "resolvedPerOccurrence": "Resolvido a cada ocorrência",
       "resourceNameUnknown": "Nome indisponível",
       "whatHappens": "O que acontece",

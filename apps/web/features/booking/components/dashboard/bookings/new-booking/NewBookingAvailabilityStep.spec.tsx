@@ -71,14 +71,14 @@ describe('NewBookingAvailabilityStep', () => {
   it('forwards the resource picks and the chosen duration to the availability reads', () => {
     renderStep({
       selectedDate: '2026-06-15',
-      resourceSelections: [{ serviceId: 'svc-1', resourceType: 'STAFF', resourceId: 'r-1' }],
+      resourceSelections: [{ serviceId: 'svc-1', requirementId: 'req-1', resourceId: 'r-1' }],
       durationMinutes: 90,
     });
 
     expect(carousel).toHaveBeenLastCalledWith(
       expect.objectContaining({
         durationMinutes: 90,
-        resourceSelections: [{ serviceId: 'svc-1', resourceType: 'STAFF', resourceId: 'r-1' }],
+        resourceSelections: [{ serviceId: 'svc-1', requirementId: 'req-1', resourceId: 'r-1' }],
       }),
     );
   });

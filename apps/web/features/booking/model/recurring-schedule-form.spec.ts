@@ -6,6 +6,7 @@ import {
   choiceRequirement,
   hotsiteServiceBookingDefaults,
   makeHotsiteService,
+  optionsEntryOf,
   storedLocationRequirement,
 } from '@/test-utils';
 import {
@@ -118,7 +119,13 @@ describe('requirement lines', () => {
   );
 
   it('positions the customer-chosen requirements among all of them', () => {
-    expect(requirementLines(bundle)).toEqual([
+    expect(
+      requirementLines(bundle).map(({ type, selectionMode, choiceIndex }) => ({
+        type,
+        selectionMode,
+        choiceIndex,
+      })),
+    ).toEqual([
       { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', choiceIndex: 0 },
       { type: 'ROOM', selectionMode: 'AUTO_ANY', choiceIndex: null },
       { type: 'EQUIPMENT', selectionMode: 'CUSTOMER_CHOICE', choiceIndex: 1 },
@@ -143,20 +150,14 @@ describe('requirement lines', () => {
     expect(isBundleForm(eligibleService())).toBe(false);
   });
 
-  it("reads the options entry of the requirement's resource type", () => {
-    const entry = (resourceType: 'STAFF' | 'EQUIPMENT', names: string[]) => ({
-      requirementId: `requirement-${resourceType}`,
-      label: null,
-      serviceId: 's',
-      legIndex: null,
-      resourceType,
-      selectionMode: 'CUSTOMER_CHOICE' as const,
-      requiredQuantity: 1,
-      options: names.map((name) => ({ resourceId: name, name })),
-    });
-    // The server may list the entries in any order; the type finds the right one.
-    const options = [entry('EQUIPMENT', ['e']), entry('STAFF', ['a', 'b'])];
+  it("reads the options entry of the requirement's id", () => {
+    const named = (names: string[]) => names.map((name) => ({ resourceId: name, name }));
     const [staff, equipment] = choiceRequirements(bundle);
+    // The server may list the entries in any order; the requirement id finds the right one.
+    const options = [
+      optionsEntryOf(bundle.resourceRequirements[2], named(['e'])),
+      optionsEntryOf(bundle.resourceRequirements[0], named(['a', 'b'])),
+    ];
     expect(optionsForChoice(options, staff).map((o) => o.name)).toEqual(['a', 'b']);
     expect(optionsForChoice(options, equipment).map((o) => o.name)).toEqual(['e']);
     expect(optionsForChoice([], staff)).toEqual([]);
@@ -342,15 +343,17 @@ describe('buildCreateRequest', () => {
     });
   });
 
-  it('builds a body with one resource selection, keyed by the requirement type, for a CUSTOMER_CHOICE service', () => {
+  it('builds a body with one resource selection, keyed by the requirement id, for a CUSTOMER_CHOICE service', () => {
     const service = eligibleService({}, { resourceRequirements: [choiceRequirement('ROOM')] });
     const body = buildCreateRequest(draft({ resourceIds: ['room-1'] }), service);
-    expect(body.resourceSelections).toEqual([{ resourceType: 'ROOM', resourceId: 'room-1' }]);
+    expect(body.resourceSelections).toEqual([
+      { requirementId: service.resourceRequirements[0].requirementId, resourceId: 'room-1' },
+    ]);
     expect(body).not.toHaveProperty('assignmentPolicy');
     expect(body).not.toHaveProperty('resourceIds');
   });
 
-  it('sends one selection per CUSTOMER_CHOICE requirement of a bundle, keyed by its resource type', () => {
+  it('sends one selection per CUSTOMER_CHOICE requirement of a bundle, keyed by its requirement id', () => {
     const bundle = eligibleService(
       {},
       {
@@ -364,9 +367,36 @@ describe('buildCreateRequest', () => {
     expect(
       buildCreateRequest(draft({ resourceIds: ['staff-1', 'equip-1'] }), bundle).resourceSelections,
     ).toEqual([
-      { resourceType: 'STAFF', resourceId: 'staff-1' },
-      { resourceType: 'EQUIPMENT', resourceId: 'equip-1' },
+      { requirementId: bundle.resourceRequirements[0].requirementId, resourceId: 'staff-1' },
+      { requirementId: bundle.resourceRequirements[2].requirementId, resourceId: 'equip-1' },
     ]);
+  });
+
+  it('sends one selection per same-type requirement, each under its own id and never a type', () => {
+    const kit = choiceRequirement('EQUIPMENT', 'Lighting kit');
+    const camera = choiceRequirement('EQUIPMENT', 'Studio camera');
+    const studio = eligibleService({}, { resourceRequirements: [kit, camera] });
+    const body = buildCreateRequest(draft({ resourceIds: ['kit-1', 'camera-1'] }), studio);
+    expect(body.resourceSelections).toEqual([
+      { requirementId: kit.requirementId, resourceId: 'kit-1' },
+      { requirementId: camera.requirementId, resourceId: 'camera-1' },
+    ]);
+    expect(JSON.stringify(body)).not.toContain('resourceType');
+  });
+
+  it('sends none of two same-type picks while one is still missing (all picks or none)', () => {
+    const studio = eligibleService(
+      {},
+      {
+        resourceRequirements: [
+          choiceRequirement('EQUIPMENT', 'Lighting kit'),
+          choiceRequirement('EQUIPMENT', 'Studio camera'),
+        ],
+      },
+    );
+    expect(buildCreateRequest(draft({ resourceIds: ['kit-1', null] }), studio)).not.toHaveProperty(
+      'resourceSelections',
+    );
   });
 
   it('sends no selections for an all-automatic bundle, a default-shape service or a single automatic one', () => {

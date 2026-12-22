@@ -9,8 +9,14 @@ const validBody = {
     durationMinutes: 60,
   },
   resourceSelections: [
-    { resourceType: 'STAFF' as const, resourceId: '00000000-0000-4000-8000-000000000003' },
-    { resourceType: 'ROOM' as const, resourceId: '00000000-0000-4000-8000-000000000004' },
+    {
+      requirementId: '00000000-0000-4000-8000-000000000011',
+      resourceId: '00000000-0000-4000-8000-000000000003',
+    },
+    {
+      requirementId: '00000000-0000-4000-8000-000000000012',
+      resourceId: '00000000-0000-4000-8000-000000000004',
+    },
   ],
   startsOn: '2026-09-01',
   endsOn: '2026-11-24',
@@ -59,36 +65,22 @@ describe('RequestRecurringBookingScheduleBodySchema', () => {
     expect(result.success && result.data.resourceSelections).toHaveLength(2);
   });
 
-  it('accepts a selection by requirement id, alone or next to one by resource type (TD72)', () => {
-    const byId = RequestRecurringBookingScheduleBodySchema.safeParse({
+  it('rejects the removed { resourceType, resourceId } selection, alone or next to a requirement pick', () => {
+    const legacy = { resourceType: 'ROOM', resourceId: '00000000-0000-4000-8000-000000000004' };
+    const alone = RequestRecurringBookingScheduleBodySchema.safeParse({
       ...validBody,
-      resourceSelections: [
-        {
-          requirementId: '00000000-0000-4000-8000-000000000011',
-          resourceId: '00000000-0000-4000-8000-000000000003',
-        },
-        {
-          requirementId: '00000000-0000-4000-8000-000000000012',
-          resourceId: '00000000-0000-4000-8000-000000000004',
-        },
-      ],
+      resourceSelections: [legacy],
     });
     const mixed = RequestRecurringBookingScheduleBodySchema.safeParse({
       ...validBody,
-      resourceSelections: [
-        {
-          requirementId: '00000000-0000-4000-8000-000000000011',
-          resourceId: '00000000-0000-4000-8000-000000000003',
-        },
-        { resourceType: 'ROOM', resourceId: '00000000-0000-4000-8000-000000000004' },
-      ],
+      resourceSelections: [validBody.resourceSelections[0], legacy],
     });
 
-    expect(byId.success).toBe(true);
-    expect(mixed.success).toBe(true);
+    expect(alone.success).toBe(false);
+    expect(mixed.success).toBe(false);
   });
 
-  it('rejects a selection that names neither a requirement nor a resource type', () => {
+  it('rejects a selection that names no requirement', () => {
     const result = RequestRecurringBookingScheduleBodySchema.safeParse({
       ...validBody,
       resourceSelections: [{ resourceId: '00000000-0000-4000-8000-000000000003' }],
@@ -108,18 +100,15 @@ describe('RequestRecurringBookingScheduleBodySchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects a selection with an unknown resource type or a non-uuid resource id', () => {
-    const badType = RequestRecurringBookingScheduleBodySchema.safeParse({
+  it('rejects a selection with a non-uuid resource id', () => {
+    const result = RequestRecurringBookingScheduleBodySchema.safeParse({
       ...validBody,
-      resourceSelections: [{ resourceType: 'BOAT', resourceId: validBody.serviceId }],
-    });
-    const badId = RequestRecurringBookingScheduleBodySchema.safeParse({
-      ...validBody,
-      resourceSelections: [{ resourceType: 'ROOM', resourceId: 'room-1' }],
+      resourceSelections: [
+        { requirementId: '00000000-0000-4000-8000-000000000011', resourceId: 'room-1' },
+      ],
     });
 
-    expect(badType.success).toBe(false);
-    expect(badId.success).toBe(false);
+    expect(result.success).toBe(false);
   });
 
   it('no longer carries the assignment policy or a resource id list in the contract', () => {

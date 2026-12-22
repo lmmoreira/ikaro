@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderWithIntl, hotsiteServiceBookingDefaults } from '@/test-utils';
+import { renderWithIntl, hotsiteServiceBookingDefaults, requirementOf } from '@/test-utils';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { AvailableSlot, HotsiteServiceResponse } from '@ikaro/types';
@@ -138,8 +138,8 @@ describe('BookingSummaryCard', () => {
       price: { amount: 180, currency: 'BRL', formatted: 'R$ 180,00' },
       durationMinutes: 60,
       resourceRequirements: [
-        { type: 'STAFF', selectionMode: 'CUSTOMER_CHOICE', requiredQuantity: 1 },
-        { type: 'ROOM', selectionMode: 'AUTO_ANY', requiredQuantity: 1 },
+        requirementOf('STAFF', 'CUSTOMER_CHOICE', 1),
+        requirementOf('ROOM', 'AUTO_ANY', 1),
       ],
     });
     const fixed = makeService();

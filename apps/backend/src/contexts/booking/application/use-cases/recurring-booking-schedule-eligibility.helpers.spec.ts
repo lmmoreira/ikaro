@@ -303,36 +303,6 @@ describe('resolveRecurringSelections', () => {
     ).toEqual([{ requirementId: requirement.id, resourceId }]);
   });
 
-  it('resolves a legacy pick by type when exactly one choice requirement has that type', () => {
-    const requirement = staff('CUSTOMER_CHOICE');
-
-    expect(
-      resolveRecurringSelections(service([requirement, room('AUTO_ANY')]), [
-        { resourceType: 'STAFF', resourceId },
-      ]),
-    ).toEqual([{ requirementId: requirement.id, resourceId }]);
-  });
-
-  it('refuses a legacy pick by type when two choice requirements share it', () => {
-    expect(() =>
-      resolveRecurringSelections(
-        service([
-          labelled(ResourceType.EQUIPMENT, 'Lighting kit'),
-          labelled(ResourceType.EQUIPMENT, 'Camera'),
-        ]),
-        [{ resourceType: 'EQUIPMENT', resourceId }],
-      ),
-    ).toThrow(BookingResourceRequirementUnknownError);
-  });
-
-  it('ignores a legacy pick that matches no choice requirement, as it always was', () => {
-    expect(
-      resolveRecurringSelections(service([room('AUTO_ANY')]), [
-        { resourceType: 'ROOM', resourceId },
-      ]),
-    ).toEqual([]);
-  });
-
   it("refuses an id that the service does not hold, another tenant's included", () => {
     expect(() =>
       resolveRecurringSelections(service([staff('CUSTOMER_CHOICE')]), [
