@@ -8,7 +8,7 @@
 - **Created**: 2026-12-16
 - **Discovered**: Product review of the service CRUD resource section: a photo studio service needs "1 lighting kit and 1 camera", and Ikaro can only model "1 equipment among these".
 - **Prototypes**: drawn 2026-12-16 for Stories 2, 5, 6 and 7 (photo studio example, "Lume Studio"), referenced in each story; all eight are now marked built in their journeys.
-- **Decision status**: Complete: Stories 0 to 7 are merged; the open decisions at the end were resolved in each story's discovery.
+- **Decision status**: Stories 0 to 7 are merged and their open decisions resolved; Story 8 (the end-to-end follow-up and the locale cleanup) awaits `/story-discovery`.
 - **Related**: `docs/discovery/multivertical-booking/multivertical-booking_DATA_MODEL.md` § 6. Historical audit trail, item 19 (the decision this TD reverses), `docs/DOMAIN_MODEL.md` (`ResourceRequirement`, `ServiceLeg`), `docs/BUSINESS_LOGIC_REFERENCE.md` § selectionMode resolution algorithm, `docs/LOCK_CATALOG.md`, `docs/DATABASE_SCHEMA.md` (booking schema requirement, assignment and occupancy tables), `docs/API_CONTRACTS.md` (services, resource-options, bookings, recurring), `docs/USE_CASES.md` UC-050, UC-051, UC-052, UC-056, UC-061, UC-064, UC-065, UC-069, UC-070, UC-071.
 
 ## Problem
@@ -698,6 +698,47 @@ Locked at discovery (2026-12-22); commit order inside the one PR: (1) public pro
 - **Out of scope / Non-goals:** `ResourceDeactivateConfirm` (the backend deactivation path does not check services); `preferredRequirementId` on availability alerts; a requirement id in the 422; the other booking-detail states and reschedule states `15c`–`15k` keep their layout and only gain the label rule.
 - **Independent review:** Codex, 2 rounds (round 1 `BLOCKED_NEEDS_DECISION`: 1 Critical, 4 Important, all accepted; the delta review after the user's answers `CHANGES_REQUESTED`: 0 Critical, 4 Important, all accepted and reflected here).
 - **Not verified:** external callers of the legacy `resourceSelections` shape (bookmarked API URLs); the full inventory of typed public-service fixtures and manifest or contract specs that the new mandatory fields break (found by `tsc` and grep at implementation); whether the backend always populates `id` and `label` for every requirement it returns to the BFF (the BFF input type says so, upstream not traced); the exact existing assertions of the legacy-shape integration specs that are rewritten.
+
+### Story 8 — End-to-end coverage of the same-type requirement flows left to unit tests; remove the orphaned detail-card locale keys
+
+**Agent:** web-ts
+**Complexity:** M
+**Docs to load:** `docs/TESTING_STRATEGY.md` § Layer 5 ("Before adding an E2E test") and § Running Playwright locally; `docs/ENGINEERING_RULES_TESTING.md` (E2E sections; § A web spec that joins by `requirementId`); `docs/ENGINEERING_RULES_SHARED.md` § Authoring new i18n UI copy keys.
+**Dependencies:** Story 7 (merged)
+**Pattern:** Extend the existing journey with named `test.step`s (same seed and logins), no new `test()`; shared flows live in `apps/web/e2e/helpers/`.
+
+**Discovered:** after Story 7 merged, an E2E coverage review (2026-12-22) found that `photo-studio-journey.spec.ts` walks configure, guest and customer booking, both details, reschedule, a recurring request created through a helper and approved, and a bulk REASSIGN; the surfaces below have two-same-type behaviour proven only in jsdom and unit specs. Story 7 also left `booking.detailCards.resourceType.*` without a consumer (`BookingResourcesCard` now reads `booking.resourcePicker.sectionTitle.*`).
+
+**Description:**
+Add the missing same-type steps to the studio journey, then delete the dead locale keys.
+1. Customer recurring request through the form: one pill group per customer-choice requirement titled "Equipamento · <label>", a missing-pick error under the right group, the request submitted with `{ requirementId, resourceId }` per group, and the review step listing one labelled line per requirement.
+2. Customer renewal of that schedule: the picks come back in the right groups (by id).
+3. Staff new recurrence (`dashboard/bookings/recurring/new`): one group per requirement, the empty-pool state for one group while the others stay usable, a created schedule whose result panel names both labelled lines.
+4. Staff-created one-off booking (staff new-booking flow) for the studio service: one picker section per requirement, the created booking's detail naming both labelled rows.
+5. Remove the object `booking.detailCards.resourceType` from `packages/i18n/locales/en/web.json` and `pt-BR/web.json` (both locales, same change).
+
+**Prototype references:** `journeys/customer/prototypes/minha-conta/13i-new-recurrence-two-equipment.html`, `13j-new-recurrence-review-two-equipment.html`, `journeys/staff/prototypes/agenda/09d-new-recurrence-two-equipment.html` (the built screens are the source of truth).
+**New migration / i18n keys / env vars / feature flags:** none new; the `booking.detailCards.resourceType` object removed from both locales.
+
+**Files to create/modify:**
+- `apps/web/e2e/photo-studio-journey.spec.ts` (new steps; the spec holds steps only, flows live in helpers)
+- `apps/web/e2e/helpers/recurring-schedule.ts`, `apps/web/e2e/helpers/recurring-staff-create.ts` (a same-type pick helper if the existing form helpers assume one pick per type; grep first, reuse before adding)
+- `apps/web/e2e/helpers/booking/` (the staff new-booking helper, same rule)
+- `packages/i18n/locales/en/web.json`, `packages/i18n/locales/pt-BR/web.json`
+
+**Acceptance criteria — product:**
+- [ ] A customer can request a recurring schedule for the studio service with a pick per requirement; a missing pick is shown under its own group and blocks the request.
+- [ ] The renewal of that schedule opens with each pick in its own group.
+- [ ] A staff member can create a recurrence and a one-off booking for the studio service, and both name the two requirements by their labels.
+- [ ] No visible text changes anywhere (the removed keys have no consumer).
+
+**Acceptance criteria — technical:**
+- Unit: `locale-key-parity.spec.ts` stays green; a grep of `apps/web` and `packages` finds no `detailCards.resourceType` consumer before and after.
+- E2E: the four named steps above, added to `photo-studio-journey.spec.ts`, each asserting its labelled rows by `data-testid`; the existing specs are not duplicated (grep `apps/web/e2e` for each route and test id before adding a step).
+- Non-goals: the id-less leftover in recurring approval (a stored pick that never had a requirement id; unit-covered, unreachable in a browser without hand-crafted rows); the stale or unknown-requirement refusal (already covered in `booking-chosen-resource.spec.ts`); the kept-pick prefix for a leg pick or several services (covered by `RescheduleKeptPicks.spec.tsx`; add a step to `my-account-reschedule.spec.ts` only if discovery finds a leg seed already in that spec); any production code change.
+- [ ] The extended spec passes twice locally (`pnpm infra:e2e`) and in CI.
+- [ ] Coverage ≥80% on changed code
+- [ ] `tsc --noEmit` clean, lint clean
 
 ## Open decisions (resolved at each story's `/story-discovery`, not here)
 
