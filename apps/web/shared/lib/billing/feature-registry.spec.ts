@@ -81,7 +81,12 @@ describe('feature registry', () => {
   it('leaves the billing page and its subpaths ungated, whatever the tenant holds', () => {
     expect(UNGATED_ROUTES).toContain('/dashboard/billing');
     expect(UNGATED_ROUTES).toContain('/dashboard/billing/cancel');
-    for (const path of ['/dashboard/billing', '/dashboard/billing/cancel']) {
+    expect(UNGATED_ROUTES).toContain('/dashboard/billing/discard');
+    for (const path of [
+      '/dashboard/billing',
+      '/dashboard/billing/cancel',
+      '/dashboard/billing/discard',
+    ]) {
       expect(featureForPath(path)).toBeNull();
       expect(isRouteLocked(path, [...ALL_FEATURES])).toBe(false);
     }
