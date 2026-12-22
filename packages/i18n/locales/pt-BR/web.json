@@ -402,12 +402,6 @@
     },
     "detailCards": {
       "resourcesTitle": "Recursos reservados",
-      "resourceType": {
-        "ROOM": "Sala",
-        "STAFF": "Profissional",
-        "EQUIPMENT": "Equipamento",
-        "LOCATION": "Local"
-      },
       "originChosen": "escolhido pelo cliente",
       "originAssigned": "atribuído pelo sistema",
       "poolLabel": "Do conjunto",

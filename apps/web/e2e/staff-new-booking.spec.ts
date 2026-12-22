@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loginAsStaff } from './helpers/auth';
+import { expectLabelledRow } from './helpers/labelled-rows';
 import { deactivateResource } from './helpers/booking';
 import {
   chooseNewContact,
@@ -191,6 +192,21 @@ test.describe('staff new booking (UC-108)', () => {
 
       await expect(page.getByTestId('outcome-banner-title')).toHaveText('Agendamento criado');
       expect(await heldResourceIds(page, booking)).toEqual(expect.arrayContaining([itemA, itemB]));
+
+      await test.step('the created booking names both requirements by their labels', async () => {
+        await page.goto(`/dashboard/bookings/${booking.bookingId}`);
+        const card = page.getByTestId('booking-resources-card');
+        await expectLabelledRow(
+          card,
+          seeded.equipments[0]!.name,
+          `Equipamento · ${SAME_TYPE_LABELS.first}`,
+        );
+        await expectLabelledRow(
+          card,
+          seeded.equipments[1]!.name,
+          `Equipamento · ${SAME_TYPE_LABELS.second}`,
+        );
+      });
     } finally {
       await deactivateService(page, seeded.service.serviceId);
       for (const id of seeded.resourceIds) await deactivateResource(page, id);

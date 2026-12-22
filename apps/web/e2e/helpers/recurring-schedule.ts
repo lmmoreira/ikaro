@@ -277,10 +277,63 @@ async function chooseTimePart(page: Page, testId: string, value: string): Promis
   await page.getByRole('option', { name: value, exact: true }).click();
 }
 
+/** Picks the service in the form's select, which loads that service's resource groups. */
+export async function chooseRecurringService(page: Page, serviceName: string): Promise<void> {
+  await page.getByTestId('new-schedule-service').click();
+  await page.getByRole('option', { name: new RegExp(`^${serviceName}`) }).click();
+}
+
+/**
+ * The pick group of the requirement at `choiceIndex` (customer-chosen requirements in the service's
+ * order). Several groups of one type tell apart by this index, never by the resource type.
+ */
+export function resourceGroup(page: Page, choiceIndex: number): Locator {
+  return page.locator(`[data-testid="new-schedule-resource"][data-index="${choiceIndex}"]`);
+}
+
+/** The group of the requirement at `choiceIndex` is titled `title` (the radio group's name). */
+export async function expectGroupTitle(
+  page: Page,
+  choiceIndex: number,
+  title: string,
+): Promise<void> {
+  await expect(resourceGroup(page, choiceIndex).getByRole('radiogroup')).toHaveAttribute(
+    'aria-label',
+    title,
+  );
+}
+
+/** The resource checked in the group of the requirement at `choiceIndex`. */
+export async function expectGroupChecked(
+  page: Page,
+  choiceIndex: number,
+  resourceId: string,
+): Promise<void> {
+  await expect(
+    resourceGroup(page, choiceIndex).locator(
+      '[data-testid="new-schedule-resource-option"][aria-checked="true"]',
+    ),
+  ).toHaveAttribute('data-value', resourceId);
+}
+
+/** One group has no resource to offer and says so, while another still offers its picks. */
+export async function expectOnlyGroupEmpty(
+  page: Page,
+  emptyIndex: number,
+  usableIndex: number,
+): Promise<void> {
+  await expect(
+    resourceGroup(page, emptyIndex).getByTestId('new-schedule-resource-empty'),
+  ).toBeVisible();
+  await expect(
+    resourceGroup(page, usableIndex).getByTestId('new-schedule-resource-empty'),
+  ).toHaveCount(0);
+  await expect(resourceGroup(page, usableIndex).getByRole('radio').first()).toBeVisible();
+}
+
 /** Types the pattern into the form, leaving it on step 1 (the review is one click further). */
 export async function fillRecurringForm(page: Page, pattern: FormPattern): Promise<void> {
-  await page.getByTestId('new-schedule-service').click();
-  await page.getByRole('option', { name: new RegExp(`^${pattern.service.name}`) }).click();
+  await chooseRecurringService(page, pattern.service.name);
 
   // Clear the weekdays left from a previous attempt, then press the wanted ones.
   for (const pill of await page.getByTestId('new-schedule-weekday').all()) {
@@ -336,6 +389,19 @@ export async function createThroughForm(
     await desktopPane(page).getByTestId('new-schedule-change-pattern').click();
   }
   throw new Error(`no start time was accepted: ${failures.join(', ')}`);
+}
+
+/**
+ * One schedule as the signed-in customer reads it. Unlike the list, the detail carries the stored
+ * `resourceAssignments` (the list never hydrates them), which is where a renewal reads its picks.
+ */
+export async function readMySchedule(
+  page: Page,
+  scheduleId: string,
+): Promise<RecurringBookingScheduleListItem> {
+  const res = await page.request.get(`${WEB_URL}/v1/recurring-booking-schedules/${scheduleId}`);
+  expect(res.ok(), `read schedule ${scheduleId}: ${res.status()}`).toBe(true);
+  return (await res.json()) as RecurringBookingScheduleListItem;
 }
 
 export async function listMySchedules(page: Page): Promise<RecurringBookingScheduleListItem[]> {
