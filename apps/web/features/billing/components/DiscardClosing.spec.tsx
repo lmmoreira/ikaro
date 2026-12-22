@@ -48,6 +48,7 @@ describe('DiscardClosing', () => {
     expect(screen.getByTestId('discard-closing-when')).toHaveTextContent(
       'The data will be erased in the first daily run from',
     );
+    expect(screen.getByTestId('discard-closing-undo')).toHaveTextContent('open Subscription');
   });
 
   it('never promises an e-mail (named)', () => {

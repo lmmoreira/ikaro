@@ -53,8 +53,9 @@ test.describe('billing: discard a never-paid trial', () => {
       await page.getByTestId('discard-confirm').click();
 
       await expect(page.getByTestId('discard-closing')).toBeVisible();
-      await expect(page.getByTestId('discard-closing-when')).toContainText(
-        'Isso não pode ser desfeito.',
+      await expect(page.getByTestId('discard-closing-when')).toContainText('serão apagados');
+      await expect(page.getByTestId('discard-closing-undo')).toContainText(
+        'ainda pode desfazer o descarte',
       );
       await expect(page.getByTestId('discard-sign-out')).toBeVisible();
       await expect(page.getByTestId('discard-slug')).toHaveCount(0);

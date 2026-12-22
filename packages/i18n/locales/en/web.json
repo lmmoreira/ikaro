@@ -3837,7 +3837,7 @@
           "title": "Discarding…",
           "when": "The data of <strong>{name}</strong> will be erased in the first daily run from <strong>{date}</strong>.",
           "whenAnonymous": "The data will be erased in the first daily run from <strong>{date}</strong>.",
-          "undo": "Until then you can still undo the discard: sign in again, open Assinatura and reactivate by paying.",
+          "undo": "Until then you can still undo the discard: sign in again, open Subscription and reactivate by paying.",
           "blocked": "The account is already blocked from use. When the deletion finishes, the address <strong>{slug}</strong> and the trial become available again.",
           "residual": "Backups and storage trash may keep copies for up to 7 days.",
           "signOut": "Sign out"
