@@ -87,30 +87,39 @@ export function buildResourceRows(
   assignments: readonly RecurringScheduleResourceAssignment[],
 ): RecurringResourceRow[] {
   const remaining = [...assignments];
-  const rows: RecurringResourceRow[] = [];
+  const choices = requirements.filter(
+    (requirement) => requirement.selectionMode === 'CUSTOMER_CHOICE',
+  );
+  const picks = new Map<EditableRequirement, RecurringScheduleResourceAssignment>();
+  const take = (
+    requirement: EditableRequirement,
+    matches: (assignment: RecurringScheduleResourceAssignment) => boolean,
+  ): void => {
+    const index = remaining.findIndex(matches);
+    if (index >= 0) picks.set(requirement, remaining.splice(index, 1)[0]!);
+  };
 
-  for (const requirement of requirements) {
-    if (requirement.selectionMode === 'NONE') continue;
-    const identity = {
-      type: requirement.type,
-      requirementId: requirement.id ?? null,
-      label: requirement.label ?? null,
-    };
-
-    if (requirement.selectionMode === 'CUSTOMER_CHOICE') {
-      const index = remaining.findIndex(
-        (a) =>
-          (identity.requirementId !== null && a.requirementId === identity.requirementId) ||
-          (a.requirementId === null && a.resourceType === requirement.type),
-      );
-      const [pick] = index >= 0 ? remaining.splice(index, 1) : [];
-      if (pick) {
-        rows.push({ kind: 'picked', ...identity, resourceId: pick.resourceId });
-        continue;
-      }
+  // Exact ids first: an id-less leftover must never take the pick of a requirement that names it.
+  for (const requirement of choices) {
+    if (requirement.id) take(requirement, (a) => a.requirementId === requirement.id);
+  }
+  for (const requirement of choices) {
+    if (!picks.has(requirement)) {
+      take(requirement, (a) => a.requirementId === null && a.resourceType === requirement.type);
     }
-    rows.push({ kind: 'automatic', ...identity });
   }
 
-  return rows;
+  return requirements
+    .filter((requirement) => requirement.selectionMode !== 'NONE')
+    .map((requirement) => {
+      const identity = {
+        type: requirement.type,
+        requirementId: requirement.id ?? null,
+        label: requirement.label ?? null,
+      };
+      const pick = picks.get(requirement);
+      return pick
+        ? { kind: 'picked', ...identity, resourceId: pick.resourceId }
+        : { kind: 'automatic', ...identity };
+    });
 }

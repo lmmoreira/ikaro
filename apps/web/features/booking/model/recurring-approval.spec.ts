@@ -211,6 +211,25 @@ describe('buildResourceRows', () => {
     ]);
   });
 
+  it('gives an exact-id pick to its own requirement before an id-less leftover of the same type', () => {
+    const rows = buildResourceRows(
+      [
+        requirement('EQUIPMENT', 'CUSTOMER_CHOICE', { id: 'req-kit', label: 'Lighting kit' }),
+        requirement('EQUIPMENT', 'CUSTOMER_CHOICE', { id: 'req-camera', label: 'Studio camera' }),
+      ],
+      [pick('EQUIPMENT', 'old-1'), pick('EQUIPMENT', 'camera-1', 'req-camera', 'Studio camera')],
+    );
+
+    expect(rows.map((row) => [row.requirementId, row.kind])).toEqual([
+      ['req-kit', 'picked'],
+      ['req-camera', 'picked'],
+    ]);
+    expect(rows.map((row) => (row.kind === 'picked' ? row.resourceId : null))).toEqual([
+      'old-1',
+      'camera-1',
+    ]);
+  });
+
   it('matches a pick that names no requirement by its type', () => {
     const rows = buildResourceRows(
       [requirement('ROOM', 'CUSTOMER_CHOICE', { id: 'req-room', label: 'Studio room' })],
